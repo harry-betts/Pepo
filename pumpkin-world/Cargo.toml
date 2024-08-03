@@ -1,0 +1,10 @@
+[package]
+name = "pumpkin-world"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pumpkin-protocol = { path = "../pumpkin-protocol"}
+fastanvil = "0.31"
+fastnbt = { git = "https://github.com/owengage/fastnbt.git" }
+fastsnbt = "0.2"
