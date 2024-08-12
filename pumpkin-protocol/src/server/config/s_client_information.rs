@@ -4,7 +4,7 @@ use crate::VarInt;
 
 #[derive(serde::Deserialize)]
 #[packet(0x00)]
-pub struct SClientInformation {
+pub struct SClientInformationConfig {
     pub locale: String, // 16
     pub view_distance: i8,
     pub chat_mode: VarInt, // Varint
