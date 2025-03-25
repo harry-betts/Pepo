@@ -85,7 +85,7 @@ impl PumpkinBlock for SugarCaneBlock {
                     .get_block(&pos.down().offset(direction.to_offset()))
                     .await
                     .unwrap();
-                if block == Block::WATER {
+                if block == Block::WATER || block == Block::FROSTED_ICE {
                     return true;
                 }
             }
