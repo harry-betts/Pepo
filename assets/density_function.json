@@ -124652,6 +124652,869 @@
       }
     }
   },
+  "nether": {
+    "barrierNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "fluidLevelFloodednessNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "fluidLevelSpreadNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "lavaNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "temperature": {
+      "_class": "ShiftedNoise",
+      "value": {
+        "shiftX": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftA",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "shiftY": {
+          "_class": "Constant",
+          "value": {
+            "value": 0.0
+          }
+        },
+        "shiftZ": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftB",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "xzScale": 0.25,
+        "yScale": 0.0,
+        "noise": "temperature"
+      }
+    },
+    "vegetation": {
+      "_class": "ShiftedNoise",
+      "value": {
+        "shiftX": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftA",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "shiftY": {
+          "_class": "Constant",
+          "value": {
+            "value": 0.0
+          }
+        },
+        "shiftZ": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftB",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "xzScale": 0.25,
+        "yScale": 0.0,
+        "noise": "vegetation"
+      }
+    },
+    "continents": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "erosion": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "depth": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "ridges": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "initialDensityWithoutJaggedness": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "finalDensity": {
+      "_class": "UnaryOperation",
+      "value": {
+        "type": "SQUEEZE",
+        "input": {
+          "_class": "LinearOperation",
+          "value": {
+            "specificType": "MUL",
+            "input": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Interpolated",
+                "wrapped": {
+                  "_class": "BlendDensity",
+                  "value": {
+                    "input": {
+                      "_class": "LinearOperation",
+                      "value": {
+                        "specificType": "ADD",
+                        "input": {
+                          "_class": "BinaryOperation",
+                          "value": {
+                            "type": "MUL",
+                            "argument1": {
+                              "_class": "YClampedGradient",
+                              "value": {
+                                "fromY": -8,
+                                "toY": 24,
+                                "fromValue": 0.0,
+                                "toValue": 1.0
+                              }
+                            },
+                            "argument2": {
+                              "_class": "LinearOperation",
+                              "value": {
+                                "specificType": "ADD",
+                                "input": {
+                                  "_class": "LinearOperation",
+                                  "value": {
+                                    "specificType": "ADD",
+                                    "input": {
+                                      "_class": "BinaryOperation",
+                                      "value": {
+                                        "type": "MUL",
+                                        "argument1": {
+                                          "_class": "YClampedGradient",
+                                          "value": {
+                                            "fromY": 104,
+                                            "toY": 128,
+                                            "fromValue": 1.0,
+                                            "toValue": 0.0
+                                          }
+                                        },
+                                        "argument2": {
+                                          "_class": "LinearOperation",
+                                          "value": {
+                                            "specificType": "ADD",
+                                            "input": {
+                                              "_class": "InterpolatedNoiseSampler",
+                                              "value": {
+                                                "scaledXzScale": 171.103,
+                                                "scaledYScale": 256.6545,
+                                                "xzFactor": 80.0,
+                                                "yFactor": 60.0,
+                                                "smearScaleMultiplier": 8.0,
+                                                "maxValue": 258.65450000000004,
+                                                "xzScale": 0.25,
+                                                "yScale": 0.375
+                                              }
+                                            },
+                                            "minValue": -Infinity,
+                                            "maxValue": Infinity,
+                                            "argument": -0.9375
+                                          }
+                                        },
+                                        "minValue": NaN,
+                                        "maxValue": NaN
+                                      }
+                                    },
+                                    "minValue": NaN,
+                                    "maxValue": NaN,
+                                    "argument": 0.9375
+                                  }
+                                },
+                                "minValue": NaN,
+                                "maxValue": NaN,
+                                "argument": -2.5
+                              }
+                            },
+                            "minValue": NaN,
+                            "maxValue": NaN
+                          }
+                        },
+                        "minValue": NaN,
+                        "maxValue": NaN,
+                        "argument": 2.5
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "minValue": -Infinity,
+            "maxValue": Infinity,
+            "argument": 0.64
+          }
+        },
+        "minValue": -0.4583333333333333,
+        "maxValue": 0.4583333333333333
+      }
+    },
+    "veinToggle": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "veinRidged": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "veinGap": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    }
+  },
+  "caves": {
+    "barrierNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "fluidLevelFloodednessNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "fluidLevelSpreadNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "lavaNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "temperature": {
+      "_class": "ShiftedNoise",
+      "value": {
+        "shiftX": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftA",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "shiftY": {
+          "_class": "Constant",
+          "value": {
+            "value": 0.0
+          }
+        },
+        "shiftZ": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftB",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "xzScale": 0.25,
+        "yScale": 0.0,
+        "noise": "temperature"
+      }
+    },
+    "vegetation": {
+      "_class": "ShiftedNoise",
+      "value": {
+        "shiftX": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftA",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "shiftY": {
+          "_class": "Constant",
+          "value": {
+            "value": 0.0
+          }
+        },
+        "shiftZ": {
+          "_class": "Wrapping",
+          "value": {
+            "type": "FlatCache",
+            "wrapped": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Cache2D",
+                "wrapped": {
+                  "_class": "ShiftB",
+                  "value": {
+                    "offsetNoise": "offset"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "xzScale": 0.25,
+        "yScale": 0.0,
+        "noise": "vegetation"
+      }
+    },
+    "continents": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "erosion": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "depth": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "ridges": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "initialDensityWithoutJaggedness": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "finalDensity": {
+      "_class": "UnaryOperation",
+      "value": {
+        "type": "SQUEEZE",
+        "input": {
+          "_class": "LinearOperation",
+          "value": {
+            "specificType": "MUL",
+            "input": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Interpolated",
+                "wrapped": {
+                  "_class": "BlendDensity",
+                  "value": {
+                    "input": {
+                      "_class": "LinearOperation",
+                      "value": {
+                        "specificType": "ADD",
+                        "input": {
+                          "_class": "BinaryOperation",
+                          "value": {
+                            "type": "MUL",
+                            "argument1": {
+                              "_class": "YClampedGradient",
+                              "value": {
+                                "fromY": -72,
+                                "toY": -40,
+                                "fromValue": 0.0,
+                                "toValue": 1.0
+                              }
+                            },
+                            "argument2": {
+                              "_class": "LinearOperation",
+                              "value": {
+                                "specificType": "ADD",
+                                "input": {
+                                  "_class": "LinearOperation",
+                                  "value": {
+                                    "specificType": "ADD",
+                                    "input": {
+                                      "_class": "BinaryOperation",
+                                      "value": {
+                                        "type": "MUL",
+                                        "argument1": {
+                                          "_class": "YClampedGradient",
+                                          "value": {
+                                            "fromY": 104,
+                                            "toY": 128,
+                                            "fromValue": 1.0,
+                                            "toValue": 0.0
+                                          }
+                                        },
+                                        "argument2": {
+                                          "_class": "LinearOperation",
+                                          "value": {
+                                            "specificType": "ADD",
+                                            "input": {
+                                              "_class": "InterpolatedNoiseSampler",
+                                              "value": {
+                                                "scaledXzScale": 171.103,
+                                                "scaledYScale": 256.6545,
+                                                "xzFactor": 80.0,
+                                                "yFactor": 60.0,
+                                                "smearScaleMultiplier": 8.0,
+                                                "maxValue": 258.65450000000004,
+                                                "xzScale": 0.25,
+                                                "yScale": 0.375
+                                              }
+                                            },
+                                            "minValue": -Infinity,
+                                            "maxValue": Infinity,
+                                            "argument": -0.9375
+                                          }
+                                        },
+                                        "minValue": NaN,
+                                        "maxValue": NaN
+                                      }
+                                    },
+                                    "minValue": NaN,
+                                    "maxValue": NaN,
+                                    "argument": 0.9375
+                                  }
+                                },
+                                "minValue": NaN,
+                                "maxValue": NaN,
+                                "argument": -2.5
+                              }
+                            },
+                            "minValue": NaN,
+                            "maxValue": NaN
+                          }
+                        },
+                        "minValue": NaN,
+                        "maxValue": NaN,
+                        "argument": 2.5
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "minValue": -Infinity,
+            "maxValue": Infinity,
+            "argument": 0.64
+          }
+        },
+        "minValue": -0.4583333333333333,
+        "maxValue": 0.4583333333333333
+      }
+    },
+    "veinToggle": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "veinRidged": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "veinGap": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    }
+  },
+  "end": {
+    "barrierNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "fluidLevelFloodednessNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "fluidLevelSpreadNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "lavaNoise": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "temperature": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "vegetation": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "continents": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "erosion": {
+      "_class": "Wrapping",
+      "value": {
+        "type": "Cache2D",
+        "wrapped": {
+          "_class": "EndIslands"
+        }
+      }
+    },
+    "depth": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "ridges": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "initialDensityWithoutJaggedness": {
+      "_class": "LinearOperation",
+      "value": {
+        "specificType": "ADD",
+        "input": {
+          "_class": "BinaryOperation",
+          "value": {
+            "type": "MUL",
+            "argument1": {
+              "_class": "YClampedGradient",
+              "value": {
+                "fromY": 4,
+                "toY": 32,
+                "fromValue": 0.0,
+                "toValue": 1.0
+              }
+            },
+            "argument2": {
+              "_class": "LinearOperation",
+              "value": {
+                "specificType": "ADD",
+                "input": {
+                  "_class": "LinearOperation",
+                  "value": {
+                    "specificType": "ADD",
+                    "input": {
+                      "_class": "BinaryOperation",
+                      "value": {
+                        "type": "MUL",
+                        "argument1": {
+                          "_class": "YClampedGradient",
+                          "value": {
+                            "fromY": 56,
+                            "toY": 312,
+                            "fromValue": 1.0,
+                            "toValue": 0.0
+                          }
+                        },
+                        "argument2": {
+                          "_class": "LinearOperation",
+                          "value": {
+                            "specificType": "ADD",
+                            "input": {
+                              "_class": "LinearOperation",
+                              "value": {
+                                "specificType": "ADD",
+                                "input": {
+                                  "_class": "Wrapping",
+                                  "value": {
+                                    "type": "Cache2D",
+                                    "wrapped": {
+                                      "_class": "EndIslands"
+                                    }
+                                  }
+                                },
+                                "minValue": -1.546875,
+                                "maxValue": -0.140625,
+                                "argument": -0.703125
+                              }
+                            },
+                            "minValue": 21.890625,
+                            "maxValue": 23.296875,
+                            "argument": 23.4375
+                          }
+                        },
+                        "minValue": 0.0,
+                        "maxValue": 23.296875
+                      }
+                    },
+                    "minValue": -23.4375,
+                    "maxValue": -0.140625,
+                    "argument": -23.4375
+                  }
+                },
+                "minValue": -23.203125,
+                "maxValue": 0.09375,
+                "argument": 0.234375
+              }
+            },
+            "minValue": -23.203125,
+            "maxValue": 0.09375
+          }
+        },
+        "minValue": -23.4375,
+        "maxValue": -0.140625,
+        "argument": -0.234375
+      }
+    },
+    "finalDensity": {
+      "_class": "UnaryOperation",
+      "value": {
+        "type": "SQUEEZE",
+        "input": {
+          "_class": "LinearOperation",
+          "value": {
+            "specificType": "MUL",
+            "input": {
+              "_class": "Wrapping",
+              "value": {
+                "type": "Interpolated",
+                "wrapped": {
+                  "_class": "BlendDensity",
+                  "value": {
+                    "input": {
+                      "_class": "LinearOperation",
+                      "value": {
+                        "specificType": "ADD",
+                        "input": {
+                          "_class": "BinaryOperation",
+                          "value": {
+                            "type": "MUL",
+                            "argument1": {
+                              "_class": "YClampedGradient",
+                              "value": {
+                                "fromY": 4,
+                                "toY": 32,
+                                "fromValue": 0.0,
+                                "toValue": 1.0
+                              }
+                            },
+                            "argument2": {
+                              "_class": "LinearOperation",
+                              "value": {
+                                "specificType": "ADD",
+                                "input": {
+                                  "_class": "LinearOperation",
+                                  "value": {
+                                    "specificType": "ADD",
+                                    "input": {
+                                      "_class": "BinaryOperation",
+                                      "value": {
+                                        "type": "MUL",
+                                        "argument1": {
+                                          "_class": "YClampedGradient",
+                                          "value": {
+                                            "fromY": 56,
+                                            "toY": 312,
+                                            "fromValue": 1.0,
+                                            "toValue": 0.0
+                                          }
+                                        },
+                                        "argument2": {
+                                          "_class": "LinearOperation",
+                                          "value": {
+                                            "specificType": "ADD",
+                                            "input": {
+                                              "_class": "BinaryOperation",
+                                              "value": {
+                                                "type": "ADD",
+                                                "argument1": {
+                                                  "_class": "EndIslands"
+                                                },
+                                                "argument2": {
+                                                  "_class": "InterpolatedNoiseSampler",
+                                                  "value": {
+                                                    "scaledXzScale": 171.103,
+                                                    "scaledYScale": 171.103,
+                                                    "xzFactor": 80.0,
+                                                    "yFactor": 160.0,
+                                                    "smearScaleMultiplier": 4.0,
+                                                    "maxValue": 173.10299999999998,
+                                                    "xzScale": 0.25,
+                                                    "yScale": 0.25
+                                                  }
+                                                },
+                                                "minValue": -Infinity,
+                                                "maxValue": Infinity
+                                              }
+                                            },
+                                            "minValue": -Infinity,
+                                            "maxValue": Infinity,
+                                            "argument": 23.4375
+                                          }
+                                        },
+                                        "minValue": NaN,
+                                        "maxValue": NaN
+                                      }
+                                    },
+                                    "minValue": NaN,
+                                    "maxValue": NaN,
+                                    "argument": -23.4375
+                                  }
+                                },
+                                "minValue": NaN,
+                                "maxValue": NaN,
+                                "argument": 0.234375
+                              }
+                            },
+                            "minValue": NaN,
+                            "maxValue": NaN
+                          }
+                        },
+                        "minValue": NaN,
+                        "maxValue": NaN,
+                        "argument": -0.234375
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "minValue": -Infinity,
+            "maxValue": Infinity,
+            "argument": 0.64
+          }
+        },
+        "minValue": -0.4583333333333333,
+        "maxValue": 0.4583333333333333
+      }
+    },
+    "veinToggle": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "veinRidged": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    },
+    "veinGap": {
+      "_class": "Constant",
+      "value": {
+        "value": 0.0
+      }
+    }
+  },
   "amplified": {
     "barrierNoise": {
       "_class": "Noise",
@@ -186833,869 +187696,6 @@
         "noise": "ore_gap",
         "xzScale": 1.0,
         "yScale": 1.0
-      }
-    }
-  },
-  "nether": {
-    "barrierNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "fluidLevelFloodednessNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "fluidLevelSpreadNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "lavaNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "temperature": {
-      "_class": "ShiftedNoise",
-      "value": {
-        "shiftX": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftA",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "shiftY": {
-          "_class": "Constant",
-          "value": {
-            "value": 0.0
-          }
-        },
-        "shiftZ": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftB",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "xzScale": 0.25,
-        "yScale": 0.0,
-        "noise": "temperature"
-      }
-    },
-    "vegetation": {
-      "_class": "ShiftedNoise",
-      "value": {
-        "shiftX": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftA",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "shiftY": {
-          "_class": "Constant",
-          "value": {
-            "value": 0.0
-          }
-        },
-        "shiftZ": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftB",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "xzScale": 0.25,
-        "yScale": 0.0,
-        "noise": "vegetation"
-      }
-    },
-    "continents": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "erosion": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "depth": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "ridges": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "initialDensityWithoutJaggedness": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "finalDensity": {
-      "_class": "UnaryOperation",
-      "value": {
-        "type": "SQUEEZE",
-        "input": {
-          "_class": "LinearOperation",
-          "value": {
-            "specificType": "MUL",
-            "input": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Interpolated",
-                "wrapped": {
-                  "_class": "BlendDensity",
-                  "value": {
-                    "input": {
-                      "_class": "LinearOperation",
-                      "value": {
-                        "specificType": "ADD",
-                        "input": {
-                          "_class": "BinaryOperation",
-                          "value": {
-                            "type": "MUL",
-                            "argument1": {
-                              "_class": "YClampedGradient",
-                              "value": {
-                                "fromY": -8,
-                                "toY": 24,
-                                "fromValue": 0.0,
-                                "toValue": 1.0
-                              }
-                            },
-                            "argument2": {
-                              "_class": "LinearOperation",
-                              "value": {
-                                "specificType": "ADD",
-                                "input": {
-                                  "_class": "LinearOperation",
-                                  "value": {
-                                    "specificType": "ADD",
-                                    "input": {
-                                      "_class": "BinaryOperation",
-                                      "value": {
-                                        "type": "MUL",
-                                        "argument1": {
-                                          "_class": "YClampedGradient",
-                                          "value": {
-                                            "fromY": 104,
-                                            "toY": 128,
-                                            "fromValue": 1.0,
-                                            "toValue": 0.0
-                                          }
-                                        },
-                                        "argument2": {
-                                          "_class": "LinearOperation",
-                                          "value": {
-                                            "specificType": "ADD",
-                                            "input": {
-                                              "_class": "InterpolatedNoiseSampler",
-                                              "value": {
-                                                "scaledXzScale": 171.103,
-                                                "scaledYScale": 256.6545,
-                                                "xzFactor": 80.0,
-                                                "yFactor": 60.0,
-                                                "smearScaleMultiplier": 8.0,
-                                                "maxValue": 258.65450000000004,
-                                                "xzScale": 0.25,
-                                                "yScale": 0.375
-                                              }
-                                            },
-                                            "minValue": -Infinity,
-                                            "maxValue": Infinity,
-                                            "argument": -0.9375
-                                          }
-                                        },
-                                        "minValue": NaN,
-                                        "maxValue": NaN
-                                      }
-                                    },
-                                    "minValue": NaN,
-                                    "maxValue": NaN,
-                                    "argument": 0.9375
-                                  }
-                                },
-                                "minValue": NaN,
-                                "maxValue": NaN,
-                                "argument": -2.5
-                              }
-                            },
-                            "minValue": NaN,
-                            "maxValue": NaN
-                          }
-                        },
-                        "minValue": NaN,
-                        "maxValue": NaN,
-                        "argument": 2.5
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "minValue": -Infinity,
-            "maxValue": Infinity,
-            "argument": 0.64
-          }
-        },
-        "minValue": -0.4583333333333333,
-        "maxValue": 0.4583333333333333
-      }
-    },
-    "veinToggle": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "veinRidged": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "veinGap": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    }
-  },
-  "end": {
-    "barrierNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "fluidLevelFloodednessNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "fluidLevelSpreadNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "lavaNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "temperature": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "vegetation": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "continents": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "erosion": {
-      "_class": "Wrapping",
-      "value": {
-        "type": "Cache2D",
-        "wrapped": {
-          "_class": "EndIslands"
-        }
-      }
-    },
-    "depth": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "ridges": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "initialDensityWithoutJaggedness": {
-      "_class": "LinearOperation",
-      "value": {
-        "specificType": "ADD",
-        "input": {
-          "_class": "BinaryOperation",
-          "value": {
-            "type": "MUL",
-            "argument1": {
-              "_class": "YClampedGradient",
-              "value": {
-                "fromY": 4,
-                "toY": 32,
-                "fromValue": 0.0,
-                "toValue": 1.0
-              }
-            },
-            "argument2": {
-              "_class": "LinearOperation",
-              "value": {
-                "specificType": "ADD",
-                "input": {
-                  "_class": "LinearOperation",
-                  "value": {
-                    "specificType": "ADD",
-                    "input": {
-                      "_class": "BinaryOperation",
-                      "value": {
-                        "type": "MUL",
-                        "argument1": {
-                          "_class": "YClampedGradient",
-                          "value": {
-                            "fromY": 56,
-                            "toY": 312,
-                            "fromValue": 1.0,
-                            "toValue": 0.0
-                          }
-                        },
-                        "argument2": {
-                          "_class": "LinearOperation",
-                          "value": {
-                            "specificType": "ADD",
-                            "input": {
-                              "_class": "LinearOperation",
-                              "value": {
-                                "specificType": "ADD",
-                                "input": {
-                                  "_class": "Wrapping",
-                                  "value": {
-                                    "type": "Cache2D",
-                                    "wrapped": {
-                                      "_class": "EndIslands"
-                                    }
-                                  }
-                                },
-                                "minValue": -1.546875,
-                                "maxValue": -0.140625,
-                                "argument": -0.703125
-                              }
-                            },
-                            "minValue": 21.890625,
-                            "maxValue": 23.296875,
-                            "argument": 23.4375
-                          }
-                        },
-                        "minValue": 0.0,
-                        "maxValue": 23.296875
-                      }
-                    },
-                    "minValue": -23.4375,
-                    "maxValue": -0.140625,
-                    "argument": -23.4375
-                  }
-                },
-                "minValue": -23.203125,
-                "maxValue": 0.09375,
-                "argument": 0.234375
-              }
-            },
-            "minValue": -23.203125,
-            "maxValue": 0.09375
-          }
-        },
-        "minValue": -23.4375,
-        "maxValue": -0.140625,
-        "argument": -0.234375
-      }
-    },
-    "finalDensity": {
-      "_class": "UnaryOperation",
-      "value": {
-        "type": "SQUEEZE",
-        "input": {
-          "_class": "LinearOperation",
-          "value": {
-            "specificType": "MUL",
-            "input": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Interpolated",
-                "wrapped": {
-                  "_class": "BlendDensity",
-                  "value": {
-                    "input": {
-                      "_class": "LinearOperation",
-                      "value": {
-                        "specificType": "ADD",
-                        "input": {
-                          "_class": "BinaryOperation",
-                          "value": {
-                            "type": "MUL",
-                            "argument1": {
-                              "_class": "YClampedGradient",
-                              "value": {
-                                "fromY": 4,
-                                "toY": 32,
-                                "fromValue": 0.0,
-                                "toValue": 1.0
-                              }
-                            },
-                            "argument2": {
-                              "_class": "LinearOperation",
-                              "value": {
-                                "specificType": "ADD",
-                                "input": {
-                                  "_class": "LinearOperation",
-                                  "value": {
-                                    "specificType": "ADD",
-                                    "input": {
-                                      "_class": "BinaryOperation",
-                                      "value": {
-                                        "type": "MUL",
-                                        "argument1": {
-                                          "_class": "YClampedGradient",
-                                          "value": {
-                                            "fromY": 56,
-                                            "toY": 312,
-                                            "fromValue": 1.0,
-                                            "toValue": 0.0
-                                          }
-                                        },
-                                        "argument2": {
-                                          "_class": "LinearOperation",
-                                          "value": {
-                                            "specificType": "ADD",
-                                            "input": {
-                                              "_class": "BinaryOperation",
-                                              "value": {
-                                                "type": "ADD",
-                                                "argument1": {
-                                                  "_class": "EndIslands"
-                                                },
-                                                "argument2": {
-                                                  "_class": "InterpolatedNoiseSampler",
-                                                  "value": {
-                                                    "scaledXzScale": 171.103,
-                                                    "scaledYScale": 171.103,
-                                                    "xzFactor": 80.0,
-                                                    "yFactor": 160.0,
-                                                    "smearScaleMultiplier": 4.0,
-                                                    "maxValue": 173.10299999999998,
-                                                    "xzScale": 0.25,
-                                                    "yScale": 0.25
-                                                  }
-                                                },
-                                                "minValue": -Infinity,
-                                                "maxValue": Infinity
-                                              }
-                                            },
-                                            "minValue": -Infinity,
-                                            "maxValue": Infinity,
-                                            "argument": 23.4375
-                                          }
-                                        },
-                                        "minValue": NaN,
-                                        "maxValue": NaN
-                                      }
-                                    },
-                                    "minValue": NaN,
-                                    "maxValue": NaN,
-                                    "argument": -23.4375
-                                  }
-                                },
-                                "minValue": NaN,
-                                "maxValue": NaN,
-                                "argument": 0.234375
-                              }
-                            },
-                            "minValue": NaN,
-                            "maxValue": NaN
-                          }
-                        },
-                        "minValue": NaN,
-                        "maxValue": NaN,
-                        "argument": -0.234375
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "minValue": -Infinity,
-            "maxValue": Infinity,
-            "argument": 0.64
-          }
-        },
-        "minValue": -0.4583333333333333,
-        "maxValue": 0.4583333333333333
-      }
-    },
-    "veinToggle": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "veinRidged": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "veinGap": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    }
-  },
-  "caves": {
-    "barrierNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "fluidLevelFloodednessNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "fluidLevelSpreadNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "lavaNoise": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "temperature": {
-      "_class": "ShiftedNoise",
-      "value": {
-        "shiftX": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftA",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "shiftY": {
-          "_class": "Constant",
-          "value": {
-            "value": 0.0
-          }
-        },
-        "shiftZ": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftB",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "xzScale": 0.25,
-        "yScale": 0.0,
-        "noise": "temperature"
-      }
-    },
-    "vegetation": {
-      "_class": "ShiftedNoise",
-      "value": {
-        "shiftX": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftA",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "shiftY": {
-          "_class": "Constant",
-          "value": {
-            "value": 0.0
-          }
-        },
-        "shiftZ": {
-          "_class": "Wrapping",
-          "value": {
-            "type": "FlatCache",
-            "wrapped": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Cache2D",
-                "wrapped": {
-                  "_class": "ShiftB",
-                  "value": {
-                    "offsetNoise": "offset"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "xzScale": 0.25,
-        "yScale": 0.0,
-        "noise": "vegetation"
-      }
-    },
-    "continents": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "erosion": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "depth": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "ridges": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "initialDensityWithoutJaggedness": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "finalDensity": {
-      "_class": "UnaryOperation",
-      "value": {
-        "type": "SQUEEZE",
-        "input": {
-          "_class": "LinearOperation",
-          "value": {
-            "specificType": "MUL",
-            "input": {
-              "_class": "Wrapping",
-              "value": {
-                "type": "Interpolated",
-                "wrapped": {
-                  "_class": "BlendDensity",
-                  "value": {
-                    "input": {
-                      "_class": "LinearOperation",
-                      "value": {
-                        "specificType": "ADD",
-                        "input": {
-                          "_class": "BinaryOperation",
-                          "value": {
-                            "type": "MUL",
-                            "argument1": {
-                              "_class": "YClampedGradient",
-                              "value": {
-                                "fromY": -72,
-                                "toY": -40,
-                                "fromValue": 0.0,
-                                "toValue": 1.0
-                              }
-                            },
-                            "argument2": {
-                              "_class": "LinearOperation",
-                              "value": {
-                                "specificType": "ADD",
-                                "input": {
-                                  "_class": "LinearOperation",
-                                  "value": {
-                                    "specificType": "ADD",
-                                    "input": {
-                                      "_class": "BinaryOperation",
-                                      "value": {
-                                        "type": "MUL",
-                                        "argument1": {
-                                          "_class": "YClampedGradient",
-                                          "value": {
-                                            "fromY": 104,
-                                            "toY": 128,
-                                            "fromValue": 1.0,
-                                            "toValue": 0.0
-                                          }
-                                        },
-                                        "argument2": {
-                                          "_class": "LinearOperation",
-                                          "value": {
-                                            "specificType": "ADD",
-                                            "input": {
-                                              "_class": "InterpolatedNoiseSampler",
-                                              "value": {
-                                                "scaledXzScale": 171.103,
-                                                "scaledYScale": 256.6545,
-                                                "xzFactor": 80.0,
-                                                "yFactor": 60.0,
-                                                "smearScaleMultiplier": 8.0,
-                                                "maxValue": 258.65450000000004,
-                                                "xzScale": 0.25,
-                                                "yScale": 0.375
-                                              }
-                                            },
-                                            "minValue": -Infinity,
-                                            "maxValue": Infinity,
-                                            "argument": -0.9375
-                                          }
-                                        },
-                                        "minValue": NaN,
-                                        "maxValue": NaN
-                                      }
-                                    },
-                                    "minValue": NaN,
-                                    "maxValue": NaN,
-                                    "argument": 0.9375
-                                  }
-                                },
-                                "minValue": NaN,
-                                "maxValue": NaN,
-                                "argument": -2.5
-                              }
-                            },
-                            "minValue": NaN,
-                            "maxValue": NaN
-                          }
-                        },
-                        "minValue": NaN,
-                        "maxValue": NaN,
-                        "argument": 2.5
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "minValue": -Infinity,
-            "maxValue": Infinity,
-            "argument": 0.64
-          }
-        },
-        "minValue": -0.4583333333333333,
-        "maxValue": 0.4583333333333333
-      }
-    },
-    "veinToggle": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "veinRidged": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
-      }
-    },
-    "veinGap": {
-      "_class": "Constant",
-      "value": {
-        "value": 0.0
       }
     }
   }
