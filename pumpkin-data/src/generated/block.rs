@@ -188625,6 +188625,8 @@ impl Block {
                 conditions: Some(&[LootCondition::EntityProperties {
                     entity: "this",
                     expected_type: None,
+                    is_on_fire: None,
+                    mainhand_enchantment_tag: None,
                 }]),
                 functions: None,
             }]),
@@ -310280,6 +310282,8 @@ impl Block {
                         LootCondition::EntityProperties {
                             entity: "this",
                             expected_type: None,
+                            is_on_fire: None,
+                            mainhand_enchantment_tag: None,
                         },
                     ]),
                     functions: None,
