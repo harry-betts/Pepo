@@ -568498,441 +568498,6 @@ impl Block {
     #[doc = r" Get the properties of the block."]
     pub fn properties(&self, state_id: BlockStateId) -> Option<Box<dyn BlockProperties>> {
         Some(match self.id.as_u16() {
-            369 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::OAK_FENCE_GATE,
-            )),
-            628 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::SPRUCE_FENCE_GATE,
-            )),
-            629 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::BIRCH_FENCE_GATE,
-            )),
-            630 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::JUNGLE_FENCE_GATE,
-            )),
-            631 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::ACACIA_FENCE_GATE,
-            )),
-            632 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::CHERRY_FENCE_GATE,
-            )),
-            633 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::DARK_OAK_FENCE_GATE,
-            )),
-            634 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::PALE_OAK_FENCE_GATE,
-            )),
-            635 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::MANGROVE_FENCE_GATE,
-            )),
-            636 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::BAMBOO_FENCE_GATE,
-            )),
-            893 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::CRIMSON_FENCE_GATE,
-            )),
-            894 => Box::new(OakFenceGateLikeProperties::from_state_id(
-                state_id,
-                &Block::WARPED_FENCE_GATE,
-            )),
-            298 => Box::new(CakeLikeProperties::from_state_id(state_id, &Block::CAKE)),
-            283 => Box::new(JukeboxLikeProperties::from_state_id(
-                state_id,
-                &Block::JUKEBOX,
-            )),
-            295 => Box::new(NetherPortalLikeProperties::from_state_id(
-                state_id,
-                &Block::NETHER_PORTAL,
-            )),
-            1189 => Box::new(PaleMossCarpetLikeProperties::from_state_id(
-                state_id,
-                &Block::PALE_MOSS_CARPET,
-            )),
-            379 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::RESIN_BRICK_WALL,
-            )),
-            409 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::COBBLESTONE_WALL,
-            )),
-            410 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::MOSSY_COBBLESTONE_WALL,
-            )),
-            824 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::BRICK_WALL,
-            )),
-            825 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::PRISMARINE_WALL,
-            )),
-            826 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::RED_SANDSTONE_WALL,
-            )),
-            827 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::MOSSY_STONE_BRICK_WALL,
-            )),
-            828 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::GRANITE_WALL,
-            )),
-            829 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::STONE_BRICK_WALL,
-            )),
-            830 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::MUD_BRICK_WALL,
-            )),
-            831 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::NETHER_BRICK_WALL,
-            )),
-            832 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::ANDESITE_WALL,
-            )),
-            833 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::RED_NETHER_BRICK_WALL,
-            )),
-            834 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::SANDSTONE_WALL,
-            )),
-            835 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::END_STONE_BRICK_WALL,
-            )),
-            836 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::DIORITE_WALL,
-            )),
-            926 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::BLACKSTONE_WALL,
-            )),
-            934 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::POLISHED_BLACKSTONE_BRICK_WALL,
-            )),
-            940 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::POLISHED_BLACKSTONE_WALL,
-            )),
-            987 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::TUFF_WALL,
-            )),
-            991 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::POLISHED_TUFF_WALL,
-            )),
-            996 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::TUFF_BRICK_WALL,
-            )),
-            1002 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::SULFUR_WALL,
-            )),
-            1006 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::POLISHED_SULFUR_WALL,
-            )),
-            1010 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::SULFUR_BRICK_WALL,
-            )),
-            1015 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::CINNABAR_WALL,
-            )),
-            1019 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::POLISHED_CINNABAR_WALL,
-            )),
-            1023 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::CINNABAR_BRICK_WALL,
-            )),
-            1155 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::COBBLED_DEEPSLATE_WALL,
-            )),
-            1159 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::POLISHED_DEEPSLATE_WALL,
-            )),
-            1163 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::DEEPSLATE_TILE_WALL,
-            )),
-            1167 => Box::new(ResinBrickWallLikeProperties::from_state_id(
-                state_id,
-                &Block::DEEPSLATE_BRICK_WALL,
-            )),
-            747 => Box::new(DriedGhastLikeProperties::from_state_id(
-                state_id,
-                &Block::DRIED_GHAST,
-            )),
-            156 => Box::new(MovingPistonLikeProperties::from_state_id(
-                state_id,
-                &Block::MOVING_PISTON,
-            )),
-            139 => Box::new(PistonHeadLikeProperties::from_state_id(
-                state_id,
-                &Block::PISTON_HEAD,
-            )),
-            1029 => Box::new(CalibratedSculkSensorLikeProperties::from_state_id(
-                state_id,
-                &Block::CALIBRATED_SCULK_SENSOR,
-            )),
-            1028 => Box::new(SculkSensorLikeProperties::from_state_id(
-                state_id,
-                &Block::SCULK_SENSOR,
-            )),
-            128 => Box::new(StickyPistonLikeProperties::from_state_id(
-                state_id,
-                &Block::STICKY_PISTON,
-            )),
-            138 => Box::new(StickyPistonLikeProperties::from_state_id(
-                state_id,
-                &Block::PISTON,
-            )),
-            202 => Box::new(RedstoneWireLikeProperties::from_state_id(
-                state_id,
-                &Block::REDSTONE_WIRE,
-            )),
-            179 => Box::new(ChiseledBookshelfLikeProperties::from_state_id(
-                state_id,
-                &Block::CHISELED_BOOKSHELF,
-            )),
-            905 => Box::new(StructureBlockLikeProperties::from_state_id(
-                state_id,
-                &Block::STRUCTURE_BLOCK,
-            )),
-            657 => Box::new(ChorusFlowerLikeProperties::from_state_id(
-                state_id,
-                &Block::CHORUS_FLOWER,
-            )),
-            279 => Box::new(CactusLikeProperties::from_state_id(
-                state_id,
-                &Block::CACTUS,
-            )),
-            282 => Box::new(CactusLikeProperties::from_state_id(
-                state_id,
-                &Block::SUGAR_CANE,
-            )),
-            196 => Box::new(FireLikeProperties::from_state_id(state_id, &Block::FIRE)),
-            477 => Box::new(HopperLikeProperties::from_state_id(
-                state_id,
-                &Block::HOPPER,
-            )),
-            1185 => Box::new(TrialSpawnerLikeProperties::from_state_id(
-                state_id,
-                &Block::TRIAL_SPAWNER,
-            )),
-            837 => Box::new(ScaffoldingLikeProperties::from_state_id(
-                state_id,
-                &Block::SCAFFOLDING,
-            )),
-            473 => Box::new(ComparatorLikeProperties::from_state_id(
-                state_id,
-                &Block::COMPARATOR,
-            )),
-            195 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::WALL_TORCH,
-            )),
-            291 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::SOUL_WALL_TORCH,
-            )),
-            293 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::COPPER_WALL_TORCH,
-            )),
-            296 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::CARVED_PUMPKIN,
-            )),
-            297 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::JACK_O_LANTERN,
-            )),
-            362 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::ATTACHED_PUMPKIN_STEM,
-            )),
-            363 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::ATTACHED_MELON_STEM,
-            )),
-            467 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::ANVIL,
-            )),
-            468 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::CHIPPED_ANVIL,
-            )),
-            469 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::DAMAGED_ANVIL,
-            )),
-            579 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::WHITE_WALL_BANNER,
-            )),
-            580 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::ORANGE_WALL_BANNER,
-            )),
-            581 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::MAGENTA_WALL_BANNER,
-            )),
-            582 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHT_BLUE_WALL_BANNER,
-            )),
-            583 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::YELLOW_WALL_BANNER,
-            )),
-            584 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::LIME_WALL_BANNER,
-            )),
-            585 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::PINK_WALL_BANNER,
-            )),
-            586 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::GRAY_WALL_BANNER,
-            )),
-            587 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHT_GRAY_WALL_BANNER,
-            )),
-            588 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::CYAN_WALL_BANNER,
-            )),
-            589 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::PURPLE_WALL_BANNER,
-            )),
-            590 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::BLUE_WALL_BANNER,
-            )),
-            591 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::BROWN_WALL_BANNER,
-            )),
-            592 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::GREEN_WALL_BANNER,
-            )),
-            593 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::RED_WALL_BANNER,
-            )),
-            594 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::BLACK_WALL_BANNER,
-            )),
-            694 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::WHITE_GLAZED_TERRACOTTA,
-            )),
-            695 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::ORANGE_GLAZED_TERRACOTTA,
-            )),
-            696 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::MAGENTA_GLAZED_TERRACOTTA,
-            )),
-            697 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHT_BLUE_GLAZED_TERRACOTTA,
-            )),
-            698 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::YELLOW_GLAZED_TERRACOTTA,
-            )),
-            699 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::LIME_GLAZED_TERRACOTTA,
-            )),
-            700 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::PINK_GLAZED_TERRACOTTA,
-            )),
-            701 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::GRAY_GLAZED_TERRACOTTA,
-            )),
-            702 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHT_GRAY_GLAZED_TERRACOTTA,
-            )),
-            703 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::CYAN_GLAZED_TERRACOTTA,
-            )),
-            704 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::PURPLE_GLAZED_TERRACOTTA,
-            )),
-            705 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::BLUE_GLAZED_TERRACOTTA,
-            )),
-            706 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::BROWN_GLAZED_TERRACOTTA,
-            )),
-            707 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::GREEN_GLAZED_TERRACOTTA,
-            )),
-            708 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::RED_GLAZED_TERRACOTTA,
-            )),
-            709 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::BLACK_GLAZED_TERRACOTTA,
-            )),
-            838 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::LOOM,
-            )),
-            847 => Box::new(WallTorchLikeProperties::from_state_id(
-                state_id,
-                &Block::STONECUTTER,
-            )),
-            1186 => Box::new(VaultLikeProperties::from_state_id(state_id, &Block::VAULT)),
             844 => Box::new(GrindstoneLikeProperties::from_state_id(
                 state_id,
                 &Block::GRINDSTONE,
@@ -568994,93 +568559,346 @@ impl Block {
                 state_id,
                 &Block::POLISHED_BLACKSTONE_BUTTON,
             )),
-            299 => Box::new(RepeaterLikeProperties::from_state_id(
+            369 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::REPEATER,
+                &Block::OAK_FENCE_GATE,
             )),
-            220 => Box::new(OakDoorLikeProperties::from_state_id(
+            628 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::OAK_DOOR,
+                &Block::SPRUCE_FENCE_GATE,
             )),
-            260 => Box::new(OakDoorLikeProperties::from_state_id(
+            629 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::IRON_DOOR,
+                &Block::BIRCH_FENCE_GATE,
             )),
-            646 => Box::new(OakDoorLikeProperties::from_state_id(
+            630 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::SPRUCE_DOOR,
+                &Block::JUNGLE_FENCE_GATE,
             )),
-            647 => Box::new(OakDoorLikeProperties::from_state_id(
+            631 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::BIRCH_DOOR,
+                &Block::ACACIA_FENCE_GATE,
             )),
-            648 => Box::new(OakDoorLikeProperties::from_state_id(
+            632 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::JUNGLE_DOOR,
+                &Block::CHERRY_FENCE_GATE,
             )),
-            649 => Box::new(OakDoorLikeProperties::from_state_id(
+            633 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::ACACIA_DOOR,
+                &Block::DARK_OAK_FENCE_GATE,
             )),
-            650 => Box::new(OakDoorLikeProperties::from_state_id(
+            634 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::CHERRY_DOOR,
+                &Block::PALE_OAK_FENCE_GATE,
             )),
-            651 => Box::new(OakDoorLikeProperties::from_state_id(
+            635 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::DARK_OAK_DOOR,
+                &Block::MANGROVE_FENCE_GATE,
             )),
-            652 => Box::new(OakDoorLikeProperties::from_state_id(
+            636 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::PALE_OAK_DOOR,
+                &Block::BAMBOO_FENCE_GATE,
             )),
-            653 => Box::new(OakDoorLikeProperties::from_state_id(
+            893 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::MANGROVE_DOOR,
+                &Block::CRIMSON_FENCE_GATE,
             )),
-            654 => Box::new(OakDoorLikeProperties::from_state_id(
+            894 => Box::new(OakFenceGateLikeProperties::from_state_id(
                 state_id,
-                &Block::BAMBOO_DOOR,
+                &Block::WARPED_FENCE_GATE,
             )),
-            899 => Box::new(OakDoorLikeProperties::from_state_id(
+            20 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::CRIMSON_DOOR,
+                &Block::PALE_OAK_WOOD,
             )),
-            900 => Box::new(OakDoorLikeProperties::from_state_id(
+            49 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::WARPED_DOOR,
+                &Block::OAK_LOG,
             )),
-            1076 => Box::new(OakDoorLikeProperties::from_state_id(
+            50 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::COPPER_DOOR,
+                &Block::SPRUCE_LOG,
             )),
-            1077 => Box::new(OakDoorLikeProperties::from_state_id(
+            51 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::EXPOSED_COPPER_DOOR,
+                &Block::BIRCH_LOG,
             )),
-            1078 => Box::new(OakDoorLikeProperties::from_state_id(
+            52 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::WEATHERED_COPPER_DOOR,
+                &Block::JUNGLE_LOG,
             )),
-            1079 => Box::new(OakDoorLikeProperties::from_state_id(
+            53 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::OXIDIZED_COPPER_DOOR,
+                &Block::ACACIA_LOG,
             )),
-            1080 => Box::new(OakDoorLikeProperties::from_state_id(
+            54 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::WAXED_COPPER_DOOR,
+                &Block::CHERRY_LOG,
             )),
-            1081 => Box::new(OakDoorLikeProperties::from_state_id(
+            55 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::WAXED_EXPOSED_COPPER_DOOR,
+                &Block::DARK_OAK_LOG,
             )),
-            1082 => Box::new(OakDoorLikeProperties::from_state_id(
+            56 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::WAXED_WEATHERED_COPPER_DOOR,
+                &Block::PALE_OAK_LOG,
             )),
-            1083 => Box::new(OakDoorLikeProperties::from_state_id(
+            57 => Box::new(PaleOakWoodLikeProperties::from_state_id(
                 state_id,
-                &Block::WAXED_OXIDIZED_COPPER_DOOR,
+                &Block::MANGROVE_LOG,
+            )),
+            59 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::MUDDY_MANGROVE_ROOTS,
+            )),
+            60 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::BAMBOO_BLOCK,
+            )),
+            61 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_SPRUCE_LOG,
+            )),
+            62 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_BIRCH_LOG,
+            )),
+            63 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_JUNGLE_LOG,
+            )),
+            64 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_ACACIA_LOG,
+            )),
+            65 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_CHERRY_LOG,
+            )),
+            66 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_DARK_OAK_LOG,
+            )),
+            67 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_PALE_OAK_LOG,
+            )),
+            68 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_OAK_LOG,
+            )),
+            69 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_MANGROVE_LOG,
+            )),
+            70 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_BAMBOO_BLOCK,
+            )),
+            71 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::OAK_WOOD,
+            )),
+            72 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::SPRUCE_WOOD,
+            )),
+            73 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::BIRCH_WOOD,
+            )),
+            74 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::JUNGLE_WOOD,
+            )),
+            75 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::ACACIA_WOOD,
+            )),
+            76 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::CHERRY_WOOD,
+            )),
+            77 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::DARK_OAK_WOOD,
+            )),
+            78 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::MANGROVE_WOOD,
+            )),
+            79 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_OAK_WOOD,
+            )),
+            80 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_SPRUCE_WOOD,
+            )),
+            81 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_BIRCH_WOOD,
+            )),
+            82 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_JUNGLE_WOOD,
+            )),
+            83 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_ACACIA_WOOD,
+            )),
+            84 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_CHERRY_WOOD,
+            )),
+            85 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_DARK_OAK_WOOD,
+            )),
+            86 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_PALE_OAK_WOOD,
+            )),
+            87 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_MANGROVE_WOOD,
+            )),
+            288 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::BASALT,
+            )),
+            289 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::POLISHED_BASALT,
+            )),
+            480 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::QUARTZ_PILLAR,
+            )),
+            537 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::HAY_BLOCK,
+            )),
+            659 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::PURPUR_PILLAR,
+            )),
+            674 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::BONE_BLOCK,
+            )),
+            862 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::WARPED_STEM,
+            )),
+            863 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_WARPED_STEM,
+            )),
+            864 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::WARPED_HYPHAE,
+            )),
+            865 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_WARPED_HYPHAE,
+            )),
+            871 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::CRIMSON_STEM,
+            )),
+            872 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_CRIMSON_STEM,
+            )),
+            873 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::CRIMSON_HYPHAE,
+            )),
+            874 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::STRIPPED_CRIMSON_HYPHAE,
+            )),
+            1151 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::DEEPSLATE,
+            )),
+            1171 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::INFESTED_DEEPSLATE,
+            )),
+            1178 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::OCHRE_FROGLIGHT,
+            )),
+            1179 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::VERDANT_FROGLIGHT,
+            )),
+            1180 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+                state_id,
+                &Block::PEARLESCENT_FROGLIGHT,
+            )),
+            199 => Box::new(CreakingHeartLikeProperties::from_state_id(
+                state_id,
+                &Block::CREAKING_HEART,
+            )),
+            350 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::IRON_CHAIN,
+            )),
+            351 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::COPPER_CHAIN,
+            )),
+            352 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::EXPOSED_COPPER_CHAIN,
+            )),
+            353 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::WEATHERED_COPPER_CHAIN,
+            )),
+            354 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::OXIDIZED_COPPER_CHAIN,
+            )),
+            355 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_COPPER_CHAIN,
+            )),
+            356 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_EXPOSED_COPPER_CHAIN,
+            )),
+            357 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_WEATHERED_COPPER_CHAIN,
+            )),
+            358 => Box::new(IronChainLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_OXIDIZED_COPPER_CHAIN,
+            )),
+            298 => Box::new(CakeLikeProperties::from_state_id(state_id, &Block::CAKE)),
+            283 => Box::new(JukeboxLikeProperties::from_state_id(
+                state_id,
+                &Block::JUKEBOX,
+            )),
+            126 => Box::new(PoweredRailLikeProperties::from_state_id(
+                state_id,
+                &Block::POWERED_RAIL,
+            )),
+            127 => Box::new(PoweredRailLikeProperties::from_state_id(
+                state_id,
+                &Block::DETECTOR_RAIL,
+            )),
+            482 => Box::new(PoweredRailLikeProperties::from_state_id(
+                state_id,
+                &Block::ACTIVATOR_RAIL,
+            )),
+            747 => Box::new(DriedGhastLikeProperties::from_state_id(
+                state_id,
+                &Block::DRIED_GHAST,
             )),
             200 => Box::new(OakStairsLikeProperties::from_state_id(
                 state_id,
@@ -569338,9 +569156,482 @@ impl Block {
                 state_id,
                 &Block::DEEPSLATE_BRICK_STAIRS,
             )),
-            1147 => Box::new(SmallDripleafLikeProperties::from_state_id(
+            128 => Box::new(StickyPistonLikeProperties::from_state_id(
                 state_id,
-                &Block::SMALL_DRIPLEAF,
+                &Block::STICKY_PISTON,
+            )),
+            138 => Box::new(StickyPistonLikeProperties::from_state_id(
+                state_id,
+                &Block::PISTON,
+            )),
+            220 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::OAK_DOOR,
+            )),
+            260 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::IRON_DOOR,
+            )),
+            646 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::SPRUCE_DOOR,
+            )),
+            647 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::BIRCH_DOOR,
+            )),
+            648 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::JUNGLE_DOOR,
+            )),
+            649 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::ACACIA_DOOR,
+            )),
+            650 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::CHERRY_DOOR,
+            )),
+            651 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::DARK_OAK_DOOR,
+            )),
+            652 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::PALE_OAK_DOOR,
+            )),
+            653 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::MANGROVE_DOOR,
+            )),
+            654 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::BAMBOO_DOOR,
+            )),
+            899 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::CRIMSON_DOOR,
+            )),
+            900 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::WARPED_DOOR,
+            )),
+            1076 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::COPPER_DOOR,
+            )),
+            1077 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::EXPOSED_COPPER_DOOR,
+            )),
+            1078 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::WEATHERED_COPPER_DOOR,
+            )),
+            1079 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::OXIDIZED_COPPER_DOOR,
+            )),
+            1080 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_COPPER_DOOR,
+            )),
+            1081 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_EXPOSED_COPPER_DOOR,
+            )),
+            1082 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_WEATHERED_COPPER_DOOR,
+            )),
+            1083 => Box::new(OakDoorLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_OXIDIZED_COPPER_DOOR,
+            )),
+            179 => Box::new(ChiseledBookshelfLikeProperties::from_state_id(
+                state_id,
+                &Block::CHISELED_BOOKSHELF,
+            )),
+            657 => Box::new(ChorusFlowerLikeProperties::from_state_id(
+                state_id,
+                &Block::CHORUS_FLOWER,
+            )),
+            279 => Box::new(CactusLikeProperties::from_state_id(
+                state_id,
+                &Block::CACTUS,
+            )),
+            282 => Box::new(CactusLikeProperties::from_state_id(
+                state_id,
+                &Block::SUGAR_CANE,
+            )),
+            196 => Box::new(FireLikeProperties::from_state_id(state_id, &Block::FIRE)),
+            110 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::WHITE_BED,
+            )),
+            111 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::ORANGE_BED,
+            )),
+            112 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::MAGENTA_BED,
+            )),
+            113 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_BLUE_BED,
+            )),
+            114 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::YELLOW_BED,
+            )),
+            115 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::LIME_BED,
+            )),
+            116 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::PINK_BED,
+            )),
+            117 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::GRAY_BED,
+            )),
+            118 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_GRAY_BED,
+            )),
+            119 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::CYAN_BED,
+            )),
+            120 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::PURPLE_BED,
+            )),
+            121 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::BLUE_BED,
+            )),
+            122 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::BROWN_BED,
+            )),
+            123 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::GREEN_BED,
+            )),
+            124 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::RED_BED,
+            )),
+            125 => Box::new(WhiteBedLikeProperties::from_state_id(
+                state_id,
+                &Block::BLACK_BED,
+            )),
+            477 => Box::new(HopperLikeProperties::from_state_id(
+                state_id,
+                &Block::HOPPER,
+            )),
+            1029 => Box::new(CalibratedSculkSensorLikeProperties::from_state_id(
+                state_id,
+                &Block::CALIBRATED_SCULK_SENSOR,
+            )),
+            1028 => Box::new(SculkSensorLikeProperties::from_state_id(
+                state_id,
+                &Block::SCULK_SENSOR,
+            )),
+            1189 => Box::new(PaleMossCarpetLikeProperties::from_state_id(
+                state_id,
+                &Block::PALE_MOSS_CARPET,
+            )),
+            837 => Box::new(ScaffoldingLikeProperties::from_state_id(
+                state_id,
+                &Block::SCAFFOLDING,
+            )),
+            1186 => Box::new(VaultLikeProperties::from_state_id(state_id, &Block::VAULT)),
+            1185 => Box::new(TrialSpawnerLikeProperties::from_state_id(
+                state_id,
+                &Block::TRIAL_SPAWNER,
+            )),
+            1033 => Box::new(SculkShriekerLikeProperties::from_state_id(
+                state_id,
+                &Block::SCULK_SHRIEKER,
+            )),
+            848 => Box::new(BellLikeProperties::from_state_id(state_id, &Block::BELL)),
+            180 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::ACACIA_SHELF,
+            )),
+            181 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::BAMBOO_SHELF,
+            )),
+            182 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::BIRCH_SHELF,
+            )),
+            183 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::CHERRY_SHELF,
+            )),
+            184 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::CRIMSON_SHELF,
+            )),
+            185 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::DARK_OAK_SHELF,
+            )),
+            186 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::JUNGLE_SHELF,
+            )),
+            187 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::MANGROVE_SHELF,
+            )),
+            188 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::OAK_SHELF,
+            )),
+            189 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::PALE_OAK_SHELF,
+            )),
+            190 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::SPRUCE_SHELF,
+            )),
+            191 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+                state_id,
+                &Block::WARPED_SHELF,
+            )),
+            299 => Box::new(RepeaterLikeProperties::from_state_id(
+                state_id,
+                &Block::REPEATER,
+            )),
+            918 => Box::new(RespawnAnchorLikeProperties::from_state_id(
+                state_id,
+                &Block::RESPAWN_ANCHOR,
+            )),
+            386 => Box::new(BrewingStandLikeProperties::from_state_id(
+                state_id,
+                &Block::BREWING_STAND,
+            )),
+            276 => Box::new(SnowLikeProperties::from_state_id(state_id, &Block::SNOW)),
+            195 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::WALL_TORCH,
+            )),
+            291 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::SOUL_WALL_TORCH,
+            )),
+            293 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::COPPER_WALL_TORCH,
+            )),
+            296 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::CARVED_PUMPKIN,
+            )),
+            297 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::JACK_O_LANTERN,
+            )),
+            362 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::ATTACHED_PUMPKIN_STEM,
+            )),
+            363 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::ATTACHED_MELON_STEM,
+            )),
+            467 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::ANVIL,
+            )),
+            468 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::CHIPPED_ANVIL,
+            )),
+            469 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::DAMAGED_ANVIL,
+            )),
+            579 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::WHITE_WALL_BANNER,
+            )),
+            580 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::ORANGE_WALL_BANNER,
+            )),
+            581 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::MAGENTA_WALL_BANNER,
+            )),
+            582 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_BLUE_WALL_BANNER,
+            )),
+            583 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::YELLOW_WALL_BANNER,
+            )),
+            584 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::LIME_WALL_BANNER,
+            )),
+            585 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::PINK_WALL_BANNER,
+            )),
+            586 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::GRAY_WALL_BANNER,
+            )),
+            587 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_GRAY_WALL_BANNER,
+            )),
+            588 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::CYAN_WALL_BANNER,
+            )),
+            589 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::PURPLE_WALL_BANNER,
+            )),
+            590 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::BLUE_WALL_BANNER,
+            )),
+            591 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::BROWN_WALL_BANNER,
+            )),
+            592 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::GREEN_WALL_BANNER,
+            )),
+            593 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::RED_WALL_BANNER,
+            )),
+            594 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::BLACK_WALL_BANNER,
+            )),
+            694 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::WHITE_GLAZED_TERRACOTTA,
+            )),
+            695 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::ORANGE_GLAZED_TERRACOTTA,
+            )),
+            696 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::MAGENTA_GLAZED_TERRACOTTA,
+            )),
+            697 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_BLUE_GLAZED_TERRACOTTA,
+            )),
+            698 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::YELLOW_GLAZED_TERRACOTTA,
+            )),
+            699 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::LIME_GLAZED_TERRACOTTA,
+            )),
+            700 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::PINK_GLAZED_TERRACOTTA,
+            )),
+            701 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::GRAY_GLAZED_TERRACOTTA,
+            )),
+            702 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_GRAY_GLAZED_TERRACOTTA,
+            )),
+            703 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::CYAN_GLAZED_TERRACOTTA,
+            )),
+            704 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::PURPLE_GLAZED_TERRACOTTA,
+            )),
+            705 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::BLUE_GLAZED_TERRACOTTA,
+            )),
+            706 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::BROWN_GLAZED_TERRACOTTA,
+            )),
+            707 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::GREEN_GLAZED_TERRACOTTA,
+            )),
+            708 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::RED_GLAZED_TERRACOTTA,
+            )),
+            709 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::BLACK_GLAZED_TERRACOTTA,
+            )),
+            838 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::LOOM,
+            )),
+            847 => Box::new(WallTorchLikeProperties::from_state_id(
+                state_id,
+                &Block::STONECUTTER,
+            )),
+            201 => Box::new(ChestLikeProperties::from_state_id(state_id, &Block::CHEST)),
+            470 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::TRAPPED_CHEST,
+            )),
+            1108 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::COPPER_CHEST,
+            )),
+            1109 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::EXPOSED_COPPER_CHEST,
+            )),
+            1110 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::WEATHERED_COPPER_CHEST,
+            )),
+            1111 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::OXIDIZED_COPPER_CHEST,
+            )),
+            1112 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_COPPER_CHEST,
+            )),
+            1113 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_EXPOSED_COPPER_CHEST,
+            )),
+            1114 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_WEATHERED_COPPER_CHEST,
+            )),
+            1115 => Box::new(ChestLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_OXIDIZED_COPPER_CHEST,
             )),
             454 => Box::new(SkeletonWallSkullLikeProperties::from_state_id(
                 state_id,
@@ -569458,86 +569749,13 @@ impl Block {
                 state_id,
                 &Block::LECTERN,
             )),
-            848 => Box::new(BellLikeProperties::from_state_id(state_id, &Block::BELL)),
             401 => Box::new(TripwireHookLikeProperties::from_state_id(
                 state_id,
                 &Block::TRIPWIRE_HOOK,
             )),
-            180 => Box::new(AcaciaShelfLikeProperties::from_state_id(
+            473 => Box::new(ComparatorLikeProperties::from_state_id(
                 state_id,
-                &Block::ACACIA_SHELF,
-            )),
-            181 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::BAMBOO_SHELF,
-            )),
-            182 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::BIRCH_SHELF,
-            )),
-            183 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::CHERRY_SHELF,
-            )),
-            184 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::CRIMSON_SHELF,
-            )),
-            185 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::DARK_OAK_SHELF,
-            )),
-            186 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::JUNGLE_SHELF,
-            )),
-            187 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::MANGROVE_SHELF,
-            )),
-            188 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::OAK_SHELF,
-            )),
-            189 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::PALE_OAK_SHELF,
-            )),
-            190 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::SPRUCE_SHELF,
-            )),
-            191 => Box::new(AcaciaShelfLikeProperties::from_state_id(
-                state_id,
-                &Block::WARPED_SHELF,
-            )),
-            392 => Box::new(EndPortalFrameLikeProperties::from_state_id(
-                state_id,
-                &Block::END_PORTAL_FRAME,
-            )),
-            209 => Box::new(FurnaceLikeProperties::from_state_id(
-                state_id,
-                &Block::FURNACE,
-            )),
-            274 => Box::new(FurnaceLikeProperties::from_state_id(
-                state_id,
-                &Block::REDSTONE_WALL_TORCH,
-            )),
-            840 => Box::new(FurnaceLikeProperties::from_state_id(
-                state_id,
-                &Block::SMOKER,
-            )),
-            841 => Box::new(FurnaceLikeProperties::from_state_id(
-                state_id,
-                &Block::BLAST_FURNACE,
-            )),
-            859 => Box::new(CampfireLikeProperties::from_state_id(
-                state_id,
-                &Block::CAMPFIRE,
-            )),
-            860 => Box::new(CampfireLikeProperties::from_state_id(
-                state_id,
-                &Block::SOUL_CAMPFIRE,
+                &Block::COMPARATOR,
             )),
             1116 => Box::new(CopperGolemStatueLikeProperties::from_state_id(
                 state_id,
@@ -569571,69 +569789,37 @@ impl Block {
                 state_id,
                 &Block::WAXED_OXIDIZED_COPPER_GOLEM_STATUE,
             )),
-            110 => Box::new(WhiteBedLikeProperties::from_state_id(
+            392 => Box::new(EndPortalFrameLikeProperties::from_state_id(
                 state_id,
-                &Block::WHITE_BED,
+                &Block::END_PORTAL_FRAME,
             )),
-            111 => Box::new(WhiteBedLikeProperties::from_state_id(
+            209 => Box::new(FurnaceLikeProperties::from_state_id(
                 state_id,
-                &Block::ORANGE_BED,
+                &Block::FURNACE,
             )),
-            112 => Box::new(WhiteBedLikeProperties::from_state_id(
+            274 => Box::new(FurnaceLikeProperties::from_state_id(
                 state_id,
-                &Block::MAGENTA_BED,
+                &Block::REDSTONE_WALL_TORCH,
             )),
-            113 => Box::new(WhiteBedLikeProperties::from_state_id(
+            840 => Box::new(FurnaceLikeProperties::from_state_id(
                 state_id,
-                &Block::LIGHT_BLUE_BED,
+                &Block::SMOKER,
             )),
-            114 => Box::new(WhiteBedLikeProperties::from_state_id(
+            841 => Box::new(FurnaceLikeProperties::from_state_id(
                 state_id,
-                &Block::YELLOW_BED,
+                &Block::BLAST_FURNACE,
             )),
-            115 => Box::new(WhiteBedLikeProperties::from_state_id(
+            859 => Box::new(CampfireLikeProperties::from_state_id(
                 state_id,
-                &Block::LIME_BED,
+                &Block::CAMPFIRE,
             )),
-            116 => Box::new(WhiteBedLikeProperties::from_state_id(
+            860 => Box::new(CampfireLikeProperties::from_state_id(
                 state_id,
-                &Block::PINK_BED,
+                &Block::SOUL_CAMPFIRE,
             )),
-            117 => Box::new(WhiteBedLikeProperties::from_state_id(
+            1147 => Box::new(SmallDripleafLikeProperties::from_state_id(
                 state_id,
-                &Block::GRAY_BED,
-            )),
-            118 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHT_GRAY_BED,
-            )),
-            119 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::CYAN_BED,
-            )),
-            120 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::PURPLE_BED,
-            )),
-            121 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::BLUE_BED,
-            )),
-            122 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::BROWN_BED,
-            )),
-            123 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::GREEN_BED,
-            )),
-            124 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::RED_BED,
-            )),
-            125 => Box::new(WhiteBedLikeProperties::from_state_id(
-                state_id,
-                &Block::BLACK_BED,
+                &Block::SMALL_DRIPLEAF,
             )),
             911 => Box::new(BeeNestLikeProperties::from_state_id(
                 state_id,
@@ -569799,43 +569985,6 @@ impl Block {
                 state_id,
                 &Block::BIG_DRIPLEAF,
             )),
-            201 => Box::new(ChestLikeProperties::from_state_id(state_id, &Block::CHEST)),
-            470 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::TRAPPED_CHEST,
-            )),
-            1108 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::COPPER_CHEST,
-            )),
-            1109 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::EXPOSED_COPPER_CHEST,
-            )),
-            1110 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::WEATHERED_COPPER_CHEST,
-            )),
-            1111 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::OXIDIZED_COPPER_CHEST,
-            )),
-            1112 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_COPPER_CHEST,
-            )),
-            1113 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_EXPOSED_COPPER_CHEST,
-            )),
-            1114 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_WEATHERED_COPPER_CHEST,
-            )),
-            1115 => Box::new(ChestLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_OXIDIZED_COPPER_CHEST,
-            )),
             1141 => Box::new(PinkPetalsLikeProperties::from_state_id(
                 state_id,
                 &Block::PINK_PETALS,
@@ -569849,94 +569998,6 @@ impl Block {
                 &Block::LEAF_LITTER,
             )),
             396 => Box::new(CocoaLikeProperties::from_state_id(state_id, &Block::COCOA)),
-            1033 => Box::new(SculkShriekerLikeProperties::from_state_id(
-                state_id,
-                &Block::SCULK_SHRIEKER,
-            )),
-            999 => Box::new(PotentSulfurLikeProperties::from_state_id(
-                state_id,
-                &Block::POTENT_SULFUR,
-            )),
-            792 => Box::new(BambooLikeProperties::from_state_id(
-                state_id,
-                &Block::BAMBOO,
-            )),
-            918 => Box::new(RespawnAnchorLikeProperties::from_state_id(
-                state_id,
-                &Block::RESPAWN_ANCHOR,
-            )),
-            655 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::END_ROD,
-            )),
-            677 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::SHULKER_BOX,
-            )),
-            678 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::WHITE_SHULKER_BOX,
-            )),
-            679 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::ORANGE_SHULKER_BOX,
-            )),
-            680 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::MAGENTA_SHULKER_BOX,
-            )),
-            681 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHT_BLUE_SHULKER_BOX,
-            )),
-            682 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::YELLOW_SHULKER_BOX,
-            )),
-            683 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::LIME_SHULKER_BOX,
-            )),
-            684 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::PINK_SHULKER_BOX,
-            )),
-            685 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::GRAY_SHULKER_BOX,
-            )),
-            686 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHT_GRAY_SHULKER_BOX,
-            )),
-            687 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::CYAN_SHULKER_BOX,
-            )),
-            688 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::PURPLE_SHULKER_BOX,
-            )),
-            689 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::BLUE_SHULKER_BOX,
-            )),
-            690 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::BROWN_SHULKER_BOX,
-            )),
-            691 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::GREEN_SHULKER_BOX,
-            )),
-            692 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::RED_SHULKER_BOX,
-            )),
-            693 => Box::new(EndRodLikeProperties::from_state_id(
-                state_id,
-                &Block::BLACK_SHULKER_BOX,
-            )),
             105 => Box::new(DispenserLikeProperties::from_state_id(
                 state_id,
                 &Block::DISPENSER,
@@ -569944,119 +570005,6 @@ impl Block {
             483 => Box::new(DispenserLikeProperties::from_state_id(
                 state_id,
                 &Block::DROPPER,
-            )),
-            676 => Box::new(ObserverLikeProperties::from_state_id(
-                state_id,
-                &Block::OBSERVER,
-            )),
-            1124 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::LIGHTNING_ROD,
-            )),
-            1125 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::EXPOSED_LIGHTNING_ROD,
-            )),
-            1126 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::WEATHERED_LIGHTNING_ROD,
-            )),
-            1127 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::OXIDIZED_LIGHTNING_ROD,
-            )),
-            1128 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_LIGHTNING_ROD,
-            )),
-            1129 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_EXPOSED_LIGHTNING_ROD,
-            )),
-            1130 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_WEATHERED_LIGHTNING_ROD,
-            )),
-            1131 => Box::new(LightningRodLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_OXIDIZED_LIGHTNING_ROD,
-            )),
-            839 => Box::new(BarrelLikeProperties::from_state_id(
-                state_id,
-                &Block::BARREL,
-            )),
-            980 => Box::new(AmethystClusterLikeProperties::from_state_id(
-                state_id,
-                &Block::AMETHYST_CLUSTER,
-            )),
-            981 => Box::new(AmethystClusterLikeProperties::from_state_id(
-                state_id,
-                &Block::LARGE_AMETHYST_BUD,
-            )),
-            982 => Box::new(AmethystClusterLikeProperties::from_state_id(
-                state_id,
-                &Block::MEDIUM_AMETHYST_BUD,
-            )),
-            983 => Box::new(AmethystClusterLikeProperties::from_state_id(
-                state_id,
-                &Block::SMALL_AMETHYST_BUD,
-            )),
-            407 => Box::new(CommandBlockLikeProperties::from_state_id(
-                state_id,
-                &Block::COMMAND_BLOCK,
-            )),
-            668 => Box::new(CommandBlockLikeProperties::from_state_id(
-                state_id,
-                &Block::REPEATING_COMMAND_BLOCK,
-            )),
-            669 => Box::new(CommandBlockLikeProperties::from_state_id(
-                state_id,
-                &Block::CHAIN_COMMAND_BLOCK,
-            )),
-            109 => Box::new(NoteBlockLikeProperties::from_state_id(
-                state_id,
-                &Block::NOTE_BLOCK,
-            )),
-            386 => Box::new(BrewingStandLikeProperties::from_state_id(
-                state_id,
-                &Block::BREWING_STAND,
-            )),
-            276 => Box::new(SnowLikeProperties::from_state_id(state_id, &Block::SNOW)),
-            137 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::TALL_SEAGRASS,
-            )),
-            557 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::SUNFLOWER,
-            )),
-            558 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::LILAC,
-            )),
-            559 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::ROSE_BUSH,
-            )),
-            560 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::PEONY,
-            )),
-            561 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::TALL_GRASS,
-            )),
-            562 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::LARGE_FERN,
-            )),
-            664 => Box::new(TallSeagrassLikeProperties::from_state_id(
-                state_id,
-                &Block::PITCHER_PLANT,
-            )),
-            663 => Box::new(PitcherCropLikeProperties::from_state_id(
-                state_id,
-                &Block::PITCHER_CROP,
             )),
             1184 => Box::new(CrafterLikeProperties::from_state_id(
                 state_id,
@@ -570438,17 +570386,45 @@ impl Block {
                 state_id,
                 &Block::TRIPWIRE,
             )),
-            126 => Box::new(PoweredRailLikeProperties::from_state_id(
+            676 => Box::new(ObserverLikeProperties::from_state_id(
                 state_id,
-                &Block::POWERED_RAIL,
+                &Block::OBSERVER,
             )),
-            127 => Box::new(PoweredRailLikeProperties::from_state_id(
+            1124 => Box::new(LightningRodLikeProperties::from_state_id(
                 state_id,
-                &Block::DETECTOR_RAIL,
+                &Block::LIGHTNING_ROD,
             )),
-            482 => Box::new(PoweredRailLikeProperties::from_state_id(
+            1125 => Box::new(LightningRodLikeProperties::from_state_id(
                 state_id,
-                &Block::ACTIVATOR_RAIL,
+                &Block::EXPOSED_LIGHTNING_ROD,
+            )),
+            1126 => Box::new(LightningRodLikeProperties::from_state_id(
+                state_id,
+                &Block::WEATHERED_LIGHTNING_ROD,
+            )),
+            1127 => Box::new(LightningRodLikeProperties::from_state_id(
+                state_id,
+                &Block::OXIDIZED_LIGHTNING_ROD,
+            )),
+            1128 => Box::new(LightningRodLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_LIGHTNING_ROD,
+            )),
+            1129 => Box::new(LightningRodLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_EXPOSED_LIGHTNING_ROD,
+            )),
+            1130 => Box::new(LightningRodLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_WEATHERED_LIGHTNING_ROD,
+            )),
+            1131 => Box::new(LightningRodLikeProperties::from_state_id(
+                state_id,
+                &Block::WAXED_OXIDIZED_LIGHTNING_ROD,
+            )),
+            109 => Box::new(NoteBlockLikeProperties::from_state_id(
+                state_id,
+                &Block::NOTE_BLOCK,
             )),
             453 => Box::new(SkeletonSkullLikeProperties::from_state_id(
                 state_id,
@@ -570478,9 +570454,9 @@ impl Block {
                 state_id,
                 &Block::PIGLIN_HEAD,
             )),
-            907 => Box::new(TestBlockLikeProperties::from_state_id(
+            202 => Box::new(RedstoneWireLikeProperties::from_state_id(
                 state_id,
-                &Block::TEST_BLOCK,
+                &Block::REDSTONE_WIRE,
             )),
             909 => Box::new(ComposterLikeProperties::from_state_id(
                 state_id,
@@ -570493,6 +570469,134 @@ impl Block {
             1135 => Box::new(CaveVinesLikeProperties::from_state_id(
                 state_id,
                 &Block::CAVE_VINES,
+            )),
+            379 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::RESIN_BRICK_WALL,
+            )),
+            409 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::COBBLESTONE_WALL,
+            )),
+            410 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::MOSSY_COBBLESTONE_WALL,
+            )),
+            824 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::BRICK_WALL,
+            )),
+            825 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::PRISMARINE_WALL,
+            )),
+            826 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::RED_SANDSTONE_WALL,
+            )),
+            827 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::MOSSY_STONE_BRICK_WALL,
+            )),
+            828 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::GRANITE_WALL,
+            )),
+            829 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::STONE_BRICK_WALL,
+            )),
+            830 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::MUD_BRICK_WALL,
+            )),
+            831 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::NETHER_BRICK_WALL,
+            )),
+            832 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::ANDESITE_WALL,
+            )),
+            833 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::RED_NETHER_BRICK_WALL,
+            )),
+            834 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::SANDSTONE_WALL,
+            )),
+            835 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::END_STONE_BRICK_WALL,
+            )),
+            836 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::DIORITE_WALL,
+            )),
+            926 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::BLACKSTONE_WALL,
+            )),
+            934 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::POLISHED_BLACKSTONE_BRICK_WALL,
+            )),
+            940 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::POLISHED_BLACKSTONE_WALL,
+            )),
+            987 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::TUFF_WALL,
+            )),
+            991 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::POLISHED_TUFF_WALL,
+            )),
+            996 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::TUFF_BRICK_WALL,
+            )),
+            1002 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::SULFUR_WALL,
+            )),
+            1006 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::POLISHED_SULFUR_WALL,
+            )),
+            1010 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::SULFUR_BRICK_WALL,
+            )),
+            1015 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::CINNABAR_WALL,
+            )),
+            1019 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::POLISHED_CINNABAR_WALL,
+            )),
+            1023 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::CINNABAR_BRICK_WALL,
+            )),
+            1155 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::COBBLED_DEEPSLATE_WALL,
+            )),
+            1159 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::POLISHED_DEEPSLATE_WALL,
+            )),
+            1163 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::DEEPSLATE_TILE_WALL,
+            )),
+            1167 => Box::new(ResinBrickWallLikeProperties::from_state_id(
+                state_id,
+                &Block::DEEPSLATE_BRICK_WALL,
             )),
             177 => Box::new(TntLikeProperties::from_state_id(state_id, &Block::TNT)),
             338 => Box::new(BrownMushroomBlockLikeProperties::from_state_id(
@@ -570840,9 +570944,17 @@ impl Block {
                 state_id,
                 &Block::WARPED_FENCE,
             )),
+            839 => Box::new(BarrelLikeProperties::from_state_id(
+                state_id,
+                &Block::BARREL,
+            )),
             1032 => Box::new(SculkCatalystLikeProperties::from_state_id(
                 state_id,
                 &Block::SCULK_CATALYST,
+            )),
+            139 => Box::new(PistonHeadLikeProperties::from_state_id(
+                state_id,
+                &Block::PISTON_HEAD,
             )),
             8 => Box::new(GrassBlockLikeProperties::from_state_id(
                 state_id,
@@ -570855,6 +570967,114 @@ impl Block {
             373 => Box::new(GrassBlockLikeProperties::from_state_id(
                 state_id,
                 &Block::MYCELIUM,
+            )),
+            655 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::END_ROD,
+            )),
+            677 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::SHULKER_BOX,
+            )),
+            678 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::WHITE_SHULKER_BOX,
+            )),
+            679 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::ORANGE_SHULKER_BOX,
+            )),
+            680 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::MAGENTA_SHULKER_BOX,
+            )),
+            681 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_BLUE_SHULKER_BOX,
+            )),
+            682 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::YELLOW_SHULKER_BOX,
+            )),
+            683 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::LIME_SHULKER_BOX,
+            )),
+            684 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::PINK_SHULKER_BOX,
+            )),
+            685 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::GRAY_SHULKER_BOX,
+            )),
+            686 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::LIGHT_GRAY_SHULKER_BOX,
+            )),
+            687 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::CYAN_SHULKER_BOX,
+            )),
+            688 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::PURPLE_SHULKER_BOX,
+            )),
+            689 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::BLUE_SHULKER_BOX,
+            )),
+            690 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::BROWN_SHULKER_BOX,
+            )),
+            691 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::GREEN_SHULKER_BOX,
+            )),
+            692 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::RED_SHULKER_BOX,
+            )),
+            693 => Box::new(EndRodLikeProperties::from_state_id(
+                state_id,
+                &Block::BLACK_SHULKER_BOX,
+            )),
+            156 => Box::new(MovingPistonLikeProperties::from_state_id(
+                state_id,
+                &Block::MOVING_PISTON,
+            )),
+            980 => Box::new(AmethystClusterLikeProperties::from_state_id(
+                state_id,
+                &Block::AMETHYST_CLUSTER,
+            )),
+            981 => Box::new(AmethystClusterLikeProperties::from_state_id(
+                state_id,
+                &Block::LARGE_AMETHYST_BUD,
+            )),
+            982 => Box::new(AmethystClusterLikeProperties::from_state_id(
+                state_id,
+                &Block::MEDIUM_AMETHYST_BUD,
+            )),
+            983 => Box::new(AmethystClusterLikeProperties::from_state_id(
+                state_id,
+                &Block::SMALL_AMETHYST_BUD,
+            )),
+            407 => Box::new(CommandBlockLikeProperties::from_state_id(
+                state_id,
+                &Block::COMMAND_BLOCK,
+            )),
+            668 => Box::new(CommandBlockLikeProperties::from_state_id(
+                state_id,
+                &Block::REPEATING_COMMAND_BLOCK,
+            )),
+            669 => Box::new(CommandBlockLikeProperties::from_state_id(
+                state_id,
+                &Block::CHAIN_COMMAND_BLOCK,
+            )),
+            295 => Box::new(NetherPortalLikeProperties::from_state_id(
+                state_id,
+                &Block::NETHER_PORTAL,
             )),
             88 => Box::new(OakLeavesLikeProperties::from_state_id(
                 state_id,
@@ -570956,6 +571176,50 @@ impl Block {
                 state_id,
                 &Block::BAMBOO_HANGING_SIGN,
             )),
+            137 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::TALL_SEAGRASS,
+            )),
+            557 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::SUNFLOWER,
+            )),
+            558 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::LILAC,
+            )),
+            559 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::ROSE_BUSH,
+            )),
+            560 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::PEONY,
+            )),
+            561 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::TALL_GRASS,
+            )),
+            562 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::LARGE_FERN,
+            )),
+            664 => Box::new(TallSeagrassLikeProperties::from_state_id(
+                state_id,
+                &Block::PITCHER_PLANT,
+            )),
+            663 => Box::new(PitcherCropLikeProperties::from_state_id(
+                state_id,
+                &Block::PITCHER_CROP,
+            )),
+            906 => Box::new(JigsawLikeProperties::from_state_id(
+                state_id,
+                &Block::JIGSAW,
+            )),
+            905 => Box::new(StructureBlockLikeProperties::from_state_id(
+                state_id,
+                &Block::STRUCTURE_BLOCK,
+            )),
             474 => Box::new(DaylightDetectorLikeProperties::from_state_id(
                 state_id,
                 &Block::DAYLIGHT_DETECTOR,
@@ -571012,6 +571276,15 @@ impl Block {
                 state_id,
                 &Block::WAXED_OXIDIZED_COPPER_LANTERN,
             )),
+            222 => Box::new(RailLikeProperties::from_state_id(state_id, &Block::RAIL)),
+            1133 => Box::new(PointedDripstoneLikeProperties::from_state_id(
+                state_id,
+                &Block::POINTED_DRIPSTONE,
+            )),
+            1134 => Box::new(PointedDripstoneLikeProperties::from_state_id(
+                state_id,
+                &Block::SULFUR_SPIKE,
+            )),
             25 => Box::new(OakSaplingLikeProperties::from_state_id(
                 state_id,
                 &Block::OAK_SAPLING,
@@ -571044,6 +571317,10 @@ impl Block {
                 state_id,
                 &Block::PALE_OAK_SAPLING,
             )),
+            792 => Box::new(BambooLikeProperties::from_state_id(
+                state_id,
+                &Block::BAMBOO,
+            )),
             207 => Box::new(WheatLikeProperties::from_state_id(state_id, &Block::WHEAT)),
             364 => Box::new(WheatLikeProperties::from_state_id(
                 state_id,
@@ -571060,18 +571337,6 @@ impl Block {
             442 => Box::new(WheatLikeProperties::from_state_id(
                 state_id,
                 &Block::POTATOES,
-            )),
-            906 => Box::new(JigsawLikeProperties::from_state_id(
-                state_id,
-                &Block::JIGSAW,
-            )),
-            1133 => Box::new(PointedDripstoneLikeProperties::from_state_id(
-                state_id,
-                &Block::POINTED_DRIPSTONE,
-            )),
-            1134 => Box::new(PointedDripstoneLikeProperties::from_state_id(
-                state_id,
-                &Block::SULFUR_SPIKE,
             )),
             788 => Box::new(SeaPickleLikeProperties::from_state_id(
                 state_id,
@@ -571209,43 +571474,6 @@ impl Block {
                 state_id,
                 &Block::HEAVY_CORE,
             )),
-            222 => Box::new(RailLikeProperties::from_state_id(state_id, &Block::RAIL)),
-            350 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::IRON_CHAIN,
-            )),
-            351 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::COPPER_CHAIN,
-            )),
-            352 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::EXPOSED_COPPER_CHAIN,
-            )),
-            353 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::WEATHERED_COPPER_CHAIN,
-            )),
-            354 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::OXIDIZED_COPPER_CHAIN,
-            )),
-            355 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_COPPER_CHAIN,
-            )),
-            356 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_EXPOSED_COPPER_CHAIN,
-            )),
-            357 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_WEATHERED_COPPER_CHAIN,
-            )),
-            358 => Box::new(IronChainLikeProperties::from_state_id(
-                state_id,
-                &Block::WAXED_OXIDIZED_COPPER_CHAIN,
-            )),
             210 => Box::new(OakSignLikeProperties::from_state_id(
                 state_id,
                 &Block::OAK_SIGN,
@@ -571295,241 +571523,9 @@ impl Block {
                 &Block::WARPED_SIGN,
             )),
             525 => Box::new(LightLikeProperties::from_state_id(state_id, &Block::LIGHT)),
-            20 => Box::new(PaleOakWoodLikeProperties::from_state_id(
+            907 => Box::new(TestBlockLikeProperties::from_state_id(
                 state_id,
-                &Block::PALE_OAK_WOOD,
-            )),
-            49 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::OAK_LOG,
-            )),
-            50 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::SPRUCE_LOG,
-            )),
-            51 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::BIRCH_LOG,
-            )),
-            52 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::JUNGLE_LOG,
-            )),
-            53 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::ACACIA_LOG,
-            )),
-            54 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::CHERRY_LOG,
-            )),
-            55 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::DARK_OAK_LOG,
-            )),
-            56 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::PALE_OAK_LOG,
-            )),
-            57 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::MANGROVE_LOG,
-            )),
-            59 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::MUDDY_MANGROVE_ROOTS,
-            )),
-            60 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::BAMBOO_BLOCK,
-            )),
-            61 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_SPRUCE_LOG,
-            )),
-            62 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_BIRCH_LOG,
-            )),
-            63 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_JUNGLE_LOG,
-            )),
-            64 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_ACACIA_LOG,
-            )),
-            65 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_CHERRY_LOG,
-            )),
-            66 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_DARK_OAK_LOG,
-            )),
-            67 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_PALE_OAK_LOG,
-            )),
-            68 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_OAK_LOG,
-            )),
-            69 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_MANGROVE_LOG,
-            )),
-            70 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_BAMBOO_BLOCK,
-            )),
-            71 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::OAK_WOOD,
-            )),
-            72 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::SPRUCE_WOOD,
-            )),
-            73 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::BIRCH_WOOD,
-            )),
-            74 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::JUNGLE_WOOD,
-            )),
-            75 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::ACACIA_WOOD,
-            )),
-            76 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::CHERRY_WOOD,
-            )),
-            77 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::DARK_OAK_WOOD,
-            )),
-            78 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::MANGROVE_WOOD,
-            )),
-            79 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_OAK_WOOD,
-            )),
-            80 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_SPRUCE_WOOD,
-            )),
-            81 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_BIRCH_WOOD,
-            )),
-            82 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_JUNGLE_WOOD,
-            )),
-            83 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_ACACIA_WOOD,
-            )),
-            84 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_CHERRY_WOOD,
-            )),
-            85 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_DARK_OAK_WOOD,
-            )),
-            86 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_PALE_OAK_WOOD,
-            )),
-            87 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_MANGROVE_WOOD,
-            )),
-            288 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::BASALT,
-            )),
-            289 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::POLISHED_BASALT,
-            )),
-            480 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::QUARTZ_PILLAR,
-            )),
-            537 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::HAY_BLOCK,
-            )),
-            659 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::PURPUR_PILLAR,
-            )),
-            674 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::BONE_BLOCK,
-            )),
-            862 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::WARPED_STEM,
-            )),
-            863 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_WARPED_STEM,
-            )),
-            864 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::WARPED_HYPHAE,
-            )),
-            865 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_WARPED_HYPHAE,
-            )),
-            871 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::CRIMSON_STEM,
-            )),
-            872 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_CRIMSON_STEM,
-            )),
-            873 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::CRIMSON_HYPHAE,
-            )),
-            874 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::STRIPPED_CRIMSON_HYPHAE,
-            )),
-            1151 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::DEEPSLATE,
-            )),
-            1171 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::INFESTED_DEEPSLATE,
-            )),
-            1178 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::OCHRE_FROGLIGHT,
-            )),
-            1179 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::VERDANT_FROGLIGHT,
-            )),
-            1180 => Box::new(PaleOakWoodLikeProperties::from_state_id(
-                state_id,
-                &Block::PEARLESCENT_FROGLIGHT,
-            )),
-            199 => Box::new(CreakingHeartLikeProperties::from_state_id(
-                state_id,
-                &Block::CREAKING_HEART,
+                &Block::TEST_BLOCK,
             )),
             563 => Box::new(WhiteBannerLikeProperties::from_state_id(
                 state_id,
@@ -571638,6 +571634,10 @@ impl Block {
                 state_id,
                 &Block::SWEET_BERRY_BUSH,
             )),
+            999 => Box::new(PotentSulfurLikeProperties::from_state_id(
+                state_id,
+                &Block::POTENT_SULFUR,
+            )),
             _ => return None,
         })
     }
@@ -571645,423 +571645,6 @@ impl Block {
     #[doc = r" Get the properties of the block."]
     pub fn from_properties(&self, props: &[(&str, &str)]) -> Box<dyn BlockProperties> {
         match self.id.as_u16() {
-            369 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::OAK_FENCE_GATE,
-            )),
-            628 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::SPRUCE_FENCE_GATE,
-            )),
-            629 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::BIRCH_FENCE_GATE,
-            )),
-            630 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::JUNGLE_FENCE_GATE,
-            )),
-            631 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::ACACIA_FENCE_GATE,
-            )),
-            632 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::CHERRY_FENCE_GATE,
-            )),
-            633 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::DARK_OAK_FENCE_GATE,
-            )),
-            634 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::PALE_OAK_FENCE_GATE,
-            )),
-            635 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::MANGROVE_FENCE_GATE,
-            )),
-            636 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::BAMBOO_FENCE_GATE,
-            )),
-            893 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::CRIMSON_FENCE_GATE,
-            )),
-            894 => Box::new(OakFenceGateLikeProperties::from_props(
-                props,
-                &Block::WARPED_FENCE_GATE,
-            )),
-            298 => Box::new(CakeLikeProperties::from_props(props, &Block::CAKE)),
-            283 => Box::new(JukeboxLikeProperties::from_props(props, &Block::JUKEBOX)),
-            295 => Box::new(NetherPortalLikeProperties::from_props(
-                props,
-                &Block::NETHER_PORTAL,
-            )),
-            1189 => Box::new(PaleMossCarpetLikeProperties::from_props(
-                props,
-                &Block::PALE_MOSS_CARPET,
-            )),
-            379 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::RESIN_BRICK_WALL,
-            )),
-            409 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::COBBLESTONE_WALL,
-            )),
-            410 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::MOSSY_COBBLESTONE_WALL,
-            )),
-            824 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::BRICK_WALL,
-            )),
-            825 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::PRISMARINE_WALL,
-            )),
-            826 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::RED_SANDSTONE_WALL,
-            )),
-            827 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::MOSSY_STONE_BRICK_WALL,
-            )),
-            828 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::GRANITE_WALL,
-            )),
-            829 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::STONE_BRICK_WALL,
-            )),
-            830 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::MUD_BRICK_WALL,
-            )),
-            831 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::NETHER_BRICK_WALL,
-            )),
-            832 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::ANDESITE_WALL,
-            )),
-            833 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::RED_NETHER_BRICK_WALL,
-            )),
-            834 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::SANDSTONE_WALL,
-            )),
-            835 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::END_STONE_BRICK_WALL,
-            )),
-            836 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::DIORITE_WALL,
-            )),
-            926 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::BLACKSTONE_WALL,
-            )),
-            934 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::POLISHED_BLACKSTONE_BRICK_WALL,
-            )),
-            940 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::POLISHED_BLACKSTONE_WALL,
-            )),
-            987 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::TUFF_WALL,
-            )),
-            991 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::POLISHED_TUFF_WALL,
-            )),
-            996 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::TUFF_BRICK_WALL,
-            )),
-            1002 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::SULFUR_WALL,
-            )),
-            1006 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::POLISHED_SULFUR_WALL,
-            )),
-            1010 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::SULFUR_BRICK_WALL,
-            )),
-            1015 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::CINNABAR_WALL,
-            )),
-            1019 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::POLISHED_CINNABAR_WALL,
-            )),
-            1023 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::CINNABAR_BRICK_WALL,
-            )),
-            1155 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::COBBLED_DEEPSLATE_WALL,
-            )),
-            1159 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::POLISHED_DEEPSLATE_WALL,
-            )),
-            1163 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::DEEPSLATE_TILE_WALL,
-            )),
-            1167 => Box::new(ResinBrickWallLikeProperties::from_props(
-                props,
-                &Block::DEEPSLATE_BRICK_WALL,
-            )),
-            747 => Box::new(DriedGhastLikeProperties::from_props(
-                props,
-                &Block::DRIED_GHAST,
-            )),
-            156 => Box::new(MovingPistonLikeProperties::from_props(
-                props,
-                &Block::MOVING_PISTON,
-            )),
-            139 => Box::new(PistonHeadLikeProperties::from_props(
-                props,
-                &Block::PISTON_HEAD,
-            )),
-            1029 => Box::new(CalibratedSculkSensorLikeProperties::from_props(
-                props,
-                &Block::CALIBRATED_SCULK_SENSOR,
-            )),
-            1028 => Box::new(SculkSensorLikeProperties::from_props(
-                props,
-                &Block::SCULK_SENSOR,
-            )),
-            128 => Box::new(StickyPistonLikeProperties::from_props(
-                props,
-                &Block::STICKY_PISTON,
-            )),
-            138 => Box::new(StickyPistonLikeProperties::from_props(
-                props,
-                &Block::PISTON,
-            )),
-            202 => Box::new(RedstoneWireLikeProperties::from_props(
-                props,
-                &Block::REDSTONE_WIRE,
-            )),
-            179 => Box::new(ChiseledBookshelfLikeProperties::from_props(
-                props,
-                &Block::CHISELED_BOOKSHELF,
-            )),
-            905 => Box::new(StructureBlockLikeProperties::from_props(
-                props,
-                &Block::STRUCTURE_BLOCK,
-            )),
-            657 => Box::new(ChorusFlowerLikeProperties::from_props(
-                props,
-                &Block::CHORUS_FLOWER,
-            )),
-            279 => Box::new(CactusLikeProperties::from_props(props, &Block::CACTUS)),
-            282 => Box::new(CactusLikeProperties::from_props(props, &Block::SUGAR_CANE)),
-            196 => Box::new(FireLikeProperties::from_props(props, &Block::FIRE)),
-            477 => Box::new(HopperLikeProperties::from_props(props, &Block::HOPPER)),
-            1185 => Box::new(TrialSpawnerLikeProperties::from_props(
-                props,
-                &Block::TRIAL_SPAWNER,
-            )),
-            837 => Box::new(ScaffoldingLikeProperties::from_props(
-                props,
-                &Block::SCAFFOLDING,
-            )),
-            473 => Box::new(ComparatorLikeProperties::from_props(
-                props,
-                &Block::COMPARATOR,
-            )),
-            195 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::WALL_TORCH,
-            )),
-            291 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::SOUL_WALL_TORCH,
-            )),
-            293 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::COPPER_WALL_TORCH,
-            )),
-            296 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::CARVED_PUMPKIN,
-            )),
-            297 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::JACK_O_LANTERN,
-            )),
-            362 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::ATTACHED_PUMPKIN_STEM,
-            )),
-            363 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::ATTACHED_MELON_STEM,
-            )),
-            467 => Box::new(WallTorchLikeProperties::from_props(props, &Block::ANVIL)),
-            468 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::CHIPPED_ANVIL,
-            )),
-            469 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::DAMAGED_ANVIL,
-            )),
-            579 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::WHITE_WALL_BANNER,
-            )),
-            580 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::ORANGE_WALL_BANNER,
-            )),
-            581 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::MAGENTA_WALL_BANNER,
-            )),
-            582 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::LIGHT_BLUE_WALL_BANNER,
-            )),
-            583 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::YELLOW_WALL_BANNER,
-            )),
-            584 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::LIME_WALL_BANNER,
-            )),
-            585 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::PINK_WALL_BANNER,
-            )),
-            586 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::GRAY_WALL_BANNER,
-            )),
-            587 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::LIGHT_GRAY_WALL_BANNER,
-            )),
-            588 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::CYAN_WALL_BANNER,
-            )),
-            589 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::PURPLE_WALL_BANNER,
-            )),
-            590 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::BLUE_WALL_BANNER,
-            )),
-            591 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::BROWN_WALL_BANNER,
-            )),
-            592 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::GREEN_WALL_BANNER,
-            )),
-            593 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::RED_WALL_BANNER,
-            )),
-            594 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::BLACK_WALL_BANNER,
-            )),
-            694 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::WHITE_GLAZED_TERRACOTTA,
-            )),
-            695 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::ORANGE_GLAZED_TERRACOTTA,
-            )),
-            696 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::MAGENTA_GLAZED_TERRACOTTA,
-            )),
-            697 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::LIGHT_BLUE_GLAZED_TERRACOTTA,
-            )),
-            698 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::YELLOW_GLAZED_TERRACOTTA,
-            )),
-            699 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::LIME_GLAZED_TERRACOTTA,
-            )),
-            700 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::PINK_GLAZED_TERRACOTTA,
-            )),
-            701 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::GRAY_GLAZED_TERRACOTTA,
-            )),
-            702 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::LIGHT_GRAY_GLAZED_TERRACOTTA,
-            )),
-            703 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::CYAN_GLAZED_TERRACOTTA,
-            )),
-            704 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::PURPLE_GLAZED_TERRACOTTA,
-            )),
-            705 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::BLUE_GLAZED_TERRACOTTA,
-            )),
-            706 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::BROWN_GLAZED_TERRACOTTA,
-            )),
-            707 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::GREEN_GLAZED_TERRACOTTA,
-            )),
-            708 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::RED_GLAZED_TERRACOTTA,
-            )),
-            709 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::BLACK_GLAZED_TERRACOTTA,
-            )),
-            838 => Box::new(WallTorchLikeProperties::from_props(props, &Block::LOOM)),
-            847 => Box::new(WallTorchLikeProperties::from_props(
-                props,
-                &Block::STONECUTTER,
-            )),
-            1186 => Box::new(VaultLikeProperties::from_props(props, &Block::VAULT)),
             844 => Box::new(GrindstoneLikeProperties::from_props(
                 props,
                 &Block::GRINDSTONE,
@@ -572114,81 +571697,340 @@ impl Block {
                 props,
                 &Block::POLISHED_BLACKSTONE_BUTTON,
             )),
-            299 => Box::new(RepeaterLikeProperties::from_props(props, &Block::REPEATER)),
-            220 => Box::new(OakDoorLikeProperties::from_props(props, &Block::OAK_DOOR)),
-            260 => Box::new(OakDoorLikeProperties::from_props(props, &Block::IRON_DOOR)),
-            646 => Box::new(OakDoorLikeProperties::from_props(
+            369 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::SPRUCE_DOOR,
+                &Block::OAK_FENCE_GATE,
             )),
-            647 => Box::new(OakDoorLikeProperties::from_props(props, &Block::BIRCH_DOOR)),
-            648 => Box::new(OakDoorLikeProperties::from_props(
+            628 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::JUNGLE_DOOR,
+                &Block::SPRUCE_FENCE_GATE,
             )),
-            649 => Box::new(OakDoorLikeProperties::from_props(
+            629 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::ACACIA_DOOR,
+                &Block::BIRCH_FENCE_GATE,
             )),
-            650 => Box::new(OakDoorLikeProperties::from_props(
+            630 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::CHERRY_DOOR,
+                &Block::JUNGLE_FENCE_GATE,
             )),
-            651 => Box::new(OakDoorLikeProperties::from_props(
+            631 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::DARK_OAK_DOOR,
+                &Block::ACACIA_FENCE_GATE,
             )),
-            652 => Box::new(OakDoorLikeProperties::from_props(
+            632 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::PALE_OAK_DOOR,
+                &Block::CHERRY_FENCE_GATE,
             )),
-            653 => Box::new(OakDoorLikeProperties::from_props(
+            633 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::MANGROVE_DOOR,
+                &Block::DARK_OAK_FENCE_GATE,
             )),
-            654 => Box::new(OakDoorLikeProperties::from_props(
+            634 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::BAMBOO_DOOR,
+                &Block::PALE_OAK_FENCE_GATE,
             )),
-            899 => Box::new(OakDoorLikeProperties::from_props(
+            635 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::CRIMSON_DOOR,
+                &Block::MANGROVE_FENCE_GATE,
             )),
-            900 => Box::new(OakDoorLikeProperties::from_props(
+            636 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::WARPED_DOOR,
+                &Block::BAMBOO_FENCE_GATE,
             )),
-            1076 => Box::new(OakDoorLikeProperties::from_props(
+            893 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::COPPER_DOOR,
+                &Block::CRIMSON_FENCE_GATE,
             )),
-            1077 => Box::new(OakDoorLikeProperties::from_props(
+            894 => Box::new(OakFenceGateLikeProperties::from_props(
                 props,
-                &Block::EXPOSED_COPPER_DOOR,
+                &Block::WARPED_FENCE_GATE,
             )),
-            1078 => Box::new(OakDoorLikeProperties::from_props(
+            20 => Box::new(PaleOakWoodLikeProperties::from_props(
                 props,
-                &Block::WEATHERED_COPPER_DOOR,
+                &Block::PALE_OAK_WOOD,
             )),
-            1079 => Box::new(OakDoorLikeProperties::from_props(
+            49 => Box::new(PaleOakWoodLikeProperties::from_props(
                 props,
-                &Block::OXIDIZED_COPPER_DOOR,
+                &Block::OAK_LOG,
             )),
-            1080 => Box::new(OakDoorLikeProperties::from_props(
+            50 => Box::new(PaleOakWoodLikeProperties::from_props(
                 props,
-                &Block::WAXED_COPPER_DOOR,
+                &Block::SPRUCE_LOG,
             )),
-            1081 => Box::new(OakDoorLikeProperties::from_props(
+            51 => Box::new(PaleOakWoodLikeProperties::from_props(
                 props,
-                &Block::WAXED_EXPOSED_COPPER_DOOR,
+                &Block::BIRCH_LOG,
             )),
-            1082 => Box::new(OakDoorLikeProperties::from_props(
+            52 => Box::new(PaleOakWoodLikeProperties::from_props(
                 props,
-                &Block::WAXED_WEATHERED_COPPER_DOOR,
+                &Block::JUNGLE_LOG,
             )),
-            1083 => Box::new(OakDoorLikeProperties::from_props(
+            53 => Box::new(PaleOakWoodLikeProperties::from_props(
                 props,
-                &Block::WAXED_OXIDIZED_COPPER_DOOR,
+                &Block::ACACIA_LOG,
+            )),
+            54 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::CHERRY_LOG,
+            )),
+            55 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::DARK_OAK_LOG,
+            )),
+            56 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::PALE_OAK_LOG,
+            )),
+            57 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::MANGROVE_LOG,
+            )),
+            59 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::MUDDY_MANGROVE_ROOTS,
+            )),
+            60 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::BAMBOO_BLOCK,
+            )),
+            61 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_SPRUCE_LOG,
+            )),
+            62 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_BIRCH_LOG,
+            )),
+            63 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_JUNGLE_LOG,
+            )),
+            64 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_ACACIA_LOG,
+            )),
+            65 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_CHERRY_LOG,
+            )),
+            66 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_DARK_OAK_LOG,
+            )),
+            67 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_PALE_OAK_LOG,
+            )),
+            68 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_OAK_LOG,
+            )),
+            69 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_MANGROVE_LOG,
+            )),
+            70 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_BAMBOO_BLOCK,
+            )),
+            71 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::OAK_WOOD,
+            )),
+            72 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::SPRUCE_WOOD,
+            )),
+            73 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::BIRCH_WOOD,
+            )),
+            74 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::JUNGLE_WOOD,
+            )),
+            75 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::ACACIA_WOOD,
+            )),
+            76 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::CHERRY_WOOD,
+            )),
+            77 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::DARK_OAK_WOOD,
+            )),
+            78 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::MANGROVE_WOOD,
+            )),
+            79 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_OAK_WOOD,
+            )),
+            80 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_SPRUCE_WOOD,
+            )),
+            81 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_BIRCH_WOOD,
+            )),
+            82 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_JUNGLE_WOOD,
+            )),
+            83 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_ACACIA_WOOD,
+            )),
+            84 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_CHERRY_WOOD,
+            )),
+            85 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_DARK_OAK_WOOD,
+            )),
+            86 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_PALE_OAK_WOOD,
+            )),
+            87 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_MANGROVE_WOOD,
+            )),
+            288 => Box::new(PaleOakWoodLikeProperties::from_props(props, &Block::BASALT)),
+            289 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::POLISHED_BASALT,
+            )),
+            480 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::QUARTZ_PILLAR,
+            )),
+            537 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::HAY_BLOCK,
+            )),
+            659 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::PURPUR_PILLAR,
+            )),
+            674 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::BONE_BLOCK,
+            )),
+            862 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::WARPED_STEM,
+            )),
+            863 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_WARPED_STEM,
+            )),
+            864 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::WARPED_HYPHAE,
+            )),
+            865 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_WARPED_HYPHAE,
+            )),
+            871 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::CRIMSON_STEM,
+            )),
+            872 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_CRIMSON_STEM,
+            )),
+            873 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::CRIMSON_HYPHAE,
+            )),
+            874 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::STRIPPED_CRIMSON_HYPHAE,
+            )),
+            1151 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::DEEPSLATE,
+            )),
+            1171 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::INFESTED_DEEPSLATE,
+            )),
+            1178 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::OCHRE_FROGLIGHT,
+            )),
+            1179 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::VERDANT_FROGLIGHT,
+            )),
+            1180 => Box::new(PaleOakWoodLikeProperties::from_props(
+                props,
+                &Block::PEARLESCENT_FROGLIGHT,
+            )),
+            199 => Box::new(CreakingHeartLikeProperties::from_props(
+                props,
+                &Block::CREAKING_HEART,
+            )),
+            350 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::IRON_CHAIN,
+            )),
+            351 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::COPPER_CHAIN,
+            )),
+            352 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::EXPOSED_COPPER_CHAIN,
+            )),
+            353 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::WEATHERED_COPPER_CHAIN,
+            )),
+            354 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::OXIDIZED_COPPER_CHAIN,
+            )),
+            355 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::WAXED_COPPER_CHAIN,
+            )),
+            356 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::WAXED_EXPOSED_COPPER_CHAIN,
+            )),
+            357 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::WAXED_WEATHERED_COPPER_CHAIN,
+            )),
+            358 => Box::new(IronChainLikeProperties::from_props(
+                props,
+                &Block::WAXED_OXIDIZED_COPPER_CHAIN,
+            )),
+            298 => Box::new(CakeLikeProperties::from_props(props, &Block::CAKE)),
+            283 => Box::new(JukeboxLikeProperties::from_props(props, &Block::JUKEBOX)),
+            126 => Box::new(PoweredRailLikeProperties::from_props(
+                props,
+                &Block::POWERED_RAIL,
+            )),
+            127 => Box::new(PoweredRailLikeProperties::from_props(
+                props,
+                &Block::DETECTOR_RAIL,
+            )),
+            482 => Box::new(PoweredRailLikeProperties::from_props(
+                props,
+                &Block::ACTIVATOR_RAIL,
+            )),
+            747 => Box::new(DriedGhastLikeProperties::from_props(
+                props,
+                &Block::DRIED_GHAST,
             )),
             200 => Box::new(OakStairsLikeProperties::from_props(
                 props,
@@ -572446,9 +572288,422 @@ impl Block {
                 props,
                 &Block::DEEPSLATE_BRICK_STAIRS,
             )),
-            1147 => Box::new(SmallDripleafLikeProperties::from_props(
+            128 => Box::new(StickyPistonLikeProperties::from_props(
                 props,
-                &Block::SMALL_DRIPLEAF,
+                &Block::STICKY_PISTON,
+            )),
+            138 => Box::new(StickyPistonLikeProperties::from_props(
+                props,
+                &Block::PISTON,
+            )),
+            220 => Box::new(OakDoorLikeProperties::from_props(props, &Block::OAK_DOOR)),
+            260 => Box::new(OakDoorLikeProperties::from_props(props, &Block::IRON_DOOR)),
+            646 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::SPRUCE_DOOR,
+            )),
+            647 => Box::new(OakDoorLikeProperties::from_props(props, &Block::BIRCH_DOOR)),
+            648 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::JUNGLE_DOOR,
+            )),
+            649 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::ACACIA_DOOR,
+            )),
+            650 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::CHERRY_DOOR,
+            )),
+            651 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::DARK_OAK_DOOR,
+            )),
+            652 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::PALE_OAK_DOOR,
+            )),
+            653 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::MANGROVE_DOOR,
+            )),
+            654 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::BAMBOO_DOOR,
+            )),
+            899 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::CRIMSON_DOOR,
+            )),
+            900 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::WARPED_DOOR,
+            )),
+            1076 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::COPPER_DOOR,
+            )),
+            1077 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::EXPOSED_COPPER_DOOR,
+            )),
+            1078 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::WEATHERED_COPPER_DOOR,
+            )),
+            1079 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::OXIDIZED_COPPER_DOOR,
+            )),
+            1080 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::WAXED_COPPER_DOOR,
+            )),
+            1081 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::WAXED_EXPOSED_COPPER_DOOR,
+            )),
+            1082 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::WAXED_WEATHERED_COPPER_DOOR,
+            )),
+            1083 => Box::new(OakDoorLikeProperties::from_props(
+                props,
+                &Block::WAXED_OXIDIZED_COPPER_DOOR,
+            )),
+            179 => Box::new(ChiseledBookshelfLikeProperties::from_props(
+                props,
+                &Block::CHISELED_BOOKSHELF,
+            )),
+            657 => Box::new(ChorusFlowerLikeProperties::from_props(
+                props,
+                &Block::CHORUS_FLOWER,
+            )),
+            279 => Box::new(CactusLikeProperties::from_props(props, &Block::CACTUS)),
+            282 => Box::new(CactusLikeProperties::from_props(props, &Block::SUGAR_CANE)),
+            196 => Box::new(FireLikeProperties::from_props(props, &Block::FIRE)),
+            110 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::WHITE_BED)),
+            111 => Box::new(WhiteBedLikeProperties::from_props(
+                props,
+                &Block::ORANGE_BED,
+            )),
+            112 => Box::new(WhiteBedLikeProperties::from_props(
+                props,
+                &Block::MAGENTA_BED,
+            )),
+            113 => Box::new(WhiteBedLikeProperties::from_props(
+                props,
+                &Block::LIGHT_BLUE_BED,
+            )),
+            114 => Box::new(WhiteBedLikeProperties::from_props(
+                props,
+                &Block::YELLOW_BED,
+            )),
+            115 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::LIME_BED)),
+            116 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::PINK_BED)),
+            117 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::GRAY_BED)),
+            118 => Box::new(WhiteBedLikeProperties::from_props(
+                props,
+                &Block::LIGHT_GRAY_BED,
+            )),
+            119 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::CYAN_BED)),
+            120 => Box::new(WhiteBedLikeProperties::from_props(
+                props,
+                &Block::PURPLE_BED,
+            )),
+            121 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::BLUE_BED)),
+            122 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::BROWN_BED)),
+            123 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::GREEN_BED)),
+            124 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::RED_BED)),
+            125 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::BLACK_BED)),
+            477 => Box::new(HopperLikeProperties::from_props(props, &Block::HOPPER)),
+            1029 => Box::new(CalibratedSculkSensorLikeProperties::from_props(
+                props,
+                &Block::CALIBRATED_SCULK_SENSOR,
+            )),
+            1028 => Box::new(SculkSensorLikeProperties::from_props(
+                props,
+                &Block::SCULK_SENSOR,
+            )),
+            1189 => Box::new(PaleMossCarpetLikeProperties::from_props(
+                props,
+                &Block::PALE_MOSS_CARPET,
+            )),
+            837 => Box::new(ScaffoldingLikeProperties::from_props(
+                props,
+                &Block::SCAFFOLDING,
+            )),
+            1186 => Box::new(VaultLikeProperties::from_props(props, &Block::VAULT)),
+            1185 => Box::new(TrialSpawnerLikeProperties::from_props(
+                props,
+                &Block::TRIAL_SPAWNER,
+            )),
+            1033 => Box::new(SculkShriekerLikeProperties::from_props(
+                props,
+                &Block::SCULK_SHRIEKER,
+            )),
+            848 => Box::new(BellLikeProperties::from_props(props, &Block::BELL)),
+            180 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::ACACIA_SHELF,
+            )),
+            181 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::BAMBOO_SHELF,
+            )),
+            182 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::BIRCH_SHELF,
+            )),
+            183 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::CHERRY_SHELF,
+            )),
+            184 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::CRIMSON_SHELF,
+            )),
+            185 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::DARK_OAK_SHELF,
+            )),
+            186 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::JUNGLE_SHELF,
+            )),
+            187 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::MANGROVE_SHELF,
+            )),
+            188 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::OAK_SHELF,
+            )),
+            189 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::PALE_OAK_SHELF,
+            )),
+            190 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::SPRUCE_SHELF,
+            )),
+            191 => Box::new(AcaciaShelfLikeProperties::from_props(
+                props,
+                &Block::WARPED_SHELF,
+            )),
+            299 => Box::new(RepeaterLikeProperties::from_props(props, &Block::REPEATER)),
+            918 => Box::new(RespawnAnchorLikeProperties::from_props(
+                props,
+                &Block::RESPAWN_ANCHOR,
+            )),
+            386 => Box::new(BrewingStandLikeProperties::from_props(
+                props,
+                &Block::BREWING_STAND,
+            )),
+            276 => Box::new(SnowLikeProperties::from_props(props, &Block::SNOW)),
+            195 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::WALL_TORCH,
+            )),
+            291 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::SOUL_WALL_TORCH,
+            )),
+            293 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::COPPER_WALL_TORCH,
+            )),
+            296 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::CARVED_PUMPKIN,
+            )),
+            297 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::JACK_O_LANTERN,
+            )),
+            362 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::ATTACHED_PUMPKIN_STEM,
+            )),
+            363 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::ATTACHED_MELON_STEM,
+            )),
+            467 => Box::new(WallTorchLikeProperties::from_props(props, &Block::ANVIL)),
+            468 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::CHIPPED_ANVIL,
+            )),
+            469 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::DAMAGED_ANVIL,
+            )),
+            579 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::WHITE_WALL_BANNER,
+            )),
+            580 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::ORANGE_WALL_BANNER,
+            )),
+            581 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::MAGENTA_WALL_BANNER,
+            )),
+            582 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::LIGHT_BLUE_WALL_BANNER,
+            )),
+            583 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::YELLOW_WALL_BANNER,
+            )),
+            584 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::LIME_WALL_BANNER,
+            )),
+            585 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::PINK_WALL_BANNER,
+            )),
+            586 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::GRAY_WALL_BANNER,
+            )),
+            587 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::LIGHT_GRAY_WALL_BANNER,
+            )),
+            588 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::CYAN_WALL_BANNER,
+            )),
+            589 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::PURPLE_WALL_BANNER,
+            )),
+            590 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::BLUE_WALL_BANNER,
+            )),
+            591 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::BROWN_WALL_BANNER,
+            )),
+            592 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::GREEN_WALL_BANNER,
+            )),
+            593 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::RED_WALL_BANNER,
+            )),
+            594 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::BLACK_WALL_BANNER,
+            )),
+            694 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::WHITE_GLAZED_TERRACOTTA,
+            )),
+            695 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::ORANGE_GLAZED_TERRACOTTA,
+            )),
+            696 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::MAGENTA_GLAZED_TERRACOTTA,
+            )),
+            697 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::LIGHT_BLUE_GLAZED_TERRACOTTA,
+            )),
+            698 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::YELLOW_GLAZED_TERRACOTTA,
+            )),
+            699 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::LIME_GLAZED_TERRACOTTA,
+            )),
+            700 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::PINK_GLAZED_TERRACOTTA,
+            )),
+            701 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::GRAY_GLAZED_TERRACOTTA,
+            )),
+            702 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::LIGHT_GRAY_GLAZED_TERRACOTTA,
+            )),
+            703 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::CYAN_GLAZED_TERRACOTTA,
+            )),
+            704 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::PURPLE_GLAZED_TERRACOTTA,
+            )),
+            705 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::BLUE_GLAZED_TERRACOTTA,
+            )),
+            706 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::BROWN_GLAZED_TERRACOTTA,
+            )),
+            707 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::GREEN_GLAZED_TERRACOTTA,
+            )),
+            708 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::RED_GLAZED_TERRACOTTA,
+            )),
+            709 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::BLACK_GLAZED_TERRACOTTA,
+            )),
+            838 => Box::new(WallTorchLikeProperties::from_props(props, &Block::LOOM)),
+            847 => Box::new(WallTorchLikeProperties::from_props(
+                props,
+                &Block::STONECUTTER,
+            )),
+            201 => Box::new(ChestLikeProperties::from_props(props, &Block::CHEST)),
+            470 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::TRAPPED_CHEST,
+            )),
+            1108 => Box::new(ChestLikeProperties::from_props(props, &Block::COPPER_CHEST)),
+            1109 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::EXPOSED_COPPER_CHEST,
+            )),
+            1110 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::WEATHERED_COPPER_CHEST,
+            )),
+            1111 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::OXIDIZED_COPPER_CHEST,
+            )),
+            1112 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::WAXED_COPPER_CHEST,
+            )),
+            1113 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::WAXED_EXPOSED_COPPER_CHEST,
+            )),
+            1114 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::WAXED_WEATHERED_COPPER_CHEST,
+            )),
+            1115 => Box::new(ChestLikeProperties::from_props(
+                props,
+                &Block::WAXED_OXIDIZED_COPPER_CHEST,
             )),
             454 => Box::new(SkeletonWallSkullLikeProperties::from_props(
                 props,
@@ -572563,77 +572818,13 @@ impl Block {
                 &Block::WAXED_OXIDIZED_COPPER_TRAPDOOR,
             )),
             845 => Box::new(LecternLikeProperties::from_props(props, &Block::LECTERN)),
-            848 => Box::new(BellLikeProperties::from_props(props, &Block::BELL)),
             401 => Box::new(TripwireHookLikeProperties::from_props(
                 props,
                 &Block::TRIPWIRE_HOOK,
             )),
-            180 => Box::new(AcaciaShelfLikeProperties::from_props(
+            473 => Box::new(ComparatorLikeProperties::from_props(
                 props,
-                &Block::ACACIA_SHELF,
-            )),
-            181 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::BAMBOO_SHELF,
-            )),
-            182 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::BIRCH_SHELF,
-            )),
-            183 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::CHERRY_SHELF,
-            )),
-            184 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::CRIMSON_SHELF,
-            )),
-            185 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::DARK_OAK_SHELF,
-            )),
-            186 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::JUNGLE_SHELF,
-            )),
-            187 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::MANGROVE_SHELF,
-            )),
-            188 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::OAK_SHELF,
-            )),
-            189 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::PALE_OAK_SHELF,
-            )),
-            190 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::SPRUCE_SHELF,
-            )),
-            191 => Box::new(AcaciaShelfLikeProperties::from_props(
-                props,
-                &Block::WARPED_SHELF,
-            )),
-            392 => Box::new(EndPortalFrameLikeProperties::from_props(
-                props,
-                &Block::END_PORTAL_FRAME,
-            )),
-            209 => Box::new(FurnaceLikeProperties::from_props(props, &Block::FURNACE)),
-            274 => Box::new(FurnaceLikeProperties::from_props(
-                props,
-                &Block::REDSTONE_WALL_TORCH,
-            )),
-            840 => Box::new(FurnaceLikeProperties::from_props(props, &Block::SMOKER)),
-            841 => Box::new(FurnaceLikeProperties::from_props(
-                props,
-                &Block::BLAST_FURNACE,
-            )),
-            859 => Box::new(CampfireLikeProperties::from_props(props, &Block::CAMPFIRE)),
-            860 => Box::new(CampfireLikeProperties::from_props(
-                props,
-                &Block::SOUL_CAMPFIRE,
+                &Block::COMPARATOR,
             )),
             1116 => Box::new(CopperGolemStatueLikeProperties::from_props(
                 props,
@@ -572667,40 +572858,29 @@ impl Block {
                 props,
                 &Block::WAXED_OXIDIZED_COPPER_GOLEM_STATUE,
             )),
-            110 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::WHITE_BED)),
-            111 => Box::new(WhiteBedLikeProperties::from_props(
+            392 => Box::new(EndPortalFrameLikeProperties::from_props(
                 props,
-                &Block::ORANGE_BED,
+                &Block::END_PORTAL_FRAME,
             )),
-            112 => Box::new(WhiteBedLikeProperties::from_props(
+            209 => Box::new(FurnaceLikeProperties::from_props(props, &Block::FURNACE)),
+            274 => Box::new(FurnaceLikeProperties::from_props(
                 props,
-                &Block::MAGENTA_BED,
+                &Block::REDSTONE_WALL_TORCH,
             )),
-            113 => Box::new(WhiteBedLikeProperties::from_props(
+            840 => Box::new(FurnaceLikeProperties::from_props(props, &Block::SMOKER)),
+            841 => Box::new(FurnaceLikeProperties::from_props(
                 props,
-                &Block::LIGHT_BLUE_BED,
+                &Block::BLAST_FURNACE,
             )),
-            114 => Box::new(WhiteBedLikeProperties::from_props(
+            859 => Box::new(CampfireLikeProperties::from_props(props, &Block::CAMPFIRE)),
+            860 => Box::new(CampfireLikeProperties::from_props(
                 props,
-                &Block::YELLOW_BED,
+                &Block::SOUL_CAMPFIRE,
             )),
-            115 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::LIME_BED)),
-            116 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::PINK_BED)),
-            117 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::GRAY_BED)),
-            118 => Box::new(WhiteBedLikeProperties::from_props(
+            1147 => Box::new(SmallDripleafLikeProperties::from_props(
                 props,
-                &Block::LIGHT_GRAY_BED,
+                &Block::SMALL_DRIPLEAF,
             )),
-            119 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::CYAN_BED)),
-            120 => Box::new(WhiteBedLikeProperties::from_props(
-                props,
-                &Block::PURPLE_BED,
-            )),
-            121 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::BLUE_BED)),
-            122 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::BROWN_BED)),
-            123 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::GREEN_BED)),
-            124 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::RED_BED)),
-            125 => Box::new(WhiteBedLikeProperties::from_props(props, &Block::BLACK_BED)),
             911 => Box::new(BeeNestLikeProperties::from_props(props, &Block::BEE_NEST)),
             912 => Box::new(BeeNestLikeProperties::from_props(props, &Block::BEEHIVE)),
             1183 => Box::new(DecoratedPotLikeProperties::from_props(
@@ -572853,40 +573033,6 @@ impl Block {
                 props,
                 &Block::BIG_DRIPLEAF,
             )),
-            201 => Box::new(ChestLikeProperties::from_props(props, &Block::CHEST)),
-            470 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::TRAPPED_CHEST,
-            )),
-            1108 => Box::new(ChestLikeProperties::from_props(props, &Block::COPPER_CHEST)),
-            1109 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::EXPOSED_COPPER_CHEST,
-            )),
-            1110 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::WEATHERED_COPPER_CHEST,
-            )),
-            1111 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::OXIDIZED_COPPER_CHEST,
-            )),
-            1112 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::WAXED_COPPER_CHEST,
-            )),
-            1113 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::WAXED_EXPOSED_COPPER_CHEST,
-            )),
-            1114 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::WAXED_WEATHERED_COPPER_CHEST,
-            )),
-            1115 => Box::new(ChestLikeProperties::from_props(
-                props,
-                &Block::WAXED_OXIDIZED_COPPER_CHEST,
-            )),
             1141 => Box::new(PinkPetalsLikeProperties::from_props(
                 props,
                 &Block::PINK_PETALS,
@@ -572900,191 +573046,11 @@ impl Block {
                 &Block::LEAF_LITTER,
             )),
             396 => Box::new(CocoaLikeProperties::from_props(props, &Block::COCOA)),
-            1033 => Box::new(SculkShriekerLikeProperties::from_props(
-                props,
-                &Block::SCULK_SHRIEKER,
-            )),
-            999 => Box::new(PotentSulfurLikeProperties::from_props(
-                props,
-                &Block::POTENT_SULFUR,
-            )),
-            792 => Box::new(BambooLikeProperties::from_props(props, &Block::BAMBOO)),
-            918 => Box::new(RespawnAnchorLikeProperties::from_props(
-                props,
-                &Block::RESPAWN_ANCHOR,
-            )),
-            655 => Box::new(EndRodLikeProperties::from_props(props, &Block::END_ROD)),
-            677 => Box::new(EndRodLikeProperties::from_props(props, &Block::SHULKER_BOX)),
-            678 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::WHITE_SHULKER_BOX,
-            )),
-            679 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::ORANGE_SHULKER_BOX,
-            )),
-            680 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::MAGENTA_SHULKER_BOX,
-            )),
-            681 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::LIGHT_BLUE_SHULKER_BOX,
-            )),
-            682 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::YELLOW_SHULKER_BOX,
-            )),
-            683 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::LIME_SHULKER_BOX,
-            )),
-            684 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::PINK_SHULKER_BOX,
-            )),
-            685 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::GRAY_SHULKER_BOX,
-            )),
-            686 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::LIGHT_GRAY_SHULKER_BOX,
-            )),
-            687 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::CYAN_SHULKER_BOX,
-            )),
-            688 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::PURPLE_SHULKER_BOX,
-            )),
-            689 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::BLUE_SHULKER_BOX,
-            )),
-            690 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::BROWN_SHULKER_BOX,
-            )),
-            691 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::GREEN_SHULKER_BOX,
-            )),
-            692 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::RED_SHULKER_BOX,
-            )),
-            693 => Box::new(EndRodLikeProperties::from_props(
-                props,
-                &Block::BLACK_SHULKER_BOX,
-            )),
             105 => Box::new(DispenserLikeProperties::from_props(
                 props,
                 &Block::DISPENSER,
             )),
             483 => Box::new(DispenserLikeProperties::from_props(props, &Block::DROPPER)),
-            676 => Box::new(ObserverLikeProperties::from_props(props, &Block::OBSERVER)),
-            1124 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::LIGHTNING_ROD,
-            )),
-            1125 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::EXPOSED_LIGHTNING_ROD,
-            )),
-            1126 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::WEATHERED_LIGHTNING_ROD,
-            )),
-            1127 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::OXIDIZED_LIGHTNING_ROD,
-            )),
-            1128 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::WAXED_LIGHTNING_ROD,
-            )),
-            1129 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::WAXED_EXPOSED_LIGHTNING_ROD,
-            )),
-            1130 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::WAXED_WEATHERED_LIGHTNING_ROD,
-            )),
-            1131 => Box::new(LightningRodLikeProperties::from_props(
-                props,
-                &Block::WAXED_OXIDIZED_LIGHTNING_ROD,
-            )),
-            839 => Box::new(BarrelLikeProperties::from_props(props, &Block::BARREL)),
-            980 => Box::new(AmethystClusterLikeProperties::from_props(
-                props,
-                &Block::AMETHYST_CLUSTER,
-            )),
-            981 => Box::new(AmethystClusterLikeProperties::from_props(
-                props,
-                &Block::LARGE_AMETHYST_BUD,
-            )),
-            982 => Box::new(AmethystClusterLikeProperties::from_props(
-                props,
-                &Block::MEDIUM_AMETHYST_BUD,
-            )),
-            983 => Box::new(AmethystClusterLikeProperties::from_props(
-                props,
-                &Block::SMALL_AMETHYST_BUD,
-            )),
-            407 => Box::new(CommandBlockLikeProperties::from_props(
-                props,
-                &Block::COMMAND_BLOCK,
-            )),
-            668 => Box::new(CommandBlockLikeProperties::from_props(
-                props,
-                &Block::REPEATING_COMMAND_BLOCK,
-            )),
-            669 => Box::new(CommandBlockLikeProperties::from_props(
-                props,
-                &Block::CHAIN_COMMAND_BLOCK,
-            )),
-            109 => Box::new(NoteBlockLikeProperties::from_props(
-                props,
-                &Block::NOTE_BLOCK,
-            )),
-            386 => Box::new(BrewingStandLikeProperties::from_props(
-                props,
-                &Block::BREWING_STAND,
-            )),
-            276 => Box::new(SnowLikeProperties::from_props(props, &Block::SNOW)),
-            137 => Box::new(TallSeagrassLikeProperties::from_props(
-                props,
-                &Block::TALL_SEAGRASS,
-            )),
-            557 => Box::new(TallSeagrassLikeProperties::from_props(
-                props,
-                &Block::SUNFLOWER,
-            )),
-            558 => Box::new(TallSeagrassLikeProperties::from_props(props, &Block::LILAC)),
-            559 => Box::new(TallSeagrassLikeProperties::from_props(
-                props,
-                &Block::ROSE_BUSH,
-            )),
-            560 => Box::new(TallSeagrassLikeProperties::from_props(props, &Block::PEONY)),
-            561 => Box::new(TallSeagrassLikeProperties::from_props(
-                props,
-                &Block::TALL_GRASS,
-            )),
-            562 => Box::new(TallSeagrassLikeProperties::from_props(
-                props,
-                &Block::LARGE_FERN,
-            )),
-            664 => Box::new(TallSeagrassLikeProperties::from_props(
-                props,
-                &Block::PITCHER_PLANT,
-            )),
-            663 => Box::new(PitcherCropLikeProperties::from_props(
-                props,
-                &Block::PITCHER_CROP,
-            )),
             1184 => Box::new(CrafterLikeProperties::from_props(props, &Block::CRAFTER)),
             208 => Box::new(FarmlandLikeProperties::from_props(props, &Block::FARMLAND)),
             38 => Box::new(SuspiciousSandLikeProperties::from_props(
@@ -573456,17 +573422,42 @@ impl Block {
                 &Block::WAXED_OXIDIZED_COPPER_BULB,
             )),
             402 => Box::new(TripwireLikeProperties::from_props(props, &Block::TRIPWIRE)),
-            126 => Box::new(PoweredRailLikeProperties::from_props(
+            676 => Box::new(ObserverLikeProperties::from_props(props, &Block::OBSERVER)),
+            1124 => Box::new(LightningRodLikeProperties::from_props(
                 props,
-                &Block::POWERED_RAIL,
+                &Block::LIGHTNING_ROD,
             )),
-            127 => Box::new(PoweredRailLikeProperties::from_props(
+            1125 => Box::new(LightningRodLikeProperties::from_props(
                 props,
-                &Block::DETECTOR_RAIL,
+                &Block::EXPOSED_LIGHTNING_ROD,
             )),
-            482 => Box::new(PoweredRailLikeProperties::from_props(
+            1126 => Box::new(LightningRodLikeProperties::from_props(
                 props,
-                &Block::ACTIVATOR_RAIL,
+                &Block::WEATHERED_LIGHTNING_ROD,
+            )),
+            1127 => Box::new(LightningRodLikeProperties::from_props(
+                props,
+                &Block::OXIDIZED_LIGHTNING_ROD,
+            )),
+            1128 => Box::new(LightningRodLikeProperties::from_props(
+                props,
+                &Block::WAXED_LIGHTNING_ROD,
+            )),
+            1129 => Box::new(LightningRodLikeProperties::from_props(
+                props,
+                &Block::WAXED_EXPOSED_LIGHTNING_ROD,
+            )),
+            1130 => Box::new(LightningRodLikeProperties::from_props(
+                props,
+                &Block::WAXED_WEATHERED_LIGHTNING_ROD,
+            )),
+            1131 => Box::new(LightningRodLikeProperties::from_props(
+                props,
+                &Block::WAXED_OXIDIZED_LIGHTNING_ROD,
+            )),
+            109 => Box::new(NoteBlockLikeProperties::from_props(
+                props,
+                &Block::NOTE_BLOCK,
             )),
             453 => Box::new(SkeletonSkullLikeProperties::from_props(
                 props,
@@ -573496,9 +573487,9 @@ impl Block {
                 props,
                 &Block::PIGLIN_HEAD,
             )),
-            907 => Box::new(TestBlockLikeProperties::from_props(
+            202 => Box::new(RedstoneWireLikeProperties::from_props(
                 props,
-                &Block::TEST_BLOCK,
+                &Block::REDSTONE_WIRE,
             )),
             909 => Box::new(ComposterLikeProperties::from_props(
                 props,
@@ -573511,6 +573502,134 @@ impl Block {
             1135 => Box::new(CaveVinesLikeProperties::from_props(
                 props,
                 &Block::CAVE_VINES,
+            )),
+            379 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::RESIN_BRICK_WALL,
+            )),
+            409 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::COBBLESTONE_WALL,
+            )),
+            410 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::MOSSY_COBBLESTONE_WALL,
+            )),
+            824 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::BRICK_WALL,
+            )),
+            825 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::PRISMARINE_WALL,
+            )),
+            826 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::RED_SANDSTONE_WALL,
+            )),
+            827 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::MOSSY_STONE_BRICK_WALL,
+            )),
+            828 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::GRANITE_WALL,
+            )),
+            829 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::STONE_BRICK_WALL,
+            )),
+            830 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::MUD_BRICK_WALL,
+            )),
+            831 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::NETHER_BRICK_WALL,
+            )),
+            832 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::ANDESITE_WALL,
+            )),
+            833 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::RED_NETHER_BRICK_WALL,
+            )),
+            834 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::SANDSTONE_WALL,
+            )),
+            835 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::END_STONE_BRICK_WALL,
+            )),
+            836 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::DIORITE_WALL,
+            )),
+            926 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::BLACKSTONE_WALL,
+            )),
+            934 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::POLISHED_BLACKSTONE_BRICK_WALL,
+            )),
+            940 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::POLISHED_BLACKSTONE_WALL,
+            )),
+            987 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::TUFF_WALL,
+            )),
+            991 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::POLISHED_TUFF_WALL,
+            )),
+            996 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::TUFF_BRICK_WALL,
+            )),
+            1002 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::SULFUR_WALL,
+            )),
+            1006 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::POLISHED_SULFUR_WALL,
+            )),
+            1010 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::SULFUR_BRICK_WALL,
+            )),
+            1015 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::CINNABAR_WALL,
+            )),
+            1019 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::POLISHED_CINNABAR_WALL,
+            )),
+            1023 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::CINNABAR_BRICK_WALL,
+            )),
+            1155 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::COBBLED_DEEPSLATE_WALL,
+            )),
+            1159 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::POLISHED_DEEPSLATE_WALL,
+            )),
+            1163 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::DEEPSLATE_TILE_WALL,
+            )),
+            1167 => Box::new(ResinBrickWallLikeProperties::from_props(
+                props,
+                &Block::DEEPSLATE_BRICK_WALL,
             )),
             177 => Box::new(TntLikeProperties::from_props(props, &Block::TNT)),
             338 => Box::new(BrownMushroomBlockLikeProperties::from_props(
@@ -573831,9 +573950,14 @@ impl Block {
                 props,
                 &Block::WARPED_FENCE,
             )),
+            839 => Box::new(BarrelLikeProperties::from_props(props, &Block::BARREL)),
             1032 => Box::new(SculkCatalystLikeProperties::from_props(
                 props,
                 &Block::SCULK_CATALYST,
+            )),
+            139 => Box::new(PistonHeadLikeProperties::from_props(
+                props,
+                &Block::PISTON_HEAD,
             )),
             8 => Box::new(GrassBlockLikeProperties::from_props(
                 props,
@@ -573843,6 +573967,108 @@ impl Block {
             373 => Box::new(GrassBlockLikeProperties::from_props(
                 props,
                 &Block::MYCELIUM,
+            )),
+            655 => Box::new(EndRodLikeProperties::from_props(props, &Block::END_ROD)),
+            677 => Box::new(EndRodLikeProperties::from_props(props, &Block::SHULKER_BOX)),
+            678 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::WHITE_SHULKER_BOX,
+            )),
+            679 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::ORANGE_SHULKER_BOX,
+            )),
+            680 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::MAGENTA_SHULKER_BOX,
+            )),
+            681 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::LIGHT_BLUE_SHULKER_BOX,
+            )),
+            682 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::YELLOW_SHULKER_BOX,
+            )),
+            683 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::LIME_SHULKER_BOX,
+            )),
+            684 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::PINK_SHULKER_BOX,
+            )),
+            685 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::GRAY_SHULKER_BOX,
+            )),
+            686 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::LIGHT_GRAY_SHULKER_BOX,
+            )),
+            687 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::CYAN_SHULKER_BOX,
+            )),
+            688 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::PURPLE_SHULKER_BOX,
+            )),
+            689 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::BLUE_SHULKER_BOX,
+            )),
+            690 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::BROWN_SHULKER_BOX,
+            )),
+            691 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::GREEN_SHULKER_BOX,
+            )),
+            692 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::RED_SHULKER_BOX,
+            )),
+            693 => Box::new(EndRodLikeProperties::from_props(
+                props,
+                &Block::BLACK_SHULKER_BOX,
+            )),
+            156 => Box::new(MovingPistonLikeProperties::from_props(
+                props,
+                &Block::MOVING_PISTON,
+            )),
+            980 => Box::new(AmethystClusterLikeProperties::from_props(
+                props,
+                &Block::AMETHYST_CLUSTER,
+            )),
+            981 => Box::new(AmethystClusterLikeProperties::from_props(
+                props,
+                &Block::LARGE_AMETHYST_BUD,
+            )),
+            982 => Box::new(AmethystClusterLikeProperties::from_props(
+                props,
+                &Block::MEDIUM_AMETHYST_BUD,
+            )),
+            983 => Box::new(AmethystClusterLikeProperties::from_props(
+                props,
+                &Block::SMALL_AMETHYST_BUD,
+            )),
+            407 => Box::new(CommandBlockLikeProperties::from_props(
+                props,
+                &Block::COMMAND_BLOCK,
+            )),
+            668 => Box::new(CommandBlockLikeProperties::from_props(
+                props,
+                &Block::REPEATING_COMMAND_BLOCK,
+            )),
+            669 => Box::new(CommandBlockLikeProperties::from_props(
+                props,
+                &Block::CHAIN_COMMAND_BLOCK,
+            )),
+            295 => Box::new(NetherPortalLikeProperties::from_props(
+                props,
+                &Block::NETHER_PORTAL,
             )),
             88 => Box::new(OakLeavesLikeProperties::from_props(
                 props,
@@ -573944,6 +574170,41 @@ impl Block {
                 props,
                 &Block::BAMBOO_HANGING_SIGN,
             )),
+            137 => Box::new(TallSeagrassLikeProperties::from_props(
+                props,
+                &Block::TALL_SEAGRASS,
+            )),
+            557 => Box::new(TallSeagrassLikeProperties::from_props(
+                props,
+                &Block::SUNFLOWER,
+            )),
+            558 => Box::new(TallSeagrassLikeProperties::from_props(props, &Block::LILAC)),
+            559 => Box::new(TallSeagrassLikeProperties::from_props(
+                props,
+                &Block::ROSE_BUSH,
+            )),
+            560 => Box::new(TallSeagrassLikeProperties::from_props(props, &Block::PEONY)),
+            561 => Box::new(TallSeagrassLikeProperties::from_props(
+                props,
+                &Block::TALL_GRASS,
+            )),
+            562 => Box::new(TallSeagrassLikeProperties::from_props(
+                props,
+                &Block::LARGE_FERN,
+            )),
+            664 => Box::new(TallSeagrassLikeProperties::from_props(
+                props,
+                &Block::PITCHER_PLANT,
+            )),
+            663 => Box::new(PitcherCropLikeProperties::from_props(
+                props,
+                &Block::PITCHER_CROP,
+            )),
+            906 => Box::new(JigsawLikeProperties::from_props(props, &Block::JIGSAW)),
+            905 => Box::new(StructureBlockLikeProperties::from_props(
+                props,
+                &Block::STRUCTURE_BLOCK,
+            )),
             474 => Box::new(DaylightDetectorLikeProperties::from_props(
                 props,
                 &Block::DAYLIGHT_DETECTOR,
@@ -573997,6 +574258,15 @@ impl Block {
                 props,
                 &Block::WAXED_OXIDIZED_COPPER_LANTERN,
             )),
+            222 => Box::new(RailLikeProperties::from_props(props, &Block::RAIL)),
+            1133 => Box::new(PointedDripstoneLikeProperties::from_props(
+                props,
+                &Block::POINTED_DRIPSTONE,
+            )),
+            1134 => Box::new(PointedDripstoneLikeProperties::from_props(
+                props,
+                &Block::SULFUR_SPIKE,
+            )),
             25 => Box::new(OakSaplingLikeProperties::from_props(
                 props,
                 &Block::OAK_SAPLING,
@@ -574029,20 +574299,12 @@ impl Block {
                 props,
                 &Block::PALE_OAK_SAPLING,
             )),
+            792 => Box::new(BambooLikeProperties::from_props(props, &Block::BAMBOO)),
             207 => Box::new(WheatLikeProperties::from_props(props, &Block::WHEAT)),
             364 => Box::new(WheatLikeProperties::from_props(props, &Block::PUMPKIN_STEM)),
             365 => Box::new(WheatLikeProperties::from_props(props, &Block::MELON_STEM)),
             441 => Box::new(WheatLikeProperties::from_props(props, &Block::CARROTS)),
             442 => Box::new(WheatLikeProperties::from_props(props, &Block::POTATOES)),
-            906 => Box::new(JigsawLikeProperties::from_props(props, &Block::JIGSAW)),
-            1133 => Box::new(PointedDripstoneLikeProperties::from_props(
-                props,
-                &Block::POINTED_DRIPSTONE,
-            )),
-            1134 => Box::new(PointedDripstoneLikeProperties::from_props(
-                props,
-                &Block::SULFUR_SPIKE,
-            )),
             788 => Box::new(SeaPickleLikeProperties::from_props(
                 props,
                 &Block::SEA_PICKLE,
@@ -574179,43 +574441,6 @@ impl Block {
                 props,
                 &Block::HEAVY_CORE,
             )),
-            222 => Box::new(RailLikeProperties::from_props(props, &Block::RAIL)),
-            350 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::IRON_CHAIN,
-            )),
-            351 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::COPPER_CHAIN,
-            )),
-            352 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::EXPOSED_COPPER_CHAIN,
-            )),
-            353 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::WEATHERED_COPPER_CHAIN,
-            )),
-            354 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::OXIDIZED_COPPER_CHAIN,
-            )),
-            355 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::WAXED_COPPER_CHAIN,
-            )),
-            356 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::WAXED_EXPOSED_COPPER_CHAIN,
-            )),
-            357 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::WAXED_WEATHERED_COPPER_CHAIN,
-            )),
-            358 => Box::new(IronChainLikeProperties::from_props(
-                props,
-                &Block::WAXED_OXIDIZED_COPPER_CHAIN,
-            )),
             210 => Box::new(OakSignLikeProperties::from_props(props, &Block::OAK_SIGN)),
             211 => Box::new(OakSignLikeProperties::from_props(
                 props,
@@ -574259,238 +574484,9 @@ impl Block {
                 &Block::WARPED_SIGN,
             )),
             525 => Box::new(LightLikeProperties::from_props(props, &Block::LIGHT)),
-            20 => Box::new(PaleOakWoodLikeProperties::from_props(
+            907 => Box::new(TestBlockLikeProperties::from_props(
                 props,
-                &Block::PALE_OAK_WOOD,
-            )),
-            49 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::OAK_LOG,
-            )),
-            50 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::SPRUCE_LOG,
-            )),
-            51 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::BIRCH_LOG,
-            )),
-            52 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::JUNGLE_LOG,
-            )),
-            53 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::ACACIA_LOG,
-            )),
-            54 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::CHERRY_LOG,
-            )),
-            55 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::DARK_OAK_LOG,
-            )),
-            56 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::PALE_OAK_LOG,
-            )),
-            57 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::MANGROVE_LOG,
-            )),
-            59 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::MUDDY_MANGROVE_ROOTS,
-            )),
-            60 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::BAMBOO_BLOCK,
-            )),
-            61 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_SPRUCE_LOG,
-            )),
-            62 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_BIRCH_LOG,
-            )),
-            63 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_JUNGLE_LOG,
-            )),
-            64 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_ACACIA_LOG,
-            )),
-            65 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_CHERRY_LOG,
-            )),
-            66 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_DARK_OAK_LOG,
-            )),
-            67 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_PALE_OAK_LOG,
-            )),
-            68 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_OAK_LOG,
-            )),
-            69 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_MANGROVE_LOG,
-            )),
-            70 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_BAMBOO_BLOCK,
-            )),
-            71 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::OAK_WOOD,
-            )),
-            72 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::SPRUCE_WOOD,
-            )),
-            73 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::BIRCH_WOOD,
-            )),
-            74 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::JUNGLE_WOOD,
-            )),
-            75 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::ACACIA_WOOD,
-            )),
-            76 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::CHERRY_WOOD,
-            )),
-            77 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::DARK_OAK_WOOD,
-            )),
-            78 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::MANGROVE_WOOD,
-            )),
-            79 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_OAK_WOOD,
-            )),
-            80 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_SPRUCE_WOOD,
-            )),
-            81 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_BIRCH_WOOD,
-            )),
-            82 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_JUNGLE_WOOD,
-            )),
-            83 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_ACACIA_WOOD,
-            )),
-            84 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_CHERRY_WOOD,
-            )),
-            85 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_DARK_OAK_WOOD,
-            )),
-            86 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_PALE_OAK_WOOD,
-            )),
-            87 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_MANGROVE_WOOD,
-            )),
-            288 => Box::new(PaleOakWoodLikeProperties::from_props(props, &Block::BASALT)),
-            289 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::POLISHED_BASALT,
-            )),
-            480 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::QUARTZ_PILLAR,
-            )),
-            537 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::HAY_BLOCK,
-            )),
-            659 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::PURPUR_PILLAR,
-            )),
-            674 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::BONE_BLOCK,
-            )),
-            862 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::WARPED_STEM,
-            )),
-            863 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_WARPED_STEM,
-            )),
-            864 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::WARPED_HYPHAE,
-            )),
-            865 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_WARPED_HYPHAE,
-            )),
-            871 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::CRIMSON_STEM,
-            )),
-            872 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_CRIMSON_STEM,
-            )),
-            873 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::CRIMSON_HYPHAE,
-            )),
-            874 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::STRIPPED_CRIMSON_HYPHAE,
-            )),
-            1151 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::DEEPSLATE,
-            )),
-            1171 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::INFESTED_DEEPSLATE,
-            )),
-            1178 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::OCHRE_FROGLIGHT,
-            )),
-            1179 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::VERDANT_FROGLIGHT,
-            )),
-            1180 => Box::new(PaleOakWoodLikeProperties::from_props(
-                props,
-                &Block::PEARLESCENT_FROGLIGHT,
-            )),
-            199 => Box::new(CreakingHeartLikeProperties::from_props(
-                props,
-                &Block::CREAKING_HEART,
+                &Block::TEST_BLOCK,
             )),
             563 => Box::new(WhiteBannerLikeProperties::from_props(
                 props,
@@ -574595,6 +574591,10 @@ impl Block {
             861 => Box::new(NetherWartLikeProperties::from_props(
                 props,
                 &Block::SWEET_BERRY_BUSH,
+            )),
+            999 => Box::new(PotentSulfurLikeProperties::from_props(
+                props,
+                &Block::POTENT_SULFUR,
             )),
             _ => panic!("Invalid props"),
         }
@@ -577772,7 +577772,254 @@ impl EnumVariants for WestWall {
         }
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct GrindstoneLikeProperties {
+    pub r#face: AttachFace,
+    pub r#facing: HorizontalFacing,
+}
+impl BlockProperties for GrindstoneLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (self.r#face.to_index(), AttachFace::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#face: {
+                let value = index % AttachFace::variant_count();
+                index /= AttachFace::variant_count();
+                AttachFace::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 844u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "GrindstoneLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "GrindstoneLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "GrindstoneLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("face", self.r#face.to_value()),
+            ("facing", self.r#facing.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 844u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "GrindstoneLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "face" => block_props.r#face = AttachFace::from_value(value),
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct LeverLikeProperties {
+    pub r#face: AttachFace,
+    pub r#facing: HorizontalFacing,
+    pub r#powered: bool,
+}
+impl BlockProperties for LeverLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (self.r#face.to_index(), AttachFace::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#face: {
+                let value = index % AttachFace::variant_count();
+                index /= AttachFace::variant_count();
+                AttachFace::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            258u16
+                | 275u16
+                | 443u16
+                | 444u16
+                | 445u16
+                | 446u16
+                | 447u16
+                | 448u16
+                | 449u16
+                | 450u16
+                | 451u16
+                | 452u16
+                | 897u16
+                | 898u16
+                | 939u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "LeverLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "LeverLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "LeverLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("face", self.r#face.to_value()),
+            ("facing", self.r#facing.to_value()),
+            ("powered", if self.r#powered { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            258u16
+                | 275u16
+                | 443u16
+                | 444u16
+                | 445u16
+                | 446u16
+                | 447u16
+                | 448u16
+                | 449u16
+                | 450u16
+                | 451u16
+                | 452u16
+                | 897u16
+                | 898u16
+                | 939u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "LeverLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "face" => block_props.r#face = AttachFace::from_value(value),
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct OakFenceGateLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#in_wall: bool,
@@ -577920,7 +578167,445 @@ impl BlockProperties for OakFenceGateLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct PaleOakWoodLikeProperties {
+    pub r#axis: Axis,
+}
+impl BlockProperties for PaleOakWoodLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#axis.to_index(), Axis::variant_count())]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#axis: {
+                let value = index % Axis::variant_count();
+                index /= Axis::variant_count();
+                Axis::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            20u16
+                | 49u16
+                | 50u16
+                | 51u16
+                | 52u16
+                | 53u16
+                | 54u16
+                | 55u16
+                | 56u16
+                | 57u16
+                | 59u16
+                | 60u16
+                | 61u16
+                | 62u16
+                | 63u16
+                | 64u16
+                | 65u16
+                | 66u16
+                | 67u16
+                | 68u16
+                | 69u16
+                | 70u16
+                | 71u16
+                | 72u16
+                | 73u16
+                | 74u16
+                | 75u16
+                | 76u16
+                | 77u16
+                | 78u16
+                | 79u16
+                | 80u16
+                | 81u16
+                | 82u16
+                | 83u16
+                | 84u16
+                | 85u16
+                | 86u16
+                | 87u16
+                | 288u16
+                | 289u16
+                | 480u16
+                | 537u16
+                | 659u16
+                | 674u16
+                | 862u16
+                | 863u16
+                | 864u16
+                | 865u16
+                | 871u16
+                | 872u16
+                | 873u16
+                | 874u16
+                | 1151u16
+                | 1171u16
+                | 1178u16
+                | 1179u16
+                | 1180u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PaleOakWoodLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "PaleOakWoodLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PaleOakWoodLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("axis", self.r#axis.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            20u16
+                | 49u16
+                | 50u16
+                | 51u16
+                | 52u16
+                | 53u16
+                | 54u16
+                | 55u16
+                | 56u16
+                | 57u16
+                | 59u16
+                | 60u16
+                | 61u16
+                | 62u16
+                | 63u16
+                | 64u16
+                | 65u16
+                | 66u16
+                | 67u16
+                | 68u16
+                | 69u16
+                | 70u16
+                | 71u16
+                | 72u16
+                | 73u16
+                | 74u16
+                | 75u16
+                | 76u16
+                | 77u16
+                | 78u16
+                | 79u16
+                | 80u16
+                | 81u16
+                | 82u16
+                | 83u16
+                | 84u16
+                | 85u16
+                | 86u16
+                | 87u16
+                | 288u16
+                | 289u16
+                | 480u16
+                | 537u16
+                | 659u16
+                | 674u16
+                | 862u16
+                | 863u16
+                | 864u16
+                | 865u16
+                | 871u16
+                | 872u16
+                | 873u16
+                | 874u16
+                | 1151u16
+                | 1171u16
+                | 1178u16
+                | 1179u16
+                | 1180u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PaleOakWoodLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "axis" {
+                block_props.r#axis = Axis::from_value(value)
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct CreakingHeartLikeProperties {
+    pub r#axis: Axis,
+    pub r#creaking_heart_state: CreakingHeartState,
+    pub r#natural: bool,
+}
+impl BlockProperties for CreakingHeartLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#natural as u16, 2),
+            (
+                self.r#creaking_heart_state.to_index(),
+                CreakingHeartState::variant_count(),
+            ),
+            (self.r#axis.to_index(), Axis::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#natural: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#creaking_heart_state: {
+                let value = index % CreakingHeartState::variant_count();
+                index /= CreakingHeartState::variant_count();
+                CreakingHeartState::from_index(value)
+            },
+            r#axis: {
+                let value = index % Axis::variant_count();
+                index /= Axis::variant_count();
+                Axis::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 199u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CreakingHeartLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "CreakingHeartLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CreakingHeartLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("axis", self.r#axis.to_value()),
+            (
+                "creaking_heart_state",
+                self.r#creaking_heart_state.to_value(),
+            ),
+            ("natural", if self.r#natural { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 199u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CreakingHeartLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "axis" => block_props.r#axis = Axis::from_value(value),
+                "creaking_heart_state" => {
+                    block_props.r#creaking_heart_state = CreakingHeartState::from_value(value)
+                }
+                "natural" => block_props.r#natural = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct IronChainLikeProperties {
+    pub r#axis: Axis,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for IronChainLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#axis.to_index(), Axis::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#axis: {
+                let value = index % Axis::variant_count();
+                index /= Axis::variant_count();
+                Axis::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            350u16 | 351u16 | 352u16 | 353u16 | 354u16 | 355u16 | 356u16 | 357u16 | 358u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "IronChainLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "IronChainLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "IronChainLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("axis", self.r#axis.to_value()),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            350u16 | 351u16 | 352u16 | 353u16 | 354u16 | 355u16 | 356u16 | 357u16 | 358u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "IronChainLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "axis" => block_props.r#axis = Axis::from_value(value),
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CakeLikeProperties {
     pub r#bites: u8,
 }
@@ -578029,7 +578714,7 @@ impl BlockProperties for CakeLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct JukeboxLikeProperties {
     pub r#has_record: bool,
 }
@@ -578120,241 +578805,18 @@ impl BlockProperties for JukeboxLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct NetherPortalLikeProperties {
-    pub r#axis: HorizontalAxis,
-}
-impl BlockProperties for NetherPortalLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#axis.to_index(), HorizontalAxis::variant_count())]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#axis: {
-                let value = index % HorizontalAxis::variant_count();
-                index /= HorizontalAxis::variant_count();
-                HorizontalAxis::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 295u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "NetherPortalLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "NetherPortalLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "NetherPortalLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("axis", self.r#axis.to_value())]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 295u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "NetherPortalLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "axis" {
-                block_props.r#axis = HorizontalAxis::from_value(value)
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PaleMossCarpetLikeProperties {
-    pub r#bottom: bool,
-    pub r#east: EastWall,
-    pub r#north: NorthWall,
-    pub r#south: SouthWall,
-    pub r#west: WestWall,
-}
-impl BlockProperties for PaleMossCarpetLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#west.to_index(), WestWall::variant_count()),
-            (self.r#south.to_index(), SouthWall::variant_count()),
-            (self.r#north.to_index(), NorthWall::variant_count()),
-            (self.r#east.to_index(), EastWall::variant_count()),
-            (!self.r#bottom as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#west: {
-                let value = index % WestWall::variant_count();
-                index /= WestWall::variant_count();
-                WestWall::from_index(value)
-            },
-            r#south: {
-                let value = index % SouthWall::variant_count();
-                index /= SouthWall::variant_count();
-                SouthWall::from_index(value)
-            },
-            r#north: {
-                let value = index % NorthWall::variant_count();
-                index /= NorthWall::variant_count();
-                NorthWall::from_index(value)
-            },
-            r#east: {
-                let value = index % EastWall::variant_count();
-                index /= EastWall::variant_count();
-                EastWall::from_index(value)
-            },
-            r#bottom: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 1189u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PaleMossCarpetLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "PaleMossCarpetLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PaleMossCarpetLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("bottom", if self.r#bottom { "true" } else { "false" }),
-            ("east", self.r#east.to_value()),
-            ("north", self.r#north.to_value()),
-            ("south", self.r#south.to_value()),
-            ("west", self.r#west.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 1189u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PaleMossCarpetLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "bottom" => block_props.r#bottom = matches!(*value, "true"),
-                "east" => block_props.r#east = EastWall::from_value(value),
-                "north" => block_props.r#north = NorthWall::from_value(value),
-                "south" => block_props.r#south = SouthWall::from_value(value),
-                "west" => block_props.r#west = WestWall::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ResinBrickWallLikeProperties {
-    pub r#east: EastWall,
-    pub r#north: NorthWall,
-    pub r#south: SouthWall,
-    pub r#up: bool,
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct PoweredRailLikeProperties {
+    pub r#powered: bool,
+    pub r#shape: RailShapeStraight,
     pub r#waterlogged: bool,
-    pub r#west: WestWall,
 }
-impl BlockProperties for ResinBrickWallLikeProperties {
+impl BlockProperties for PoweredRailLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
-            (self.r#west.to_index(), WestWall::variant_count()),
             (!self.r#waterlogged as u16, 2),
-            (!self.r#up as u16, 2),
-            (self.r#south.to_index(), SouthWall::variant_count()),
-            (self.r#north.to_index(), NorthWall::variant_count()),
-            (self.r#east.to_index(), EastWall::variant_count()),
+            (self.r#shape.to_index(), RailShapeStraight::variant_count()),
+            (!self.r#powered as u16, 2),
         ]
         .iter()
         .fold((0, 1), |(curr, mul), &(val, count)| {
@@ -578365,35 +578827,20 @@ impl BlockProperties for ResinBrickWallLikeProperties {
     #[allow(unused_assignments)]
     fn from_index(mut index: u16) -> Self {
         Self {
-            r#west: {
-                let value = index % WestWall::variant_count();
-                index /= WestWall::variant_count();
-                WestWall::from_index(value)
-            },
             r#waterlogged: {
                 let value = index % 2;
                 index /= 2;
                 value == 0
             },
-            r#up: {
+            r#shape: {
+                let value = index % RailShapeStraight::variant_count();
+                index /= RailShapeStraight::variant_count();
+                RailShapeStraight::from_index(value)
+            },
+            r#powered: {
                 let value = index % 2;
                 index /= 2;
                 value == 0
-            },
-            r#south: {
-                let value = index % SouthWall::variant_count();
-                index /= SouthWall::variant_count();
-                SouthWall::from_index(value)
-            },
-            r#north: {
-                let value = index % NorthWall::variant_count();
-                index /= NorthWall::variant_count();
-                NorthWall::from_index(value)
-            },
-            r#east: {
-                let value = index % EastWall::variant_count();
-                index /= EastWall::variant_count();
-                EastWall::from_index(value)
             },
         }
     }
@@ -578403,47 +578850,13 @@ impl BlockProperties for ResinBrickWallLikeProperties {
     where
         Self: Sized,
     {
-        matches!(
-            block_id.as_u16(),
-            379u16
-                | 409u16
-                | 410u16
-                | 824u16
-                | 825u16
-                | 826u16
-                | 827u16
-                | 828u16
-                | 829u16
-                | 830u16
-                | 831u16
-                | 832u16
-                | 833u16
-                | 834u16
-                | 835u16
-                | 836u16
-                | 926u16
-                | 934u16
-                | 940u16
-                | 987u16
-                | 991u16
-                | 996u16
-                | 1002u16
-                | 1006u16
-                | 1010u16
-                | 1015u16
-                | 1019u16
-                | 1023u16
-                | 1155u16
-                | 1159u16
-                | 1163u16
-                | 1167u16
-        )
+        matches!(block_id.as_u16(), 126u16 | 127u16 | 482u16)
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "ResinBrickWallLikeProperties"
+                block.name, "PoweredRailLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -578453,7 +578866,7 @@ impl BlockProperties for ResinBrickWallLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "ResinBrickWallLikeProperties"
+            "PoweredRailLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -578470,83 +578883,43 @@ impl BlockProperties for ResinBrickWallLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "ResinBrickWallLikeProperties"
+                block.name, "PoweredRailLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
-            ("east", self.r#east.to_value()),
-            ("north", self.r#north.to_value()),
-            ("south", self.r#south.to_value()),
-            ("up", if self.r#up { "true" } else { "false" }),
+            ("powered", if self.r#powered { "true" } else { "false" }),
+            ("shape", self.r#shape.to_value()),
             (
                 "waterlogged",
                 if self.r#waterlogged { "true" } else { "false" },
             ),
-            ("west", self.r#west.to_value()),
         ]
     }
     #[allow(clippy::manual_range_patterns)]
     fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
         #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            379u16
-                | 409u16
-                | 410u16
-                | 824u16
-                | 825u16
-                | 826u16
-                | 827u16
-                | 828u16
-                | 829u16
-                | 830u16
-                | 831u16
-                | 832u16
-                | 833u16
-                | 834u16
-                | 835u16
-                | 836u16
-                | 926u16
-                | 934u16
-                | 940u16
-                | 987u16
-                | 991u16
-                | 996u16
-                | 1002u16
-                | 1006u16
-                | 1010u16
-                | 1015u16
-                | 1019u16
-                | 1023u16
-                | 1155u16
-                | 1159u16
-                | 1163u16
-                | 1167u16
-        ) {
+        if !matches!(block.id.as_u16(), 126u16 | 127u16 | 482u16) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "ResinBrickWallLikeProperties"
+                block.name, "PoweredRailLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
             match *key {
-                "east" => block_props.r#east = EastWall::from_value(value),
-                "north" => block_props.r#north = NorthWall::from_value(value),
-                "south" => block_props.r#south = SouthWall::from_value(value),
-                "up" => block_props.r#up = matches!(*value, "true"),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                "shape" => block_props.r#shape = RailShapeStraight::from_value(value),
                 "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                "west" => block_props.r#west = WestWall::from_value(value),
                 _ => {}
             }
         }
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct DriedGhastLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#hydration: u8,
@@ -578677,2820 +579050,7 @@ impl BlockProperties for DriedGhastLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct MovingPistonLikeProperties {
-    pub r#facing: Facing,
-    pub r#type: PistonType,
-}
-impl BlockProperties for MovingPistonLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#type.to_index(), PistonType::variant_count()),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#type: {
-                let value = index % PistonType::variant_count();
-                index /= PistonType::variant_count();
-                PistonType::from_index(value)
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 156u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "MovingPistonLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "MovingPistonLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "MovingPistonLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("type", self.r#type.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 156u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "MovingPistonLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                "type" => block_props.r#type = PistonType::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PistonHeadLikeProperties {
-    pub r#facing: Facing,
-    pub r#short: bool,
-    pub r#type: PistonType,
-}
-impl BlockProperties for PistonHeadLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#type.to_index(), PistonType::variant_count()),
-            (!self.r#short as u16, 2),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#type: {
-                let value = index % PistonType::variant_count();
-                index /= PistonType::variant_count();
-                PistonType::from_index(value)
-            },
-            r#short: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 139u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PistonHeadLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "PistonHeadLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PistonHeadLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("short", if self.r#short { "true" } else { "false" }),
-            ("type", self.r#type.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 139u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PistonHeadLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                "short" => block_props.r#short = matches!(*value, "true"),
-                "type" => block_props.r#type = PistonType::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CalibratedSculkSensorLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#power: u8,
-    pub r#sculk_sensor_phase: SculkSensorPhase,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for CalibratedSculkSensorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (
-                self.r#sculk_sensor_phase.to_index(),
-                SculkSensorPhase::variant_count(),
-            ),
-            (self.r#power as u16, 16u16),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#sculk_sensor_phase: {
-                let value = index % SculkSensorPhase::variant_count();
-                index /= SculkSensorPhase::variant_count();
-                SculkSensorPhase::from_index(value)
-            },
-            r#power: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 1029u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CalibratedSculkSensorLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "CalibratedSculkSensorLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CalibratedSculkSensorLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            (
-                "power",
-                match self.r#power {
-                    0u8 => "0",
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    5u8 => "5",
-                    6u8 => "6",
-                    7u8 => "7",
-                    8u8 => "8",
-                    9u8 => "9",
-                    10u8 => "10",
-                    11u8 => "11",
-                    12u8 => "12",
-                    13u8 => "13",
-                    14u8 => "14",
-                    15u8 => "15",
-                    _ => unreachable!(),
-                },
-            ),
-            ("sculk_sensor_phase", self.r#sculk_sensor_phase.to_value()),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 1029u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CalibratedSculkSensorLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "power" => {
-                    block_props.r#power = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        "5" => 5u8,
-                        "6" => 6u8,
-                        "7" => 7u8,
-                        "8" => 8u8,
-                        "9" => 9u8,
-                        "10" => 10u8,
-                        "11" => 11u8,
-                        "12" => 12u8,
-                        "13" => 13u8,
-                        "14" => 14u8,
-                        "15" => 15u8,
-                        _ => 0u8,
-                    }
-                }
-                "sculk_sensor_phase" => {
-                    block_props.r#sculk_sensor_phase = SculkSensorPhase::from_value(value)
-                }
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SculkSensorLikeProperties {
-    pub r#power: u8,
-    pub r#sculk_sensor_phase: SculkSensorPhase,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for SculkSensorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (
-                self.r#sculk_sensor_phase.to_index(),
-                SculkSensorPhase::variant_count(),
-            ),
-            (self.r#power as u16, 16u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#sculk_sensor_phase: {
-                let value = index % SculkSensorPhase::variant_count();
-                index /= SculkSensorPhase::variant_count();
-                SculkSensorPhase::from_index(value)
-            },
-            r#power: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 1028u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SculkSensorLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "SculkSensorLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SculkSensorLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "power",
-                match self.r#power {
-                    0u8 => "0",
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    5u8 => "5",
-                    6u8 => "6",
-                    7u8 => "7",
-                    8u8 => "8",
-                    9u8 => "9",
-                    10u8 => "10",
-                    11u8 => "11",
-                    12u8 => "12",
-                    13u8 => "13",
-                    14u8 => "14",
-                    15u8 => "15",
-                    _ => unreachable!(),
-                },
-            ),
-            ("sculk_sensor_phase", self.r#sculk_sensor_phase.to_value()),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 1028u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SculkSensorLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "power" => {
-                    block_props.r#power = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        "5" => 5u8,
-                        "6" => 6u8,
-                        "7" => 7u8,
-                        "8" => 8u8,
-                        "9" => 9u8,
-                        "10" => 10u8,
-                        "11" => 11u8,
-                        "12" => 12u8,
-                        "13" => 13u8,
-                        "14" => 14u8,
-                        "15" => 15u8,
-                        _ => 0u8,
-                    }
-                }
-                "sculk_sensor_phase" => {
-                    block_props.r#sculk_sensor_phase = SculkSensorPhase::from_value(value)
-                }
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct StickyPistonLikeProperties {
-    pub r#extended: bool,
-    pub r#facing: Facing,
-}
-impl BlockProperties for StickyPistonLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#facing.to_index(), Facing::variant_count()),
-            (!self.r#extended as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-            r#extended: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 128u16 | 138u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "StickyPistonLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "StickyPistonLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "StickyPistonLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("extended", if self.r#extended { "true" } else { "false" }),
-            ("facing", self.r#facing.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 128u16 | 138u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "StickyPistonLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "extended" => block_props.r#extended = matches!(*value, "true"),
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct RedstoneWireLikeProperties {
-    pub r#east: EastRedstone,
-    pub r#north: NorthRedstone,
-    pub r#power: u8,
-    pub r#south: SouthRedstone,
-    pub r#west: WestRedstone,
-}
-impl BlockProperties for RedstoneWireLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#west.to_index(), WestRedstone::variant_count()),
-            (self.r#south.to_index(), SouthRedstone::variant_count()),
-            (self.r#power as u16, 16u16),
-            (self.r#north.to_index(), NorthRedstone::variant_count()),
-            (self.r#east.to_index(), EastRedstone::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#west: {
-                let value = index % WestRedstone::variant_count();
-                index /= WestRedstone::variant_count();
-                WestRedstone::from_index(value)
-            },
-            r#south: {
-                let value = index % SouthRedstone::variant_count();
-                index /= SouthRedstone::variant_count();
-                SouthRedstone::from_index(value)
-            },
-            r#power: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-            r#north: {
-                let value = index % NorthRedstone::variant_count();
-                index /= NorthRedstone::variant_count();
-                NorthRedstone::from_index(value)
-            },
-            r#east: {
-                let value = index % EastRedstone::variant_count();
-                index /= EastRedstone::variant_count();
-                EastRedstone::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 202u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RedstoneWireLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "RedstoneWireLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RedstoneWireLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("east", self.r#east.to_value()),
-            ("north", self.r#north.to_value()),
-            (
-                "power",
-                match self.r#power {
-                    0u8 => "0",
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    5u8 => "5",
-                    6u8 => "6",
-                    7u8 => "7",
-                    8u8 => "8",
-                    9u8 => "9",
-                    10u8 => "10",
-                    11u8 => "11",
-                    12u8 => "12",
-                    13u8 => "13",
-                    14u8 => "14",
-                    15u8 => "15",
-                    _ => unreachable!(),
-                },
-            ),
-            ("south", self.r#south.to_value()),
-            ("west", self.r#west.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 202u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RedstoneWireLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "east" => block_props.r#east = EastRedstone::from_value(value),
-                "north" => block_props.r#north = NorthRedstone::from_value(value),
-                "power" => {
-                    block_props.r#power = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        "5" => 5u8,
-                        "6" => 6u8,
-                        "7" => 7u8,
-                        "8" => 8u8,
-                        "9" => 9u8,
-                        "10" => 10u8,
-                        "11" => 11u8,
-                        "12" => 12u8,
-                        "13" => 13u8,
-                        "14" => 14u8,
-                        "15" => 15u8,
-                        _ => 0u8,
-                    }
-                }
-                "south" => block_props.r#south = SouthRedstone::from_value(value),
-                "west" => block_props.r#west = WestRedstone::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ChiseledBookshelfLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#slot_0_occupied: bool,
-    pub r#slot_1_occupied: bool,
-    pub r#slot_2_occupied: bool,
-    pub r#slot_3_occupied: bool,
-    pub r#slot_4_occupied: bool,
-    pub r#slot_5_occupied: bool,
-}
-impl BlockProperties for ChiseledBookshelfLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#slot_5_occupied as u16, 2),
-            (!self.r#slot_4_occupied as u16, 2),
-            (!self.r#slot_3_occupied as u16, 2),
-            (!self.r#slot_2_occupied as u16, 2),
-            (!self.r#slot_1_occupied as u16, 2),
-            (!self.r#slot_0_occupied as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#slot_5_occupied: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#slot_4_occupied: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#slot_3_occupied: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#slot_2_occupied: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#slot_1_occupied: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#slot_0_occupied: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 179u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChiseledBookshelfLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "ChiseledBookshelfLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChiseledBookshelfLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            (
-                "slot_0_occupied",
-                if self.r#slot_0_occupied {
-                    "true"
-                } else {
-                    "false"
-                },
-            ),
-            (
-                "slot_1_occupied",
-                if self.r#slot_1_occupied {
-                    "true"
-                } else {
-                    "false"
-                },
-            ),
-            (
-                "slot_2_occupied",
-                if self.r#slot_2_occupied {
-                    "true"
-                } else {
-                    "false"
-                },
-            ),
-            (
-                "slot_3_occupied",
-                if self.r#slot_3_occupied {
-                    "true"
-                } else {
-                    "false"
-                },
-            ),
-            (
-                "slot_4_occupied",
-                if self.r#slot_4_occupied {
-                    "true"
-                } else {
-                    "false"
-                },
-            ),
-            (
-                "slot_5_occupied",
-                if self.r#slot_5_occupied {
-                    "true"
-                } else {
-                    "false"
-                },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 179u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChiseledBookshelfLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "slot_0_occupied" => block_props.r#slot_0_occupied = matches!(*value, "true"),
-                "slot_1_occupied" => block_props.r#slot_1_occupied = matches!(*value, "true"),
-                "slot_2_occupied" => block_props.r#slot_2_occupied = matches!(*value, "true"),
-                "slot_3_occupied" => block_props.r#slot_3_occupied = matches!(*value, "true"),
-                "slot_4_occupied" => block_props.r#slot_4_occupied = matches!(*value, "true"),
-                "slot_5_occupied" => block_props.r#slot_5_occupied = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct StructureBlockLikeProperties {
-    pub r#mode: StructureblockMode,
-}
-impl BlockProperties for StructureBlockLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#mode.to_index(), StructureblockMode::variant_count())]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#mode: {
-                let value = index % StructureblockMode::variant_count();
-                index /= StructureblockMode::variant_count();
-                StructureblockMode::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 905u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "StructureBlockLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "StructureBlockLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "StructureBlockLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("mode", self.r#mode.to_value())]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 905u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "StructureBlockLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "mode" {
-                block_props.r#mode = StructureblockMode::from_value(value)
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ChorusFlowerLikeProperties {
-    pub r#age: u8,
-}
-impl BlockProperties for ChorusFlowerLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#age as u16, 6u16)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 6u16) as u8;
-                index /= 6u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 657u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChorusFlowerLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "ChorusFlowerLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChorusFlowerLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![(
-            "age",
-            match self.r#age {
-                0u8 => "0",
-                1u8 => "1",
-                2u8 => "2",
-                3u8 => "3",
-                4u8 => "4",
-                5u8 => "5",
-                _ => unreachable!(),
-            },
-        )]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 657u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChorusFlowerLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "age" {
-                block_props.r#age = match *value {
-                    "0" => 0u8,
-                    "1" => 1u8,
-                    "2" => 2u8,
-                    "3" => 3u8,
-                    "4" => 4u8,
-                    "5" => 5u8,
-                    _ => 0u8,
-                }
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CactusLikeProperties {
-    pub r#age: u8,
-}
-impl BlockProperties for CactusLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#age as u16, 16u16)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 279u16 | 282u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CactusLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "CactusLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CactusLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![(
-            "age",
-            match self.r#age {
-                0u8 => "0",
-                1u8 => "1",
-                2u8 => "2",
-                3u8 => "3",
-                4u8 => "4",
-                5u8 => "5",
-                6u8 => "6",
-                7u8 => "7",
-                8u8 => "8",
-                9u8 => "9",
-                10u8 => "10",
-                11u8 => "11",
-                12u8 => "12",
-                13u8 => "13",
-                14u8 => "14",
-                15u8 => "15",
-                _ => unreachable!(),
-            },
-        )]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 279u16 | 282u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CactusLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "age" {
-                block_props.r#age = match *value {
-                    "0" => 0u8,
-                    "1" => 1u8,
-                    "2" => 2u8,
-                    "3" => 3u8,
-                    "4" => 4u8,
-                    "5" => 5u8,
-                    "6" => 6u8,
-                    "7" => 7u8,
-                    "8" => 8u8,
-                    "9" => 9u8,
-                    "10" => 10u8,
-                    "11" => 11u8,
-                    "12" => 12u8,
-                    "13" => 13u8,
-                    "14" => 14u8,
-                    "15" => 15u8,
-                    _ => 0u8,
-                }
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct FireLikeProperties {
-    pub r#age: u8,
-    pub r#east: bool,
-    pub r#north: bool,
-    pub r#south: bool,
-    pub r#up: bool,
-    pub r#west: bool,
-}
-impl BlockProperties for FireLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#west as u16, 2),
-            (!self.r#up as u16, 2),
-            (!self.r#south as u16, 2),
-            (!self.r#north as u16, 2),
-            (!self.r#east as u16, 2),
-            (self.r#age as u16, 16u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#west: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#up: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#south: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#north: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#east: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#age: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 196u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "FireLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "FireLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "FireLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "age",
-                match self.r#age {
-                    0u8 => "0",
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    5u8 => "5",
-                    6u8 => "6",
-                    7u8 => "7",
-                    8u8 => "8",
-                    9u8 => "9",
-                    10u8 => "10",
-                    11u8 => "11",
-                    12u8 => "12",
-                    13u8 => "13",
-                    14u8 => "14",
-                    15u8 => "15",
-                    _ => unreachable!(),
-                },
-            ),
-            ("east", if self.r#east { "true" } else { "false" }),
-            ("north", if self.r#north { "true" } else { "false" }),
-            ("south", if self.r#south { "true" } else { "false" }),
-            ("up", if self.r#up { "true" } else { "false" }),
-            ("west", if self.r#west { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 196u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "FireLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "age" => {
-                    block_props.r#age = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        "5" => 5u8,
-                        "6" => 6u8,
-                        "7" => 7u8,
-                        "8" => 8u8,
-                        "9" => 9u8,
-                        "10" => 10u8,
-                        "11" => 11u8,
-                        "12" => 12u8,
-                        "13" => 13u8,
-                        "14" => 14u8,
-                        "15" => 15u8,
-                        _ => 0u8,
-                    }
-                }
-                "east" => block_props.r#east = matches!(*value, "true"),
-                "north" => block_props.r#north = matches!(*value, "true"),
-                "south" => block_props.r#south = matches!(*value, "true"),
-                "up" => block_props.r#up = matches!(*value, "true"),
-                "west" => block_props.r#west = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct HopperLikeProperties {
-    pub r#enabled: bool,
-    pub r#facing: FacingHopper,
-}
-impl BlockProperties for HopperLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#facing.to_index(), FacingHopper::variant_count()),
-            (!self.r#enabled as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % FacingHopper::variant_count();
-                index /= FacingHopper::variant_count();
-                FacingHopper::from_index(value)
-            },
-            r#enabled: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 477u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "HopperLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "HopperLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "HopperLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("enabled", if self.r#enabled { "true" } else { "false" }),
-            ("facing", self.r#facing.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 477u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "HopperLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "enabled" => block_props.r#enabled = matches!(*value, "true"),
-                "facing" => block_props.r#facing = FacingHopper::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct TrialSpawnerLikeProperties {
-    pub r#ominous: bool,
-    pub r#trial_spawner_state: TrialSpawnerState,
-}
-impl BlockProperties for TrialSpawnerLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (
-                self.r#trial_spawner_state.to_index(),
-                TrialSpawnerState::variant_count(),
-            ),
-            (!self.r#ominous as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#trial_spawner_state: {
-                let value = index % TrialSpawnerState::variant_count();
-                index /= TrialSpawnerState::variant_count();
-                TrialSpawnerState::from_index(value)
-            },
-            r#ominous: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 1185u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "TrialSpawnerLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "TrialSpawnerLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "TrialSpawnerLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("ominous", if self.r#ominous { "true" } else { "false" }),
-            ("trial_spawner_state", self.r#trial_spawner_state.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 1185u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "TrialSpawnerLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "ominous" => block_props.r#ominous = matches!(*value, "true"),
-                "trial_spawner_state" => {
-                    block_props.r#trial_spawner_state = TrialSpawnerState::from_value(value)
-                }
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ScaffoldingLikeProperties {
-    pub r#bottom: bool,
-    pub r#distance: u8,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for ScaffoldingLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#distance as u16, 8u16),
-            (!self.r#bottom as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#distance: {
-                let value = (index % 8u16) as u8;
-                index /= 8u16;
-                value
-            },
-            r#bottom: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 837u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ScaffoldingLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "ScaffoldingLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ScaffoldingLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("bottom", if self.r#bottom { "true" } else { "false" }),
-            (
-                "distance",
-                match self.r#distance {
-                    0u8 => "0",
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    5u8 => "5",
-                    6u8 => "6",
-                    7u8 => "7",
-                    _ => unreachable!(),
-                },
-            ),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 837u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ScaffoldingLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "bottom" => block_props.r#bottom = matches!(*value, "true"),
-                "distance" => {
-                    block_props.r#distance = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        "5" => 5u8,
-                        "6" => 6u8,
-                        "7" => 7u8,
-                        _ => 0u8,
-                    }
-                }
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ComparatorLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#mode: ModeComparator,
-    pub r#powered: bool,
-}
-impl BlockProperties for ComparatorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#mode.to_index(), ModeComparator::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#mode: {
-                let value = index % ModeComparator::variant_count();
-                index /= ModeComparator::variant_count();
-                ModeComparator::from_index(value)
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 473u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ComparatorLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "ComparatorLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ComparatorLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("mode", self.r#mode.to_value()),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 473u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ComparatorLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "mode" => block_props.r#mode = ModeComparator::from_value(value),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct WallTorchLikeProperties {
-    pub r#facing: HorizontalFacing,
-}
-impl BlockProperties for WallTorchLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#facing.to_index(), HorizontalFacing::variant_count())]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            195u16
-                | 291u16
-                | 293u16
-                | 296u16
-                | 297u16
-                | 362u16
-                | 363u16
-                | 467u16
-                | 468u16
-                | 469u16
-                | 579u16
-                | 580u16
-                | 581u16
-                | 582u16
-                | 583u16
-                | 584u16
-                | 585u16
-                | 586u16
-                | 587u16
-                | 588u16
-                | 589u16
-                | 590u16
-                | 591u16
-                | 592u16
-                | 593u16
-                | 594u16
-                | 694u16
-                | 695u16
-                | 696u16
-                | 697u16
-                | 698u16
-                | 699u16
-                | 700u16
-                | 701u16
-                | 702u16
-                | 703u16
-                | 704u16
-                | 705u16
-                | 706u16
-                | 707u16
-                | 708u16
-                | 709u16
-                | 838u16
-                | 847u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WallTorchLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "WallTorchLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WallTorchLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("facing", self.r#facing.to_value())]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            195u16
-                | 291u16
-                | 293u16
-                | 296u16
-                | 297u16
-                | 362u16
-                | 363u16
-                | 467u16
-                | 468u16
-                | 469u16
-                | 579u16
-                | 580u16
-                | 581u16
-                | 582u16
-                | 583u16
-                | 584u16
-                | 585u16
-                | 586u16
-                | 587u16
-                | 588u16
-                | 589u16
-                | 590u16
-                | 591u16
-                | 592u16
-                | 593u16
-                | 594u16
-                | 694u16
-                | 695u16
-                | 696u16
-                | 697u16
-                | 698u16
-                | 699u16
-                | 700u16
-                | 701u16
-                | 702u16
-                | 703u16
-                | 704u16
-                | 705u16
-                | 706u16
-                | 707u16
-                | 708u16
-                | 709u16
-                | 838u16
-                | 847u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WallTorchLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "facing" {
-                block_props.r#facing = HorizontalFacing::from_value(value)
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct VaultLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#ominous: bool,
-    pub r#vault_state: VaultState,
-}
-impl BlockProperties for VaultLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#vault_state.to_index(), VaultState::variant_count()),
-            (!self.r#ominous as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#vault_state: {
-                let value = index % VaultState::variant_count();
-                index /= VaultState::variant_count();
-                VaultState::from_index(value)
-            },
-            r#ominous: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 1186u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "VaultLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "VaultLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "VaultLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("ominous", if self.r#ominous { "true" } else { "false" }),
-            ("vault_state", self.r#vault_state.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 1186u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "VaultLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "ominous" => block_props.r#ominous = matches!(*value, "true"),
-                "vault_state" => block_props.r#vault_state = VaultState::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct GrindstoneLikeProperties {
-    pub r#face: AttachFace,
-    pub r#facing: HorizontalFacing,
-}
-impl BlockProperties for GrindstoneLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (self.r#face.to_index(), AttachFace::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-            r#face: {
-                let value = index % AttachFace::variant_count();
-                index /= AttachFace::variant_count();
-                AttachFace::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 844u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "GrindstoneLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "GrindstoneLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "GrindstoneLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("face", self.r#face.to_value()),
-            ("facing", self.r#facing.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 844u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "GrindstoneLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "face" => block_props.r#face = AttachFace::from_value(value),
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct LeverLikeProperties {
-    pub r#face: AttachFace,
-    pub r#facing: HorizontalFacing,
-    pub r#powered: bool,
-}
-impl BlockProperties for LeverLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (self.r#face.to_index(), AttachFace::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-            r#face: {
-                let value = index % AttachFace::variant_count();
-                index /= AttachFace::variant_count();
-                AttachFace::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            258u16
-                | 275u16
-                | 443u16
-                | 444u16
-                | 445u16
-                | 446u16
-                | 447u16
-                | 448u16
-                | 449u16
-                | 450u16
-                | 451u16
-                | 452u16
-                | 897u16
-                | 898u16
-                | 939u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "LeverLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "LeverLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "LeverLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("face", self.r#face.to_value()),
-            ("facing", self.r#facing.to_value()),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            258u16
-                | 275u16
-                | 443u16
-                | 444u16
-                | 445u16
-                | 446u16
-                | 447u16
-                | 448u16
-                | 449u16
-                | 450u16
-                | 451u16
-                | 452u16
-                | 897u16
-                | 898u16
-                | 939u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "LeverLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "face" => block_props.r#face = AttachFace::from_value(value),
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct RepeaterLikeProperties {
-    pub r#delay: u8,
-    pub r#facing: HorizontalFacing,
-    pub r#locked: bool,
-    pub r#powered: bool,
-}
-impl BlockProperties for RepeaterLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (!self.r#locked as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            ((self.r#delay - 1u8) as u16, 4u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#locked: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-            r#delay: {
-                let value = (index % 4u16) as u8;
-                index /= 4u16;
-                value + 1u8
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 299u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RepeaterLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "RepeaterLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RepeaterLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "delay",
-                match self.r#delay {
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    _ => unreachable!(),
-                },
-            ),
-            ("facing", self.r#facing.to_value()),
-            ("locked", if self.r#locked { "true" } else { "false" }),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 299u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RepeaterLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "delay" => {
-                    block_props.r#delay = match *value {
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        _ => 1u8,
-                    }
-                }
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "locked" => block_props.r#locked = matches!(*value, "true"),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct OakDoorLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#half: DoubleBlockHalf,
-    pub r#hinge: DoorHinge,
-    pub r#open: bool,
-    pub r#powered: bool,
-}
-impl BlockProperties for OakDoorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (!self.r#open as u16, 2),
-            (self.r#hinge.to_index(), DoorHinge::variant_count()),
-            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#open: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#hinge: {
-                let value = index % DoorHinge::variant_count();
-                index /= DoorHinge::variant_count();
-                DoorHinge::from_index(value)
-            },
-            r#half: {
-                let value = index % DoubleBlockHalf::variant_count();
-                index /= DoubleBlockHalf::variant_count();
-                DoubleBlockHalf::from_index(value)
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            220u16
-                | 260u16
-                | 646u16
-                | 647u16
-                | 648u16
-                | 649u16
-                | 650u16
-                | 651u16
-                | 652u16
-                | 653u16
-                | 654u16
-                | 899u16
-                | 900u16
-                | 1076u16
-                | 1077u16
-                | 1078u16
-                | 1079u16
-                | 1080u16
-                | 1081u16
-                | 1082u16
-                | 1083u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "OakDoorLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "OakDoorLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "OakDoorLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("half", self.r#half.to_value()),
-            ("hinge", self.r#hinge.to_value()),
-            ("open", if self.r#open { "true" } else { "false" }),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            220u16
-                | 260u16
-                | 646u16
-                | 647u16
-                | 648u16
-                | 649u16
-                | 650u16
-                | 651u16
-                | 652u16
-                | 653u16
-                | 654u16
-                | 899u16
-                | 900u16
-                | 1076u16
-                | 1077u16
-                | 1078u16
-                | 1079u16
-                | 1080u16
-                | 1081u16
-                | 1082u16
-                | 1083u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "OakDoorLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "half" => block_props.r#half = DoubleBlockHalf::from_value(value),
-                "hinge" => block_props.r#hinge = DoorHinge::from_value(value),
-                "open" => block_props.r#open = matches!(*value, "true"),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct OakStairsLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#half: Half,
@@ -581745,16 +579305,122 @@ impl BlockProperties for OakStairsLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SmallDripleafLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#half: DoubleBlockHalf,
-    pub r#waterlogged: bool,
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct StickyPistonLikeProperties {
+    pub r#extended: bool,
+    pub r#facing: Facing,
 }
-impl BlockProperties for SmallDripleafLikeProperties {
+impl BlockProperties for StickyPistonLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
+            (!self.r#extended as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+            r#extended: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 128u16 | 138u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "StickyPistonLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "StickyPistonLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "StickyPistonLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("extended", if self.r#extended { "true" } else { "false" }),
+            ("facing", self.r#facing.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 128u16 | 138u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "StickyPistonLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "extended" => block_props.r#extended = matches!(*value, "true"),
+                "facing" => block_props.r#facing = Facing::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct OakDoorLikeProperties {
+    pub r#facing: HorizontalFacing,
+    pub r#half: DoubleBlockHalf,
+    pub r#hinge: DoorHinge,
+    pub r#open: bool,
+    pub r#powered: bool,
+}
+impl BlockProperties for OakDoorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (!self.r#open as u16, 2),
+            (self.r#hinge.to_index(), DoorHinge::variant_count()),
             (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
             (self.r#facing.to_index(), HorizontalFacing::variant_count()),
         ]
@@ -581767,10 +579433,20 @@ impl BlockProperties for SmallDripleafLikeProperties {
     #[allow(unused_assignments)]
     fn from_index(mut index: u16) -> Self {
         Self {
-            r#waterlogged: {
+            r#powered: {
                 let value = index % 2;
                 index /= 2;
                 value == 0
+            },
+            r#open: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#hinge: {
+                let value = index % DoorHinge::variant_count();
+                index /= DoorHinge::variant_count();
+                DoorHinge::from_index(value)
             },
             r#half: {
                 let value = index % DoubleBlockHalf::variant_count();
@@ -581790,13 +579466,36 @@ impl BlockProperties for SmallDripleafLikeProperties {
     where
         Self: Sized,
     {
-        matches!(block_id.as_u16(), 1147u16)
+        matches!(
+            block_id.as_u16(),
+            220u16
+                | 260u16
+                | 646u16
+                | 647u16
+                | 648u16
+                | 649u16
+                | 650u16
+                | 651u16
+                | 652u16
+                | 653u16
+                | 654u16
+                | 899u16
+                | 900u16
+                | 1076u16
+                | 1077u16
+                | 1078u16
+                | 1079u16
+                | 1080u16
+                | 1081u16
+                | 1082u16
+                | 1083u16
+        )
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "SmallDripleafLikeProperties"
+                block.name, "OakDoorLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -581806,7 +579505,7 @@ impl BlockProperties for SmallDripleafLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "SmallDripleafLikeProperties"
+            "OakDoorLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -581823,7 +579522,7 @@ impl BlockProperties for SmallDripleafLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "SmallDripleafLikeProperties"
+                block.name, "OakDoorLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
@@ -581832,6 +579531,1027 @@ impl BlockProperties for SmallDripleafLikeProperties {
         vec![
             ("facing", self.r#facing.to_value()),
             ("half", self.r#half.to_value()),
+            ("hinge", self.r#hinge.to_value()),
+            ("open", if self.r#open { "true" } else { "false" }),
+            ("powered", if self.r#powered { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            220u16
+                | 260u16
+                | 646u16
+                | 647u16
+                | 648u16
+                | 649u16
+                | 650u16
+                | 651u16
+                | 652u16
+                | 653u16
+                | 654u16
+                | 899u16
+                | 900u16
+                | 1076u16
+                | 1077u16
+                | 1078u16
+                | 1079u16
+                | 1080u16
+                | 1081u16
+                | 1082u16
+                | 1083u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "OakDoorLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "half" => block_props.r#half = DoubleBlockHalf::from_value(value),
+                "hinge" => block_props.r#hinge = DoorHinge::from_value(value),
+                "open" => block_props.r#open = matches!(*value, "true"),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct ChiseledBookshelfLikeProperties {
+    pub r#facing: HorizontalFacing,
+    pub r#slot_0_occupied: bool,
+    pub r#slot_1_occupied: bool,
+    pub r#slot_2_occupied: bool,
+    pub r#slot_3_occupied: bool,
+    pub r#slot_4_occupied: bool,
+    pub r#slot_5_occupied: bool,
+}
+impl BlockProperties for ChiseledBookshelfLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#slot_5_occupied as u16, 2),
+            (!self.r#slot_4_occupied as u16, 2),
+            (!self.r#slot_3_occupied as u16, 2),
+            (!self.r#slot_2_occupied as u16, 2),
+            (!self.r#slot_1_occupied as u16, 2),
+            (!self.r#slot_0_occupied as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#slot_5_occupied: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#slot_4_occupied: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#slot_3_occupied: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#slot_2_occupied: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#slot_1_occupied: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#slot_0_occupied: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 179u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChiseledBookshelfLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "ChiseledBookshelfLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChiseledBookshelfLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            (
+                "slot_0_occupied",
+                if self.r#slot_0_occupied {
+                    "true"
+                } else {
+                    "false"
+                },
+            ),
+            (
+                "slot_1_occupied",
+                if self.r#slot_1_occupied {
+                    "true"
+                } else {
+                    "false"
+                },
+            ),
+            (
+                "slot_2_occupied",
+                if self.r#slot_2_occupied {
+                    "true"
+                } else {
+                    "false"
+                },
+            ),
+            (
+                "slot_3_occupied",
+                if self.r#slot_3_occupied {
+                    "true"
+                } else {
+                    "false"
+                },
+            ),
+            (
+                "slot_4_occupied",
+                if self.r#slot_4_occupied {
+                    "true"
+                } else {
+                    "false"
+                },
+            ),
+            (
+                "slot_5_occupied",
+                if self.r#slot_5_occupied {
+                    "true"
+                } else {
+                    "false"
+                },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 179u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChiseledBookshelfLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "slot_0_occupied" => block_props.r#slot_0_occupied = matches!(*value, "true"),
+                "slot_1_occupied" => block_props.r#slot_1_occupied = matches!(*value, "true"),
+                "slot_2_occupied" => block_props.r#slot_2_occupied = matches!(*value, "true"),
+                "slot_3_occupied" => block_props.r#slot_3_occupied = matches!(*value, "true"),
+                "slot_4_occupied" => block_props.r#slot_4_occupied = matches!(*value, "true"),
+                "slot_5_occupied" => block_props.r#slot_5_occupied = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct ChorusFlowerLikeProperties {
+    pub r#age: u8,
+}
+impl BlockProperties for ChorusFlowerLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#age as u16, 6u16)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 6u16) as u8;
+                index /= 6u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 657u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChorusFlowerLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "ChorusFlowerLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChorusFlowerLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![(
+            "age",
+            match self.r#age {
+                0u8 => "0",
+                1u8 => "1",
+                2u8 => "2",
+                3u8 => "3",
+                4u8 => "4",
+                5u8 => "5",
+                _ => unreachable!(),
+            },
+        )]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 657u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChorusFlowerLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "age" {
+                block_props.r#age = match *value {
+                    "0" => 0u8,
+                    "1" => 1u8,
+                    "2" => 2u8,
+                    "3" => 3u8,
+                    "4" => 4u8,
+                    "5" => 5u8,
+                    _ => 0u8,
+                }
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct CactusLikeProperties {
+    pub r#age: u8,
+}
+impl BlockProperties for CactusLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#age as u16, 16u16)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 279u16 | 282u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CactusLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "CactusLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CactusLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![(
+            "age",
+            match self.r#age {
+                0u8 => "0",
+                1u8 => "1",
+                2u8 => "2",
+                3u8 => "3",
+                4u8 => "4",
+                5u8 => "5",
+                6u8 => "6",
+                7u8 => "7",
+                8u8 => "8",
+                9u8 => "9",
+                10u8 => "10",
+                11u8 => "11",
+                12u8 => "12",
+                13u8 => "13",
+                14u8 => "14",
+                15u8 => "15",
+                _ => unreachable!(),
+            },
+        )]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 279u16 | 282u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CactusLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "age" {
+                block_props.r#age = match *value {
+                    "0" => 0u8,
+                    "1" => 1u8,
+                    "2" => 2u8,
+                    "3" => 3u8,
+                    "4" => 4u8,
+                    "5" => 5u8,
+                    "6" => 6u8,
+                    "7" => 7u8,
+                    "8" => 8u8,
+                    "9" => 9u8,
+                    "10" => 10u8,
+                    "11" => 11u8,
+                    "12" => 12u8,
+                    "13" => 13u8,
+                    "14" => 14u8,
+                    "15" => 15u8,
+                    _ => 0u8,
+                }
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct FireLikeProperties {
+    pub r#age: u8,
+    pub r#east: bool,
+    pub r#north: bool,
+    pub r#south: bool,
+    pub r#up: bool,
+    pub r#west: bool,
+}
+impl BlockProperties for FireLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#west as u16, 2),
+            (!self.r#up as u16, 2),
+            (!self.r#south as u16, 2),
+            (!self.r#north as u16, 2),
+            (!self.r#east as u16, 2),
+            (self.r#age as u16, 16u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#west: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#up: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#south: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#north: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#east: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#age: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 196u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "FireLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "FireLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "FireLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "age",
+                match self.r#age {
+                    0u8 => "0",
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    5u8 => "5",
+                    6u8 => "6",
+                    7u8 => "7",
+                    8u8 => "8",
+                    9u8 => "9",
+                    10u8 => "10",
+                    11u8 => "11",
+                    12u8 => "12",
+                    13u8 => "13",
+                    14u8 => "14",
+                    15u8 => "15",
+                    _ => unreachable!(),
+                },
+            ),
+            ("east", if self.r#east { "true" } else { "false" }),
+            ("north", if self.r#north { "true" } else { "false" }),
+            ("south", if self.r#south { "true" } else { "false" }),
+            ("up", if self.r#up { "true" } else { "false" }),
+            ("west", if self.r#west { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 196u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "FireLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "age" => {
+                    block_props.r#age = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        "5" => 5u8,
+                        "6" => 6u8,
+                        "7" => 7u8,
+                        "8" => 8u8,
+                        "9" => 9u8,
+                        "10" => 10u8,
+                        "11" => 11u8,
+                        "12" => 12u8,
+                        "13" => 13u8,
+                        "14" => 14u8,
+                        "15" => 15u8,
+                        _ => 0u8,
+                    }
+                }
+                "east" => block_props.r#east = matches!(*value, "true"),
+                "north" => block_props.r#north = matches!(*value, "true"),
+                "south" => block_props.r#south = matches!(*value, "true"),
+                "up" => block_props.r#up = matches!(*value, "true"),
+                "west" => block_props.r#west = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct WhiteBedLikeProperties {
+    pub r#facing: HorizontalFacing,
+    pub r#occupied: bool,
+    pub r#part: BedPart,
+}
+impl BlockProperties for WhiteBedLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#part.to_index(), BedPart::variant_count()),
+            (!self.r#occupied as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#part: {
+                let value = index % BedPart::variant_count();
+                index /= BedPart::variant_count();
+                BedPart::from_index(value)
+            },
+            r#occupied: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            110u16
+                | 111u16
+                | 112u16
+                | 113u16
+                | 114u16
+                | 115u16
+                | 116u16
+                | 117u16
+                | 118u16
+                | 119u16
+                | 120u16
+                | 121u16
+                | 122u16
+                | 123u16
+                | 124u16
+                | 125u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WhiteBedLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "WhiteBedLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WhiteBedLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("occupied", if self.r#occupied { "true" } else { "false" }),
+            ("part", self.r#part.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            110u16
+                | 111u16
+                | 112u16
+                | 113u16
+                | 114u16
+                | 115u16
+                | 116u16
+                | 117u16
+                | 118u16
+                | 119u16
+                | 120u16
+                | 121u16
+                | 122u16
+                | 123u16
+                | 124u16
+                | 125u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WhiteBedLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "occupied" => block_props.r#occupied = matches!(*value, "true"),
+                "part" => block_props.r#part = BedPart::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct HopperLikeProperties {
+    pub r#enabled: bool,
+    pub r#facing: FacingHopper,
+}
+impl BlockProperties for HopperLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#facing.to_index(), FacingHopper::variant_count()),
+            (!self.r#enabled as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % FacingHopper::variant_count();
+                index /= FacingHopper::variant_count();
+                FacingHopper::from_index(value)
+            },
+            r#enabled: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 477u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "HopperLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "HopperLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "HopperLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("enabled", if self.r#enabled { "true" } else { "false" }),
+            ("facing", self.r#facing.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 477u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "HopperLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "enabled" => block_props.r#enabled = matches!(*value, "true"),
+                "facing" => block_props.r#facing = FacingHopper::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct CalibratedSculkSensorLikeProperties {
+    pub r#facing: HorizontalFacing,
+    pub r#power: u8,
+    pub r#sculk_sensor_phase: SculkSensorPhase,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for CalibratedSculkSensorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (
+                self.r#sculk_sensor_phase.to_index(),
+                SculkSensorPhase::variant_count(),
+            ),
+            (self.r#power as u16, 16u16),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#sculk_sensor_phase: {
+                let value = index % SculkSensorPhase::variant_count();
+                index /= SculkSensorPhase::variant_count();
+                SculkSensorPhase::from_index(value)
+            },
+            r#power: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 1029u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CalibratedSculkSensorLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "CalibratedSculkSensorLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CalibratedSculkSensorLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            (
+                "power",
+                match self.r#power {
+                    0u8 => "0",
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    5u8 => "5",
+                    6u8 => "6",
+                    7u8 => "7",
+                    8u8 => "8",
+                    9u8 => "9",
+                    10u8 => "10",
+                    11u8 => "11",
+                    12u8 => "12",
+                    13u8 => "13",
+                    14u8 => "14",
+                    15u8 => "15",
+                    _ => unreachable!(),
+                },
+            ),
+            ("sculk_sensor_phase", self.r#sculk_sensor_phase.to_value()),
             (
                 "waterlogged",
                 if self.r#waterlogged { "true" } else { "false" },
@@ -581841,17 +580561,40 @@ impl BlockProperties for SmallDripleafLikeProperties {
     #[allow(clippy::manual_range_patterns)]
     fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
         #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 1147u16) {
+        if !matches!(block.id.as_u16(), 1029u16) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "SmallDripleafLikeProperties"
+                block.name, "CalibratedSculkSensorLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
             match *key {
                 "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "half" => block_props.r#half = DoubleBlockHalf::from_value(value),
+                "power" => {
+                    block_props.r#power = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        "5" => 5u8,
+                        "6" => 6u8,
+                        "7" => 7u8,
+                        "8" => 8u8,
+                        "9" => 9u8,
+                        "10" => 10u8,
+                        "11" => 11u8,
+                        "12" => 12u8,
+                        "13" => 13u8,
+                        "14" => 14u8,
+                        "15" => 15u8,
+                        _ => 0u8,
+                    }
+                }
+                "sculk_sensor_phase" => {
+                    block_props.r#sculk_sensor_phase = SculkSensorPhase::from_value(value)
+                }
                 "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
                 _ => {}
             }
@@ -581859,7 +580602,1826 @@ impl BlockProperties for SmallDripleafLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct SculkSensorLikeProperties {
+    pub r#power: u8,
+    pub r#sculk_sensor_phase: SculkSensorPhase,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for SculkSensorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (
+                self.r#sculk_sensor_phase.to_index(),
+                SculkSensorPhase::variant_count(),
+            ),
+            (self.r#power as u16, 16u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#sculk_sensor_phase: {
+                let value = index % SculkSensorPhase::variant_count();
+                index /= SculkSensorPhase::variant_count();
+                SculkSensorPhase::from_index(value)
+            },
+            r#power: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 1028u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SculkSensorLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "SculkSensorLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SculkSensorLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "power",
+                match self.r#power {
+                    0u8 => "0",
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    5u8 => "5",
+                    6u8 => "6",
+                    7u8 => "7",
+                    8u8 => "8",
+                    9u8 => "9",
+                    10u8 => "10",
+                    11u8 => "11",
+                    12u8 => "12",
+                    13u8 => "13",
+                    14u8 => "14",
+                    15u8 => "15",
+                    _ => unreachable!(),
+                },
+            ),
+            ("sculk_sensor_phase", self.r#sculk_sensor_phase.to_value()),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 1028u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SculkSensorLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "power" => {
+                    block_props.r#power = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        "5" => 5u8,
+                        "6" => 6u8,
+                        "7" => 7u8,
+                        "8" => 8u8,
+                        "9" => 9u8,
+                        "10" => 10u8,
+                        "11" => 11u8,
+                        "12" => 12u8,
+                        "13" => 13u8,
+                        "14" => 14u8,
+                        "15" => 15u8,
+                        _ => 0u8,
+                    }
+                }
+                "sculk_sensor_phase" => {
+                    block_props.r#sculk_sensor_phase = SculkSensorPhase::from_value(value)
+                }
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct PaleMossCarpetLikeProperties {
+    pub r#bottom: bool,
+    pub r#east: EastWall,
+    pub r#north: NorthWall,
+    pub r#south: SouthWall,
+    pub r#west: WestWall,
+}
+impl BlockProperties for PaleMossCarpetLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#west.to_index(), WestWall::variant_count()),
+            (self.r#south.to_index(), SouthWall::variant_count()),
+            (self.r#north.to_index(), NorthWall::variant_count()),
+            (self.r#east.to_index(), EastWall::variant_count()),
+            (!self.r#bottom as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#west: {
+                let value = index % WestWall::variant_count();
+                index /= WestWall::variant_count();
+                WestWall::from_index(value)
+            },
+            r#south: {
+                let value = index % SouthWall::variant_count();
+                index /= SouthWall::variant_count();
+                SouthWall::from_index(value)
+            },
+            r#north: {
+                let value = index % NorthWall::variant_count();
+                index /= NorthWall::variant_count();
+                NorthWall::from_index(value)
+            },
+            r#east: {
+                let value = index % EastWall::variant_count();
+                index /= EastWall::variant_count();
+                EastWall::from_index(value)
+            },
+            r#bottom: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 1189u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PaleMossCarpetLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "PaleMossCarpetLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PaleMossCarpetLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("bottom", if self.r#bottom { "true" } else { "false" }),
+            ("east", self.r#east.to_value()),
+            ("north", self.r#north.to_value()),
+            ("south", self.r#south.to_value()),
+            ("west", self.r#west.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 1189u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PaleMossCarpetLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "bottom" => block_props.r#bottom = matches!(*value, "true"),
+                "east" => block_props.r#east = EastWall::from_value(value),
+                "north" => block_props.r#north = NorthWall::from_value(value),
+                "south" => block_props.r#south = SouthWall::from_value(value),
+                "west" => block_props.r#west = WestWall::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct ScaffoldingLikeProperties {
+    pub r#bottom: bool,
+    pub r#distance: u8,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for ScaffoldingLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#distance as u16, 8u16),
+            (!self.r#bottom as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#distance: {
+                let value = (index % 8u16) as u8;
+                index /= 8u16;
+                value
+            },
+            r#bottom: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 837u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ScaffoldingLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "ScaffoldingLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ScaffoldingLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("bottom", if self.r#bottom { "true" } else { "false" }),
+            (
+                "distance",
+                match self.r#distance {
+                    0u8 => "0",
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    5u8 => "5",
+                    6u8 => "6",
+                    7u8 => "7",
+                    _ => unreachable!(),
+                },
+            ),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 837u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ScaffoldingLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "bottom" => block_props.r#bottom = matches!(*value, "true"),
+                "distance" => {
+                    block_props.r#distance = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        "5" => 5u8,
+                        "6" => 6u8,
+                        "7" => 7u8,
+                        _ => 0u8,
+                    }
+                }
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct VaultLikeProperties {
+    pub r#facing: HorizontalFacing,
+    pub r#ominous: bool,
+    pub r#vault_state: VaultState,
+}
+impl BlockProperties for VaultLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#vault_state.to_index(), VaultState::variant_count()),
+            (!self.r#ominous as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#vault_state: {
+                let value = index % VaultState::variant_count();
+                index /= VaultState::variant_count();
+                VaultState::from_index(value)
+            },
+            r#ominous: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 1186u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "VaultLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "VaultLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "VaultLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("ominous", if self.r#ominous { "true" } else { "false" }),
+            ("vault_state", self.r#vault_state.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 1186u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "VaultLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "ominous" => block_props.r#ominous = matches!(*value, "true"),
+                "vault_state" => block_props.r#vault_state = VaultState::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct TrialSpawnerLikeProperties {
+    pub r#ominous: bool,
+    pub r#trial_spawner_state: TrialSpawnerState,
+}
+impl BlockProperties for TrialSpawnerLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (
+                self.r#trial_spawner_state.to_index(),
+                TrialSpawnerState::variant_count(),
+            ),
+            (!self.r#ominous as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#trial_spawner_state: {
+                let value = index % TrialSpawnerState::variant_count();
+                index /= TrialSpawnerState::variant_count();
+                TrialSpawnerState::from_index(value)
+            },
+            r#ominous: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 1185u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "TrialSpawnerLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "TrialSpawnerLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "TrialSpawnerLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("ominous", if self.r#ominous { "true" } else { "false" }),
+            ("trial_spawner_state", self.r#trial_spawner_state.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 1185u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "TrialSpawnerLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "ominous" => block_props.r#ominous = matches!(*value, "true"),
+                "trial_spawner_state" => {
+                    block_props.r#trial_spawner_state = TrialSpawnerState::from_value(value)
+                }
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct SculkShriekerLikeProperties {
+    pub r#can_summon: bool,
+    pub r#shrieking: bool,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for SculkShriekerLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#shrieking as u16, 2),
+            (!self.r#can_summon as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#shrieking: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#can_summon: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 1033u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SculkShriekerLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "SculkShriekerLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SculkShriekerLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "can_summon",
+                if self.r#can_summon { "true" } else { "false" },
+            ),
+            ("shrieking", if self.r#shrieking { "true" } else { "false" }),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 1033u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SculkShriekerLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "can_summon" => block_props.r#can_summon = matches!(*value, "true"),
+                "shrieking" => block_props.r#shrieking = matches!(*value, "true"),
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct BellLikeProperties {
+    pub r#attachment: BellAttachment,
+    pub r#facing: HorizontalFacing,
+    pub r#powered: bool,
+}
+impl BlockProperties for BellLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (
+                self.r#attachment.to_index(),
+                BellAttachment::variant_count(),
+            ),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#attachment: {
+                let value = index % BellAttachment::variant_count();
+                index /= BellAttachment::variant_count();
+                BellAttachment::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 848u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BellLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "BellLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BellLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("attachment", self.r#attachment.to_value()),
+            ("facing", self.r#facing.to_value()),
+            ("powered", if self.r#powered { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 848u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BellLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "attachment" => block_props.r#attachment = BellAttachment::from_value(value),
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct AcaciaShelfLikeProperties {
+    pub r#facing: HorizontalFacing,
+    pub r#powered: bool,
+    pub r#side_chain: SideChainPart,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for AcaciaShelfLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#side_chain.to_index(), SideChainPart::variant_count()),
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#side_chain: {
+                let value = index % SideChainPart::variant_count();
+                index /= SideChainPart::variant_count();
+                SideChainPart::from_index(value)
+            },
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            180u16
+                | 181u16
+                | 182u16
+                | 183u16
+                | 184u16
+                | 185u16
+                | 186u16
+                | 187u16
+                | 188u16
+                | 189u16
+                | 190u16
+                | 191u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "AcaciaShelfLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "AcaciaShelfLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "AcaciaShelfLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("powered", if self.r#powered { "true" } else { "false" }),
+            ("side_chain", self.r#side_chain.to_value()),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            180u16
+                | 181u16
+                | 182u16
+                | 183u16
+                | 184u16
+                | 185u16
+                | 186u16
+                | 187u16
+                | 188u16
+                | 189u16
+                | 190u16
+                | 191u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "AcaciaShelfLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                "side_chain" => block_props.r#side_chain = SideChainPart::from_value(value),
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct RepeaterLikeProperties {
+    pub r#delay: u8,
+    pub r#facing: HorizontalFacing,
+    pub r#locked: bool,
+    pub r#powered: bool,
+}
+impl BlockProperties for RepeaterLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (!self.r#locked as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            ((self.r#delay - 1u8) as u16, 4u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#locked: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#delay: {
+                let value = (index % 4u16) as u8;
+                index /= 4u16;
+                value + 1u8
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 299u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "RepeaterLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "RepeaterLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "RepeaterLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "delay",
+                match self.r#delay {
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    _ => unreachable!(),
+                },
+            ),
+            ("facing", self.r#facing.to_value()),
+            ("locked", if self.r#locked { "true" } else { "false" }),
+            ("powered", if self.r#powered { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 299u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "RepeaterLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "delay" => {
+                    block_props.r#delay = match *value {
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        _ => 1u8,
+                    }
+                }
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "locked" => block_props.r#locked = matches!(*value, "true"),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct RespawnAnchorLikeProperties {
+    pub r#charges: u8,
+}
+impl BlockProperties for RespawnAnchorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#charges as u16, 5u16)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#charges: {
+                let value = (index % 5u16) as u8;
+                index /= 5u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 918u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "RespawnAnchorLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "RespawnAnchorLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "RespawnAnchorLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![(
+            "charges",
+            match self.r#charges {
+                0u8 => "0",
+                1u8 => "1",
+                2u8 => "2",
+                3u8 => "3",
+                4u8 => "4",
+                _ => unreachable!(),
+            },
+        )]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 918u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "RespawnAnchorLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "charges" {
+                block_props.r#charges = match *value {
+                    "0" => 0u8,
+                    "1" => 1u8,
+                    "2" => 2u8,
+                    "3" => 3u8,
+                    "4" => 4u8,
+                    _ => 0u8,
+                }
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct BrewingStandLikeProperties {
+    pub r#has_bottle_0: bool,
+    pub r#has_bottle_1: bool,
+    pub r#has_bottle_2: bool,
+}
+impl BlockProperties for BrewingStandLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#has_bottle_2 as u16, 2),
+            (!self.r#has_bottle_1 as u16, 2),
+            (!self.r#has_bottle_0 as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#has_bottle_2: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#has_bottle_1: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#has_bottle_0: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 386u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BrewingStandLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "BrewingStandLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BrewingStandLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "has_bottle_0",
+                if self.r#has_bottle_0 { "true" } else { "false" },
+            ),
+            (
+                "has_bottle_1",
+                if self.r#has_bottle_1 { "true" } else { "false" },
+            ),
+            (
+                "has_bottle_2",
+                if self.r#has_bottle_2 { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 386u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BrewingStandLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "has_bottle_0" => block_props.r#has_bottle_0 = matches!(*value, "true"),
+                "has_bottle_1" => block_props.r#has_bottle_1 = matches!(*value, "true"),
+                "has_bottle_2" => block_props.r#has_bottle_2 = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct SnowLikeProperties {
+    pub r#layers: u8,
+}
+impl BlockProperties for SnowLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [((self.r#layers - 1u8) as u16, 8u16)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#layers: {
+                let value = (index % 8u16) as u8;
+                index /= 8u16;
+                value + 1u8
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 276u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SnowLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "SnowLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SnowLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![(
+            "layers",
+            match self.r#layers {
+                1u8 => "1",
+                2u8 => "2",
+                3u8 => "3",
+                4u8 => "4",
+                5u8 => "5",
+                6u8 => "6",
+                7u8 => "7",
+                8u8 => "8",
+                _ => unreachable!(),
+            },
+        )]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 276u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "SnowLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "layers" {
+                block_props.r#layers = match *value {
+                    "1" => 1u8,
+                    "2" => 2u8,
+                    "3" => 3u8,
+                    "4" => 4u8,
+                    "5" => 5u8,
+                    "6" => 6u8,
+                    "7" => 7u8,
+                    "8" => 8u8,
+                    _ => 1u8,
+                }
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct WallTorchLikeProperties {
+    pub r#facing: HorizontalFacing,
+}
+impl BlockProperties for WallTorchLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#facing.to_index(), HorizontalFacing::variant_count())]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            195u16
+                | 291u16
+                | 293u16
+                | 296u16
+                | 297u16
+                | 362u16
+                | 363u16
+                | 467u16
+                | 468u16
+                | 469u16
+                | 579u16
+                | 580u16
+                | 581u16
+                | 582u16
+                | 583u16
+                | 584u16
+                | 585u16
+                | 586u16
+                | 587u16
+                | 588u16
+                | 589u16
+                | 590u16
+                | 591u16
+                | 592u16
+                | 593u16
+                | 594u16
+                | 694u16
+                | 695u16
+                | 696u16
+                | 697u16
+                | 698u16
+                | 699u16
+                | 700u16
+                | 701u16
+                | 702u16
+                | 703u16
+                | 704u16
+                | 705u16
+                | 706u16
+                | 707u16
+                | 708u16
+                | 709u16
+                | 838u16
+                | 847u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WallTorchLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "WallTorchLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WallTorchLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("facing", self.r#facing.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            195u16
+                | 291u16
+                | 293u16
+                | 296u16
+                | 297u16
+                | 362u16
+                | 363u16
+                | 467u16
+                | 468u16
+                | 469u16
+                | 579u16
+                | 580u16
+                | 581u16
+                | 582u16
+                | 583u16
+                | 584u16
+                | 585u16
+                | 586u16
+                | 587u16
+                | 588u16
+                | 589u16
+                | 590u16
+                | 591u16
+                | 592u16
+                | 593u16
+                | 594u16
+                | 694u16
+                | 695u16
+                | 696u16
+                | 697u16
+                | 698u16
+                | 699u16
+                | 700u16
+                | 701u16
+                | 702u16
+                | 703u16
+                | 704u16
+                | 705u16
+                | 706u16
+                | 707u16
+                | 708u16
+                | 709u16
+                | 838u16
+                | 847u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WallTorchLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "facing" {
+                block_props.r#facing = HorizontalFacing::from_value(value)
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct ChestLikeProperties {
+    pub r#facing: HorizontalFacing,
+    pub r#type: ChestType,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for ChestLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#type.to_index(), ChestType::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#type: {
+                let value = index % ChestType::variant_count();
+                index /= ChestType::variant_count();
+                ChestType::from_index(value)
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            201u16
+                | 470u16
+                | 1108u16
+                | 1109u16
+                | 1110u16
+                | 1111u16
+                | 1112u16
+                | 1113u16
+                | 1114u16
+                | 1115u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChestLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "ChestLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChestLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("type", self.r#type.to_value()),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            201u16
+                | 470u16
+                | 1108u16
+                | 1109u16
+                | 1110u16
+                | 1111u16
+                | 1112u16
+                | 1113u16
+                | 1114u16
+                | 1115u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ChestLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "type" => block_props.r#type = ChestType::from_value(value),
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct SkeletonWallSkullLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#powered: bool,
@@ -581967,7 +582529,7 @@ impl BlockProperties for SkeletonWallSkullLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct OakTrapdoorLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#half: Half,
@@ -582145,7 +582707,7 @@ impl BlockProperties for OakTrapdoorLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct LecternLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#has_book: bool,
@@ -582256,121 +582818,7 @@ impl BlockProperties for LecternLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct BellLikeProperties {
-    pub r#attachment: BellAttachment,
-    pub r#facing: HorizontalFacing,
-    pub r#powered: bool,
-}
-impl BlockProperties for BellLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (
-                self.r#attachment.to_index(),
-                BellAttachment::variant_count(),
-            ),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-            r#attachment: {
-                let value = index % BellAttachment::variant_count();
-                index /= BellAttachment::variant_count();
-                BellAttachment::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 848u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BellLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "BellLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BellLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("attachment", self.r#attachment.to_value()),
-            ("facing", self.r#facing.to_value()),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 848u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BellLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "attachment" => block_props.r#attachment = BellAttachment::from_value(value),
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct TripwireHookLikeProperties {
     pub r#attached: bool,
     pub r#facing: HorizontalFacing,
@@ -582481,19 +582929,17 @@ impl BlockProperties for TripwireHookLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct AcaciaShelfLikeProperties {
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct ComparatorLikeProperties {
     pub r#facing: HorizontalFacing,
+    pub r#mode: ModeComparator,
     pub r#powered: bool,
-    pub r#side_chain: SideChainPart,
-    pub r#waterlogged: bool,
 }
-impl BlockProperties for AcaciaShelfLikeProperties {
+impl BlockProperties for ComparatorLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#side_chain.to_index(), SideChainPart::variant_count()),
             (!self.r#powered as u16, 2),
+            (self.r#mode.to_index(), ModeComparator::variant_count()),
             (self.r#facing.to_index(), HorizontalFacing::variant_count()),
         ]
         .iter()
@@ -582505,20 +582951,15 @@ impl BlockProperties for AcaciaShelfLikeProperties {
     #[allow(unused_assignments)]
     fn from_index(mut index: u16) -> Self {
         Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#side_chain: {
-                let value = index % SideChainPart::variant_count();
-                index /= SideChainPart::variant_count();
-                SideChainPart::from_index(value)
-            },
             r#powered: {
                 let value = index % 2;
                 index /= 2;
                 value == 0
+            },
+            r#mode: {
+                let value = index % ModeComparator::variant_count();
+                index /= ModeComparator::variant_count();
+                ModeComparator::from_index(value)
             },
             r#facing: {
                 let value = index % HorizontalFacing::variant_count();
@@ -582533,27 +582974,13 @@ impl BlockProperties for AcaciaShelfLikeProperties {
     where
         Self: Sized,
     {
-        matches!(
-            block_id.as_u16(),
-            180u16
-                | 181u16
-                | 182u16
-                | 183u16
-                | 184u16
-                | 185u16
-                | 186u16
-                | 187u16
-                | 188u16
-                | 189u16
-                | 190u16
-                | 191u16
-        )
+        matches!(block_id.as_u16(), 473u16)
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "AcaciaShelfLikeProperties"
+                block.name, "ComparatorLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -582563,7 +582990,7 @@ impl BlockProperties for AcaciaShelfLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "AcaciaShelfLikeProperties"
+            "ComparatorLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -582580,7 +583007,7 @@ impl BlockProperties for AcaciaShelfLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "AcaciaShelfLikeProperties"
+                block.name, "ComparatorLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
@@ -582588,8 +583015,124 @@ impl BlockProperties for AcaciaShelfLikeProperties {
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
             ("facing", self.r#facing.to_value()),
+            ("mode", self.r#mode.to_value()),
             ("powered", if self.r#powered { "true" } else { "false" }),
-            ("side_chain", self.r#side_chain.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 473u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ComparatorLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "mode" => block_props.r#mode = ModeComparator::from_value(value),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct CopperGolemStatueLikeProperties {
+    pub r#copper_golem_pose: CopperGolemPose,
+    pub r#facing: HorizontalFacing,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for CopperGolemStatueLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (
+                self.r#copper_golem_pose.to_index(),
+                CopperGolemPose::variant_count(),
+            ),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#copper_golem_pose: {
+                let value = index % CopperGolemPose::variant_count();
+                index /= CopperGolemPose::variant_count();
+                CopperGolemPose::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            1116u16 | 1117u16 | 1118u16 | 1119u16 | 1120u16 | 1121u16 | 1122u16 | 1123u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CopperGolemStatueLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "CopperGolemStatueLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CopperGolemStatueLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("copper_golem_pose", self.r#copper_golem_pose.to_value()),
+            ("facing", self.r#facing.to_value()),
             (
                 "waterlogged",
                 if self.r#waterlogged { "true" } else { "false" },
@@ -582601,30 +583144,20 @@ impl BlockProperties for AcaciaShelfLikeProperties {
         #[cfg(debug_assertions)]
         if !matches!(
             block.id.as_u16(),
-            180u16
-                | 181u16
-                | 182u16
-                | 183u16
-                | 184u16
-                | 185u16
-                | 186u16
-                | 187u16
-                | 188u16
-                | 189u16
-                | 190u16
-                | 191u16
+            1116u16 | 1117u16 | 1118u16 | 1119u16 | 1120u16 | 1121u16 | 1122u16 | 1123u16
         ) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "AcaciaShelfLikeProperties"
+                block.name, "CopperGolemStatueLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
             match *key {
+                "copper_golem_pose" => {
+                    block_props.r#copper_golem_pose = CopperGolemPose::from_value(value)
+                }
                 "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                "side_chain" => block_props.r#side_chain = SideChainPart::from_value(value),
                 "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
                 _ => {}
             }
@@ -582632,7 +583165,7 @@ impl BlockProperties for AcaciaShelfLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct EndPortalFrameLikeProperties {
     pub r#eye: bool,
     pub r#facing: HorizontalFacing,
@@ -582734,7 +583267,7 @@ impl BlockProperties for EndPortalFrameLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct FurnaceLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#lit: bool,
@@ -582836,7 +583369,7 @@ impl BlockProperties for FurnaceLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CampfireLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#lit: bool,
@@ -582962,21 +583495,18 @@ impl BlockProperties for CampfireLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CopperGolemStatueLikeProperties {
-    pub r#copper_golem_pose: CopperGolemPose,
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct SmallDripleafLikeProperties {
     pub r#facing: HorizontalFacing,
+    pub r#half: DoubleBlockHalf,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for CopperGolemStatueLikeProperties {
+impl BlockProperties for SmallDripleafLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
             (!self.r#waterlogged as u16, 2),
+            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
             (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (
-                self.r#copper_golem_pose.to_index(),
-                CopperGolemPose::variant_count(),
-            ),
         ]
         .iter()
         .fold((0, 1), |(curr, mul), &(val, count)| {
@@ -582992,15 +583522,15 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
                 index /= 2;
                 value == 0
             },
+            r#half: {
+                let value = index % DoubleBlockHalf::variant_count();
+                index /= DoubleBlockHalf::variant_count();
+                DoubleBlockHalf::from_index(value)
+            },
             r#facing: {
                 let value = index % HorizontalFacing::variant_count();
                 index /= HorizontalFacing::variant_count();
                 HorizontalFacing::from_index(value)
-            },
-            r#copper_golem_pose: {
-                let value = index % CopperGolemPose::variant_count();
-                index /= CopperGolemPose::variant_count();
-                CopperGolemPose::from_index(value)
             },
         }
     }
@@ -583010,16 +583540,13 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
     where
         Self: Sized,
     {
-        matches!(
-            block_id.as_u16(),
-            1116u16 | 1117u16 | 1118u16 | 1119u16 | 1120u16 | 1121u16 | 1122u16 | 1123u16
-        )
+        matches!(block_id.as_u16(), 1147u16)
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "CopperGolemStatueLikeProperties"
+                block.name, "SmallDripleafLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -583029,7 +583556,7 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "CopperGolemStatueLikeProperties"
+            "SmallDripleafLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -583046,15 +583573,15 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "CopperGolemStatueLikeProperties"
+                block.name, "SmallDripleafLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
-            ("copper_golem_pose", self.r#copper_golem_pose.to_value()),
             ("facing", self.r#facing.to_value()),
+            ("half", self.r#half.to_value()),
             (
                 "waterlogged",
                 if self.r#waterlogged { "true" } else { "false" },
@@ -583064,22 +583591,17 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
     #[allow(clippy::manual_range_patterns)]
     fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
         #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            1116u16 | 1117u16 | 1118u16 | 1119u16 | 1120u16 | 1121u16 | 1122u16 | 1123u16
-        ) {
+        if !matches!(block.id.as_u16(), 1147u16) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "CopperGolemStatueLikeProperties"
+                block.name, "SmallDripleafLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
             match *key {
-                "copper_golem_pose" => {
-                    block_props.r#copper_golem_pose = CopperGolemPose::from_value(value)
-                }
                 "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
+                "half" => block_props.r#half = DoubleBlockHalf::from_value(value),
                 "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
                 _ => {}
             }
@@ -583087,154 +583609,7 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct WhiteBedLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#occupied: bool,
-    pub r#part: BedPart,
-}
-impl BlockProperties for WhiteBedLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#part.to_index(), BedPart::variant_count()),
-            (!self.r#occupied as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#part: {
-                let value = index % BedPart::variant_count();
-                index /= BedPart::variant_count();
-                BedPart::from_index(value)
-            },
-            r#occupied: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            110u16
-                | 111u16
-                | 112u16
-                | 113u16
-                | 114u16
-                | 115u16
-                | 116u16
-                | 117u16
-                | 118u16
-                | 119u16
-                | 120u16
-                | 121u16
-                | 122u16
-                | 123u16
-                | 124u16
-                | 125u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WhiteBedLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "WhiteBedLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WhiteBedLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("occupied", if self.r#occupied { "true" } else { "false" }),
-            ("part", self.r#part.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            110u16
-                | 111u16
-                | 112u16
-                | 113u16
-                | 114u16
-                | 115u16
-                | 116u16
-                | 117u16
-                | 118u16
-                | 119u16
-                | 120u16
-                | 121u16
-                | 122u16
-                | 123u16
-                | 124u16
-                | 125u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WhiteBedLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "occupied" => block_props.r#occupied = matches!(*value, "true"),
-                "part" => block_props.r#part = BedPart::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct BeeNestLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#honey_level: u8,
@@ -583357,7 +583732,7 @@ impl BlockProperties for BeeNestLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct DecoratedPotLikeProperties {
     pub r#cracked: bool,
     pub r#facing: HorizontalFacing,
@@ -583471,7 +583846,7 @@ impl BlockProperties for DecoratedPotLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct LadderLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#waterlogged: bool,
@@ -583654,7 +584029,7 @@ impl BlockProperties for LadderLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct BigDripleafLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#tilt: Tilt,
@@ -583768,145 +584143,7 @@ impl BlockProperties for BigDripleafLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ChestLikeProperties {
-    pub r#facing: HorizontalFacing,
-    pub r#type: ChestType,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for ChestLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#type.to_index(), ChestType::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#type: {
-                let value = index % ChestType::variant_count();
-                index /= ChestType::variant_count();
-                ChestType::from_index(value)
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            201u16
-                | 470u16
-                | 1108u16
-                | 1109u16
-                | 1110u16
-                | 1111u16
-                | 1112u16
-                | 1113u16
-                | 1114u16
-                | 1115u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChestLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "ChestLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChestLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("type", self.r#type.to_value()),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            201u16
-                | 470u16
-                | 1108u16
-                | 1109u16
-                | 1110u16
-                | 1111u16
-                | 1112u16
-                | 1113u16
-                | 1114u16
-                | 1115u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ChestLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = HorizontalFacing::from_value(value),
-                "type" => block_props.r#type = ChestType::from_value(value),
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct PinkPetalsLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#flower_amount: u8,
@@ -584025,7 +584262,7 @@ impl BlockProperties for PinkPetalsLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct LeafLitterLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#segment_amount: u8,
@@ -584144,7 +584381,7 @@ impl BlockProperties for LeafLitterLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CocoaLikeProperties {
     pub r#age: u8,
     pub r#facing: HorizontalFacing,
@@ -584261,585 +584498,7 @@ impl BlockProperties for CocoaLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SculkShriekerLikeProperties {
-    pub r#can_summon: bool,
-    pub r#shrieking: bool,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for SculkShriekerLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#shrieking as u16, 2),
-            (!self.r#can_summon as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#shrieking: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#can_summon: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 1033u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SculkShriekerLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "SculkShriekerLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SculkShriekerLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "can_summon",
-                if self.r#can_summon { "true" } else { "false" },
-            ),
-            ("shrieking", if self.r#shrieking { "true" } else { "false" }),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 1033u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SculkShriekerLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "can_summon" => block_props.r#can_summon = matches!(*value, "true"),
-                "shrieking" => block_props.r#shrieking = matches!(*value, "true"),
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PotentSulfurLikeProperties {
-    pub r#potent_sulfur_state: PotentSulfurState,
-}
-impl BlockProperties for PotentSulfurLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(
-            self.r#potent_sulfur_state.to_index(),
-            PotentSulfurState::variant_count(),
-        )]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#potent_sulfur_state: {
-                let value = index % PotentSulfurState::variant_count();
-                index /= PotentSulfurState::variant_count();
-                PotentSulfurState::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 999u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PotentSulfurLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "PotentSulfurLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PotentSulfurLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("potent_sulfur_state", self.r#potent_sulfur_state.to_value())]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 999u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PotentSulfurLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "potent_sulfur_state" {
-                block_props.r#potent_sulfur_state = PotentSulfurState::from_value(value)
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct BambooLikeProperties {
-    pub r#age: u8,
-    pub r#leaves: BambooLeaves,
-    pub r#stage: u8,
-}
-impl BlockProperties for BambooLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#stage as u16, 2u16),
-            (self.r#leaves.to_index(), BambooLeaves::variant_count()),
-            (self.r#age as u16, 2u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#stage: {
-                let value = (index % 2u16) as u8;
-                index /= 2u16;
-                value
-            },
-            r#leaves: {
-                let value = index % BambooLeaves::variant_count();
-                index /= BambooLeaves::variant_count();
-                BambooLeaves::from_index(value)
-            },
-            r#age: {
-                let value = (index % 2u16) as u8;
-                index /= 2u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 792u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BambooLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "BambooLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BambooLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "age",
-                match self.r#age {
-                    0u8 => "0",
-                    1u8 => "1",
-                    _ => unreachable!(),
-                },
-            ),
-            ("leaves", self.r#leaves.to_value()),
-            (
-                "stage",
-                match self.r#stage {
-                    0u8 => "0",
-                    1u8 => "1",
-                    _ => unreachable!(),
-                },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 792u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BambooLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "age" => {
-                    block_props.r#age = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        _ => 0u8,
-                    }
-                }
-                "leaves" => block_props.r#leaves = BambooLeaves::from_value(value),
-                "stage" => {
-                    block_props.r#stage = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        _ => 0u8,
-                    }
-                }
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct RespawnAnchorLikeProperties {
-    pub r#charges: u8,
-}
-impl BlockProperties for RespawnAnchorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#charges as u16, 5u16)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#charges: {
-                let value = (index % 5u16) as u8;
-                index /= 5u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 918u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RespawnAnchorLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "RespawnAnchorLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RespawnAnchorLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![(
-            "charges",
-            match self.r#charges {
-                0u8 => "0",
-                1u8 => "1",
-                2u8 => "2",
-                3u8 => "3",
-                4u8 => "4",
-                _ => unreachable!(),
-            },
-        )]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 918u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RespawnAnchorLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "charges" {
-                block_props.r#charges = match *value {
-                    "0" => 0u8,
-                    "1" => 1u8,
-                    "2" => 2u8,
-                    "3" => 3u8,
-                    "4" => 4u8,
-                    _ => 0u8,
-                }
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EndRodLikeProperties {
-    pub r#facing: Facing,
-}
-impl BlockProperties for EndRodLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#facing.to_index(), Facing::variant_count())]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            655u16
-                | 677u16
-                | 678u16
-                | 679u16
-                | 680u16
-                | 681u16
-                | 682u16
-                | 683u16
-                | 684u16
-                | 685u16
-                | 686u16
-                | 687u16
-                | 688u16
-                | 689u16
-                | 690u16
-                | 691u16
-                | 692u16
-                | 693u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "EndRodLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "EndRodLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "EndRodLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("facing", self.r#facing.to_value())]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            655u16
-                | 677u16
-                | 678u16
-                | 679u16
-                | 680u16
-                | 681u16
-                | 682u16
-                | 683u16
-                | 684u16
-                | 685u16
-                | 686u16
-                | 687u16
-                | 688u16
-                | 689u16
-                | 690u16
-                | 691u16
-                | 692u16
-                | 693u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "EndRodLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "facing" {
-                block_props.r#facing = Facing::from_value(value)
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct DispenserLikeProperties {
     pub r#facing: Facing,
     pub r#triggered: bool,
@@ -584941,1160 +584600,7 @@ impl BlockProperties for DispenserLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ObserverLikeProperties {
-    pub r#facing: Facing,
-    pub r#powered: bool,
-}
-impl BlockProperties for ObserverLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 676u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ObserverLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "ObserverLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ObserverLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 676u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "ObserverLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct LightningRodLikeProperties {
-    pub r#facing: Facing,
-    pub r#powered: bool,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for LightningRodLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            1124u16 | 1125u16 | 1126u16 | 1127u16 | 1128u16 | 1129u16 | 1130u16 | 1131u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "LightningRodLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "LightningRodLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "LightningRodLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            1124u16 | 1125u16 | 1126u16 | 1127u16 | 1128u16 | 1129u16 | 1130u16 | 1131u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "LightningRodLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct BarrelLikeProperties {
-    pub r#facing: Facing,
-    pub r#open: bool,
-}
-impl BlockProperties for BarrelLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#open as u16, 2),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#open: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 839u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BarrelLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "BarrelLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BarrelLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            ("open", if self.r#open { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 839u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BarrelLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                "open" => block_props.r#open = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct AmethystClusterLikeProperties {
-    pub r#facing: Facing,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for AmethystClusterLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 980u16 | 981u16 | 982u16 | 983u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "AmethystClusterLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "AmethystClusterLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "AmethystClusterLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("facing", self.r#facing.to_value()),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 980u16 | 981u16 | 982u16 | 983u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "AmethystClusterLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CommandBlockLikeProperties {
-    pub r#conditional: bool,
-    pub r#facing: Facing,
-}
-impl BlockProperties for CommandBlockLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#facing.to_index(), Facing::variant_count()),
-            (!self.r#conditional as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-            r#conditional: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 407u16 | 668u16 | 669u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CommandBlockLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "CommandBlockLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CommandBlockLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "conditional",
-                if self.r#conditional { "true" } else { "false" },
-            ),
-            ("facing", self.r#facing.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 407u16 | 668u16 | 669u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CommandBlockLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "conditional" => block_props.r#conditional = matches!(*value, "true"),
-                "facing" => block_props.r#facing = Facing::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct NoteBlockLikeProperties {
-    pub r#instrument: NoteblockInstrument,
-    pub r#note: u8,
-    pub r#powered: bool,
-}
-impl BlockProperties for NoteBlockLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#note as u16, 25u16),
-            (
-                self.r#instrument.to_index(),
-                NoteblockInstrument::variant_count(),
-            ),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#note: {
-                let value = (index % 25u16) as u8;
-                index /= 25u16;
-                value
-            },
-            r#instrument: {
-                let value = index % NoteblockInstrument::variant_count();
-                index /= NoteblockInstrument::variant_count();
-                NoteblockInstrument::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 109u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "NoteBlockLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "NoteBlockLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "NoteBlockLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("instrument", self.r#instrument.to_value()),
-            (
-                "note",
-                match self.r#note {
-                    0u8 => "0",
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    5u8 => "5",
-                    6u8 => "6",
-                    7u8 => "7",
-                    8u8 => "8",
-                    9u8 => "9",
-                    10u8 => "10",
-                    11u8 => "11",
-                    12u8 => "12",
-                    13u8 => "13",
-                    14u8 => "14",
-                    15u8 => "15",
-                    16u8 => "16",
-                    17u8 => "17",
-                    18u8 => "18",
-                    19u8 => "19",
-                    20u8 => "20",
-                    21u8 => "21",
-                    22u8 => "22",
-                    23u8 => "23",
-                    24u8 => "24",
-                    _ => unreachable!(),
-                },
-            ),
-            ("powered", if self.r#powered { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 109u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "NoteBlockLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "instrument" => block_props.r#instrument = NoteblockInstrument::from_value(value),
-                "note" => {
-                    block_props.r#note = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        "5" => 5u8,
-                        "6" => 6u8,
-                        "7" => 7u8,
-                        "8" => 8u8,
-                        "9" => 9u8,
-                        "10" => 10u8,
-                        "11" => 11u8,
-                        "12" => 12u8,
-                        "13" => 13u8,
-                        "14" => 14u8,
-                        "15" => 15u8,
-                        "16" => 16u8,
-                        "17" => 17u8,
-                        "18" => 18u8,
-                        "19" => 19u8,
-                        "20" => 20u8,
-                        "21" => 21u8,
-                        "22" => 22u8,
-                        "23" => 23u8,
-                        "24" => 24u8,
-                        _ => 0u8,
-                    }
-                }
-                "powered" => block_props.r#powered = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct BrewingStandLikeProperties {
-    pub r#has_bottle_0: bool,
-    pub r#has_bottle_1: bool,
-    pub r#has_bottle_2: bool,
-}
-impl BlockProperties for BrewingStandLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#has_bottle_2 as u16, 2),
-            (!self.r#has_bottle_1 as u16, 2),
-            (!self.r#has_bottle_0 as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#has_bottle_2: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#has_bottle_1: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#has_bottle_0: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 386u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BrewingStandLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "BrewingStandLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BrewingStandLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "has_bottle_0",
-                if self.r#has_bottle_0 { "true" } else { "false" },
-            ),
-            (
-                "has_bottle_1",
-                if self.r#has_bottle_1 { "true" } else { "false" },
-            ),
-            (
-                "has_bottle_2",
-                if self.r#has_bottle_2 { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 386u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "BrewingStandLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "has_bottle_0" => block_props.r#has_bottle_0 = matches!(*value, "true"),
-                "has_bottle_1" => block_props.r#has_bottle_1 = matches!(*value, "true"),
-                "has_bottle_2" => block_props.r#has_bottle_2 = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SnowLikeProperties {
-    pub r#layers: u8,
-}
-impl BlockProperties for SnowLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [((self.r#layers - 1u8) as u16, 8u16)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#layers: {
-                let value = (index % 8u16) as u8;
-                index /= 8u16;
-                value + 1u8
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 276u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SnowLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "SnowLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SnowLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![(
-            "layers",
-            match self.r#layers {
-                1u8 => "1",
-                2u8 => "2",
-                3u8 => "3",
-                4u8 => "4",
-                5u8 => "5",
-                6u8 => "6",
-                7u8 => "7",
-                8u8 => "8",
-                _ => unreachable!(),
-            },
-        )]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 276u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "SnowLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "layers" {
-                block_props.r#layers = match *value {
-                    "1" => 1u8,
-                    "2" => 2u8,
-                    "3" => 3u8,
-                    "4" => 4u8,
-                    "5" => 5u8,
-                    "6" => 6u8,
-                    "7" => 7u8,
-                    "8" => 8u8,
-                    _ => 1u8,
-                }
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct TallSeagrassLikeProperties {
-    pub r#half: DoubleBlockHalf,
-}
-impl BlockProperties for TallSeagrassLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#half.to_index(), DoubleBlockHalf::variant_count())]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#half: {
-                let value = index % DoubleBlockHalf::variant_count();
-                index /= DoubleBlockHalf::variant_count();
-                DoubleBlockHalf::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            137u16 | 557u16 | 558u16 | 559u16 | 560u16 | 561u16 | 562u16 | 664u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "TallSeagrassLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "TallSeagrassLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "TallSeagrassLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("half", self.r#half.to_value())]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            137u16 | 557u16 | 558u16 | 559u16 | 560u16 | 561u16 | 562u16 | 664u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "TallSeagrassLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "half" {
-                block_props.r#half = DoubleBlockHalf::from_value(value)
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PitcherCropLikeProperties {
-    pub r#age: u8,
-    pub r#half: DoubleBlockHalf,
-}
-impl BlockProperties for PitcherCropLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
-            (self.r#age as u16, 5u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#half: {
-                let value = index % DoubleBlockHalf::variant_count();
-                index /= DoubleBlockHalf::variant_count();
-                DoubleBlockHalf::from_index(value)
-            },
-            r#age: {
-                let value = (index % 5u16) as u8;
-                index /= 5u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 663u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PitcherCropLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "PitcherCropLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PitcherCropLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            (
-                "age",
-                match self.r#age {
-                    0u8 => "0",
-                    1u8 => "1",
-                    2u8 => "2",
-                    3u8 => "3",
-                    4u8 => "4",
-                    _ => unreachable!(),
-                },
-            ),
-            ("half", self.r#half.to_value()),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 663u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "PitcherCropLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "age" => {
-                    block_props.r#age = match *value {
-                        "0" => 0u8,
-                        "1" => 1u8,
-                        "2" => 2u8,
-                        "3" => 3u8,
-                        "4" => 4u8,
-                        _ => 0u8,
-                    }
-                }
-                "half" => block_props.r#half = DoubleBlockHalf::from_value(value),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CrafterLikeProperties {
     pub r#crafting: bool,
     pub r#orientation: Orientation,
@@ -586205,7 +584711,7 @@ impl BlockProperties for CrafterLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct FarmlandLikeProperties {
     pub r#moisture: u8,
 }
@@ -586316,7 +584822,7 @@ impl BlockProperties for FarmlandLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct SuspiciousSandLikeProperties {
     pub r#dusted: u8,
 }
@@ -586419,7 +584925,7 @@ impl BlockProperties for SuspiciousSandLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct ResinBrickSlabLikeProperties {
     pub r#type: SlabType,
     pub r#waterlogged: bool,
@@ -586664,7 +585170,7 @@ impl BlockProperties for ResinBrickSlabLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct StonePressurePlateLikeProperties {
     pub r#powered: bool,
 }
@@ -586784,7 +585290,7 @@ impl BlockProperties for StonePressurePlateLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CopperBulbLikeProperties {
     pub r#lit: bool,
     pub r#powered: bool,
@@ -586889,7 +585395,7 @@ impl BlockProperties for CopperBulbLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct TripwireLikeProperties {
     pub r#attached: bool,
     pub r#disarmed: bool,
@@ -587036,18 +585542,16 @@ impl BlockProperties for TripwireLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PoweredRailLikeProperties {
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct ObserverLikeProperties {
+    pub r#facing: Facing,
     pub r#powered: bool,
-    pub r#shape: RailShapeStraight,
-    pub r#waterlogged: bool,
 }
-impl BlockProperties for PoweredRailLikeProperties {
+impl BlockProperties for ObserverLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#shape.to_index(), RailShapeStraight::variant_count()),
             (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
         ]
         .iter()
         .fold((0, 1), |(curr, mul), &(val, count)| {
@@ -587058,20 +585562,15 @@ impl BlockProperties for PoweredRailLikeProperties {
     #[allow(unused_assignments)]
     fn from_index(mut index: u16) -> Self {
         Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#shape: {
-                let value = index % RailShapeStraight::variant_count();
-                index /= RailShapeStraight::variant_count();
-                RailShapeStraight::from_index(value)
-            },
             r#powered: {
                 let value = index % 2;
                 index /= 2;
                 value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
             },
         }
     }
@@ -587081,13 +585580,13 @@ impl BlockProperties for PoweredRailLikeProperties {
     where
         Self: Sized,
     {
-        matches!(block_id.as_u16(), 126u16 | 127u16 | 482u16)
+        matches!(block_id.as_u16(), 676u16)
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "PoweredRailLikeProperties"
+                block.name, "ObserverLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -587097,7 +585596,7 @@ impl BlockProperties for PoweredRailLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "PoweredRailLikeProperties"
+            "ObserverLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -587114,15 +585613,127 @@ impl BlockProperties for PoweredRailLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "PoweredRailLikeProperties"
+                block.name, "ObserverLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
+            ("facing", self.r#facing.to_value()),
             ("powered", if self.r#powered { "true" } else { "false" }),
-            ("shape", self.r#shape.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 676u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ObserverLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = Facing::from_value(value),
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct LightningRodLikeProperties {
+    pub r#facing: Facing,
+    pub r#powered: bool,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for LightningRodLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            1124u16 | 1125u16 | 1126u16 | 1127u16 | 1128u16 | 1129u16 | 1130u16 | 1131u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "LightningRodLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "LightningRodLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "LightningRodLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("powered", if self.r#powered { "true" } else { "false" }),
             (
                 "waterlogged",
                 if self.r#waterlogged { "true" } else { "false" },
@@ -587132,17 +585743,20 @@ impl BlockProperties for PoweredRailLikeProperties {
     #[allow(clippy::manual_range_patterns)]
     fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
         #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 126u16 | 127u16 | 482u16) {
+        if !matches!(
+            block.id.as_u16(),
+            1124u16 | 1125u16 | 1126u16 | 1127u16 | 1128u16 | 1129u16 | 1130u16 | 1131u16
+        ) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "PoweredRailLikeProperties"
+                block.name, "LightningRodLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
             match *key {
+                "facing" => block_props.r#facing = Facing::from_value(value),
                 "powered" => block_props.r#powered = matches!(*value, "true"),
-                "shape" => block_props.r#shape = RailShapeStraight::from_value(value),
                 "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
                 _ => {}
             }
@@ -587150,7 +585764,180 @@ impl BlockProperties for PoweredRailLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct NoteBlockLikeProperties {
+    pub r#instrument: NoteblockInstrument,
+    pub r#note: u8,
+    pub r#powered: bool,
+}
+impl BlockProperties for NoteBlockLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#note as u16, 25u16),
+            (
+                self.r#instrument.to_index(),
+                NoteblockInstrument::variant_count(),
+            ),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#note: {
+                let value = (index % 25u16) as u8;
+                index /= 25u16;
+                value
+            },
+            r#instrument: {
+                let value = index % NoteblockInstrument::variant_count();
+                index /= NoteblockInstrument::variant_count();
+                NoteblockInstrument::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 109u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "NoteBlockLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "NoteBlockLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "NoteBlockLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("instrument", self.r#instrument.to_value()),
+            (
+                "note",
+                match self.r#note {
+                    0u8 => "0",
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    5u8 => "5",
+                    6u8 => "6",
+                    7u8 => "7",
+                    8u8 => "8",
+                    9u8 => "9",
+                    10u8 => "10",
+                    11u8 => "11",
+                    12u8 => "12",
+                    13u8 => "13",
+                    14u8 => "14",
+                    15u8 => "15",
+                    16u8 => "16",
+                    17u8 => "17",
+                    18u8 => "18",
+                    19u8 => "19",
+                    20u8 => "20",
+                    21u8 => "21",
+                    22u8 => "22",
+                    23u8 => "23",
+                    24u8 => "24",
+                    _ => unreachable!(),
+                },
+            ),
+            ("powered", if self.r#powered { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 109u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "NoteBlockLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "instrument" => block_props.r#instrument = NoteblockInstrument::from_value(value),
+                "note" => {
+                    block_props.r#note = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        "5" => 5u8,
+                        "6" => 6u8,
+                        "7" => 7u8,
+                        "8" => 8u8,
+                        "9" => 9u8,
+                        "10" => 10u8,
+                        "11" => 11u8,
+                        "12" => 12u8,
+                        "13" => 13u8,
+                        "14" => 14u8,
+                        "15" => 15u8,
+                        "16" => 16u8,
+                        "17" => 17u8,
+                        "18" => 18u8,
+                        "19" => 19u8,
+                        "20" => 20u8,
+                        "21" => 21u8,
+                        "22" => 22u8,
+                        "23" => 23u8,
+                        "24" => 24u8,
+                        _ => 0u8,
+                    }
+                }
+                "powered" => block_props.r#powered = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct SkeletonSkullLikeProperties {
     pub r#powered: bool,
     pub r#rotation: u8,
@@ -587296,26 +586083,56 @@ impl BlockProperties for SkeletonSkullLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct TestBlockLikeProperties {
-    pub r#mode: TestBlockMode,
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct RedstoneWireLikeProperties {
+    pub r#east: EastRedstone,
+    pub r#north: NorthRedstone,
+    pub r#power: u8,
+    pub r#south: SouthRedstone,
+    pub r#west: WestRedstone,
 }
-impl BlockProperties for TestBlockLikeProperties {
+impl BlockProperties for RedstoneWireLikeProperties {
     fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#mode.to_index(), TestBlockMode::variant_count())]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
+        let (index, _) = [
+            (self.r#west.to_index(), WestRedstone::variant_count()),
+            (self.r#south.to_index(), SouthRedstone::variant_count()),
+            (self.r#power as u16, 16u16),
+            (self.r#north.to_index(), NorthRedstone::variant_count()),
+            (self.r#east.to_index(), EastRedstone::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
         index
     }
     #[allow(unused_assignments)]
     fn from_index(mut index: u16) -> Self {
         Self {
-            r#mode: {
-                let value = index % TestBlockMode::variant_count();
-                index /= TestBlockMode::variant_count();
-                TestBlockMode::from_index(value)
+            r#west: {
+                let value = index % WestRedstone::variant_count();
+                index /= WestRedstone::variant_count();
+                WestRedstone::from_index(value)
+            },
+            r#south: {
+                let value = index % SouthRedstone::variant_count();
+                index /= SouthRedstone::variant_count();
+                SouthRedstone::from_index(value)
+            },
+            r#power: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+            r#north: {
+                let value = index % NorthRedstone::variant_count();
+                index /= NorthRedstone::variant_count();
+                NorthRedstone::from_index(value)
+            },
+            r#east: {
+                let value = index % EastRedstone::variant_count();
+                index /= EastRedstone::variant_count();
+                EastRedstone::from_index(value)
             },
         }
     }
@@ -587325,13 +586142,13 @@ impl BlockProperties for TestBlockLikeProperties {
     where
         Self: Sized,
     {
-        matches!(block_id.as_u16(), 907u16)
+        matches!(block_id.as_u16(), 202u16)
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "TestBlockLikeProperties"
+                block.name, "RedstoneWireLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -587341,7 +586158,7 @@ impl BlockProperties for TestBlockLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "TestBlockLikeProperties"
+            "RedstoneWireLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -587358,33 +586175,85 @@ impl BlockProperties for TestBlockLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "TestBlockLikeProperties"
+                block.name, "RedstoneWireLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("mode", self.r#mode.to_value())]
+        vec![
+            ("east", self.r#east.to_value()),
+            ("north", self.r#north.to_value()),
+            (
+                "power",
+                match self.r#power {
+                    0u8 => "0",
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    5u8 => "5",
+                    6u8 => "6",
+                    7u8 => "7",
+                    8u8 => "8",
+                    9u8 => "9",
+                    10u8 => "10",
+                    11u8 => "11",
+                    12u8 => "12",
+                    13u8 => "13",
+                    14u8 => "14",
+                    15u8 => "15",
+                    _ => unreachable!(),
+                },
+            ),
+            ("south", self.r#south.to_value()),
+            ("west", self.r#west.to_value()),
+        ]
     }
     #[allow(clippy::manual_range_patterns)]
     fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
         #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 907u16) {
+        if !matches!(block.id.as_u16(), 202u16) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "TestBlockLikeProperties"
+                block.name, "RedstoneWireLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
-            if *key == "mode" {
-                block_props.r#mode = TestBlockMode::from_value(value)
+            match *key {
+                "east" => block_props.r#east = EastRedstone::from_value(value),
+                "north" => block_props.r#north = NorthRedstone::from_value(value),
+                "power" => {
+                    block_props.r#power = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        "5" => 5u8,
+                        "6" => 6u8,
+                        "7" => 7u8,
+                        "8" => 8u8,
+                        "9" => 9u8,
+                        "10" => 10u8,
+                        "11" => 11u8,
+                        "12" => 12u8,
+                        "13" => 13u8,
+                        "14" => 14u8,
+                        "15" => 15u8,
+                        _ => 0u8,
+                    }
+                }
+                "south" => block_props.r#south = SouthRedstone::from_value(value),
+                "west" => block_props.r#west = WestRedstone::from_value(value),
+                _ => {}
             }
         }
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct ComposterLikeProperties {
     pub r#level: u8,
 }
@@ -587497,7 +586366,7 @@ impl BlockProperties for ComposterLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CaveVinesPlantLikeProperties {
     pub r#berries: bool,
 }
@@ -587585,7 +586454,7 @@ impl BlockProperties for CaveVinesPlantLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CaveVinesLikeProperties {
     pub r#age: u8,
     pub r#berries: bool,
@@ -587745,7 +586614,216 @@ impl BlockProperties for CaveVinesLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct ResinBrickWallLikeProperties {
+    pub r#east: EastWall,
+    pub r#north: NorthWall,
+    pub r#south: SouthWall,
+    pub r#up: bool,
+    pub r#waterlogged: bool,
+    pub r#west: WestWall,
+}
+impl BlockProperties for ResinBrickWallLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#west.to_index(), WestWall::variant_count()),
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#up as u16, 2),
+            (self.r#south.to_index(), SouthWall::variant_count()),
+            (self.r#north.to_index(), NorthWall::variant_count()),
+            (self.r#east.to_index(), EastWall::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#west: {
+                let value = index % WestWall::variant_count();
+                index /= WestWall::variant_count();
+                WestWall::from_index(value)
+            },
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#up: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#south: {
+                let value = index % SouthWall::variant_count();
+                index /= SouthWall::variant_count();
+                SouthWall::from_index(value)
+            },
+            r#north: {
+                let value = index % NorthWall::variant_count();
+                index /= NorthWall::variant_count();
+                NorthWall::from_index(value)
+            },
+            r#east: {
+                let value = index % EastWall::variant_count();
+                index /= EastWall::variant_count();
+                EastWall::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            379u16
+                | 409u16
+                | 410u16
+                | 824u16
+                | 825u16
+                | 826u16
+                | 827u16
+                | 828u16
+                | 829u16
+                | 830u16
+                | 831u16
+                | 832u16
+                | 833u16
+                | 834u16
+                | 835u16
+                | 836u16
+                | 926u16
+                | 934u16
+                | 940u16
+                | 987u16
+                | 991u16
+                | 996u16
+                | 1002u16
+                | 1006u16
+                | 1010u16
+                | 1015u16
+                | 1019u16
+                | 1023u16
+                | 1155u16
+                | 1159u16
+                | 1163u16
+                | 1167u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ResinBrickWallLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "ResinBrickWallLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ResinBrickWallLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("east", self.r#east.to_value()),
+            ("north", self.r#north.to_value()),
+            ("south", self.r#south.to_value()),
+            ("up", if self.r#up { "true" } else { "false" }),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+            ("west", self.r#west.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            379u16
+                | 409u16
+                | 410u16
+                | 824u16
+                | 825u16
+                | 826u16
+                | 827u16
+                | 828u16
+                | 829u16
+                | 830u16
+                | 831u16
+                | 832u16
+                | 833u16
+                | 834u16
+                | 835u16
+                | 836u16
+                | 926u16
+                | 934u16
+                | 940u16
+                | 987u16
+                | 991u16
+                | 996u16
+                | 1002u16
+                | 1006u16
+                | 1010u16
+                | 1015u16
+                | 1019u16
+                | 1023u16
+                | 1155u16
+                | 1159u16
+                | 1163u16
+                | 1167u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "ResinBrickWallLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "east" => block_props.r#east = EastWall::from_value(value),
+                "north" => block_props.r#north = NorthWall::from_value(value),
+                "south" => block_props.r#south = SouthWall::from_value(value),
+                "up" => block_props.r#up = matches!(*value, "true"),
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                "west" => block_props.r#west = WestWall::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct TntLikeProperties {
     pub r#unstable: bool,
 }
@@ -587833,7 +586911,7 @@ impl BlockProperties for TntLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct BrownMushroomBlockLikeProperties {
     pub r#down: bool,
     pub r#east: bool,
@@ -587971,7 +587049,7 @@ impl BlockProperties for BrownMushroomBlockLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct GlowLichenLikeProperties {
     pub r#down: bool,
     pub r#east: bool,
@@ -588121,7 +587199,7 @@ impl BlockProperties for GlowLichenLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct VineLikeProperties {
     pub r#east: bool,
     pub r#north: bool,
@@ -588250,7 +587328,7 @@ impl BlockProperties for VineLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct RedstoneOreLikeProperties {
     pub r#lit: bool,
 }
@@ -588384,7 +587462,7 @@ impl BlockProperties for RedstoneOreLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct CandleLikeProperties {
     pub r#candles: u8,
     pub r#lit: bool,
@@ -588553,7 +587631,7 @@ impl BlockProperties for CandleLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct PaleHangingMossLikeProperties {
     pub r#tip: bool,
 }
@@ -588641,7 +587719,7 @@ impl BlockProperties for PaleHangingMossLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct BubbleColumnLikeProperties {
     pub r#drag: bool,
 }
@@ -588729,7 +587807,7 @@ impl BlockProperties for BubbleColumnLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct OakFenceLikeProperties {
     pub r#east: bool,
     pub r#north: bool,
@@ -588943,7 +588021,109 @@ impl BlockProperties for OakFenceLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct BarrelLikeProperties {
+    pub r#facing: Facing,
+    pub r#open: bool,
+}
+impl BlockProperties for BarrelLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#open as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#open: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 839u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BarrelLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "BarrelLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BarrelLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("open", if self.r#open { "true" } else { "false" }),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 839u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BarrelLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = Facing::from_value(value),
+                "open" => block_props.r#open = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct SculkCatalystLikeProperties {
     pub r#bloom: bool,
 }
@@ -589031,7 +588211,118 @@ impl BlockProperties for SculkCatalystLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct PistonHeadLikeProperties {
+    pub r#facing: Facing,
+    pub r#short: bool,
+    pub r#type: PistonType,
+}
+impl BlockProperties for PistonHeadLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#type.to_index(), PistonType::variant_count()),
+            (!self.r#short as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#type: {
+                let value = index % PistonType::variant_count();
+                index /= PistonType::variant_count();
+                PistonType::from_index(value)
+            },
+            r#short: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 139u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PistonHeadLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "PistonHeadLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PistonHeadLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("short", if self.r#short { "true" } else { "false" }),
+            ("type", self.r#type.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 139u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PistonHeadLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = Facing::from_value(value),
+                "short" => block_props.r#short = matches!(*value, "true"),
+                "type" => block_props.r#type = PistonType::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct GrassBlockLikeProperties {
     pub r#snowy: bool,
 }
@@ -589119,7 +588410,535 @@ impl BlockProperties for GrassBlockLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct EndRodLikeProperties {
+    pub r#facing: Facing,
+}
+impl BlockProperties for EndRodLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#facing.to_index(), Facing::variant_count())]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            655u16
+                | 677u16
+                | 678u16
+                | 679u16
+                | 680u16
+                | 681u16
+                | 682u16
+                | 683u16
+                | 684u16
+                | 685u16
+                | 686u16
+                | 687u16
+                | 688u16
+                | 689u16
+                | 690u16
+                | 691u16
+                | 692u16
+                | 693u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "EndRodLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "EndRodLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "EndRodLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("facing", self.r#facing.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            655u16
+                | 677u16
+                | 678u16
+                | 679u16
+                | 680u16
+                | 681u16
+                | 682u16
+                | 683u16
+                | 684u16
+                | 685u16
+                | 686u16
+                | 687u16
+                | 688u16
+                | 689u16
+                | 690u16
+                | 691u16
+                | 692u16
+                | 693u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "EndRodLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "facing" {
+                block_props.r#facing = Facing::from_value(value)
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct MovingPistonLikeProperties {
+    pub r#facing: Facing,
+    pub r#type: PistonType,
+}
+impl BlockProperties for MovingPistonLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#type.to_index(), PistonType::variant_count()),
+            (self.r#facing.to_index(), Facing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#type: {
+                let value = index % PistonType::variant_count();
+                index /= PistonType::variant_count();
+                PistonType::from_index(value)
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 156u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "MovingPistonLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "MovingPistonLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "MovingPistonLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            ("type", self.r#type.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 156u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "MovingPistonLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = Facing::from_value(value),
+                "type" => block_props.r#type = PistonType::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct AmethystClusterLikeProperties {
+    pub r#facing: Facing,
+    pub r#waterlogged: bool,
+}
+impl BlockProperties for AmethystClusterLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 980u16 | 981u16 | 982u16 | 983u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "AmethystClusterLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "AmethystClusterLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "AmethystClusterLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("facing", self.r#facing.to_value()),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 980u16 | 981u16 | 982u16 | 983u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "AmethystClusterLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "facing" => block_props.r#facing = Facing::from_value(value),
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct CommandBlockLikeProperties {
+    pub r#conditional: bool,
+    pub r#facing: Facing,
+}
+impl BlockProperties for CommandBlockLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#facing.to_index(), Facing::variant_count()),
+            (!self.r#conditional as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+            r#conditional: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 407u16 | 668u16 | 669u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CommandBlockLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "CommandBlockLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CommandBlockLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "conditional",
+                if self.r#conditional { "true" } else { "false" },
+            ),
+            ("facing", self.r#facing.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 407u16 | 668u16 | 669u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "CommandBlockLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "conditional" => block_props.r#conditional = matches!(*value, "true"),
+                "facing" => block_props.r#facing = Facing::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct NetherPortalLikeProperties {
+    pub r#axis: HorizontalAxis,
+}
+impl BlockProperties for NetherPortalLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#axis.to_index(), HorizontalAxis::variant_count())]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#axis: {
+                let value = index % HorizontalAxis::variant_count();
+                index /= HorizontalAxis::variant_count();
+                HorizontalAxis::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 295u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "NetherPortalLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "NetherPortalLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "NetherPortalLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("axis", self.r#axis.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 295u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "NetherPortalLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "axis" {
+                block_props.r#axis = HorizontalAxis::from_value(value)
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct OakLeavesLikeProperties {
     pub r#distance: u8,
     pub r#persistent: bool,
@@ -589265,7 +589084,7 @@ impl BlockProperties for OakLeavesLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct SnifferEggLikeProperties {
     pub r#hatch: u8,
 }
@@ -589366,7 +589185,7 @@ impl BlockProperties for SnifferEggLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct TurtleEggLikeProperties {
     pub r#eggs: u8,
     pub r#hatch: u8,
@@ -589500,7 +589319,7 @@ impl BlockProperties for TurtleEggLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct OakHangingSignLikeProperties {
     pub r#attached: bool,
     pub r#rotation: u8,
@@ -589683,7 +589502,398 @@ impl BlockProperties for OakHangingSignLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct TallSeagrassLikeProperties {
+    pub r#half: DoubleBlockHalf,
+}
+impl BlockProperties for TallSeagrassLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#half.to_index(), DoubleBlockHalf::variant_count())]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#half: {
+                let value = index % DoubleBlockHalf::variant_count();
+                index /= DoubleBlockHalf::variant_count();
+                DoubleBlockHalf::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            137u16 | 557u16 | 558u16 | 559u16 | 560u16 | 561u16 | 562u16 | 664u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "TallSeagrassLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "TallSeagrassLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "TallSeagrassLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("half", self.r#half.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            137u16 | 557u16 | 558u16 | 559u16 | 560u16 | 561u16 | 562u16 | 664u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "TallSeagrassLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "half" {
+                block_props.r#half = DoubleBlockHalf::from_value(value)
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct PitcherCropLikeProperties {
+    pub r#age: u8,
+    pub r#half: DoubleBlockHalf,
+}
+impl BlockProperties for PitcherCropLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
+            (self.r#age as u16, 5u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#half: {
+                let value = index % DoubleBlockHalf::variant_count();
+                index /= DoubleBlockHalf::variant_count();
+                DoubleBlockHalf::from_index(value)
+            },
+            r#age: {
+                let value = (index % 5u16) as u8;
+                index /= 5u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 663u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PitcherCropLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "PitcherCropLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PitcherCropLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "age",
+                match self.r#age {
+                    0u8 => "0",
+                    1u8 => "1",
+                    2u8 => "2",
+                    3u8 => "3",
+                    4u8 => "4",
+                    _ => unreachable!(),
+                },
+            ),
+            ("half", self.r#half.to_value()),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 663u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PitcherCropLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "age" => {
+                    block_props.r#age = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        "2" => 2u8,
+                        "3" => 3u8,
+                        "4" => 4u8,
+                        _ => 0u8,
+                    }
+                }
+                "half" => block_props.r#half = DoubleBlockHalf::from_value(value),
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct JigsawLikeProperties {
+    pub r#orientation: Orientation,
+}
+impl BlockProperties for JigsawLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#orientation.to_index(), Orientation::variant_count())]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#orientation: {
+                let value = index % Orientation::variant_count();
+                index /= Orientation::variant_count();
+                Orientation::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 906u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "JigsawLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "JigsawLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "JigsawLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("orientation", self.r#orientation.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 906u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "JigsawLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "orientation" {
+                block_props.r#orientation = Orientation::from_value(value)
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct StructureBlockLikeProperties {
+    pub r#mode: StructureblockMode,
+}
+impl BlockProperties for StructureBlockLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#mode.to_index(), StructureblockMode::variant_count())]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#mode: {
+                let value = index % StructureblockMode::variant_count();
+                index /= StructureblockMode::variant_count();
+                StructureblockMode::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 905u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "StructureBlockLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "StructureBlockLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "StructureBlockLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("mode", self.r#mode.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 905u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "StructureBlockLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "mode" {
+                block_props.r#mode = StructureblockMode::from_value(value)
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct DaylightDetectorLikeProperties {
     pub r#inverted: bool,
     pub r#power: u8,
@@ -589823,7 +590033,7 @@ impl BlockProperties for DaylightDetectorLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct WaterCauldronLikeProperties {
     pub r#level: u8,
 }
@@ -589924,7 +590134,7 @@ impl BlockProperties for WaterCauldronLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct MangrovePropaguleLikeProperties {
     pub r#age: u8,
     pub r#hanging: bool,
@@ -590079,7 +590289,7 @@ impl BlockProperties for MangrovePropaguleLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct LanternLikeProperties {
     pub r#hanging: bool,
     pub r#waterlogged: bool,
@@ -590187,26 +590397,35 @@ impl BlockProperties for LanternLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct OakSaplingLikeProperties {
-    pub r#stage: u8,
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct RailLikeProperties {
+    pub r#shape: RailShape,
+    pub r#waterlogged: bool,
 }
-impl BlockProperties for OakSaplingLikeProperties {
+impl BlockProperties for RailLikeProperties {
     fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#stage as u16, 2u16)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#shape.to_index(), RailShape::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
         index
     }
     #[allow(unused_assignments)]
     fn from_index(mut index: u16) -> Self {
         Self {
-            r#stage: {
-                let value = (index % 2u16) as u8;
-                index /= 2u16;
-                value
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#shape: {
+                let value = index % RailShape::variant_count();
+                index /= RailShape::variant_count();
+                RailShape::from_index(value)
             },
         }
     }
@@ -590216,16 +590435,13 @@ impl BlockProperties for OakSaplingLikeProperties {
     where
         Self: Sized,
     {
-        matches!(
-            block_id.as_u16(),
-            25u16 | 26u16 | 27u16 | 28u16 | 29u16 | 30u16 | 31u16 | 32u16
-        )
+        matches!(block_id.as_u16(), 222u16)
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "OakSaplingLikeProperties"
+                block.name, "RailLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -590235,7 +590451,7 @@ impl BlockProperties for OakSaplingLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "OakSaplingLikeProperties"
+            "RailLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -590252,252 +590468,41 @@ impl BlockProperties for OakSaplingLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "OakSaplingLikeProperties"
+                block.name, "RailLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![(
-            "stage",
-            match self.r#stage {
-                0u8 => "0",
-                1u8 => "1",
-                _ => unreachable!(),
-            },
-        )]
+        vec![
+            ("shape", self.r#shape.to_value()),
+            (
+                "waterlogged",
+                if self.r#waterlogged { "true" } else { "false" },
+            ),
+        ]
     }
     #[allow(clippy::manual_range_patterns)]
     fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
         #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            25u16 | 26u16 | 27u16 | 28u16 | 29u16 | 30u16 | 31u16 | 32u16
-        ) {
+        if !matches!(block.id.as_u16(), 222u16) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "OakSaplingLikeProperties"
+                block.name, "RailLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
-            if *key == "stage" {
-                block_props.r#stage = match *value {
-                    "0" => 0u8,
-                    "1" => 1u8,
-                    _ => 0u8,
-                }
+            match *key {
+                "shape" => block_props.r#shape = RailShape::from_value(value),
+                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
+                _ => {}
             }
         }
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct WheatLikeProperties {
-    pub r#age: u8,
-}
-impl BlockProperties for WheatLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#age as u16, 8u16)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 8u16) as u8;
-                index /= 8u16;
-                value
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            207u16 | 364u16 | 365u16 | 441u16 | 442u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WheatLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "WheatLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WheatLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![(
-            "age",
-            match self.r#age {
-                0u8 => "0",
-                1u8 => "1",
-                2u8 => "2",
-                3u8 => "3",
-                4u8 => "4",
-                5u8 => "5",
-                6u8 => "6",
-                7u8 => "7",
-                _ => unreachable!(),
-            },
-        )]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            207u16 | 364u16 | 365u16 | 441u16 | 442u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "WheatLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "age" {
-                block_props.r#age = match *value {
-                    "0" => 0u8,
-                    "1" => 1u8,
-                    "2" => 2u8,
-                    "3" => 3u8,
-                    "4" => 4u8,
-                    "5" => 5u8,
-                    "6" => 6u8,
-                    "7" => 7u8,
-                    _ => 0u8,
-                }
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct JigsawLikeProperties {
-    pub r#orientation: Orientation,
-}
-impl BlockProperties for JigsawLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#orientation.to_index(), Orientation::variant_count())]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#orientation: {
-                let value = index % Orientation::variant_count();
-                index /= Orientation::variant_count();
-                Orientation::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 906u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "JigsawLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "JigsawLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "JigsawLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("orientation", self.r#orientation.to_value())]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 906u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "JigsawLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            if *key == "orientation" {
-                block_props.r#orientation = Orientation::from_value(value)
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct PointedDripstoneLikeProperties {
     pub r#thickness: SpeleothemThickness,
     pub r#vertical_direction: VerticalDirection,
@@ -590619,7 +590624,366 @@ impl BlockProperties for PointedDripstoneLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct OakSaplingLikeProperties {
+    pub r#stage: u8,
+}
+impl BlockProperties for OakSaplingLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#stage as u16, 2u16)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#stage: {
+                let value = (index % 2u16) as u8;
+                index /= 2u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            25u16 | 26u16 | 27u16 | 28u16 | 29u16 | 30u16 | 31u16 | 32u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "OakSaplingLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "OakSaplingLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "OakSaplingLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![(
+            "stage",
+            match self.r#stage {
+                0u8 => "0",
+                1u8 => "1",
+                _ => unreachable!(),
+            },
+        )]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            25u16 | 26u16 | 27u16 | 28u16 | 29u16 | 30u16 | 31u16 | 32u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "OakSaplingLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "stage" {
+                block_props.r#stage = match *value {
+                    "0" => 0u8,
+                    "1" => 1u8,
+                    _ => 0u8,
+                }
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct BambooLikeProperties {
+    pub r#age: u8,
+    pub r#leaves: BambooLeaves,
+    pub r#stage: u8,
+}
+impl BlockProperties for BambooLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#stage as u16, 2u16),
+            (self.r#leaves.to_index(), BambooLeaves::variant_count()),
+            (self.r#age as u16, 2u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#stage: {
+                let value = (index % 2u16) as u8;
+                index /= 2u16;
+                value
+            },
+            r#leaves: {
+                let value = index % BambooLeaves::variant_count();
+                index /= BambooLeaves::variant_count();
+                BambooLeaves::from_index(value)
+            },
+            r#age: {
+                let value = (index % 2u16) as u8;
+                index /= 2u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 792u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BambooLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "BambooLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BambooLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            (
+                "age",
+                match self.r#age {
+                    0u8 => "0",
+                    1u8 => "1",
+                    _ => unreachable!(),
+                },
+            ),
+            ("leaves", self.r#leaves.to_value()),
+            (
+                "stage",
+                match self.r#stage {
+                    0u8 => "0",
+                    1u8 => "1",
+                    _ => unreachable!(),
+                },
+            ),
+        ]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 792u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "BambooLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            match *key {
+                "age" => {
+                    block_props.r#age = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        _ => 0u8,
+                    }
+                }
+                "leaves" => block_props.r#leaves = BambooLeaves::from_value(value),
+                "stage" => {
+                    block_props.r#stage = match *value {
+                        "0" => 0u8,
+                        "1" => 1u8,
+                        _ => 0u8,
+                    }
+                }
+                _ => {}
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct WheatLikeProperties {
+    pub r#age: u8,
+}
+impl BlockProperties for WheatLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#age as u16, 8u16)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 8u16) as u8;
+                index /= 8u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(
+            block_id.as_u16(),
+            207u16 | 364u16 | 365u16 | 441u16 | 442u16
+        )
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WheatLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "WheatLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WheatLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![(
+            "age",
+            match self.r#age {
+                0u8 => "0",
+                1u8 => "1",
+                2u8 => "2",
+                3u8 => "3",
+                4u8 => "4",
+                5u8 => "5",
+                6u8 => "6",
+                7u8 => "7",
+                _ => unreachable!(),
+            },
+        )]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(
+            block.id.as_u16(),
+            207u16 | 364u16 | 365u16 | 441u16 | 442u16
+        ) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "WheatLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "age" {
+                block_props.r#age = match *value {
+                    "0" => 0u8,
+                    "1" => 1u8,
+                    "2" => 2u8,
+                    "3" => 3u8,
+                    "4" => 4u8,
+                    "5" => 5u8,
+                    "6" => 6u8,
+                    "7" => 7u8,
+                    _ => 0u8,
+                }
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct SeaPickleLikeProperties {
     pub r#pickles: u8,
     pub r#waterlogged: bool,
@@ -590741,7 +591105,7 @@ impl BlockProperties for SeaPickleLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct MangroveRootsLikeProperties {
     pub r#waterlogged: bool,
 }
@@ -590902,223 +591266,7 @@ impl BlockProperties for MangroveRootsLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct RailLikeProperties {
-    pub r#shape: RailShape,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for RailLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#shape.to_index(), RailShape::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#shape: {
-                let value = index % RailShape::variant_count();
-                index /= RailShape::variant_count();
-                RailShape::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 222u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RailLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "RailLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RailLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("shape", self.r#shape.to_value()),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 222u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "RailLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "shape" => block_props.r#shape = RailShape::from_value(value),
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct IronChainLikeProperties {
-    pub r#axis: Axis,
-    pub r#waterlogged: bool,
-}
-impl BlockProperties for IronChainLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#axis.to_index(), Axis::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#axis: {
-                let value = index % Axis::variant_count();
-                index /= Axis::variant_count();
-                Axis::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(
-            block_id.as_u16(),
-            350u16 | 351u16 | 352u16 | 353u16 | 354u16 | 355u16 | 356u16 | 357u16 | 358u16
-        )
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "IronChainLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "IronChainLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "IronChainLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("axis", self.r#axis.to_value()),
-            (
-                "waterlogged",
-                if self.r#waterlogged { "true" } else { "false" },
-            ),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            350u16 | 351u16 | 352u16 | 353u16 | 354u16 | 355u16 | 356u16 | 357u16 | 358u16
-        ) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "IronChainLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "axis" => block_props.r#axis = Axis::from_value(value),
-                "waterlogged" => block_props.r#waterlogged = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct OakSignLikeProperties {
     pub r#rotation: u8,
     pub r#waterlogged: bool,
@@ -591292,7 +591440,7 @@ impl BlockProperties for OakSignLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct LightLikeProperties {
     pub r#level: u8,
     pub r#waterlogged: bool,
@@ -591438,13 +591586,13 @@ impl BlockProperties for LightLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PaleOakWoodLikeProperties {
-    pub r#axis: Axis,
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct TestBlockLikeProperties {
+    pub r#mode: TestBlockMode,
 }
-impl BlockProperties for PaleOakWoodLikeProperties {
+impl BlockProperties for TestBlockLikeProperties {
     fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#axis.to_index(), Axis::variant_count())]
+        let (index, _) = [(self.r#mode.to_index(), TestBlockMode::variant_count())]
             .iter()
             .fold((0, 1), |(curr, mul), &(val, count)| {
                 (curr + val * mul, mul * count)
@@ -591454,10 +591602,10 @@ impl BlockProperties for PaleOakWoodLikeProperties {
     #[allow(unused_assignments)]
     fn from_index(mut index: u16) -> Self {
         Self {
-            r#axis: {
-                let value = index % Axis::variant_count();
-                index /= Axis::variant_count();
-                Axis::from_index(value)
+            r#mode: {
+                let value = index % TestBlockMode::variant_count();
+                index /= TestBlockMode::variant_count();
+                TestBlockMode::from_index(value)
             },
         }
     }
@@ -591467,73 +591615,13 @@ impl BlockProperties for PaleOakWoodLikeProperties {
     where
         Self: Sized,
     {
-        matches!(
-            block_id.as_u16(),
-            20u16
-                | 49u16
-                | 50u16
-                | 51u16
-                | 52u16
-                | 53u16
-                | 54u16
-                | 55u16
-                | 56u16
-                | 57u16
-                | 59u16
-                | 60u16
-                | 61u16
-                | 62u16
-                | 63u16
-                | 64u16
-                | 65u16
-                | 66u16
-                | 67u16
-                | 68u16
-                | 69u16
-                | 70u16
-                | 71u16
-                | 72u16
-                | 73u16
-                | 74u16
-                | 75u16
-                | 76u16
-                | 77u16
-                | 78u16
-                | 79u16
-                | 80u16
-                | 81u16
-                | 82u16
-                | 83u16
-                | 84u16
-                | 85u16
-                | 86u16
-                | 87u16
-                | 288u16
-                | 289u16
-                | 480u16
-                | 537u16
-                | 659u16
-                | 674u16
-                | 862u16
-                | 863u16
-                | 864u16
-                | 865u16
-                | 871u16
-                | 872u16
-                | 873u16
-                | 874u16
-                | 1151u16
-                | 1171u16
-                | 1178u16
-                | 1179u16
-                | 1180u16
-        )
+        matches!(block_id.as_u16(), 907u16)
     }
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "PaleOakWoodLikeProperties"
+                block.name, "TestBlockLikeProperties"
             );
         }
         block.states[self.to_index() as usize].id
@@ -591543,7 +591631,7 @@ impl BlockProperties for PaleOakWoodLikeProperties {
             Self::handles_block_id(block.id),
             "{} is not a valid block for {}",
             block.name,
-            "PaleOakWoodLikeProperties"
+            "TestBlockLikeProperties"
         );
         let min_id = block.states[0].id.as_u16();
         let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
@@ -591560,212 +591648,33 @@ impl BlockProperties for PaleOakWoodLikeProperties {
         if !Self::handles_block_id(block.id) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "PaleOakWoodLikeProperties"
+                block.name, "TestBlockLikeProperties"
             );
         }
         Self::from_state_id(block.default_state.id, block)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("axis", self.r#axis.to_value())]
+        vec![("mode", self.r#mode.to_value())]
     }
     #[allow(clippy::manual_range_patterns)]
     fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
         #[cfg(debug_assertions)]
-        if !matches!(
-            block.id.as_u16(),
-            20u16
-                | 49u16
-                | 50u16
-                | 51u16
-                | 52u16
-                | 53u16
-                | 54u16
-                | 55u16
-                | 56u16
-                | 57u16
-                | 59u16
-                | 60u16
-                | 61u16
-                | 62u16
-                | 63u16
-                | 64u16
-                | 65u16
-                | 66u16
-                | 67u16
-                | 68u16
-                | 69u16
-                | 70u16
-                | 71u16
-                | 72u16
-                | 73u16
-                | 74u16
-                | 75u16
-                | 76u16
-                | 77u16
-                | 78u16
-                | 79u16
-                | 80u16
-                | 81u16
-                | 82u16
-                | 83u16
-                | 84u16
-                | 85u16
-                | 86u16
-                | 87u16
-                | 288u16
-                | 289u16
-                | 480u16
-                | 537u16
-                | 659u16
-                | 674u16
-                | 862u16
-                | 863u16
-                | 864u16
-                | 865u16
-                | 871u16
-                | 872u16
-                | 873u16
-                | 874u16
-                | 1151u16
-                | 1171u16
-                | 1178u16
-                | 1179u16
-                | 1180u16
-        ) {
+        if !matches!(block.id.as_u16(), 907u16) {
             panic!(
                 "{} is not a valid block for {}",
-                block.name, "PaleOakWoodLikeProperties"
+                block.name, "TestBlockLikeProperties"
             );
         }
         let mut block_props = Self::default(block);
         for (key, value) in props {
-            if *key == "axis" {
-                block_props.r#axis = Axis::from_value(value)
+            if *key == "mode" {
+                block_props.r#mode = TestBlockMode::from_value(value)
             }
         }
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CreakingHeartLikeProperties {
-    pub r#axis: Axis,
-    pub r#creaking_heart_state: CreakingHeartState,
-    pub r#natural: bool,
-}
-impl BlockProperties for CreakingHeartLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#natural as u16, 2),
-            (
-                self.r#creaking_heart_state.to_index(),
-                CreakingHeartState::variant_count(),
-            ),
-            (self.r#axis.to_index(), Axis::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#natural: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#creaking_heart_state: {
-                let value = index % CreakingHeartState::variant_count();
-                index /= CreakingHeartState::variant_count();
-                CreakingHeartState::from_index(value)
-            },
-            r#axis: {
-                let value = index % Axis::variant_count();
-                index /= Axis::variant_count();
-                Axis::from_index(value)
-            },
-        }
-    }
-    #[inline]
-    #[allow(clippy::manual_range_patterns)]
-    fn handles_block_id(block_id: BlockId) -> bool
-    where
-        Self: Sized,
-    {
-        matches!(block_id.as_u16(), 199u16)
-    }
-    fn to_state_id(&self, block: &Block) -> BlockStateId {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CreakingHeartLikeProperties"
-            );
-        }
-        block.states[self.to_index() as usize].id
-    }
-    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
-        debug_assert!(
-            Self::handles_block_id(block.id),
-            "{} is not a valid block for {}",
-            block.name,
-            "CreakingHeartLikeProperties"
-        );
-        let min_id = block.states[0].id.as_u16();
-        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
-        if (min_id..=max_id).contains(&id.as_u16()) {
-            Self::from_index(id.as_u16() - min_id)
-        } else {
-            #[cfg(debug_assertions)]
-            panic!("State ID {} does not exist for {}", id, block.name);
-            #[cfg(not(debug_assertions))]
-            Self::from_index(0)
-        }
-    }
-    fn default(block: &Block) -> Self {
-        if !Self::handles_block_id(block.id) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CreakingHeartLikeProperties"
-            );
-        }
-        Self::from_state_id(block.default_state.id, block)
-    }
-    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("axis", self.r#axis.to_value()),
-            (
-                "creaking_heart_state",
-                self.r#creaking_heart_state.to_value(),
-            ),
-            ("natural", if self.r#natural { "true" } else { "false" }),
-        ]
-    }
-    #[allow(clippy::manual_range_patterns)]
-    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
-        #[cfg(debug_assertions)]
-        if !matches!(block.id.as_u16(), 199u16) {
-            panic!(
-                "{} is not a valid block for {}",
-                block.name, "CreakingHeartLikeProperties"
-            );
-        }
-        let mut block_props = Self::default(block);
-        for (key, value) in props {
-            match *key {
-                "axis" => block_props.r#axis = Axis::from_value(value),
-                "creaking_heart_state" => {
-                    block_props.r#creaking_heart_state = CreakingHeartState::from_value(value)
-                }
-                "natural" => block_props.r#natural = matches!(*value, "true"),
-                _ => {}
-            }
-        }
-        block_props
-    }
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct WhiteBannerLikeProperties {
     pub r#rotation: u8,
 }
@@ -591928,7 +591837,7 @@ impl BlockProperties for WhiteBannerLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct WaterLikeProperties {
     pub r#level: u8,
 }
@@ -592055,7 +591964,7 @@ impl BlockProperties for WaterLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct KelpLikeProperties {
     pub r#age: u8,
 }
@@ -592202,7 +592111,7 @@ impl BlockProperties for KelpLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct LightWeightedPressurePlateLikeProperties {
     pub r#power: u8,
 }
@@ -592329,7 +592238,7 @@ impl BlockProperties for LightWeightedPressurePlateLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct TorchflowerCropLikeProperties {
     pub r#age: u8,
 }
@@ -592428,7 +592337,7 @@ impl BlockProperties for TorchflowerCropLikeProperties {
         block_props
     }
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct NetherWartLikeProperties {
     pub r#age: u8,
 }
@@ -592526,6 +592435,97 @@ impl BlockProperties for NetherWartLikeProperties {
                     "3" => 3u8,
                     _ => 0u8,
                 }
+            }
+        }
+        block_props
+    }
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct PotentSulfurLikeProperties {
+    pub r#potent_sulfur_state: PotentSulfurState,
+}
+impl BlockProperties for PotentSulfurLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(
+            self.r#potent_sulfur_state.to_index(),
+            PotentSulfurState::variant_count(),
+        )]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(mut index: u16) -> Self {
+        Self {
+            r#potent_sulfur_state: {
+                let value = index % PotentSulfurState::variant_count();
+                index /= PotentSulfurState::variant_count();
+                PotentSulfurState::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[allow(clippy::manual_range_patterns)]
+    fn handles_block_id(block_id: BlockId) -> bool
+    where
+        Self: Sized,
+    {
+        matches!(block_id.as_u16(), 999u16)
+    }
+    fn to_state_id(&self, block: &Block) -> BlockStateId {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PotentSulfurLikeProperties"
+            );
+        }
+        block.states[self.to_index() as usize].id
+    }
+    fn from_state_id(id: BlockStateId, block: &Block) -> Self {
+        debug_assert!(
+            Self::handles_block_id(block.id),
+            "{} is not a valid block for {}",
+            block.name,
+            "PotentSulfurLikeProperties"
+        );
+        let min_id = block.states[0].id.as_u16();
+        let max_id = block.states.last().map(|s| s.id.as_u16()).unwrap_or(min_id);
+        if (min_id..=max_id).contains(&id.as_u16()) {
+            Self::from_index(id.as_u16() - min_id)
+        } else {
+            #[cfg(debug_assertions)]
+            panic!("State ID {} does not exist for {}", id, block.name);
+            #[cfg(not(debug_assertions))]
+            Self::from_index(0)
+        }
+    }
+    fn default(block: &Block) -> Self {
+        if !Self::handles_block_id(block.id) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PotentSulfurLikeProperties"
+            );
+        }
+        Self::from_state_id(block.default_state.id, block)
+    }
+    fn to_props(&self) -> Vec<(&'static str, &'static str)> {
+        vec![("potent_sulfur_state", self.r#potent_sulfur_state.to_value())]
+    }
+    #[allow(clippy::manual_range_patterns)]
+    fn from_props(props: &[(&str, &str)], block: &Block) -> Self {
+        #[cfg(debug_assertions)]
+        if !matches!(block.id.as_u16(), 999u16) {
+            panic!(
+                "{} is not a valid block for {}",
+                block.name, "PotentSulfurLikeProperties"
+            );
+        }
+        let mut block_props = Self::default(block);
+        for (key, value) in props {
+            if *key == "potent_sulfur_state" {
+                block_props.r#potent_sulfur_state = PotentSulfurState::from_value(value)
             }
         }
         block_props
