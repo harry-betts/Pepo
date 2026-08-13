@@ -1,6 +1,9 @@
 /* This file is generated. Do not edit manually. */
 use crate::block_state::PistonBehavior;
-use crate::{Block, BlockId, BlockState, BlockStateId, blocks::Flammable};
+use crate::{
+    Block, BlockId, BlockState, BlockStateId,
+    blocks::{Flammable, ShapeOffset, ShapeOffsetType},
+};
 use pumpkin_util::loot_table::*;
 #[allow(
     clippy::wildcard_imports,
@@ -567411,6 +567414,206 @@ impl Block {
         }),
         experience: None,
     };
+    pub(crate) const fn shape_offset(&self) -> Option<ShapeOffset> {
+        match self.id {
+            BlockId::MANGROVE_PROPAGULE => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::SHORT_GRASS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xyz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::FERN => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xyz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::SHORT_DRY_GRASS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xyz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::TALL_DRY_GRASS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xyz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::TALL_SEAGRASS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::DANDELION => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::GOLDEN_DANDELION => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::TORCHFLOWER => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::POPPY => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::BLUE_ORCHID => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::ALLIUM => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::AZURE_BLUET => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::RED_TULIP => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::ORANGE_TULIP => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::WHITE_TULIP => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::PINK_TULIP => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::OXEYE_DAISY => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::CORNFLOWER => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::WITHER_ROSE => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::LILY_OF_THE_VALLEY => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::SUNFLOWER => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::LILAC => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::ROSE_BUSH => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::PEONY => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::TALL_GRASS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::LARGE_FERN => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::PITCHER_PLANT => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::BAMBOO_SAPLING => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::BAMBOO => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::WARPED_ROOTS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::NETHER_SPROUTS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::CRIMSON_ROOTS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::POINTED_DRIPSTONE => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.125f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::SULFUR_SPIKE => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.125f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::SMALL_DRIPLEAF => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xyz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.1f32,
+            }),
+            BlockId::HANGING_ROOTS => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::OPEN_EYEBLOSSOM => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            BlockId::CLOSED_EYEBLOSSOM => Some(ShapeOffset {
+                offset_type: ShapeOffsetType::Xz,
+                max_horizontal: 0.25f32,
+                max_vertical: 0.2f32,
+            }),
+            _ => None,
+        }
+    }
     #[doc = r" Try to parse a block from a resource location string."]
     #[inline]
     #[must_use]
