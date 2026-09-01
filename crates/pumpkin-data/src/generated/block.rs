@@ -538912,8 +538912,8 @@ impl Block {
     #[doc = r" Get the properties of the block."]
     pub fn properties(&self, state_id: BlockStateId) -> Option<Box<dyn BlockProperties>> {
         Some(match self.id {
-            BlockId::JIGSAW => Box::new(JigsawLikeProperties::from_state_id(state_id, self)),
-            BlockId::CRAFTER => Box::new(CrafterLikeProperties::from_state_id(state_id, self)),
+            BlockId::JIGSAW => Box::new(JigsawLikeProperties::from_state_id(state_id)),
+            BlockId::CRAFTER => Box::new(CrafterLikeProperties::from_state_id(state_id)),
             BlockId::OAK_FENCE_GATE
             | BlockId::SPRUCE_FENCE_GATE
             | BlockId::BIRCH_FENCE_GATE
@@ -538926,11 +538926,9 @@ impl Block {
             | BlockId::BAMBOO_FENCE_GATE
             | BlockId::CRIMSON_FENCE_GATE
             | BlockId::WARPED_FENCE_GATE => {
-                Box::new(OakFenceGateLikeProperties::from_state_id(state_id, self))
+                Box::new(OakFenceGateLikeProperties::from_state_id(state_id))
             }
-            BlockId::GRINDSTONE => {
-                Box::new(GrindstoneLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::GRINDSTONE => Box::new(GrindstoneLikeProperties::from_state_id(state_id)),
             BlockId::LEVER
             | BlockId::STONE_BUTTON
             | BlockId::OAK_BUTTON
@@ -538946,19 +538944,13 @@ impl Block {
             | BlockId::CRIMSON_BUTTON
             | BlockId::WARPED_BUTTON
             | BlockId::POLISHED_BLACKSTONE_BUTTON => {
-                Box::new(LeverLikeProperties::from_state_id(state_id, self))
+                Box::new(LeverLikeProperties::from_state_id(state_id))
             }
-            BlockId::CAKE => Box::new(CakeLikeProperties::from_state_id(state_id, self)),
-            BlockId::JUKEBOX => Box::new(JukeboxLikeProperties::from_state_id(state_id, self)),
-            BlockId::REDSTONE_WIRE => {
-                Box::new(RedstoneWireLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::POTENT_SULFUR => {
-                Box::new(PotentSulfurLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::DRIED_GHAST => {
-                Box::new(DriedGhastLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::CAKE => Box::new(CakeLikeProperties::from_state_id(state_id)),
+            BlockId::JUKEBOX => Box::new(JukeboxLikeProperties::from_state_id(state_id)),
+            BlockId::REDSTONE_WIRE => Box::new(RedstoneWireLikeProperties::from_state_id(state_id)),
+            BlockId::POTENT_SULFUR => Box::new(PotentSulfurLikeProperties::from_state_id(state_id)),
+            BlockId::DRIED_GHAST => Box::new(DriedGhastLikeProperties::from_state_id(state_id)),
             BlockId::END_ROD
             | BlockId::SHULKER_BOX
             | BlockId::WHITE_SHULKER_BOX
@@ -538976,16 +538968,14 @@ impl Block {
             | BlockId::BROWN_SHULKER_BOX
             | BlockId::GREEN_SHULKER_BOX
             | BlockId::RED_SHULKER_BOX
-            | BlockId::BLACK_SHULKER_BOX => {
-                Box::new(EndRodLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::BLACK_SHULKER_BOX => Box::new(EndRodLikeProperties::from_state_id(state_id)),
             BlockId::STICKY_PISTON | BlockId::PISTON => {
-                Box::new(StickyPistonLikeProperties::from_state_id(state_id, self))
+                Box::new(StickyPistonLikeProperties::from_state_id(state_id))
             }
             BlockId::DISPENSER | BlockId::DROPPER => {
-                Box::new(DispenserLikeProperties::from_state_id(state_id, self))
+                Box::new(DispenserLikeProperties::from_state_id(state_id))
             }
-            BlockId::OBSERVER => Box::new(ObserverLikeProperties::from_state_id(state_id, self)),
+            BlockId::OBSERVER => Box::new(ObserverLikeProperties::from_state_id(state_id)),
             BlockId::LIGHTNING_ROD
             | BlockId::EXPOSED_LIGHTNING_ROD
             | BlockId::WEATHERED_LIGHTNING_ROD
@@ -538994,26 +538984,22 @@ impl Block {
             | BlockId::WAXED_EXPOSED_LIGHTNING_ROD
             | BlockId::WAXED_WEATHERED_LIGHTNING_ROD
             | BlockId::WAXED_OXIDIZED_LIGHTNING_ROD => {
-                Box::new(LightningRodLikeProperties::from_state_id(state_id, self))
+                Box::new(LightningRodLikeProperties::from_state_id(state_id))
             }
-            BlockId::BARREL => Box::new(BarrelLikeProperties::from_state_id(state_id, self)),
-            BlockId::PISTON_HEAD => {
-                Box::new(PistonHeadLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::BARREL => Box::new(BarrelLikeProperties::from_state_id(state_id)),
+            BlockId::PISTON_HEAD => Box::new(PistonHeadLikeProperties::from_state_id(state_id)),
             BlockId::AMETHYST_CLUSTER
             | BlockId::LARGE_AMETHYST_BUD
             | BlockId::MEDIUM_AMETHYST_BUD
             | BlockId::SMALL_AMETHYST_BUD => {
-                Box::new(AmethystClusterLikeProperties::from_state_id(state_id, self))
+                Box::new(AmethystClusterLikeProperties::from_state_id(state_id))
             }
             BlockId::COMMAND_BLOCK
             | BlockId::REPEATING_COMMAND_BLOCK
             | BlockId::CHAIN_COMMAND_BLOCK => {
-                Box::new(CommandBlockLikeProperties::from_state_id(state_id, self))
+                Box::new(CommandBlockLikeProperties::from_state_id(state_id))
             }
-            BlockId::MOVING_PISTON => {
-                Box::new(MovingPistonLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::MOVING_PISTON => Box::new(MovingPistonLikeProperties::from_state_id(state_id)),
             BlockId::WALL_TORCH
             | BlockId::SOUL_WALL_TORCH
             | BlockId::COPPER_WALL_TORCH
@@ -539057,13 +539043,11 @@ impl Block {
             | BlockId::RED_GLAZED_TERRACOTTA
             | BlockId::BLACK_GLAZED_TERRACOTTA
             | BlockId::LOOM
-            | BlockId::STONECUTTER => {
-                Box::new(WallTorchLikeProperties::from_state_id(state_id, self))
+            | BlockId::STONECUTTER => Box::new(WallTorchLikeProperties::from_state_id(state_id)),
+            BlockId::CHISELED_BOOKSHELF => {
+                Box::new(ChiseledBookshelfLikeProperties::from_state_id(state_id))
             }
-            BlockId::CHISELED_BOOKSHELF => Box::new(
-                ChiseledBookshelfLikeProperties::from_state_id(state_id, self),
-            ),
-            BlockId::VAULT => Box::new(VaultLikeProperties::from_state_id(state_id, self)),
+            BlockId::VAULT => Box::new(VaultLikeProperties::from_state_id(state_id)),
             BlockId::OAK_DOOR
             | BlockId::IRON_DOOR
             | BlockId::SPRUCE_DOOR
@@ -539085,10 +539069,10 @@ impl Block {
             | BlockId::WAXED_EXPOSED_COPPER_DOOR
             | BlockId::WAXED_WEATHERED_COPPER_DOOR
             | BlockId::WAXED_OXIDIZED_COPPER_DOOR => {
-                Box::new(OakDoorLikeProperties::from_state_id(state_id, self))
+                Box::new(OakDoorLikeProperties::from_state_id(state_id))
             }
             BlockId::SMALL_DRIPLEAF => {
-                Box::new(SmallDripleafLikeProperties::from_state_id(state_id, self))
+                Box::new(SmallDripleafLikeProperties::from_state_id(state_id))
             }
             BlockId::COPPER_GOLEM_STATUE
             | BlockId::EXPOSED_COPPER_GOLEM_STATUE
@@ -539097,10 +539081,10 @@ impl Block {
             | BlockId::WAXED_COPPER_GOLEM_STATUE
             | BlockId::WAXED_EXPOSED_COPPER_GOLEM_STATUE
             | BlockId::WAXED_WEATHERED_COPPER_GOLEM_STATUE
-            | BlockId::WAXED_OXIDIZED_COPPER_GOLEM_STATUE => Box::new(
-                CopperGolemStatueLikeProperties::from_state_id(state_id, self),
-            ),
-            BlockId::REPEATER => Box::new(RepeaterLikeProperties::from_state_id(state_id, self)),
+            | BlockId::WAXED_OXIDIZED_COPPER_GOLEM_STATUE => {
+                Box::new(CopperGolemStatueLikeProperties::from_state_id(state_id))
+            }
+            BlockId::REPEATER => Box::new(RepeaterLikeProperties::from_state_id(state_id)),
             BlockId::ACACIA_SHELF
             | BlockId::BAMBOO_SHELF
             | BlockId::BIRCH_SHELF
@@ -539112,12 +539096,8 @@ impl Block {
             | BlockId::OAK_SHELF
             | BlockId::PALE_OAK_SHELF
             | BlockId::SPRUCE_SHELF
-            | BlockId::WARPED_SHELF => {
-                Box::new(AcaciaShelfLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::BIG_DRIPLEAF => {
-                Box::new(BigDripleafLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::WARPED_SHELF => Box::new(AcaciaShelfLikeProperties::from_state_id(state_id)),
+            BlockId::BIG_DRIPLEAF => Box::new(BigDripleafLikeProperties::from_state_id(state_id)),
             BlockId::WHITE_BED
             | BlockId::ORANGE_BED
             | BlockId::MAGENTA_BED
@@ -539133,19 +539113,19 @@ impl Block {
             | BlockId::BROWN_BED
             | BlockId::GREEN_BED
             | BlockId::RED_BED
-            | BlockId::BLACK_BED => Box::new(WhiteBedLikeProperties::from_state_id(state_id, self)),
-            BlockId::CALIBRATED_SCULK_SENSOR => Box::new(
-                CalibratedSculkSensorLikeProperties::from_state_id(state_id, self),
-            ),
+            | BlockId::BLACK_BED => Box::new(WhiteBedLikeProperties::from_state_id(state_id)),
+            BlockId::CALIBRATED_SCULK_SENSOR => {
+                Box::new(CalibratedSculkSensorLikeProperties::from_state_id(state_id))
+            }
             BlockId::SKELETON_WALL_SKULL
             | BlockId::WITHER_SKELETON_WALL_SKULL
             | BlockId::ZOMBIE_WALL_HEAD
             | BlockId::PLAYER_WALL_HEAD
             | BlockId::CREEPER_WALL_HEAD
             | BlockId::DRAGON_WALL_HEAD
-            | BlockId::PIGLIN_WALL_HEAD => Box::new(
-                SkeletonWallSkullLikeProperties::from_state_id(state_id, self),
-            ),
+            | BlockId::PIGLIN_WALL_HEAD => {
+                Box::new(SkeletonWallSkullLikeProperties::from_state_id(state_id))
+            }
             BlockId::OAK_TRAPDOOR
             | BlockId::SPRUCE_TRAPDOOR
             | BlockId::BIRCH_TRAPDOOR
@@ -539167,16 +539147,12 @@ impl Block {
             | BlockId::WAXED_EXPOSED_COPPER_TRAPDOOR
             | BlockId::WAXED_WEATHERED_COPPER_TRAPDOOR
             | BlockId::WAXED_OXIDIZED_COPPER_TRAPDOOR => {
-                Box::new(OakTrapdoorLikeProperties::from_state_id(state_id, self))
+                Box::new(OakTrapdoorLikeProperties::from_state_id(state_id))
             }
-            BlockId::LECTERN => Box::new(LecternLikeProperties::from_state_id(state_id, self)),
-            BlockId::BELL => Box::new(BellLikeProperties::from_state_id(state_id, self)),
-            BlockId::COMPARATOR => {
-                Box::new(ComparatorLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::TRIPWIRE_HOOK => {
-                Box::new(TripwireHookLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::LECTERN => Box::new(LecternLikeProperties::from_state_id(state_id)),
+            BlockId::BELL => Box::new(BellLikeProperties::from_state_id(state_id)),
+            BlockId::COMPARATOR => Box::new(ComparatorLikeProperties::from_state_id(state_id)),
+            BlockId::TRIPWIRE_HOOK => Box::new(TripwireHookLikeProperties::from_state_id(state_id)),
             BlockId::OAK_STAIRS
             | BlockId::COBBLESTONE_STAIRS
             | BlockId::BRICK_STAIRS
@@ -539241,19 +539217,17 @@ impl Block {
             | BlockId::POLISHED_DEEPSLATE_STAIRS
             | BlockId::DEEPSLATE_TILE_STAIRS
             | BlockId::DEEPSLATE_BRICK_STAIRS => {
-                Box::new(OakStairsLikeProperties::from_state_id(state_id, self))
+                Box::new(OakStairsLikeProperties::from_state_id(state_id))
             }
             BlockId::END_PORTAL_FRAME => {
-                Box::new(EndPortalFrameLikeProperties::from_state_id(state_id, self))
+                Box::new(EndPortalFrameLikeProperties::from_state_id(state_id))
             }
             BlockId::FURNACE
             | BlockId::REDSTONE_WALL_TORCH
             | BlockId::SMOKER
-            | BlockId::BLAST_FURNACE => {
-                Box::new(FurnaceLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::BLAST_FURNACE => Box::new(FurnaceLikeProperties::from_state_id(state_id)),
             BlockId::CAMPFIRE | BlockId::SOUL_CAMPFIRE => {
-                Box::new(CampfireLikeProperties::from_state_id(state_id, self))
+                Box::new(CampfireLikeProperties::from_state_id(state_id))
             }
             BlockId::CHEST
             | BlockId::TRAPPED_CHEST
@@ -539265,14 +539239,12 @@ impl Block {
             | BlockId::WAXED_EXPOSED_COPPER_CHEST
             | BlockId::WAXED_WEATHERED_COPPER_CHEST
             | BlockId::WAXED_OXIDIZED_COPPER_CHEST => {
-                Box::new(ChestLikeProperties::from_state_id(state_id, self))
+                Box::new(ChestLikeProperties::from_state_id(state_id))
             }
             BlockId::BEE_NEST | BlockId::BEEHIVE => {
-                Box::new(BeeNestLikeProperties::from_state_id(state_id, self))
+                Box::new(BeeNestLikeProperties::from_state_id(state_id))
             }
-            BlockId::DECORATED_POT => {
-                Box::new(DecoratedPotLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::DECORATED_POT => Box::new(DecoratedPotLikeProperties::from_state_id(state_id)),
             BlockId::LADDER
             | BlockId::OAK_WALL_SIGN
             | BlockId::SPRUCE_WALL_SIGN
@@ -539309,34 +539281,24 @@ impl Block {
             | BlockId::HORN_CORAL_WALL_FAN
             | BlockId::CRIMSON_WALL_SIGN
             | BlockId::WARPED_WALL_SIGN
-            | BlockId::BIG_DRIPLEAF_STEM => {
-                Box::new(LadderLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::BIG_DRIPLEAF_STEM => Box::new(LadderLikeProperties::from_state_id(state_id)),
             BlockId::PINK_PETALS | BlockId::WILDFLOWERS => {
-                Box::new(PinkPetalsLikeProperties::from_state_id(state_id, self))
+                Box::new(PinkPetalsLikeProperties::from_state_id(state_id))
             }
-            BlockId::LEAF_LITTER => {
-                Box::new(LeafLitterLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::COCOA => Box::new(CocoaLikeProperties::from_state_id(state_id, self)),
-            BlockId::CHORUS_FLOWER => {
-                Box::new(ChorusFlowerLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::LEAF_LITTER => Box::new(LeafLitterLikeProperties::from_state_id(state_id)),
+            BlockId::COCOA => Box::new(CocoaLikeProperties::from_state_id(state_id)),
+            BlockId::CHORUS_FLOWER => Box::new(ChorusFlowerLikeProperties::from_state_id(state_id)),
             BlockId::CACTUS | BlockId::SUGAR_CANE => {
-                Box::new(CactusLikeProperties::from_state_id(state_id, self))
+                Box::new(CactusLikeProperties::from_state_id(state_id))
             }
-            BlockId::FIRE => Box::new(FireLikeProperties::from_state_id(state_id, self)),
-            BlockId::TRIAL_SPAWNER => {
-                Box::new(TrialSpawnerLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::HOPPER => Box::new(HopperLikeProperties::from_state_id(state_id, self)),
-            BlockId::TEST_BLOCK => Box::new(TestBlockLikeProperties::from_state_id(state_id, self)),
+            BlockId::FIRE => Box::new(FireLikeProperties::from_state_id(state_id)),
+            BlockId::TRIAL_SPAWNER => Box::new(TrialSpawnerLikeProperties::from_state_id(state_id)),
+            BlockId::HOPPER => Box::new(HopperLikeProperties::from_state_id(state_id)),
+            BlockId::TEST_BLOCK => Box::new(TestBlockLikeProperties::from_state_id(state_id)),
             BlockId::PALE_MOSS_CARPET => {
-                Box::new(PaleMossCarpetLikeProperties::from_state_id(state_id, self))
+                Box::new(PaleMossCarpetLikeProperties::from_state_id(state_id))
             }
-            BlockId::SCAFFOLDING => {
-                Box::new(ScaffoldingLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::SCAFFOLDING => Box::new(ScaffoldingLikeProperties::from_state_id(state_id)),
             BlockId::TALL_SEAGRASS
             | BlockId::SUNFLOWER
             | BlockId::LILAC
@@ -539345,34 +539307,28 @@ impl Block {
             | BlockId::TALL_GRASS
             | BlockId::LARGE_FERN
             | BlockId::PITCHER_PLANT => {
-                Box::new(TallSeagrassLikeProperties::from_state_id(state_id, self))
+                Box::new(TallSeagrassLikeProperties::from_state_id(state_id))
             }
-            BlockId::PITCHER_CROP => {
-                Box::new(PitcherCropLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::PITCHER_CROP => Box::new(PitcherCropLikeProperties::from_state_id(state_id)),
             BlockId::SCULK_SHRIEKER => {
-                Box::new(SculkShriekerLikeProperties::from_state_id(state_id, self))
+                Box::new(SculkShriekerLikeProperties::from_state_id(state_id))
             }
-            BlockId::NETHER_PORTAL => {
-                Box::new(NetherPortalLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::NETHER_PORTAL => Box::new(NetherPortalLikeProperties::from_state_id(state_id)),
             BlockId::POWERED_RAIL | BlockId::DETECTOR_RAIL | BlockId::ACTIVATOR_RAIL => {
-                Box::new(PoweredRailLikeProperties::from_state_id(state_id, self))
+                Box::new(PoweredRailLikeProperties::from_state_id(state_id))
             }
-            BlockId::POINTED_DRIPSTONE | BlockId::SULFUR_SPIKE => Box::new(
-                PointedDripstoneLikeProperties::from_state_id(state_id, self),
-            ),
+            BlockId::POINTED_DRIPSTONE | BlockId::SULFUR_SPIKE => {
+                Box::new(PointedDripstoneLikeProperties::from_state_id(state_id))
+            }
             BlockId::RESPAWN_ANCHOR => {
-                Box::new(RespawnAnchorLikeProperties::from_state_id(state_id, self))
+                Box::new(RespawnAnchorLikeProperties::from_state_id(state_id))
             }
-            BlockId::NOTE_BLOCK => Box::new(NoteBlockLikeProperties::from_state_id(state_id, self)),
+            BlockId::NOTE_BLOCK => Box::new(NoteBlockLikeProperties::from_state_id(state_id)),
             BlockId::STRUCTURE_BLOCK => {
-                Box::new(StructureBlockLikeProperties::from_state_id(state_id, self))
+                Box::new(StructureBlockLikeProperties::from_state_id(state_id))
             }
-            BlockId::BREWING_STAND => {
-                Box::new(BrewingStandLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::SNOW => Box::new(SnowLikeProperties::from_state_id(state_id, self)),
+            BlockId::BREWING_STAND => Box::new(BrewingStandLikeProperties::from_state_id(state_id)),
+            BlockId::SNOW => Box::new(SnowLikeProperties::from_state_id(state_id)),
             BlockId::RESIN_BRICK_SLAB
             | BlockId::PRISMARINE_SLAB
             | BlockId::PRISMARINE_BRICK_SLAB
@@ -539441,15 +539397,13 @@ impl Block {
             | BlockId::POLISHED_DEEPSLATE_SLAB
             | BlockId::DEEPSLATE_TILE_SLAB
             | BlockId::DEEPSLATE_BRICK_SLAB => {
-                Box::new(ResinBrickSlabLikeProperties::from_state_id(state_id, self))
+                Box::new(ResinBrickSlabLikeProperties::from_state_id(state_id))
             }
-            BlockId::FARMLAND => Box::new(FarmlandLikeProperties::from_state_id(state_id, self)),
+            BlockId::FARMLAND => Box::new(FarmlandLikeProperties::from_state_id(state_id)),
             BlockId::SUSPICIOUS_SAND | BlockId::SUSPICIOUS_GRAVEL => {
-                Box::new(SuspiciousSandLikeProperties::from_state_id(state_id, self))
+                Box::new(SuspiciousSandLikeProperties::from_state_id(state_id))
             }
-            BlockId::SCULK_SENSOR => {
-                Box::new(SculkSensorLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::SCULK_SENSOR => Box::new(SculkSensorLikeProperties::from_state_id(state_id)),
             BlockId::STONE_PRESSURE_PLATE
             | BlockId::OAK_PRESSURE_PLATE
             | BlockId::SPRUCE_PRESSURE_PLATE
@@ -539463,9 +539417,9 @@ impl Block {
             | BlockId::BAMBOO_PRESSURE_PLATE
             | BlockId::CRIMSON_PRESSURE_PLATE
             | BlockId::WARPED_PRESSURE_PLATE
-            | BlockId::POLISHED_BLACKSTONE_PRESSURE_PLATE => Box::new(
-                StonePressurePlateLikeProperties::from_state_id(state_id, self),
-            ),
+            | BlockId::POLISHED_BLACKSTONE_PRESSURE_PLATE => {
+                Box::new(StonePressurePlateLikeProperties::from_state_id(state_id))
+            }
             BlockId::COPPER_BULB
             | BlockId::EXPOSED_COPPER_BULB
             | BlockId::WEATHERED_COPPER_BULB
@@ -539474,9 +539428,9 @@ impl Block {
             | BlockId::WAXED_EXPOSED_COPPER_BULB
             | BlockId::WAXED_WEATHERED_COPPER_BULB
             | BlockId::WAXED_OXIDIZED_COPPER_BULB => {
-                Box::new(CopperBulbLikeProperties::from_state_id(state_id, self))
+                Box::new(CopperBulbLikeProperties::from_state_id(state_id))
             }
-            BlockId::TRIPWIRE => Box::new(TripwireLikeProperties::from_state_id(state_id, self)),
+            BlockId::TRIPWIRE => Box::new(TripwireLikeProperties::from_state_id(state_id)),
             BlockId::SKELETON_SKULL
             | BlockId::WITHER_SKELETON_SKULL
             | BlockId::ZOMBIE_HEAD
@@ -539484,24 +539438,24 @@ impl Block {
             | BlockId::CREEPER_HEAD
             | BlockId::DRAGON_HEAD
             | BlockId::PIGLIN_HEAD => {
-                Box::new(SkeletonSkullLikeProperties::from_state_id(state_id, self))
+                Box::new(SkeletonSkullLikeProperties::from_state_id(state_id))
             }
-            BlockId::COMPOSTER => Box::new(ComposterLikeProperties::from_state_id(state_id, self)),
+            BlockId::COMPOSTER => Box::new(ComposterLikeProperties::from_state_id(state_id)),
             BlockId::CAVE_VINES_PLANT => {
-                Box::new(CaveVinesPlantLikeProperties::from_state_id(state_id, self))
+                Box::new(CaveVinesPlantLikeProperties::from_state_id(state_id))
             }
-            BlockId::CAVE_VINES => Box::new(CaveVinesLikeProperties::from_state_id(state_id, self)),
-            BlockId::TNT => Box::new(TntLikeProperties::from_state_id(state_id, self)),
+            BlockId::CAVE_VINES => Box::new(CaveVinesLikeProperties::from_state_id(state_id)),
+            BlockId::TNT => Box::new(TntLikeProperties::from_state_id(state_id)),
             BlockId::BROWN_MUSHROOM_BLOCK
             | BlockId::RED_MUSHROOM_BLOCK
             | BlockId::MUSHROOM_STEM
-            | BlockId::CHORUS_PLANT => Box::new(BrownMushroomBlockLikeProperties::from_state_id(
-                state_id, self,
-            )),
-            BlockId::GLOW_LICHEN | BlockId::RESIN_CLUMP | BlockId::SCULK_VEIN => {
-                Box::new(GlowLichenLikeProperties::from_state_id(state_id, self))
+            | BlockId::CHORUS_PLANT => {
+                Box::new(BrownMushroomBlockLikeProperties::from_state_id(state_id))
             }
-            BlockId::VINE => Box::new(VineLikeProperties::from_state_id(state_id, self)),
+            BlockId::GLOW_LICHEN | BlockId::RESIN_CLUMP | BlockId::SCULK_VEIN => {
+                Box::new(GlowLichenLikeProperties::from_state_id(state_id))
+            }
+            BlockId::VINE => Box::new(VineLikeProperties::from_state_id(state_id)),
             BlockId::RESIN_BRICK_WALL
             | BlockId::COBBLESTONE_WALL
             | BlockId::MOSSY_COBBLESTONE_WALL
@@ -539534,7 +539488,7 @@ impl Block {
             | BlockId::POLISHED_DEEPSLATE_WALL
             | BlockId::DEEPSLATE_TILE_WALL
             | BlockId::DEEPSLATE_BRICK_WALL => {
-                Box::new(ResinBrickWallLikeProperties::from_state_id(state_id, self))
+                Box::new(ResinBrickWallLikeProperties::from_state_id(state_id))
             }
             BlockId::REDSTONE_ORE
             | BlockId::DEEPSLATE_REDSTONE_ORE
@@ -539557,7 +539511,7 @@ impl Block {
             | BlockId::GREEN_CANDLE_CAKE
             | BlockId::RED_CANDLE_CAKE
             | BlockId::BLACK_CANDLE_CAKE => {
-                Box::new(RedstoneOreLikeProperties::from_state_id(state_id, self))
+                Box::new(RedstoneOreLikeProperties::from_state_id(state_id))
             }
             BlockId::CANDLE
             | BlockId::WHITE_CANDLE
@@ -539575,15 +539529,11 @@ impl Block {
             | BlockId::BROWN_CANDLE
             | BlockId::GREEN_CANDLE
             | BlockId::RED_CANDLE
-            | BlockId::BLACK_CANDLE => {
-                Box::new(CandleLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::BLACK_CANDLE => Box::new(CandleLikeProperties::from_state_id(state_id)),
             BlockId::PALE_HANGING_MOSS => {
-                Box::new(PaleHangingMossLikeProperties::from_state_id(state_id, self))
+                Box::new(PaleHangingMossLikeProperties::from_state_id(state_id))
             }
-            BlockId::BUBBLE_COLUMN => {
-                Box::new(BubbleColumnLikeProperties::from_state_id(state_id, self))
-            }
+            BlockId::BUBBLE_COLUMN => Box::new(BubbleColumnLikeProperties::from_state_id(state_id)),
             BlockId::OAK_FENCE
             | BlockId::IRON_BARS
             | BlockId::COPPER_BARS
@@ -539622,14 +539572,12 @@ impl Block {
             | BlockId::MANGROVE_FENCE
             | BlockId::BAMBOO_FENCE
             | BlockId::CRIMSON_FENCE
-            | BlockId::WARPED_FENCE => {
-                Box::new(OakFenceLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::WARPED_FENCE => Box::new(OakFenceLikeProperties::from_state_id(state_id)),
             BlockId::SCULK_CATALYST => {
-                Box::new(SculkCatalystLikeProperties::from_state_id(state_id, self))
+                Box::new(SculkCatalystLikeProperties::from_state_id(state_id))
             }
             BlockId::GRASS_BLOCK | BlockId::PODZOL | BlockId::MYCELIUM => {
-                Box::new(GrassBlockLikeProperties::from_state_id(state_id, self))
+                Box::new(GrassBlockLikeProperties::from_state_id(state_id))
             }
             BlockId::OAK_LEAVES
             | BlockId::SPRUCE_LEAVES
@@ -539642,12 +539590,10 @@ impl Block {
             | BlockId::MANGROVE_LEAVES
             | BlockId::AZALEA_LEAVES
             | BlockId::FLOWERING_AZALEA_LEAVES => {
-                Box::new(OakLeavesLikeProperties::from_state_id(state_id, self))
+                Box::new(OakLeavesLikeProperties::from_state_id(state_id))
             }
-            BlockId::SNIFFER_EGG => {
-                Box::new(SnifferEggLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::TURTLE_EGG => Box::new(TurtleEggLikeProperties::from_state_id(state_id, self)),
+            BlockId::SNIFFER_EGG => Box::new(SnifferEggLikeProperties::from_state_id(state_id)),
+            BlockId::TURTLE_EGG => Box::new(TurtleEggLikeProperties::from_state_id(state_id)),
             BlockId::OAK_HANGING_SIGN
             | BlockId::SPRUCE_HANGING_SIGN
             | BlockId::BIRCH_HANGING_SIGN
@@ -539660,17 +539606,17 @@ impl Block {
             | BlockId::WARPED_HANGING_SIGN
             | BlockId::MANGROVE_HANGING_SIGN
             | BlockId::BAMBOO_HANGING_SIGN => {
-                Box::new(OakHangingSignLikeProperties::from_state_id(state_id, self))
+                Box::new(OakHangingSignLikeProperties::from_state_id(state_id))
             }
-            BlockId::DAYLIGHT_DETECTOR => Box::new(DaylightDetectorLikeProperties::from_state_id(
-                state_id, self,
-            )),
+            BlockId::DAYLIGHT_DETECTOR => {
+                Box::new(DaylightDetectorLikeProperties::from_state_id(state_id))
+            }
             BlockId::WATER_CAULDRON | BlockId::POWDER_SNOW_CAULDRON => {
-                Box::new(WaterCauldronLikeProperties::from_state_id(state_id, self))
+                Box::new(WaterCauldronLikeProperties::from_state_id(state_id))
             }
-            BlockId::MANGROVE_PROPAGULE => Box::new(
-                MangrovePropaguleLikeProperties::from_state_id(state_id, self),
-            ),
+            BlockId::MANGROVE_PROPAGULE => {
+                Box::new(MangrovePropaguleLikeProperties::from_state_id(state_id))
+            }
             BlockId::LANTERN
             | BlockId::SOUL_LANTERN
             | BlockId::COPPER_LANTERN
@@ -539681,7 +539627,7 @@ impl Block {
             | BlockId::WAXED_EXPOSED_COPPER_LANTERN
             | BlockId::WAXED_WEATHERED_COPPER_LANTERN
             | BlockId::WAXED_OXIDIZED_COPPER_LANTERN => {
-                Box::new(LanternLikeProperties::from_state_id(state_id, self))
+                Box::new(LanternLikeProperties::from_state_id(state_id))
             }
             BlockId::PALE_OAK_WOOD
             | BlockId::OAK_LOG
@@ -539741,7 +539687,7 @@ impl Block {
             | BlockId::OCHRE_FROGLIGHT
             | BlockId::VERDANT_FROGLIGHT
             | BlockId::PEARLESCENT_FROGLIGHT => {
-                Box::new(PaleOakWoodLikeProperties::from_state_id(state_id, self))
+                Box::new(PaleOakWoodLikeProperties::from_state_id(state_id))
             }
             BlockId::IRON_CHAIN
             | BlockId::COPPER_CHAIN
@@ -539752,10 +539698,10 @@ impl Block {
             | BlockId::WAXED_EXPOSED_COPPER_CHAIN
             | BlockId::WAXED_WEATHERED_COPPER_CHAIN
             | BlockId::WAXED_OXIDIZED_COPPER_CHAIN => {
-                Box::new(IronChainLikeProperties::from_state_id(state_id, self))
+                Box::new(IronChainLikeProperties::from_state_id(state_id))
             }
             BlockId::CREAKING_HEART => {
-                Box::new(CreakingHeartLikeProperties::from_state_id(state_id, self))
+                Box::new(CreakingHeartLikeProperties::from_state_id(state_id))
             }
             BlockId::OAK_SAPLING
             | BlockId::SPRUCE_SAPLING
@@ -539765,15 +539711,15 @@ impl Block {
             | BlockId::CHERRY_SAPLING
             | BlockId::DARK_OAK_SAPLING
             | BlockId::PALE_OAK_SAPLING => {
-                Box::new(OakSaplingLikeProperties::from_state_id(state_id, self))
+                Box::new(OakSaplingLikeProperties::from_state_id(state_id))
             }
-            BlockId::BAMBOO => Box::new(BambooLikeProperties::from_state_id(state_id, self)),
+            BlockId::BAMBOO => Box::new(BambooLikeProperties::from_state_id(state_id)),
             BlockId::WHEAT
             | BlockId::PUMPKIN_STEM
             | BlockId::MELON_STEM
             | BlockId::CARROTS
-            | BlockId::POTATOES => Box::new(WheatLikeProperties::from_state_id(state_id, self)),
-            BlockId::SEA_PICKLE => Box::new(SeaPickleLikeProperties::from_state_id(state_id, self)),
+            | BlockId::POTATOES => Box::new(WheatLikeProperties::from_state_id(state_id)),
+            BlockId::SEA_PICKLE => Box::new(SeaPickleLikeProperties::from_state_id(state_id)),
             BlockId::MANGROVE_ROOTS
             | BlockId::BARRIER
             | BlockId::DEAD_TUBE_CORAL
@@ -539806,9 +539752,7 @@ impl Block {
             | BlockId::WAXED_WEATHERED_COPPER_GRATE
             | BlockId::WAXED_OXIDIZED_COPPER_GRATE
             | BlockId::HANGING_ROOTS
-            | BlockId::HEAVY_CORE => {
-                Box::new(MangroveRootsLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::HEAVY_CORE => Box::new(MangroveRootsLikeProperties::from_state_id(state_id)),
             BlockId::OAK_SIGN
             | BlockId::SPRUCE_SIGN
             | BlockId::BIRCH_SIGN
@@ -539820,11 +539764,9 @@ impl Block {
             | BlockId::MANGROVE_SIGN
             | BlockId::BAMBOO_SIGN
             | BlockId::CRIMSON_SIGN
-            | BlockId::WARPED_SIGN => {
-                Box::new(OakSignLikeProperties::from_state_id(state_id, self))
-            }
-            BlockId::RAIL => Box::new(RailLikeProperties::from_state_id(state_id, self)),
-            BlockId::LIGHT => Box::new(LightLikeProperties::from_state_id(state_id, self)),
+            | BlockId::WARPED_SIGN => Box::new(OakSignLikeProperties::from_state_id(state_id)),
+            BlockId::RAIL => Box::new(RailLikeProperties::from_state_id(state_id)),
+            BlockId::LIGHT => Box::new(LightLikeProperties::from_state_id(state_id)),
             BlockId::WHITE_BANNER
             | BlockId::ORANGE_BANNER
             | BlockId::MAGENTA_BANNER
@@ -539840,28 +539782,26 @@ impl Block {
             | BlockId::BROWN_BANNER
             | BlockId::GREEN_BANNER
             | BlockId::RED_BANNER
-            | BlockId::BLACK_BANNER => {
-                Box::new(WhiteBannerLikeProperties::from_state_id(state_id, self))
-            }
+            | BlockId::BLACK_BANNER => Box::new(WhiteBannerLikeProperties::from_state_id(state_id)),
             BlockId::WATER | BlockId::LAVA => {
-                Box::new(WaterLikeProperties::from_state_id(state_id, self))
+                Box::new(WaterLikeProperties::from_state_id(state_id))
             }
             BlockId::KELP | BlockId::WEEPING_VINES | BlockId::TWISTING_VINES => {
-                Box::new(KelpLikeProperties::from_state_id(state_id, self))
+                Box::new(KelpLikeProperties::from_state_id(state_id))
             }
             BlockId::LIGHT_WEIGHTED_PRESSURE_PLATE
             | BlockId::HEAVY_WEIGHTED_PRESSURE_PLATE
             | BlockId::TARGET => Box::new(LightWeightedPressurePlateLikeProperties::from_state_id(
-                state_id, self,
+                state_id,
             )),
             BlockId::TORCHFLOWER_CROP => {
-                Box::new(TorchflowerCropLikeProperties::from_state_id(state_id, self))
+                Box::new(TorchflowerCropLikeProperties::from_state_id(state_id))
             }
             BlockId::NETHER_WART
             | BlockId::BEETROOTS
             | BlockId::FROSTED_ICE
             | BlockId::SWEET_BERRY_BUSH => {
-                Box::new(NetherWartLikeProperties::from_state_id(state_id, self))
+                Box::new(NetherWartLikeProperties::from_state_id(state_id))
             }
             _ => return None,
         })
@@ -543941,6 +543881,37 @@ impl EnumVariants for WestWall {
 pub struct JigsawLikeProperties {
     pub r#orientation: Orientation,
 }
+pub type JigsawProperties = JigsawLikeProperties;
+impl JigsawLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#orientation: {
+                let value = index % Orientation::variant_count();
+                index /= Orientation::variant_count();
+                Orientation::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for JigsawLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#orientation.to_index(), Orientation::variant_count())]
@@ -543951,14 +543922,8 @@ impl BlockProperties for JigsawLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#orientation: {
-                let value = index % Orientation::variant_count();
-                index /= Orientation::variant_count();
-                Orientation::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544002,7 +543967,7 @@ impl BlockProperties for JigsawLikeProperties {
                 block.name, "JigsawLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("orientation", self.r#orientation.to_value())]
@@ -544031,21 +543996,11 @@ pub struct CrafterLikeProperties {
     pub r#orientation: Orientation,
     pub r#triggered: bool,
 }
-impl BlockProperties for CrafterLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#triggered as u16, 2),
-            (self.r#orientation.to_index(), Orientation::variant_count()),
-            (!self.r#crafting as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CrafterProperties = CrafterLikeProperties;
+impl CrafterLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#triggered: {
                 let value = index % 2;
@@ -544063,6 +544018,41 @@ impl BlockProperties for CrafterLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CrafterLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#triggered as u16, 2),
+            (self.r#orientation.to_index(), Orientation::variant_count()),
+            (!self.r#crafting as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544106,7 +544096,7 @@ impl BlockProperties for CrafterLikeProperties {
                 block.name, "CrafterLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -544143,22 +544133,23 @@ pub struct OakFenceGateLikeProperties {
     pub r#open: bool,
     pub r#powered: bool,
 }
-impl BlockProperties for OakFenceGateLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (!self.r#open as u16, 2),
-            (!self.r#in_wall as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type FenceGateProperties = OakFenceGateLikeProperties;
+pub type OakFenceGateProperties = OakFenceGateLikeProperties;
+pub type SpruceFenceGateProperties = OakFenceGateLikeProperties;
+pub type BirchFenceGateProperties = OakFenceGateLikeProperties;
+pub type JungleFenceGateProperties = OakFenceGateLikeProperties;
+pub type AcaciaFenceGateProperties = OakFenceGateLikeProperties;
+pub type CherryFenceGateProperties = OakFenceGateLikeProperties;
+pub type DarkOakFenceGateProperties = OakFenceGateLikeProperties;
+pub type PaleOakFenceGateProperties = OakFenceGateLikeProperties;
+pub type MangroveFenceGateProperties = OakFenceGateLikeProperties;
+pub type BambooFenceGateProperties = OakFenceGateLikeProperties;
+pub type CrimsonFenceGateProperties = OakFenceGateLikeProperties;
+pub type WarpedFenceGateProperties = OakFenceGateLikeProperties;
+impl OakFenceGateLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -544181,6 +544172,42 @@ impl BlockProperties for OakFenceGateLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for OakFenceGateLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (!self.r#open as u16, 2),
+            (!self.r#in_wall as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544238,7 +544265,7 @@ impl BlockProperties for OakFenceGateLikeProperties {
                 block.name, "OakFenceGateLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -544275,6 +544302,42 @@ pub struct GrindstoneLikeProperties {
     pub r#face: AttachFace,
     pub r#facing: HorizontalFacing,
 }
+pub type GrindstoneProperties = GrindstoneLikeProperties;
+impl GrindstoneLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#face: {
+                let value = index % AttachFace::variant_count();
+                index /= AttachFace::variant_count();
+                AttachFace::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for GrindstoneLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -544288,19 +544351,8 @@ impl BlockProperties for GrindstoneLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-            r#face: {
-                let value = index % AttachFace::variant_count();
-                index /= AttachFace::variant_count();
-                AttachFace::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544344,7 +544396,7 @@ impl BlockProperties for GrindstoneLikeProperties {
                 block.name, "GrindstoneLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -544378,21 +544430,25 @@ pub struct LeverLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#powered: bool,
 }
-impl BlockProperties for LeverLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (self.r#face.to_index(), AttachFace::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type LeverProperties = LeverLikeProperties;
+pub type StoneButtonProperties = LeverLikeProperties;
+pub type OakButtonProperties = LeverLikeProperties;
+pub type SpruceButtonProperties = LeverLikeProperties;
+pub type BirchButtonProperties = LeverLikeProperties;
+pub type JungleButtonProperties = LeverLikeProperties;
+pub type AcaciaButtonProperties = LeverLikeProperties;
+pub type CherryButtonProperties = LeverLikeProperties;
+pub type DarkOakButtonProperties = LeverLikeProperties;
+pub type PaleOakButtonProperties = LeverLikeProperties;
+pub type MangroveButtonProperties = LeverLikeProperties;
+pub type BambooButtonProperties = LeverLikeProperties;
+pub type CrimsonButtonProperties = LeverLikeProperties;
+pub type WarpedButtonProperties = LeverLikeProperties;
+pub type PolishedBlackstoneButtonProperties = LeverLikeProperties;
+impl LeverLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -544410,6 +544466,41 @@ impl BlockProperties for LeverLikeProperties {
                 AttachFace::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for LeverLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (self.r#face.to_index(), AttachFace::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544470,7 +544561,7 @@ impl BlockProperties for LeverLikeProperties {
                 block.name, "LeverLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -544504,6 +544595,37 @@ impl BlockProperties for LeverLikeProperties {
 pub struct CakeLikeProperties {
     pub r#bites: u8,
 }
+pub type CakeProperties = CakeLikeProperties;
+impl CakeLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#bites: {
+                let value = (index % 7u16) as u8;
+                index /= 7u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for CakeLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#bites as u16, 7u16)]
@@ -544514,14 +544636,8 @@ impl BlockProperties for CakeLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#bites: {
-                let value = (index % 7u16) as u8;
-                index /= 7u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544565,7 +544681,7 @@ impl BlockProperties for CakeLikeProperties {
                 block.name, "CakeLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -544613,6 +544729,37 @@ impl BlockProperties for CakeLikeProperties {
 pub struct JukeboxLikeProperties {
     pub r#has_record: bool,
 }
+pub type JukeboxProperties = JukeboxLikeProperties;
+impl JukeboxLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#has_record: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for JukeboxLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#has_record as u16, 2)]
@@ -544623,14 +544770,8 @@ impl BlockProperties for JukeboxLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#has_record: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544674,7 +544815,7 @@ impl BlockProperties for JukeboxLikeProperties {
                 block.name, "JukeboxLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -544708,23 +544849,11 @@ pub struct RedstoneWireLikeProperties {
     pub r#south: SouthRedstone,
     pub r#west: WestRedstone,
 }
-impl BlockProperties for RedstoneWireLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#west.to_index(), WestRedstone::variant_count()),
-            (self.r#south.to_index(), SouthRedstone::variant_count()),
-            (self.r#power as u16, 16u16),
-            (self.r#north.to_index(), NorthRedstone::variant_count()),
-            (self.r#east.to_index(), EastRedstone::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type RedstoneWireProperties = RedstoneWireLikeProperties;
+impl RedstoneWireLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % WestRedstone::variant_count();
@@ -544752,6 +544881,43 @@ impl BlockProperties for RedstoneWireLikeProperties {
                 EastRedstone::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for RedstoneWireLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#west.to_index(), WestRedstone::variant_count()),
+            (self.r#south.to_index(), SouthRedstone::variant_count()),
+            (self.r#power as u16, 16u16),
+            (self.r#north.to_index(), NorthRedstone::variant_count()),
+            (self.r#east.to_index(), EastRedstone::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544795,7 +544961,7 @@ impl BlockProperties for RedstoneWireLikeProperties {
                 block.name, "RedstoneWireLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -544874,6 +545040,37 @@ impl BlockProperties for RedstoneWireLikeProperties {
 pub struct PotentSulfurLikeProperties {
     pub r#potent_sulfur_state: PotentSulfurState,
 }
+pub type PotentSulfurProperties = PotentSulfurLikeProperties;
+impl PotentSulfurLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#potent_sulfur_state: {
+                let value = index % PotentSulfurState::variant_count();
+                index /= PotentSulfurState::variant_count();
+                PotentSulfurState::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for PotentSulfurLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(
@@ -544887,14 +545084,8 @@ impl BlockProperties for PotentSulfurLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#potent_sulfur_state: {
-                let value = index % PotentSulfurState::variant_count();
-                index /= PotentSulfurState::variant_count();
-                PotentSulfurState::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -544938,7 +545129,7 @@ impl BlockProperties for PotentSulfurLikeProperties {
                 block.name, "PotentSulfurLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("potent_sulfur_state", self.r#potent_sulfur_state.to_value())]
@@ -544967,21 +545158,11 @@ pub struct DriedGhastLikeProperties {
     pub r#hydration: u8,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for DriedGhastLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#hydration as u16, 4u16),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type DriedGhastProperties = DriedGhastLikeProperties;
+impl DriedGhastLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -544999,6 +545180,41 @@ impl BlockProperties for DriedGhastLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for DriedGhastLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#hydration as u16, 4u16),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545042,7 +545258,7 @@ impl BlockProperties for DriedGhastLikeProperties {
                 block.name, "DriedGhastLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545096,6 +545312,54 @@ impl BlockProperties for DriedGhastLikeProperties {
 pub struct EndRodLikeProperties {
     pub r#facing: Facing,
 }
+pub type EndRodProperties = EndRodLikeProperties;
+pub type ShulkerBoxProperties = EndRodLikeProperties;
+pub type WhiteShulkerBoxProperties = EndRodLikeProperties;
+pub type OrangeShulkerBoxProperties = EndRodLikeProperties;
+pub type MagentaShulkerBoxProperties = EndRodLikeProperties;
+pub type LightBlueShulkerBoxProperties = EndRodLikeProperties;
+pub type YellowShulkerBoxProperties = EndRodLikeProperties;
+pub type LimeShulkerBoxProperties = EndRodLikeProperties;
+pub type PinkShulkerBoxProperties = EndRodLikeProperties;
+pub type GrayShulkerBoxProperties = EndRodLikeProperties;
+pub type LightGrayShulkerBoxProperties = EndRodLikeProperties;
+pub type CyanShulkerBoxProperties = EndRodLikeProperties;
+pub type PurpleShulkerBoxProperties = EndRodLikeProperties;
+pub type BlueShulkerBoxProperties = EndRodLikeProperties;
+pub type BrownShulkerBoxProperties = EndRodLikeProperties;
+pub type GreenShulkerBoxProperties = EndRodLikeProperties;
+pub type RedShulkerBoxProperties = EndRodLikeProperties;
+pub type BlackShulkerBoxProperties = EndRodLikeProperties;
+impl EndRodLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for EndRodLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#facing.to_index(), Facing::variant_count())]
@@ -545106,14 +545370,8 @@ impl BlockProperties for EndRodLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545177,7 +545435,7 @@ impl BlockProperties for EndRodLikeProperties {
                 block.name, "EndRodLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("facing", self.r#facing.to_value())]
@@ -545205,6 +545463,43 @@ pub struct StickyPistonLikeProperties {
     pub r#extended: bool,
     pub r#facing: Facing,
 }
+pub type PistonProperties = StickyPistonLikeProperties;
+pub type StickyPistonProperties = StickyPistonLikeProperties;
+impl StickyPistonLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+            r#extended: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for StickyPistonLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -545218,19 +545513,8 @@ impl BlockProperties for StickyPistonLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-            r#extended: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545274,7 +545558,7 @@ impl BlockProperties for StickyPistonLikeProperties {
                 block.name, "StickyPistonLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545307,6 +545591,43 @@ pub struct DispenserLikeProperties {
     pub r#facing: Facing,
     pub r#triggered: bool,
 }
+pub type DispenserProperties = DispenserLikeProperties;
+pub type DropperProperties = DispenserLikeProperties;
+impl DispenserLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#triggered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for DispenserLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -545320,19 +545641,8 @@ impl BlockProperties for DispenserLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#triggered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545376,7 +545686,7 @@ impl BlockProperties for DispenserLikeProperties {
                 block.name, "DispenserLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545409,6 +545719,42 @@ pub struct ObserverLikeProperties {
     pub r#facing: Facing,
     pub r#powered: bool,
 }
+pub type ObserverProperties = ObserverLikeProperties;
+impl ObserverLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for ObserverLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -545422,19 +545768,8 @@ impl BlockProperties for ObserverLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545478,7 +545813,7 @@ impl BlockProperties for ObserverLikeProperties {
                 block.name, "ObserverLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545512,21 +545847,18 @@ pub struct LightningRodLikeProperties {
     pub r#powered: bool,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for LightningRodLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type LightningRodProperties = LightningRodLikeProperties;
+pub type ExposedLightningRodProperties = LightningRodLikeProperties;
+pub type WeatheredLightningRodProperties = LightningRodLikeProperties;
+pub type OxidizedLightningRodProperties = LightningRodLikeProperties;
+pub type WaxedLightningRodProperties = LightningRodLikeProperties;
+pub type WaxedExposedLightningRodProperties = LightningRodLikeProperties;
+pub type WaxedWeatheredLightningRodProperties = LightningRodLikeProperties;
+pub type WaxedOxidizedLightningRodProperties = LightningRodLikeProperties;
+impl LightningRodLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -545544,6 +545876,41 @@ impl BlockProperties for LightningRodLikeProperties {
                 Facing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for LightningRodLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545597,7 +545964,7 @@ impl BlockProperties for LightningRodLikeProperties {
                 block.name, "LightningRodLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545635,6 +546002,42 @@ pub struct BarrelLikeProperties {
     pub r#facing: Facing,
     pub r#open: bool,
 }
+pub type BarrelProperties = BarrelLikeProperties;
+impl BarrelLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#open: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for BarrelLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -545648,19 +546051,8 @@ impl BlockProperties for BarrelLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#open: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545704,7 +546096,7 @@ impl BlockProperties for BarrelLikeProperties {
                 block.name, "BarrelLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545738,21 +546130,11 @@ pub struct PistonHeadLikeProperties {
     pub r#short: bool,
     pub r#type: PistonType,
 }
-impl BlockProperties for PistonHeadLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#type.to_index(), PistonType::variant_count()),
-            (!self.r#short as u16, 2),
-            (self.r#facing.to_index(), Facing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type PistonHeadProperties = PistonHeadLikeProperties;
+impl PistonHeadLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#type: {
                 let value = index % PistonType::variant_count();
@@ -545770,6 +546152,41 @@ impl BlockProperties for PistonHeadLikeProperties {
                 Facing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for PistonHeadLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#type.to_index(), PistonType::variant_count()),
+            (!self.r#short as u16, 2),
+            (self.r#facing.to_index(), Facing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545813,7 +546230,7 @@ impl BlockProperties for PistonHeadLikeProperties {
                 block.name, "PistonHeadLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545848,6 +546265,45 @@ pub struct AmethystClusterLikeProperties {
     pub r#facing: Facing,
     pub r#waterlogged: bool,
 }
+pub type AmethystClusterProperties = AmethystClusterLikeProperties;
+pub type LargeAmethystBudProperties = AmethystClusterLikeProperties;
+pub type MediumAmethystBudProperties = AmethystClusterLikeProperties;
+pub type SmallAmethystBudProperties = AmethystClusterLikeProperties;
+impl AmethystClusterLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for AmethystClusterLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -545861,19 +546317,8 @@ impl BlockProperties for AmethystClusterLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -545923,7 +546368,7 @@ impl BlockProperties for AmethystClusterLikeProperties {
                 block.name, "AmethystClusterLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -545959,6 +546404,44 @@ pub struct CommandBlockLikeProperties {
     pub r#conditional: bool,
     pub r#facing: Facing,
 }
+pub type CommandBlockProperties = CommandBlockLikeProperties;
+pub type RepeatingCommandBlockProperties = CommandBlockLikeProperties;
+pub type ChainCommandBlockProperties = CommandBlockLikeProperties;
+impl CommandBlockLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+            r#conditional: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for CommandBlockLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -545972,19 +546455,8 @@ impl BlockProperties for CommandBlockLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-            r#conditional: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546033,7 +546505,7 @@ impl BlockProperties for CommandBlockLikeProperties {
                 block.name, "CommandBlockLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -546069,6 +546541,42 @@ pub struct MovingPistonLikeProperties {
     pub r#facing: Facing,
     pub r#type: PistonType,
 }
+pub type MovingPistonProperties = MovingPistonLikeProperties;
+impl MovingPistonLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#type: {
+                let value = index % PistonType::variant_count();
+                index /= PistonType::variant_count();
+                PistonType::from_index(value)
+            },
+            r#facing: {
+                let value = index % Facing::variant_count();
+                index /= Facing::variant_count();
+                Facing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for MovingPistonLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -546082,19 +546590,8 @@ impl BlockProperties for MovingPistonLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#type: {
-                let value = index % PistonType::variant_count();
-                index /= PistonType::variant_count();
-                PistonType::from_index(value)
-            },
-            r#facing: {
-                let value = index % Facing::variant_count();
-                index /= Facing::variant_count();
-                Facing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546138,7 +546635,7 @@ impl BlockProperties for MovingPistonLikeProperties {
                 block.name, "MovingPistonLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -546170,6 +546667,80 @@ impl BlockProperties for MovingPistonLikeProperties {
 pub struct WallTorchLikeProperties {
     pub r#facing: HorizontalFacing,
 }
+pub type WallTorchProperties = WallTorchLikeProperties;
+pub type SoulWallTorchProperties = WallTorchLikeProperties;
+pub type CopperWallTorchProperties = WallTorchLikeProperties;
+pub type CarvedPumpkinProperties = WallTorchLikeProperties;
+pub type JackOLanternProperties = WallTorchLikeProperties;
+pub type AttachedPumpkinStemProperties = WallTorchLikeProperties;
+pub type AttachedMelonStemProperties = WallTorchLikeProperties;
+pub type AnvilProperties = WallTorchLikeProperties;
+pub type ChippedAnvilProperties = WallTorchLikeProperties;
+pub type DamagedAnvilProperties = WallTorchLikeProperties;
+pub type WhiteWallBannerProperties = WallTorchLikeProperties;
+pub type OrangeWallBannerProperties = WallTorchLikeProperties;
+pub type MagentaWallBannerProperties = WallTorchLikeProperties;
+pub type LightBlueWallBannerProperties = WallTorchLikeProperties;
+pub type YellowWallBannerProperties = WallTorchLikeProperties;
+pub type LimeWallBannerProperties = WallTorchLikeProperties;
+pub type PinkWallBannerProperties = WallTorchLikeProperties;
+pub type GrayWallBannerProperties = WallTorchLikeProperties;
+pub type LightGrayWallBannerProperties = WallTorchLikeProperties;
+pub type CyanWallBannerProperties = WallTorchLikeProperties;
+pub type PurpleWallBannerProperties = WallTorchLikeProperties;
+pub type BlueWallBannerProperties = WallTorchLikeProperties;
+pub type BrownWallBannerProperties = WallTorchLikeProperties;
+pub type GreenWallBannerProperties = WallTorchLikeProperties;
+pub type RedWallBannerProperties = WallTorchLikeProperties;
+pub type BlackWallBannerProperties = WallTorchLikeProperties;
+pub type WhiteGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type OrangeGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type MagentaGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type LightBlueGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type YellowGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type LimeGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type PinkGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type GrayGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type LightGrayGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type CyanGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type PurpleGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type BlueGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type BrownGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type GreenGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type RedGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type BlackGlazedTerracottaProperties = WallTorchLikeProperties;
+pub type LoomProperties = WallTorchLikeProperties;
+pub type StonecutterProperties = WallTorchLikeProperties;
+impl WallTorchLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for WallTorchLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#facing.to_index(), HorizontalFacing::variant_count())]
@@ -546180,14 +546751,8 @@ impl BlockProperties for WallTorchLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546277,7 +546842,7 @@ impl BlockProperties for WallTorchLikeProperties {
                 block.name, "WallTorchLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("facing", self.r#facing.to_value())]
@@ -546310,25 +546875,11 @@ pub struct ChiseledBookshelfLikeProperties {
     pub r#slot_4_occupied: bool,
     pub r#slot_5_occupied: bool,
 }
-impl BlockProperties for ChiseledBookshelfLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#slot_5_occupied as u16, 2),
-            (!self.r#slot_4_occupied as u16, 2),
-            (!self.r#slot_3_occupied as u16, 2),
-            (!self.r#slot_2_occupied as u16, 2),
-            (!self.r#slot_1_occupied as u16, 2),
-            (!self.r#slot_0_occupied as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type ChiseledBookshelfProperties = ChiseledBookshelfLikeProperties;
+impl ChiseledBookshelfLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#slot_5_occupied: {
                 let value = index % 2;
@@ -546366,6 +546917,45 @@ impl BlockProperties for ChiseledBookshelfLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for ChiseledBookshelfLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#slot_5_occupied as u16, 2),
+            (!self.r#slot_4_occupied as u16, 2),
+            (!self.r#slot_3_occupied as u16, 2),
+            (!self.r#slot_2_occupied as u16, 2),
+            (!self.r#slot_1_occupied as u16, 2),
+            (!self.r#slot_0_occupied as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546409,7 +546999,7 @@ impl BlockProperties for ChiseledBookshelfLikeProperties {
                 block.name, "ChiseledBookshelfLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -546495,21 +547085,11 @@ pub struct VaultLikeProperties {
     pub r#ominous: bool,
     pub r#vault_state: VaultState,
 }
-impl BlockProperties for VaultLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#vault_state.to_index(), VaultState::variant_count()),
-            (!self.r#ominous as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type VaultProperties = VaultLikeProperties;
+impl VaultLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#vault_state: {
                 let value = index % VaultState::variant_count();
@@ -546527,6 +547107,41 @@ impl BlockProperties for VaultLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for VaultLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#vault_state.to_index(), VaultState::variant_count()),
+            (!self.r#ominous as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546570,7 +547185,7 @@ impl BlockProperties for VaultLikeProperties {
                 block.name, "VaultLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -546608,23 +547223,32 @@ pub struct OakDoorLikeProperties {
     pub r#open: bool,
     pub r#powered: bool,
 }
-impl BlockProperties for OakDoorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (!self.r#open as u16, 2),
-            (self.r#hinge.to_index(), DoorHinge::variant_count()),
-            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type DoorProperties = OakDoorLikeProperties;
+pub type OakDoorProperties = OakDoorLikeProperties;
+pub type IronDoorProperties = OakDoorLikeProperties;
+pub type SpruceDoorProperties = OakDoorLikeProperties;
+pub type BirchDoorProperties = OakDoorLikeProperties;
+pub type JungleDoorProperties = OakDoorLikeProperties;
+pub type AcaciaDoorProperties = OakDoorLikeProperties;
+pub type CherryDoorProperties = OakDoorLikeProperties;
+pub type DarkOakDoorProperties = OakDoorLikeProperties;
+pub type PaleOakDoorProperties = OakDoorLikeProperties;
+pub type MangroveDoorProperties = OakDoorLikeProperties;
+pub type BambooDoorProperties = OakDoorLikeProperties;
+pub type CrimsonDoorProperties = OakDoorLikeProperties;
+pub type WarpedDoorProperties = OakDoorLikeProperties;
+pub type CopperDoorProperties = OakDoorLikeProperties;
+pub type ExposedCopperDoorProperties = OakDoorLikeProperties;
+pub type WeatheredCopperDoorProperties = OakDoorLikeProperties;
+pub type OxidizedCopperDoorProperties = OakDoorLikeProperties;
+pub type WaxedCopperDoorProperties = OakDoorLikeProperties;
+pub type WaxedExposedCopperDoorProperties = OakDoorLikeProperties;
+pub type WaxedWeatheredCopperDoorProperties = OakDoorLikeProperties;
+pub type WaxedOxidizedCopperDoorProperties = OakDoorLikeProperties;
+impl OakDoorLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -546652,6 +547276,43 @@ impl BlockProperties for OakDoorLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for OakDoorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (!self.r#open as u16, 2),
+            (self.r#hinge.to_index(), DoorHinge::variant_count()),
+            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546718,7 +547379,7 @@ impl BlockProperties for OakDoorLikeProperties {
                 block.name, "OakDoorLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -546758,21 +547419,11 @@ pub struct SmallDripleafLikeProperties {
     pub r#half: DoubleBlockHalf,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for SmallDripleafLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type SmallDripleafProperties = SmallDripleafLikeProperties;
+impl SmallDripleafLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -546790,6 +547441,41 @@ impl BlockProperties for SmallDripleafLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for SmallDripleafLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#half.to_index(), DoubleBlockHalf::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546833,7 +547519,7 @@ impl BlockProperties for SmallDripleafLikeProperties {
                 block.name, "SmallDripleafLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -546872,24 +547558,18 @@ pub struct CopperGolemStatueLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for CopperGolemStatueLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (
-                self.r#copper_golem_pose.to_index(),
-                CopperGolemPose::variant_count(),
-            ),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+pub type ExposedCopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+pub type WeatheredCopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+pub type OxidizedCopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+pub type WaxedCopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+pub type WaxedExposedCopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+pub type WaxedWeatheredCopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+pub type WaxedOxidizedCopperGolemStatueProperties = CopperGolemStatueLikeProperties;
+impl CopperGolemStatueLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -546907,6 +547587,44 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
                 CopperGolemPose::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CopperGolemStatueLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (
+                self.r#copper_golem_pose.to_index(),
+                CopperGolemPose::variant_count(),
+            ),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -546960,7 +547678,7 @@ impl BlockProperties for CopperGolemStatueLikeProperties {
                 block.name, "CopperGolemStatueLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547002,22 +547720,11 @@ pub struct RepeaterLikeProperties {
     pub r#locked: bool,
     pub r#powered: bool,
 }
-impl BlockProperties for RepeaterLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (!self.r#locked as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            ((self.r#delay - 1u8) as u16, 4u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type RepeaterProperties = RepeaterLikeProperties;
+impl RepeaterLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -547040,6 +547747,42 @@ impl BlockProperties for RepeaterLikeProperties {
                 value + 1u8
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for RepeaterLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (!self.r#locked as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            ((self.r#delay - 1u8) as u16, 4u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -547083,7 +547826,7 @@ impl BlockProperties for RepeaterLikeProperties {
                 block.name, "RepeaterLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547139,22 +547882,23 @@ pub struct AcaciaShelfLikeProperties {
     pub r#side_chain: SideChainPart,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for AcaciaShelfLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#side_chain.to_index(), SideChainPart::variant_count()),
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type ShelfProperties = AcaciaShelfLikeProperties;
+pub type AcaciaShelfProperties = AcaciaShelfLikeProperties;
+pub type BambooShelfProperties = AcaciaShelfLikeProperties;
+pub type BirchShelfProperties = AcaciaShelfLikeProperties;
+pub type CherryShelfProperties = AcaciaShelfLikeProperties;
+pub type CrimsonShelfProperties = AcaciaShelfLikeProperties;
+pub type DarkOakShelfProperties = AcaciaShelfLikeProperties;
+pub type JungleShelfProperties = AcaciaShelfLikeProperties;
+pub type MangroveShelfProperties = AcaciaShelfLikeProperties;
+pub type OakShelfProperties = AcaciaShelfLikeProperties;
+pub type PaleOakShelfProperties = AcaciaShelfLikeProperties;
+pub type SpruceShelfProperties = AcaciaShelfLikeProperties;
+pub type WarpedShelfProperties = AcaciaShelfLikeProperties;
+impl AcaciaShelfLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -547177,6 +547921,42 @@ impl BlockProperties for AcaciaShelfLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for AcaciaShelfLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#side_chain.to_index(), SideChainPart::variant_count()),
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -547234,7 +548014,7 @@ impl BlockProperties for AcaciaShelfLikeProperties {
                 block.name, "AcaciaShelfLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547275,21 +548055,11 @@ pub struct BigDripleafLikeProperties {
     pub r#tilt: Tilt,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for BigDripleafLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#tilt.to_index(), Tilt::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type BigDripleafProperties = BigDripleafLikeProperties;
+impl BigDripleafLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -547307,6 +548077,41 @@ impl BlockProperties for BigDripleafLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for BigDripleafLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#tilt.to_index(), Tilt::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -547350,7 +548155,7 @@ impl BlockProperties for BigDripleafLikeProperties {
                 block.name, "BigDripleafLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547389,21 +548194,27 @@ pub struct WhiteBedLikeProperties {
     pub r#occupied: bool,
     pub r#part: BedPart,
 }
-impl BlockProperties for WhiteBedLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#part.to_index(), BedPart::variant_count()),
-            (!self.r#occupied as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type BedProperties = WhiteBedLikeProperties;
+pub type WhiteBedProperties = WhiteBedLikeProperties;
+pub type OrangeBedProperties = WhiteBedLikeProperties;
+pub type MagentaBedProperties = WhiteBedLikeProperties;
+pub type LightBlueBedProperties = WhiteBedLikeProperties;
+pub type YellowBedProperties = WhiteBedLikeProperties;
+pub type LimeBedProperties = WhiteBedLikeProperties;
+pub type PinkBedProperties = WhiteBedLikeProperties;
+pub type GrayBedProperties = WhiteBedLikeProperties;
+pub type LightGrayBedProperties = WhiteBedLikeProperties;
+pub type CyanBedProperties = WhiteBedLikeProperties;
+pub type PurpleBedProperties = WhiteBedLikeProperties;
+pub type BlueBedProperties = WhiteBedLikeProperties;
+pub type BrownBedProperties = WhiteBedLikeProperties;
+pub type GreenBedProperties = WhiteBedLikeProperties;
+pub type RedBedProperties = WhiteBedLikeProperties;
+pub type BlackBedProperties = WhiteBedLikeProperties;
+impl WhiteBedLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#part: {
                 let value = index % BedPart::variant_count();
@@ -547421,6 +548232,41 @@ impl BlockProperties for WhiteBedLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for WhiteBedLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#part.to_index(), BedPart::variant_count()),
+            (!self.r#occupied as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -547482,7 +548328,7 @@ impl BlockProperties for WhiteBedLikeProperties {
                 block.name, "WhiteBedLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547519,25 +548365,11 @@ pub struct CalibratedSculkSensorLikeProperties {
     pub r#sculk_sensor_phase: SculkSensorPhase,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for CalibratedSculkSensorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (
-                self.r#sculk_sensor_phase.to_index(),
-                SculkSensorPhase::variant_count(),
-            ),
-            (self.r#power as u16, 16u16),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CalibratedSculkSensorProperties = CalibratedSculkSensorLikeProperties;
+impl CalibratedSculkSensorLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -547560,6 +548392,45 @@ impl BlockProperties for CalibratedSculkSensorLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CalibratedSculkSensorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (
+                self.r#sculk_sensor_phase.to_index(),
+                SculkSensorPhase::variant_count(),
+            ),
+            (self.r#power as u16, 16u16),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -547603,7 +548474,7 @@ impl BlockProperties for CalibratedSculkSensorLikeProperties {
                 block.name, "CalibratedSculkSensorLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547686,6 +548557,48 @@ pub struct SkeletonWallSkullLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#powered: bool,
 }
+pub type SkeletonWallSkullProperties = SkeletonWallSkullLikeProperties;
+pub type WitherSkeletonWallSkullProperties = SkeletonWallSkullLikeProperties;
+pub type ZombieWallHeadProperties = SkeletonWallSkullLikeProperties;
+pub type PlayerWallHeadProperties = SkeletonWallSkullLikeProperties;
+pub type CreeperWallHeadProperties = SkeletonWallSkullLikeProperties;
+pub type DragonWallHeadProperties = SkeletonWallSkullLikeProperties;
+pub type PiglinWallHeadProperties = SkeletonWallSkullLikeProperties;
+impl SkeletonWallSkullLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for SkeletonWallSkullLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -547699,19 +548612,8 @@ impl BlockProperties for SkeletonWallSkullLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -547764,7 +548666,7 @@ impl BlockProperties for SkeletonWallSkullLikeProperties {
                 block.name, "SkeletonWallSkullLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547800,23 +548702,32 @@ pub struct OakTrapdoorLikeProperties {
     pub r#powered: bool,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for OakTrapdoorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#powered as u16, 2),
-            (!self.r#open as u16, 2),
-            (self.r#half.to_index(), Half::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type TrapdoorProperties = OakTrapdoorLikeProperties;
+pub type OakTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type SpruceTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type BirchTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type JungleTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type AcaciaTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type CherryTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type DarkOakTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type PaleOakTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type MangroveTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type BambooTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type IronTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type CrimsonTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type WarpedTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type CopperTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type ExposedCopperTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type WeatheredCopperTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type OxidizedCopperTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type WaxedCopperTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type WaxedExposedCopperTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type WaxedWeatheredCopperTrapdoorProperties = OakTrapdoorLikeProperties;
+pub type WaxedOxidizedCopperTrapdoorProperties = OakTrapdoorLikeProperties;
+impl OakTrapdoorLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -547844,6 +548755,43 @@ impl BlockProperties for OakTrapdoorLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for OakTrapdoorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#powered as u16, 2),
+            (!self.r#open as u16, 2),
+            (self.r#half.to_index(), Half::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -547910,7 +548858,7 @@ impl BlockProperties for OakTrapdoorLikeProperties {
                 block.name, "OakTrapdoorLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -547953,21 +548901,11 @@ pub struct LecternLikeProperties {
     pub r#has_book: bool,
     pub r#powered: bool,
 }
-impl BlockProperties for LecternLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (!self.r#has_book as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type LecternProperties = LecternLikeProperties;
+impl LecternLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -547985,6 +548923,41 @@ impl BlockProperties for LecternLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for LecternLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (!self.r#has_book as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548028,7 +549001,7 @@ impl BlockProperties for LecternLikeProperties {
                 block.name, "LecternLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548064,24 +549037,11 @@ pub struct BellLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#powered: bool,
 }
-impl BlockProperties for BellLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (
-                self.r#attachment.to_index(),
-                BellAttachment::variant_count(),
-            ),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type BellProperties = BellLikeProperties;
+impl BellLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -548099,6 +549059,44 @@ impl BlockProperties for BellLikeProperties {
                 BellAttachment::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for BellLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (
+                self.r#attachment.to_index(),
+                BellAttachment::variant_count(),
+            ),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548142,7 +549140,7 @@ impl BlockProperties for BellLikeProperties {
                 block.name, "BellLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548178,21 +549176,11 @@ pub struct ComparatorLikeProperties {
     pub r#mode: ModeComparator,
     pub r#powered: bool,
 }
-impl BlockProperties for ComparatorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#mode.to_index(), ModeComparator::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type ComparatorProperties = ComparatorLikeProperties;
+impl ComparatorLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -548210,6 +549198,41 @@ impl BlockProperties for ComparatorLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for ComparatorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#mode.to_index(), ModeComparator::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548253,7 +549276,7 @@ impl BlockProperties for ComparatorLikeProperties {
                 block.name, "ComparatorLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548289,21 +549312,11 @@ pub struct TripwireHookLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#powered: bool,
 }
-impl BlockProperties for TripwireHookLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (!self.r#attached as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type TripwireHookProperties = TripwireHookLikeProperties;
+impl TripwireHookLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -548321,6 +549334,41 @@ impl BlockProperties for TripwireHookLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for TripwireHookLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (!self.r#attached as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548364,7 +549412,7 @@ impl BlockProperties for TripwireHookLikeProperties {
                 block.name, "TripwireHookLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548401,22 +549449,75 @@ pub struct OakStairsLikeProperties {
     pub r#shape: StairsShape,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for OakStairsLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#shape.to_index(), StairsShape::variant_count()),
-            (self.r#half.to_index(), Half::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type StairsProperties = OakStairsLikeProperties;
+pub type OakStairsProperties = OakStairsLikeProperties;
+pub type CobblestoneStairsProperties = OakStairsLikeProperties;
+pub type BrickStairsProperties = OakStairsLikeProperties;
+pub type StoneBrickStairsProperties = OakStairsLikeProperties;
+pub type MudBrickStairsProperties = OakStairsLikeProperties;
+pub type ResinBrickStairsProperties = OakStairsLikeProperties;
+pub type NetherBrickStairsProperties = OakStairsLikeProperties;
+pub type SandstoneStairsProperties = OakStairsLikeProperties;
+pub type SpruceStairsProperties = OakStairsLikeProperties;
+pub type BirchStairsProperties = OakStairsLikeProperties;
+pub type JungleStairsProperties = OakStairsLikeProperties;
+pub type QuartzStairsProperties = OakStairsLikeProperties;
+pub type AcaciaStairsProperties = OakStairsLikeProperties;
+pub type CherryStairsProperties = OakStairsLikeProperties;
+pub type DarkOakStairsProperties = OakStairsLikeProperties;
+pub type PaleOakStairsProperties = OakStairsLikeProperties;
+pub type MangroveStairsProperties = OakStairsLikeProperties;
+pub type BambooStairsProperties = OakStairsLikeProperties;
+pub type BambooMosaicStairsProperties = OakStairsLikeProperties;
+pub type PrismarineStairsProperties = OakStairsLikeProperties;
+pub type PrismarineBrickStairsProperties = OakStairsLikeProperties;
+pub type DarkPrismarineStairsProperties = OakStairsLikeProperties;
+pub type RedSandstoneStairsProperties = OakStairsLikeProperties;
+pub type PurpurStairsProperties = OakStairsLikeProperties;
+pub type PolishedGraniteStairsProperties = OakStairsLikeProperties;
+pub type SmoothRedSandstoneStairsProperties = OakStairsLikeProperties;
+pub type MossyStoneBrickStairsProperties = OakStairsLikeProperties;
+pub type PolishedDioriteStairsProperties = OakStairsLikeProperties;
+pub type MossyCobblestoneStairsProperties = OakStairsLikeProperties;
+pub type EndStoneBrickStairsProperties = OakStairsLikeProperties;
+pub type StoneStairsProperties = OakStairsLikeProperties;
+pub type SmoothSandstoneStairsProperties = OakStairsLikeProperties;
+pub type SmoothQuartzStairsProperties = OakStairsLikeProperties;
+pub type GraniteStairsProperties = OakStairsLikeProperties;
+pub type AndesiteStairsProperties = OakStairsLikeProperties;
+pub type RedNetherBrickStairsProperties = OakStairsLikeProperties;
+pub type PolishedAndesiteStairsProperties = OakStairsLikeProperties;
+pub type DioriteStairsProperties = OakStairsLikeProperties;
+pub type CrimsonStairsProperties = OakStairsLikeProperties;
+pub type WarpedStairsProperties = OakStairsLikeProperties;
+pub type BlackstoneStairsProperties = OakStairsLikeProperties;
+pub type PolishedBlackstoneBrickStairsProperties = OakStairsLikeProperties;
+pub type PolishedBlackstoneStairsProperties = OakStairsLikeProperties;
+pub type TuffStairsProperties = OakStairsLikeProperties;
+pub type PolishedTuffStairsProperties = OakStairsLikeProperties;
+pub type TuffBrickStairsProperties = OakStairsLikeProperties;
+pub type SulfurStairsProperties = OakStairsLikeProperties;
+pub type PolishedSulfurStairsProperties = OakStairsLikeProperties;
+pub type SulfurBrickStairsProperties = OakStairsLikeProperties;
+pub type CinnabarStairsProperties = OakStairsLikeProperties;
+pub type PolishedCinnabarStairsProperties = OakStairsLikeProperties;
+pub type CinnabarBrickStairsProperties = OakStairsLikeProperties;
+pub type CutCopperStairsProperties = OakStairsLikeProperties;
+pub type ExposedCutCopperStairsProperties = OakStairsLikeProperties;
+pub type WeatheredCutCopperStairsProperties = OakStairsLikeProperties;
+pub type OxidizedCutCopperStairsProperties = OakStairsLikeProperties;
+pub type WaxedCutCopperStairsProperties = OakStairsLikeProperties;
+pub type WaxedExposedCutCopperStairsProperties = OakStairsLikeProperties;
+pub type WaxedWeatheredCutCopperStairsProperties = OakStairsLikeProperties;
+pub type WaxedOxidizedCutCopperStairsProperties = OakStairsLikeProperties;
+pub type CobbledDeepslateStairsProperties = OakStairsLikeProperties;
+pub type PolishedDeepslateStairsProperties = OakStairsLikeProperties;
+pub type DeepslateTileStairsProperties = OakStairsLikeProperties;
+pub type DeepslateBrickStairsProperties = OakStairsLikeProperties;
+impl OakStairsLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -548439,6 +549540,42 @@ impl BlockProperties for OakStairsLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for OakStairsLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#shape.to_index(), StairsShape::variant_count()),
+            (self.r#half.to_index(), Half::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548548,7 +549685,7 @@ impl BlockProperties for OakStairsLikeProperties {
                 block.name, "OakStairsLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548588,6 +549725,42 @@ pub struct EndPortalFrameLikeProperties {
     pub r#eye: bool,
     pub r#facing: HorizontalFacing,
 }
+pub type EndPortalFrameProperties = EndPortalFrameLikeProperties;
+impl EndPortalFrameLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#eye: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for EndPortalFrameLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -548601,19 +549774,8 @@ impl BlockProperties for EndPortalFrameLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-            r#eye: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548657,7 +549819,7 @@ impl BlockProperties for EndPortalFrameLikeProperties {
                 block.name, "EndPortalFrameLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548690,6 +549852,45 @@ pub struct FurnaceLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#lit: bool,
 }
+pub type FurnaceProperties = FurnaceLikeProperties;
+pub type RedstoneWallTorchProperties = FurnaceLikeProperties;
+pub type SmokerProperties = FurnaceLikeProperties;
+pub type BlastFurnaceProperties = FurnaceLikeProperties;
+impl FurnaceLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#lit: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for FurnaceLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -548703,19 +549904,8 @@ impl BlockProperties for FurnaceLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#lit: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548765,7 +549955,7 @@ impl BlockProperties for FurnaceLikeProperties {
                 block.name, "FurnaceLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548800,22 +549990,12 @@ pub struct CampfireLikeProperties {
     pub r#signal_fire: bool,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for CampfireLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#signal_fire as u16, 2),
-            (!self.r#lit as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CampfireProperties = CampfireLikeProperties;
+pub type SoulCampfireProperties = CampfireLikeProperties;
+impl CampfireLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -548838,6 +550018,42 @@ impl BlockProperties for CampfireLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CampfireLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#signal_fire as u16, 2),
+            (!self.r#lit as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -548881,7 +550097,7 @@ impl BlockProperties for CampfireLikeProperties {
                 block.name, "CampfireLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -548925,21 +550141,20 @@ pub struct ChestLikeProperties {
     pub r#type: ChestType,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for ChestLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#type.to_index(), ChestType::variant_count()),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type ChestProperties = ChestLikeProperties;
+pub type TrappedChestProperties = ChestLikeProperties;
+pub type CopperChestProperties = ChestLikeProperties;
+pub type ExposedCopperChestProperties = ChestLikeProperties;
+pub type WeatheredCopperChestProperties = ChestLikeProperties;
+pub type OxidizedCopperChestProperties = ChestLikeProperties;
+pub type WaxedCopperChestProperties = ChestLikeProperties;
+pub type WaxedExposedCopperChestProperties = ChestLikeProperties;
+pub type WaxedWeatheredCopperChestProperties = ChestLikeProperties;
+pub type WaxedOxidizedCopperChestProperties = ChestLikeProperties;
+impl ChestLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -548957,6 +550172,41 @@ impl BlockProperties for ChestLikeProperties {
                 HorizontalFacing::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for ChestLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#type.to_index(), ChestType::variant_count()),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549012,7 +550262,7 @@ impl BlockProperties for ChestLikeProperties {
                 block.name, "ChestLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -549050,6 +550300,43 @@ pub struct BeeNestLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#honey_level: u8,
 }
+pub type BeeNestProperties = BeeNestLikeProperties;
+pub type BeehiveProperties = BeeNestLikeProperties;
+impl BeeNestLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#honey_level: {
+                let value = (index % 6u16) as u8;
+                index /= 6u16;
+                value
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for BeeNestLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -549063,19 +550350,8 @@ impl BlockProperties for BeeNestLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#honey_level: {
-                let value = (index % 6u16) as u8;
-                index /= 6u16;
-                value
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549119,7 +550395,7 @@ impl BlockProperties for BeeNestLikeProperties {
                 block.name, "BeeNestLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -549174,21 +550450,11 @@ pub struct DecoratedPotLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for DecoratedPotLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
-            (!self.r#cracked as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type DecoratedPotProperties = DecoratedPotLikeProperties;
+impl DecoratedPotLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -549206,6 +550472,41 @@ impl BlockProperties for DecoratedPotLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for DecoratedPotLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#facing.to_index(), HorizontalFacing::variant_count()),
+            (!self.r#cracked as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549249,7 +550550,7 @@ impl BlockProperties for DecoratedPotLikeProperties {
                 block.name, "DecoratedPotLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -549287,6 +550588,78 @@ pub struct LadderLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#waterlogged: bool,
 }
+pub type LadderProperties = LadderLikeProperties;
+pub type OakWallSignProperties = LadderLikeProperties;
+pub type SpruceWallSignProperties = LadderLikeProperties;
+pub type BirchWallSignProperties = LadderLikeProperties;
+pub type AcaciaWallSignProperties = LadderLikeProperties;
+pub type CherryWallSignProperties = LadderLikeProperties;
+pub type JungleWallSignProperties = LadderLikeProperties;
+pub type DarkOakWallSignProperties = LadderLikeProperties;
+pub type PaleOakWallSignProperties = LadderLikeProperties;
+pub type MangroveWallSignProperties = LadderLikeProperties;
+pub type BambooWallSignProperties = LadderLikeProperties;
+pub type OakWallHangingSignProperties = LadderLikeProperties;
+pub type SpruceWallHangingSignProperties = LadderLikeProperties;
+pub type BirchWallHangingSignProperties = LadderLikeProperties;
+pub type AcaciaWallHangingSignProperties = LadderLikeProperties;
+pub type CherryWallHangingSignProperties = LadderLikeProperties;
+pub type JungleWallHangingSignProperties = LadderLikeProperties;
+pub type DarkOakWallHangingSignProperties = LadderLikeProperties;
+pub type PaleOakWallHangingSignProperties = LadderLikeProperties;
+pub type MangroveWallHangingSignProperties = LadderLikeProperties;
+pub type CrimsonWallHangingSignProperties = LadderLikeProperties;
+pub type WarpedWallHangingSignProperties = LadderLikeProperties;
+pub type BambooWallHangingSignProperties = LadderLikeProperties;
+pub type EnderChestProperties = LadderLikeProperties;
+pub type DeadTubeCoralWallFanProperties = LadderLikeProperties;
+pub type DeadBrainCoralWallFanProperties = LadderLikeProperties;
+pub type DeadBubbleCoralWallFanProperties = LadderLikeProperties;
+pub type DeadFireCoralWallFanProperties = LadderLikeProperties;
+pub type DeadHornCoralWallFanProperties = LadderLikeProperties;
+pub type TubeCoralWallFanProperties = LadderLikeProperties;
+pub type BrainCoralWallFanProperties = LadderLikeProperties;
+pub type BubbleCoralWallFanProperties = LadderLikeProperties;
+pub type FireCoralWallFanProperties = LadderLikeProperties;
+pub type HornCoralWallFanProperties = LadderLikeProperties;
+pub type CrimsonWallSignProperties = LadderLikeProperties;
+pub type WarpedWallSignProperties = LadderLikeProperties;
+pub type BigDripleafStemProperties = LadderLikeProperties;
+impl LadderLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for LadderLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -549300,19 +550673,8 @@ impl BlockProperties for LadderLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549395,7 +550757,7 @@ impl BlockProperties for LadderLikeProperties {
                 block.name, "LadderLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -549431,6 +550793,43 @@ pub struct PinkPetalsLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#flower_amount: u8,
 }
+pub type PinkPetalsProperties = PinkPetalsLikeProperties;
+pub type WildflowersProperties = PinkPetalsLikeProperties;
+impl PinkPetalsLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#flower_amount: {
+                let value = (index % 4u16) as u8;
+                index /= 4u16;
+                value + 1u8
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for PinkPetalsLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -549444,19 +550843,8 @@ impl BlockProperties for PinkPetalsLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#flower_amount: {
-                let value = (index % 4u16) as u8;
-                index /= 4u16;
-                value + 1u8
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549500,7 +550888,7 @@ impl BlockProperties for PinkPetalsLikeProperties {
                 block.name, "PinkPetalsLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -549550,6 +550938,42 @@ pub struct LeafLitterLikeProperties {
     pub r#facing: HorizontalFacing,
     pub r#segment_amount: u8,
 }
+pub type LeafLitterProperties = LeafLitterLikeProperties;
+impl LeafLitterLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#segment_amount: {
+                let value = (index % 4u16) as u8;
+                index /= 4u16;
+                value + 1u8
+            },
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for LeafLitterLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -549563,19 +550987,8 @@ impl BlockProperties for LeafLitterLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#segment_amount: {
-                let value = (index % 4u16) as u8;
-                index /= 4u16;
-                value + 1u8
-            },
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549619,7 +551032,7 @@ impl BlockProperties for LeafLitterLikeProperties {
                 block.name, "LeafLitterLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -549669,6 +551082,42 @@ pub struct CocoaLikeProperties {
     pub r#age: u8,
     pub r#facing: HorizontalFacing,
 }
+pub type CocoaProperties = CocoaLikeProperties;
+impl CocoaLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % HorizontalFacing::variant_count();
+                index /= HorizontalFacing::variant_count();
+                HorizontalFacing::from_index(value)
+            },
+            r#age: {
+                let value = (index % 3u16) as u8;
+                index /= 3u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for CocoaLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -549682,19 +551131,8 @@ impl BlockProperties for CocoaLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % HorizontalFacing::variant_count();
-                index /= HorizontalFacing::variant_count();
-                HorizontalFacing::from_index(value)
-            },
-            r#age: {
-                let value = (index % 3u16) as u8;
-                index /= 3u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549738,7 +551176,7 @@ impl BlockProperties for CocoaLikeProperties {
                 block.name, "CocoaLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -549785,6 +551223,37 @@ impl BlockProperties for CocoaLikeProperties {
 pub struct ChorusFlowerLikeProperties {
     pub r#age: u8,
 }
+pub type ChorusFlowerProperties = ChorusFlowerLikeProperties;
+impl ChorusFlowerLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 6u16) as u8;
+                index /= 6u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for ChorusFlowerLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#age as u16, 6u16)]
@@ -549795,14 +551264,8 @@ impl BlockProperties for ChorusFlowerLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 6u16) as u8;
-                index /= 6u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549846,7 +551309,7 @@ impl BlockProperties for ChorusFlowerLikeProperties {
                 block.name, "ChorusFlowerLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -549892,6 +551355,38 @@ impl BlockProperties for ChorusFlowerLikeProperties {
 pub struct CactusLikeProperties {
     pub r#age: u8,
 }
+pub type CactusProperties = CactusLikeProperties;
+pub type SugarCaneProperties = CactusLikeProperties;
+impl CactusLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for CactusLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#age as u16, 16u16)]
@@ -549902,14 +551397,8 @@ impl BlockProperties for CactusLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -549953,7 +551442,7 @@ impl BlockProperties for CactusLikeProperties {
                 block.name, "CactusLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -550024,24 +551513,11 @@ pub struct FireLikeProperties {
     pub r#up: bool,
     pub r#west: bool,
 }
-impl BlockProperties for FireLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#west as u16, 2),
-            (!self.r#up as u16, 2),
-            (!self.r#south as u16, 2),
-            (!self.r#north as u16, 2),
-            (!self.r#east as u16, 2),
-            (self.r#age as u16, 16u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type FireProperties = FireLikeProperties;
+impl FireLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % 2;
@@ -550074,6 +551550,44 @@ impl BlockProperties for FireLikeProperties {
                 value
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for FireLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#west as u16, 2),
+            (!self.r#up as u16, 2),
+            (!self.r#south as u16, 2),
+            (!self.r#north as u16, 2),
+            (!self.r#east as u16, 2),
+            (self.r#age as u16, 16u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550117,7 +551631,7 @@ impl BlockProperties for FireLikeProperties {
                 block.name, "FireLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -550199,6 +551713,42 @@ pub struct TrialSpawnerLikeProperties {
     pub r#ominous: bool,
     pub r#trial_spawner_state: TrialSpawnerState,
 }
+pub type TrialSpawnerProperties = TrialSpawnerLikeProperties;
+impl TrialSpawnerLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#trial_spawner_state: {
+                let value = index % TrialSpawnerState::variant_count();
+                index /= TrialSpawnerState::variant_count();
+                TrialSpawnerState::from_index(value)
+            },
+            r#ominous: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for TrialSpawnerLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -550215,19 +551765,8 @@ impl BlockProperties for TrialSpawnerLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#trial_spawner_state: {
-                let value = index % TrialSpawnerState::variant_count();
-                index /= TrialSpawnerState::variant_count();
-                TrialSpawnerState::from_index(value)
-            },
-            r#ominous: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550271,7 +551810,7 @@ impl BlockProperties for TrialSpawnerLikeProperties {
                 block.name, "TrialSpawnerLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -550306,6 +551845,42 @@ pub struct HopperLikeProperties {
     pub r#enabled: bool,
     pub r#facing: FacingHopper,
 }
+pub type HopperProperties = HopperLikeProperties;
+impl HopperLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#facing: {
+                let value = index % FacingHopper::variant_count();
+                index /= FacingHopper::variant_count();
+                FacingHopper::from_index(value)
+            },
+            r#enabled: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for HopperLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -550319,19 +551894,8 @@ impl BlockProperties for HopperLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#facing: {
-                let value = index % FacingHopper::variant_count();
-                index /= FacingHopper::variant_count();
-                FacingHopper::from_index(value)
-            },
-            r#enabled: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550375,7 +551939,7 @@ impl BlockProperties for HopperLikeProperties {
                 block.name, "HopperLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -550407,6 +551971,37 @@ impl BlockProperties for HopperLikeProperties {
 pub struct TestBlockLikeProperties {
     pub r#mode: TestBlockMode,
 }
+pub type TestBlockProperties = TestBlockLikeProperties;
+impl TestBlockLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#mode: {
+                let value = index % TestBlockMode::variant_count();
+                index /= TestBlockMode::variant_count();
+                TestBlockMode::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for TestBlockLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#mode.to_index(), TestBlockMode::variant_count())]
@@ -550417,14 +552012,8 @@ impl BlockProperties for TestBlockLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#mode: {
-                let value = index % TestBlockMode::variant_count();
-                index /= TestBlockMode::variant_count();
-                TestBlockMode::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550468,7 +552057,7 @@ impl BlockProperties for TestBlockLikeProperties {
                 block.name, "TestBlockLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("mode", self.r#mode.to_value())]
@@ -550499,23 +552088,11 @@ pub struct PaleMossCarpetLikeProperties {
     pub r#south: SouthWall,
     pub r#west: WestWall,
 }
-impl BlockProperties for PaleMossCarpetLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#west.to_index(), WestWall::variant_count()),
-            (self.r#south.to_index(), SouthWall::variant_count()),
-            (self.r#north.to_index(), NorthWall::variant_count()),
-            (self.r#east.to_index(), EastWall::variant_count()),
-            (!self.r#bottom as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type PaleMossCarpetProperties = PaleMossCarpetLikeProperties;
+impl PaleMossCarpetLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % WestWall::variant_count();
@@ -550543,6 +552120,43 @@ impl BlockProperties for PaleMossCarpetLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for PaleMossCarpetLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#west.to_index(), WestWall::variant_count()),
+            (self.r#south.to_index(), SouthWall::variant_count()),
+            (self.r#north.to_index(), NorthWall::variant_count()),
+            (self.r#east.to_index(), EastWall::variant_count()),
+            (!self.r#bottom as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550586,7 +552200,7 @@ impl BlockProperties for PaleMossCarpetLikeProperties {
                 block.name, "PaleMossCarpetLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -550626,21 +552240,11 @@ pub struct ScaffoldingLikeProperties {
     pub r#distance: u8,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for ScaffoldingLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#distance as u16, 8u16),
-            (!self.r#bottom as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type ScaffoldingProperties = ScaffoldingLikeProperties;
+impl ScaffoldingLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -550658,6 +552262,41 @@ impl BlockProperties for ScaffoldingLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for ScaffoldingLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#distance as u16, 8u16),
+            (!self.r#bottom as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550701,7 +552340,7 @@ impl BlockProperties for ScaffoldingLikeProperties {
                 block.name, "ScaffoldingLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -550763,6 +552402,44 @@ impl BlockProperties for ScaffoldingLikeProperties {
 pub struct TallSeagrassLikeProperties {
     pub r#half: DoubleBlockHalf,
 }
+pub type TallSeagrassProperties = TallSeagrassLikeProperties;
+pub type SunflowerProperties = TallSeagrassLikeProperties;
+pub type LilacProperties = TallSeagrassLikeProperties;
+pub type RoseBushProperties = TallSeagrassLikeProperties;
+pub type PeonyProperties = TallSeagrassLikeProperties;
+pub type TallGrassProperties = TallSeagrassLikeProperties;
+pub type LargeFernProperties = TallSeagrassLikeProperties;
+pub type PitcherPlantProperties = TallSeagrassLikeProperties;
+impl TallSeagrassLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#half: {
+                let value = index % DoubleBlockHalf::variant_count();
+                index /= DoubleBlockHalf::variant_count();
+                DoubleBlockHalf::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for TallSeagrassLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#half.to_index(), DoubleBlockHalf::variant_count())]
@@ -550773,14 +552450,8 @@ impl BlockProperties for TallSeagrassLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#half: {
-                let value = index % DoubleBlockHalf::variant_count();
-                index /= DoubleBlockHalf::variant_count();
-                DoubleBlockHalf::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550834,7 +552505,7 @@ impl BlockProperties for TallSeagrassLikeProperties {
                 block.name, "TallSeagrassLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("half", self.r#half.to_value())]
@@ -550862,6 +552533,42 @@ pub struct PitcherCropLikeProperties {
     pub r#age: u8,
     pub r#half: DoubleBlockHalf,
 }
+pub type PitcherCropProperties = PitcherCropLikeProperties;
+impl PitcherCropLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#half: {
+                let value = index % DoubleBlockHalf::variant_count();
+                index /= DoubleBlockHalf::variant_count();
+                DoubleBlockHalf::from_index(value)
+            },
+            r#age: {
+                let value = (index % 5u16) as u8;
+                index /= 5u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for PitcherCropLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -550875,19 +552582,8 @@ impl BlockProperties for PitcherCropLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#half: {
-                let value = index % DoubleBlockHalf::variant_count();
-                index /= DoubleBlockHalf::variant_count();
-                DoubleBlockHalf::from_index(value)
-            },
-            r#age: {
-                let value = (index % 5u16) as u8;
-                index /= 5u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -550931,7 +552627,7 @@ impl BlockProperties for PitcherCropLikeProperties {
                 block.name, "PitcherCropLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -550984,21 +552680,11 @@ pub struct SculkShriekerLikeProperties {
     pub r#shrieking: bool,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for SculkShriekerLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#shrieking as u16, 2),
-            (!self.r#can_summon as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type SculkShriekerProperties = SculkShriekerLikeProperties;
+impl SculkShriekerLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -551016,6 +552702,41 @@ impl BlockProperties for SculkShriekerLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for SculkShriekerLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#shrieking as u16, 2),
+            (!self.r#can_summon as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551059,7 +552780,7 @@ impl BlockProperties for SculkShriekerLikeProperties {
                 block.name, "SculkShriekerLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -551099,6 +552820,37 @@ impl BlockProperties for SculkShriekerLikeProperties {
 pub struct NetherPortalLikeProperties {
     pub r#axis: HorizontalAxis,
 }
+pub type NetherPortalProperties = NetherPortalLikeProperties;
+impl NetherPortalLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#axis: {
+                let value = index % HorizontalAxis::variant_count();
+                index /= HorizontalAxis::variant_count();
+                HorizontalAxis::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for NetherPortalLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#axis.to_index(), HorizontalAxis::variant_count())]
@@ -551109,14 +552861,8 @@ impl BlockProperties for NetherPortalLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#axis: {
-                let value = index % HorizontalAxis::variant_count();
-                index /= HorizontalAxis::variant_count();
-                HorizontalAxis::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551160,7 +552906,7 @@ impl BlockProperties for NetherPortalLikeProperties {
                 block.name, "NetherPortalLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("axis", self.r#axis.to_value())]
@@ -551189,21 +552935,14 @@ pub struct PoweredRailLikeProperties {
     pub r#shape: RailShapeStraight,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for PoweredRailLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#shape.to_index(), RailShapeStraight::variant_count()),
-            (!self.r#powered as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type RailProperties = PoweredRailLikeProperties;
+pub type PoweredRailProperties = PoweredRailLikeProperties;
+pub type DetectorRailProperties = PoweredRailLikeProperties;
+pub type ActivatorRailProperties = PoweredRailLikeProperties;
+impl PoweredRailLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -551221,6 +552960,41 @@ impl BlockProperties for PoweredRailLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for PoweredRailLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#shape.to_index(), RailShapeStraight::variant_count()),
+            (!self.r#powered as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551267,7 +553041,7 @@ impl BlockProperties for PoweredRailLikeProperties {
                 block.name, "PoweredRailLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -551306,6 +553080,48 @@ pub struct PointedDripstoneLikeProperties {
     pub r#vertical_direction: VerticalDirection,
     pub r#waterlogged: bool,
 }
+pub type PointedDripstoneProperties = PointedDripstoneLikeProperties;
+pub type SulfurSpikeProperties = PointedDripstoneLikeProperties;
+impl PointedDripstoneLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#vertical_direction: {
+                let value = index % VerticalDirection::variant_count();
+                index /= VerticalDirection::variant_count();
+                VerticalDirection::from_index(value)
+            },
+            r#thickness: {
+                let value = index % SpeleothemThickness::variant_count();
+                index /= SpeleothemThickness::variant_count();
+                SpeleothemThickness::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for PointedDripstoneLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -551326,24 +553142,8 @@ impl BlockProperties for PointedDripstoneLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#vertical_direction: {
-                let value = index % VerticalDirection::variant_count();
-                index /= VerticalDirection::variant_count();
-                VerticalDirection::from_index(value)
-            },
-            r#thickness: {
-                let value = index % SpeleothemThickness::variant_count();
-                index /= SpeleothemThickness::variant_count();
-                SpeleothemThickness::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551387,7 +553187,7 @@ impl BlockProperties for PointedDripstoneLikeProperties {
                 block.name, "PointedDripstoneLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -551426,6 +553226,37 @@ impl BlockProperties for PointedDripstoneLikeProperties {
 pub struct RespawnAnchorLikeProperties {
     pub r#charges: u8,
 }
+pub type RespawnAnchorProperties = RespawnAnchorLikeProperties;
+impl RespawnAnchorLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#charges: {
+                let value = (index % 5u16) as u8;
+                index /= 5u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for RespawnAnchorLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#charges as u16, 5u16)]
@@ -551436,14 +553267,8 @@ impl BlockProperties for RespawnAnchorLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#charges: {
-                let value = (index % 5u16) as u8;
-                index /= 5u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551487,7 +553312,7 @@ impl BlockProperties for RespawnAnchorLikeProperties {
                 block.name, "RespawnAnchorLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -551533,24 +553358,11 @@ pub struct NoteBlockLikeProperties {
     pub r#note: u8,
     pub r#powered: bool,
 }
-impl BlockProperties for NoteBlockLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#powered as u16, 2),
-            (self.r#note as u16, 25u16),
-            (
-                self.r#instrument.to_index(),
-                NoteblockInstrument::variant_count(),
-            ),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type NoteBlockProperties = NoteBlockLikeProperties;
+impl NoteBlockLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -551568,6 +553380,44 @@ impl BlockProperties for NoteBlockLikeProperties {
                 NoteblockInstrument::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for NoteBlockLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#powered as u16, 2),
+            (self.r#note as u16, 25u16),
+            (
+                self.r#instrument.to_index(),
+                NoteblockInstrument::variant_count(),
+            ),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551611,7 +553461,7 @@ impl BlockProperties for NoteBlockLikeProperties {
                 block.name, "NoteBlockLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -551704,6 +553554,37 @@ impl BlockProperties for NoteBlockLikeProperties {
 pub struct StructureBlockLikeProperties {
     pub r#mode: StructureblockMode,
 }
+pub type StructureBlockProperties = StructureBlockLikeProperties;
+impl StructureBlockLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#mode: {
+                let value = index % StructureblockMode::variant_count();
+                index /= StructureblockMode::variant_count();
+                StructureblockMode::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for StructureBlockLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#mode.to_index(), StructureblockMode::variant_count())]
@@ -551714,14 +553595,8 @@ impl BlockProperties for StructureBlockLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#mode: {
-                let value = index % StructureblockMode::variant_count();
-                index /= StructureblockMode::variant_count();
-                StructureblockMode::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551765,7 +553640,7 @@ impl BlockProperties for StructureBlockLikeProperties {
                 block.name, "StructureBlockLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("mode", self.r#mode.to_value())]
@@ -551794,21 +553669,11 @@ pub struct BrewingStandLikeProperties {
     pub r#has_bottle_1: bool,
     pub r#has_bottle_2: bool,
 }
-impl BlockProperties for BrewingStandLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#has_bottle_2 as u16, 2),
-            (!self.r#has_bottle_1 as u16, 2),
-            (!self.r#has_bottle_0 as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type BrewingStandProperties = BrewingStandLikeProperties;
+impl BrewingStandLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#has_bottle_2: {
                 let value = index % 2;
@@ -551826,6 +553691,41 @@ impl BlockProperties for BrewingStandLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for BrewingStandLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#has_bottle_2 as u16, 2),
+            (!self.r#has_bottle_1 as u16, 2),
+            (!self.r#has_bottle_0 as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551869,7 +553769,7 @@ impl BlockProperties for BrewingStandLikeProperties {
                 block.name, "BrewingStandLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -551912,6 +553812,37 @@ impl BlockProperties for BrewingStandLikeProperties {
 pub struct SnowLikeProperties {
     pub r#layers: u8,
 }
+pub type SnowProperties = SnowLikeProperties;
+impl SnowLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#layers: {
+                let value = (index % 8u16) as u8;
+                index /= 8u16;
+                value + 1u8
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for SnowLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [((self.r#layers - 1u8) as u16, 8u16)]
@@ -551922,14 +553853,8 @@ impl BlockProperties for SnowLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#layers: {
-                let value = (index % 8u16) as u8;
-                index /= 8u16;
-                value + 1u8
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -551973,7 +553898,7 @@ impl BlockProperties for SnowLikeProperties {
                 block.name, "SnowLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -552024,6 +553949,110 @@ pub struct ResinBrickSlabLikeProperties {
     pub r#type: SlabType,
     pub r#waterlogged: bool,
 }
+pub type SlabProperties = ResinBrickSlabLikeProperties;
+pub type ResinBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type PrismarineSlabProperties = ResinBrickSlabLikeProperties;
+pub type PrismarineBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type DarkPrismarineSlabProperties = ResinBrickSlabLikeProperties;
+pub type OakSlabProperties = ResinBrickSlabLikeProperties;
+pub type SpruceSlabProperties = ResinBrickSlabLikeProperties;
+pub type BirchSlabProperties = ResinBrickSlabLikeProperties;
+pub type JungleSlabProperties = ResinBrickSlabLikeProperties;
+pub type AcaciaSlabProperties = ResinBrickSlabLikeProperties;
+pub type CherrySlabProperties = ResinBrickSlabLikeProperties;
+pub type DarkOakSlabProperties = ResinBrickSlabLikeProperties;
+pub type PaleOakSlabProperties = ResinBrickSlabLikeProperties;
+pub type MangroveSlabProperties = ResinBrickSlabLikeProperties;
+pub type BambooSlabProperties = ResinBrickSlabLikeProperties;
+pub type BambooMosaicSlabProperties = ResinBrickSlabLikeProperties;
+pub type StoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type SmoothStoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type SandstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type CutSandstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type PetrifiedOakSlabProperties = ResinBrickSlabLikeProperties;
+pub type CobblestoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type BrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type StoneBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type MudBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type NetherBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type QuartzSlabProperties = ResinBrickSlabLikeProperties;
+pub type RedSandstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type CutRedSandstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type PurpurSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedGraniteSlabProperties = ResinBrickSlabLikeProperties;
+pub type SmoothRedSandstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type MossyStoneBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedDioriteSlabProperties = ResinBrickSlabLikeProperties;
+pub type MossyCobblestoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type EndStoneBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type SmoothSandstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type SmoothQuartzSlabProperties = ResinBrickSlabLikeProperties;
+pub type GraniteSlabProperties = ResinBrickSlabLikeProperties;
+pub type AndesiteSlabProperties = ResinBrickSlabLikeProperties;
+pub type RedNetherBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedAndesiteSlabProperties = ResinBrickSlabLikeProperties;
+pub type DioriteSlabProperties = ResinBrickSlabLikeProperties;
+pub type CrimsonSlabProperties = ResinBrickSlabLikeProperties;
+pub type WarpedSlabProperties = ResinBrickSlabLikeProperties;
+pub type BlackstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedBlackstoneBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedBlackstoneSlabProperties = ResinBrickSlabLikeProperties;
+pub type TuffSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedTuffSlabProperties = ResinBrickSlabLikeProperties;
+pub type TuffBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type SulfurSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedSulfurSlabProperties = ResinBrickSlabLikeProperties;
+pub type SulfurBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type CinnabarSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedCinnabarSlabProperties = ResinBrickSlabLikeProperties;
+pub type CinnabarBrickSlabProperties = ResinBrickSlabLikeProperties;
+pub type CutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type ExposedCutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type WeatheredCutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type OxidizedCutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type WaxedCutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type WaxedExposedCutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type WaxedWeatheredCutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type WaxedOxidizedCutCopperSlabProperties = ResinBrickSlabLikeProperties;
+pub type CobbledDeepslateSlabProperties = ResinBrickSlabLikeProperties;
+pub type PolishedDeepslateSlabProperties = ResinBrickSlabLikeProperties;
+pub type DeepslateTileSlabProperties = ResinBrickSlabLikeProperties;
+pub type DeepslateBrickSlabProperties = ResinBrickSlabLikeProperties;
+impl ResinBrickSlabLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#type: {
+                let value = index % SlabType::variant_count();
+                index /= SlabType::variant_count();
+                SlabType::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for ResinBrickSlabLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -552037,19 +554066,8 @@ impl BlockProperties for ResinBrickSlabLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#type: {
-                let value = index % SlabType::variant_count();
-                index /= SlabType::variant_count();
-                SlabType::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -552163,7 +554181,7 @@ impl BlockProperties for ResinBrickSlabLikeProperties {
                 block.name, "ResinBrickSlabLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -552198,6 +554216,37 @@ impl BlockProperties for ResinBrickSlabLikeProperties {
 pub struct FarmlandLikeProperties {
     pub r#moisture: u8,
 }
+pub type FarmlandProperties = FarmlandLikeProperties;
+impl FarmlandLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#moisture: {
+                let value = (index % 8u16) as u8;
+                index /= 8u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for FarmlandLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#moisture as u16, 8u16)]
@@ -552208,14 +554257,8 @@ impl BlockProperties for FarmlandLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#moisture: {
-                let value = (index % 8u16) as u8;
-                index /= 8u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -552259,7 +554302,7 @@ impl BlockProperties for FarmlandLikeProperties {
                 block.name, "FarmlandLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -552309,6 +554352,38 @@ impl BlockProperties for FarmlandLikeProperties {
 pub struct SuspiciousSandLikeProperties {
     pub r#dusted: u8,
 }
+pub type SuspiciousSandProperties = SuspiciousSandLikeProperties;
+pub type SuspiciousGravelProperties = SuspiciousSandLikeProperties;
+impl SuspiciousSandLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#dusted: {
+                let value = (index % 4u16) as u8;
+                index /= 4u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for SuspiciousSandLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#dusted as u16, 4u16)]
@@ -552319,14 +554394,8 @@ impl BlockProperties for SuspiciousSandLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#dusted: {
-                let value = (index % 4u16) as u8;
-                index /= 4u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -552373,7 +554442,7 @@ impl BlockProperties for SuspiciousSandLikeProperties {
                 block.name, "SuspiciousSandLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -552417,24 +554486,11 @@ pub struct SculkSensorLikeProperties {
     pub r#sculk_sensor_phase: SculkSensorPhase,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for SculkSensorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (
-                self.r#sculk_sensor_phase.to_index(),
-                SculkSensorPhase::variant_count(),
-            ),
-            (self.r#power as u16, 16u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type SculkSensorProperties = SculkSensorLikeProperties;
+impl SculkSensorLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -552452,6 +554508,44 @@ impl BlockProperties for SculkSensorLikeProperties {
                 value
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for SculkSensorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (
+                self.r#sculk_sensor_phase.to_index(),
+                SculkSensorPhase::variant_count(),
+            ),
+            (self.r#power as u16, 16u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -552495,7 +554589,7 @@ impl BlockProperties for SculkSensorLikeProperties {
                 block.name, "SculkSensorLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -552575,6 +554669,51 @@ impl BlockProperties for SculkSensorLikeProperties {
 pub struct StonePressurePlateLikeProperties {
     pub r#powered: bool,
 }
+pub type PressurePlateProperties = StonePressurePlateLikeProperties;
+pub type StonePressurePlateProperties = StonePressurePlateLikeProperties;
+pub type OakPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type SprucePressurePlateProperties = StonePressurePlateLikeProperties;
+pub type BirchPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type JunglePressurePlateProperties = StonePressurePlateLikeProperties;
+pub type AcaciaPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type CherryPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type DarkOakPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type PaleOakPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type MangrovePressurePlateProperties = StonePressurePlateLikeProperties;
+pub type BambooPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type CrimsonPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type WarpedPressurePlateProperties = StonePressurePlateLikeProperties;
+pub type PolishedBlackstonePressurePlateProperties = StonePressurePlateLikeProperties;
+impl StonePressurePlateLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#powered: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for StonePressurePlateLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#powered as u16, 2)]
@@ -552585,14 +554724,8 @@ impl BlockProperties for StonePressurePlateLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#powered: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -552652,7 +554785,7 @@ impl BlockProperties for StonePressurePlateLikeProperties {
                 block.name, "StonePressurePlateLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("powered", if self.r#powered { "true" } else { "false" })]
@@ -552680,17 +554813,18 @@ pub struct CopperBulbLikeProperties {
     pub r#lit: bool,
     pub r#powered: bool,
 }
-impl BlockProperties for CopperBulbLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(!self.r#powered as u16, 2), (!self.r#lit as u16, 2)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CopperBulbProperties = CopperBulbLikeProperties;
+pub type ExposedCopperBulbProperties = CopperBulbLikeProperties;
+pub type WeatheredCopperBulbProperties = CopperBulbLikeProperties;
+pub type OxidizedCopperBulbProperties = CopperBulbLikeProperties;
+pub type WaxedCopperBulbProperties = CopperBulbLikeProperties;
+pub type WaxedExposedCopperBulbProperties = CopperBulbLikeProperties;
+pub type WaxedWeatheredCopperBulbProperties = CopperBulbLikeProperties;
+pub type WaxedOxidizedCopperBulbProperties = CopperBulbLikeProperties;
+impl CopperBulbLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#powered: {
                 let value = index % 2;
@@ -552703,6 +554837,37 @@ impl BlockProperties for CopperBulbLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CopperBulbLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(!self.r#powered as u16, 2), (!self.r#lit as u16, 2)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -552756,7 +554921,7 @@ impl BlockProperties for CopperBulbLikeProperties {
                 block.name, "CopperBulbLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -552794,25 +554959,11 @@ pub struct TripwireLikeProperties {
     pub r#south: bool,
     pub r#west: bool,
 }
-impl BlockProperties for TripwireLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#west as u16, 2),
-            (!self.r#south as u16, 2),
-            (!self.r#powered as u16, 2),
-            (!self.r#north as u16, 2),
-            (!self.r#east as u16, 2),
-            (!self.r#disarmed as u16, 2),
-            (!self.r#attached as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type TripwireProperties = TripwireLikeProperties;
+impl TripwireLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % 2;
@@ -552850,6 +555001,45 @@ impl BlockProperties for TripwireLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for TripwireLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#west as u16, 2),
+            (!self.r#south as u16, 2),
+            (!self.r#powered as u16, 2),
+            (!self.r#north as u16, 2),
+            (!self.r#east as u16, 2),
+            (!self.r#disarmed as u16, 2),
+            (!self.r#attached as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -552893,7 +555083,7 @@ impl BlockProperties for TripwireLikeProperties {
                 block.name, "TripwireLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -552936,17 +555126,17 @@ pub struct SkeletonSkullLikeProperties {
     pub r#powered: bool,
     pub r#rotation: u8,
 }
-impl BlockProperties for SkeletonSkullLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#rotation as u16, 16u16), (!self.r#powered as u16, 2)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type SkeletonSkullProperties = SkeletonSkullLikeProperties;
+pub type WitherSkeletonSkullProperties = SkeletonSkullLikeProperties;
+pub type ZombieHeadProperties = SkeletonSkullLikeProperties;
+pub type PlayerHeadProperties = SkeletonSkullLikeProperties;
+pub type CreeperHeadProperties = SkeletonSkullLikeProperties;
+pub type DragonHeadProperties = SkeletonSkullLikeProperties;
+pub type PiglinHeadProperties = SkeletonSkullLikeProperties;
+impl SkeletonSkullLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#rotation: {
                 let value = (index % 16u16) as u8;
@@ -552959,6 +555149,37 @@ impl BlockProperties for SkeletonSkullLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for SkeletonSkullLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#rotation as u16, 16u16), (!self.r#powered as u16, 2)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553011,7 +555232,7 @@ impl BlockProperties for SkeletonSkullLikeProperties {
                 block.name, "SkeletonSkullLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -553084,6 +555305,37 @@ impl BlockProperties for SkeletonSkullLikeProperties {
 pub struct ComposterLikeProperties {
     pub r#level: u8,
 }
+pub type ComposterProperties = ComposterLikeProperties;
+impl ComposterLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#level: {
+                let value = (index % 9u16) as u8;
+                index /= 9u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for ComposterLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#level as u16, 9u16)]
@@ -553094,14 +555346,8 @@ impl BlockProperties for ComposterLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#level: {
-                let value = (index % 9u16) as u8;
-                index /= 9u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553145,7 +555391,7 @@ impl BlockProperties for ComposterLikeProperties {
                 block.name, "ComposterLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -553197,6 +555443,37 @@ impl BlockProperties for ComposterLikeProperties {
 pub struct CaveVinesPlantLikeProperties {
     pub r#berries: bool,
 }
+pub type CaveVinesPlantProperties = CaveVinesPlantLikeProperties;
+impl CaveVinesPlantLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#berries: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for CaveVinesPlantLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#berries as u16, 2)]
@@ -553207,14 +555484,8 @@ impl BlockProperties for CaveVinesPlantLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#berries: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553258,7 +555529,7 @@ impl BlockProperties for CaveVinesPlantLikeProperties {
                 block.name, "CaveVinesPlantLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("berries", if self.r#berries { "true" } else { "false" })]
@@ -553286,17 +555557,11 @@ pub struct CaveVinesLikeProperties {
     pub r#age: u8,
     pub r#berries: bool,
 }
-impl BlockProperties for CaveVinesLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(!self.r#berries as u16, 2), (self.r#age as u16, 26u16)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CaveVinesProperties = CaveVinesLikeProperties;
+impl CaveVinesLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#berries: {
                 let value = index % 2;
@@ -553309,6 +555574,37 @@ impl BlockProperties for CaveVinesLikeProperties {
                 value
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CaveVinesLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(!self.r#berries as u16, 2), (self.r#age as u16, 26u16)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553352,7 +555648,7 @@ impl BlockProperties for CaveVinesLikeProperties {
                 block.name, "CaveVinesLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -553445,6 +555741,37 @@ impl BlockProperties for CaveVinesLikeProperties {
 pub struct TntLikeProperties {
     pub r#unstable: bool,
 }
+pub type TntProperties = TntLikeProperties;
+impl TntLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#unstable: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for TntLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#unstable as u16, 2)]
@@ -553455,14 +555782,8 @@ impl BlockProperties for TntLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#unstable: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553506,7 +555827,7 @@ impl BlockProperties for TntLikeProperties {
                 block.name, "TntLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("unstable", if self.r#unstable { "true" } else { "false" })]
@@ -553538,24 +555859,14 @@ pub struct BrownMushroomBlockLikeProperties {
     pub r#up: bool,
     pub r#west: bool,
 }
-impl BlockProperties for BrownMushroomBlockLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#west as u16, 2),
-            (!self.r#up as u16, 2),
-            (!self.r#south as u16, 2),
-            (!self.r#north as u16, 2),
-            (!self.r#east as u16, 2),
-            (!self.r#down as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type BrownMushroomBlockProperties = BrownMushroomBlockLikeProperties;
+pub type RedMushroomBlockProperties = BrownMushroomBlockLikeProperties;
+pub type MushroomStemProperties = BrownMushroomBlockLikeProperties;
+pub type ChorusPlantProperties = BrownMushroomBlockLikeProperties;
+impl BrownMushroomBlockLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % 2;
@@ -553588,6 +555899,44 @@ impl BlockProperties for BrownMushroomBlockLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for BrownMushroomBlockLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#west as u16, 2),
+            (!self.r#up as u16, 2),
+            (!self.r#south as u16, 2),
+            (!self.r#north as u16, 2),
+            (!self.r#east as u16, 2),
+            (!self.r#down as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553637,7 +555986,7 @@ impl BlockProperties for BrownMushroomBlockLikeProperties {
                 block.name, "BrownMushroomBlockLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -553683,25 +556032,13 @@ pub struct GlowLichenLikeProperties {
     pub r#waterlogged: bool,
     pub r#west: bool,
 }
-impl BlockProperties for GlowLichenLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#west as u16, 2),
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#up as u16, 2),
-            (!self.r#south as u16, 2),
-            (!self.r#north as u16, 2),
-            (!self.r#east as u16, 2),
-            (!self.r#down as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type GlowLichenProperties = GlowLichenLikeProperties;
+pub type ResinClumpProperties = GlowLichenLikeProperties;
+pub type SculkVeinProperties = GlowLichenLikeProperties;
+impl GlowLichenLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % 2;
@@ -553739,6 +556076,45 @@ impl BlockProperties for GlowLichenLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for GlowLichenLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#west as u16, 2),
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#up as u16, 2),
+            (!self.r#south as u16, 2),
+            (!self.r#north as u16, 2),
+            (!self.r#east as u16, 2),
+            (!self.r#down as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553785,7 +556161,7 @@ impl BlockProperties for GlowLichenLikeProperties {
                 block.name, "GlowLichenLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -553834,23 +556210,11 @@ pub struct VineLikeProperties {
     pub r#up: bool,
     pub r#west: bool,
 }
-impl BlockProperties for VineLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#west as u16, 2),
-            (!self.r#up as u16, 2),
-            (!self.r#south as u16, 2),
-            (!self.r#north as u16, 2),
-            (!self.r#east as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type VineProperties = VineLikeProperties;
+impl VineLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % 2;
@@ -553878,6 +556242,43 @@ impl BlockProperties for VineLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for VineLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#west as u16, 2),
+            (!self.r#up as u16, 2),
+            (!self.r#south as u16, 2),
+            (!self.r#north as u16, 2),
+            (!self.r#east as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -553921,7 +556322,7 @@ impl BlockProperties for VineLikeProperties {
                 block.name, "VineLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -553964,24 +556365,43 @@ pub struct ResinBrickWallLikeProperties {
     pub r#waterlogged: bool,
     pub r#west: WestWall,
 }
-impl BlockProperties for ResinBrickWallLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#west.to_index(), WestWall::variant_count()),
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#up as u16, 2),
-            (self.r#south.to_index(), SouthWall::variant_count()),
-            (self.r#north.to_index(), NorthWall::variant_count()),
-            (self.r#east.to_index(), EastWall::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type WallProperties = ResinBrickWallLikeProperties;
+pub type ResinBrickWallProperties = ResinBrickWallLikeProperties;
+pub type CobblestoneWallProperties = ResinBrickWallLikeProperties;
+pub type MossyCobblestoneWallProperties = ResinBrickWallLikeProperties;
+pub type BrickWallProperties = ResinBrickWallLikeProperties;
+pub type PrismarineWallProperties = ResinBrickWallLikeProperties;
+pub type RedSandstoneWallProperties = ResinBrickWallLikeProperties;
+pub type MossyStoneBrickWallProperties = ResinBrickWallLikeProperties;
+pub type GraniteWallProperties = ResinBrickWallLikeProperties;
+pub type StoneBrickWallProperties = ResinBrickWallLikeProperties;
+pub type MudBrickWallProperties = ResinBrickWallLikeProperties;
+pub type NetherBrickWallProperties = ResinBrickWallLikeProperties;
+pub type AndesiteWallProperties = ResinBrickWallLikeProperties;
+pub type RedNetherBrickWallProperties = ResinBrickWallLikeProperties;
+pub type SandstoneWallProperties = ResinBrickWallLikeProperties;
+pub type EndStoneBrickWallProperties = ResinBrickWallLikeProperties;
+pub type DioriteWallProperties = ResinBrickWallLikeProperties;
+pub type BlackstoneWallProperties = ResinBrickWallLikeProperties;
+pub type PolishedBlackstoneBrickWallProperties = ResinBrickWallLikeProperties;
+pub type PolishedBlackstoneWallProperties = ResinBrickWallLikeProperties;
+pub type TuffWallProperties = ResinBrickWallLikeProperties;
+pub type PolishedTuffWallProperties = ResinBrickWallLikeProperties;
+pub type TuffBrickWallProperties = ResinBrickWallLikeProperties;
+pub type SulfurWallProperties = ResinBrickWallLikeProperties;
+pub type PolishedSulfurWallProperties = ResinBrickWallLikeProperties;
+pub type SulfurBrickWallProperties = ResinBrickWallLikeProperties;
+pub type CinnabarWallProperties = ResinBrickWallLikeProperties;
+pub type PolishedCinnabarWallProperties = ResinBrickWallLikeProperties;
+pub type CinnabarBrickWallProperties = ResinBrickWallLikeProperties;
+pub type CobbledDeepslateWallProperties = ResinBrickWallLikeProperties;
+pub type PolishedDeepslateWallProperties = ResinBrickWallLikeProperties;
+pub type DeepslateTileWallProperties = ResinBrickWallLikeProperties;
+pub type DeepslateBrickWallProperties = ResinBrickWallLikeProperties;
+impl ResinBrickWallLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % WestWall::variant_count();
@@ -554014,6 +556434,44 @@ impl BlockProperties for ResinBrickWallLikeProperties {
                 EastWall::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for ResinBrickWallLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#west.to_index(), WestWall::variant_count()),
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#up as u16, 2),
+            (self.r#south.to_index(), SouthWall::variant_count()),
+            (self.r#north.to_index(), NorthWall::variant_count()),
+            (self.r#east.to_index(), EastWall::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554091,7 +556549,7 @@ impl BlockProperties for ResinBrickWallLikeProperties {
                 block.name, "ResinBrickWallLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -554134,6 +556592,57 @@ impl BlockProperties for ResinBrickWallLikeProperties {
 pub struct RedstoneOreLikeProperties {
     pub r#lit: bool,
 }
+pub type RedstoneOreProperties = RedstoneOreLikeProperties;
+pub type DeepslateRedstoneOreProperties = RedstoneOreLikeProperties;
+pub type RedstoneTorchProperties = RedstoneOreLikeProperties;
+pub type RedstoneLampProperties = RedstoneOreLikeProperties;
+pub type CandleCakeProperties = RedstoneOreLikeProperties;
+pub type WhiteCandleCakeProperties = RedstoneOreLikeProperties;
+pub type OrangeCandleCakeProperties = RedstoneOreLikeProperties;
+pub type MagentaCandleCakeProperties = RedstoneOreLikeProperties;
+pub type LightBlueCandleCakeProperties = RedstoneOreLikeProperties;
+pub type YellowCandleCakeProperties = RedstoneOreLikeProperties;
+pub type LimeCandleCakeProperties = RedstoneOreLikeProperties;
+pub type PinkCandleCakeProperties = RedstoneOreLikeProperties;
+pub type GrayCandleCakeProperties = RedstoneOreLikeProperties;
+pub type LightGrayCandleCakeProperties = RedstoneOreLikeProperties;
+pub type CyanCandleCakeProperties = RedstoneOreLikeProperties;
+pub type PurpleCandleCakeProperties = RedstoneOreLikeProperties;
+pub type BlueCandleCakeProperties = RedstoneOreLikeProperties;
+pub type BrownCandleCakeProperties = RedstoneOreLikeProperties;
+pub type GreenCandleCakeProperties = RedstoneOreLikeProperties;
+pub type RedCandleCakeProperties = RedstoneOreLikeProperties;
+pub type BlackCandleCakeProperties = RedstoneOreLikeProperties;
+impl RedstoneOreLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#lit: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for RedstoneOreLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#lit as u16, 2)]
@@ -554144,14 +556653,8 @@ impl BlockProperties for RedstoneOreLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#lit: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554218,7 +556721,7 @@ impl BlockProperties for RedstoneOreLikeProperties {
                 block.name, "RedstoneOreLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("lit", if self.r#lit { "true" } else { "false" })]
@@ -554247,21 +556750,27 @@ pub struct CandleLikeProperties {
     pub r#lit: bool,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for CandleLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#lit as u16, 2),
-            ((self.r#candles - 1u8) as u16, 4u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CandleProperties = CandleLikeProperties;
+pub type WhiteCandleProperties = CandleLikeProperties;
+pub type OrangeCandleProperties = CandleLikeProperties;
+pub type MagentaCandleProperties = CandleLikeProperties;
+pub type LightBlueCandleProperties = CandleLikeProperties;
+pub type YellowCandleProperties = CandleLikeProperties;
+pub type LimeCandleProperties = CandleLikeProperties;
+pub type PinkCandleProperties = CandleLikeProperties;
+pub type GrayCandleProperties = CandleLikeProperties;
+pub type LightGrayCandleProperties = CandleLikeProperties;
+pub type CyanCandleProperties = CandleLikeProperties;
+pub type PurpleCandleProperties = CandleLikeProperties;
+pub type BlueCandleProperties = CandleLikeProperties;
+pub type BrownCandleProperties = CandleLikeProperties;
+pub type GreenCandleProperties = CandleLikeProperties;
+pub type RedCandleProperties = CandleLikeProperties;
+pub type BlackCandleProperties = CandleLikeProperties;
+impl CandleLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -554279,6 +556788,41 @@ impl BlockProperties for CandleLikeProperties {
                 value + 1u8
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CandleLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#lit as u16, 2),
+            ((self.r#candles - 1u8) as u16, 4u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554341,7 +556885,7 @@ impl BlockProperties for CandleLikeProperties {
                 block.name, "CandleLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -554395,6 +556939,37 @@ impl BlockProperties for CandleLikeProperties {
 pub struct PaleHangingMossLikeProperties {
     pub r#tip: bool,
 }
+pub type PaleHangingMossProperties = PaleHangingMossLikeProperties;
+impl PaleHangingMossLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#tip: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for PaleHangingMossLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#tip as u16, 2)]
@@ -554405,14 +556980,8 @@ impl BlockProperties for PaleHangingMossLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#tip: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554456,7 +557025,7 @@ impl BlockProperties for PaleHangingMossLikeProperties {
                 block.name, "PaleHangingMossLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("tip", if self.r#tip { "true" } else { "false" })]
@@ -554483,6 +557052,37 @@ impl BlockProperties for PaleHangingMossLikeProperties {
 pub struct BubbleColumnLikeProperties {
     pub r#drag: bool,
 }
+pub type BubbleColumnProperties = BubbleColumnLikeProperties;
+impl BubbleColumnLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#drag: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for BubbleColumnLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#drag as u16, 2)]
@@ -554493,14 +557093,8 @@ impl BlockProperties for BubbleColumnLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#drag: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554544,7 +557138,7 @@ impl BlockProperties for BubbleColumnLikeProperties {
                 block.name, "BubbleColumnLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("drag", if self.r#drag { "true" } else { "false" })]
@@ -554575,23 +557169,49 @@ pub struct OakFenceLikeProperties {
     pub r#waterlogged: bool,
     pub r#west: bool,
 }
-impl BlockProperties for OakFenceLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#west as u16, 2),
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#south as u16, 2),
-            (!self.r#north as u16, 2),
-            (!self.r#east as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type OakFenceProperties = OakFenceLikeProperties;
+pub type IronBarsProperties = OakFenceLikeProperties;
+pub type CopperBarsProperties = OakFenceLikeProperties;
+pub type ExposedCopperBarsProperties = OakFenceLikeProperties;
+pub type WeatheredCopperBarsProperties = OakFenceLikeProperties;
+pub type OxidizedCopperBarsProperties = OakFenceLikeProperties;
+pub type WaxedCopperBarsProperties = OakFenceLikeProperties;
+pub type WaxedExposedCopperBarsProperties = OakFenceLikeProperties;
+pub type WaxedWeatheredCopperBarsProperties = OakFenceLikeProperties;
+pub type WaxedOxidizedCopperBarsProperties = OakFenceLikeProperties;
+pub type GlassPaneProperties = OakFenceLikeProperties;
+pub type NetherBrickFenceProperties = OakFenceLikeProperties;
+pub type WhiteStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type OrangeStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type MagentaStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type LightBlueStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type YellowStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type LimeStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type PinkStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type GrayStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type LightGrayStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type CyanStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type PurpleStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type BlueStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type BrownStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type GreenStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type RedStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type BlackStainedGlassPaneProperties = OakFenceLikeProperties;
+pub type SpruceFenceProperties = OakFenceLikeProperties;
+pub type BirchFenceProperties = OakFenceLikeProperties;
+pub type JungleFenceProperties = OakFenceLikeProperties;
+pub type AcaciaFenceProperties = OakFenceLikeProperties;
+pub type CherryFenceProperties = OakFenceLikeProperties;
+pub type DarkOakFenceProperties = OakFenceLikeProperties;
+pub type PaleOakFenceProperties = OakFenceLikeProperties;
+pub type MangroveFenceProperties = OakFenceLikeProperties;
+pub type BambooFenceProperties = OakFenceLikeProperties;
+pub type CrimsonFenceProperties = OakFenceLikeProperties;
+pub type WarpedFenceProperties = OakFenceLikeProperties;
+impl OakFenceLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#west: {
                 let value = index % 2;
@@ -554619,6 +557239,43 @@ impl BlockProperties for OakFenceLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for OakFenceLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#west as u16, 2),
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#south as u16, 2),
+            (!self.r#north as u16, 2),
+            (!self.r#east as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554703,7 +557360,7 @@ impl BlockProperties for OakFenceLikeProperties {
                 block.name, "OakFenceLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -554744,6 +557401,37 @@ impl BlockProperties for OakFenceLikeProperties {
 pub struct SculkCatalystLikeProperties {
     pub r#bloom: bool,
 }
+pub type SculkCatalystProperties = SculkCatalystLikeProperties;
+impl SculkCatalystLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#bloom: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for SculkCatalystLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#bloom as u16, 2)]
@@ -554754,14 +557442,8 @@ impl BlockProperties for SculkCatalystLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#bloom: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554805,7 +557487,7 @@ impl BlockProperties for SculkCatalystLikeProperties {
                 block.name, "SculkCatalystLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("bloom", if self.r#bloom { "true" } else { "false" })]
@@ -554832,6 +557514,39 @@ impl BlockProperties for SculkCatalystLikeProperties {
 pub struct GrassBlockLikeProperties {
     pub r#snowy: bool,
 }
+pub type GrassBlockProperties = GrassBlockLikeProperties;
+pub type PodzolProperties = GrassBlockLikeProperties;
+pub type MyceliumProperties = GrassBlockLikeProperties;
+impl GrassBlockLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#snowy: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for GrassBlockLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#snowy as u16, 2)]
@@ -554842,14 +557557,8 @@ impl BlockProperties for GrassBlockLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#snowy: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -554896,7 +557605,7 @@ impl BlockProperties for GrassBlockLikeProperties {
                 block.name, "GrassBlockLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("snowy", if self.r#snowy { "true" } else { "false" })]
@@ -554925,21 +557634,22 @@ pub struct OakLeavesLikeProperties {
     pub r#persistent: bool,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for OakLeavesLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (!self.r#persistent as u16, 2),
-            ((self.r#distance - 1u8) as u16, 7u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type LeavesProperties = OakLeavesLikeProperties;
+pub type OakLeavesProperties = OakLeavesLikeProperties;
+pub type SpruceLeavesProperties = OakLeavesLikeProperties;
+pub type BirchLeavesProperties = OakLeavesLikeProperties;
+pub type JungleLeavesProperties = OakLeavesLikeProperties;
+pub type AcaciaLeavesProperties = OakLeavesLikeProperties;
+pub type CherryLeavesProperties = OakLeavesLikeProperties;
+pub type DarkOakLeavesProperties = OakLeavesLikeProperties;
+pub type PaleOakLeavesProperties = OakLeavesLikeProperties;
+pub type MangroveLeavesProperties = OakLeavesLikeProperties;
+pub type AzaleaLeavesProperties = OakLeavesLikeProperties;
+pub type FloweringAzaleaLeavesProperties = OakLeavesLikeProperties;
+impl OakLeavesLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -554957,6 +557667,41 @@ impl BlockProperties for OakLeavesLikeProperties {
                 value + 1u8
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for OakLeavesLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (!self.r#persistent as u16, 2),
+            ((self.r#distance - 1u8) as u16, 7u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555013,7 +557758,7 @@ impl BlockProperties for OakLeavesLikeProperties {
                 block.name, "OakLeavesLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -555076,6 +557821,37 @@ impl BlockProperties for OakLeavesLikeProperties {
 pub struct SnifferEggLikeProperties {
     pub r#hatch: u8,
 }
+pub type SnifferEggProperties = SnifferEggLikeProperties;
+impl SnifferEggLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#hatch: {
+                let value = (index % 3u16) as u8;
+                index /= 3u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for SnifferEggLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#hatch as u16, 3u16)]
@@ -555086,14 +557862,8 @@ impl BlockProperties for SnifferEggLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#hatch: {
-                let value = (index % 3u16) as u8;
-                index /= 3u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555137,7 +557907,7 @@ impl BlockProperties for SnifferEggLikeProperties {
                 block.name, "SnifferEggLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -555178,6 +557948,42 @@ pub struct TurtleEggLikeProperties {
     pub r#eggs: u8,
     pub r#hatch: u8,
 }
+pub type TurtleEggProperties = TurtleEggLikeProperties;
+impl TurtleEggLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#hatch: {
+                let value = (index % 3u16) as u8;
+                index /= 3u16;
+                value
+            },
+            r#eggs: {
+                let value = (index % 4u16) as u8;
+                index /= 4u16;
+                value + 1u8
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for TurtleEggLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -555191,19 +557997,8 @@ impl BlockProperties for TurtleEggLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#hatch: {
-                let value = (index % 3u16) as u8;
-                index /= 3u16;
-                value
-            },
-            r#eggs: {
-                let value = (index % 4u16) as u8;
-                index /= 4u16;
-                value + 1u8
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555247,7 +558042,7 @@ impl BlockProperties for TurtleEggLikeProperties {
                 block.name, "TurtleEggLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -555313,21 +558108,23 @@ pub struct OakHangingSignLikeProperties {
     pub r#rotation: u8,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for OakHangingSignLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#rotation as u16, 16u16),
-            (!self.r#attached as u16, 2),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type HangingSignProperties = OakHangingSignLikeProperties;
+pub type OakHangingSignProperties = OakHangingSignLikeProperties;
+pub type SpruceHangingSignProperties = OakHangingSignLikeProperties;
+pub type BirchHangingSignProperties = OakHangingSignLikeProperties;
+pub type AcaciaHangingSignProperties = OakHangingSignLikeProperties;
+pub type CherryHangingSignProperties = OakHangingSignLikeProperties;
+pub type JungleHangingSignProperties = OakHangingSignLikeProperties;
+pub type DarkOakHangingSignProperties = OakHangingSignLikeProperties;
+pub type PaleOakHangingSignProperties = OakHangingSignLikeProperties;
+pub type CrimsonHangingSignProperties = OakHangingSignLikeProperties;
+pub type WarpedHangingSignProperties = OakHangingSignLikeProperties;
+pub type MangroveHangingSignProperties = OakHangingSignLikeProperties;
+pub type BambooHangingSignProperties = OakHangingSignLikeProperties;
+impl OakHangingSignLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -555345,6 +558142,41 @@ impl BlockProperties for OakHangingSignLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for OakHangingSignLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#rotation as u16, 16u16),
+            (!self.r#attached as u16, 2),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555402,7 +558234,7 @@ impl BlockProperties for OakHangingSignLikeProperties {
                 block.name, "OakHangingSignLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -555481,17 +558313,11 @@ pub struct DaylightDetectorLikeProperties {
     pub r#inverted: bool,
     pub r#power: u8,
 }
-impl BlockProperties for DaylightDetectorLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(self.r#power as u16, 16u16), (!self.r#inverted as u16, 2)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type DaylightDetectorProperties = DaylightDetectorLikeProperties;
+impl DaylightDetectorLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#power: {
                 let value = (index % 16u16) as u8;
@@ -555504,6 +558330,37 @@ impl BlockProperties for DaylightDetectorLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for DaylightDetectorLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(self.r#power as u16, 16u16), (!self.r#inverted as u16, 2)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555547,7 +558404,7 @@ impl BlockProperties for DaylightDetectorLikeProperties {
                 block.name, "DaylightDetectorLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -555620,6 +558477,39 @@ impl BlockProperties for DaylightDetectorLikeProperties {
 pub struct WaterCauldronLikeProperties {
     pub r#level: u8,
 }
+pub type CauldronProperties = WaterCauldronLikeProperties;
+pub type WaterCauldronProperties = WaterCauldronLikeProperties;
+pub type PowderSnowCauldronProperties = WaterCauldronLikeProperties;
+impl WaterCauldronLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#level: {
+                let value = (index % 3u16) as u8;
+                index /= 3u16;
+                value + 1u8
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for WaterCauldronLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [((self.r#level - 1u8) as u16, 3u16)]
@@ -555630,14 +558520,8 @@ impl BlockProperties for WaterCauldronLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#level: {
-                let value = (index % 3u16) as u8;
-                index /= 3u16;
-                value + 1u8
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555684,7 +558568,7 @@ impl BlockProperties for WaterCauldronLikeProperties {
                 block.name, "WaterCauldronLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -555727,22 +558611,11 @@ pub struct MangrovePropaguleLikeProperties {
     pub r#stage: u8,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for MangrovePropaguleLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#waterlogged as u16, 2),
-            (self.r#stage as u16, 2u16),
-            (!self.r#hanging as u16, 2),
-            (self.r#age as u16, 5u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type MangrovePropaguleProperties = MangrovePropaguleLikeProperties;
+impl MangrovePropaguleLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -555765,6 +558638,42 @@ impl BlockProperties for MangrovePropaguleLikeProperties {
                 value
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for MangrovePropaguleLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#waterlogged as u16, 2),
+            (self.r#stage as u16, 2u16),
+            (!self.r#hanging as u16, 2),
+            (self.r#age as u16, 5u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555808,7 +558717,7 @@ impl BlockProperties for MangrovePropaguleLikeProperties {
                 block.name, "MangrovePropaguleLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -555880,17 +558789,20 @@ pub struct LanternLikeProperties {
     pub r#hanging: bool,
     pub r#waterlogged: bool,
 }
-impl BlockProperties for LanternLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [(!self.r#waterlogged as u16, 2), (!self.r#hanging as u16, 2)]
-            .iter()
-            .fold((0, 1), |(curr, mul), &(val, count)| {
-                (curr + val * mul, mul * count)
-            });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type LanternProperties = LanternLikeProperties;
+pub type SoulLanternProperties = LanternLikeProperties;
+pub type CopperLanternProperties = LanternLikeProperties;
+pub type ExposedCopperLanternProperties = LanternLikeProperties;
+pub type WeatheredCopperLanternProperties = LanternLikeProperties;
+pub type OxidizedCopperLanternProperties = LanternLikeProperties;
+pub type WaxedCopperLanternProperties = LanternLikeProperties;
+pub type WaxedExposedCopperLanternProperties = LanternLikeProperties;
+pub type WaxedWeatheredCopperLanternProperties = LanternLikeProperties;
+pub type WaxedOxidizedCopperLanternProperties = LanternLikeProperties;
+impl LanternLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#waterlogged: {
                 let value = index % 2;
@@ -555903,6 +558815,37 @@ impl BlockProperties for LanternLikeProperties {
                 value == 0
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for LanternLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [(!self.r#waterlogged as u16, 2), (!self.r#hanging as u16, 2)]
+            .iter()
+            .fold((0, 1), |(curr, mul), &(val, count)| {
+                (curr + val * mul, mul * count)
+            });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -555958,7 +558901,7 @@ impl BlockProperties for LanternLikeProperties {
                 block.name, "LanternLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -555993,6 +558936,94 @@ impl BlockProperties for LanternLikeProperties {
 pub struct PaleOakWoodLikeProperties {
     pub r#axis: Axis,
 }
+pub type PaleOakWoodProperties = PaleOakWoodLikeProperties;
+pub type OakLogProperties = PaleOakWoodLikeProperties;
+pub type SpruceLogProperties = PaleOakWoodLikeProperties;
+pub type BirchLogProperties = PaleOakWoodLikeProperties;
+pub type JungleLogProperties = PaleOakWoodLikeProperties;
+pub type AcaciaLogProperties = PaleOakWoodLikeProperties;
+pub type CherryLogProperties = PaleOakWoodLikeProperties;
+pub type DarkOakLogProperties = PaleOakWoodLikeProperties;
+pub type PaleOakLogProperties = PaleOakWoodLikeProperties;
+pub type MangroveLogProperties = PaleOakWoodLikeProperties;
+pub type MuddyMangroveRootsProperties = PaleOakWoodLikeProperties;
+pub type BambooBlockProperties = PaleOakWoodLikeProperties;
+pub type StrippedSpruceLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedBirchLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedJungleLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedAcaciaLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedCherryLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedDarkOakLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedPaleOakLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedOakLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedMangroveLogProperties = PaleOakWoodLikeProperties;
+pub type StrippedBambooBlockProperties = PaleOakWoodLikeProperties;
+pub type OakWoodProperties = PaleOakWoodLikeProperties;
+pub type SpruceWoodProperties = PaleOakWoodLikeProperties;
+pub type BirchWoodProperties = PaleOakWoodLikeProperties;
+pub type JungleWoodProperties = PaleOakWoodLikeProperties;
+pub type AcaciaWoodProperties = PaleOakWoodLikeProperties;
+pub type CherryWoodProperties = PaleOakWoodLikeProperties;
+pub type DarkOakWoodProperties = PaleOakWoodLikeProperties;
+pub type MangroveWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedOakWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedSpruceWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedBirchWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedJungleWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedAcaciaWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedCherryWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedDarkOakWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedPaleOakWoodProperties = PaleOakWoodLikeProperties;
+pub type StrippedMangroveWoodProperties = PaleOakWoodLikeProperties;
+pub type BasaltProperties = PaleOakWoodLikeProperties;
+pub type PolishedBasaltProperties = PaleOakWoodLikeProperties;
+pub type QuartzPillarProperties = PaleOakWoodLikeProperties;
+pub type HayBlockProperties = PaleOakWoodLikeProperties;
+pub type PurpurPillarProperties = PaleOakWoodLikeProperties;
+pub type BoneBlockProperties = PaleOakWoodLikeProperties;
+pub type WarpedStemProperties = PaleOakWoodLikeProperties;
+pub type StrippedWarpedStemProperties = PaleOakWoodLikeProperties;
+pub type WarpedHyphaeProperties = PaleOakWoodLikeProperties;
+pub type StrippedWarpedHyphaeProperties = PaleOakWoodLikeProperties;
+pub type CrimsonStemProperties = PaleOakWoodLikeProperties;
+pub type StrippedCrimsonStemProperties = PaleOakWoodLikeProperties;
+pub type CrimsonHyphaeProperties = PaleOakWoodLikeProperties;
+pub type StrippedCrimsonHyphaeProperties = PaleOakWoodLikeProperties;
+pub type DeepslateProperties = PaleOakWoodLikeProperties;
+pub type InfestedDeepslateProperties = PaleOakWoodLikeProperties;
+pub type OchreFroglightProperties = PaleOakWoodLikeProperties;
+pub type VerdantFroglightProperties = PaleOakWoodLikeProperties;
+pub type PearlescentFroglightProperties = PaleOakWoodLikeProperties;
+impl PaleOakWoodLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#axis: {
+                let value = index % Axis::variant_count();
+                index /= Axis::variant_count();
+                Axis::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for PaleOakWoodLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#axis.to_index(), Axis::variant_count())]
@@ -556003,14 +559034,8 @@ impl BlockProperties for PaleOakWoodLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#axis: {
-                let value = index % Axis::variant_count();
-                index /= Axis::variant_count();
-                Axis::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556114,7 +559139,7 @@ impl BlockProperties for PaleOakWoodLikeProperties {
                 block.name, "PaleOakWoodLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![("axis", self.r#axis.to_value())]
@@ -556142,6 +559167,51 @@ pub struct IronChainLikeProperties {
     pub r#axis: Axis,
     pub r#waterlogged: bool,
 }
+pub type ChainProperties = IronChainLikeProperties;
+pub type IronChainProperties = IronChainLikeProperties;
+pub type CopperChainProperties = IronChainLikeProperties;
+pub type ExposedCopperChainProperties = IronChainLikeProperties;
+pub type WeatheredCopperChainProperties = IronChainLikeProperties;
+pub type OxidizedCopperChainProperties = IronChainLikeProperties;
+pub type WaxedCopperChainProperties = IronChainLikeProperties;
+pub type WaxedExposedCopperChainProperties = IronChainLikeProperties;
+pub type WaxedWeatheredCopperChainProperties = IronChainLikeProperties;
+pub type WaxedOxidizedCopperChainProperties = IronChainLikeProperties;
+impl IronChainLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#axis: {
+                let value = index % Axis::variant_count();
+                index /= Axis::variant_count();
+                Axis::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for IronChainLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -556155,19 +559225,8 @@ impl BlockProperties for IronChainLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#axis: {
-                let value = index % Axis::variant_count();
-                index /= Axis::variant_count();
-                Axis::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556222,7 +559281,7 @@ impl BlockProperties for IronChainLikeProperties {
                 block.name, "IronChainLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -556259,24 +559318,11 @@ pub struct CreakingHeartLikeProperties {
     pub r#creaking_heart_state: CreakingHeartState,
     pub r#natural: bool,
 }
-impl BlockProperties for CreakingHeartLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (!self.r#natural as u16, 2),
-            (
-                self.r#creaking_heart_state.to_index(),
-                CreakingHeartState::variant_count(),
-            ),
-            (self.r#axis.to_index(), Axis::variant_count()),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type CreakingHeartProperties = CreakingHeartLikeProperties;
+impl CreakingHeartLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#natural: {
                 let value = index % 2;
@@ -556294,6 +559340,44 @@ impl BlockProperties for CreakingHeartLikeProperties {
                 Axis::from_index(value)
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for CreakingHeartLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (!self.r#natural as u16, 2),
+            (
+                self.r#creaking_heart_state.to_index(),
+                CreakingHeartState::variant_count(),
+            ),
+            (self.r#axis.to_index(), Axis::variant_count()),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556337,7 +559421,7 @@ impl BlockProperties for CreakingHeartLikeProperties {
                 block.name, "CreakingHeartLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -556376,6 +559460,45 @@ impl BlockProperties for CreakingHeartLikeProperties {
 pub struct OakSaplingLikeProperties {
     pub r#stage: u8,
 }
+pub type SaplingProperties = OakSaplingLikeProperties;
+pub type OakSaplingProperties = OakSaplingLikeProperties;
+pub type SpruceSaplingProperties = OakSaplingLikeProperties;
+pub type BirchSaplingProperties = OakSaplingLikeProperties;
+pub type JungleSaplingProperties = OakSaplingLikeProperties;
+pub type AcaciaSaplingProperties = OakSaplingLikeProperties;
+pub type CherrySaplingProperties = OakSaplingLikeProperties;
+pub type DarkOakSaplingProperties = OakSaplingLikeProperties;
+pub type PaleOakSaplingProperties = OakSaplingLikeProperties;
+impl OakSaplingLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#stage: {
+                let value = (index % 2u16) as u8;
+                index /= 2u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for OakSaplingLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#stage as u16, 2u16)]
@@ -556386,14 +559509,8 @@ impl BlockProperties for OakSaplingLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#stage: {
-                let value = (index % 2u16) as u8;
-                index /= 2u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556447,7 +559564,7 @@ impl BlockProperties for OakSaplingLikeProperties {
                 block.name, "OakSaplingLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -556487,21 +559604,11 @@ pub struct BambooLikeProperties {
     pub r#leaves: BambooLeaves,
     pub r#stage: u8,
 }
-impl BlockProperties for BambooLikeProperties {
-    fn to_index(&self) -> u16 {
-        let (index, _) = [
-            (self.r#stage as u16, 2u16),
-            (self.r#leaves.to_index(), BambooLeaves::variant_count()),
-            (self.r#age as u16, 2u16),
-        ]
-        .iter()
-        .fold((0, 1), |(curr, mul), &(val, count)| {
-            (curr + val * mul, mul * count)
-        });
-        index
-    }
-    #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
+pub type BambooProperties = BambooLikeProperties;
+impl BambooLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
         Self {
             r#stage: {
                 let value = (index % 2u16) as u8;
@@ -556519,6 +559626,41 @@ impl BlockProperties for BambooLikeProperties {
                 value
             },
         }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
+impl BlockProperties for BambooLikeProperties {
+    fn to_index(&self) -> u16 {
+        let (index, _) = [
+            (self.r#stage as u16, 2u16),
+            (self.r#leaves.to_index(), BambooLeaves::variant_count()),
+            (self.r#age as u16, 2u16),
+        ]
+        .iter()
+        .fold((0, 1), |(curr, mul), &(val, count)| {
+            (curr + val * mul, mul * count)
+        });
+        index
+    }
+    #[allow(unused_assignments)]
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556562,7 +559704,7 @@ impl BlockProperties for BambooLikeProperties {
                 block.name, "BambooLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -556622,6 +559764,41 @@ impl BlockProperties for BambooLikeProperties {
 pub struct WheatLikeProperties {
     pub r#age: u8,
 }
+pub type WheatProperties = WheatLikeProperties;
+pub type PumpkinStemProperties = WheatLikeProperties;
+pub type MelonStemProperties = WheatLikeProperties;
+pub type CarrotsProperties = WheatLikeProperties;
+pub type PotatoesProperties = WheatLikeProperties;
+impl WheatLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 8u16) as u8;
+                index /= 8u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for WheatLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#age as u16, 8u16)]
@@ -556632,14 +559809,8 @@ impl BlockProperties for WheatLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 8u16) as u8;
-                index /= 8u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556690,7 +559861,7 @@ impl BlockProperties for WheatLikeProperties {
                 block.name, "WheatLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -556741,6 +559912,42 @@ pub struct SeaPickleLikeProperties {
     pub r#pickles: u8,
     pub r#waterlogged: bool,
 }
+pub type SeaPickleProperties = SeaPickleLikeProperties;
+impl SeaPickleLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#pickles: {
+                let value = (index % 4u16) as u8;
+                index /= 4u16;
+                value + 1u8
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for SeaPickleLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -556754,19 +559961,8 @@ impl BlockProperties for SeaPickleLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#pickles: {
-                let value = (index % 4u16) as u8;
-                index /= 4u16;
-                value + 1u8
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556810,7 +560006,7 @@ impl BlockProperties for SeaPickleLikeProperties {
                 block.name, "SeaPickleLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -556862,6 +560058,69 @@ impl BlockProperties for SeaPickleLikeProperties {
 pub struct MangroveRootsLikeProperties {
     pub r#waterlogged: bool,
 }
+pub type MangroveRootsProperties = MangroveRootsLikeProperties;
+pub type BarrierProperties = MangroveRootsLikeProperties;
+pub type DeadTubeCoralProperties = MangroveRootsLikeProperties;
+pub type DeadBrainCoralProperties = MangroveRootsLikeProperties;
+pub type DeadBubbleCoralProperties = MangroveRootsLikeProperties;
+pub type DeadFireCoralProperties = MangroveRootsLikeProperties;
+pub type DeadHornCoralProperties = MangroveRootsLikeProperties;
+pub type TubeCoralProperties = MangroveRootsLikeProperties;
+pub type BrainCoralProperties = MangroveRootsLikeProperties;
+pub type BubbleCoralProperties = MangroveRootsLikeProperties;
+pub type FireCoralProperties = MangroveRootsLikeProperties;
+pub type HornCoralProperties = MangroveRootsLikeProperties;
+pub type DeadTubeCoralFanProperties = MangroveRootsLikeProperties;
+pub type DeadBrainCoralFanProperties = MangroveRootsLikeProperties;
+pub type DeadBubbleCoralFanProperties = MangroveRootsLikeProperties;
+pub type DeadFireCoralFanProperties = MangroveRootsLikeProperties;
+pub type DeadHornCoralFanProperties = MangroveRootsLikeProperties;
+pub type TubeCoralFanProperties = MangroveRootsLikeProperties;
+pub type BrainCoralFanProperties = MangroveRootsLikeProperties;
+pub type BubbleCoralFanProperties = MangroveRootsLikeProperties;
+pub type FireCoralFanProperties = MangroveRootsLikeProperties;
+pub type HornCoralFanProperties = MangroveRootsLikeProperties;
+pub type ConduitProperties = MangroveRootsLikeProperties;
+pub type CopperGrateProperties = MangroveRootsLikeProperties;
+pub type ExposedCopperGrateProperties = MangroveRootsLikeProperties;
+pub type WeatheredCopperGrateProperties = MangroveRootsLikeProperties;
+pub type OxidizedCopperGrateProperties = MangroveRootsLikeProperties;
+pub type WaxedCopperGrateProperties = MangroveRootsLikeProperties;
+pub type WaxedExposedCopperGrateProperties = MangroveRootsLikeProperties;
+pub type WaxedWeatheredCopperGrateProperties = MangroveRootsLikeProperties;
+pub type WaxedOxidizedCopperGrateProperties = MangroveRootsLikeProperties;
+pub type HangingRootsProperties = MangroveRootsLikeProperties;
+pub type HeavyCoreProperties = MangroveRootsLikeProperties;
+impl MangroveRootsLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for MangroveRootsLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(!self.r#waterlogged as u16, 2)]
@@ -556872,14 +560131,8 @@ impl BlockProperties for MangroveRootsLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -556958,7 +560211,7 @@ impl BlockProperties for MangroveRootsLikeProperties {
                 block.name, "MangroveRootsLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -556989,6 +560242,54 @@ pub struct OakSignLikeProperties {
     pub r#rotation: u8,
     pub r#waterlogged: bool,
 }
+pub type SignProperties = OakSignLikeProperties;
+pub type OakSignProperties = OakSignLikeProperties;
+pub type SpruceSignProperties = OakSignLikeProperties;
+pub type BirchSignProperties = OakSignLikeProperties;
+pub type AcaciaSignProperties = OakSignLikeProperties;
+pub type CherrySignProperties = OakSignLikeProperties;
+pub type JungleSignProperties = OakSignLikeProperties;
+pub type DarkOakSignProperties = OakSignLikeProperties;
+pub type PaleOakSignProperties = OakSignLikeProperties;
+pub type MangroveSignProperties = OakSignLikeProperties;
+pub type BambooSignProperties = OakSignLikeProperties;
+pub type CrimsonSignProperties = OakSignLikeProperties;
+pub type WarpedSignProperties = OakSignLikeProperties;
+impl OakSignLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#rotation: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for OakSignLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -557002,19 +560303,8 @@ impl BlockProperties for OakSignLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#rotation: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -557072,7 +560362,7 @@ impl BlockProperties for OakSignLikeProperties {
                 block.name, "OakSignLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -557149,6 +560439,41 @@ pub struct RailLikeProperties {
     pub r#shape: RailShape,
     pub r#waterlogged: bool,
 }
+impl RailLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#shape: {
+                let value = index % RailShape::variant_count();
+                index /= RailShape::variant_count();
+                RailShape::from_index(value)
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for RailLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -557162,19 +560487,8 @@ impl BlockProperties for RailLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#shape: {
-                let value = index % RailShape::variant_count();
-                index /= RailShape::variant_count();
-                RailShape::from_index(value)
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -557218,7 +560532,7 @@ impl BlockProperties for RailLikeProperties {
                 block.name, "RailLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -557254,6 +560568,42 @@ pub struct LightLikeProperties {
     pub r#level: u8,
     pub r#waterlogged: bool,
 }
+pub type LightProperties = LightLikeProperties;
+impl LightLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#waterlogged: {
+                let value = index % 2;
+                index /= 2;
+                value == 0
+            },
+            r#level: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for LightLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [
@@ -557267,19 +560617,8 @@ impl BlockProperties for LightLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#waterlogged: {
-                let value = index % 2;
-                index /= 2;
-                value == 0
-            },
-            r#level: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -557323,7 +560662,7 @@ impl BlockProperties for LightLikeProperties {
                 block.name, "LightLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![
@@ -557399,6 +560738,53 @@ impl BlockProperties for LightLikeProperties {
 pub struct WhiteBannerLikeProperties {
     pub r#rotation: u8,
 }
+pub type BannerProperties = WhiteBannerLikeProperties;
+pub type WhiteBannerProperties = WhiteBannerLikeProperties;
+pub type OrangeBannerProperties = WhiteBannerLikeProperties;
+pub type MagentaBannerProperties = WhiteBannerLikeProperties;
+pub type LightBlueBannerProperties = WhiteBannerLikeProperties;
+pub type YellowBannerProperties = WhiteBannerLikeProperties;
+pub type LimeBannerProperties = WhiteBannerLikeProperties;
+pub type PinkBannerProperties = WhiteBannerLikeProperties;
+pub type GrayBannerProperties = WhiteBannerLikeProperties;
+pub type LightGrayBannerProperties = WhiteBannerLikeProperties;
+pub type CyanBannerProperties = WhiteBannerLikeProperties;
+pub type PurpleBannerProperties = WhiteBannerLikeProperties;
+pub type BlueBannerProperties = WhiteBannerLikeProperties;
+pub type BrownBannerProperties = WhiteBannerLikeProperties;
+pub type GreenBannerProperties = WhiteBannerLikeProperties;
+pub type RedBannerProperties = WhiteBannerLikeProperties;
+pub type BlackBannerProperties = WhiteBannerLikeProperties;
+impl WhiteBannerLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#rotation: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for WhiteBannerLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#rotation as u16, 16u16)]
@@ -557409,14 +560795,8 @@ impl BlockProperties for WhiteBannerLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#rotation: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -557478,7 +560858,7 @@ impl BlockProperties for WhiteBannerLikeProperties {
                 block.name, "WhiteBannerLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -557544,6 +560924,38 @@ impl BlockProperties for WhiteBannerLikeProperties {
 pub struct WaterLikeProperties {
     pub r#level: u8,
 }
+pub type WaterProperties = WaterLikeProperties;
+pub type LavaProperties = WaterLikeProperties;
+impl WaterLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#level: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for WaterLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#level as u16, 16u16)]
@@ -557554,14 +560966,8 @@ impl BlockProperties for WaterLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#level: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -557605,7 +561011,7 @@ impl BlockProperties for WaterLikeProperties {
                 block.name, "WaterLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -557671,6 +561077,39 @@ impl BlockProperties for WaterLikeProperties {
 pub struct KelpLikeProperties {
     pub r#age: u8,
 }
+pub type KelpProperties = KelpLikeProperties;
+pub type WeepingVinesProperties = KelpLikeProperties;
+pub type TwistingVinesProperties = KelpLikeProperties;
+impl KelpLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 26u16) as u8;
+                index /= 26u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for KelpLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#age as u16, 26u16)]
@@ -557681,14 +561120,8 @@ impl BlockProperties for KelpLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 26u16) as u8;
-                index /= 26u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -557735,7 +561168,7 @@ impl BlockProperties for KelpLikeProperties {
                 block.name, "KelpLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -557821,6 +561254,39 @@ impl BlockProperties for KelpLikeProperties {
 pub struct LightWeightedPressurePlateLikeProperties {
     pub r#power: u8,
 }
+pub type LightWeightedPressurePlateProperties = LightWeightedPressurePlateLikeProperties;
+pub type HeavyWeightedPressurePlateProperties = LightWeightedPressurePlateLikeProperties;
+pub type TargetProperties = LightWeightedPressurePlateLikeProperties;
+impl LightWeightedPressurePlateLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#power: {
+                let value = (index % 16u16) as u8;
+                index /= 16u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for LightWeightedPressurePlateLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#power as u16, 16u16)]
@@ -557831,14 +561297,8 @@ impl BlockProperties for LightWeightedPressurePlateLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#power: {
-                let value = (index % 16u16) as u8;
-                index /= 16u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -557887,7 +561347,7 @@ impl BlockProperties for LightWeightedPressurePlateLikeProperties {
                 block.name, "LightWeightedPressurePlateLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -557953,6 +561413,37 @@ impl BlockProperties for LightWeightedPressurePlateLikeProperties {
 pub struct TorchflowerCropLikeProperties {
     pub r#age: u8,
 }
+pub type TorchflowerCropProperties = TorchflowerCropLikeProperties;
+impl TorchflowerCropLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 2u16) as u8;
+                index /= 2u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for TorchflowerCropLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#age as u16, 2u16)]
@@ -557963,14 +561454,8 @@ impl BlockProperties for TorchflowerCropLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 2u16) as u8;
-                index /= 2u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -558014,7 +561499,7 @@ impl BlockProperties for TorchflowerCropLikeProperties {
                 block.name, "TorchflowerCropLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
@@ -558052,6 +561537,40 @@ impl BlockProperties for TorchflowerCropLikeProperties {
 pub struct NetherWartLikeProperties {
     pub r#age: u8,
 }
+pub type NetherWartProperties = NetherWartLikeProperties;
+pub type BeetrootsProperties = NetherWartLikeProperties;
+pub type FrostedIceProperties = NetherWartLikeProperties;
+pub type SweetBerryBushProperties = NetherWartLikeProperties;
+impl NetherWartLikeProperties {
+    #[inline]
+    #[must_use]
+    pub fn from_index(mut index: u16) -> Self {
+        Self {
+            r#age: {
+                let value = (index % 4u16) as u8;
+                index /= 4u16;
+                value
+            },
+        }
+    }
+    #[inline]
+    #[must_use]
+    pub fn from_state_id(id: BlockStateId) -> Self {
+        let block = Block::from_state_id(id);
+        let min_id = block.states[0].id.as_u16();
+        Self::from_index(id.as_u16() - min_id)
+    }
+    #[inline]
+    #[must_use]
+    pub fn to_state_id(&self, block: &Block) -> BlockStateId {
+        <Self as BlockProperties>::to_state_id(self, block)
+    }
+    #[inline]
+    #[must_use]
+    pub fn default(block: &Block) -> Self {
+        <Self as BlockProperties>::default(block)
+    }
+}
 impl BlockProperties for NetherWartLikeProperties {
     fn to_index(&self) -> u16 {
         let (index, _) = [(self.r#age as u16, 4u16)]
@@ -558062,14 +561581,8 @@ impl BlockProperties for NetherWartLikeProperties {
         index
     }
     #[allow(unused_assignments)]
-    fn from_index(mut index: u16) -> Self {
-        Self {
-            r#age: {
-                let value = (index % 4u16) as u8;
-                index /= 4u16;
-                value
-            },
-        }
+    fn from_index(index: u16) -> Self {
+        Self::from_index(index)
     }
     #[inline]
     #[allow(clippy::manual_range_patterns)]
@@ -558119,7 +561632,7 @@ impl BlockProperties for NetherWartLikeProperties {
                 block.name, "NetherWartLikeProperties"
             );
         }
-        Self::from_state_id(block.default_state.id, block)
+        Self::from_state_id(block.default_state.id)
     }
     fn to_props(&self) -> Vec<(&'static str, &'static str)> {
         vec![(
