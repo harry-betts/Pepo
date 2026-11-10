@@ -3,6 +3,7 @@
 //! Each probe reads a corpus (one case per line), runs the Pumpkin implementation and prints one
 //! result line per case. The matching vanilla oracle (tools/parity/oracle/*.java) prints the same
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
+mod noise;
 mod random;
 
 use std::io::{BufWriter, Write};
@@ -18,6 +19,7 @@ fn main() {
     let mut out = BufWriter::new(stdout.lock());
     match args[1].as_str() {
         "random" => random::run(&corpus, &mut out),
+        "noise" => noise::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");
             std::process::exit(2);
