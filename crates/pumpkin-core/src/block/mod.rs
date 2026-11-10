@@ -533,19 +533,11 @@ pub fn drop_loot(
 }
 
 pub fn calc_block_breaking(player: &Player, state: &BlockState, block: &'static Block) -> f32 {
-    let hardness = state.hardness;
-    #[expect(clippy::float_cmp)]
-    if hardness == -1.0 {
-        // unbreakable
-        return 0.0;
-    }
-    let i = if player.can_harvest(state, block) {
-        30.0
-    } else {
-        100.0
-    };
-
-    player.get_mining_speed(block) / hardness / i
+    crate::entity::mining::destroy_progress(
+        player.get_mining_speed(block),
+        state.hardness,
+        player.can_harvest(state, block),
+    )
 }
 
 #[derive(PartialEq, Eq, Debug)]

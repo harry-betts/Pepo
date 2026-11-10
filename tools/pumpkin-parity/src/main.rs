@@ -5,7 +5,15 @@
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
 mod clientbound;
+mod combat;
+mod damage_data;
+mod effect_data;
+mod effects;
+mod enchant_data;
+mod enchanting;
 mod feature_order;
+mod item_data;
+mod mining;
 mod mth;
 mod packet_readers;
 mod packets;
@@ -19,6 +27,7 @@ mod noise_fill;
 mod random;
 mod router;
 mod seeds;
+mod xp;
 mod worldgen;
 
 use std::io::{BufWriter, Write};
@@ -81,6 +90,15 @@ fn main() {
         "feature_order" => feature_order::run(&corpus, &mut out),
         "packets" => packets::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
+        "combat" => combat::run(&corpus, &mut out),
+        "effects" => effects::run(&corpus, &mut out),
+        "xp" => xp::run(&corpus, &mut out),
+        "enchant_data" => enchant_data::run(&corpus, &mut out),
+        "enchanting" => enchanting::run(&corpus, &mut out),
+        "mining" => mining::run(&corpus, &mut out),
+        "item_data" => item_data::run(&corpus, &mut out),
+        "damage_data" => damage_data::run(&corpus, &mut out),
+        "effect_data" => effect_data::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");
             std::process::exit(2);

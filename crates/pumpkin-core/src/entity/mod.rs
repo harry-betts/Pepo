@@ -88,6 +88,7 @@ pub mod effect;
 pub mod experience_orb;
 pub mod falling;
 pub mod hunger;
+pub mod mining;
 pub mod interaction;
 pub mod item;
 pub mod item_steerable;
@@ -108,7 +109,7 @@ pub mod weak_slot;
 
 pub use lightning::LightningBoltEntity;
 
-pub(crate) mod combat;
+pub mod combat;
 pub mod predicate;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

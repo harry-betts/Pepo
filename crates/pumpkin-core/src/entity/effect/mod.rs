@@ -1,3 +1,6 @@
+pub mod absorption;
+pub mod active;
+pub mod bad_omen;
 pub mod hunger;
 pub mod infested;
 pub mod oozing;
@@ -18,6 +21,18 @@ use tracing::warn;
 use crate::entity::living::LivingEntity;
 use crate::entity::{NBTStorage, NBTStorageInit};
 
+/// Vanilla's `base >> amplifier` periodic check (`Regeneration`/`Poison`/`Wither`): the shift distance wraps at 32
+/// like Java's `int` shift, and a non-positive interval means "every tick".
+#[must_use]
+pub const fn periodic_tick(base: i32, duration: i32, amplifier: u8) -> bool {
+    let interval = base >> (amplifier & 31);
+    if interval > 0 {
+        duration % interval == 0
+    } else {
+        true
+    }
+}
+
 pub trait MobEffect: Send + Sync {
     /// Returns true if `apply_effect_tick` should be called for the current tick and duration.
     fn should_apply_effect_tick(&self, _duration: i32, _amplifier: u8) -> bool {
@@ -26,6 +41,11 @@ pub trait MobEffect: Send + Sync {
 
     /// Applies periodic/tick-based effect logic on a living entity.
     fn apply_effect_tick(&self, _living: &LivingEntity, _amplifier: u8) {}
+
+    /// Vanilla's boolean result of `applyEffectTick`: returning `false` makes the effect end immediately.
+    fn keep_after_tick(&self, _living: &LivingEntity, _amplifier: u8) -> bool {
+        true
+    }
 
     /// Called when an entity carrying this effect is hurt.
     fn on_mob_hurt(
@@ -41,6 +61,8 @@ pub trait MobEffect: Send + Sync {
     fn on_mob_death(&self, _living: &LivingEntity, _amplifier: u8, _damage_type: &DamageType) {}
 }
 
+pub static ABSORPTION: absorption::AbsorptionMobEffect = absorption::AbsorptionMobEffect;
+pub static BAD_OMEN: bad_omen::BadOmenMobEffect = bad_omen::BadOmenMobEffect;
 pub static REGENERATION: regeneration::RegenerationMobEffect = regeneration::RegenerationMobEffect;
 pub static POISON: poison::PoisonMobEffect = poison::PoisonMobEffect;
 pub static WITHER: wither::WitherMobEffect = wither::WitherMobEffect;
@@ -54,7 +76,11 @@ pub static WIND_CHARGED: wind_charged::WindChargedMobEffect = wind_charged::Wind
 
 #[must_use]
 pub fn get_mob_effect(effect: &'static StatusEffect) -> Option<&'static dyn MobEffect> {
-    if effect == &StatusEffect::REGENERATION {
+    if effect == &StatusEffect::ABSORPTION {
+        Some(&ABSORPTION)
+    } else if effect == &StatusEffect::BAD_OMEN {
+        Some(&BAD_OMEN)
+    } else if effect == &StatusEffect::REGENERATION {
         Some(&REGENERATION)
     } else if effect == &StatusEffect::POISON {
         Some(&POISON)

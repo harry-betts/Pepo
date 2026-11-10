@@ -7,15 +7,7 @@ pub struct PoisonMobEffect;
 
 impl MobEffect for PoisonMobEffect {
     fn should_apply_effect_tick(&self, duration: i32, amplifier: u8) -> bool {
-        if duration <= 0 {
-            return false;
-        }
-        let tick_rate = 25 >> amplifier.min(4);
-        if tick_rate > 0 {
-            (duration as u32).is_multiple_of(tick_rate as u32)
-        } else {
-            true
-        }
+        super::periodic_tick(25, duration, amplifier)
     }
 
     fn apply_effect_tick(&self, living: &LivingEntity, _amplifier: u8) {
@@ -27,10 +19,8 @@ impl MobEffect for PoisonMobEffect {
                 .load()
                 .get_entity_by_id(living.entity.entity_id)
         {
-            let damage_amount = (current_health - 1.0).min(1.0);
-            if damage_amount > 0.0 {
-                dyn_self.damage(&*dyn_self, damage_amount, DamageType::MAGIC);
-            }
+            // Vanilla hurts for exactly 1.0 whenever health > 1.0 (it can leave 0.5 hearts' worth of health).
+            dyn_self.damage(&*dyn_self, 1.0, DamageType::MAGIC);
         }
     }
 }
