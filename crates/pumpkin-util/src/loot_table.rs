@@ -113,6 +113,12 @@ pub enum LootFunctionKind {
     ApplyBonus(LootBonusFormula),
     FurnaceSmelt,
     SetStewEffect(Cow<'static, [LootStewEffect]>),
+    /// A function without a dedicated variant (set_damage, enchant_randomly, copy_components, ...): the function
+    /// name without namespace and the function object as JSON text; evaluated by pumpkin-core's loot generator.
+    Raw {
+        kind: Cow<'static, str>,
+        params: Cow<'static, str>,
+    },
 }
 
 #[derive(Clone, Debug)]

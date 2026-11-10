@@ -14,7 +14,9 @@ pub use pumpkin_util::loot_table::{
 };
 use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 
+mod components;
 mod generation;
+mod raw;
 mod predicates;
 
 #[derive(Default, Clone)]
@@ -37,6 +39,8 @@ pub struct LootContextParameters<'a> {
     /// Computed from `Entity.fire_ticks > 0`.
     pub is_on_fire: Option<bool>,
     pub direct_attacker_weapon: Option<ItemStack>,
+    /// Components of the broken block's block entity (source of `copy_components`).
+    pub block_entity_components: Option<std::sync::Arc<Vec<(pumpkin_data::data_component::DataComponent, Box<dyn pumpkin_data::data_component_impl::DataComponentImpl>)>>>,
 }
 
 fn attacker_enchantment_level(params: &LootContextParameters<'_>, name: &str) -> i32 {

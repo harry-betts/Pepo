@@ -244,7 +244,7 @@ interface java-packets {
   }
   record s-debug-subscription-request {
     /// Bit mask of the `debug_subscription` registry ids the client subscribes to (bit `n` = registry id `n`;
-    /// the registry has far fewer than 32 entries, ids >= 32 are ignored).
+    /// the registry has far fewer than 32 entries, ids >= 31 are ignored).
     subscriptions: s32,
   }
   record s-edit-book {

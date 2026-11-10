@@ -633,7 +633,11 @@ impl DataComponentImpl for PotionContentsImpl {
     fn write_data(&self) -> NbtTag {
         let mut compound = NbtCompound::new();
         if let Some(potion_id) = self.potion_id {
-            compound.put_int("potion", potion_id);
+            // vanilla stores the potion as its registry key
+            match u8::try_from(potion_id).ok().and_then(crate::potion::Potion::from_id) {
+                Some(potion) => compound.put_string("potion", format!("minecraft:{}", potion.name)),
+                None => compound.put_int("potion", potion_id),
+            }
         }
         if let Some(color) = self.custom_color {
             compound.put_int("custom_color", color);
