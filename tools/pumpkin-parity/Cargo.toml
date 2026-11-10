@@ -15,3 +15,5 @@ pumpkin-data.workspace = true
 pumpkin-core.workspace = true
 rayon.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+serde_json.workspace = true
+serde.workspace = true

@@ -215,6 +215,16 @@ pub trait RandomImpl {
         self.next_bounded_i32(max - min + 1) + min
     }
 
+    /// Vanilla `Mth.nextInt(random, min, max)`: inclusive range, but `min >= max` returns `min`
+    /// **without consuming any randomness** (unlike `next_inbetween_i32`, which is
+    /// `RandomSource.nextIntBetweenInclusive` and always draws).
+    fn next_int_mth(&mut self, min: i32, max: i32) -> i32 {
+        if min >= max {
+            return min;
+        }
+        self.next_bounded_i32(max - min + 1) + min
+    }
+
     fn next_inbetween_f32(&mut self, min: f32, max: f32) -> f32 {
         self.next_f32() * (max - min) + min
     }
