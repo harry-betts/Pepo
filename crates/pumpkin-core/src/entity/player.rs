@@ -729,6 +729,8 @@ pub struct Player {
     pub seen_credits: AtomicBool,
     pub warden_spawn_tracker: std::sync::Mutex<WardenSpawnTracker>,
     pub score: AtomicI32,
+    /// `tick_count` of the last level-up sound (vanilla `lastLevelUpTime`).
+    pub last_level_up_time: AtomicI32,
     pub spawn_extra_particles_on_fall: AtomicBool,
     pub post_effects: std::sync::Mutex<Vec<String>>,
     /// Inbound packets waiting to be processed during player tick.
@@ -1068,6 +1070,7 @@ impl Player {
             seen_credits: AtomicBool::new(false),
             warden_spawn_tracker: std::sync::Mutex::new(WardenSpawnTracker::default()),
             score: AtomicI32::new(0),
+            last_level_up_time: AtomicI32::new(0),
             spawn_extra_particles_on_fall: AtomicBool::new(false),
             post_effects: std::sync::Mutex::new(Vec::new()),
             inbound_packets: SegQueue::new(),
@@ -3323,27 +3326,7 @@ impl Player {
 
         self.breath_manager.tick(self);
 
-        let level_info = self.world().level_info.load();
-        if level_info.difficulty == Difficulty::Peaceful
-            && level_info.game_rules.natural_health_regeneration
-        {
-            let tick_count = self.tick_counter.load(Ordering::Relaxed);
-            if tick_count % 20 == 0 {
-                if self.can_food_heal() {
-                    self.heal(1.0);
-                }
-
-                let saturation = self.hunger_manager.saturation.load();
-                if saturation < 20.0 {
-                    self.hunger_manager.set_saturation(saturation + 1.0);
-                }
-            }
-
-            if tick_count % 10 == 0 && self.hunger_manager.level.load() < 20 {
-                self.hunger_manager.add_hunger(1);
-            }
-        }
-
+        // 26.3 has no Peaceful-only health/food regeneration in Player.aiStep; FoodData::tick covers everything.
         self.hunger_manager.tick(self);
 
         self.tick_fall_flying();
@@ -4412,19 +4395,35 @@ impl Player {
         self.experience_progress.load()
     }
 
+    /// Vanilla `totalExperience`: points earned over the player's lifetime (not reduced by spending levels).
     pub fn get_total_experience(&self) -> i32 {
         self.experience_points.load(Ordering::Relaxed)
     }
 
+    /// The player's experience as a pure state value.
+    pub fn experience_state(&self) -> experience::ExperienceState {
+        experience::ExperienceState {
+            level: self.experience_level.load(Ordering::Relaxed),
+            progress: self.experience_progress.load(),
+            total: self.experience_points.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Points into the current level (`/xp query .. points`).
+    pub fn get_experience_points_in_level(&self) -> i32 {
+        self.experience_state().points_in_level()
+    }
+
     pub fn set_experience_progress(&self, progress: f32) {
-        let level = self.get_experience_level();
-        let max_points = experience::points_in_level(level);
-        let points = (progress.clamp(0.0, 1.0) * max_points as f32) as i32;
-        self.set_experience(level, progress, points);
+        let mut state = self.experience_state();
+        state.progress = progress.clamp(0.0, 1.0);
+        self.apply_experience_state(state);
     }
 
     pub fn set_total_experience(&self, points: i32) {
-        self.set_experience_points(points);
+        let mut state = self.experience_state();
+        state.total = points;
+        self.apply_experience_state(state);
     }
 
     // --- Item Cooldown System ---
@@ -5048,11 +5047,27 @@ impl Player {
         {
             return false;
         }
-        // TODO: Vanilla `Player.hurtServer` difficulty scaling when `scalesWithDifficulty`
         if !self.get_entity().is_invulnerable_to(&damage_type, cause)
             && !self.living_entity.is_dead_or_dying()
         {
             self.release_shoulders();
+        }
+        // Vanilla `Player.hurtServer`: difficulty scaling (mob damage differs on Easy/Normal/Hard/Peaceful) and a
+        // zero result is no hit at all.
+        let mut amount = amount;
+        let causing_is_living_non_player =
+            cause.is_some_and(|c| c.get_living_entity().is_some() && c.get_player().is_none());
+        if crate::entity::combat::damage_scales_with_difficulty(
+            &damage_type.scaling,
+            causing_is_living_non_player,
+        ) {
+            amount = crate::entity::combat::scale_damage_for_difficulty(
+                amount,
+                self.world().level_info.load().difficulty,
+            );
+        }
+        if amount == 0.0 {
+            return false;
         }
         self.living_entity
             .damage_with_context(caller, amount, damage_type, position, source, cause)
@@ -5677,47 +5692,36 @@ impl Player {
     pub fn get_mining_speed(&self, block: &'static Block) -> f32 {
         self.sync_mining_efficiency();
         let held_item = self.inventory.held_item();
-        let mut speed = held_item.get_speed(block);
-        // Effi only gets applied if tool's break speed for block is alreadyabove 1 (meaning it's
-        // the correct tool)
-        if speed > 1.0 {
-            speed += self
-                .living_entity
-                .get_attribute_value(&Attributes::MINING_EFFICIENCY) as f32;
-        }
-        // Haste
-        if self.living_entity.has_effect(&StatusEffect::HASTE)
-            || self.living_entity.has_effect(&StatusEffect::CONDUIT_POWER)
-        {
-            speed *= ((self.get_haste_amplifier() + 1) as f32).mul_add(0.2, 1.0);
-        }
-        // Fatigue
-        if let Some(fatigue) = self.living_entity.get_effect(&StatusEffect::MINING_FATIGUE) {
-            let fatigue_speed = match fatigue.amplifier {
-                0 => 0.3,
-                1 => 0.09,
-                2 => 0.0027,
-                _ => 8.1E-4,
-            };
-            speed *= fatigue_speed;
-        }
-        // TODO: Handle when in water
-        if !self.living_entity.entity.on_ground.load(Ordering::Relaxed) {
-            speed /= 5.0;
-        }
-        speed
-    }
-
-    fn get_haste_amplifier(&self) -> u32 {
-        let mut i = 0;
-        let mut j = 0;
-        if let Some(effect) = self.living_entity.get_effect(&StatusEffect::HASTE) {
-            i = effect.amplifier;
-        }
-        if let Some(effect) = self.living_entity.get_effect(&StatusEffect::CONDUIT_POWER) {
-            j = effect.amplifier;
-        }
-        u32::from(i.max(j))
+        let living = &self.living_entity;
+        let haste = living
+            .has_effect(&StatusEffect::HASTE)
+            .then(|| living.get_effect(&StatusEffect::HASTE))
+            .flatten()
+            .map(|e| i32::from(e.amplifier));
+        let conduit = living
+            .get_effect(&StatusEffect::CONDUIT_POWER)
+            .map(|e| i32::from(e.amplifier));
+        // Vanilla `MobEffectUtil.getDigSpeedAmplification`: the stronger of Haste and Conduit Power.
+        let dig_speed_amplifier = match (haste, conduit) {
+            (None, None) => None,
+            (h, c) => Some(h.unwrap_or(0).max(c.unwrap_or(0))),
+        };
+        let fatigue = living
+            .get_effect(&StatusEffect::MINING_FATIGUE)
+            .map(|e| i32::from(e.amplifier));
+        let submerged = living
+            .entity
+            .is_submerged_in_water()
+            .then(|| living.get_attribute_value(&Attributes::SUBMERGED_MINING_SPEED));
+        crate::entity::mining::player_destroy_speed(
+            held_item.get_speed(block),
+            living.get_attribute_value(&Attributes::MINING_EFFICIENCY),
+            dig_speed_amplifier,
+            fatigue,
+            living.get_attribute_value(&Attributes::BLOCK_BREAK_SPEED),
+            submerged,
+            living.entity.on_ground.load(Ordering::Relaxed),
+        )
     }
 
     pub fn send_message(
@@ -5884,11 +5888,12 @@ impl Player {
         }
 
         let level = self.experience_level.load(Ordering::Relaxed);
-        if self.last_sent_xp.load(Ordering::Relaxed) != level {
+        let points = self.experience_points.load(Ordering::Relaxed);
+        // Like vanilla (`lastSentExp` vs `totalExperience`): resend when the total changed or a setter reset it.
+        if self.last_sent_xp.load(Ordering::Relaxed) != points {
             let progress = self.experience_progress.load();
-            let points = self.experience_points.load(Ordering::Relaxed);
 
-            self.last_sent_xp.store(level, Ordering::Relaxed);
+            self.last_sent_xp.store(points, Ordering::Relaxed);
 
             let attribute = |name: &str, current_value, max_value| BedrockAttribute {
                 min_value: 0.0,
@@ -5998,55 +6003,60 @@ impl Player {
         }
     }
 
-    /// Sets the player's experience level and notifies the client.
-    pub fn set_experience(&self, level: i32, progress: f32, points: i32) {
+    /// Sets level, progress and total experience directly and notifies the client.
+    pub fn set_experience(&self, level: i32, progress: f32, total: i32) {
+        self.apply_experience_state(experience::ExperienceState {
+            level,
+            progress,
+            total,
+        });
+    }
+
+    /// Stores `state`, fires the level-change event and sends the new values to the client.
+    fn apply_experience_state(&self, state: experience::ExperienceState) {
         let old_level = self.experience_level.load(Ordering::Relaxed);
-        if old_level != level
+        if old_level != state.level
             && let Some(server) = self.world().server.upgrade()
             && let Some(player_arc) = self.world().get_player_by_uuid(self.gameprofile.id)
         {
             let mut event = crate::plugin::api::events::player::player_level_change::PlayerLevelChangeEvent::new(
                 player_arc,
                 old_level,
-                level,
+                state.level,
             );
             server.plugin_manager.fire_blocking(&server, &mut event);
         }
         // TODO: These should be atomic together, not isolated; make a struct containing these. can cause ABA issues
-        self.experience_level.store(level, Ordering::Relaxed);
-        self.experience_progress.store(progress.clamp(0.0, 1.0));
-        self.experience_points.store(points, Ordering::Relaxed);
+        self.experience_level.store(state.level, Ordering::Relaxed);
+        self.experience_progress.store(state.progress);
+        self.experience_points.store(state.total, Ordering::Relaxed);
         self.last_sent_xp.store(-1, Ordering::Relaxed);
         self.tick_experience();
+    }
 
-        if self.has_client_loaded() {
-            self.try_send_client_packet(&CSetExperience::new(
-                progress.clamp(0.0, 1.0),
-                level.into(),
-                points.into(),
-            ));
+    /// Plays vanilla's level-up sound (when a gain lands on a multiple of five levels and none played in the
+    /// last 100 ticks).
+    fn play_level_up_sound(&self, level: i32) {
+        let tick = self.living_entity.entity.tick_count.load(Ordering::Relaxed);
+        let last = self.last_level_up_time.load(Ordering::Relaxed);
+        if (last as f32) < (tick as f32 - 100.0) {
+            let volume = if level > 30 { 1.0 } else { level as f32 / 30.0 };
+            self.world().play_sound_fine(
+                pumpkin_data::sound::Sound::EntityPlayerLevelup,
+                SoundCategory::Players,
+                &self.position(),
+                volume * 0.75,
+                1.0,
+            );
+            self.last_level_up_time.store(tick, Ordering::Relaxed);
         }
     }
 
-    /// Sets the player's experience level directly.
-    pub fn set_experience_level(&self, new_level: i32, keep_progress: bool) {
-        let progress = self.experience_progress.load();
-        let mut points = self.experience_points.load(Ordering::Relaxed);
-
-        // If `keep_progress` is `true` then calculate the number of points needed to keep the same progress scaled.
-        if keep_progress {
-            // Get our current level
-            let current_level = self.experience_level.load(Ordering::Relaxed);
-            let current_max_points = experience::points_in_level(current_level);
-            // Calculate the max value for the new level
-            let new_max_points = experience::points_in_level(new_level);
-            // Calculate the scaling factor
-            let scale = new_max_points as f32 / current_max_points as f32;
-            // Scale the points (Vanilla doesn't seem to recalculate progress so we won't)
-            points = (points as f32 * scale) as i32;
-        }
-
-        self.set_experience(new_level, progress, points);
+    /// Vanilla `ServerPlayer.setExperienceLevels` (`/xp set .. levels`): only the level changes.
+    pub fn set_experience_level(&self, new_level: i32, _keep_progress: bool) {
+        let mut state = self.experience_state();
+        state.set_level(new_level);
+        self.apply_experience_state(state);
     }
 
     pub fn add_effect(&self, effect: Effect) {
@@ -6186,34 +6196,26 @@ impl Player {
         succeeded
     }
 
-    /// Add experience levels to the player.
+    /// Add experience levels to the player (`Player.giveExperienceLevels`).
     pub fn add_experience_levels(&self, added_levels: i32) {
-        let current_level = self.experience_level.load(Ordering::Relaxed);
-        let new_level = current_level + added_levels;
-        self.set_experience_level(new_level, true);
+        let mut state = self.experience_state();
+        let five = state.give_levels(added_levels);
+        self.apply_experience_state(state);
+        if five {
+            self.play_level_up_sound(state.level);
+        }
     }
 
-    /// Set the player's experience points directly. Returns `true` if successful.
+    /// Set the progress inside the current level to `points` (`ServerPlayer.setExperiencePoints`).
+    /// Returns `true` (vanilla clamps instead of failing).
     pub fn set_experience_points(&self, new_points: i32) -> bool {
-        let current_points = self.experience_points.load(Ordering::Relaxed);
-
-        if new_points == current_points {
-            return true;
-        }
-
-        let current_level = self.experience_level.load(Ordering::Relaxed);
-        let max_points = experience::points_in_level(current_level);
-
-        if new_points < 0 || new_points > max_points {
-            return false;
-        }
-
-        let progress = new_points as f32 / max_points as f32;
-        self.set_experience(current_level, progress, new_points);
+        let mut state = self.experience_state();
+        state.set_points(new_points);
+        self.apply_experience_state(state);
         true
     }
 
-    /// Add experience points to the player.
+    /// Add experience points to the player (`Player.giveExperiencePoints`).
     pub fn add_experience_points(self: &Arc<Self>, mut added_points: i32) {
         let server = self.world().server.upgrade();
         if let Some(server) = server {
@@ -6222,17 +6224,12 @@ impl Player {
             added_points = event.amount;
         }
 
-        let current_level = self.experience_level.load(Ordering::Relaxed);
-        let current_points = self.experience_points.load(Ordering::Relaxed);
-
-        let total_exp = experience::points_to_level(current_level) as i64 + current_points as i64;
-        let new_total_exp = total_exp + added_points as i64;
-        let safe_new_total = new_total_exp.clamp(0, i32::MAX as i64) as i32;
-
-        let (new_level, new_points) = experience::total_to_level_and_points(safe_new_total);
-        let progress = experience::progress_in_level(new_points, new_level);
-
-        self.set_experience(new_level, progress, new_points);
+        let mut state = self.experience_state();
+        let five = state.give_points(added_points);
+        self.apply_experience_state(state);
+        if five {
+            self.play_level_up_sound(state.level);
+        }
     }
 
     pub fn apply_mending_from_xp(&self, mut xp: i32) -> i32 {
@@ -7803,8 +7800,7 @@ impl EntityBase for Player {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .write_nbt(nbt);
 
-        let total_exp = experience::points_to_level(self.experience_level.load(Ordering::Relaxed))
-            + self.experience_points.load(Ordering::Relaxed);
+        let total_exp = self.experience_points.load(Ordering::Relaxed);
         nbt.put_float("XpP", self.experience_progress.load());
         nbt.put_int("XpLevel", self.experience_level.load(Ordering::Relaxed));
         nbt.put_int("XpTotal", total_exp);
@@ -7919,22 +7915,13 @@ impl EntityBase for Player {
         self.living_entity
             .apply_current_equipment_attribute_modifiers();
 
-        let xp_p = nbt.get_float("XpP").unwrap_or(0.0);
-        let xp_level = nbt.get_int("XpLevel");
-        let total_exp = nbt.get_int("XpTotal").unwrap_or(0);
-
-        if let Some(level) = xp_level {
-            self.experience_level.store(level, Ordering::Relaxed);
-            self.experience_progress.store(xp_p);
-            let points = (xp_p * experience::points_in_level(level) as f32).round() as i32;
-            self.experience_points.store(points, Ordering::Relaxed);
-        } else {
-            let (level, points) = experience::total_to_level_and_points(total_exp);
-            let progress = experience::progress_in_level(level, points);
-            self.experience_level.store(level, Ordering::Relaxed);
-            self.experience_progress.store(progress);
-            self.experience_points.store(points, Ordering::Relaxed);
-        }
+        // Vanilla stores the three values independently.
+        self.experience_progress
+            .store(nbt.get_float("XpP").unwrap_or(0.0));
+        self.experience_level
+            .store(nbt.get_int("XpLevel").unwrap_or(0), Ordering::Relaxed);
+        self.experience_points
+            .store(nbt.get_int("XpTotal").unwrap_or(0), Ordering::Relaxed);
 
         self.enchantment_seed.store(
             nbt.get_int("XpSeed").unwrap_or_else(rand::random),

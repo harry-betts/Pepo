@@ -79,15 +79,20 @@ def jar_id():
     return f"{j.name}:{st.st_size}:{int(st.st_mtime)}"
 
 
+def helpers_sha():
+    """Hash of the shared oracle helper sources (oracle/*Fixtures.java), part of every oracle's cache key."""
+    return sha(*[file_sha(p) for p in sorted((PARITY / "oracle").glob("*Fixtures.java"))])
+
+
 def build_oracle(name):
     """Compile tools/parity/oracle/<name>.java (cached by source+jar). Returns classes dir."""
     src = PARITY / "oracle" / f"{name}.java"
-    key = sha(file_sha(src), jar_id())[:16]
+    key = sha(file_sha(src), helpers_sha(), jar_id())[:16]
     out = LOCAL / "classes" / f"{name}-{key}"
     if not (out / "done").exists():
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
-        r = subprocess.run(["javac", "-nowarn", "-proc:none", "-d", str(out), "-cp", classpath(), str(src)],
+        r = subprocess.run(["javac", "-nowarn", "-proc:none", "-XDsuppressNotes", "-d", str(out), "-cp", classpath(), "-sourcepath", str(PARITY / "oracle"), str(src)],
                            capture_output=True, text=True)
         if r.returncode:
             sys.exit(f"javac failed for {name}:\n{r.stderr}")
@@ -98,7 +103,7 @@ def build_oracle(name):
 def run_oracle(name, corpus_path, *args, cache=True):
     """Run the vanilla oracle on a corpus file; results are cached by (oracle, corpus, jar)."""
     classes = build_oracle(name)
-    key = sha(file_sha(PARITY / "oracle" / f"{name}.java"), file_sha(corpus_path), jar_id(), *args)[:24]
+    key = sha(file_sha(PARITY / "oracle" / f"{name}.java"), helpers_sha(), file_sha(corpus_path), jar_id(), *args)[:24]
     cached = LOCAL / "vanilla" / f"{name}-{key}.out"
     if cache and cached.exists():
         return cached.read_text()
