@@ -1,17 +1,18 @@
-//! Generate a rectangle of chunks with Pumpkin into a vanilla-layout world folder.
+//! Generate a rectangle of chunks with a real in-process Pumpkin `Server` (so the production
+//! `WorldPortal`, block placement rules etc. are used) on top of a vanilla-layout world folder.
 //!
 //! `pumpkin-parity worldgen <world-root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>`
-//! The world root should contain a vanilla `level.dat` (copied from the vanilla oracle run) so both
-//! engines share generator settings. Region files are written under `dimensions/<ns>/<name>/region`.
-use pumpkin_config::world::LevelConfig;
+//! The world root must contain the vanilla `level.dat` copied from the oracle run, so both engines
+//! share the seed and generator settings. Region files are written under `dimensions/<ns>/<name>/region`.
+use pumpkin_config::chunk::{AnvilChunkConfig, ChunkCompression, ChunkConfig, Compression};
+use pumpkin_config::{AdvancedConfiguration, BasicConfiguration, TelemetryConfig};
+use pumpkin_core::{data::VanillaData, server::Server};
 use pumpkin_data::dimension::Dimension;
-use pumpkin_util::math::vector2::Vector2;
-use pumpkin_world::level::Level;
+use pumpkin_util::{PermissionLvl, math::vector2::Vector2};
 use std::path::PathBuf;
 
 pub fn run(args: &[String]) {
     let root = PathBuf::from(&args[0]);
-    let seed: i64 = args[1].parse().expect("seed");
     let dimension = match args[2].as_str() {
         "overworld" => Dimension::OVERWORLD,
         "the_nether" => Dimension::THE_NETHER,
@@ -19,13 +20,37 @@ pub fn run(args: &[String]) {
         d => panic!("dimension {d}"),
     };
     let n: Vec<i32> = args[3..7].iter().map(|v| v.parse().expect("chunk coord")).collect();
+    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
     rt.block_on(async {
-        let level = Level::from_root_folder(&LevelConfig::default(), root, seed, dimension);
+        let basic = BasicConfiguration {
+            default_level_name: root.to_string_lossy().into_owned(),
+            allow_nether: true,
+            allow_end: true,
+            allow_chat_reports: false,
+            op_permission_level: PermissionLvl::Four,
+            ..Default::default()
+        };
+        let mut adv = AdvancedConfiguration::default();
+        adv.networking.java.online_mode = false;
+        adv.networking.java.encryption = false;
+        adv.networking.bedrock.enabled = false;
+        adv.networking.bedrock.online_mode = false;
+        adv.networking.bedrock.authentication.enabled = false;
+        adv.player_data.save_player_data = false;
+        adv.advancement.save_advancements = false;
+        adv.update_checker.enabled = false;
+        adv.world.chunk = ChunkConfig::Anvil(AnvilChunkConfig {
+            compression: ChunkCompression { algorithm: Compression::ZLib, level: 6 },
+        });
+        let server = Server::new(basic, adv, TelemetryConfig::default(), VanillaData::default(), Vec::new())
+            .await
+            .expect("server");
+        let world = server.get_world_from_dimension(&dimension);
         let mut tasks = Vec::new();
         for cx in n[0]..=n[2] {
             for cz in n[1]..=n[3] {
-                let level = level.clone();
+                let level = world.level.clone();
                 tasks.push(tokio::spawn(async move {
                     level.get_or_fetch_chunk(Vector2::new(cx, cz), |_| ()).await;
                 }));
@@ -34,6 +59,7 @@ pub fn run(args: &[String]) {
         for t in tasks {
             t.await.expect("chunk task");
         }
-        level.shutdown().await;
+        server.save_all().await.expect("save");
+        server.shutdown().await;
     });
 }

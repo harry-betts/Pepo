@@ -12,4 +12,6 @@ pumpkin-util.workspace = true
 pumpkin-world.workspace = true
 pumpkin-config.workspace = true
 pumpkin-data.workspace = true
+pumpkin-core.workspace = true
+rayon.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

@@ -3191,9 +3191,11 @@ name = "pumpkin-parity"
 version = "0.2.2+26.3-26.60"
 dependencies = [
  "pumpkin-config",
+ "pumpkin-core",
  "pumpkin-data",
  "pumpkin-util",
  "pumpkin-world",
+ "rayon",
  "tokio",
 ]
 

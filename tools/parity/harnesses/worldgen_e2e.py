@@ -44,6 +44,7 @@ def pumpkin_world(lab, vanilla_root, seed, dimension, rect, fresh):
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vanilla_root / "level.dat", root / "level.dat")
+    shutil.copytree(vanilla_root / "data", root / "data")   # world_gen_settings.dat holds the seed in 26.x
     exe = lab.probe_binary()
     r = subprocess.run([str(exe), "worldgen", str(root), str(seed), dimension, *map(str, rect)], capture_output=True, text=True)
     if r.returncode:
@@ -80,6 +81,10 @@ def compare_chunk(v, p):
 
 
 def run(lab, fresh=False, show=8):
+    empty = lab.LOCAL / "empty.txt"
+    empty.parent.mkdir(parents=True, exist_ok=True)
+    empty.write_text("\n")
+    anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
     total_cases = 0
     mismatched = 0
     for seed, dimension, rect in cases():
