@@ -427,7 +427,7 @@ impl ToTokens for ItemComponents {
 
         if let Some(food) = &self.food {
             let nutrition = LitInt::new(&food.nutrition.to_string(), Span::call_site());
-            let saturation = LitFloat::new(&format!("{:.1}", food.saturation), Span::call_site());
+            let saturation = LitFloat::new(&format!("{:?}", food.saturation), Span::call_site());
             let can_always_eat = {
                 let can = LitBool::new(food.can_always_eat, Span::call_site());
                 quote! { #can }
