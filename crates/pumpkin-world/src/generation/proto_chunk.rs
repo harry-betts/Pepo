@@ -1,4 +1,5 @@
 use crate::generation::structure::placement::GlobalStructureCache;
+use std::collections::HashSet;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use pumpkin_data::block_properties::is_air;
@@ -101,6 +102,21 @@ pub trait GenerationCache: HeightLimitView + BlockAccessor {
         self.get_center_chunk().get_sea_level()
     }
 }
+
+/// Parity-lab debugging aid: when the environment variable `PUMPKIN_PARITY_ONLY_FEATURES` is set to a
+/// comma separated list of placed-feature names, only those features are generated (all others are
+/// skipped, but feature indices / decoration seeds stay untouched). The vanilla oracle side
+/// (`tools/parity/vanilla_world.py`, env `PARITY_ONLY_FEATURES`) turns every other placed feature into a
+/// no-op through a datapack, which isolates single features from cross-feature interference.
+static DEBUG_ONLY_FEATURES: LazyLock<Option<HashSet<String>>> =
+    LazyLock::new(|| {
+        std::env::var("PUMPKIN_PARITY_ONLY_FEATURES").ok().map(|v| {
+            v.split(',')
+                .map(|n| n.trim().trim_start_matches("minecraft:").to_string())
+                .filter(|n| !n.is_empty())
+                .collect()
+        })
+    });
 
 const AIR_BLOCK: Block = Block::AIR;
 
@@ -1423,6 +1439,11 @@ impl ProtoChunk {
             let selected = select_features(&possible_biomes, step);
 
             for (global_index, feature_enum) in selected {
+                if let Some(only) = DEBUG_ONLY_FEATURES.as_ref()
+                    && !only.contains(feature_enum.to_name())
+                {
+                    continue;
+                }
                 if let Some(feature) = PLACED_FEATURES.get(&feature_enum) {
                     let decorator_seed =
                         get_decorator_seed(population_seed, global_index as u64, step as u64);

@@ -11,7 +11,7 @@ from pathlib import Path
 anvil.set_defaults(lab.run_oracle("BlockDefaults", lab.LOCAL/"empty.txt").splitlines())
 dim=sys.argv[1]; seed=sys.argv[2]
 W=Path('../../.local/parity/worlds')
-v=sorted(W.glob(f'vanilla-{seed}-{dim}-*'))[-1]/'world/dimensions/minecraft'/dim/'region'
+v=sorted(W.glob(f'vanilla-{seed}-{dim}-*'), key=lambda q:q.stat().st_mtime)[-1]/'world/dimensions/minecraft'/dim/'region'
 p=sorted(W.glob(f'pumpkin-{seed}-{dim}-*'))[-1]/'dimensions/minecraft'/dim/'region'
 vc=anvil.read_dimension_chunks(v); pc=anvil.read_dimension_chunks(p)
 res=[]
