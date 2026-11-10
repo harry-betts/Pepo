@@ -21,9 +21,9 @@ impl ClientPacket for CConfigDisconnect<'_> {
     fn write_packet_data(
         &self,
         mut write: impl std::io::Write,
-        _version: &JavaMinecraftVersion,
+        version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
-        write.write_string(self.reason)?;
-        Ok(())
+        // 26.3 sends the reason as a Component (network NBT), not a JSON string
+        write.write_component(&pumpkin_util::text::TextComponent::text(self.reason.to_string()), version)
     }
 }
