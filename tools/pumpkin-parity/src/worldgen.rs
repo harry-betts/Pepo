@@ -47,17 +47,46 @@ pub fn run(args: &[String]) {
             .await
             .expect("server");
         let world = server.get_world_from_dimension(&dimension);
-        let mut tasks = Vec::new();
+        // PARITY_GEN_ORDER selects how the rectangle is requested (vanilla feature generation across chunk
+        // borders is scheduling dependent, so the harness probes order sensitivity on the Pumpkin side too):
+        //   par: all chunks at once; fwd (default, closest to what the vanilla server produces)/rev: one chunk at a
+        //   time in row-major / reversed order;
+        //   shuf: one at a time in a fixed pseudo-random order.
+        let mut order: Vec<(i32, i32)> = Vec::new();
         for cx in n[0]..=n[2] {
             for cz in n[1]..=n[3] {
+                order.push((cx, cz));
+            }
+        }
+        let mode = std::env::var("PARITY_GEN_ORDER").unwrap_or_else(|_| "fwd".to_string());
+        match mode.as_str() {
+            "rev" => order.reverse(),
+            "shuf" => {
+                let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+                for i in (1..order.len()).rev() {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    order.swap(i, (state % (i as u64 + 1)) as usize);
+                }
+            }
+            _ => {}
+        }
+        if mode == "par" {
+            let mut tasks = Vec::new();
+            for (cx, cz) in order {
                 let level = world.level.clone();
                 tasks.push(tokio::spawn(async move {
                     level.get_or_fetch_chunk(Vector2::new(cx, cz), |_| ()).await;
                 }));
             }
-        }
-        for t in tasks {
-            t.await.expect("chunk task");
+            for t in tasks {
+                t.await.expect("chunk task");
+            }
+        } else {
+            for (cx, cz) in order {
+                world.level.get_or_fetch_chunk(Vector2::new(cx, cz), |_| ()).await;
+            }
         }
         server.save_all().await.expect("save");
         server.shutdown().await;
