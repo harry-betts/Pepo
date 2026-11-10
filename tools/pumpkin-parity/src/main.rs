@@ -4,8 +4,14 @@
 //! result line per case. The matching vanilla oracle (tools/parity/oracle/*.java) prints the same
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
+mod clientbound;
 mod feature_order;
 mod mth;
+mod packet_readers;
+mod packets;
+mod recipes;
+mod registry_sync;
+mod tags;
 mod features;
 mod noise;
 mod providers;
@@ -29,6 +35,34 @@ fn main() {
         features::run(&args[2..]);
         return;
     }
+    if args.get(1).map(String::as_str) == Some("recipes") {
+        let stdout = std::io::stdout();
+        let mut out = BufWriter::new(stdout.lock());
+        recipes::run(&mut out);
+        out.flush().expect("flush");
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("tags") {
+        let stdout = std::io::stdout();
+        let mut out = BufWriter::new(stdout.lock());
+        tags::run(&mut out);
+        out.flush().expect("flush");
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("registry_sync") {
+        let stdout = std::io::stdout();
+        let mut out = BufWriter::new(stdout.lock());
+        registry_sync::run(&mut out);
+        out.flush().expect("flush");
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("clientbound") {
+        let stdout = std::io::stdout();
+        let mut out = BufWriter::new(stdout.lock());
+        clientbound::run(&mut out);
+        out.flush().expect("flush");
+        return;
+    }
     if args.len() < 3 {
         eprintln!("usage: pumpkin-parity <probe> <corpus> [args]");
         std::process::exit(2);
@@ -45,6 +79,7 @@ fn main() {
         "noise" => noise::run(&corpus, &mut out),
         "mth" => mth::run(&corpus, &mut out),
         "feature_order" => feature_order::run(&corpus, &mut out),
+        "packets" => packets::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");
