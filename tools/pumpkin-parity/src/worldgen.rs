@@ -11,18 +11,18 @@ use pumpkin_data::dimension::Dimension;
 use pumpkin_util::{PermissionLvl, math::vector2::Vector2};
 use std::path::PathBuf;
 
-pub fn run(args: &[String]) {
-    let root = PathBuf::from(&args[0]);
-    let dimension = match args[2].as_str() {
+pub fn dimension_of(name: &str) -> Dimension {
+    match name {
         "overworld" => Dimension::OVERWORLD,
         "the_nether" => Dimension::THE_NETHER,
         "the_end" => Dimension::THE_END,
         d => panic!("dimension {d}"),
-    };
-    let n: Vec<i32> = args[3..7].iter().map(|v| v.parse().expect("chunk coord")).collect();
-    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-    rt.block_on(async {
+    }
+}
+
+/// Boot a real in-process Pumpkin server on the world folder `root` (anvil + zlib storage).
+pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
+    {
         let basic = BasicConfiguration {
             default_level_name: root.to_string_lossy().into_owned(),
             allow_nether: true,
@@ -43,9 +43,20 @@ pub fn run(args: &[String]) {
         adv.world.chunk = ChunkConfig::Anvil(AnvilChunkConfig {
             compression: ChunkCompression { algorithm: Compression::ZLib, level: 6 },
         });
-        let server = Server::new(basic, adv, TelemetryConfig::default(), VanillaData::default(), Vec::new())
+        Server::new(basic, adv, TelemetryConfig::default(), VanillaData::default(), Vec::new())
             .await
-            .expect("server");
+            .expect("server")
+    }
+}
+
+pub fn run(args: &[String]) {
+    let root = PathBuf::from(&args[0]);
+    let dimension = dimension_of(&args[2]);
+    let n: Vec<i32> = args[3..7].iter().map(|v| v.parse().expect("chunk coord")).collect();
+    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let server = boot(&root).await;
         let world = server.get_world_from_dimension(&dimension);
         let mut tasks = Vec::new();
         for cx in n[0]..=n[2] {

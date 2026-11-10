@@ -1,0 +1,93 @@
+//! Isolated feature probe: `pumpkin-parity features <world-root> <seed> <dimension> <centres-file> <out-file>`.
+//!
+//! For every `cx cz` line of the centres file, generate the 3x3 chunk area to the Carvers stage and run the
+//! Features stage for the centre chunk only (`pumpkin_world::chunk_system::generate_isolated_features`), then
+//! dump the 3x3 block areas in the same run-length format as `tools/parity/oracle/FeaturesOracle.java`.
+use crate::worldgen::{boot, dimension_of};
+use pumpkin_core::world::WorldPortal;
+use pumpkin_data::{Block, BlockStateId};
+use pumpkin_util::math::vector3::Vector3;
+use pumpkin_world::chunk_system::{Chunk, generate_isolated_features};
+use std::fmt::Write as _;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+fn state_key(id: BlockStateId) -> String {
+    let block = Block::from_state_id(id);
+    let name = if block.name.starts_with("minecraft:") {
+        block.name.to_string()
+    } else {
+        format!("minecraft:{}", block.name)
+    };
+    let mut props: Vec<String> = block
+        .properties(id)
+        .map(|p| p.to_props().iter().map(|p| format!("{}={}", p.key_str(), p.value_str())).collect())
+        .unwrap_or_default();
+    if props.is_empty() {
+        return name;
+    }
+    props.sort();
+    format!("{name}[{}]", props.join(","))
+}
+
+pub fn run(args: &[String]) {
+    let root = PathBuf::from(&args[0]);
+    let dimension = dimension_of(&args[2]);
+    let centres: Vec<(i32, i32)> = std::fs::read_to_string(&args[3])
+        .expect("centres")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            let mut it = l.split_whitespace();
+            (it.next().unwrap().parse().unwrap(), it.next().unwrap().parse().unwrap())
+        })
+        .collect();
+    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let out = rt.block_on(async {
+        let server = boot(&root).await;
+        let world = server.get_world_from_dimension(&dimension);
+        let portal = Arc::new(WorldPortal(world.clone()));
+        let generator = world.level.world_gen();
+        let mut out = String::new();
+        for (cx, cz) in centres {
+            let gen_ = generator.clone();
+            let portal = portal.clone();
+            let chunks = tokio::task::spawn_blocking(move || generate_isolated_features(&gen_, portal.as_ref(), cx, cz))
+                .await
+                .expect("generate");
+            writeln!(out, "center {} {cx} {cz} minecraft:features", args[2]).unwrap();
+            for (idx, chunk) in chunks.iter().enumerate() {
+                let (dx, dz) = (idx as i32 / 3 - 1, idx as i32 % 3 - 1);
+                let Chunk::Proto(p) = chunk else { panic!("level chunk") };
+                let min_y = i32::from(p.bottom_y());
+                let height = i32::from(p.height());
+                writeln!(out, "chunk {} {} {min_y} {height}", cx + dx, cz + dz).unwrap();
+                let mut prev: Option<String> = None;
+                let mut run = 0u32;
+                for y in min_y..min_y + height {
+                    for z in 0..16 {
+                        for x in 0..16 {
+                            let id = p.get_block_state(&Vector3::new(x, y, z));
+                            let k = state_key(id);
+                            if prev.as_deref() == Some(k.as_str()) {
+                                run += 1;
+                            } else {
+                                if let Some(pk) = prev.take() {
+                                    writeln!(out, "{run} {pk}").unwrap();
+                                }
+                                prev = Some(k);
+                                run = 1;
+                            }
+                        }
+                    }
+                }
+                writeln!(out, "{run} {}", prev.unwrap()).unwrap();
+                writeln!(out, "end").unwrap();
+            }
+        }
+        server.shutdown().await;
+        out
+    });
+    std::fs::write(&args[4], out).expect("write dump");
+}

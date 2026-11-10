@@ -62,6 +62,7 @@ impl ScatteredOreFeature {
     fn get_random_offset(random: &mut RandomGenerator, max_dist: i32) -> i32 {
         let f1 = random.next_f32();
         let f2 = random.next_f32();
-        ((f1 - f2) * max_dist as f32).round() as i32
+        // Java `Math.round(float)` is floor(x + 0.5), not round-half-away-from-zero.
+        (f64::from((f1 - f2) * max_dist as f32) + 0.5).floor() as i32
     }
 }
