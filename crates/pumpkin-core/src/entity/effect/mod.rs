@@ -1,3 +1,4 @@
+pub mod active;
 pub mod hunger;
 pub mod infested;
 pub mod oozing;

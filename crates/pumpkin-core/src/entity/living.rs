@@ -102,6 +102,8 @@ pub struct LivingEntity {
     /// The distance the entity has been falling.
     pub fall_distance: AtomicCell<f32>,
     pub active_effects: std::sync::Mutex<FxHashMap<&'static StatusEffect, Effect>>,
+    /// Weaker/shorter effects parked below an active effect of the same type (vanilla's hidden effect chain).
+    pub hidden_effects: std::sync::Mutex<crate::entity::effect::active::HiddenEffects>,
     pub entity_equipment: Arc<std::sync::Mutex<EntityEquipment>>,
     pub equipment_drop_chances: Arc<std::sync::Mutex<FxHashMap<EquipmentSlot, f32>>>,
     pub movement_input: AtomicCell<Vector3<f64>>,
@@ -356,6 +358,7 @@ impl LivingEntity {
             recent_kinetic_enemies: std::sync::Mutex::new(FxHashMap::default()),
             livings_flags: AtomicU8::new(0),
             active_effects: std::sync::Mutex::new(FxHashMap::default()),
+            hidden_effects: std::sync::Mutex::new(FxHashMap::default()),
             entity_equipment: Arc::new(std::sync::Mutex::new(EntityEquipment::new())),
             equipment_drop_chances: Arc::new(std::sync::Mutex::new(FxHashMap::default())),
             equipment_slots: Arc::new(build_equipment_slots()),
@@ -1266,8 +1269,31 @@ impl LivingEntity {
             return;
         }
 
-        // Apply non-instant effects
+        // Apply non-instant effects. Like vanilla's `MobEffectInstance.update`, an effect of a type that is
+        // already active only replaces/extends it when stronger or longer; otherwise it is parked or ignored.
+        let outcome = {
+            let mut active = self
+                .active_effects
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut hidden = self
+                .hidden_effects
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            crate::entity::effect::active::add_effect_to(&mut active, &mut hidden, effect.clone())
+        };
+        if outcome == crate::entity::effect::active::AddOutcome::Unchanged {
+            return;
+        }
+        // From here on work with the effect as it is now stored (merged values).
+        let effect = self.get_effect(effect.effect_type).unwrap_or(effect);
 
+        self.refresh_effect_state(&effect);
+    }
+
+    /// Applies the side effects of an effect having been added/updated/resumed from the hidden chain:
+    /// attribute modifiers, absorption, invisibility, glowing and the client update.
+    fn refresh_effect_state(&self, effect: &Effect) {
         // Effects that modify attributes (ex. speed) should also update the
         // entity's attribute instances (server-side) and then notify clients.
         if !effect.effect_type.attribute_modifiers.is_empty() {
@@ -1304,11 +1330,12 @@ impl LivingEntity {
             }
         }
 
-        // Apply absorption effect (+4 absorption per level)
+        // Apply absorption effect
         if effect.effect_type == &StatusEffect::ABSORPTION {
-            let added = 4.0 * (effect.amplifier as f32 + 1.0);
+            // Vanilla `AbsorptionMobEffect.onEffectStarted`: raise to the effect's amount, never add on top.
+            let target = (4 * (i32::from(effect.amplifier) + 1)) as f32;
             let max_abs = self.get_attribute_value(&Attributes::MAX_ABSORPTION) as f32;
-            let new_abs = (self.absorption.load() + added).min(max_abs);
+            let new_abs = self.absorption.load().max(target).min(max_abs);
             self.set_absorption(new_abs);
         }
 
@@ -1361,14 +1388,6 @@ impl LivingEntity {
             .world
             .load()
             .broadcast_to_chunk_editioned(chunk_pos, &je_packet, &be_packet);
-        if effect.effect_type != &StatusEffect::INSTANT_HEALTH
-            && effect.effect_type != &StatusEffect::INSTANT_DAMAGE
-        {
-            self.active_effects
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(effect.effect_type, effect);
-        }
         self.sync_effect_particles();
     }
 
@@ -1407,6 +1426,10 @@ impl LivingEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&effect_type)
             .is_some();
+        self.hidden_effects
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&effect_type);
 
         // Broadcast effect removal
         self.entity
@@ -2831,41 +2854,42 @@ impl LivingEntity {
     }
 
     fn tick_effects(&self) {
-        let mut effects_to_remove = Vec::new();
         let mut effects_to_apply = Vec::new();
-
-        {
+        let outcome = {
             let Ok(mut effects) = self.active_effects.try_lock() else {
                 return;
             };
+            let mut hidden = self
+                .hidden_effects
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let entity_age = self.entity.tick_count.load(Relaxed);
-            for effect in effects.values_mut() {
-                if effect.duration == 0 {
-                    effects_to_remove.push(effect.effect_type);
-                    continue;
-                }
-
-                let tick_duration = if effect.duration == -1 {
-                    entity_age
-                } else {
-                    effect.duration
-                };
-
-                if let Some(mob_effect) = crate::entity::effect::get_mob_effect(effect.effect_type)
-                    && mob_effect.should_apply_effect_tick(tick_duration, effect.amplifier)
-                {
-                    effects_to_apply.push((mob_effect, effect.amplifier));
-                }
-
-                if effect.duration != -1 {
-                    effect.duration -= 1;
-                }
-            }
-        }
+            // Mirrors vanilla `MobEffectInstance.tickServer`: the periodic action runs while time is left,
+            // the duration is then decremented and the effect is gone as soon as it reaches zero.
+            crate::entity::effect::active::tick_effects_in(
+                &mut effects,
+                &mut hidden,
+                entity_age,
+                |effect, tick_duration| {
+                    if let Some(mob_effect) =
+                        crate::entity::effect::get_mob_effect(effect.effect_type)
+                        && mob_effect.should_apply_effect_tick(tick_duration, effect.amplifier)
+                    {
+                        effects_to_apply.push((mob_effect, effect.amplifier));
+                    }
+                },
+            )
+        };
 
         // Call the central removal function for each expired effect
-        for effect_type in effects_to_remove {
+        for effect_type in outcome.removed {
             self.remove_effect(effect_type);
+        }
+        // A hidden effect took over: refresh the attribute modifiers/clients with the resumed values.
+        for effect_type in outcome.updated {
+            if let Some(effect) = self.get_effect(effect_type) {
+                self.refresh_effect_state(&effect);
+            }
         }
 
         for (mob_effect, amplifier) in effects_to_apply {
@@ -3238,9 +3262,19 @@ impl LivingEntity {
             if !effects_vec.is_empty() {
                 // Iterate effects and create Box<[NbtTag]>
                 let mut effects_list = Vec::with_capacity(effects_vec.len());
+                let hidden = self
+                    .hidden_effects
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for effect in effects_vec {
                     let mut effect_nbt = pumpkin_nbt::compound::NbtCompound::new();
                     effect.write_nbt(&mut effect_nbt);
+                    if let Some(chain) = hidden.get(effect.effect_type) {
+                        effect_nbt.put(
+                            "hidden_effect",
+                            NbtTag::Compound(write_hidden_effect_nbt(chain)),
+                        );
+                    }
                     effects_list.push(NbtTag::Compound(effect_nbt));
                 }
                 nbt.put("active_effects", NbtTag::List(effects_list));
@@ -3304,10 +3338,16 @@ impl LivingEntity {
         }
 
         let mut read_effects = Vec::new();
+        let mut read_hidden = Vec::new();
         for effect in nbt.get_list("active_effects").unwrap_or_default() {
             if let NbtTag::Compound(effect_nbt) = effect {
                 if let Some(mut effect) = Effect::create_from_nbt(&mut effect_nbt.clone()) {
                     effect.blend = true; // TODO: change, is taken from effect give command
+                    if let Some(hidden) = effect_nbt.get_compound("hidden_effect")
+                        && let Some(chain) = read_hidden_effect_nbt(hidden)
+                    {
+                        read_hidden.push((effect.effect_type, Box::new(chain)));
+                    }
                     read_effects.push(effect);
                 } else {
                     warn!("Unable to read effect from nbt");
@@ -3321,6 +3361,14 @@ impl LivingEntity {
         active_effects.clear();
         for effect in read_effects {
             active_effects.insert(effect.effect_type, effect);
+        }
+        {
+            let mut hidden = self
+                .hidden_effects
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            hidden.clear();
+            hidden.extend(read_hidden);
         }
         self.entity
             .set_glowing_from_effect(active_effects.contains_key(&StatusEffect::GLOWING));
@@ -4785,6 +4833,30 @@ pub(crate) const fn attribute_modifier_slot_matches(
 }
 
 /// Mirrors vanilla's strict `random < probability` consume-effect gate.
+/// Writes a parked effect (and its own chain) in vanilla's `hidden_effect` format.
+fn write_hidden_effect_nbt(
+    state: &crate::entity::effect::active::EffectState,
+) -> pumpkin_nbt::compound::NbtCompound {
+    let mut nbt = pumpkin_nbt::compound::NbtCompound::new();
+    state.effect.write_nbt(&mut nbt);
+    if let Some(next) = &state.hidden {
+        nbt.put("hidden_effect", NbtTag::Compound(write_hidden_effect_nbt(next)));
+    }
+    nbt
+}
+
+fn read_hidden_effect_nbt(
+    nbt: &pumpkin_nbt::compound::NbtCompound,
+) -> Option<crate::entity::effect::active::EffectState> {
+    let mut effect = Effect::create_from_nbt(&mut nbt.clone())?;
+    effect.blend = true;
+    let hidden = nbt
+        .get_compound("hidden_effect")
+        .and_then(read_hidden_effect_nbt)
+        .map(Box::new);
+    Some(crate::entity::effect::active::EffectState { effect, hidden })
+}
+
 const fn consume_effect_probability_applies(probability: f32, random: f32) -> bool {
     random < probability
 }
