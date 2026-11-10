@@ -101,11 +101,29 @@ def unpack(longs, bits, count):
     return out
 
 
+DEFAULTS = {}   # block id -> {prop: default}; vanilla omits default-valued properties when saving
+
+
+def set_defaults(lines):
+    """lines: output of oracle BlockDefaults ('<id> p=v,p=v,')."""
+    for line in lines:
+        name, _, rest = line.partition(" ")
+        DEFAULTS[name] = dict(kv.split("=", 1) for kv in rest.split(",") if kv)
+
+
 def state_str(entry):
-    props = entry.get("Properties")
+    """Canonical 'name[prop=v,...]'. 26.x palette entries: bare string, {'': name}, {'id','properties'};
+    older / Pumpkin style: {'Name','Properties'}."""
+    if isinstance(entry, str):
+        return entry
+    name = entry.get("id") or entry.get("Name") or entry.get("")
+    props = entry.get("properties") or entry.get("Properties")
     if props:
-        return entry["Name"] + "[" + ",".join(f"{k}={props[k]}" for k in sorted(props)) + "]"
-    return entry["Name"]
+        d = DEFAULTS.get(name, {})
+        items = [f"{k}={props[k]}" for k in sorted(props) if d.get(k) != str(props[k])]
+        if items:
+            return name + "[" + ",".join(items) + "]"
+    return name
 
 
 def section_blocks(sec):
