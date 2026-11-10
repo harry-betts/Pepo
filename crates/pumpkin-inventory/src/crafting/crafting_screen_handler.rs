@@ -92,6 +92,30 @@ impl RecipeResult {
     }
 }
 
+/// True when every ingredient can be assigned its own distinct stack and every stack an ingredient
+/// (`matrix[stack][ingredient]` = the stack satisfies the ingredient; counts must be equal).
+fn perfect_matching(matrix: &[Vec<bool>], ingredients: usize) -> bool {
+    if matrix.len() != ingredients {
+        return false;
+    }
+    fn assign(matrix: &[Vec<bool>], stack: usize, used: &mut Vec<bool>) -> bool {
+        if stack == matrix.len() {
+            return true;
+        }
+        for (i, ok) in matrix[stack].iter().enumerate() {
+            if *ok && !used[i] {
+                used[i] = true;
+                if assign(matrix, stack + 1, used) {
+                    return true;
+                }
+                used[i] = false;
+            }
+        }
+        false
+    }
+    assign(matrix, 0, &mut vec![false; ingredients])
+}
+
 /// Checks if a recipe pattern is symmetrical horizontally.
 fn is_symmetrical_horizontally(pattern: &[&str]) -> bool {
     let width = pattern.first().map_or(0, |s| s.len());
@@ -182,7 +206,7 @@ fn recipe_matches(
                             break 'outer;
                         };
                         let slot = inventory.get_stack(
-                            (y + y_offset) * inventory.get_height()
+                            (y + y_offset) * inventory.get_width()
                                 + (x_offset + input_width - 1 - x),
                         );
                         if current_key == ' ' {
@@ -222,18 +246,16 @@ fn recipe_matches(
             if count != ingredients.len() {
                 return None;
             }
-            let mut ingredient_used = vec![false; ingredients.len()];
-            'next_slot: for i in 0..inventory.size() {
-                let slot = inventory.get_stack(i);
-                if slot.is_empty() {
-                    continue 'next_slot;
-                }
-                for i in 0..ingredients.len() {
-                    if !ingredient_used[i] && ingredients[i].match_item(slot.item) {
-                        ingredient_used[i] = true;
-                        continue 'next_slot;
-                    }
-                }
+            // Vanilla matches ingredients to stacks as a bipartite assignment, not first-fit.
+            let stacks: Vec<_> = (0..inventory.size())
+                .map(|i| inventory.get_stack(i))
+                .filter(|s| !s.is_empty())
+                .collect();
+            let matrix: Vec<Vec<bool>> = stacks
+                .iter()
+                .map(|s| ingredients.iter().map(|g| g.match_item(s.item)).collect())
+                .collect();
+            if !perfect_matching(&matrix, ingredients.len()) {
                 return None;
             }
             Some(RecipeResult {
@@ -252,14 +274,17 @@ fn recipe_matches(
             if count != 2 {
                 return None;
             }
-            'item_stack: for i in 0..inventory.size() {
-                let slot = inventory.get_stack(i);
-                if slot.is_empty() {
-                    continue 'item_stack;
-                }
-                if !material.match_item(slot.item) && !input.match_item(slot.item) {
-                    return None;
-                }
+            // One stack must be the input and the other the material (in either slot order).
+            let stacks: Vec<_> = (0..inventory.size())
+                .map(|i| inventory.get_stack(i))
+                .filter(|s| !s.is_empty())
+                .collect();
+            let matrix: Vec<Vec<bool>> = stacks
+                .iter()
+                .map(|s| vec![input.match_item(s.item), material.match_item(s.item)])
+                .collect();
+            if !perfect_matching(&matrix, 2) {
+                return None;
             }
             Some(RecipeResult {
                 item_id: result.id.to_string(),
@@ -355,18 +380,16 @@ fn recipe_matches(
             if count != ingredients.len() {
                 return None;
             }
-            let mut ingredient_used = vec![false; ingredients.len()];
-            'next_slot: for i in 0..inventory.size() {
-                let slot = inventory.get_stack(i);
-                if slot.is_empty() {
-                    continue 'next_slot;
-                }
-                for i in 0..ingredients.len() {
-                    if !ingredient_used[i] && ingredients[i].match_item(slot.item) {
-                        ingredient_used[i] = true;
-                        continue 'next_slot;
-                    }
-                }
+            // Vanilla matches ingredients to stacks as a bipartite assignment, not first-fit.
+            let stacks: Vec<_> = (0..inventory.size())
+                .map(|i| inventory.get_stack(i))
+                .filter(|s| !s.is_empty())
+                .collect();
+            let matrix: Vec<Vec<bool>> = stacks
+                .iter()
+                .map(|s| ingredients.iter().map(|g| g.match_item(s.item)).collect())
+                .collect();
+            if !perfect_matching(&matrix, ingredients.len()) {
                 return None;
             }
             Some(RecipeResult {
@@ -686,3 +709,16 @@ impl ScreenHandler for CraftingTableScreenHandler {
 }
 
 impl CraftingScreenHandler<CraftingInventory> for CraftingTableScreenHandler {}
+
+#[cfg(test)]
+mod matching_tests {
+    use super::perfect_matching;
+
+    #[test]
+    fn matching_is_not_first_fit() {
+        // stack 0 fits both ingredients, stack 1 only ingredient 0: first-fit would fail.
+        assert!(perfect_matching(&[vec![true, true], vec![true, false]], 2));
+        assert!(!perfect_matching(&[vec![true, false], vec![true, false]], 2));
+        assert!(!perfect_matching(&[vec![true, true]], 2));
+    }
+}
