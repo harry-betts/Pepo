@@ -119,16 +119,18 @@ fn sample_spline_with(spline: &SplineRepr, location_of: &mut impl FnMut(usize) -
             let n = points.len();
             let index_greater_than_x = points.partition_point(|p| location >= p.location);
 
+            // Outside the first/last point the spline continues linearly with that point's
+            // derivative (a zero derivative returns the point value unchanged).
             if index_greater_than_x == 0 {
                 let point = &points[0];
                 let val = sample_spline_with(point.value, location_of);
-                return val + point.derivative * (location - point.location);
+                return linear_extend(location, point, val);
             }
 
             if index_greater_than_x == n {
                 let point = &points[n - 1];
                 let val = sample_spline_with(point.value, location_of);
-                return val + point.derivative * (location - point.location);
+                return linear_extend(location, point, val);
             }
 
             let previous = &points[index_greater_than_x - 1];
@@ -140,24 +142,24 @@ fn sample_spline_with(spline: &SplineRepr, location_of: &mut impl FnMut(usize) -
             let start_value = sample_spline_with(previous.value, location_of);
             let end_value = sample_spline_with(current.value, location_of);
 
-            let start_derivative = previous.derivative;
-            let end_derivative = current.derivative;
-
             let t = (location - start_x) / (end_x - start_x);
 
-            let h00 = (1.0 + 2.0 * t) * (1.0 - t) * (1.0 - t);
-            let h10 = t * (1.0 - t) * (1.0 - t);
-            let h01 = t * t * (3.0 - 2.0 * t);
-            let h11 = t * t * (t - 1.0);
-
-            h00.mul_add(
-                start_value,
-                h10.mul_add(
-                    start_derivative * (end_x - start_x),
-                    h01.mul_add(end_value, h11 * (end_derivative * (end_x - start_x))),
-                ),
-            )
+            // Vanilla formula (plain f32 arithmetic, no fused multiply-add):
+            // lerp(t, y1, y2) + t * (1 - t) * lerp(t, f, g)
+            let f = previous.derivative * (end_x - start_x) - (end_value - start_value);
+            let g = -current.derivative * (end_x - start_x) + (end_value - start_value);
+            let lerp = |delta: f32, a: f32, b: f32| a + delta * (b - a);
+            lerp(t, start_value, end_value) + t * (1.0 - t) * lerp(t, f, g)
         }
+    }
+}
+
+#[inline]
+fn linear_extend(location: f32, point: &SplinePoint, value: f32) -> f32 {
+    if point.derivative == 0.0 {
+        value
+    } else {
+        value + point.derivative * (location - point.location)
     }
 }
 
