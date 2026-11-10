@@ -87,6 +87,41 @@ pub fn generate_single_chunk_with_radius(
     cache.chunks.swap_remove(mid)
 }
 
+/// Parity-harness hook: generate the 3x3 chunks around `(chunk_x, chunk_z)` up to the `Carvers` stage and
+/// run the `Features` stage for the centre chunk only (unless `run_features` is false, which dumps the terrain). Neighbours are not decorated, so the result does not
+/// depend on the scheduling order of neighbouring chunks (the vanilla counterpart requests a single chunk at
+/// status FEATURES). Returns the 9 chunks in `dx * 3 + dz` order (centre at index 4).
+pub fn generate_isolated_features(
+    generator: &WorldGenerator,
+    block_registry: &dyn WorldPortalExt,
+    chunk_x: i32,
+    chunk_z: i32,
+    run_features: bool,
+) -> Vec<Chunk> {
+    let mut cache = Cache::new(chunk_x - 1, chunk_z - 1, 3);
+    for dx in -1..=1 {
+        for dz in -1..=1 {
+            cache.chunks.push(generate_single_chunk_with_radius(
+                generator,
+                block_registry,
+                chunk_x + dx,
+                chunk_z + dz,
+                StagedChunkEnum::Carvers,
+                1,
+            ));
+        }
+    }
+    if run_features {
+        cache.advance(
+            StagedChunkEnum::Features,
+            generator,
+            block_registry,
+            &LightingEngineConfig::Default,
+        );
+    }
+    cache.chunks
+}
+
 #[cfg(test)]
 mod tests {
     use crate::chunk::ChunkHeightmapType;
