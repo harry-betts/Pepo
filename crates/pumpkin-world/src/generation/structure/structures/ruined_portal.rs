@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use pumpkin_data::{
     Block, BlockId, BlockState, Mirror, Rotation, block_properties::blocks_movement,
-    structures::StructureKeys,
+    structures::StructureKeys, tag,
 };
 use pumpkin_util::{
     HeightMap,
@@ -12,6 +12,7 @@ use pumpkin_util::{
 
 use crate::{
     ProtoChunk,
+    generation::proto_chunk::GenerationCache,
     generation::structure::{
         piece::StructurePieceType,
         structures::{
@@ -19,7 +20,7 @@ use crate::{
             StructurePieceBase, StructurePiecesCollector, StructurePosition, WorldPortalExt,
         },
         template::{
-            BlockStateResolver, PaletteEntry, StructurePlaceSettings, StructureTemplate,
+            BlockPlacer, BlockStateResolver, PaletteEntry, StructurePlaceSettings, StructureTemplate,
             get_template,
             processor::{
                 IgnoredBlock, PosRuleTest, ProcessorContext, ProcessorRule, RuleTest,
@@ -438,7 +439,9 @@ impl RuinedPortalPiece {
         }
     }
 
-    fn place_blocks(&self, chunk: &mut ProtoChunk, chunk_box: &BlockBox) {
+    fn place_blocks(&self, cache: &mut dyn GenerationCache, chunk_box: &BlockBox) {
+        let mut chunk = RegionPlacer(cache);
+        let chunk = &mut chunk;
         let rotation = self.place_settings.get_rotation();
         let mirror = self.place_settings.get_mirror();
         let pivot = self.place_settings.get_rotation_pivot();
@@ -480,7 +483,7 @@ impl RuinedPortalPiece {
                     break;
                 };
                 processed_state = processor.process_with_context(
-                    chunk,
+                    &*chunk,
                     world_pos,
                     current_state,
                     &mut block_entity_nbt,
@@ -494,7 +497,7 @@ impl RuinedPortalPiece {
                 continue;
             };
 
-            if chunk.get_block_state(&world_pos).to_block_id() == Block::WATER.id
+            if BlockPlacer::get_block_state(&*chunk, &world_pos).to_block_id() == Block::WATER.id
                 && placed_entry
                     .properties
                     .contains(&pumpkin_data::Property::Waterlogged(true))
@@ -510,7 +513,7 @@ impl RuinedPortalPiece {
                 state = final_state;
             }
 
-            chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
+            BlockPlacer::set_block_state(chunk, &world_pos, state);
 
             let final_block = Block::from_id(state.id.to_block_id());
             let block_entity_id =
@@ -546,27 +549,21 @@ impl RuinedPortalPiece {
                     placed_nbt.put_long("LootTableSeed", rng.next_i64());
                 }
 
-                chunk.add_block_entity(placed_nbt);
+                BlockPlacer::add_block_entity(chunk, placed_nbt);
             }
         }
     }
 
-    fn spread_netherrack(
-        &self,
-        random: &mut RandomGenerator,
-        chunk: &mut ProtoChunk,
-        chunk_box: &BlockBox,
-    ) {
+    fn spread_netherrack(&self, random: &mut RandomGenerator, cache: &mut dyn GenerationCache) {
         let follow_ground_surface = self.vertical_placement == VerticalPlacement::OnLandSurface
             || self.vertical_placement == VerticalPlacement::OnOceanFloor;
         let bb = self.piece.bounding_box;
-        let center_x = i32::midpoint(bb.min.x, bb.max.x);
-        let center_z = i32::midpoint(bb.min.z, bb.max.z);
+        let (center_x, _, center_z) = bounding_box_center(&bb);
 
         let max_distance = NETHERRACK_PROBABILITY_BY_DISTANCE.len() as i32;
         let x_span = bb.max.x - bb.min.x + 1;
         let z_span = bb.max.z - bb.min.z + 1;
-        let average_width = i32::midpoint(x_span, z_span);
+        let average_width = (x_span + z_span) / 2;
         let max_adj = (8 - average_width / 2).max(1);
         let distance_adjustment = random.next_bounded_i32(max_adj);
 
@@ -578,8 +575,8 @@ impl RuinedPortalPiece {
                 let adjusted_distance = (distance + distance_adjustment).max(0);
                 if adjusted_distance < max_distance {
                     let prob = NETHERRACK_PROBABILITY_BY_DISTANCE[adjusted_distance as usize];
-                    if random.next_f64() < prob as f64 {
-                        let surface_y = chunk.get_top_y(&heightmap, x, z) - 1;
+                    if random.next_f64() < f64::from(prob) {
+                        let surface_y = cache.get_top_y(&heightmap, x, z) - 1;
                         let y = if follow_ground_surface {
                             surface_y
                         } else {
@@ -587,18 +584,16 @@ impl RuinedPortalPiece {
                         };
                         let pos = Vector3::new(x, y, z);
                         if (y - bb.min.y).abs() <= 3
-                            && chunk_box.contains_pos(&pos)
-                            && self.can_block_be_replaced_by_netherrack_or_magma(chunk, pos)
+                            && self.can_block_be_replaced_by_netherrack_or_magma(cache, pos)
                         {
-                            self.place_netherrack_or_magma(random, chunk, pos);
+                            self.place_netherrack_or_magma(random, cache, pos);
                             if self.properties.overgrown {
-                                Self::maybe_add_leaves_above(random, chunk, pos);
+                                Self::maybe_add_leaves_above(random, cache, pos);
                             }
                             self.add_netherrack_drip_column(
                                 random,
-                                chunk,
+                                cache,
                                 pos + Vector3::new(0, -1, 0),
-                                chunk_box,
                             );
                         }
                     }
@@ -609,47 +604,49 @@ impl RuinedPortalPiece {
 
     fn can_block_be_replaced_by_netherrack_or_magma(
         &self,
-        chunk: &ProtoChunk,
+        cache: &dyn GenerationCache,
         pos: Vector3<i32>,
     ) -> bool {
-        let state = chunk.get_block_state(&pos);
+        let state = GenerationCache::get_block_state(cache, &pos);
         let block_id = state.to_block_id();
         block_id != Block::AIR.id
             && block_id != Block::OBSIDIAN.id
-            && block_id != Block::BEDROCK.id
+            && !block_id.has_tag(tag::Block::MINECRAFT_FEATURES_CANNOT_REPLACE)
             && (self.vertical_placement == VerticalPlacement::InNether
                 || block_id != Block::LAVA.id)
     }
 
+    /// Vanilla only draws the magma roll when the target block may be replaced.
     fn place_netherrack_or_magma(
         &self,
         random: &mut RandomGenerator,
-        chunk: &mut ProtoChunk,
+        cache: &mut dyn GenerationCache,
         pos: Vector3<i32>,
     ) {
-        if !self.properties.cold && random.next_f32() < 0.07 {
-            chunk.set_block_state(pos.x, pos.y, pos.z, Block::MAGMA_BLOCK.default_state);
-        } else {
-            chunk.set_block_state(pos.x, pos.y, pos.z, Block::NETHERRACK.default_state);
+        if self.can_block_be_replaced_by_netherrack_or_magma(cache, pos) {
+            if !self.properties.cold && random.next_f32() < 0.07 {
+                cache.set_block_state(&pos, Block::MAGMA_BLOCK.default_state);
+            } else {
+                cache.set_block_state(&pos, Block::NETHERRACK.default_state);
+            }
         }
     }
 
     fn add_netherrack_drip_columns_below_portal(
         &self,
         random: &mut RandomGenerator,
-        chunk: &mut ProtoChunk,
-        chunk_box: &BlockBox,
+        cache: &mut dyn GenerationCache,
     ) {
         let bb = self.piece.bounding_box;
         for x in (bb.min.x + 1)..bb.max.x {
             for z in (bb.min.z + 1)..bb.max.z {
                 let pos = Vector3::new(x, bb.min.y, z);
-                if chunk.get_block_state(&pos).to_block_id() == Block::NETHERRACK.id {
+                if GenerationCache::get_block_state(cache, &pos).to_block_id() == Block::NETHERRACK.id
+                {
                     self.add_netherrack_drip_column(
                         random,
-                        chunk,
+                        cache,
                         Vector3::new(x, bb.min.y - 1, z),
-                        chunk_box,
                     );
                 }
             }
@@ -659,64 +656,58 @@ impl RuinedPortalPiece {
     fn add_netherrack_drip_column(
         &self,
         random: &mut RandomGenerator,
-        chunk: &mut ProtoChunk,
+        cache: &mut dyn GenerationCache,
         start_pos: Vector3<i32>,
-        chunk_box: &BlockBox,
     ) {
         let mut cur = start_pos;
-        if chunk_box.contains_pos(&cur) {
-            self.place_netherrack_or_magma(random, chunk, cur);
-        }
+        self.place_netherrack_or_magma(random, cache, cur);
         let mut remaining = 8;
         while remaining > 0 && random.next_f32() < 0.5 {
             cur.y -= 1;
             remaining -= 1;
-            if chunk_box.contains_pos(&cur) {
-                self.place_netherrack_or_magma(random, chunk, cur);
-            }
+            self.place_netherrack_or_magma(random, cache, cur);
         }
     }
 
-    fn maybe_add_vines(random: &mut RandomGenerator, chunk: &mut ProtoChunk, pos: Vector3<i32>) {
-        use pumpkin_data::Property;
-        let state = chunk.get_block_state(&pos);
+    fn maybe_add_vines(random: &mut RandomGenerator, cache: &mut dyn GenerationCache, pos: Vector3<i32>) {
+        use pumpkin_data::{BlockDirection, Property};
+        let state = GenerationCache::get_block_state(cache, &pos);
         let block_id = state.to_block_id();
-        if block_id != Block::AIR.id && block_id != Block::VINE.id {
-            let dir_idx = random.next_bounded_i32(4);
-            let (dir_offset, vine_face) = match dir_idx {
-                0 => (Vector3::new(0, 0, -1), Property::South(true)),
-                1 => (Vector3::new(0, 0, 1), Property::North(true)),
-                2 => (Vector3::new(-1, 0, 0), Property::East(true)),
-                _ => (Vector3::new(1, 0, 0), Property::West(true)),
-            };
-            let neighbor_pos = pos + dir_offset;
-            if chunk.get_block_state(&neighbor_pos).to_block_id() == Block::AIR.id {
-                let entry =
-                    PaletteEntry::with_properties("minecraft:vine".to_string(), vec![vine_face]);
-                if let Some(vine_state) =
-                    BlockStateResolver::resolve(&entry, Rotation::None, Mirror::None)
-                {
-                    chunk.set_block_state(
-                        neighbor_pos.x,
-                        neighbor_pos.y,
-                        neighbor_pos.z,
-                        vine_state,
-                    );
-                }
-            }
+        if block_id == Block::AIR.id || block_id == Block::VINE.id {
+            return;
+        }
+        // Direction.Plane.HORIZONTAL order: NORTH, EAST, SOUTH, WEST.
+        let (dir, dir_offset, vine_face) = match random.next_bounded_i32(4) {
+            0 => (BlockDirection::North, Vector3::new(0, 0, -1), Property::South(true)),
+            1 => (BlockDirection::East, Vector3::new(1, 0, 0), Property::West(true)),
+            2 => (BlockDirection::South, Vector3::new(0, 0, 1), Property::North(true)),
+            _ => (BlockDirection::West, Vector3::new(-1, 0, 0), Property::East(true)),
+        };
+        let neighbor_pos = pos + dir_offset;
+        if GenerationCache::get_block_state(cache, &neighbor_pos).to_block_id() != Block::AIR.id {
+            return;
+        }
+        // Block.isFaceFull(collision shape, direction)
+        if !state.to_state().is_side_solid(dir) {
+            return;
+        }
+        let entry = PaletteEntry::with_properties("minecraft:vine".to_string(), vec![vine_face]);
+        if let Some(vine_state) = BlockStateResolver::resolve(&entry, Rotation::None, Mirror::None)
+        {
+            cache.set_block_state(&neighbor_pos, vine_state);
         }
     }
 
     fn maybe_add_leaves_above(
         random: &mut RandomGenerator,
-        chunk: &mut ProtoChunk,
+        cache: &mut dyn GenerationCache,
         pos: Vector3<i32>,
     ) {
         if random.next_f32() < 0.5
-            && chunk.get_block_state(&pos).to_block_id() == Block::NETHERRACK.id
+            && GenerationCache::get_block_state(cache, &pos).to_block_id() == Block::NETHERRACK.id
         {
             let above = pos + Vector3::new(0, 1, 0);
-            if chunk.get_block_state(&above).to_block_id() == Block::AIR.id {
+            if GenerationCache::get_block_state(cache, &above).to_block_id() == Block::AIR.id {
                 let entry = PaletteEntry::with_properties(
                     "minecraft:jungle_leaves".to_string(),
                     vec![pumpkin_data::Property::Persistent(true)],
@@ -724,10 +715,40 @@ impl RuinedPortalPiece {
                 if let Some(leaves_state) =
                     BlockStateResolver::resolve(&entry, Rotation::None, Mirror::None)
                 {
-                    chunk.set_block_state(above.x, above.y, above.z, leaves_state);
+                    cache.set_block_state(&above, leaves_state);
                 }
             }
         }
+    }
+}
+
+/// Vanilla `BoundingBox.getCenter()`: `min + (max - min + 1) / 2` per axis (not the floored midpoint).
+fn bounding_box_center(bb: &BlockBox) -> (i32, i32, i32) {
+    (
+        bb.min.x + (bb.max.x - bb.min.x + 1) / 2,
+        bb.min.y + (bb.max.y - bb.min.y + 1) / 2,
+        bb.min.z + (bb.max.z - bb.min.z + 1) / 2,
+    )
+}
+
+/// Adapts a generation region to the template [`BlockPlacer`] interface.
+struct RegionPlacer<'a>(&'a mut dyn GenerationCache);
+
+impl BlockPlacer for RegionPlacer<'_> {
+    fn get_block_state(&self, pos: &Vector3<i32>) -> pumpkin_data::BlockStateId {
+        GenerationCache::get_block_state(&*self.0, pos)
+    }
+
+    fn set_block_state(&mut self, pos: &Vector3<i32>, state: &BlockState) {
+        self.0.set_block_state(pos, state);
+    }
+
+    fn add_block_entity(&mut self, nbt: pumpkin_nbt::compound::NbtCompound) {
+        let (Some(x), Some(y), Some(z)) = (nbt.get_int("x"), nbt.get_int("y"), nbt.get_int("z"))
+        else {
+            return;
+        };
+        self.0.add_block_entity(&Vector3::new(x, y, z), nbt);
     }
 }
 
@@ -744,46 +765,55 @@ impl StructurePieceBase for RuinedPortalPiece {
     fn place(
         &mut self,
         chunk: &mut ProtoChunk,
+        block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) {
+        self.place_in_region(chunk, block_registry, random, seed, chunk_box);
+    }
+
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn GenerationCache,
         _block_registry: &dyn WorldPortalExt,
         random: &mut RandomGenerator,
         _seed: i64,
         chunk_box: &BlockBox,
-    ) {
+    ) -> bool {
         let bounding_box = self
             .template
             .get_bounding_box(&self.place_settings, self.template_position);
-        let center = Vector3::new(
-            i32::midpoint(bounding_box.min.x, bounding_box.max.x),
-            i32::midpoint(bounding_box.min.y, bounding_box.max.y),
-            i32::midpoint(bounding_box.min.z, bounding_box.max.z),
-        );
+        let (center_x, center_y, center_z) = bounding_box_center(&bounding_box);
+        let center = Vector3::new(center_x, center_y, center_z);
 
         if chunk_box.contains_pos(&center) {
             let mut enlarged_box = *chunk_box;
             enlarged_box.encompass(&bounding_box);
 
-            self.place_blocks(chunk, &enlarged_box);
-            self.spread_netherrack(random, chunk, &enlarged_box);
-            self.add_netherrack_drip_columns_below_portal(random, chunk, &enlarged_box);
+            self.place_blocks(cache, &enlarged_box);
+            self.spread_netherrack(random, cache);
+            self.add_netherrack_drip_columns_below_portal(random, cache);
 
             if self.properties.vines || self.properties.overgrown {
-                for x in self.piece.bounding_box.min.x..=self.piece.bounding_box.max.x {
-                    for y in self.piece.bounding_box.min.y..=self.piece.bounding_box.max.y {
-                        for z in self.piece.bounding_box.min.z..=self.piece.bounding_box.max.z {
+                // BlockPos.betweenClosed order: x fastest, then y, then z.
+                let bb = self.piece.bounding_box;
+                for z in bb.min.z..=bb.max.z {
+                    for y in bb.min.y..=bb.max.y {
+                        for x in bb.min.x..=bb.max.x {
                             let pos = Vector3::new(x, y, z);
-                            if enlarged_box.contains_pos(&pos) {
-                                if self.properties.vines {
-                                    Self::maybe_add_vines(random, chunk, pos);
-                                }
-                                if self.properties.overgrown {
-                                    Self::maybe_add_leaves_above(random, chunk, pos);
-                                }
+                            if self.properties.vines {
+                                Self::maybe_add_vines(random, cache, pos);
+                            }
+                            if self.properties.overgrown {
+                                Self::maybe_add_leaves_above(random, cache, pos);
                             }
                         }
                     }
                 }
             }
         }
+        true
     }
 }
 
