@@ -586,8 +586,17 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
                 .as_bool()
                 .unwrap_or(true);
             let outer_wall_distance = value_to_int_provider(&config["outer_wall_distance"]);
-            let distribution_points = value_to_int_provider(&config["distribution_points"]);
-            let point_offset = value_to_int_provider(&config["point_offset"]);
+            // vanilla defaults when omitted: distribution_points uniform[3,4], point_offset uniform[1,2]
+            let distribution_points = if config.get("distribution_points").is_some() {
+                value_to_int_provider(&config["distribution_points"])
+            } else {
+                value_to_int_provider(&serde_json::json!({"type":"minecraft:uniform","min_inclusive":3,"max_inclusive":4}))
+            };
+            let point_offset = if config.get("point_offset").is_some() {
+                value_to_int_provider(&config["point_offset"])
+            } else {
+                value_to_int_provider(&serde_json::json!({"type":"minecraft:uniform","min_inclusive":1,"max_inclusive":2}))
+            };
             let min_gen_offset = config["min_gen_offset"].as_i64().unwrap_or(-16) as i32;
             let max_gen_offset = config["max_gen_offset"].as_i64().unwrap_or(16) as i32;
             let noise_multiplier = config["noise_multiplier"].as_f64().unwrap_or(0.05);
