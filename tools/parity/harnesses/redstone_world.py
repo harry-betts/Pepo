@@ -188,6 +188,18 @@ def pumpkin_run(lab, vroot, instances):
     return root, r.stderr
 
 
+_CACHE = {}
+
+
+def _blocks(chunks, cx, cz, sy):
+    k = (id(chunks), cx, cz, sy)
+    if k not in _CACHE:
+        ch = chunks.get((cx, cz))
+        sec = {s["Y"]: s for s in ch["sections"]}.get(sy) if ch else None
+        _CACHE[k] = anvil.section_blocks(sec) if sec else None
+    return _CACHE[k]
+
+
 def read_box(chunks, ox):
     """{(x, y, z): state} for the instance area (non-air only)."""
     out = {}
@@ -199,8 +211,7 @@ def read_box(chunks, ox):
                 if ch is None:
                     out[(x, y, z)] = "<no chunk>"
                     continue
-                sec = {s["Y"]: s for s in ch["sections"]}.get(y >> 4)
-                blocks = anvil.section_blocks(sec) if sec else None
+                blocks = _blocks(chunks, cx, cz, y >> 4)
                 st = blocks[(y & 15) * 256 + (z & 15) * 16 + (x & 15)] if blocks else "minecraft:air"
                 if st != "minecraft:air":
                     out[(x, y, z)] = st
