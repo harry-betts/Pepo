@@ -114,18 +114,42 @@ def script(lines_per_instance):
     pass
 
 
-def instance_script(idx, name, build, ticks):
+def instance_events(idx, name, build, ticks):
+    """-> (list of (offset, command), total ticks). Offsets are in server ticks from the instance start."""
     ox = idx * 16 + 2
-    cmds = [f"chunk {idx} 0"]
-    cmds.append(f"cmd fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 + 6} 12 air")
-    cmds.append(f"cmd fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 - 1} 12 stone")
+    ev = [(0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 + 6} 12 air"),
+          (0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 - 1} 12 stone")]
+    t = 0
     for c in build(ox):
         if c.startswith("tick "):
-            cmds.append(c)
+            t += int(c.split()[1])
         else:
-            cmds.append(f"cmd {c}")
-    cmds.append(f"tick {ticks}")
-    return cmds
+            ev.append((t, c))
+    return ev, t + ticks
+
+
+def full_script(instances):
+    """One merged timeline: every instance is started so that it has run exactly its own number of ticks when the
+    whole script ends (instances never see ticks that belong to a later instance)."""
+    totals = [instance_events(i, n, b, t)[1] for i, (n, b, t) in enumerate(instances)]
+    end = max(totals)
+    timeline = []
+    for i, (n, b, t) in enumerate(instances):
+        ev, total = instance_events(i, n, b, t)
+        start = end - total
+        for off, c in ev:
+            timeline.append((start + off, i, c))
+    timeline.sort(key=lambda e: (e[0], e[1]))
+    lines = [f"chunk {i} 0" for i in range(len(instances))]
+    now = 0
+    for time_, _, c in timeline:
+        if time_ > now:
+            lines.append(f"tick {time_ - now}")
+            now = time_
+        lines.append(f"cmd {c}")
+    if end > now:
+        lines.append(f"tick {end - now}")
+    return lines
 
 
 def vanilla_run(root, seed, instances, fresh):
@@ -141,27 +165,24 @@ def vanilla_run(root, seed, instances, fresh):
             srv.wait_for("force loaded", 120)
         srv.cmd("tick freeze")
         time.sleep(1)
-        for idx, (name, build, ticks) in enumerate(instances):
-            for line in instance_script(idx, name, build, ticks):
-                op, _, rest = line.partition(" ")
-                if op == "cmd":
-                    srv.cmd(rest)
-                elif op == "tick":
-                    n = int(rest)
-                    if n <= 0:
-                        continue
+        for line in full_script(instances):
+            op, _, rest = line.partition(" ")
+            if op == "cmd":
+                srv.cmd(rest)
+            elif op == "tick":
+                n = int(rest)
+                srv.cmd("time query gametime")
+                l1 = srv.wait_for("game time is", 30)
+                start = int(l1.split("game time is")[1].split()[0])
+                srv.cmd(f"tick step {n}")
+                end = time.time() + 120
+                while time.time() < end:
                     srv.cmd("time query gametime")
-                    line = srv.wait_for("game time is", 30)
-                    start = int(line.split("game time is")[1].split()[0])
-                    srv.cmd(f"tick step {n}")
-                    end = time.time() + 60
-                    while time.time() < end:
-                        srv.cmd("time query gametime")
-                        l2 = srv.wait_for("game time is", 30)
-                        if int(l2.split("game time is")[1].split()[0]) >= start + n:
-                            break
-                        time.sleep(0.05)
-                # `chunk` is Pumpkin-only (vanilla uses forceload)
+                    l2 = srv.wait_for("game time is", 30)
+                    if int(l2.split("game time is")[1].split()[0]) >= start + n:
+                        break
+                    time.sleep(0.05)
+            # `chunk` is Pumpkin-only (vanilla uses forceload)
         srv.cmd("save-all flush")
         srv.wait_for("Saved the game", 300)
     finally:
@@ -176,9 +197,7 @@ def pumpkin_run(lab, vroot, instances):
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
     shutil.copytree(vroot / "data", root / "data")
-    lines = []
-    for idx, (name, build, ticks) in enumerate(instances):
-        lines += instance_script(idx, name, build, ticks)
+    lines = full_script(instances)
     sp = lab.LOCAL / "corpus" / "redstone_script.txt"
     sp.parent.mkdir(parents=True, exist_ok=True)
     sp.write_text("\n".join(lines) + "\n")
@@ -224,7 +243,7 @@ def run(lab, fresh=False, show=8):
     empty.write_text("\n")
     anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
     instances = scenarios()
-    key = lab.sha(lab.jar_id(), SEED, json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
+    key = lab.sha(lab.jar_id(), SEED, "v2", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
     vroot = vanilla_run(lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", SEED, instances, fresh)
     proot, perr = pumpkin_run(lab, vroot, instances)
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
