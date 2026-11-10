@@ -7,6 +7,7 @@ pub mod block_box;
 pub mod boundingbox;
 pub mod bounds;
 pub mod euler_angle;
+pub mod clock_marker;
 pub mod experience;
 pub mod float_provider;
 pub mod int_provider;
