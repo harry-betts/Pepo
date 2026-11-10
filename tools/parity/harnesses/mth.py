@@ -65,7 +65,10 @@ def corpus():
             args = []
             for j, t in enumerate(sig):
                 if t == "f":
-                    args.append(f32h(rf(op, j)))
+                    v = rf(op, j)
+                    if op == "rotLerpRad":   # vanilla loops by 2pi: keep inputs small
+                        v = max(-50.0, min(50.0, v))
+                    args.append(f32h(v))
                 elif t == "d":
                     args.append(f64h(rf(op, j)))
                 else:

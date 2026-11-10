@@ -152,10 +152,22 @@ pub fn wrap_degrees_90(angle: f32) -> f32 {
     normalized_angle
 }
 
+/// Vanilla `Mth.clamp(float, min, max)`: never panics when `min > max` (Rust's `f32::clamp` does).
+#[must_use]
+pub fn java_clamp(value: f32, min: f32, max: f32) -> f32 {
+    if value < min {
+        min
+    } else if value > max {
+        max
+    } else {
+        value
+    }
+}
+
 #[must_use]
 pub fn clamp_angle(value: f32, mean: f32, delta: f32) -> f32 {
     let i = subtract_angles(value, mean);
-    let j = i.clamp(-delta, delta);
+    let j = java_clamp(i, -delta, delta);
     mean - j
 }
 
@@ -177,7 +189,7 @@ pub fn degrees_difference_abs(angle_a: f32, angle_b: f32) -> f32 {
 #[must_use]
 pub fn rotate_if_necessary(base_angle: f32, target_angle: f32, max_angle_diff: f32) -> f32 {
     let delta_angle = degrees_difference(base_angle, target_angle);
-    let delta_angle_clamped = delta_angle.clamp(-max_angle_diff, max_angle_diff);
+    let delta_angle_clamped = java_clamp(delta_angle, -max_angle_diff, max_angle_diff);
     target_angle - delta_angle_clamped
 }
 
@@ -185,9 +197,9 @@ pub fn rotate_if_necessary(base_angle: f32, target_angle: f32, max_angle_diff: f
 pub fn approach(current: f32, target: f32, increment: f32) -> f32 {
     let increment = increment.abs();
     if current < target {
-        (current + increment).clamp(current, target)
+        java_clamp(current + increment, current, target)
     } else {
-        (current - increment).clamp(target, current)
+        java_clamp(current - increment, target, current)
     }
 }
 
@@ -207,7 +219,8 @@ pub const fn squared_magnitude(a: f64, b: f64, c: f64) -> f64 {
 pub fn fast_inv_sqrt(value: f64) -> f64 {
     let half = 0.5 * value;
     let bits = value.to_bits();
-    let approx_bits = 6910469410427058090u64.wrapping_sub(bits >> 1);
+    // Java `>>` on a long is an arithmetic shift (matters for negative inputs).
+    let approx_bits = 6910469410427058090u64.wrapping_sub(((bits as i64) >> 1) as u64);
     let approx = f64::from_bits(approx_bits);
     approx * (1.5 - half * approx * approx)
 }
