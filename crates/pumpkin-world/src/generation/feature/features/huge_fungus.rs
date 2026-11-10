@@ -26,7 +26,7 @@ impl HugeFungusFeature {
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
         _min_y: i8,
-        _height: u16,
+        gen_depth: u16,
         _feature: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
         pos: BlockPos,
@@ -43,7 +43,9 @@ impl HugeFungusFeature {
             total_height *= 2;
         }
 
-        if !self.planted && pos.0.y + total_height + 1 >= chunk.top_y() as i32 {
+        // Vanilla: `generator.getGenDepth()` (noise-settings height, e.g. 128 in the Nether),
+        // not the dimension's full height.
+        if !self.planted && pos.0.y + total_height + 1 >= i32::from(gen_depth) {
             return false;
         }
 
@@ -61,10 +63,11 @@ impl HugeFungusFeature {
         pos: BlockPos,
         check_non_replaceable_plants: bool,
     ) -> bool {
-        if chunk.is_air(&pos.0)
-            || GenerationCache::get_block_state(chunk, &pos.0)
-                .to_state()
-                .is_air()
+        // Vanilla: `state.canBeReplaced()` (the block's `replaceable` property: air, roots, vines,
+        // fire, fluids, ...), or — when asked — the config's replaceable-blocks predicate.
+        if GenerationCache::get_block_state(chunk, &pos.0)
+            .to_state()
+            .replaceable()
         {
             true
         } else if check_non_replaceable_plants {

@@ -360,7 +360,11 @@ impl CountOnEveryLayerPlacementModifier {
 
         loop {
             bl = false;
-            for _j in 0..self.count.get(random) {
+            // Vanilla re-samples the count for every loop condition check (matters for
+            // non-constant providers: each check consumes RNG).
+            let mut _j = 0;
+            while _j < self.count.get(random) {
+                _j += 1;
                 let x = random.next_bounded_i32(16) + pos.0.x;
                 let z = random.next_bounded_i32(16) + pos.0.z;
                 let y = chunk.top_motion_blocking_block_height_exclusive(x, z);
