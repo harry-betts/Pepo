@@ -49,7 +49,7 @@ public class FeaturesOracle {
     }
 
     static void dump(PrintStream out, ChunkAccess c, int cx, int cz) {
-        out.println("chunk " + cx + " " + cz + " " + c.getMinY() + " " + c.getHeight());
+        out.println("chunk " + cx + " " + cz + " " + c.getMinY() + " " + c.getHeight() + " " + c.getPersistedStatus());
         String prev = null;
         int run = 0;
         StringBuilder sb = new StringBuilder();
@@ -76,6 +76,7 @@ public class FeaturesOracle {
 
     public static void main(String[] a) throws Exception {
         List<String> corpus = Files.readAllLines(Path.of(a[0]));
+        final boolean terrainOnly = a.length > 2 && a[2].equals("terrain");
         Thread launcher = new Thread(() -> {
             try {
                 net.minecraft.server.Main.main(new String[] {"--nogui"});
@@ -109,7 +110,7 @@ public class FeaturesOracle {
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
                 PrintStream ps = new PrintStream(buf, false, "UTF-8");
                 srv.submit(() -> {
-                    ChunkAccess center = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FEATURES, true);
+                    ChunkAccess center = level.getChunkSource().getChunk(cx, cz, terrainOnly ? ChunkStatus.TERRAIN : ChunkStatus.FEATURES, true);
                     ps.println("center " + dim + " " + cx + " " + cz + " " + center.getPersistedStatus());
                     for (int dx = -1; dx <= 1; dx++) {
                         for (int dz = -1; dz <= 1; dz++) {

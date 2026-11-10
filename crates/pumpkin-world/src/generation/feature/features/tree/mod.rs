@@ -47,6 +47,9 @@ impl TreeFeature {
     ) -> bool {
         let (raw_logs, raw_roots, raw_foliage) =
             self.generate_main(block_registry, chunk, random, pos);
+        if std::env::var_os("PUMPKIN_TREE_TRACE").is_some() && (458..=480).contains(&pos.0.x) && (378..=400).contains(&pos.0.z) {
+            eprintln!("TREE origin {:?} below {:?} logs {} foliage {} of {}", pos.0, GenerationCache::get_block_state(chunk, &pos.down().0).to_block().name, raw_logs.len(), raw_foliage.len(), chunk.ocean_floor_height_exclusive(pos.0.x, pos.0.z));
+        }
 
         if raw_logs.is_empty() && raw_foliage.is_empty() {
             return false;
