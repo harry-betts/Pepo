@@ -179,7 +179,8 @@ impl RandomImpl for Xoroshiro {
         let mut m = l.wrapping_mul(bound as u64);
         let mut n = m & 0xFFFF_FFFF;
         if n < bound as u64 {
-            let i = ((!bound).wrapping_add(1) as u64) % (bound as u64);
+            // Integer.remainderUnsigned(~bound + 1, bound): the dividend is an unsigned 32-bit value.
+            let i = u64::from(((!bound).wrapping_add(1) as u32) % (bound as u32));
             while n < i {
                 l = (self.next_i32() as u64) & 0xFFFF_FFFF;
                 m = l.wrapping_mul(bound as u64);

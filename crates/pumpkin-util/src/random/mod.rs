@@ -253,7 +253,9 @@ impl RandomImpl for RandomGenerator {
     fn split(&mut self) -> Self {
         match self {
             Self::Xoroshiro(x) => Self::Xoroshiro(x.split()),
-            Self::Worldgen(x) => Self::Worldgen(x.split()),
+            // Vanilla `WorldgenRandom.fork()` delegates to the wrapped source: the fork is a plain
+            // Xoroshiro, not a bit-source `WorldgenRandom`.
+            Self::Worldgen(x) => Self::Xoroshiro(x.split_source()),
             Self::Legacy(l) => Self::Legacy(l.split()),
         }
     }

@@ -1,0 +1,27 @@
+//! Parity probes: `pumpkin-parity <probe> <corpus-file> [args]`.
+//!
+//! Each probe reads a corpus (one case per line), runs the Pumpkin implementation and prints one
+//! result line per case. The matching vanilla oracle (tools/parity/oracle/*.java) prints the same
+//! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
+mod random;
+
+use std::io::{BufWriter, Write};
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() < 3 {
+        eprintln!("usage: pumpkin-parity <probe> <corpus> [args]");
+        std::process::exit(2);
+    }
+    let corpus = std::fs::read_to_string(&args[2]).expect("read corpus");
+    let stdout = std::io::stdout();
+    let mut out = BufWriter::new(stdout.lock());
+    match args[1].as_str() {
+        "random" => random::run(&corpus, &mut out),
+        other => {
+            eprintln!("unknown probe {other}");
+            std::process::exit(2);
+        }
+    }
+    out.flush().expect("flush");
+}

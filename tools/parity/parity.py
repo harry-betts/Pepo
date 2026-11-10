@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Run parity harnesses: python3 tools/parity/parity.py [--list] [--status] [name ...]
+
+A harness is a module in tools/parity/harnesses/ defining:
+  NAME      short id
+  AREA      free text (crate/module covered)
+  ORACLE    Java class in tools/parity/oracle/ (reads corpus path argv[0], prints one line per case)
+  PROBE     subcommand of the pumpkin-parity binary (same contract)
+  corpus()  -> iterable of corpus lines (deterministic)
+Vanilla output is cached by (oracle source, corpus, jar); Pumpkin is always rerun.
+Results are recorded in .local/parity/status.json; docs/parity/STATUS.md is regenerated with --write-status.
+"""
+import argparse
+import importlib
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent / "harnesses"))
+import lab  # noqa: E402
+
+HARNESSES = sorted(p.stem for p in (lab.PARITY / "harnesses").glob("*.py") if not p.stem.startswith("_"))
+STATUS = lab.LOCAL / "status.json"
+
+
+def load(name):
+    return importlib.import_module(name)
+
+
+def run(name, fresh=False, show=8):
+    h = load(name)
+    lines = list(h.corpus())
+    path = lab.LOCAL / "corpus" / f"{name}.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n")
+    t = time.time()
+    v = lab.run_oracle(h.ORACLE, path, cache=not fresh)
+    tv = time.time() - t
+    t = time.time()
+    p = lab.run_probe(h.PROBE, path)
+    tp = time.time() - t
+    n, bad = lab.diff(v, p, lines)
+    print(f"[{name}] {n} cases, {len(bad)} mismatches (vanilla {tv:.1f}s, pumpkin {tp:.1f}s)")
+    for i, case, a, b in bad[:show]:
+        print(f"  case {i}: {case[:200]}\n    vanilla: {a[:300]}\n    pumpkin: {b[:300]}")
+    if len(bad) > show:
+        print(f"  ... {len(bad) - show} more")
+    return {"cases": n, "mismatches": len(bad), "time": int(time.time()), "area": getattr(h, "AREA", "")}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("names", nargs="*")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--status", action="store_true")
+    ap.add_argument("--fresh", action="store_true", help="ignore cached vanilla results")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--show", type=int, default=8, help="mismatches to print per harness")
+    a = ap.parse_args()
+    status = json.loads(STATUS.read_text()) if STATUS.exists() else {}
+    if a.list:
+        print("\n".join(HARNESSES))
+        return 0
+    if a.status:
+        for n in HARNESSES:
+            s = status.get(n)
+            print(f"{n:24} {'never run' if not s else ('PASS' if not s['mismatches'] else 'FAIL ' + str(s['mismatches']))}")
+        return 0
+    names = a.names or (HARNESSES if a.all else [])
+    if not names:
+        ap.error("name a harness, or use --all / --list / --status")
+    failed = 0
+    for n in names:
+        if n not in HARNESSES:
+            sys.exit(f"unknown harness {n}; have: {', '.join(HARNESSES)}")
+        r = run(n, a.fresh, a.show)
+        status[n] = r
+        failed += bool(r["mismatches"])
+    STATUS.parent.mkdir(parents=True, exist_ok=True)
+    STATUS.write_text(json.dumps(status, indent=1))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
