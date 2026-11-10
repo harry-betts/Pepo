@@ -137,20 +137,23 @@ def full_script(instances):
     for i, (n, b, t) in enumerate(instances):
         ev, total = instance_events(i, n, b, t)
         start = end - total
+        # load the chunk right before the instance starts (Pumpkin unloads chunks nobody watches; vanilla force-loads)
+        timeline.append((start, i, f"@chunk {i}"))
         for off, c in ev:
             timeline.append((start + off, i, c))
     timeline.sort(key=lambda e: (e[0], e[1]))
     lines = []
-    for i in range(len(instances)):
-        lines.append(f"chunk {i} 0")
-        # keep the chunk loaded (Pumpkin unloads chunks nobody watches; vanilla already force-loads them)
-        lines.append(f"cmd forceload add {i * 16} 0 {i * 16 + 15} 15")
     now = 0
     for time_, _, c in timeline:
         if time_ > now:
             lines.append(f"tick {time_ - now}")
             now = time_
-        lines.append(f"cmd {c}")
+        if c.startswith("@chunk "):
+            i = int(c.split()[1])
+            lines.append(f"chunk {i} 0")
+            lines.append(f"cmd forceload add {i * 16} 0 {i * 16 + 15} 15")
+        else:
+            lines.append(f"cmd {c}")
     if end > now:
         lines.append(f"tick {end - now}")
     return lines
