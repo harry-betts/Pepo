@@ -86,7 +86,7 @@ public final class GameFixtures {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void bindTags(net.minecraft.core.Registry reg, String dir) {
+    public static void bindTags(net.minecraft.core.Registry reg, String dir) {
         try {
             var loc = net.minecraft.SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
             java.util.Map<String, com.google.gson.JsonObject> raw = new java.util.HashMap<>();
@@ -110,6 +110,57 @@ public final class GameFixtures {
             }
             ((net.minecraft.core.MappedRegistry) reg).prepareTagReload(new net.minecraft.tags.TagLoader.LoadResult(reg.key(), out)).apply();
         } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /**
+     * Binds jar tags directly onto the holder references of a (datapack) registry lookup that is not a MappedRegistry
+     * (e.g. the enchantment registry of VanillaRegistries.createWorldLookup()).
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void bindReferenceTags(net.minecraft.core.HolderLookup.RegistryLookup lookup, String dir) {
+        try {
+            var loc = net.minecraft.SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
+            java.util.Map<String, com.google.gson.JsonObject> raw = new java.util.HashMap<>();
+            try (var zip = new java.util.zip.ZipFile(new java.io.File(loc.toURI()))) {
+                String prefix = "data/minecraft/tags/" + dir + "/";
+                for (var e : java.util.Collections.list(zip.entries())) {
+                    String n = e.getName();
+                    if (n.startsWith(prefix) && n.endsWith(".json")) {
+                        try (var r = new java.io.InputStreamReader(zip.getInputStream(e))) {
+                            raw.put(n.substring(prefix.length(), n.length() - 5), com.google.gson.JsonParser.parseReader(r).getAsJsonObject());
+                        }
+                    }
+                }
+            }
+            java.util.Map<Object, java.util.List<net.minecraft.tags.TagKey>> perHolder = new java.util.IdentityHashMap<>();
+            java.util.List<net.minecraft.core.Holder.Reference> all = new java.util.ArrayList<>();
+            lookup.listElements().forEach(h -> { all.add((net.minecraft.core.Holder.Reference) h); perHolder.put(h, new java.util.ArrayList<>()); });
+            for (String tag : raw.keySet()) {
+                java.util.LinkedHashSet<net.minecraft.core.Holder> acc = new java.util.LinkedHashSet<>();
+                resolveLookup(lookup, raw, tag, acc, new java.util.HashSet<>());
+                var key = net.minecraft.tags.TagKey.create(lookup.key(), net.minecraft.resources.Identifier.withDefaultNamespace(tag));
+                for (var h : acc) perHolder.get(h).add(key);
+            }
+            var m = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindTags", java.util.Collection.class);
+            m.setAccessible(true);
+            for (var h : all) m.invoke(h, perHolder.get(h));
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void resolveLookup(net.minecraft.core.HolderLookup.RegistryLookup reg, java.util.Map<String, com.google.gson.JsonObject> raw, String tag,
+                                      java.util.Set<net.minecraft.core.Holder> acc, java.util.Set<String> seen) {
+        if (!seen.add(tag)) return;
+        var obj = raw.get(tag);
+        if (obj == null) return;
+        for (var el : obj.getAsJsonArray("values")) {
+            String v = el.isJsonObject() ? el.getAsJsonObject().get("id").getAsString() : el.getAsString();
+            if (v.startsWith("#")) resolveLookup(reg, raw, v.substring(1).replace("minecraft:", ""), acc, seen);
+            else {
+                var h = reg.get(net.minecraft.resources.ResourceKey.create(reg.key(), net.minecraft.resources.Identifier.parse(v)));
+                if (h.isPresent()) acc.add((net.minecraft.core.Holder) h.get());
+            }
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

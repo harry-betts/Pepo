@@ -8,6 +8,8 @@ mod combat;
 mod damage_data;
 mod effect_data;
 mod effects;
+mod enchant_data;
+mod enchanting;
 mod feature_order;
 mod item_data;
 mod mining;
@@ -50,6 +52,8 @@ fn main() {
         "combat" => combat::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
+        "enchant_data" => enchant_data::run(&corpus, &mut out),
+        "enchanting" => enchanting::run(&corpus, &mut out),
         "mining" => mining::run(&corpus, &mut out),
         "item_data" => item_data::run(&corpus, &mut out),
         "damage_data" => damage_data::run(&corpus, &mut out),

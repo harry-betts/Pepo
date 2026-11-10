@@ -3193,9 +3193,11 @@ dependencies = [
  "pumpkin-config",
  "pumpkin-core",
  "pumpkin-data",
+ "pumpkin-inventory",
  "pumpkin-util",
  "pumpkin-world",
  "rayon",
+ "rustc-hash",
  "tokio",
 ]
 
