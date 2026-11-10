@@ -16,6 +16,7 @@ use crate::{
     ProtoChunk,
     generation::{
         positions::chunk_pos::{start_block_x, start_block_z},
+        proto_chunk::GenerationCache,
         structure::piece::StructurePieceType,
     },
 };
@@ -67,6 +68,20 @@ pub trait StructurePieceBase: Send + Sync {
         seed: i64,
         _chunk_box: &BlockBox,
     );
+
+    /// Variant of [`Self::place`] for pieces that write outside the chunk being generated (vanilla places
+    /// those through the `WorldGenRegion`, which reaches the neighbouring chunks). Returns `true` when the
+    /// piece was placed here, `false` to fall back to [`Self::place`] on the centre chunk.
+    fn place_in_region(
+        &mut self,
+        _cache: &mut dyn GenerationCache,
+        _block_registry: &dyn WorldPortalExt,
+        _random: &mut RandomGenerator,
+        _seed: i64,
+        _chunk_box: &BlockBox,
+    ) -> bool {
+        false
+    }
 
     #[expect(clippy::too_many_arguments)]
     fn fill_openings(
@@ -733,6 +748,48 @@ impl StructurePiecesCollector {
         for piece in &mut self.pieces {
             if piece.bounding_box().intersects(&chunk_box) {
                 piece.place(chunk, block_registry, random, seed, &chunk_box);
+            }
+        }
+    }
+
+    /// Like [`Self::generate_in_chunk`], but gives pieces access to the whole generation region so that
+    /// pieces which write across chunk borders (see [`StructurePieceBase::place_in_region`]) behave as in vanilla.
+    pub fn generate_in_region(
+        &mut self,
+        cache: &mut dyn GenerationCache,
+        block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        seed: i64,
+    ) {
+        let (chunk_x, chunk_z, bottom_y, height) = {
+            let chunk = cache.get_center_chunk();
+            (
+                start_block_x(chunk.x),
+                start_block_z(chunk.z),
+                chunk.bottom_y() as i32,
+                chunk.height() as i32,
+            )
+        };
+        let chunk_box = BlockBox::new(
+            chunk_x,
+            bottom_y + 1,
+            chunk_z,
+            chunk_x + 15,
+            bottom_y + height - 1,
+            chunk_z + 15,
+        );
+
+        for piece in &mut self.pieces {
+            if piece.bounding_box().intersects(&chunk_box)
+                && !piece.place_in_region(cache, block_registry, random, seed, &chunk_box)
+            {
+                piece.place(
+                    cache.get_center_chunk_mut(),
+                    block_registry,
+                    random,
+                    seed,
+                    &chunk_box,
+                );
             }
         }
     }
