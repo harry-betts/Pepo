@@ -28,6 +28,15 @@ def run(lab, fresh, show):
     def canon(v):  # compare box lists numerically, not textually
         return [tuple(float(x) for x in b.split(",")) for b in v.split(";")] if v else []
 
+    props = {}
+    for pr in json.loads((lab.ROOT / "assets/properties.json").read_text()):
+        if pr["type"] == "boolean":
+            vals = ["true", "false"]
+        elif pr["type"] == "int":
+            vals = [str(i) for i in range(pr["min"], pr["max"] + 1)]
+        else:
+            vals = pr["values"]
+        props[pr["hash_key"]] = (pr["serialized_name"], vals)
     blocks = {b["id"]: b for b in data["blocks"]}
     states = {}
     for b in data["blocks"]:
@@ -68,6 +77,7 @@ def run(lab, fresh, show):
                 ("blast_resistance", float(f[7]), b["blast_resistance"]),
                 ("default_state_id", int(f[8]), b["default_state_id"]),
                 ("state_count", int(f[9]), len(b["states"])),
+                ("properties", f[10], "".join(props[h][0] + "=" + "".join(v + "/" for v in props[h][1]) + "," for h in b["properties"])),
                 ("item", f[11], item_by_id.get(b["item_id"], "air")),
                 ("loot_table", f[12], b.get("loot_table", "-")),
             ):

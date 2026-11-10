@@ -16,3 +16,4 @@ pumpkin-core.workspace = true
 pumpkin-protocol.workspace = true
 rayon.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+uuid.workspace = true
