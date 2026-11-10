@@ -130,7 +130,7 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "open_screen", COpenScreen::new(vi(2), vi(5), &t));
     emit(o, "play", "custom_payload", CCustomPayload::new("minecraft:brand", b"\x07pumpkin"));
     emit(o, "configuration", "custom_payload", CPluginMessage::new("minecraft:brand", b"\x07pumpkin"));
-    emit(o, "configuration", "disconnect", CConfigDisconnect::new("{\"text\":\"bye\"}"));
+    emit(o, "configuration", "disconnect", CConfigDisconnect::new("bye"));
     emit(o, "configuration", "update_enabled_features", CFeatureFlags::new(&["minecraft:vanilla"]));
     emit(o, "configuration", "select_known_packs", CKnownPacks::new(&[KnownPack { namespace: "minecraft", id: "core", version: "26.3" }]));
     emit(o, "configuration", "transfer", CConfigTransfer::new("localhost", &vi(25565)));
