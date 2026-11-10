@@ -8,7 +8,12 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
+import net.minecraft.world.level.biome.TheEndBiomeSource;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -56,6 +61,20 @@ public class RouterOracle {
         };
     }
 
+    static final Map<String, Climate.ParameterList<net.minecraft.core.Holder<Biome>>> lists = new HashMap<>();
+
+    static Climate.ParameterList<net.minecraft.core.Holder<Biome>> list(String preset) {
+        return lists.computeIfAbsent(preset, p -> new MultiNoiseBiomeSourceParameterList(
+            p.equals("nether") ? MultiNoiseBiomeSourceParameterList.Preset.NETHER : MultiNoiseBiomeSourceParameterList.Preset.OVERWORLD,
+            lookup.lookupOrThrow(Registries.BIOME)).parameters());
+    }
+
+    static String biomeName(net.minecraft.core.Holder<Biome> h) {
+        return h.unwrapKey().orElseThrow().identifier().getPath();
+    }
+
+    static final Map<String, BiomeResolver> resolvers = new HashMap<>();
+
     public static void main(String[] a) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
@@ -64,6 +83,26 @@ public class RouterOracle {
         for (String line : Files.readAllLines(Path.of(a[0]))) {
             if (line.isBlank()) continue;
             String[] t = line.split(" ");
+            if (t[0].equals("lookup")) {
+                // lookup <overworld|nether> t h c e d w -> biome at a quantised climate point
+                Climate.TargetPoint tp = new Climate.TargetPoint(Long.parseLong(t[2]), Long.parseLong(t[3]), Long.parseLong(t[4]),
+                    Long.parseLong(t[5]), Long.parseLong(t[6]), Long.parseLong(t[7]));
+                out.println(biomeName(list(t[1]).findValue(tp)));
+                continue;
+            }
+            if (t[0].equals("biome")) {
+                // biome <settings> <seed> bx by bz (quart coordinates)
+                String st = t[1];
+                long sd = Long.parseLong(t[2]);
+                RandomState rs2 = state(st, sd);
+                BiomeResolver res = resolvers.computeIfAbsent(st + ":" + sd, k -> {
+                    Climate.Sampler cs2 = rs2.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+                    if (st.equals("end")) return TheEndBiomeSource.create(lookup.lookupOrThrow(Registries.BIOME)).createResolver(cs2);
+                    return MultiNoiseBiomeSource.createFromList(list(st.equals("nether") ? "nether" : "overworld")).createResolver(cs2);
+                });
+                out.println(biomeName(res.getNoiseBiome(Integer.parseInt(t[3]), Integer.parseInt(t[4]), Integer.parseInt(t[5]))));
+                continue;
+            }
             long seed = Long.parseLong(t[1]);
             RandomState rs = state(t[0], seed);
             int x = Integer.parseInt(t[3]), y = Integer.parseInt(t[4]), z = Integer.parseInt(t[5]);
