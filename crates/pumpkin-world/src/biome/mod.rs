@@ -254,9 +254,10 @@ impl MultiNoiseBiomeSupplier {
     }
 }
 
-impl BiomeSupplier for MultiNoiseBiomeSupplier {
-    fn biome(&self, x: i32, y: i32, z: i32, noise: &mut MultiNoiseSampler<'_>) -> &'static Biome {
-        let point = noise.sample(x, y, z);
+impl MultiNoiseBiomeSupplier {
+    /// Looks up the biome whose parameter box is closest to an already quantised climate point.
+    #[must_use]
+    pub fn biome_for_point(&self, point: &TargetPoint) -> &'static Biome {
         let point_list = point.convert_to_list();
         let flat_tree = match self.flat_kind {
             FlatTreeKind::Overworld => &*OVERWORLD_FLAT_TREE,
@@ -264,6 +265,13 @@ impl BiomeSupplier for MultiNoiseBiomeSupplier {
         };
         LAST_FLAT_LEAF
             .with_borrow_mut(|last_result| flat_tree.get(self.flat_kind, &point_list, last_result))
+    }
+}
+
+impl BiomeSupplier for MultiNoiseBiomeSupplier {
+    fn biome(&self, x: i32, y: i32, z: i32, noise: &mut MultiNoiseSampler<'_>) -> &'static Biome {
+        let point = noise.sample(x, y, z);
+        self.biome_for_point(&point)
     }
 }
 

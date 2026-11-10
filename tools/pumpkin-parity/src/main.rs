@@ -8,7 +8,10 @@ mod feature_order;
 mod mth;
 mod features;
 mod noise;
+mod providers;
+mod noise_fill;
 mod random;
+mod router;
 mod seeds;
 mod worldgen;
 
@@ -36,6 +39,9 @@ fn main() {
     match args[1].as_str() {
         "random" => random::run(&corpus, &mut out),
         "seeds" => seeds::run(&corpus, &mut out),
+        "router" => router::run(&corpus, &mut out),
+        "providers" => providers::run(&corpus, &mut out),
+        "noise_fill" => noise_fill::run(&corpus, &mut out),
         "noise" => noise::run(&corpus, &mut out),
         "mth" => mth::run(&corpus, &mut out),
         "feature_order" => feature_order::run(&corpus, &mut out),
