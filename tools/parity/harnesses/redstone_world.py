@@ -1,0 +1,237 @@
+"""Redstone / block-tick behaviour: the same command script (setblock/fill + server ticks) is run on the real vanilla dedicated
+server (frozen ticking, `tick step`) and on an in-process Pumpkin server (`pumpkin-parity redstone`); the saved blocks of every
+scenario area are compared per position.
+
+Each scenario instance lives in its own chunk (index i -> chunk (i, 0), y 199..207) so instances do not interfere. Several
+instances of one circuit with different tick counts expose timing (repeater delays, observer pulses, piston movement,
+delayed lamp-off, ...). Use `--show N` for more differing positions.
+"""
+import collections
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import anvil  # noqa: E402
+import vanilla_world  # noqa: E402
+
+NAME = "redstone_world"
+AREA = "block tick / redstone behaviour (pumpkin-core block logic) vs vanilla dedicated server"
+SEED = 12345
+Y0 = 200
+
+
+def scenarios():
+    """-> list of (name, setup commands (absolute coords), ticks)."""
+    out = []
+
+    def add(name, build, ticks):
+        out.append((name, build, ticks))
+
+    for delay in (1, 2, 3, 4):
+        for t in (1, 2, 3, 4, 6, 9, 14):
+            def build(ox, delay=delay):
+                y = Y0
+                c = [f"setblock {ox + 0} {y} 3 redstone_wire", f"setblock {ox + 1} {y} 3 redstone_wire",
+                     f"setblock {ox + 2} {y} 3 repeater[facing=west,delay={delay}]",
+                     f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_wire",
+                     f"setblock {ox + 5} {y} 3 repeater[facing=west,delay=1]", f"setblock {ox + 6} {y} 3 redstone_wire",
+                     f"setblock {ox + 7} {y} 3 redstone_lamp",
+                     f"setblock {ox - 1} {y} 3 redstone_block"]
+                return c
+            add(f"repeater_chain_d{delay}", build, t)
+    for t in (0, 1, 2, 3, 4, 5, 8, 12):
+        def build(ox):
+            y = Y0
+            c = [f"setblock {ox} {y} 3 redstone_block"]
+            for i in range(1, 19):
+                c.append(f"setblock {ox + i} {y} 3 redstone_wire")
+            return c
+        add("wire_decay_line", build, t)
+    for t in (1, 2, 3, 4, 5, 6, 8):
+        def build(ox):
+            y = Y0
+            c = [f"setblock {ox + 1} {y} 3 redstone_block", f"setblock {ox + 2} {y} 3 redstone_torch[lit=true]"]
+            c += [f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_torch[lit=true]",
+                  f"setblock {ox + 5} {y} 3 redstone_wire", f"setblock {ox + 6} {y} 3 redstone_lamp"]
+            return c
+        add("torch_chain_toggle", build, t)
+    for t in (0, 1, 2, 3, 4, 5, 6, 8):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 piston[facing=east]", f"setblock {ox + 2} {y} 3 gold_block",
+                    f"setblock {ox + 3} {y} 3 gold_block", f"setblock {ox + 1} {y + 1} 3 redstone_block"]
+        add("piston_push", build, t)
+    for t in (0, 1, 2, 3, 4, 6, 9):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 sticky_piston[facing=east]", f"setblock {ox + 2} {y} 3 slime_block",
+                    f"setblock {ox + 3} {y} 3 gold_block", f"setblock {ox + 1} {y + 1} 3 redstone_block",
+                    "tick 6", f"setblock {ox + 1} {y + 1} 3 air"]
+        add("sticky_piston_retract", build, t)
+    for t in (0, 1, 2, 3, 4, 5, 6):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 redstone_lamp", f"setblock {ox + 1} {y + 1} 3 redstone_block",
+                    "tick 3", f"setblock {ox + 1} {y + 1} 3 air"]
+        add("lamp_delayed_off", build, t)
+    for t in (0, 1, 2, 3, 4, 5):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 observer[facing=east]", f"setblock {ox + 3} {y} 3 redstone_wire",
+                    f"setblock {ox + 2} {y} 3 stone"]
+        add("observer_pulse", build, t)
+    for t in (0, 1, 2, 3, 4, 6):
+        def build(ox):
+            y = Y0
+            c = [f"setblock {ox + 1} {y} 3 comparator[facing=east,mode=compare]",
+                 f"setblock {ox + 0} {y} 3 redstone_block", f"setblock {ox + 2} {y} 3 redstone_wire"]
+            c += [f"setblock {ox + 1} {y} 2 repeater[facing=south,delay=1]", f"setblock {ox + 1} {y} 1 redstone_block"]
+            return c
+        add("comparator_modes", build, t)
+    for t in (0, 1, 2):
+        def build(ox):
+            y = Y0
+            c = [f"setblock {ox} {y} 3 redstone_block"]
+            c += [f"setblock {ox + i} {y} 3 powered_rail" for i in range(1, 12)]
+            return c
+        add("powered_rail_line", build, t)
+    for t in (0, 1, 2, 3):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 oak_door[facing=east,half=lower]", f"setblock {ox + 2} {y} 3 oak_trapdoor[facing=east]",
+                    f"setblock {ox + 3} {y} 3 oak_fence_gate[facing=east]", f"setblock {ox} {y + 1} 3 redstone_block",
+                    f"setblock {ox + 1} {y + 1} 3 redstone_block", f"setblock {ox + 2} {y + 1} 3 redstone_block",
+                    f"setblock {ox + 3} {y + 1} 3 redstone_block"]
+        add("door_trapdoor_gate_power", build, t)
+    return out
+
+
+def script(lines_per_instance):
+    pass
+
+
+def instance_script(idx, name, build, ticks):
+    ox = idx * 16 + 2
+    cmds = [f"chunk {idx} 0"]
+    cmds.append(f"cmd fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 + 6} 12 air")
+    cmds.append(f"cmd fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 - 1} 12 stone")
+    for c in build(ox):
+        if c.startswith("tick "):
+            cmds.append(c)
+        else:
+            cmds.append(f"cmd {c}")
+    cmds.append(f"tick {ticks}")
+    return cmds
+
+
+def vanilla_run(root, seed, instances, fresh):
+    marker = root / ".redstone_done"
+    if marker.exists() and not fresh:
+        return root / "world"
+    shutil.rmtree(root, ignore_errors=True)
+    srv = vanilla_world.Server(root, seed)
+    try:
+        srv.wait_for("Done (", 300)
+        for idx, (_, _, _) in enumerate(instances):
+            srv.cmd(f"forceload add {idx * 16 - 16} -16 {idx * 16 + 31} 31")
+            srv.wait_for("force loaded", 120)
+        srv.cmd("tick freeze")
+        time.sleep(1)
+        for idx, (name, build, ticks) in enumerate(instances):
+            for line in instance_script(idx, name, build, ticks):
+                op, _, rest = line.partition(" ")
+                if op == "cmd":
+                    srv.cmd(rest)
+                elif op == "tick":
+                    n = int(rest)
+                    if n <= 0:
+                        continue
+                    srv.cmd("time query gametime")
+                    line = srv.wait_for("game time is", 30)
+                    start = int(line.split("game time is")[1].split()[0])
+                    srv.cmd(f"tick step {n}")
+                    end = time.time() + 60
+                    while time.time() < end:
+                        srv.cmd("time query gametime")
+                        l2 = srv.wait_for("game time is", 30)
+                        if int(l2.split("game time is")[1].split()[0]) >= start + n:
+                            break
+                        time.sleep(0.05)
+                # `chunk` is Pumpkin-only (vanilla uses forceload)
+        srv.cmd("save-all flush")
+        srv.wait_for("Saved the game", 300)
+    finally:
+        srv.stop()
+    marker.write_text("ok")
+    return root / "world"
+
+
+def pumpkin_run(lab, vroot, instances):
+    root = lab.LOCAL / "worlds" / "pumpkin-redstone"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    shutil.copy(vroot / "level.dat", root / "level.dat")
+    shutil.copytree(vroot / "data", root / "data")
+    lines = []
+    for idx, (name, build, ticks) in enumerate(instances):
+        lines += instance_script(idx, name, build, ticks)
+    sp = lab.LOCAL / "corpus" / "redstone_script.txt"
+    sp.parent.mkdir(parents=True, exist_ok=True)
+    sp.write_text("\n".join(lines) + "\n")
+    r = subprocess.run([str(lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"pumpkin redstone failed:\n{r.stderr[-3000:]}")
+    return root, r.stderr
+
+
+def read_box(chunks, ox):
+    """{(x, y, z): state} for the instance area (non-air only)."""
+    out = {}
+    for x in range(ox - 2, ox + 14):
+        for z in range(0, 13):
+            for y in range(Y0 - 1, Y0 + 7):
+                cx, cz = x >> 4, z >> 4
+                ch = chunks.get((cx, cz))
+                if ch is None:
+                    out[(x, y, z)] = "<no chunk>"
+                    continue
+                sec = {s["Y"]: s for s in ch["sections"]}.get(y >> 4)
+                blocks = anvil.section_blocks(sec) if sec else None
+                st = blocks[(y & 15) * 256 + (z & 15) * 16 + (x & 15)] if blocks else "minecraft:air"
+                if st != "minecraft:air":
+                    out[(x, y, z)] = st
+    return out
+
+
+def run(lab, fresh=False, show=8):
+    empty = lab.LOCAL / "empty.txt"
+    empty.parent.mkdir(parents=True, exist_ok=True)
+    empty.write_text("\n")
+    anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
+    instances = scenarios()
+    key = lab.sha(lab.jar_id(), SEED, json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
+    vroot = vanilla_run(lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", SEED, instances, fresh)
+    proot, perr = pumpkin_run(lab, vroot, instances)
+    vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
+    pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
+    bad = 0
+    by_name = collections.Counter()
+    for idx, (name, build, ticks) in enumerate(instances):
+        ox = idx * 16 + 2
+        v, p = read_box(vc, ox), read_box(pc, ox)
+        diffs = [(k, v.get(k, "air"), p.get(k, "air")) for k in sorted(set(v) | set(p)) if v.get(k) != p.get(k)]
+        if diffs:
+            bad += 1
+            by_name[name] += 1
+            if by_name[name] <= 2:
+                print(f"  {name} ticks={ticks}: {len(diffs)} block diffs")
+                for k, a, b in diffs[:show]:
+                    print(f"      {k}: vanilla={a} pumpkin={b}")
+    if perr.strip():
+        print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in perr.strip().splitlines()[:6]))
+    print(f"  failing instances by circuit: {dict(by_name)}")
+    return {"cases": len(instances), "mismatches": bad}

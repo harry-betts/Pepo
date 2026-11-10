@@ -27,6 +27,7 @@ mod noise;
 mod providers;
 mod noise_fill;
 mod random;
+mod redstone;
 mod router;
 mod seeds;
 mod xp;
@@ -39,6 +40,10 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("worldgen") {
         // worldgen <root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>
         worldgen::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("redstone") {
+        redstone::run(&args[2..]);
         return;
     }
     if args.get(1).map(String::as_str) == Some("features") {
