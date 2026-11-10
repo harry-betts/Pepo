@@ -24,6 +24,7 @@ mod features;
 mod noise;
 mod providers;
 mod noise_fill;
+mod geometry;
 mod random;
 mod router;
 mod seeds;
@@ -85,6 +86,7 @@ fn main() {
         "router" => router::run(&corpus, &mut out),
         "providers" => providers::run(&corpus, &mut out),
         "noise_fill" => noise_fill::run(&corpus, &mut out),
+        "geometry" => geometry::run(&corpus, &mut out),
         "noise" => noise::run(&corpus, &mut out),
         "mth" => mth::run(&corpus, &mut out),
         "feature_order" => feature_order::run(&corpus, &mut out),

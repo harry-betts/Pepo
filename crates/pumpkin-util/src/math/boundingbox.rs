@@ -88,10 +88,10 @@ impl BoundingBox {
     /// * `z` – Amount to expand along the Z axis.
     #[must_use]
     pub fn expand(&self, x: f64, y: f64, z: f64) -> Self {
-        Self {
-            min: Vector3::new(self.min.x - x, self.min.y - y, self.min.z - z),
-            max: Vector3::new(self.max.x + x, self.max.y + y, self.max.z + z),
-        }
+        Self::new(
+            Vector3::new(self.min.x - x, self.min.y - y, self.min.z - z),
+            Vector3::new(self.max.x + x, self.max.y + y, self.max.z + z),
+        )
     }
 
     /// Vanilla `AABB.setMinY`.
@@ -280,7 +280,11 @@ impl BoundingBox {
     /// * `max` – Maximum corner of the box.
     #[must_use]
     pub const fn new(min: Vector3<f64>, max: Vector3<f64>) -> Self {
-        Self { min, max }
+        // vanilla `AABB` constructor: per axis the smaller value becomes min
+        Self {
+            min: Vector3::new(min.x.min(max.x), min.y.min(max.y), min.z.min(max.z)),
+            max: Vector3::new(min.x.max(max.x), min.y.max(max.y), min.z.max(max.z)),
+        }
     }
 
     /// Creates a bounding box from arrays of min and max coordinates.
