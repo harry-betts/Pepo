@@ -277,11 +277,12 @@ impl SurfaceTerrainBuilder {
     }
 
     pub fn get_terracotta_block(&self, x: i32, y: i32, z: i32) -> &'static BlockState {
+        // Java `Math.round(double)` is floor(x + 0.5).
         let offset = (self
             .terracotta_bands_offset_noise
             .sample(x as f64, 0.0, z as f64)
-            * 4.0)
-            .round() as i32;
+            .mul_add(4.0, 0.5)
+            .floor()) as i32;
         let band_index = (y + offset).rem_euclid(self.terracotta_bands.len() as i32) as usize;
         self.terracotta_bands[band_index].to_state()
     }

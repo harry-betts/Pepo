@@ -59,6 +59,7 @@ use super::features::{
     root_system::RootSystemFeature,
     scattered_ore::ScatteredOreFeature,
     sculk_patch::SculkPatchFeature,
+    sequence::SequenceFeature,
     sea_pickle::SeaPickleFeature,
     seagrass::SeagrassFeature,
     simple_block::SimpleBlockFeature,
@@ -165,6 +166,7 @@ pub enum ConfiguredFeature {
     PointedDripstone(SmallDripstoneFeature),
     SculkPatch(SculkPatchFeature),
     Overlay(OverlayFeature),
+    Sequence(SequenceFeature),
     ProjectedRandomPatchySquare(ProjectedRandomPatchySquareFeature),
     RandomNeighborSpread(RandomNeighborSpreadFeature),
     SingleBlockPillar(SingleBlockPillarFeature),
@@ -498,6 +500,15 @@ impl ConfiguredFeature {
                 feature.generate(chunk, min_y, height, feature_name, random, pos)
             }
             Self::Overlay(feature) => feature.generate(
+                chunk,
+                block_registry,
+                min_y,
+                height,
+                feature_name,
+                random,
+                pos,
+            ),
+            Self::Sequence(feature) => feature.generate(
                 chunk,
                 block_registry,
                 min_y,

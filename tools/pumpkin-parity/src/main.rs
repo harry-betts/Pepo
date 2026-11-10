@@ -6,6 +6,7 @@
 mod block_flags;
 mod feature_order;
 mod mth;
+mod features;
 mod noise;
 mod random;
 mod seeds;
@@ -18,6 +19,11 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("worldgen") {
         // worldgen <root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>
         worldgen::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("features") {
+        // features <root> <seed> <dimension> <centres-file> <out-file>
+        features::run(&args[2..]);
         return;
     }
     if args.len() < 3 {
