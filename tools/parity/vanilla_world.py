@@ -6,6 +6,7 @@ are the oracle for world generation (blocks, biomes, structures, heightmaps ...)
 (jar, seed, dimension, rectangle).
 """
 import json
+import os
 import queue
 import shutil
 import subprocess
@@ -20,9 +21,12 @@ DIMS = {"overworld": "minecraft:overworld", "the_nether": "minecraft:the_nether"
 
 
 class Server:
-    def __init__(self, workdir, seed, extra_props=None):
+    def __init__(self, workdir, seed, extra_props=None, only_features=""):
         self.dir = Path(workdir)
         self.dir.mkdir(parents=True, exist_ok=True)
+        if only_features:
+            self._write_only_features_pack(only_features)
+            extra_props = dict(extra_props or {}, **{"initial-enabled-packs": "vanilla,file/parity_only_features"})
         (self.dir / "eula.txt").write_text("eula=true\n")
         props = {"level-seed": str(seed), "online-mode": "false", "server-port": str(lab.free_port()),
                  "view-distance": "2", "simulation-distance": "2", "spawn-protection": "0", "max-tick-time": "-1",
@@ -36,6 +40,24 @@ class Server:
         self.p = subprocess.Popen(["java", "-Xmx3g", "-XX:+UseG1GC", "-cp", lab.classpath(), "net.minecraft.server.Main", "--nogui"],
                                   cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=self._pump, daemon=True).start()
+
+    def _write_only_features_pack(self, only):
+        """Datapack turning every placed feature except `only` (comma list) into a no-op; the placed features
+        stay in the biome lists so feature order / indices / decoration seeds are unchanged."""
+        keep = {n.strip().removeprefix("minecraft:") for n in only.split(",") if n.strip()}
+        src = lab.ROOT / "assets" / "datapack" / "data" / "minecraft" / "worldgen" / "placed_feature"
+        pack = self.dir / "world" / "datapacks" / "parity_only_features"
+        out = pack / "data" / "minecraft" / "worldgen" / "placed_feature"
+        out.mkdir(parents=True, exist_ok=True)
+        (pack / "pack.mcmeta").write_text(json.dumps({"pack": {"description": "parity only-features", "min_format": 121, "max_format": 121}}))
+        known = set()
+        for f in src.glob("*.json"):
+            known.add(f.stem)
+            if f.stem not in keep:
+                (out / f.name).write_text(json.dumps({"feature": {"type": "minecraft:no_op"}, "placement": []}))
+        missing = keep - known
+        if missing:
+            raise SystemExit(f"unknown placed features: {sorted(missing)}")
 
     def _pump(self):
         for line in self.p.stdout:
@@ -75,17 +97,36 @@ def rects(cx0, cz0, cx1, cz1, size=16):
 
 def generate(seed, dimension, rect, timeout=900, fresh=False):
     """Return the vanilla world root containing region files for the chunk rectangle (cx0,cz0,cx1,cz1)."""
-    key = lab.sha(lab.jar_id(), seed, dimension, rect)[:16]
+    seq = bool(os.environ.get("PARITY_SEQ"))
+    only = os.environ.get("PARITY_ONLY_FEATURES", "")
+    extra = ("seq" if seq else "") + ("|only=" + only if only else "")
+    key = lab.sha(lab.jar_id(), seed, dimension, rect, extra)[:16] if extra else lab.sha(lab.jar_id(), seed, dimension, rect)[:16]
     root = lab.LOCAL / "worlds" / f"vanilla-{seed}-{dimension}-{key}"
     marker = root / "world" / ".done"
     if marker.exists() and not fresh:
         return root / "world"
     shutil.rmtree(root, ignore_errors=True)
-    srv = Server(root, seed)
+    srv = Server(root, seed, only_features=only)
     try:
         srv.wait_for("Done (", 300)
         dim = DIMS[dimension]
-        for x0, z0, x1, z1 in rects(*rect):
+        if seq:
+            # Deterministic order: vanilla generates chunks on a thread pool, so features that overlap chunk
+            # borders come out in a racy order (two vanilla runs differ by ~40% of the diffs). Request one chunk
+            # at a time (x outer, z inner) and wait until it is loaded (FULL) before asking for the next.
+            for cx in range(rect[0], rect[2] + 1):
+                for cz in range(rect[1], rect[3] + 1):
+                    srv.cmd(f"execute in {dim} run forceload add {cx * 16} {cz * 16} {cx * 16 + 15} {cz * 16 + 15}")
+                    srv.wait_for("force loaded", 120)
+                    end2 = time.time() + 300
+                    while time.time() < end2:
+                        srv.cmd(f"execute in {dim} if loaded {cx * 16} 64 {cz * 16}")
+                        line = srv.wait_for("Test ", 60)
+                        if "Test passed" in line:
+                            break
+                        time.sleep(0.02)
+        else:
+          for x0, z0, x1, z1 in rects(*rect):
             srv.cmd(f"execute in {dim} run forceload add {x0 * 16} {z0 * 16} {x1 * 16 + 15} {z1 * 16 + 15}")
             srv.wait_for("force loaded", 120)
         want = {(x, z) for x in range(rect[0], rect[2] + 1) for z in range(rect[1], rect[3] + 1)}

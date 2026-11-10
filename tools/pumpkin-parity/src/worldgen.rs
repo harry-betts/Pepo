@@ -47,6 +47,14 @@ pub fn run(args: &[String]) {
             .await
             .expect("server");
         let world = server.get_world_from_dimension(&dimension);
+        if std::env::var("PARITY_SEQ").is_ok() {
+            // Deterministic order (matches vanilla_world.py PARITY_SEQ): one chunk at a time, x outer, z inner.
+            for cx in n[0]..=n[2] {
+                for cz in n[1]..=n[3] {
+                    world.level.get_or_fetch_chunk(Vector2::new(cx, cz), |_| ()).await;
+                }
+            }
+        }
         let mut tasks = Vec::new();
         for cx in n[0]..=n[2] {
             for cz in n[1]..=n[3] {
