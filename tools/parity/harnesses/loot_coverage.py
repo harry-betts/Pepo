@@ -39,6 +39,7 @@ def run(lab, fresh, show):
     for f in glob.glob(str(base / "loot_table/**/*.json"), recursive=True) + glob.glob(str(base / "predicate/**/*.json"), recursive=True):
         walk(json.load(open(f)))
     src = (lab.ROOT / "crates/pumpkin-util/src/loot_table/parser.rs").read_text()
+    src += (lab.ROOT / "crates/pumpkin-core/src/world/loot/raw.rs").read_text()
     known = set(re.findall(r'"([a-z_/]+)"', src))
     bad = 0
     for name, c in (("function", fn), ("condition", cond), ("entry", ent)):
