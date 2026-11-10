@@ -6,6 +6,8 @@
 mod block_flags;
 mod feature_order;
 mod mth;
+mod packet_readers;
+mod packets;
 mod features;
 mod noise;
 mod random;
@@ -39,6 +41,7 @@ fn main() {
         "noise" => noise::run(&corpus, &mut out),
         "mth" => mth::run(&corpus, &mut out),
         "feature_order" => feature_order::run(&corpus, &mut out),
+        "packets" => packets::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");

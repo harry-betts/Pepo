@@ -8,8 +8,9 @@ impl JavaClient {
         packet: &pumpkin_protocol::java::server::play::SDebugSubscriptionRequest,
     ) {
         if player.permission_lvl.load() >= PermissionLvl::Two
-            && packet.sample_type.0
-                == pumpkin_protocol::java::server::play::SDebugSubscriptionRequest::TICK_TIME
+            && packet.subscriptions.iter().any(|s| {
+                s.0 == pumpkin_protocol::java::server::play::SDebugSubscriptionRequest::TICK_TIME
+            })
         {
             player
                 .subscribed_debug_sample
