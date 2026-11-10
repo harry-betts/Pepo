@@ -21,6 +21,8 @@ interface java-packets {
     text-filtering: bool,
     /// Whether the player should appear in the server's online player list
     server-listing: bool,
+    /// Particle rendering setting (0: All, 1: Decreased, 2: Minimal), sent since 1.21.2
+    particle-status: s32,
   }
   /// Response to a `CCookieRequest` from the server during the configuration phase
   /// 
@@ -191,6 +193,8 @@ interface java-packets {
     main-hand: s32,
     text-filtering: bool,
     server-listing: bool,
+    /// Particle rendering setting (0: All, 1: Decreased, 2: Minimal), sent since 1.21.2
+    particle-status: s32,
   }
   record s-close-container {
     window-id: s32,
@@ -239,7 +243,9 @@ interface java-packets {
     sample-type: s32,
   }
   record s-debug-subscription-request {
-    sample-type: s32,
+    /// Bit mask of the `debug_subscription` registry ids the client subscribes to (bit `n` = registry id `n`;
+    /// the registry has far fewer than 32 entries, ids >= 32 are ignored).
+    subscriptions: s32,
   }
   record s-edit-book {
     slot: s32,
