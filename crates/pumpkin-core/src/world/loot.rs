@@ -12,7 +12,7 @@ pub use pumpkin_util::loot_table::{
     LootEntry, LootEntryKind, LootFunction, LootFunctionKind, LootNumberProvider, LootPool,
     LootTable,
 };
-use pumpkin_util::random::{RandomImpl, xoroshiro128::Xoroshiro};
+use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 
 mod generation;
 mod predicates;
@@ -131,7 +131,7 @@ fn check_dynamic_condition(
     has_silk_touch: bool,
     has_shears: bool,
     params: &LootContextParameters,
-    rng: &mut Xoroshiro,
+    rng: &mut LegacyRand,
 ) -> bool {
     match cond {
         DynamicLootCondition::None => true,
@@ -228,7 +228,7 @@ fn check_condition(
     has_silk_touch: bool,
     has_shears: bool,
     params: &LootContextParameters,
-    rng: &mut Xoroshiro,
+    rng: &mut LegacyRand,
 ) -> bool {
     match cond {
         LootCondition::None => true,
@@ -324,7 +324,7 @@ fn apply_bonus_formula(
     base_count: i32,
     bonus: LootBonusFormula,
     fortune_level: i32,
-    rng: &mut Xoroshiro,
+    rng: &mut LegacyRand,
 ) -> i32 {
     match bonus {
         LootBonusFormula::OreDrops => {
@@ -486,7 +486,7 @@ pub fn evaluate_predicate_value(
                 .tool
                 .as_ref()
                 .is_some_and(|tool| tool.item.id == pumpkin_data::item::Item::SHEARS.id);
-            let mut rng = Xoroshiro::from_seed(rand::random());
+            let mut rng = LegacyRand::from_seed(rand::random());
             check_dynamic_condition(&cond, has_silk_touch, has_shears, params, &mut rng)
         },
     )
@@ -526,7 +526,7 @@ fn place_items_in_chest(
     }
 
     let inv_size = inventory.size();
-    let mut rng = Xoroshiro::from_seed(seed as u64);
+    let mut rng = LegacyRand::from_seed(seed as u64);
 
     let mut available_slots: Vec<usize> = (0..inv_size)
         .filter(|&slot| inventory.get_stack(slot).is_empty())
@@ -570,7 +570,7 @@ pub fn fill_chest_inventory(
 fn shuffle_and_split_items(
     result: &mut Vec<ItemStack>,
     available_slots: usize,
-    rng: &mut Xoroshiro,
+    rng: &mut LegacyRand,
 ) {
     let mut splittable: Vec<ItemStack> = Vec::new();
     let mut i = 0;

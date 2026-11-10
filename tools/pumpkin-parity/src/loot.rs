@@ -1,0 +1,81 @@
+use pumpkin_core::world::loot::{LootContextParameters, generate_loot_from_handle, get_loot_table};
+use pumpkin_data::{Block, item::Item, item_stack::ItemStack};
+use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
+use pumpkin_util::math::vector3::Vector3;
+use std::io::Write;
+
+fn json(tag: &NbtTag, out: &mut String) {
+    match tag {
+        NbtTag::Byte(v) => out.push_str(&v.to_string()),
+        NbtTag::Short(v) => out.push_str(&v.to_string()),
+        NbtTag::Int(v) => out.push_str(&v.to_string()),
+        NbtTag::Long(v) => out.push_str(&v.to_string()),
+        NbtTag::Float(v) => out.push_str(&format!("{v:?}")),
+        NbtTag::Double(v) => out.push_str(&format!("{v:?}")),
+        NbtTag::String(s) => out.push_str(&format!("{:?}", s.as_ref())),
+        NbtTag::List(l) => {
+            out.push('[');
+            for (i, t) in l.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                json(t, out);
+            }
+            out.push(']');
+        }
+        NbtTag::Compound(c) => compound(c, out),
+        NbtTag::IntArray(a) => out.push_str(&format!("{a:?}")),
+        NbtTag::LongArray(a) => out.push_str(&format!("{a:?}")),
+        NbtTag::ByteArray(a) => out.push_str(&format!("{a:?}")),
+        NbtTag::End => out.push_str("null"),
+    }
+}
+
+fn compound(c: &NbtCompound, out: &mut String) {
+    let mut keys: Vec<_> = c.child_tags.keys().collect();
+    keys.sort();
+    out.push('{');
+    for (i, k) in keys.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&format!("{:?}:", k.as_ref()));
+        json(&c.child_tags[*k], out);
+    }
+    out.push('}');
+}
+
+/// Corpus lines "<table> <seed> <ctx>" like LootOracle. Prints "<line>|<json array of stacks>".
+pub fn run(corpus: &str, out: &mut impl Write) {
+    for line in corpus.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let p: Vec<&str> = line.split(' ').collect();
+        let seed: i64 = p[1].parse().unwrap();
+        let c: Vec<&str> = p[2].split(':').collect();
+        let mut params = LootContextParameters {
+            position: Some(Vector3::new(10.5, 64.0, -3.5)),
+            ..Default::default()
+        };
+        if c[0] == "block" {
+            let block = Block::from_name(c[1]).expect("block");
+            params.block_state = Some(block.default_state);
+            params.tool = Some(match c.get(2) {
+                Some(t) => ItemStack::new(1, Item::from_registry_key(t).expect("tool")),
+                None => ItemStack::EMPTY.clone(),
+            });
+        }
+        let Some(handle) = get_loot_table(p[0]) else {
+            writeln!(out, "{line}|ERR no table").unwrap();
+            continue;
+        };
+        let stacks = generate_loot_from_handle(&handle, seed, &params);
+        let mut s = String::from("[");
+        for st in &stacks {
+            let mut comp = NbtCompound::new();
+            st.write_item_stack(&mut comp);
+            compound(&comp, &mut s);
+            s.push(',');
+        }
+        s.push(']');
+        writeln!(out, "{line}|{s}").unwrap();
+    }
+}
