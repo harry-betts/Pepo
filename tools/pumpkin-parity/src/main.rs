@@ -13,6 +13,7 @@ mod features;
 mod noise;
 mod random;
 mod seeds;
+mod xp;
 mod worldgen;
 
 use std::io::{BufWriter, Write};
@@ -45,6 +46,7 @@ fn main() {
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
+        "xp" => xp::run(&corpus, &mut out),
         "effect_data" => effect_data::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");

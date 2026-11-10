@@ -2492,7 +2492,7 @@ impl pumpkin::plugin::player::HostPlayer for PluginHostState {
 
     fn get_experience_points(&mut self, player: Resource<Player>) -> wasmtime::Result<i32> {
         let player = self.get(&player)?;
-        Ok(player.experience_points.load(Ordering::Relaxed))
+        Ok(player.get_experience_points_in_level())
     }
 
     fn is_flying(&mut self, player: Resource<Player>) -> wasmtime::Result<bool> {
@@ -3265,11 +3265,7 @@ impl pumpkin::plugin::player::HostPlayerWithStore<PluginHostState> for HasSelf<P
         plugin
             .store
             .pump_blocking(&mut host, move || {
-                player.set_experience(
-                    player.experience_level.load(Ordering::Relaxed),
-                    player.experience_progress.load(),
-                    points,
-                );
+                player.set_experience_points(points);
             })
             .await
     }

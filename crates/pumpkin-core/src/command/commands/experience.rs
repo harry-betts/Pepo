@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use pumpkin_util::PermissionLvl;
-use pumpkin_util::math::experience;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
 
@@ -50,7 +49,7 @@ impl ExperienceExecutor {
                 "commands.experience.query.levels",
             ),
             ExpType::Points => (
-                target.experience_points.load(Ordering::Relaxed),
+                target.get_experience_points_in_level(),
                 "commands.experience.query.points",
             ),
         };
@@ -133,8 +132,7 @@ impl ExperienceExecutor {
                 if self.mode == Mode::Add {
                     target.add_experience_points(amount);
                 } else {
-                    let current_lvl = target.experience_level.load(Ordering::Relaxed);
-                    if amount >= experience::points_in_level(current_lvl) {
+                    if amount >= target.experience_state().xp_needed_for_next_level() {
                         return false;
                     }
                     target.set_experience_points(amount);
