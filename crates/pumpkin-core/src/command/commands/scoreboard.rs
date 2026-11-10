@@ -242,6 +242,141 @@ fn holder_component(holders: &[ResolvedScoreHolder]) -> (TextComponent, bool) {
     }
 }
 
+struct ObjectivesListExecutor;
+
+impl CommandExecutor for ObjectivesListExecutor {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        let world = context.world().clone();
+        let scoreboard = world
+            .scoreboard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut names: Vec<&String> = scoreboard.get_objectives().keys().collect();
+        names.sort();
+        let count = names.len();
+        if count == 0 {
+            drop(scoreboard);
+            context.source.send_feedback(
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_LIST_EMPTY,
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_LIST_EMPTY,
+                    [] as [TextComponent; 0],
+                ),
+                false,
+            );
+            return Ok(0);
+        }
+        let mut list = TextComponent::text("");
+        for (i, name) in names.iter().enumerate() {
+            if i > 0 {
+                list = list.add_child(TextComponent::text(", "));
+            }
+            list = list.add_child(scoreboard.get_objectives()[*name].display_name.clone());
+        }
+        drop(scoreboard);
+        context.source.send_feedback(
+            TextComponent::translate_cross(
+                translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_LIST_SUCCESS,
+                translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_LIST_SUCCESS,
+                [TextComponent::text(count.to_string()), list],
+            ),
+            false,
+        );
+        Ok(count as i32)
+    }
+}
+
+struct PlayersListExecutor {
+    has_target: bool,
+}
+
+impl CommandExecutor for PlayersListExecutor {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        let world = context.world().clone();
+        if self.has_target {
+            let holder = ScoreHolderArgumentType::get_score_holder(context, ARG_TARGETS)?;
+            let scoreboard = world
+                .scoreboard
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let scores = scoreboard.get_scores_for_entity(&holder.name);
+            let mut entries: Vec<(String, i32, TextComponent)> = scores
+                .iter()
+                .filter_map(|(objective, score)| {
+                    scoreboard.get_objective(objective).map(|o| {
+                        (objective.clone(), score.value.0, o.display_name.clone())
+                    })
+                })
+                .collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            drop(scoreboard);
+            if entries.is_empty() {
+                context.source.send_feedback(
+                    TextComponent::translate_cross(
+                        translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_ENTITY_EMPTY,
+                        translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_ENTITY_EMPTY,
+                        [holder.display_name],
+                    ),
+                    false,
+                );
+                return Ok(0);
+            }
+            context.source.send_feedback(
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_ENTITY_SUCCESS,
+                    translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_ENTITY_SUCCESS,
+                    [
+                        holder.display_name,
+                        TextComponent::text(entries.len().to_string()),
+                    ],
+                ),
+                false,
+            );
+            let count = entries.len();
+            for (_, value, display) in entries {
+                context.source.send_feedback(
+                    TextComponent::translate_cross(
+                        translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_ENTITY_ENTRY,
+                        translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_ENTITY_ENTRY,
+                        [display, TextComponent::text(value.to_string())],
+                    ),
+                    false,
+                );
+            }
+            Ok(count as i32)
+        } else {
+            let holders = world
+                .scoreboard
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get_tracked_holders();
+            if holders.is_empty() {
+                context.source.send_feedback(
+                    TextComponent::translate_cross(
+                        translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_EMPTY,
+                        translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_EMPTY,
+                        [] as [TextComponent; 0],
+                    ),
+                    false,
+                );
+                return Ok(0);
+            }
+            context.source.send_feedback(
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_SUCCESS,
+                    translation::java::COMMANDS_SCOREBOARD_PLAYERS_LIST_SUCCESS,
+                    [
+                        TextComponent::text(holders.len().to_string()),
+                        TextComponent::text(holders.join(", ")),
+                    ],
+                ),
+                false,
+            );
+            Ok(holders.len() as i32)
+        }
+    }
+}
+
 struct PlayersSetExecutor;
 
 impl CommandExecutor for PlayersSetExecutor {
@@ -653,10 +788,19 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             argument(ARG_OBJECTIVE, ObjectiveArgumentType)
                                 .executes(ObjectivesRemoveExecutor),
                         ),
-                    ),
+                    )
+                    .then(literal("list").executes(ObjectivesListExecutor)),
             )
             .then(
                 literal("players")
+                    .then(
+                        literal("list")
+                            .executes(PlayersListExecutor { has_target: false })
+                            .then(
+                                argument(ARG_TARGETS, ScoreHolderArgumentType::Single)
+                                    .executes(PlayersListExecutor { has_target: true }),
+                            ),
+                    )
                     .then(
                         literal("set").then(
                             argument(ARG_TARGETS, ScoreHolderArgumentType::Multiple).then(

@@ -185,6 +185,20 @@ impl Scoreboard {
         entity_scores
     }
 
+    /// Names of every score holder that has at least one score, sorted for stable output.
+    #[must_use]
+    pub fn get_tracked_holders(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .scores
+            .values()
+            .flat_map(|m| m.keys().cloned())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        names.sort();
+        names
+    }
+
     #[must_use]
     pub const fn get_teams(&self) -> &FxHashMap<String, Team> {
         &self.teams
