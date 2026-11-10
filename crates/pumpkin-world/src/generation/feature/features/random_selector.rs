@@ -28,13 +28,8 @@ impl RandomFeature {
         random: &mut RandomGenerator,
         pos: BlockPos,
     ) -> bool {
-        let trace = std::env::var_os("PUMPKIN_TREE_TRACE").is_some() && (458..=480).contains(&pos.0.x) && (378..=400).contains(&pos.0.z);
-        for (idx, feature) in self.features.iter().enumerate() {
-            let r = random.next_f32();
-            if trace {
-                eprintln!("RANDSEL pos {:?} idx {} r {} chance {}", pos.0, idx, r, feature.chance);
-            }
-            if r >= feature.chance {
+        for feature in &self.features {
+            if random.next_f32() >= feature.chance {
                 continue;
             }
             if let Some(f) = feature.feature.get() {

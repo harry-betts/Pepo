@@ -47,6 +47,7 @@ pub mod scattered_ore;
 pub mod sculk;
 pub mod sculk_patch;
 pub mod sea_pickle;
+pub mod sequence;
 pub mod seagrass;
 pub mod simple_block;
 pub mod simple_random_selector;
