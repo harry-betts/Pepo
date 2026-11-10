@@ -366,7 +366,8 @@ pub fn inverse_lerp<T: Float>(value: T, min: T, max: T) -> T {
 }
 
 #[must_use]
-pub fn clamped_lerp<T: Float>(start: T, end: T, delta: T) -> T {
+/// Vanilla `Mth.clampedLerp(delta, start, end)` (delta first).
+pub fn clamped_lerp<T: Float>(delta: T, start: T, end: T) -> T {
     if delta < T::zero() {
         start
     } else if delta > T::one() {
@@ -379,7 +380,7 @@ pub fn clamped_lerp<T: Float>(start: T, end: T, delta: T) -> T {
 #[inline]
 #[must_use]
 pub fn clamped_map<T: Float>(value: T, old_start: T, old_end: T, new_start: T, new_end: T) -> T {
-    clamped_lerp(new_start, new_end, lerp_progress(value, old_start, old_end))
+    clamped_lerp(lerp_progress(value, old_start, old_end), new_start, new_end)
 }
 
 #[must_use]
