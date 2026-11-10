@@ -5,6 +5,7 @@
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
 mod clientbound;
+mod clock_marker;
 mod combat;
 mod command_tree;
 mod damage_data;
@@ -92,6 +93,7 @@ fn main() {
         "packets" => packets::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
+        "clock_marker" => clock_marker::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),

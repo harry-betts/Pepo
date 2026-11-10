@@ -18,6 +18,60 @@ const PERMISSION: &str = "minecraft:command.time";
 
 const DEFAULT_CLOCK: &str = "minecraft:overworld";
 
+use crate::command::errors::error_types::CommandErrorType;
+use pumpkin_util::math::clock_marker::ClockTimeMarker;
+
+const ERROR_NO_TIME_MARKER: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_NO_TIME_MARKER_FOUND,
+    translation::java::COMMANDS_TIME_NO_TIME_MARKER_FOUND,
+);
+const ERROR_ALREADY_AT_MARKER: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_SET_ALREADY_AT_TIME_MARKER,
+    translation::java::COMMANDS_TIME_SET_ALREADY_AT_TIME_MARKER,
+);
+const ERROR_ALREADY_AT_TIME: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_SET_ALREADY_AT_TIME,
+    translation::java::COMMANDS_TIME_SET_ALREADY_AT_TIME,
+);
+const ERROR_ALREADY_PAUSED: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_PAUSE_ALREADY_PAUSED,
+    translation::java::COMMANDS_TIME_PAUSE_ALREADY_PAUSED,
+);
+const ERROR_ALREADY_RUNNING: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_PAUSE_ALREADY_RUNNING,
+    translation::java::COMMANDS_TIME_PAUSE_ALREADY_RUNNING,
+);
+const ERROR_SAME_RATE: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_RATE_ALREADY_SAME,
+    translation::java::COMMANDS_TIME_RATE_ALREADY_SAME,
+);
+const ERROR_WRONG_TIMELINE: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_WRONG_TIMELINE_FOR_CLOCK,
+    translation::java::COMMANDS_TIME_WRONG_TIMELINE_FOR_CLOCK,
+);
+
+/// Time markers of the `minecraft:day` timeline (repeating every 24000 ticks) of the overworld clock.
+const TIME_MARKERS: [(&str, i32); 6] = [
+    ("minecraft:day", 1000),
+    ("minecraft:midnight", 18000),
+    ("minecraft:night", 13000),
+    ("minecraft:noon", 6000),
+    ("minecraft:roll_village_siege", 18000),
+    ("minecraft:wake_up_from_sleep", 0),
+];
+
+/// Timelines driven by the overworld clock: name and period (None = does not repeat).
+const TIMELINES: [(&str, Option<i32>); 4] = [
+    ("minecraft:day", Some(24000)),
+    ("minecraft:early_game", None),
+    ("minecraft:moon", Some(192_000)),
+    ("minecraft:villager_schedule", Some(24000)),
+];
+
+fn normalize(name: &str) -> String {
+    if name.contains(':') { name.to_string() } else { format!("minecraft:{name}") }
+}
+
 #[derive(Clone, Copy)]
 enum PresetTime {
     Day,
@@ -40,6 +94,7 @@ impl PresetTime {
 #[derive(Clone, Copy)]
 enum Action {
     Set(Option<PresetTime>),
+    SetMarker,
     Add,
     Pause,
     Resume,
@@ -50,8 +105,8 @@ enum Action {
 enum QueryMode {
     Time,
     GameTime,
-    DayTime,
-    Day,
+    Timeline,
+    TimelineRepetition,
 }
 
 const fn wrap_time(ticks: i64) -> i32 {
@@ -105,29 +160,45 @@ impl CommandExecutor for QueryExecutor {
                 );
                 Ok(wrap_time(total_ticks))
             }
-            QueryMode::DayTime => {
-                let curr_time = level_time.query_daytime();
-                context.source.send_feedback(
-                    pumpkin_macros::translate_cross!(
-                        translation::java::COMMANDS_TIME_QUERY,
-                        translation::bedrock::COMMANDS_TIME_QUERY_DAYTIME,
-                        TextComponent::text(curr_time.to_string())
-                    ),
-                    false,
+            QueryMode::Timeline | QueryMode::TimelineRepetition => {
+                let timeline = normalize(
+                    context
+                        .get_argument::<pumpkin_util::identifier::Identifier>("timeline")?
+                        .to_string()
+                        .as_str(),
                 );
-                Ok(wrap_time(curr_time))
-            }
-            QueryMode::Day => {
-                let curr_time = level_time.query_day();
-                context.source.send_feedback(
-                    pumpkin_macros::translate_cross!(
-                        translation::java::COMMANDS_TIME_QUERY,
-                        translation::bedrock::COMMANDS_TIME_QUERY_DAY,
-                        TextComponent::text(curr_time.to_string())
-                    ),
-                    false,
-                );
-                Ok(curr_time as i32)
+                let Some((_, period)) = TIMELINES.iter().find(|(n, _)| *n == timeline) else {
+                    return Err(ERROR_WRONG_TIMELINE
+                        .create_without_context(TextComponent::text(timeline), TextComponent::text(clock_name)));
+                };
+                if clock_name != DEFAULT_CLOCK {
+                    return Err(ERROR_WRONG_TIMELINE
+                        .create_without_context(TextComponent::text(timeline), TextComponent::text(clock_name)));
+                }
+                let total = level_time.time_of_day;
+                if matches!(self.mode, QueryMode::Timeline) {
+                    let ticks = period.map_or(total, |p| total.wrapping_rem(i64::from(p)));
+                    context.source.send_feedback(
+                        TextComponent::translate_cross(
+                            translation::java::COMMANDS_TIME_QUERY_TIMELINE,
+                            translation::java::COMMANDS_TIME_QUERY_TIMELINE,
+                            [TextComponent::text(timeline), TextComponent::text(ticks.to_string())],
+                        ),
+                        false,
+                    );
+                    Ok(wrap_time(ticks))
+                } else {
+                    let count = period.map_or(0, |p| total.wrapping_div(i64::from(p)) as i32);
+                    context.source.send_feedback(
+                        TextComponent::translate_cross(
+                            translation::java::COMMANDS_TIME_QUERY_TIMELINE_REPETITIONS,
+                            translation::java::COMMANDS_TIME_QUERY_TIMELINE_REPETITIONS,
+                            [TextComponent::text(timeline), TextComponent::text(count.to_string())],
+                        ),
+                        false,
+                    );
+                    Ok(count)
+                }
             }
         }
     }
@@ -162,6 +233,12 @@ impl CommandExecutor for ActionExecutor {
                         .level_time
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if guard.time_of_day == i64::from(time_count) {
+                        return Err(ERROR_ALREADY_AT_TIME.create_without_context(
+                            TextComponent::text(clock_name),
+                            TextComponent::text(time_count.to_string()),
+                        ));
+                    }
                     guard.set_time(time_count.into());
                     guard.clone()
                 };
@@ -176,6 +253,47 @@ impl CommandExecutor for ActionExecutor {
                     true,
                 );
                 Ok(time_count)
+            }
+            Action::SetMarker => {
+                let marker = normalize(
+                    context
+                        .get_argument::<pumpkin_util::identifier::Identifier>("timemarker")?
+                        .to_string()
+                        .as_str(),
+                );
+                let Some((_, ticks)) = TIME_MARKERS.iter().find(|(n, _)| *n == marker) else {
+                    return Err(ERROR_NO_TIME_MARKER.create_without_context(
+                        TextComponent::text(marker),
+                        TextComponent::text(clock_name),
+                    ));
+                };
+                let m = ClockTimeMarker { ticks: *ticks, period: Some(24000) };
+                let (level_time, target) = {
+                    let mut guard = world
+                        .level_time
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if m.occurs_at(guard.time_of_day) {
+                        return Err(ERROR_ALREADY_AT_MARKER.create_without_context(
+                            TextComponent::text(clock_name),
+                            TextComponent::text(marker),
+                        ));
+                    }
+                    let target = m.resolve_time_to_move_to(guard.time_of_day);
+                    guard.set_time(target);
+                    (guard.clone(), target)
+                };
+                level_time.send_time(world);
+                context.source.send_feedback(
+                    pumpkin_macros::translate_cross!(
+                        translation::java::COMMANDS_TIME_SET_TIME_MARKER,
+                        translation::bedrock::COMMANDS_TIME_SET,
+                        TextComponent::text(clock_name),
+                        TextComponent::text(marker)
+                    ),
+                    true,
+                );
+                Ok(wrap_time(target))
             }
             Action::Add => {
                 let time_count = TimeArgumentType::get(context, "time")?;
@@ -206,6 +324,10 @@ impl CommandExecutor for ActionExecutor {
                         .level_time
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if guard.paused {
+                        return Err(ERROR_ALREADY_PAUSED
+                            .create_without_context(TextComponent::text(clock_name)));
+                    }
                     guard.set_paused(true);
                     guard.clone()
                 };
@@ -226,6 +348,10 @@ impl CommandExecutor for ActionExecutor {
                         .level_time
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if !guard.paused {
+                        return Err(ERROR_ALREADY_RUNNING
+                            .create_without_context(TextComponent::text(clock_name)));
+                    }
                     guard.set_paused(false);
                     guard.clone()
                 };
@@ -247,6 +373,12 @@ impl CommandExecutor for ActionExecutor {
                         .level_time
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if (guard.rate - rate).abs() == 0.0 {
+                        return Err(ERROR_SAME_RATE.create_without_context(
+                            TextComponent::text(clock_name),
+                            TextComponent::text(rate.to_string()),
+                        ));
+                    }
                     guard.set_rate(rate);
                     guard.clone()
                 };
@@ -269,20 +401,8 @@ impl CommandExecutor for ActionExecutor {
 macro_rules! build_branches {
     ($builder:expr, $has_clock:expr) => {{
         let set_node = literal("set")
-            .then(literal("day").executes(ActionExecutor {
-                action: Action::Set(Some(PresetTime::Day)),
-                has_clock: $has_clock,
-            }))
-            .then(literal("noon").executes(ActionExecutor {
-                action: Action::Set(Some(PresetTime::Noon)),
-                has_clock: $has_clock,
-            }))
-            .then(literal("night").executes(ActionExecutor {
-                action: Action::Set(Some(PresetTime::Night)),
-                has_clock: $has_clock,
-            }))
-            .then(literal("midnight").executes(ActionExecutor {
-                action: Action::Set(Some(PresetTime::Midnight)),
+            .then(argument("timemarker", IdentifierArgumentType).executes(ActionExecutor {
+                action: Action::SetMarker,
                 has_clock: $has_clock,
             }))
             .then(
@@ -324,14 +444,13 @@ macro_rules! build_branches {
                 mode: QueryMode::GameTime,
                 has_clock: $has_clock,
             }))
-            .then(literal("daytime").executes(QueryExecutor {
-                mode: QueryMode::DayTime,
+            .then(argument("timeline", IdentifierArgumentType).executes(QueryExecutor {
+                mode: QueryMode::Timeline,
                 has_clock: $has_clock,
-            }))
-            .then(literal("day").executes(QueryExecutor {
-                mode: QueryMode::Day,
+            }).then(literal("repetition").executes(QueryExecutor {
+                mode: QueryMode::TimelineRepetition,
                 has_clock: $has_clock,
-            }));
+            })));
 
         $builder
             .then(set_node)
