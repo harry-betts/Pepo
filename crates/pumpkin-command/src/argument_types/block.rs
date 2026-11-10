@@ -6,7 +6,7 @@ use crate::{
     string_reader::StringReader,
     suggestion::suggestions::{Suggestions, SuggestionsBuilder},
 };
-use pumpkin_data::{Block, translation};
+use pumpkin_data::{Block, BlockStateId, translation};
 use pumpkin_util::text::TextComponent;
 
 pub const INVALID_BLOCK_ERROR_TYPE: CommandErrorType<1> = CommandErrorType::new(
@@ -59,5 +59,70 @@ impl BlockArgumentType {
         name: &str,
     ) -> Result<&'static Block, CommandSyntaxError> {
         context.get_argument::<&'static Block>(name).copied()
+    }
+}
+
+/// A block with optional `[property=value,...]` state, as used by `setblock` / `fill` (`block_state` argument).
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub struct BlockInput {
+    pub block: &'static Block,
+    pub state_id: BlockStateId,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub struct BlockStateArgumentType;
+
+impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType {
+    type Item = BlockInput;
+
+    fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
+        let block = <BlockArgumentType as ArgumentType<S>>::parse(&BlockArgumentType, reader)?;
+        let properties = super::block_predicate::parse_properties(reader)?;
+        let mut state_id = block.default_state.id;
+        if !properties.is_empty() {
+            let Some(default_props) = block.properties(state_id) else {
+                return Err(INVALID_BLOCK_ERROR_TYPE.create(
+                    reader,
+                    TextComponent::text(format!("{}[...]", block.name)),
+                ));
+            };
+            let mut props = default_props.to_props();
+            for (key, value) in &properties {
+                let slot = props.iter().position(|p| p.key().to_str() == key);
+                let parsed = pumpkin_data::Property::from_str_pair(key, value);
+                match (slot, parsed) {
+                    (Some(i), Some(p)) => props[i] = p,
+                    _ => {
+                        return Err(INVALID_BLOCK_ERROR_TYPE.create(
+                            reader,
+                            TextComponent::text(format!("{}[{key}={value}]", block.name)),
+                        ));
+                    }
+                }
+            }
+            state_id = block.from_properties(&props).to_state_id(block);
+        }
+        Ok(BlockInput { block, state_id })
+    }
+
+    fn client_side_parser(&'_ self) -> JavaClientArgumentType {
+        JavaClientArgumentType::BlockState
+    }
+
+    fn list_suggestions(
+        &self,
+        _context: &CommandContext<S>,
+        builder: SuggestionsBuilder,
+    ) -> Suggestions {
+        builder.build()
+    }
+}
+
+impl BlockStateArgumentType {
+    pub fn get<S: crate::source::CommandSource>(
+        context: &CommandContext<S>,
+        name: &str,
+    ) -> Result<BlockInput, CommandSyntaxError> {
+        context.get_argument::<BlockInput>(name).copied()
     }
 }
