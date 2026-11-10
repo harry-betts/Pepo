@@ -9,3 +9,7 @@ publish = false
 
 [dependencies]
 pumpkin-util.workspace = true
+pumpkin-world.workspace = true
+pumpkin-config.workspace = true
+pumpkin-data.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

@@ -146,3 +146,10 @@ def diff(vanilla, pumpkin, corpus_lines, limit=10):
         if a != b:
             bad.append((i, corpus_lines[i] if i < len(corpus_lines) else "?", a, b))
     return n, bad
+
+
+def free_port():
+    import socket
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        return sk.getsockname()[1]
