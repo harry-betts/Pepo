@@ -380,34 +380,41 @@ impl WorldAquiferSampler {
 
         let p = &self.packed_positions;
 
+        // vanilla loop order: x in 0..=1 (outer), y in -1..=1, z in 0..=1 (inner)
         Some([
-            p[i11 + 2],
-            p[i10 + 2],
-            p[i01 + 2],
-            p[i00 + 2],
-            p[i11 + 1],
-            p[i10 + 1],
-            p[i01 + 1],
-            p[i00 + 1],
-            p[i11],
-            p[i10],
-            p[i01],
             p[i00],
+            p[i01],
+            p[i00 + 1],
+            p[i01 + 1],
+            p[i00 + 2],
+            p[i01 + 2],
+            p[i10],
+            p[i11],
+            p[i10 + 1],
+            p[i11 + 1],
+            p[i10 + 2],
+            p[i11 + 2],
         ])
     }
 
+    /// Vanilla `NoiseBasedAquifer.similarity(a, b)`: `1 - (b - a) / 25` in f64 (callers pass the
+    /// squared distances of two aquifer centres ordered nearest first).
     #[inline]
-    fn max_distance(i: i32, a: i32) -> f32 {
-        1.0 - ((a - i).abs() as f32) / 25.0
+    fn max_distance(i: i32, a: i32) -> f64 {
+        1.0 - f64::from(a - i) / 25.0
     }
 
+    /// Vanilla `FLOWING_UPDATE_SIMULARITY = similarity(10 * 10, 12 * 12)` (= -0.76).
+    const FLOWING_UPDATE_SIMILARITY: f64 = -0.76;
+
+    /// Vanilla `calculatePressure`: all arithmetic is done in f64 (barrier noise widened from f32).
     fn calculate_density(
-        barrier_sample: &mut Option<f32>,
+        barrier_sample: &mut Option<f64>,
         pos: &Vector3<i32>,
         router: &mut ChunkNoiseRouter,
         level_1: &FluidLevel,
         level_2: &FluidLevel,
-    ) -> f32 {
+    ) -> f64 {
         let y = pos.y;
         let block_state1 = level_1.get_block(y);
         let block_state2 = level_2.get_block(y);
@@ -419,20 +426,22 @@ impl WorldAquiferSampler {
             if level_diff == 0 {
                 0.0
             } else {
-                let avg_level = 0.5 * (level_1.max_y + level_2.max_y) as f32;
-                let scaled_level = y as f32 + 0.5 - avg_level;
-                let halved_diff = level_diff as f32 / 2.0;
+                let avg_level = 0.5 * f64::from(level_1.max_y + level_2.max_y);
+                let scaled_level = f64::from(y) + 0.5 - avg_level;
+                let halved_diff = f64::from(level_diff) / 2.0;
 
                 let o = halved_diff - scaled_level.abs();
                 let q = if scaled_level > 0.0 {
-                    if o > 0.0 { o / 1.5 } else { o / 2.5 }
+                    let a = 0.0 + o;
+                    if a > 0.0 { a / 1.5 } else { a / 2.5 }
                 } else {
                     let p = 3.0 + o;
                     if p > 0.0 { p / 3.0 } else { p / 10.0 }
                 };
 
                 let r = if (-2.0..=2.0).contains(&q) {
-                    *barrier_sample.get_or_insert_with(|| router.barrier_noise(pos))
+                    *barrier_sample
+                        .get_or_insert_with(|| f64::from(router.barrier_noise(pos)))
                 } else {
                     0.0
                 };
@@ -556,12 +565,12 @@ impl WorldAquiferSampler {
         } else {
             let top_y = surface_height_estimate + 8 - block_y;
             let f = if map_y {
-                clamped_map(top_y as f32, 0.0, 64.0, 1.0, 0.0)
+                clamped_map(f64::from(top_y), 0.0, 64.0, 1.0, 0.0)
             } else {
                 0.0
             };
 
-            let g = router.fluid_level_floodedness_noise(&pos).clamp(-1.0, 1.0);
+            let g = f64::from(router.fluid_level_floodedness_noise(&pos)).clamp(-1.0, 1.0);
             let h = pumpkin_util::math::map(f, 1.0, 0.0, -0.3, 0.8);
             let k = pumpkin_util::math::map(f, 1.0, 0.0, -0.8, 0.4);
 
@@ -596,7 +605,8 @@ impl WorldAquiferSampler {
 
         let local_y = y * 40 + 20;
 
-        let sample = router.fluid_level_spread_noise(&Vector3::new(x, y, z)) * 10.0;
+        // vanilla: the f32 noise value is scaled in f32, then widened and quantised in f64
+        let sample = f64::from(router.fluid_level_spread_noise(&Vector3::new(x, y, z)) * 10.0);
         let to_nearest_multiple_of_three = (sample / 3.0).floor() as i32 * 3;
         let local_height = to_nearest_multiple_of_three + local_y;
 
@@ -616,7 +626,7 @@ impl WorldAquiferSampler {
             let y = floor_div(block_y, 40);
             let z = floor_div(block_z, 64);
 
-            let sample = router.lava_noise(&Vector3::new(x, y, z));
+            let sample = f64::from(router.lava_noise(&Vector3::new(x, y, z)));
 
             if sample.abs() > 0.3 {
                 return &LAVA_BLOCK;
@@ -634,6 +644,8 @@ impl WorldAquiferSampler {
         height_estimator: &mut SurfaceHeightEstimateSampler,
         density: f32,
     ) -> (Option<&'static BlockState>, bool) {
+        // vanilla widens the f32 density to f64 before adding the (f64) barrier pressure
+        let density = f64::from(density);
         if density > 0.0 {
             return (None, false);
         }
@@ -681,17 +693,17 @@ impl WorldAquiferSampler {
                 let dz = block_pos::unpack_z(packed) - sample_z;
                 let h = dx * dx + dy * dy + dz * dz;
 
-                if nearest[3].1 > h {
+                if nearest[3].1 >= h {
                     nearest[3] = (packed, h);
-                    if nearest[2].1 > h {
+                    if nearest[2].1 >= h {
                         nearest[3] = nearest[2];
                         nearest[2] = (packed, h);
                     }
-                    if nearest[1].1 > h {
+                    if nearest[1].1 >= h {
                         nearest[2] = nearest[1];
                         nearest[1] = (packed, h);
                     }
-                    if nearest[0].1 > h {
+                    if nearest[0].1 >= h {
                         nearest[1] = nearest[0];
                         nearest[0] = (packed, h);
                     }
@@ -699,7 +711,8 @@ impl WorldAquiferSampler {
             }};
         }
 
-        // Same insertion order as the original array literal; sort behaviour is preserved.
+        // Candidates are visited in vanilla's order (x outer, y, z inner) and, like vanilla (`<=`), a later
+        // candidate wins a tied slot; this decides between equidistant aquifer centres.
         for packed in random_positions {
             process!(packed);
         }
@@ -709,7 +722,7 @@ impl WorldAquiferSampler {
         let sim12 = Self::max_distance(nearest[0].1, nearest[1].1);
 
         if sim12 <= 0.0 {
-            let should_schedule = if sim12 >= -0.12 {
+            let should_schedule = if sim12 >= Self::FLOWING_UPDATE_SIMILARITY {
                 // FLOWING_UPDATE_SIMILARITY
                 let fluid_level3 = self.get_water_level(nearest[1].0, router, height_estimator);
                 fluid_level2.block != fluid_level3.block || fluid_level2.max_y != fluid_level3.max_y
@@ -779,10 +792,10 @@ impl WorldAquiferSampler {
 
         let may_flow12 =
             fluid_level2.block != fluid_level3.block || fluid_level2.max_y != fluid_level3.max_y;
-        let may_flow23 = sim23 >= -0.12
+        let may_flow23 = sim23 >= Self::FLOWING_UPDATE_SIMILARITY
             && (fluid_level3.block != fluid_level4.block
                 || fluid_level3.max_y != fluid_level4.max_y);
-        let may_flow13 = sim13 >= -0.12
+        let may_flow13 = sim13 >= Self::FLOWING_UPDATE_SIMILARITY
             && (fluid_level2.block != fluid_level4.block
                 || fluid_level2.max_y != fluid_level4.max_y);
 
@@ -790,8 +803,8 @@ impl WorldAquiferSampler {
             true
         } else {
             let fluid_level5 = self.get_water_level(nearest[3].0, router, height_estimator);
-            sim13 >= -0.12
-                && Self::max_distance(nearest[0].1, nearest[3].1) >= -0.12
+            sim13 >= Self::FLOWING_UPDATE_SIMILARITY
+                && Self::max_distance(nearest[0].1, nearest[3].1) >= Self::FLOWING_UPDATE_SIMILARITY
                 && (fluid_level2.block != fluid_level5.block
                     || fluid_level2.max_y != fluid_level5.max_y)
         };
