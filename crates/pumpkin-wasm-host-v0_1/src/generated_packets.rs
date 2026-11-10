@@ -1316,7 +1316,7 @@ pub fn deserialize_java_serverbound_packet(
             Some(ServerboundPacket::SDebugSubscriptionRequest(
                 crate::pumpkin::plugin::java_packets::SDebugSubscriptionRequest {
                     // the WIT type still carries a single id: first subscription (or tick_time=0)
-                    sample_type: p.subscriptions.first().map_or(0, |s| s.0).try_into().unwrap(),
+                    sample_type: if p.subscriptions & 1 != 0 { 0 } else { -1 },
                 },
             ))
         }

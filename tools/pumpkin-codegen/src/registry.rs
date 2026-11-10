@@ -14,6 +14,7 @@ const LATEST_VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
 pub(crate) fn build() -> TokenStream {
     let versions = [("26_3", "V_26_3")];
 
+    // Order of vanilla's RegistryDataLoader.SYNCHRONIZED_REGISTRIES (verified by the registry_sync parity harness).
     const SYNCED_REGISTRIES: &[&str] = &[
         "worldgen/biome",
         "chat_type",
@@ -26,24 +27,24 @@ pub(crate) fn build() -> TokenStream {
         "frog_variant",
         "cat_variant",
         "cat_sound_variant",
-        "cow_variant",
         "cow_sound_variant",
-        "chicken_variant",
+        "cow_variant",
         "chicken_sound_variant",
+        "chicken_variant",
         "zombie_nautilus_variant",
         "painting_variant",
+        "sulfur_cube_archetype",
         "dimension_type",
         "damage_type",
-        "jukebox_song",
         "banner_pattern",
-        "instrument",
         "enchantment",
-        "timeline",
-        "dialog",
-        "world_clock",
+        "jukebox_song",
+        "instrument",
         "test_environment",
         "test_instance",
-        "sulfur_cube_archetype",
+        "dialog",
+        "world_clock",
+        "timeline",
         "decorated_pot_pattern",
         "block_transformer",
         "worldgen/block_state_provider",
@@ -125,6 +126,20 @@ pub(crate) fn build() -> TokenStream {
                                 Value::Object(obj) => {
                                     let mut compound = pumpkin_nbt::compound::NbtCompound::new();
                                     for (k, val) in obj {
+                                        // Vec3i fields (e.g. "offset") are int arrays in vanilla's codec output
+                                        if k == "offset"
+                                            && let Value::Array(a) = val
+                                            && a.len() == 3
+                                            && a.iter().all(|x| x.as_i64().is_some_and(|i| i32::try_from(i).is_ok()))
+                                        {
+                                            compound.put(
+                                                k,
+                                                pumpkin_nbt::tag::NbtTag::IntArray(
+                                                    a.iter().map(|x| x.as_i64().unwrap() as i32).collect(),
+                                                ),
+                                            );
+                                            continue;
+                                        }
                                         compound.put(k, json_to_nbt_tag(val));
                                     }
                                     pumpkin_nbt::tag::NbtTag::Compound(compound)

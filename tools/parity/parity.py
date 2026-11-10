@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent / "harnesses"))
 import lab  # noqa: E402
+import nbt  # noqa: E402,F401
 
 HARNESSES = sorted(p.stem for p in (lab.PARITY / "harnesses").glob("*.py") if not p.stem.startswith("_"))
 STATUS = lab.LOCAL / "status.json"
