@@ -3190,6 +3190,7 @@ dependencies = [
 name = "pumpkin-parity"
 version = "0.2.2+26.3-26.60"
 dependencies = [
+ "pumpkin-command",
  "pumpkin-config",
  "pumpkin-core",
  "pumpkin-data",

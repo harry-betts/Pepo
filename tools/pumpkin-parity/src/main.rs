@@ -6,6 +6,7 @@
 mod block_flags;
 mod clientbound;
 mod combat;
+mod command_tree;
 mod damage_data;
 mod effect_data;
 mod effects;
@@ -91,6 +92,7 @@ fn main() {
         "packets" => packets::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
+        "command_tree" => command_tree::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
         "enchant_data" => enchant_data::run(&corpus, &mut out),
