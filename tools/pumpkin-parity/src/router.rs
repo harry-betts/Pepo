@@ -47,6 +47,19 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             writeln!(out, "{}", name(sup.biome_for_point(&p))).unwrap();
             continue;
         }
+        if t[0] == "zbiome" {
+            let seed: i64 = t[2].parse().unwrap();
+            let e = entry(&mut cache, t[1], seed);
+            let (x, y, z): (i32, i32, i32) = (t[3].parse().unwrap(), t[4].parse().unwrap(), t[5].parse().unwrap());
+            let p = pumpkin_world::generation::biome::get_biome_blend(-64, 384, pumpkin_world::biome::hash_seed(seed as u64), x, y, z);
+            let b = match t[1] {
+                "end" => TheEndBiomeSupplier.biome(p.x, p.y, p.z, &mut e.multi),
+                "nether" => MultiNoiseBiomeSupplier::NETHER.biome(p.x, p.y, p.z, &mut e.multi),
+                _ => MultiNoiseBiomeSupplier::OVERWORLD.biome(p.x, p.y, p.z, &mut e.multi),
+            };
+            writeln!(out, "{}", name(b)).unwrap();
+            continue;
+        }
         if t[0] == "biome" {
             let seed: i64 = t[2].parse().unwrap();
             let e = entry(&mut cache, t[1], seed);
