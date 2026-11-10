@@ -140,7 +140,11 @@ def full_script(instances):
         for off, c in ev:
             timeline.append((start + off, i, c))
     timeline.sort(key=lambda e: (e[0], e[1]))
-    lines = [f"chunk {i} 0" for i in range(len(instances))]
+    lines = []
+    for i in range(len(instances)):
+        lines.append(f"chunk {i} 0")
+        # keep the chunk loaded (Pumpkin unloads chunks nobody watches; vanilla already force-loads them)
+        lines.append(f"cmd forceload add {i * 16} 0 {i * 16 + 15} 15")
     now = 0
     for time_, _, c in timeline:
         if time_ > now:
