@@ -111,38 +111,39 @@ impl GeodeFeature {
         );
         let noise = NormalNoise::create(&mut noise_random, -4, &[1.0]);
 
-        // Precompute sets of raw block ids for fast lookups
-        let mut invalid_raw_ids: HashSet<BlockId> = HashSet::new();
-        match &self.invalid_blocks {
-            BlockWrapper::Single(s) => {
-                if let Some(b) = Block::from_name(s.as_str()) {
-                    invalid_raw_ids.insert(b.id);
-                }
-            }
-            BlockWrapper::Multi(v) => {
-                for s in v {
-                    if let Some(b) = Block::from_name(s.as_str()) {
-                        invalid_raw_ids.insert(b.id);
+        // Precompute sets of raw block ids (entries may be "#tag" references).
+        let expand = |w: &BlockWrapper| -> HashSet<BlockId> {
+            let names: Vec<&String> = match w {
+                BlockWrapper::Single(s) => vec![s],
+                BlockWrapper::Multi(v) => v.iter().collect(),
+            };
+            let mut set = HashSet::new();
+            for n in names {
+                if let Some(tag_name) = n.strip_prefix('#') {
+                    let full = if tag_name.contains(':') {
+                        tag_name.to_string()
+                    } else {
+                        format!("minecraft:{tag_name}")
+                    };
+                    let tag_name = full.as_str();
+                    if let Some(values) = pumpkin_data::tag::get_tag_values(
+                        pumpkin_data::tag::RegistryKey::Block,
+                        tag_name,
+                    ) {
+                        for v in values {
+                            if let Some(b) = Block::from_name(v) {
+                                set.insert(b.id);
+                            }
+                        }
                     }
+                } else if let Some(b) = Block::from_name(n.as_str()) {
+                    set.insert(b.id);
                 }
             }
-        }
-
-        let mut cannot_replace_raw_ids: HashSet<BlockId> = HashSet::new();
-        match &self.cannot_replace {
-            BlockWrapper::Single(s) => {
-                if let Some(b) = Block::from_name(s.as_str()) {
-                    cannot_replace_raw_ids.insert(b.id);
-                }
-            }
-            BlockWrapper::Multi(v) => {
-                for s in v {
-                    if let Some(b) = Block::from_name(s.as_str()) {
-                        cannot_replace_raw_ids.insert(b.id);
-                    }
-                }
-            }
-        }
+            set
+        };
+        let invalid_raw_ids = expand(&self.invalid_blocks);
+        let cannot_replace_raw_ids = expand(&self.cannot_replace);
 
         let mut points: Vec<(BlockPos, i32)> = Vec::with_capacity(num_points as usize);
         let mut crack_points: Vec<BlockPos> = Vec::new();
