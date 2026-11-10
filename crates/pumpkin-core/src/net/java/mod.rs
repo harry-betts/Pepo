@@ -15,7 +15,7 @@ use pumpkin_protocol::java::server::play::{
     SClientCommand, SClientInformationPlay, SClientTickEnd, SCloseContainer, SCommandSuggestion,
     SConfigurationAcknowledged, SConfirmTeleport, SContainerButtonClick,
     SContainerSlotStateChanged, SCookieResponse as SPCookieResponse, SCustomPayload,
-    SDebugSampleSubscription, SDebugSubscriptionRequest, SEditBook, SEntityTagQuery, SInteract,
+    SDebugSubscriptionRequest, SEditBook, SEntityTagQuery, SInteract,
     SJigsawGenerate, SLockDifficulty, SMoveVehicle, SPaddleBoat, SPickItemFromBlock, SPlaceRecipe,
     SPlayPingRequest, SPlayPong, SPlayResourcePack, SPlayerAbilities, SPlayerAction,
     SPlayerCommand, SPlayerInput, SPlayerLoaded, SPlayerPosition, SPlayerPositionRotation,
@@ -924,12 +924,6 @@ impl JavaClient {
                 self.handle_debug_subscription_request(
                     player,
                     &SDebugSubscriptionRequest::read(&mut payload, &version)?,
-                );
-            }
-            id if id == SDebugSampleSubscription::to_id(version) => {
-                self.handle_debug_sample_subscription(
-                    player,
-                    &SDebugSampleSubscription::read(&mut payload, &version)?,
                 );
             }
             id if id == SPlayerPosition::to_id(version) => {

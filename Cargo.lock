@@ -3193,6 +3193,7 @@ dependencies = [
  "pumpkin-config",
  "pumpkin-core",
  "pumpkin-data",
+ "pumpkin-protocol",
  "pumpkin-util",
  "pumpkin-world",
  "rayon",
