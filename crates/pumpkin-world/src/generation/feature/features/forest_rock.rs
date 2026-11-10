@@ -22,11 +22,12 @@ impl ForestRockFeature {
             if pos.0.y <= chunk.bottom_y() as i32 + 3 {
                 return false;
             }
+            // `can_place_on` of the vanilla config is the `forest_rock_can_place_on` block tag
+            // (substrate_overworld + base_stone_overworld), tested on the block below.
             let below_state = GenerationCache::get_block_state(chunk, &pos.down().0);
-            let below_id = below_state.to_block_id();
-            if !chunk.is_air(&pos.down().0)
-                && (below_id.has_tag(tag::Block::MINECRAFT_DIRT)
-                    || below_id.has_tag(tag::Block::MINECRAFT_BASE_STONE_OVERWORLD))
+            if below_state
+                .to_block_id()
+                .has_tag(tag::Block::MINECRAFT_FOREST_ROCK_CAN_PLACE_ON)
             {
                 break;
             }

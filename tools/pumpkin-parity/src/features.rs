@@ -32,6 +32,8 @@ fn state_key(id: BlockStateId) -> String {
 
 pub fn run(args: &[String]) {
     let root = PathBuf::from(&args[0]);
+    // optional 6th argument: "terrain" dumps the chunks before the Features stage
+    let run_features = args.get(5).map(String::as_str) != Some("terrain");
     let dimension = dimension_of(&args[2]);
     let centres: Vec<(i32, i32)> = std::fs::read_to_string(&args[3])
         .expect("centres")
@@ -53,10 +55,10 @@ pub fn run(args: &[String]) {
         for (cx, cz) in centres {
             let gen_ = generator.clone();
             let portal = portal.clone();
-            let chunks = tokio::task::spawn_blocking(move || generate_isolated_features(&gen_, portal.as_ref(), cx, cz))
+            let chunks = tokio::task::spawn_blocking(move || generate_isolated_features(&gen_, portal.as_ref(), cx, cz, run_features))
                 .await
                 .expect("generate");
-            writeln!(out, "center {} {cx} {cz} minecraft:features", args[2]).unwrap();
+            writeln!(out, "center {} {cx} {cz} -", args[2]).unwrap();
             for (idx, chunk) in chunks.iter().enumerate() {
                 let (dx, dz) = (idx as i32 / 3 - 1, idx as i32 % 3 - 1);
                 let Chunk::Proto(p) = chunk else { panic!("level chunk") };

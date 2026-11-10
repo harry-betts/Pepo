@@ -223,6 +223,15 @@ fn place_huge_red_mushroom(world: &Arc<World>, pos: &BlockPos, tree_height: i32)
 
 impl BlockBehaviour for MushroomPlantBlock {
     fn can_place_at(&self, args: CanPlaceAtArgs<'_>) -> bool {
+        if args.world.is_none() {
+            // World generation (no `World`): chunks are not lit yet and vanilla's light engine reports
+            // sky light 15 there, so the "dark enough" branch never passes and only blocks that override
+            // the light requirement (podzol, mycelium, nylium ...) can hold a mushroom.
+            return args
+                .block_accessor
+                .get_block(&args.position.down())
+                .has_tag(&tag::Block::MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT);
+        }
         Self::can_survive(args.block_accessor, args.world, args.position)
     }
 
