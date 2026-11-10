@@ -22,6 +22,11 @@ impl WorldgenRandom {
         }
     }
 
+    /// `fork()` of the wrapped source, as vanilla's `WorldgenRandom.fork()` does.
+    pub fn split_source(&mut self) -> Xoroshiro {
+        self.source.split()
+    }
+
     const fn next(&mut self, bits: u64) -> u64 {
         self.source.next(bits)
     }
@@ -38,6 +43,9 @@ impl GaussianGenerator for WorldgenRandom {
 }
 
 impl RandomImpl for WorldgenRandom {
+    /// Note: vanilla `WorldgenRandom.fork()` returns the *wrapped* source's fork (a plain
+    /// `XoroshiroRandomSource`), not another `WorldgenRandom`. [`RandomGenerator::split`] does
+    /// that conversion; this inherent-type version cannot change its return type.
     fn split(&mut self) -> Self {
         Self {
             source: self.source.split(),
@@ -51,6 +59,14 @@ impl RandomImpl for WorldgenRandom {
 
     fn next_i32(&mut self) -> i32 {
         self.next(32) as i32
+    }
+
+    /// Vanilla `RandomSource.consumeCount` default: `rounds` calls of `nextInt()`, i.e. one
+    /// underlying `nextLong()` each (not two, as `next_i64` would use).
+    fn skip(&mut self, count: i32) {
+        for _ in 0..count {
+            self.next_i32();
+        }
     }
 
     fn next_bounded_i32(&mut self, bound: i32) -> i32 {
