@@ -3198,6 +3198,7 @@ dependencies = [
  "pumpkin-world",
  "rayon",
  "tokio",
+ "uuid",
 ]
 
 [[package]]

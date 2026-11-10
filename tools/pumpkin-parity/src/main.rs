@@ -9,7 +9,9 @@ mod feature_order;
 mod mth;
 mod packet_readers;
 mod packets;
+mod recipes;
 mod registry_sync;
+mod tags;
 mod features;
 mod noise;
 mod random;
@@ -28,6 +30,20 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("features") {
         // features <root> <seed> <dimension> <centres-file> <out-file>
         features::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("recipes") {
+        let stdout = std::io::stdout();
+        let mut out = BufWriter::new(stdout.lock());
+        recipes::run(&mut out);
+        out.flush().expect("flush");
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("tags") {
+        let stdout = std::io::stdout();
+        let mut out = BufWriter::new(stdout.lock());
+        tags::run(&mut out);
+        out.flush().expect("flush");
         return;
     }
     if args.get(1).map(String::as_str) == Some("registry_sync") {

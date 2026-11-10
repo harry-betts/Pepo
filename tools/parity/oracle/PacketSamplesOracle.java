@@ -53,10 +53,29 @@ public class PacketSamplesOracle {
         return GameProtocols.CLIENTBOUND_TEMPLATE.bind(dec);
     }
 
+    /** Static + datapack (world/dimension) registries with tags and default components bound, like a running server. */
+    static RegistryAccess loadAccess() throws Exception {
+        var rm = new net.minecraft.server.packs.resources.MultiPackResourceManager(net.minecraft.server.packs.PackType.SERVER_DATA,
+            List.<net.minecraft.server.packs.PackResources>of(net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource().fullResources()));
+        var layers = net.minecraft.server.RegistryLayer.createRegistryAccess();
+        java.util.concurrent.Executor ex = Runnable::run;
+        var pending = net.minecraft.tags.TagLoader.loadTagsForExistingRegistries(rm, layers.getLayer(net.minecraft.server.RegistryLayer.STATIC));
+        var lookups = net.minecraft.tags.TagLoader.buildUpdatedLookups(layers.getAccessForLoading(net.minecraft.server.RegistryLayer.WORLD), pending);
+        var world = net.minecraft.resources.RegistryDataLoader.load(rm, lookups, net.minecraft.resources.RegistryDataLoader.WORLD_REGISTRIES, ex).join();
+        layers = layers.replaceFrom(net.minecraft.server.RegistryLayer.WORLD, world);
+        var l2 = net.minecraft.tags.TagLoader.buildUpdatedLookups(layers.getAccessForLoading(net.minecraft.server.RegistryLayer.DIMENSIONS), pending);
+        var dims = net.minecraft.resources.RegistryDataLoader.load(rm, l2, net.minecraft.resources.RegistryDataLoader.DIMENSION_REGISTRIES, ex).join();
+        layers = layers.replaceFrom(net.minecraft.server.RegistryLayer.DIMENSIONS, dims);
+        for (var pt : pending) pt.apply();
+        var acc = layers.compositeAccess();
+        for (var pc : BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(acc)) pc.apply();
+        return acc;
+    }
+
     public static void main(String[] a) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        access = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        access = loadAccess();
         reg("serverbound", "handshake", HandshakeProtocols.SERVERBOUND_TEMPLATE.bind(FriendlyByteBuf::new), HandshakeProtocols.SERVERBOUND_TEMPLATE);
         reg("serverbound", "status", StatusProtocols.SERVERBOUND_TEMPLATE.bind(FriendlyByteBuf::new), StatusProtocols.SERVERBOUND_TEMPLATE);
         reg("clientbound", "status", StatusProtocols.CLIENTBOUND_TEMPLATE.bind(FriendlyByteBuf::new), StatusProtocols.CLIENTBOUND_TEMPLATE);

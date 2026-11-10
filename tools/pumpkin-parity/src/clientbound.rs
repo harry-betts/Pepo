@@ -4,6 +4,14 @@
 use pumpkin_protocol::java::client::{config::*, login::*};
 use pumpkin_protocol::java::client::play::{CAcknowledgeBlockChange, CSetBlockDestroyStage, CBlockEvent, CBlockUpdate, CChangeDifficulty, CChunkBatchEnd, CChunkBatchStart, CClearTitle, CCloseContainer, CDamageEvent, CHurtAnimation, CItemCooldown, CLevelEvent, CMoveVehicle, COpenBook, COpenSignEditor, CPlayPing, CPlayerAbilities, CPlayerRotation, CProjectilePower, CRemoveMobEffect, CSelectAdvancementsTab, CSetBorderLerpSize, CSetBorderSize, CSetBorderCenter, CSetBorderWarningDelay, CSetBorderWarningDistance, CSetCamera, CSetChunkCacheRadius, CSetContainerProperty, CSetSimulationDistance, CTakeItemEntity, CUnloadChunk, CUpdateMobEffect, CTickingState, CTickingStep, CKeepAlive, CSetHealth, CSetExperience, CUpdateTime, CEntityStatus, CEntityVelocity, CHeadRot, CUpdateEntityPos, CUpdateEntityPosRot, CUpdateEntityRot, CEntityPositionSync, CTitleAnimation, CSetEntityLink, CSetPassengers, CRemoveEntities, CSetSelectedSlot, COpenMountScreen, CGameEvent, GameEvent, CPlayerSpawnPosition, CPlayerPosition, CResetScore};
 use pumpkin_protocol::codec::var_long::VarLong;
+use pumpkin_protocol::java::client::play::{CActionBar, CCombatDeath, CCustomPayload, CExplosion, CLogin, CPlayDisconnect, CRespawn, CServerData, CSoundEffect, CSubtitle, CSystemChatMessage, CTabList, CTitleText, COpenScreen, CEntitySoundEffect, CUpdateObjectives, CUpdateScore, CDisplayObjective as _CDO, CSetPassengers as _CSP, CStopSound, CEntityAnimation, Animation, PlayerSpawnData, CRemovePlayerInfo, CInitializeWorldBorder, CPlayerLookAt as _CPL};
+use pumpkin_protocol::java::client::config::{CKnownPacks, CPluginMessage, CConfigDisconnect, CFeatureFlags, CTransfer as CConfigTransfer};
+use pumpkin_protocol::java::client::login::{CLoginSuccess, CLoginDisconnect};
+use pumpkin_protocol::{KnownPack, IdOr, SoundEvent, NumberFormat};
+use pumpkin_protocol::java::client::play::{Mode, RenderType};
+use pumpkin_util::text::TextComponent;
+use pumpkin_data::dimension::Dimension;
+use pumpkin_data::sound::SoundCategory;
 use pumpkin_protocol::java::client::play::CPingResponse as CPlayPongX;
 use pumpkin_protocol::java::client::status::CPingResponse as CStatusPong;
 use pumpkin_protocol::{ClientPacket, VarInt};
@@ -106,4 +114,45 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "player_position", CPlayerPosition::new(vi(3), Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.1, 0.0, 0.2), 10.0, 20.0, vec![]));
     emit(o, "play", "reset_score", CResetScore::new("player".to_string(), Some("obj".to_string())));
     emit(o, "play", "reset_score2", CResetScore::new("player".to_string(), None));
+
+    // ---- batch 2: text, login/respawn, sounds, scoreboard, config ----
+    let t = TextComponent::text("hello \u{e9} world");
+    let t2 = TextComponent::translate("chat.type.text", [TextComponent::text("a"), TextComponent::text("b")]);
+    emit(o, "play", "system_chat", CSystemChatMessage::new(&t, false));
+    emit(o, "play", "system_chat2", CSystemChatMessage::new(&t2, true));
+    emit(o, "play", "set_action_bar_text", CActionBar::new(&t));
+    emit(o, "play", "set_title_text", CTitleText::new(&t));
+    emit(o, "play", "set_subtitle_text", CSubtitle::new(&t));
+    emit(o, "play", "disconnect", CPlayDisconnect::new(&t));
+    emit(o, "play", "player_combat_kill", CCombatDeath::new(vi(7), &t));
+    emit(o, "play", "server_data", CServerData::new(&t, None));
+    emit(o, "play", "tab_list", CTabList::new(&t, &t2));
+    emit(o, "play", "open_screen", COpenScreen::new(vi(2), vi(5), &t));
+    emit(o, "play", "custom_payload", CCustomPayload::new("minecraft:brand", b"\x07pumpkin"));
+    emit(o, "configuration", "custom_payload", CPluginMessage::new("minecraft:brand", b"\x07pumpkin"));
+    emit(o, "configuration", "disconnect", CConfigDisconnect::new("{\"text\":\"bye\"}"));
+    emit(o, "configuration", "update_enabled_features", CFeatureFlags::new(&["minecraft:vanilla"]));
+    emit(o, "configuration", "select_known_packs", CKnownPacks::new(&[KnownPack { namespace: "minecraft", id: "core", version: "26.3" }]));
+    emit(o, "configuration", "transfer", CConfigTransfer::new("localhost", &vi(25565)));
+    emit(o, "login", "login_disconnect", CLoginDisconnect::new("{\"text\":\"bye\"}".to_string()));
+    let uuid = uuid::Uuid::from_u128(0x0123456789abcdef0011223344556677);
+    emit(o, "login", "login_finished", CLoginSuccess::new(&uuid, "Steve", &[], false, uuid));
+    for (i, dim) in [Dimension::OVERWORLD, Dimension::OVERWORLD_CAVES, Dimension::THE_END, Dimension::THE_NETHER].into_iter().enumerate() {
+        let spawn = || PlayerSpawnData::new(dim.clone(), 123456789, 1, -1, false, true, Some(("minecraft:overworld".to_string(), bp)), vi(0), vi(63));
+        emit(o, "play", &format!("login_dim{i}"), CLogin::new(77, false, &["minecraft:overworld".to_string(), "minecraft:the_nether".to_string()], vi(20), vi(10), vi(8), false, true, false, spawn(), true, false));
+        emit(o, "play", &format!("respawn_dim{i}"), CRespawn::new(spawn(), 3));
+    }
+    emit(o, "play", "sound", CSoundEffect::new(IdOr::Id(5), SoundCategory::Players, &Vector3::new(1.0, 64.0, -3.5), 1.0, 0.5, 99));
+    emit(o, "play", "sound_inline", CSoundEffect::new(IdOr::Value(SoundEvent { sound_name: "minecraft:custom".to_string(), range: Some(16.0) }), SoundCategory::Master, &Vector3::new(1.0, 64.0, -3.5), 1.0, 0.5, 99));
+    emit(o, "play", "sound_entity", CEntitySoundEffect::new(IdOr::Id(5), SoundCategory::Hostile, vi(9), 1.0, 1.0, -1));
+    emit(o, "play", "stop_sound", CStopSound::new(Some("minecraft:entity.pig.ambient".to_string()), Some(SoundCategory::Master)));
+    emit(o, "play", "stop_sound2", CStopSound::new(None, None));
+    emit(o, "play", "explode", CExplosion::new(Vector3::new(1.0, 2.0, 3.0), 4.0, 12, Some(Vector3::new(0.1, 0.2, 0.3)), vi(3), IdOr::Id(7)));
+    emit(o, "play", "explode2", CExplosion::new(Vector3::new(1.0, 2.0, 3.0), 4.0, 0, None, vi(3), IdOr::Id(7)));
+    emit(o, "play", "player_info_remove", CRemovePlayerInfo::new(&[uuid, uuid]));
+    emit(o, "play", "initialize_border", CInitializeWorldBorder::new(0.0, 0.0, 60000000.0, 59999968.0, VarLong(0), vi(29999984), vi(5), vi(15)));
+    emit(o, "play", "set_score", CUpdateScore::new("player".to_string(), "obj".to_string(), vi(5), Some(t.clone()), None));
+    emit(o, "play", "set_score2", CUpdateScore::new("player".to_string(), "obj".to_string(), vi(5), None, Some(NumberFormat::Blank)));
+    emit(o, "play", "set_objective", CUpdateObjectives::new("obj".to_string(), Mode::Add, t.clone(), RenderType::Hearts, Some(NumberFormat::Fixed(t.clone()))));
+    emit(o, "play", "animate", CEntityAnimation::new(vi(4), Animation::LeaveBed));
 }
