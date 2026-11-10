@@ -5692,47 +5692,36 @@ impl Player {
     pub fn get_mining_speed(&self, block: &'static Block) -> f32 {
         self.sync_mining_efficiency();
         let held_item = self.inventory.held_item();
-        let mut speed = held_item.get_speed(block);
-        // Effi only gets applied if tool's break speed for block is alreadyabove 1 (meaning it's
-        // the correct tool)
-        if speed > 1.0 {
-            speed += self
-                .living_entity
-                .get_attribute_value(&Attributes::MINING_EFFICIENCY) as f32;
-        }
-        // Haste
-        if self.living_entity.has_effect(&StatusEffect::HASTE)
-            || self.living_entity.has_effect(&StatusEffect::CONDUIT_POWER)
-        {
-            speed *= ((self.get_haste_amplifier() + 1) as f32).mul_add(0.2, 1.0);
-        }
-        // Fatigue
-        if let Some(fatigue) = self.living_entity.get_effect(&StatusEffect::MINING_FATIGUE) {
-            let fatigue_speed = match fatigue.amplifier {
-                0 => 0.3,
-                1 => 0.09,
-                2 => 0.0027,
-                _ => 8.1E-4,
-            };
-            speed *= fatigue_speed;
-        }
-        // TODO: Handle when in water
-        if !self.living_entity.entity.on_ground.load(Ordering::Relaxed) {
-            speed /= 5.0;
-        }
-        speed
-    }
-
-    fn get_haste_amplifier(&self) -> u32 {
-        let mut i = 0;
-        let mut j = 0;
-        if let Some(effect) = self.living_entity.get_effect(&StatusEffect::HASTE) {
-            i = effect.amplifier;
-        }
-        if let Some(effect) = self.living_entity.get_effect(&StatusEffect::CONDUIT_POWER) {
-            j = effect.amplifier;
-        }
-        u32::from(i.max(j))
+        let living = &self.living_entity;
+        let haste = living
+            .has_effect(&StatusEffect::HASTE)
+            .then(|| living.get_effect(&StatusEffect::HASTE))
+            .flatten()
+            .map(|e| i32::from(e.amplifier));
+        let conduit = living
+            .get_effect(&StatusEffect::CONDUIT_POWER)
+            .map(|e| i32::from(e.amplifier));
+        // Vanilla `MobEffectUtil.getDigSpeedAmplification`: the stronger of Haste and Conduit Power.
+        let dig_speed_amplifier = match (haste, conduit) {
+            (None, None) => None,
+            (h, c) => Some(h.unwrap_or(0).max(c.unwrap_or(0))),
+        };
+        let fatigue = living
+            .get_effect(&StatusEffect::MINING_FATIGUE)
+            .map(|e| i32::from(e.amplifier));
+        let submerged = living
+            .entity
+            .is_submerged_in_water()
+            .then(|| living.get_attribute_value(&Attributes::SUBMERGED_MINING_SPEED));
+        crate::entity::mining::player_destroy_speed(
+            held_item.get_speed(block),
+            living.get_attribute_value(&Attributes::MINING_EFFICIENCY),
+            dig_speed_amplifier,
+            fatigue,
+            living.get_attribute_value(&Attributes::BLOCK_BREAK_SPEED),
+            submerged,
+            living.entity.on_ground.load(Ordering::Relaxed),
+        )
     }
 
     pub fn send_message(
