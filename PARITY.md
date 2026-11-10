@@ -8,7 +8,7 @@ We prove parity with **differential harnesses**: the same inputs go through real
 unobfuscated server jar, called from small Java programs) and through Pumpkin, and the outputs are diffed
 bit for bit. A harness failing is a bug in Pumpkin (or in the harness; check both).
 
-**Read these, in order:**
+**Agents: start with `docs/parity/HANDOFF.md` (always current), then:**
 1. `docs/parity/HOWTO.md`   – set-up, running harnesses, writing a new one (10 min read)
 2. `docs/parity/STATUS.md`  – area-by-area table: what has a harness, what passes, what is untested
 3. `docs/parity/BACKLOG.md` – prioritised list of what to do next (pick from the top)
