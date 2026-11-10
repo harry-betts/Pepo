@@ -10,7 +10,6 @@ use pumpkin_util::random::RandomGenerator;
 
 use crate::generation::feature::features::sculk;
 use crate::generation::feature::features::sculk::ProtoChunkSculkView;
-use crate::generation::feature::features::sculk::SculkLevel;
 use crate::generation::feature::features::sculk::spreader::SculkSpreader;
 use crate::generation::proto_chunk::GenerationCache;
 use crate::world::WorldPortalExt;
