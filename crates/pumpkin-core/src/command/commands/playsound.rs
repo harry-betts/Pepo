@@ -33,7 +33,7 @@ const ERROR_TOO_FAR: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_PLAYSOUND_FAILED,
 );
 
-const SOUND_SOURCES: [(&str, SoundCategory); 10] = [
+const SOUND_SOURCES: [(&str, SoundCategory); 11] = [
     ("master", SoundCategory::Master),
     ("music", SoundCategory::Music),
     ("record", SoundCategory::Records),
@@ -44,6 +44,7 @@ const SOUND_SOURCES: [(&str, SoundCategory); 10] = [
     ("player", SoundCategory::Players),
     ("ambient", SoundCategory::Ambient),
     ("voice", SoundCategory::Voice),
+    ("ui", SoundCategory::Ui),
 ];
 
 #[allow(clippy::too_many_arguments)]
