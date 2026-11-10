@@ -29,6 +29,8 @@ const ARG_OBJECTIVE: &str = "objective";
 const ARG_CRITERION: &str = "criteria";
 const ARG_DISPLAY_NAME: &str = "displayName";
 const ARG_TARGETS: &str = "targets";
+const ARG_TARGET: &str = "target";
+const ARG_TARGET_OBJECTIVE: &str = "targetObjective";
 const ARG_SCORE: &str = "score";
 const ARG_OPERATION: &str = "operation";
 const ARG_SOURCE_TARGETS: &str = "source";
@@ -294,7 +296,7 @@ impl CommandExecutor for PlayersListExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let world = context.world().clone();
         if self.has_target {
-            let holder = ScoreHolderArgumentType::get_score_holder(context, ARG_TARGETS)?;
+            let holder = ScoreHolderArgumentType::get_score_holder(context, ARG_TARGET)?;
             let scoreboard = world
                 .scoreboard
                 .lock()
@@ -513,7 +515,7 @@ struct PlayersGetExecutor;
 
 impl CommandExecutor for PlayersGetExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let holder = ScoreHolderArgumentType::get_score_holder(context, ARG_TARGETS)?;
+        let holder = ScoreHolderArgumentType::get_score_holder(context, ARG_TARGET)?;
         let objective_name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
 
         let world = context.world().clone();
@@ -708,7 +710,7 @@ struct PlayersOperationExecutor;
 impl CommandExecutor for PlayersOperationExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let holders = ScoreHolderArgumentType::get_score_holders(context, ARG_TARGETS)?;
-        let objective_name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
+        let objective_name = ObjectiveArgumentType::get(context, ARG_TARGET_OBJECTIVE)?.to_string();
         let operation = *context.get_argument::<ScoreboardOperation>(ARG_OPERATION)?;
         let sources = ScoreHolderArgumentType::get_score_holders(context, ARG_SOURCE_TARGETS)?;
         let source_objective =
@@ -903,7 +905,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         literal("list")
                             .executes(PlayersListExecutor { has_target: false })
                             .then(
-                                argument(ARG_TARGETS, ScoreHolderArgumentType::Single)
+                                argument(ARG_TARGET, ScoreHolderArgumentType::Single)
                                     .executes(PlayersListExecutor { has_target: true }),
                             ),
                     )
@@ -919,7 +921,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     )
                     .then(
                         literal("get").then(
-                            argument(ARG_TARGETS, ScoreHolderArgumentType::Single).then(
+                            argument(ARG_TARGET, ScoreHolderArgumentType::Single).then(
                                 argument(ARG_OBJECTIVE, ObjectiveArgumentType)
                                     .executes(PlayersGetExecutor),
                             ),
@@ -961,7 +963,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     .then(
                         literal("operation").then(
                             argument(ARG_TARGETS, ScoreHolderArgumentType::Multiple).then(
-                                argument(ARG_OBJECTIVE, ObjectiveArgumentType).then(
+                                argument(ARG_TARGET_OBJECTIVE, ObjectiveArgumentType).then(
                                     argument(ARG_OPERATION, OperationArgumentType).then(
                                         argument(
                                             ARG_SOURCE_TARGETS,

@@ -819,18 +819,18 @@ fn check_data_matches(
 ) -> Result<bool, CommandSyntaxError> {
     let path = context.get_argument::<NbtPath>("path")?;
     let tags = if is_block {
-        let pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
+        let pos = BlockPosArgumentType::get_block_pos(context, "source")?;
         let world = context.source.world().clone();
         let accessor = BlockDataAccessor::new(pos, world)?;
         let data = accessor.get_data()?;
         path.get(&NbtTag::Compound(data))?
     } else if is_entity {
-        let entity = EntityArgumentType::get_entity(context, "target")?;
+        let entity = EntityArgumentType::get_entity(context, "source")?;
         let accessor = EntityDataAccessor::new(entity);
         let data = accessor.get_data()?;
         path.get(&NbtTag::Compound(data))?
     } else {
-        let id = context.get_argument::<Identifier>("id")?;
+        let id = context.get_argument::<Identifier>("source")?;
         let server = context.server().clone();
         let accessor = StorageDataAccessor::new(id.to_string(), server);
         let data = accessor.get_data()?;
@@ -1401,7 +1401,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     literal("data")
                         .then(
                             literal("block").then(
-                                argument("pos", BlockPosArgumentType).then(
+                                argument("source", BlockPosArgumentType).then(
                                     argument("path", NbtPathArgumentType)
                                         .fork(
                                             Redirection::Root,
@@ -1417,7 +1417,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         )
                         .then(
                             literal("entity").then(
-                                argument("target", EntityArgumentType::Entity).then(
+                                argument("source", EntityArgumentType::Entity).then(
                                     argument("path", NbtPathArgumentType)
                                         .fork(
                                             Redirection::Root,
@@ -1433,7 +1433,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         )
                         .then(
                             literal("storage").then(
-                                argument("id", IdentifierArgumentType).then(
+                                argument("source", IdentifierArgumentType).then(
                                     argument("path", NbtPathArgumentType)
                                         .fork(
                                             Redirection::Root,
@@ -1618,7 +1618,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     literal("data")
                         .then(
                             literal("block").then(
-                                argument("pos", BlockPosArgumentType).then(
+                                argument("source", BlockPosArgumentType).then(
                                     argument("path", NbtPathArgumentType)
                                         .fork(
                                             Redirection::Root,
@@ -1634,7 +1634,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         )
                         .then(
                             literal("entity").then(
-                                argument("target", EntityArgumentType::Entity).then(
+                                argument("source", EntityArgumentType::Entity).then(
                                     argument("path", NbtPathArgumentType)
                                         .fork(
                                             Redirection::Root,
@@ -1650,7 +1650,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         )
                         .then(
                             literal("storage").then(
-                                argument("id", IdentifierArgumentType).then(
+                                argument("source", IdentifierArgumentType).then(
                                     argument("path", NbtPathArgumentType)
                                         .fork(
                                             Redirection::Root,
