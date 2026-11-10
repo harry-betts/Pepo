@@ -21,11 +21,11 @@ pub struct SimplexNoiseSampler {
     /// Permutation table for hashing coordinates (size 256, duplicated for easy wrapping).
     permutation: [u8; 256],
     /// X-coordinate origin offset (randomized to avoid symmetry).
-    x_origin: f64,
+    pub x_origin: f64,
     /// Y-coordinate origin offset (randomized to avoid symmetry).
-    y_origin: f64,
+    pub y_origin: f64,
     /// Z-coordinate origin offset (randomized to avoid symmetry).
-    z_origin: f64,
+    pub z_origin: f64,
 }
 
 impl PartialEq for SimplexNoiseSampler {
