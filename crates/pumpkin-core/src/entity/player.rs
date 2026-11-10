@@ -3326,27 +3326,7 @@ impl Player {
 
         self.breath_manager.tick(self);
 
-        let level_info = self.world().level_info.load();
-        if level_info.difficulty == Difficulty::Peaceful
-            && level_info.game_rules.natural_health_regeneration
-        {
-            let tick_count = self.tick_counter.load(Ordering::Relaxed);
-            if tick_count % 20 == 0 {
-                if self.can_food_heal() {
-                    self.heal(1.0);
-                }
-
-                let saturation = self.hunger_manager.saturation.load();
-                if saturation < 20.0 {
-                    self.hunger_manager.set_saturation(saturation + 1.0);
-                }
-            }
-
-            if tick_count % 10 == 0 && self.hunger_manager.level.load() < 20 {
-                self.hunger_manager.add_hunger(1);
-            }
-        }
-
+        // 26.3 has no Peaceful-only health/food regeneration in Player.aiStep; FoodData::tick covers everything.
         self.hunger_manager.tick(self);
 
         self.tick_fall_flying();
@@ -5067,11 +5047,27 @@ impl Player {
         {
             return false;
         }
-        // TODO: Vanilla `Player.hurtServer` difficulty scaling when `scalesWithDifficulty`
         if !self.get_entity().is_invulnerable_to(&damage_type, cause)
             && !self.living_entity.is_dead_or_dying()
         {
             self.release_shoulders();
+        }
+        // Vanilla `Player.hurtServer`: difficulty scaling (mob damage differs on Easy/Normal/Hard/Peaceful) and a
+        // zero result is no hit at all.
+        let mut amount = amount;
+        let causing_is_living_non_player =
+            cause.is_some_and(|c| c.get_living_entity().is_some() && c.get_player().is_none());
+        if crate::entity::combat::damage_scales_with_difficulty(
+            &damage_type.scaling,
+            causing_is_living_non_player,
+        ) {
+            amount = crate::entity::combat::scale_damage_for_difficulty(
+                amount,
+                self.world().level_info.load().difficulty,
+            );
+        }
+        if amount == 0.0 {
+            return false;
         }
         self.living_entity
             .damage_with_context(caller, amount, damage_type, position, source, cause)
