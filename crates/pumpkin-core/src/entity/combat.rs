@@ -194,6 +194,37 @@ impl CombatRules {
     }
 }
 
+/// Vanilla `Player.hurtServer` difficulty scaling for damage that `scalesWithDifficulty`:
+/// Peaceful removes it, Easy caps it at `damage / 2 + 1`, Hard multiplies by 1.5 (applied in this order).
+#[must_use]
+pub fn scale_damage_for_difficulty(mut damage: f32, difficulty: pumpkin_util::Difficulty) -> f32 {
+    use pumpkin_util::Difficulty;
+    if difficulty == Difficulty::Peaceful {
+        damage = 0.0;
+    }
+    if difficulty == Difficulty::Easy {
+        damage = (damage / 2.0 + 1.0).min(damage);
+    }
+    if difficulty == Difficulty::Hard {
+        damage = damage * 3.0 / 2.0;
+    }
+    damage
+}
+
+/// Vanilla `DamageSource.scalesWithDifficulty`.
+#[must_use]
+pub fn damage_scales_with_difficulty(
+    scaling: &pumpkin_data::damage::DamageScaling,
+    causing_is_living_non_player: bool,
+) -> bool {
+    use pumpkin_data::damage::DamageScaling;
+    match scaling {
+        DamageScaling::Never => false,
+        DamageScaling::WhenCausedByLivingNonPlayer => causing_is_living_non_player,
+        DamageScaling::Always => true,
+    }
+}
+
 pub const RESET_DAMAGE_STATUS_TIME: i64 = 100;
 pub const RESET_COMBAT_STATUS_TIME: i64 = 300;
 
@@ -675,5 +706,21 @@ mod tests {
         // Stacked armour modifiers can push resistance above 1.0; the result is
         // negative and callers guard on `strength > 0.0`.
         assert!(knockback_after_resistance(0.4, 1.2) < 0.0);
+    }
+}
+
+#[cfg(test)]
+mod difficulty_scaling_tests {
+    use super::scale_damage_for_difficulty as scale;
+    use pumpkin_util::Difficulty;
+
+    #[test]
+    fn matches_vanilla_formulas() {
+        assert_eq!(scale(4.0, Difficulty::Peaceful), 0.0);
+        assert_eq!(scale(4.0, Difficulty::Easy), 3.0);
+        assert_eq!(scale(1.0, Difficulty::Easy), 1.0);
+        assert_eq!(scale(4.0, Difficulty::Normal), 4.0);
+        assert_eq!(scale(4.0, Difficulty::Hard), 6.0);
+        assert_eq!(scale(3.0, Difficulty::Hard), 4.5);
     }
 }

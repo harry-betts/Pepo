@@ -5,6 +5,7 @@
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
 mod combat;
+mod damage_data;
 mod effect_data;
 mod effects;
 mod feature_order;
@@ -47,6 +48,7 @@ fn main() {
         "combat" => combat::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
+        "damage_data" => damage_data::run(&corpus, &mut out),
         "effect_data" => effect_data::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");
