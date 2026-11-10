@@ -13,11 +13,12 @@ impl MobEffect for SaturationMobEffect {
         if let Some(entity) = world.get_entity_by_id(living.entity.entity_id)
             && let Some(player) = entity.get_player()
         {
-            let hunger = amplifier + 1;
+            // Vanilla `FoodData.eat(amplifier + 1, 1.0F)`: nutrition n adds n * 1.0 * 2 saturation, capped by the new level.
+            let hunger = u8::try_from(i32::from(amplifier) + 1).unwrap_or(u8::MAX);
             player.hunger_manager.add_hunger(hunger);
             player
                 .hunger_manager
-                .add_saturation(f32::from(hunger) * 2.0);
+                .add_saturation(f32::from(hunger) * 1.0_f32 * 2.0);
         }
     }
 }

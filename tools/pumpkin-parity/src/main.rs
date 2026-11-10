@@ -5,6 +5,7 @@
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
 mod combat;
+mod effect_data;
 mod effects;
 mod feature_order;
 mod mth;
@@ -44,6 +45,7 @@ fn main() {
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
+        "effect_data" => effect_data::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");
             std::process::exit(2);
