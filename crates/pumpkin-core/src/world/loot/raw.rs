@@ -293,11 +293,16 @@ impl Generator<'_, '_> {
                     existing.retain(|(x, _)| *x != k);
                     existing.push((k, v));
                 }
-                set_component(
-                    stack,
-                    DataComponent::BlockState,
-                    BlockStateImpl { properties: Cow::Owned(existing) }.to_dyn(),
-                );
+                let new = BlockStateImpl { properties: Cow::Owned(existing) };
+                // a value equal to the item's prototype is not part of the patch (vanilla drops it)
+                let default_equal = ItemStack::new(1, stack.item)
+                    .get_data_component::<BlockStateImpl>()
+                    .is_some_and(|d| *d == new);
+                if default_equal {
+                    stack.patch.retain(|(c, _)| *c != DataComponent::BlockState);
+                } else {
+                    set_component(stack, DataComponent::BlockState, new.to_dyn());
+                }
             }
             "copy_components" => {
                 let Some(source) = self.params.block_entity_components.clone() else { return true };
