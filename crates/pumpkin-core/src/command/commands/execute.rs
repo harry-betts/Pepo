@@ -1118,6 +1118,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     let builder = command("execute", DESCRIPTION)
         .requires(PERMISSION)
         .then(literal("run").redirect(Redirection::Root))
+        .then(super::execute_store::store_node())
         .then(
             literal("as").then(argument("targets", EntityArgumentType::Entities).fork(
                 Redirection::Root,
