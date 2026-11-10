@@ -487,7 +487,7 @@ pub fn quantize(value: f64, quantize_resolution: i32) -> i32 {
 #[must_use]
 pub const fn get_seed(x: i32, y: i32, z: i32) -> i64 {
     let mut seed =
-        ((x as i64).wrapping_mul(3129871)) ^ ((z as i64).wrapping_mul(116129781)) ^ (y as i64);
+        (x.wrapping_mul(3_129_871) as i64) ^ ((z as i64).wrapping_mul(116_129_781)) ^ (y as i64); // x*3129871 is a 32-bit multiply in Java
     seed = seed
         .wrapping_mul(seed)
         .wrapping_mul(42317861)
