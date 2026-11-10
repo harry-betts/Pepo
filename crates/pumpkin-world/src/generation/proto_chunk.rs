@@ -994,9 +994,6 @@ impl ProtoChunk {
         );
         self.surface_height_cache = surface_height_estimate_sampler.into_cache();
         self.aquifer_sampler = noise_sampler.into_aquifer();
-        // vanilla's *_WG heightmaps are only maintained by the noise fill; the surface step (steep condition)
-        // reads them, so freeze them here (they are re-snapshotted after carving).
-        self.snapshot_wg_heightmaps();
 
         self.stage = StagedChunkEnum::Noise;
     }
