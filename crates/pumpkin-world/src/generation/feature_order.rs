@@ -118,6 +118,21 @@ static END_FEATURES_PER_STEP: LazyLock<Vec<Vec<PlacedFeature>>> =
 static END_BIOME_IDS: LazyLock<HashSet<u8>> =
     LazyLock::new(|| END_BIOMES.iter().map(|biome| biome.id).collect());
 
+/// Parity-lab hook: the sorted per-step feature lists and the biome order used for a dimension
+/// (`"overworld" | "the_nether" | "the_end"`).
+#[must_use]
+pub fn dump_order(dimension: &str) -> (Vec<&'static str>, Vec<Vec<PlacedFeature>>) {
+    let (biomes, steps): (&[&Biome], &Vec<Vec<PlacedFeature>>) = match dimension {
+        "the_nether" => (NETHER_BIOMES, &NETHER_FEATURES_PER_STEP),
+        "the_end" => (END_BIOMES, &END_FEATURES_PER_STEP),
+        _ => (OVERWORLD_BIOMES, &OVERWORLD_FEATURES_PER_STEP),
+    };
+    (
+        biomes.iter().map(|b| b.registry_id).collect(),
+        steps.clone(),
+    )
+}
+
 pub fn select_features(biome_ids: &[u8], step: usize) -> Vec<(usize, PlacedFeature)> {
     if biome_ids.iter().any(|b| NETHER_BIOME_IDS.contains(b)) {
         select_features_for_dimension(
