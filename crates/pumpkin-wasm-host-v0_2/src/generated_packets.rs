@@ -1118,6 +1118,7 @@ pub fn deserialize_java_serverbound_packet(
                     main_hand: p.main_hand.0.try_into().unwrap(),
                     text_filtering: p.text_filtering.try_into().unwrap(),
                     server_listing: p.server_listing.try_into().unwrap(),
+                    particle_status: p.particle_status.0.try_into().unwrap(),
                 },
             ))
         }
@@ -1242,6 +1243,7 @@ pub fn deserialize_java_serverbound_packet(
                     main_hand: p.main_hand.0.try_into().unwrap(),
                     text_filtering: p.text_filtering.try_into().unwrap(),
                     server_listing: p.server_listing.try_into().unwrap(),
+                    particle_status: p.particle_status.0.try_into().unwrap(),
                 },
             ))
         }
@@ -1315,8 +1317,7 @@ pub fn deserialize_java_serverbound_packet(
             let p = <pumpkin_protocol::java::server::play::SDebugSubscriptionRequest as pumpkin_protocol::ServerPacket>::read(&mut payload, &version).ok()?;
             Some(ServerboundPacket::SDebugSubscriptionRequest(
                 crate::pumpkin::plugin::java_packets::SDebugSubscriptionRequest {
-                    // the WIT type still carries a single id: first subscription (or tick_time=0)
-                    sample_type: p.subscriptions.first().map_or(0, |s| s.0).try_into().unwrap(),
+                    subscriptions: p.subscriptions.try_into().unwrap(),
                 },
             ))
         }

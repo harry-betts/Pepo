@@ -8,8 +8,9 @@ use pumpkin_util::version::JavaMinecraftVersion;
 
 #[java_packet(DEBUG_SUBSCRIPTION_REQUEST)]
 pub struct SDebugSubscriptionRequest {
-    /// Registry ids (`debug_subscription` registry) the client subscribes to (at most 32).
-    pub subscriptions: Vec<VarInt>,
+    /// Bit mask of the `debug_subscription` registry ids the client subscribes to (bit `n` = registry id `n`;
+    /// the registry has far fewer than 32 entries, ids >= 31 are ignored).
+    pub subscriptions: u32,
 }
 
 impl SDebugSubscriptionRequest {
@@ -24,9 +25,12 @@ impl<'a> ServerPacket<'a> for SDebugSubscriptionRequest {
                 "debug subscription count {len} out of range"
             )));
         }
-        let mut subscriptions = Vec::with_capacity(len as usize);
+        let mut subscriptions = 0u32;
         for _ in 0..len {
-            subscriptions.push(bytebuf.get_var_int()?);
+            let id = bytebuf.get_var_int()?.0;
+            if (0..31).contains(&id) {
+                subscriptions |= 1 << id;
+            }
         }
         Ok(Self { subscriptions })
     }
@@ -39,9 +43,9 @@ impl crate::ClientPacket for SDebugSubscriptionRequest {
         _version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
         use crate::ser::NetworkWriteExt;
-        write.write_var_int(&VarInt(self.subscriptions.len() as i32))?;
-        for s in &self.subscriptions {
-            write.write_var_int(s)?;
+        write.write_var_int(&VarInt(self.subscriptions.count_ones() as i32))?;
+        for id in (0..31).filter(|id| self.subscriptions & (1 << id) != 0) {
+            write.write_var_int(&VarInt(id))?;
         }
         Ok(())
     }

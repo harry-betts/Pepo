@@ -1,0 +1,109 @@
+//! Hand-constructed clientbound packets, written with Pumpkin's encoders. Output lines
+//! "clientbound <state> <hex incl. varint id> <label>"; the vanilla oracle (PacketSamplesOracle check mode)
+//! decodes them with the real StreamCodec and re-encodes, so any layout/length mismatch shows up.
+use pumpkin_protocol::java::client::{config::*, login::*};
+use pumpkin_protocol::java::client::play::{CAcknowledgeBlockChange, CSetBlockDestroyStage, CBlockEvent, CBlockUpdate, CChangeDifficulty, CChunkBatchEnd, CChunkBatchStart, CClearTitle, CCloseContainer, CDamageEvent, CHurtAnimation, CItemCooldown, CLevelEvent, CMoveVehicle, COpenBook, COpenSignEditor, CPlayPing, CPlayerAbilities, CPlayerRotation, CProjectilePower, CRemoveMobEffect, CSelectAdvancementsTab, CSetBorderLerpSize, CSetBorderSize, CSetBorderCenter, CSetBorderWarningDelay, CSetBorderWarningDistance, CSetCamera, CSetChunkCacheRadius, CSetContainerProperty, CSetSimulationDistance, CTakeItemEntity, CUnloadChunk, CUpdateMobEffect, CTickingState, CTickingStep, CKeepAlive, CSetHealth, CSetExperience, CUpdateTime, CEntityStatus, CEntityVelocity, CHeadRot, CUpdateEntityPos, CUpdateEntityPosRot, CUpdateEntityRot, CEntityPositionSync, CTitleAnimation, CSetEntityLink, CSetPassengers, CRemoveEntities, CSetSelectedSlot, COpenMountScreen, CGameEvent, GameEvent, CPlayerSpawnPosition, CPlayerPosition, CResetScore};
+use pumpkin_protocol::codec::var_long::VarLong;
+use pumpkin_protocol::java::client::play::CPingResponse as CPlayPongX;
+use pumpkin_protocol::java::client::status::CPingResponse as CStatusPong;
+use pumpkin_protocol::{ClientPacket, VarInt};
+use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
+use pumpkin_util::version::JavaMinecraftVersion;
+use std::io::Write;
+
+const V: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
+
+fn emit<P: ClientPacket>(out: &mut impl Write, state: &str, label: &str, p: P) {
+    let mut payload = Vec::new();
+    p.write_packet_data(&mut payload, &V).expect("write");
+    let id = P::to_id(V);
+    let mut bytes = Vec::new();
+    // varint id
+    let mut v = id as u32;
+    loop {
+        let b = (v & 0x7f) as u8;
+        v >>= 7;
+        if v == 0 {
+            bytes.push(b);
+            break;
+        }
+        bytes.push(b | 0x80);
+    }
+    bytes.extend(payload);
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    writeln!(out, "clientbound {state} {hex} {label}").unwrap();
+}
+
+fn vi(v: i32) -> VarInt {
+    VarInt(v)
+}
+
+pub fn run(out: &mut impl Write) {
+    let bp = BlockPos::new(-12345, 70, 9876);
+    let o = out;
+    emit(o, "login", "set_compression", CSetCompression::new(vi(256)));
+    emit(o, "status", "pong_response", CStatusPong::new(0x0102030405060708));
+    emit(o, "configuration", "ping", CConfigPing::new(-77));
+    emit(o, "configuration", "finish_configuration", CFinishConfig);
+    emit(o, "play", "acknowledge_block", CAcknowledgeBlockChange::new(vi(300)));
+    emit(o, "play", "block_destruction", CSetBlockDestroyStage::new(vi(5), bp, 4));
+    emit(o, "play", "block_event", CBlockEvent::new(bp, 1, 2, vi(77)));
+    emit(o, "play", "block_update", CBlockUpdate::new(bp, vi(1234)));
+    emit(o, "play", "change_difficulty", CChangeDifficulty::new(2, true));
+    emit(o, "play", "chunk_batch_finished", CChunkBatchEnd::new(25));
+    emit(o, "play", "chunk_batch_start", CChunkBatchStart);
+    emit(o, "play", "clear_titles", CClearTitle::new(true));
+    emit(o, "play", "container_close", CCloseContainer::new(vi(3)));
+    emit(o, "play", "damage_event", CDamageEvent::new(vi(9), vi(4), Some(vi(10)), None, Some(Vector3::new(1.5, 2.5, -3.5))));
+    emit(o, "play", "damage_event2", CDamageEvent::new(vi(9), vi(4), None, None, None));
+    emit(o, "play", "hurt_animation", CHurtAnimation::new(vi(8), 90.5));
+    emit(o, "play", "cooldown", CItemCooldown::new("minecraft:stone".to_string(), vi(20)));
+    emit(o, "play", "level_event", CLevelEvent::new(1010, bp, 5, true));
+    emit(o, "play", "move_vehicle", CMoveVehicle::new(1.0, 2.0, 3.0, 4.0, 5.0));
+    emit(o, "play", "open_book", COpenBook::new(vi(1)));
+    emit(o, "play", "open_sign_editor", COpenSignEditor::new(bp, true));
+    emit(o, "play", "ping", CPlayPing::new(12345));
+    emit(o, "play", "pong_response", CPlayPongX::new(98765432101));
+    emit(o, "play", "player_abilities", CPlayerAbilities::new(0x0f, 0.05, 0.1));
+    emit(o, "play", "player_rotation", CPlayerRotation::new(10.0, -20.0));
+    emit(o, "play", "projectile_power", CProjectilePower::new(vi(3), 0.1, 0.2, 0.3));
+    emit(o, "play", "remove_mob_effect", CRemoveMobEffect::new(vi(3), vi(9)));
+    emit(o, "play", "select_advancements_tab", CSelectAdvancementsTab::new(None));
+    emit(o, "play", "set_border_lerp_size", CSetBorderLerpSize::new(10.0, 20.0, VarLong(5000)));
+    emit(o, "play", "set_border_size", CSetBorderSize::new(100.0));
+    emit(o, "play", "set_border_center", CSetBorderCenter::new(1.5, -2.5));
+    emit(o, "play", "set_border_warning_delay", CSetBorderWarningDelay::new(vi(15)));
+    emit(o, "play", "set_border_warning_distance", CSetBorderWarningDistance::new(vi(5)));
+    emit(o, "play", "set_camera", CSetCamera::new(vi(42)));
+    emit(o, "play", "set_chunk_cache_radius", CSetChunkCacheRadius::new(vi(12)));
+    emit(o, "play", "container_set_data", CSetContainerProperty::new(vi(2), 1, 200));
+    emit(o, "play", "set_simulation_distance", CSetSimulationDistance::new(vi(10)));
+    emit(o, "play", "take_item_entity", CTakeItemEntity::new(vi(5), vi(6), vi(3)));
+    emit(o, "play", "forget_level_chunk", CUnloadChunk::new(-5, 7));
+    emit(o, "play", "update_mob_effect", CUpdateMobEffect::new(vi(3), vi(9), vi(1), vi(600), 3));
+    emit(o, "play", "ticking_state", CTickingState::new(20.0, false));
+    emit(o, "play", "ticking_step", CTickingStep::new(vi(5)));
+    emit(o, "play", "keep_alive", CKeepAlive::new(-5));
+    emit(o, "play", "set_health", CSetHealth::new(20.0, vi(18), 3.5));
+    emit(o, "play", "set_experience", CSetExperience::new(0.5, vi(7), vi(300)));
+    emit(o, "play", "set_time", CUpdateTime::new(12345, 6000, true));
+    emit(o, "play", "entity_event", CEntityStatus::new(77, 9));
+    emit(o, "play", "set_entity_motion", CEntityVelocity::new(vi(5), Vector3::new(0.1, -0.2, 0.3)));
+    emit(o, "play", "rotate_head", CHeadRot::new(vi(5), 128));
+    emit(o, "play", "move_entity_pos", CUpdateEntityPos::new(vi(5), Vector3::new(100i16, -200, 300), true));
+    emit(o, "play", "move_entity_pos_rot", CUpdateEntityPosRot::new(vi(5), Vector3::new(100i16, -200, 300), 10, 20, false));
+    emit(o, "play", "move_entity_rot", CUpdateEntityRot::new(vi(5), 10, 20, true));
+    emit(o, "play", "entity_position_sync", CEntityPositionSync::new(vi(5), Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.1, 0.2, 0.3), 45.0, 10.0, true));
+    emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
+    emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
+    emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
+    emit(o, "play", "remove_entities", CRemoveEntities::new(&[vi(6), vi(7), vi(300)]));
+    emit(o, "play", "set_held_slot", CSetSelectedSlot::new(4));
+    emit(o, "play", "mount_screen_open", COpenMountScreen::new(3, vi(5), 77));
+    emit(o, "play", "game_event", CGameEvent::new(GameEvent::ChangeGameMode, 1.0));
+    emit(o, "play", "set_default_spawn_position", CPlayerSpawnPosition::new(bp, 90.0, 0.0, "minecraft:overworld".to_string()));
+    emit(o, "play", "player_position", CPlayerPosition::new(vi(3), Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.1, 0.0, 0.2), 10.0, 20.0, vec![]));
+    emit(o, "play", "reset_score", CResetScore::new("player".to_string(), Some("obj".to_string())));
+    emit(o, "play", "reset_score2", CResetScore::new("player".to_string(), None));
+}
