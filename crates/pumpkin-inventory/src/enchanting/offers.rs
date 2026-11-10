@@ -50,12 +50,21 @@ fn table_enchantments() -> impl Iterator<Item = &'static Enchantment> {
         .filter_map(|name| Enchantment::from_name(name))
 }
 
-/// `EnchantmentHelper.getAvailableEnchantmentResults`.
+/// `EnchantmentHelper.getAvailableEnchantmentResults` over the enchanting table candidates.
 pub fn available(level: i32, item: &ItemStack) -> Vec<(&'static Enchantment, i32)> {
+    available_from(level, item, table_enchantments())
+}
+
+/// `EnchantmentHelper.getAvailableEnchantmentResults` over arbitrary candidates (loot `enchant_with_levels`).
+pub fn available_from(
+    level: i32,
+    item: &ItemStack,
+    candidates: impl IntoIterator<Item = &'static Enchantment>,
+) -> Vec<(&'static Enchantment, i32)> {
     let is_book = item.item == &Item::BOOK;
     let mut out = Vec::new();
-    for e in table_enchantments() {
-        if !(is_book || e.can_enchant(item.item)) {
+    for e in candidates {
+        if !(is_book || e.is_primary_item(item.item)) {
             continue;
         }
         for l in (1..=e.max_level).rev() {
@@ -93,6 +102,16 @@ pub fn select_enchantments(
     item: &ItemStack,
     cost: i32,
 ) -> Vec<(&'static Enchantment, i32)> {
+    select_enchantments_from(random, item, cost, &table_enchantments().collect::<Vec<_>>())
+}
+
+/// `EnchantmentHelper.selectEnchantments` with explicit candidates.
+pub fn select_enchantments_from(
+    random: &mut LegacyRand,
+    item: &ItemStack,
+    cost: i32,
+    candidate_pool: &[&'static Enchantment],
+) -> Vec<(&'static Enchantment, i32)> {
     let mut results = Vec::new();
     let e = enchantability(item);
     if item.get_data_component::<EnchantableImpl>().is_none() {
@@ -102,7 +121,7 @@ pub fn select_enchantments(
     let bonus = (random.next_f32() + random.next_f32() - 1.0) * 0.15;
     level = java_round(level as f32 + level as f32 * bonus).max(1);
 
-    let mut candidates = available(level, item);
+    let mut candidates = available_from(level, item, candidate_pool.iter().copied());
     if candidates.is_empty() {
         return results;
     }

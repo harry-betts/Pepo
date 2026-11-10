@@ -83,6 +83,7 @@ public class LootOracle {
                 var items = table.getRandomItems(params, Long.parseLong(p[1]));
                 StringBuilder sb = new StringBuilder("[");
                 for (var it : items) {
+                    if (it.isEmpty()) continue;
                     var r = net.minecraft.world.item.ItemStack.CODEC.encodeStart(ops, it);
                     sb.append(r.result().map(Object::toString).orElse("\"ERR\"")).append(',');
                 }

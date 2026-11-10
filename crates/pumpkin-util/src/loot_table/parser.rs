@@ -90,7 +90,8 @@ fn scalar(value: &Value) -> Option<f64> {
         .or_else(|| value.get("value").and_then(Value::as_f64))
 }
 
-fn provider(value: &Value) -> Option<LootNumberProvider> {
+/// Parses a number provider (constant, uniform, binomial) from its JSON form.
+pub fn provider(value: &Value) -> Option<LootNumberProvider> {
     if let Some(value) = scalar(value) {
         return Some(LootNumberProvider::Constant(value));
     }
@@ -525,7 +526,10 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
                     "set_stew_effect" => {
                         LootFunctionKind::SetStewEffect(stew_effects(function)?.into())
                     }
-                    _ => return None,
+                    other => LootFunctionKind::Raw {
+                        kind: other.to_owned().into(),
+                        params: function.to_string().into(),
+                    },
                 };
                 let enchantment = function
                     .get("enchantment")
