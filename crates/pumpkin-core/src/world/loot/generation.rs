@@ -4,7 +4,7 @@ use super::{
     DynamicLootCondition, DynamicLootEntry, DynamicLootEntryKind, DynamicLootFunction,
     DynamicLootPool, DynamicLootTable, Item, ItemStack, LootCondition, LootContextParameters,
     LootEntry, LootEntryKind, LootFunction, LootFunctionKind, LootNumberProvider, LootPool,
-    LootTable, LootTableHandle, RandomImpl, Taggable, Xoroshiro, add_stew_effect,
+    LootTable, LootTableHandle, RandomImpl, Taggable, LegacyRand, add_stew_effect,
     apply_bonus_formula, check_condition, check_dynamic_condition, get_loot_table, smelt,
 };
 use pumpkin_data::data_component::DataComponent;
@@ -226,7 +226,7 @@ pub(super) fn generate(
         .is_some_and(|tool| tool.item == &Item::SHEARS);
     let mut generator = Generator {
         params,
-        rng: Xoroshiro::from_seed(seed as u64),
+        rng: LegacyRand::from_seed(seed as u64),
         visited: HashSet::new(),
         has_silk_touch,
         has_shears,
@@ -256,7 +256,7 @@ pub(super) fn generate(
 
 struct Generator<'a, 'b> {
     params: &'a LootContextParameters<'b>,
-    rng: Xoroshiro,
+    rng: LegacyRand,
     visited: HashSet<*const ()>,
     has_silk_touch: bool,
     has_shears: bool,
