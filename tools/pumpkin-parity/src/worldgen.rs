@@ -49,7 +49,8 @@ pub fn run(args: &[String]) {
         let world = server.get_world_from_dimension(&dimension);
         // PARITY_GEN_ORDER selects how the rectangle is requested (vanilla feature generation across chunk
         // borders is scheduling dependent, so the harness probes order sensitivity on the Pumpkin side too):
-        //   (unset)/par: all chunks at once; fwd/rev: one chunk at a time in row-major / reversed order;
+        //   par: all chunks at once; fwd (default, closest to what the vanilla server produces)/rev: one chunk at a
+        //   time in row-major / reversed order;
         //   shuf: one at a time in a fixed pseudo-random order.
         let mut order: Vec<(i32, i32)> = Vec::new();
         for cx in n[0]..=n[2] {
@@ -57,7 +58,7 @@ pub fn run(args: &[String]) {
                 order.push((cx, cz));
             }
         }
-        let mode = std::env::var("PARITY_GEN_ORDER").unwrap_or_default();
+        let mode = std::env::var("PARITY_GEN_ORDER").unwrap_or_else(|_| "fwd".to_string());
         match mode.as_str() {
             "rev" => order.reverse(),
             "shuf" => {
@@ -71,7 +72,7 @@ pub fn run(args: &[String]) {
             }
             _ => {}
         }
-        if mode.is_empty() || mode == "par" {
+        if mode == "par" {
             let mut tasks = Vec::new();
             for (cx, cz) in order {
                 let level = world.level.clone();
