@@ -377,6 +377,91 @@ impl CommandExecutor for PlayersListExecutor {
     }
 }
 
+const DISPLAY_SLOTS: [(&str, pumpkin_data::scoreboard::ScoreboardDisplaySlot); 19] = {
+    use pumpkin_data::scoreboard::ScoreboardDisplaySlot as S;
+    [
+        ("list", S::List),
+        ("sidebar", S::Sidebar),
+        ("below_name", S::BelowName),
+        ("sidebar.team.black", S::TeamBlack),
+        ("sidebar.team.dark_blue", S::TeamDarkBlue),
+        ("sidebar.team.dark_green", S::TeamDarkGreen),
+        ("sidebar.team.dark_aqua", S::TeamDarkAqua),
+        ("sidebar.team.dark_red", S::TeamDarkRed),
+        ("sidebar.team.dark_purple", S::TeamDarkPurple),
+        ("sidebar.team.gold", S::TeamGold),
+        ("sidebar.team.gray", S::TeamGray),
+        ("sidebar.team.dark_gray", S::TeamDarkGray),
+        ("sidebar.team.blue", S::TeamBlue),
+        ("sidebar.team.green", S::TeamGreen),
+        ("sidebar.team.aqua", S::TeamAqua),
+        ("sidebar.team.red", S::TeamRed),
+        ("sidebar.team.light_purple", S::TeamLightPurple),
+        ("sidebar.team.yellow", S::TeamYellow),
+        ("sidebar.team.white", S::TeamWhite),
+    ]
+};
+
+const DISPLAY_ALREADY_EMPTY: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_ALREADYEMPTY,
+    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_ALREADYEMPTY,
+);
+const DISPLAY_ALREADY_SET: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_ALREADYSET,
+    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_ALREADYSET,
+);
+
+struct ObjectivesSetDisplayExecutor {
+    has_objective: bool,
+}
+
+impl CommandExecutor for ObjectivesSetDisplayExecutor {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        let slot_name = StringArgumentType::get(context, "slot")?.to_string();
+        let Some((_, slot)) = DISPLAY_SLOTS.iter().find(|(n, _)| *n == slot_name) else {
+            return Err(DISPLAY_ALREADY_EMPTY.create_without_context());
+        };
+        let world = context.world().clone();
+        let mut scoreboard = world
+            .scoreboard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if self.has_objective {
+            let name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
+            let display =
+                ObjectiveArgumentType::objective_or_error(&scoreboard, &name)?.display_name.clone();
+            if scoreboard.get_display_objective(*slot) == Some(name.as_str()) {
+                return Err(DISPLAY_ALREADY_SET.create_without_context());
+            }
+            scoreboard.set_display_objective(&world, *slot, Some(&name));
+            drop(scoreboard);
+            context.source.send_feedback(
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_SET,
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_SET,
+                    [TextComponent::text(slot_name), display],
+                ),
+                true,
+            );
+        } else {
+            if scoreboard.get_display_objective(*slot).is_none() {
+                return Err(DISPLAY_ALREADY_EMPTY.create_without_context());
+            }
+            scoreboard.clear_display_objective(&world, *slot);
+            drop(scoreboard);
+            context.source.send_feedback(
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_CLEARED,
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_CLEARED,
+                    [TextComponent::text(slot_name)],
+                ),
+                true,
+            );
+        }
+        Ok(0)
+    }
+}
+
 struct PlayersSetExecutor;
 
 impl CommandExecutor for PlayersSetExecutor {
@@ -789,7 +874,28 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                 .executes(ObjectivesRemoveExecutor),
                         ),
                     )
-                    .then(literal("list").executes(ObjectivesListExecutor)),
+                    .then(literal("list").executes(ObjectivesListExecutor))
+                    .then(
+                        literal("setdisplay").then(
+                            argument(
+                                "slot",
+                                ClientParsed::new(
+                                    WordArgumentType,
+                                    JavaClientArgumentType::ScoreboardSlot,
+                                ),
+                            )
+                            .executes(ObjectivesSetDisplayExecutor {
+                                has_objective: false,
+                            })
+                            .then(
+                                argument(ARG_OBJECTIVE, ObjectiveArgumentType).executes(
+                                    ObjectivesSetDisplayExecutor {
+                                        has_objective: true,
+                                    },
+                                ),
+                            ),
+                        ),
+                    ),
             )
             .then(
                 literal("players")
