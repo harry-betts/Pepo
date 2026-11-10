@@ -2875,7 +2875,7 @@ impl LivingEntity {
                         crate::entity::effect::get_mob_effect(effect.effect_type)
                         && mob_effect.should_apply_effect_tick(tick_duration, effect.amplifier)
                     {
-                        effects_to_apply.push((mob_effect, effect.amplifier));
+                        effects_to_apply.push((effect.effect_type, mob_effect, effect.amplifier));
                     }
                 },
             )
@@ -2892,8 +2892,11 @@ impl LivingEntity {
             }
         }
 
-        for (mob_effect, amplifier) in effects_to_apply {
+        for (effect_type, mob_effect, amplifier) in effects_to_apply {
             mob_effect.apply_effect_tick(self, amplifier);
+            if !mob_effect.keep_after_tick(self, amplifier) {
+                self.remove_effect(effect_type);
+            }
         }
     }
 
