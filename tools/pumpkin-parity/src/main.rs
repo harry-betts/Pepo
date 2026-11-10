@@ -5,11 +5,18 @@
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod noise;
 mod random;
+mod seeds;
+mod worldgen;
 
 use std::io::{BufWriter, Write};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("worldgen") {
+        // worldgen <root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>
+        worldgen::run(&args[2..]);
+        return;
+    }
     if args.len() < 3 {
         eprintln!("usage: pumpkin-parity <probe> <corpus> [args]");
         std::process::exit(2);
@@ -19,6 +26,7 @@ fn main() {
     let mut out = BufWriter::new(stdout.lock());
     match args[1].as_str() {
         "random" => random::run(&corpus, &mut out),
+        "seeds" => seeds::run(&corpus, &mut out),
         "noise" => noise::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");

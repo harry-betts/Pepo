@@ -31,6 +31,12 @@ def load(name):
 
 def run(name, fresh=False, show=8):
     h = load(name)
+    if hasattr(h, "run"):          # custom harness (e.g. world generation): h.run(lab, fresh, show) -> dict
+        r = h.run(lab, fresh, show)
+        r.setdefault("time", int(time.time()))
+        r.setdefault("area", getattr(h, "AREA", ""))
+        print(f"[{name}] {r['cases']} cases, {r['mismatches']} mismatches")
+        return r
     lines = list(h.corpus())
     path = lab.LOCAL / "corpus" / f"{name}.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
