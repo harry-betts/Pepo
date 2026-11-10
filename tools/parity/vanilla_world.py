@@ -73,9 +73,11 @@ def rects(cx0, cz0, cx1, cz1, size=16):
             yield x, z, min(x + size - 1, cx1), min(z + size - 1, cz1)
 
 
-def generate(seed, dimension, rect, timeout=900, fresh=False):
+def generate(seed, dimension, rect, timeout=900, fresh=False, variant=""):
     """Return the vanilla world root containing region files for the chunk rectangle (cx0,cz0,cx1,cz1)."""
-    key = lab.sha(lab.jar_id(), seed, dimension, rect)[:16]
+    # `variant` lets callers keep several independent vanilla runs of the same case (the cross-chunk feature
+    # order of the vanilla server is scheduling dependent, see docs/parity/KNOWN_ISSUES.md #2).
+    key = lab.sha(lab.jar_id(), seed, dimension, rect, *( [variant] if variant else []))[:16]
     root = lab.LOCAL / "worlds" / f"vanilla-{seed}-{dimension}-{key}"
     marker = root / "world" / ".done"
     if marker.exists() and not fresh:
