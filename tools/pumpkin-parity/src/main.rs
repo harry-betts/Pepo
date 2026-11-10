@@ -4,6 +4,8 @@
 //! result line per case. The matching vanilla oracle (tools/parity/oracle/*.java) prints the same
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
+mod combat;
+mod effects;
 mod feature_order;
 mod mth;
 mod features;
@@ -40,6 +42,8 @@ fn main() {
         "mth" => mth::run(&corpus, &mut out),
         "feature_order" => feature_order::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
+        "combat" => combat::run(&corpus, &mut out),
+        "effects" => effects::run(&corpus, &mut out),
         other => {
             eprintln!("unknown probe {other}");
             std::process::exit(2);
