@@ -158,10 +158,51 @@ public class PacketSamplesOracle {
                 int left = b.readableBytes();
                 ByteBuf re = Unpooled.buffer();
                 ((net.minecraft.network.codec.StreamCodec) info.codec()).encode(re, pk);
-                out.println((left > 0 ? "TRAILING" + left + " " : "ok ") + hex(re, 0, re.writerIndex()));
+                String canonical = hex(re, 0, re.writerIndex());
+                if (left == 0 && canonical.equals(HexFormat.of().formatHex(bytes))) {
+                    out.println("ok " + canonical);
+                    continue;
+                }
+                if (left == 0) {
+                    ByteBuf canonicalInput = Unpooled.wrappedBuffer(HexFormat.of().parseHex(canonical));
+                    Object canonicalPacket = info.codec().decode(canonicalInput);
+                    if (canonicalInput.readableBytes() == 0 && semanticallyEqual(pk, canonicalPacket)) {
+                        out.println("same " + canonical);
+                        continue;
+                    }
+                }
+                out.println((left > 0 ? "TRAILING" + left + " " : "different ") + canonical);
             } catch (Throwable t) {
                 out.println("ERR " + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).replace('\n', ' '));
             }
         }
+    }
+
+    /** Packet records compare ordinary fields; ItemStack needs vanilla's component-aware comparison. */
+    static boolean semanticallyEqual(Object a, Object b) {
+        if (a instanceof net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket x
+                && b instanceof net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket y) {
+            return x.getContainerId() == y.getContainerId()
+                && x.getStateId() == y.getStateId()
+                && x.getSlot() == y.getSlot()
+                && net.minecraft.world.item.ItemStack.matches(x.getItem(), y.getItem());
+        }
+        if (a instanceof net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket x
+                && b instanceof net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket y) {
+            return net.minecraft.world.item.ItemStack.matches(x.contents(), y.contents());
+        }
+        if (a instanceof net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket x
+                && b instanceof net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket y) {
+            if (x.containerId() != y.containerId() || x.stateId() != y.stateId()
+                    || x.items().size() != y.items().size()
+                    || !net.minecraft.world.item.ItemStack.matches(x.carriedItem(), y.carriedItem())) {
+                return false;
+            }
+            for (int i = 0; i < x.items().size(); i++) {
+                if (!net.minecraft.world.item.ItemStack.matches(x.items().get(i), y.items().get(i))) return false;
+            }
+            return true;
+        }
+        return a.equals(b);
     }
 }

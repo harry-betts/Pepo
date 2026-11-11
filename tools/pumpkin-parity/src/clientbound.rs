@@ -158,4 +158,97 @@ pub fn run(out: &mut impl Write) {
     // ---- previously missing packets ----
     emit(o, "play", "add_transient_block", pumpkin_protocol::java::client::play::CAddTransientBlock::new(bp, vi(1234)));
     emit(o, "configuration", "keep_alive", pumpkin_protocol::java::client::config::CConfigKeepAlive::new(-9));
+    // ---- item stacks with components ----
+    {
+        use pumpkin_data::data_component::DataComponent;
+        use pumpkin_data::data_component_impl::{
+            DataComponentImpl, PotionContentsImpl, StoredEnchantmentsImpl, UnbreakableImpl,
+        };
+        use pumpkin_data::item::Item;
+        use pumpkin_data::item_stack::ItemStack;
+        use pumpkin_data::Enchantment;
+        use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;
+        use pumpkin_protocol::java::client::play::{
+            CSetContainerContent, CSetContainerSlot, CSetCursorItem,
+        };
+
+        let mut stacks: Vec<(&str, ItemStack)> = Vec::new();
+        stacks.push(("plain", ItemStack::new(5, &Item::DIAMOND)));
+        stacks.push(("empty", ItemStack::EMPTY.clone()));
+
+        let mut sword = ItemStack::new(1, &Item::DIAMOND_SWORD);
+        sword.enchant(&Enchantment::SHARPNESS, 5);
+        sword.enchant(&Enchantment::UNBREAKING, 3);
+        stacks.push(("enchanted_sword", sword));
+
+        let mut pick = ItemStack::new(1, &Item::IRON_PICKAXE);
+        pick.set_damage(42);
+        pick.set_custom_name("Fancy".to_string());
+        pick.set_lore(vec![
+            TextComponent::text("line one"),
+            TextComponent::text("line two"),
+        ]);
+        stacks.push(("damaged_named_lore", pick));
+
+        let mut arrow = ItemStack::new(8, &Item::TIPPED_ARROW);
+        arrow.patch.push((
+            DataComponent::PotionContents,
+            Some(
+                PotionContentsImpl {
+                    potion_id: Some(5),
+                    custom_color: None,
+                    custom_effects: vec![],
+                    custom_name: None,
+                }
+                .to_dyn(),
+            ),
+        ));
+        stacks.push(("tipped_arrow", arrow));
+
+        let mut book = ItemStack::new(1, &Item::ENCHANTED_BOOK);
+        book.patch.push((
+            DataComponent::StoredEnchantments,
+            Some(
+                StoredEnchantmentsImpl {
+                    enchantment: std::borrow::Cow::Owned(vec![(&Enchantment::MENDING, 1)]),
+                }
+                .to_dyn(),
+            ),
+        ));
+        stacks.push(("enchanted_book", book));
+
+        let mut unbreakable = ItemStack::new(1, &Item::STONE_SHOVEL);
+        unbreakable
+            .patch
+            .push((DataComponent::Unbreakable, Some(UnbreakableImpl.to_dyn())));
+        stacks.push(("unbreakable", unbreakable));
+
+        for (label, stack) in &stacks {
+            let serializer = ItemStackSerializer(std::borrow::Cow::Owned(stack.clone()));
+            emit(
+                o,
+                "play",
+                &format!("set_slot_{label}"),
+                CSetContainerSlot::new(0, 1, 3, &serializer),
+            );
+            emit(
+                o,
+                "play",
+                &format!("set_cursor_{label}"),
+                CSetCursorItem::new(&serializer),
+            );
+        }
+
+        let serializers: Vec<ItemStackSerializer> = stacks
+            .iter()
+            .map(|(_, stack)| ItemStackSerializer(std::borrow::Cow::Owned(stack.clone())))
+            .collect();
+        let carried = ItemStackSerializer(std::borrow::Cow::Owned(ItemStack::new(3, &Item::STONE)));
+        emit(
+            o,
+            "play",
+            "container_content",
+            CSetContainerContent::new(vi(0), vi(7), &serializers, &carried),
+        );
+    }
 }
