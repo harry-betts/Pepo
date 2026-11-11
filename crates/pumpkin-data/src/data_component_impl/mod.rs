@@ -1069,4 +1069,27 @@ mod tests {
             assert_eq!(SwingAnimationType::from_id(id), Some(animation));
         }
     }
+
+    #[test]
+    fn consume_animation_ids_match_vanilla_stream_codec() {
+        for (id, name, animation) in [
+            (0, "none", ConsumeAnimation::None),
+            (1, "eat", ConsumeAnimation::Eat),
+            (2, "drink", ConsumeAnimation::Drink),
+            (3, "block", ConsumeAnimation::Block),
+            (4, "bow", ConsumeAnimation::Bow),
+            (5, "trident", ConsumeAnimation::Trident),
+            (6, "crossbow", ConsumeAnimation::Crossbow),
+            (7, "spyglass", ConsumeAnimation::Spyglass),
+            (8, "toot_horn", ConsumeAnimation::Horn),
+            (9, "brush", ConsumeAnimation::Brush),
+            (10, "bundle", ConsumeAnimation::Bundle),
+            (11, "spear", ConsumeAnimation::Spear),
+        ] {
+            assert_eq!(animation as i32, id);
+            assert_eq!(ConsumeAnimation::try_from(id), Ok(animation));
+            assert_eq!(animation.to_str(), name);
+            assert_eq!(name.parse::<ConsumeAnimation>(), Ok(animation));
+        }
+    }
 }
