@@ -136,10 +136,26 @@ def corpus():
     ):
         recipe, _ = recipes[0]
         base = variants[0]
+        material = next(
+            data["material"].removeprefix("minecraft:")
+            for recipe_id, data in recipes
+            if recipe_id == recipe
+        )
         yield case(recipe, 2, 2, grid(2, 2, [(0, 0, stack(base))]))
         yield case(recipe, 2, 2, grid(2, 2, [
             (0, 0, stack(base)),
             (1, 1, stack(base)),
+        ]))
+        # Transmute recipes accept exactly one input and one material stack.
+        yield case(recipe, 2, 2, grid(2, 2, [
+            (0, 0, stack(base)),
+            (1, 0, stack(material)),
+            (0, 1, stack(material)),
+        ]))
+        yield case(recipe, 2, 2, grid(2, 2, [
+            (0, 0, stack(base)),
+            (1, 0, stack(material)),
+            (0, 1, stack("apple")),
         ]))
     yield case(map_recipe, 3, 3, grid(3, 3, [
         (1, 1, stack("filled_map", 1, {"minecraft:map_id": 71})),
@@ -152,4 +168,15 @@ def corpus():
         (0, 0, stack("filled_map", 1, {"minecraft:map_id": 72})),
         (1, 1, stack("filled_map", 1, {"minecraft:map_id": 73})),
         (2, 2, stack("map")),
+    ]))
+    # The map recipe also rejects unrelated occupied slots, but preserves input metadata
+    # without requiring an explicit map_id patch in this synthetic inventory fixture.
+    yield case(map_recipe, 3, 3, grid(3, 3, [
+        (0, 0, stack("filled_map", 1)),
+        (1, 1, stack("map")),
+        (2, 2, stack("apple")),
+    ]))
+    yield case(map_recipe, 3, 3, grid(3, 3, [
+        (0, 0, stack("filled_map", 1)),
+        (1, 1, stack("map")),
     ]))
