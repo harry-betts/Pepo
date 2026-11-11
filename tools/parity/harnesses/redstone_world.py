@@ -145,6 +145,8 @@ def full_script(instances):
     timeline.sort(key=lambda e: (e[0], e[1]))
     lines = []
     now = 0
+    # warm-up: let the freshly started servers finish their start-up work before the first instance begins
+    lines.append("tick 40")
     for time_, _, c in timeline:
         if time_ > now:
             lines.append(f"tick {time_ - now}")
@@ -251,7 +253,7 @@ def run(lab, fresh=False, show=8):
     empty.write_text("\n")
     anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
     instances = scenarios()
-    key = lab.sha(lab.jar_id(), SEED, "v2", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
+    key = lab.sha(lab.jar_id(), SEED, "v3", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
     vroot = vanilla_run(lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", SEED, instances, fresh)
     proot, perr = pumpkin_run(lab, vroot, instances)
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
