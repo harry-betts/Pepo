@@ -10,6 +10,7 @@ use pumpkin_util::math::int_provider::{
 use pumpkin_util::y_offset::{AboveBottom, Absolute, BelowTop, RelativeToSeaLevel, YOffset};
 #[derive(Clone, Debug)]
 pub enum HeightProvider {
+    Constant(YOffset),
     Uniform(UniformHeightProvider),
     Trapezoid(TrapezoidHeightProvider),
     VeryBiasedToBottom(VeryBiasedToBottomHeightProvider),

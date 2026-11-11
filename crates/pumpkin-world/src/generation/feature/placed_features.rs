@@ -108,6 +108,7 @@ impl PlacedFeature {
                     block_registry,
                     min_y,
                     height,
+                    chunk.get_sea_level(),
                     feature_name,
                     random,
                     pos,
@@ -193,6 +194,7 @@ impl PlacementModifier {
         block_registry: &dyn WorldPortalExt,
         min_y: i8,
         height: u16,
+        sea_level: i32,
         feature: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
         pos: BlockPos,
@@ -222,7 +224,9 @@ impl PlacementModifier {
             Self::CountOnEveryLayer(modifier) => modifier.get_positions(random, chunk, pos),
             Self::EnvironmentScan(modifier) => modifier.get_positions(chunk, block_registry, pos),
             Self::Heightmap(modifier) => modifier.get_positions(chunk, min_y, height, random, pos),
-            Self::HeightRange(modifier) => modifier.get_positions(min_y, height, random, pos),
+            Self::HeightRange(modifier) => {
+                modifier.get_positions(min_y, height, sea_level, random, pos)
+            }
             Self::InSquare(_) => SquarePlacementModifier::get_positions(random, pos),
             Self::RandomOffset(modifier) => modifier.get_positions(random, pos),
             Self::Offset(modifier) => modifier.get_positions(random, pos),
@@ -564,11 +568,12 @@ impl HeightRangePlacementModifier {
         &self,
         min_y: i8,
         height: u16,
+        sea_level: i32,
         random: &mut RandomGenerator,
         pos: BlockPos,
     ) -> Box<dyn Iterator<Item = BlockPos>> {
         let mut pos = pos;
-        pos.0.y = self.height.get(random, min_y, height);
+        pos.0.y = self.height.get(random, min_y, height, sea_level);
         Box::new(iter::once(pos))
     }
 }

@@ -197,6 +197,7 @@ pub trait Carver {
         carver_chunk_pos: &Vector2<i32>,
         min_gen_y: i8,
         gen_depth: u16,
+        sea_level: i32,
         legacy_random_source: bool,
     );
 }
@@ -274,6 +275,7 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
                                 &carver_chunk_pos,
                                 min_gen_y,
                                 gen_depth,
+                                generator.settings.sea_level,
                                 generator.settings.legacy_random_source,
                             );
                         }
@@ -286,6 +288,7 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
                                 &carver_chunk_pos,
                                 min_gen_y,
                                 gen_depth,
+                                generator.settings.sea_level,
                                 generator.settings.legacy_random_source,
                             );
                         }

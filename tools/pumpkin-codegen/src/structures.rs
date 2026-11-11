@@ -528,25 +528,16 @@ fn value_to_height_provider(v: &serde_json::Value) -> TokenStream {
             }
             "minecraft:constant" => {
                 let y = value_to_y_offset(&v["value"]);
-                quote!(HeightProvider::Uniform(UniformHeightProvider {
-                    min_inclusive: #y,
-                    max_inclusive: #y,
-                }))
+                quote!(HeightProvider::Constant(#y))
             }
             _ => {
                 let y = value_to_y_offset(v);
-                quote!(HeightProvider::Uniform(UniformHeightProvider {
-                    min_inclusive: #y,
-                    max_inclusive: #y,
-                }))
+                quote!(HeightProvider::Constant(#y))
             }
         }
     } else {
         let y = value_to_y_offset(v);
-        quote!(HeightProvider::Uniform(UniformHeightProvider {
-            min_inclusive: #y,
-            max_inclusive: #y,
-        }))
+        quote!(HeightProvider::Constant(#y))
     }
 }
 
@@ -1011,6 +1002,7 @@ pub fn build() -> TokenStream {
 
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum HeightProvider {
+            Constant(YOffset),
             Uniform(UniformHeightProvider),
             Trapezoid(TrapezoidHeightProvider),
             VeryBiasedToBottom(VeryBiasedToBottomHeightProvider),
@@ -1018,11 +1010,12 @@ pub fn build() -> TokenStream {
 
         impl HeightProvider {
             #[must_use]
-            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16) -> i32 {
+            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
                 match self {
-                    Self::Uniform(provider) => provider.get(random, min_y, height),
-                    Self::Trapezoid(provider) => provider.get(random, min_y, height),
-                    Self::VeryBiasedToBottom(provider) => provider.get(random, min_y, height),
+                    Self::Constant(value) => value.resolve_y(min_y as i16, height, sea_level),
+                    Self::Uniform(provider) => provider.get(random, min_y, height, sea_level),
+                    Self::Trapezoid(provider) => provider.get(random, min_y, height, sea_level),
+                    Self::VeryBiasedToBottom(provider) => provider.get(random, min_y, height, sea_level),
                 }
             }
         }
@@ -1035,10 +1028,10 @@ pub fn build() -> TokenStream {
 
         impl UniformHeightProvider {
             #[must_use]
-            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16) -> i32 {
-                let min = self.min_inclusive.get_y(min_y as i16, height);
-                let max = self.max_inclusive.get_y(min_y as i16, height);
-                if min >= max {
+            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+                let min = self.min_inclusive.resolve_y(min_y as i16, height, sea_level);
+                let max = self.max_inclusive.resolve_y(min_y as i16, height, sea_level);
+                if min > max {
                     min
                 } else {
                     random.next_inbetween_i32(min, max)
@@ -1055,12 +1048,12 @@ pub fn build() -> TokenStream {
 
         impl TrapezoidHeightProvider {
             #[must_use]
-            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16) -> i32 {
+            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
                 let plateau = self.plateau.unwrap_or(0);
-                let i = self.min_inclusive.get_y(min_y as i16, height);
-                let j = self.max_inclusive.get_y(min_y as i16, height);
+                let i = self.min_inclusive.resolve_y(min_y as i16, height, sea_level);
+                let j = self.max_inclusive.resolve_y(min_y as i16, height, sea_level);
 
-                if i >= j {
+                if i > j {
                     return i;
                 }
 
@@ -1084,18 +1077,18 @@ pub fn build() -> TokenStream {
 
         impl VeryBiasedToBottomHeightProvider {
             #[must_use]
-            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16) -> i32 {
-                let min = self.min_inclusive.get_y(min_y as i16, height);
-                let max = self.max_inclusive.get_y(min_y as i16, height);
+            pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+                let min = self.min_inclusive.resolve_y(min_y as i16, height, sea_level);
+                let max = self.max_inclusive.resolve_y(min_y as i16, height, sea_level);
                 let inner = self.inner.map_or(1, std::num::NonZero::get) as i32;
 
                 if max - min - inner + 1 <= 0 {
                     return min;
                 }
 
-                let upper_inclusive = random.next_inbetween_i32(min + inner, max);
-                let biased_upper_inclusive = random.next_inbetween_i32(min, upper_inclusive - 1);
-                random.next_inbetween_i32(min, biased_upper_inclusive - 1 + inner)
+                let upper_inclusive = random.next_int_mth(min + inner, max);
+                let biased_upper_inclusive = random.next_int_mth(min, upper_inclusive - 1);
+                random.next_int_mth(min, biased_upper_inclusive - 1 + inner)
             }
         }
 

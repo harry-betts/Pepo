@@ -119,6 +119,7 @@ pub fn build() -> TokenStream {
 
         #[derive(Clone, Debug)]
         pub enum HeightProvider {
+            Constant(YOffset),
             Uniform(UniformHeightProvider),
             Trapezoid(TrapezoidHeightProvider),
             VeryBiasedToBottom(VeryBiasedToBottomHeightProvider),
@@ -272,6 +273,10 @@ fn value_to_float_provider(v: &Value) -> TokenStream {
 
 fn value_to_height_provider(v: &Value) -> TokenStream {
     let type_str = v["type"].as_str().unwrap_or("");
+    if v.is_object() && v.get("type").is_none() {
+        let value = value_to_y_offset(v);
+        return quote! { HeightProvider::Constant(#value) };
+    }
     match type_str {
         "minecraft:uniform" => {
             let min = value_to_y_offset(&v["min_inclusive"]);
@@ -299,6 +304,10 @@ fn value_to_height_provider(v: &Value) -> TokenStream {
                     plateau: #plateau,
                 })
             }
+        }
+        "minecraft:constant" => {
+            let value = value_to_y_offset(&v["value"]);
+            quote! { HeightProvider::Constant(#value) }
         }
         _ => {
             let zero = value_to_y_offset(&Value::Null);

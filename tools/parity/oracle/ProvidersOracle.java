@@ -20,7 +20,10 @@ import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
  *   int    <xoro|legacy> <seed> <n> <json>                        -> "min max s1 .. sn"
  *   float  <xoro|legacy> <seed> <n> <json>                        -> "min max s1 .. sn" (f32 bits)
  *   anchor <minY> <height> <seaLevel> <json>                      -> resolved y
- *   height <xoro|legacy> <seed> <n> <minY> <height> <sea> <json>  -> "s1 .. sn"
+ *   height|structure_height <xoro|legacy> <seed> <n> <minY> <height> <sea> <json> -> "s1 .. sn"
+ *   carver_height <xoro|legacy> <seed> <n> <minY> <height> <sea> <json> -> "s1 .. sn"
+ *   structure_sequence <xoro|legacy> <seed> <n> <minY> <height> <sea> <p1> <p2> -> p1, then n p2 samples
+ *   world_sequence|carver_sequence <xoro|legacy> <seed> <n> <minY> <height> <sea> <p1> <p2> -> p1, then n p2 samples
  */
 public class ProvidersOracle {
     static RandomSource rng(String k, long seed) {
@@ -73,6 +76,34 @@ public class ProvidersOracle {
                         sb.append(v.resolveY(ctx(Integer.parseInt(t[1]), Integer.parseInt(t[2]), Integer.parseInt(t[3]))));
                     }
                     case "height" -> {
+                        HeightProvider p = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
+                        RandomSource r = rng(t[1], Long.parseLong(t[2]));
+                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(i > 0 ? " " : "").append(p.sample(r, c));
+                    }
+                    case "structure_height" -> {
+                        HeightProvider p = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
+                        RandomSource r = rng(t[1], Long.parseLong(t[2]));
+                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(i > 0 ? " " : "").append(p.sample(r, c));
+                    }
+                    case "structure_sequence" -> {
+                        HeightProvider p1 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
+                        HeightProvider p2 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[8])).getOrThrow();
+                        RandomSource r = rng(t[1], Long.parseLong(t[2]));
+                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        sb.append(p1.sample(r, c));
+                        for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(' ').append(p2.sample(r, c));
+                    }
+                    case "world_sequence", "carver_sequence" -> {
+                        HeightProvider p1 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
+                        HeightProvider p2 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[8])).getOrThrow();
+                        RandomSource r = rng(t[1], Long.parseLong(t[2]));
+                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        sb.append(p1.sample(r, c));
+                        for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(' ').append(p2.sample(r, c));
+                    }
+                    case "carver_height" -> {
                         HeightProvider p = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
                         RandomSource r = rng(t[1], Long.parseLong(t[2]));
                         WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
