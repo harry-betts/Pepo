@@ -39,6 +39,8 @@ pub fn run(args: &[String]) {
                     for _ in 0..rest.parse::<u32>().unwrap() {
                         let s = server.clone();
                         tokio::task::block_in_place(|| s.tick());
+                        // let asynchronous per-tick work (chunk tasks, packet flushes) settle so runs are repeatable
+                        tokio::time::sleep(std::time::Duration::from_millis(8)).await;
                     }
                 }
                 _ => panic!("script op {line}"),
