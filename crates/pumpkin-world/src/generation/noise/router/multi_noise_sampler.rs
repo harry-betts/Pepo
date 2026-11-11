@@ -180,6 +180,22 @@ impl<'a> MultiNoiseSampler<'a> {
         }
     }
 
+    /// Raw (unquantised) climate values at a block position, in the order temperature, humidity,
+    /// continentalness, erosion, depth, weirdness (parity probes).
+    pub fn sample_floats(&mut self, block_x: i32, block_y: i32, block_z: i32) -> [f32; 6] {
+        let pos = Vector3::new(block_x, block_y, block_z);
+        let idx = [
+            self.temperature,
+            self.humidity,
+            self.continentalness,
+            self.erosion,
+            self.depth,
+            self.ridges,
+        ];
+        let stack = self.ensure_stack();
+        idx.map(|i| ChunkNoiseFunctionComponent::sample_from_stack(&mut stack[..=i], &pos))
+    }
+
     pub fn sample_erosion(&mut self, block_x: i32, block_y: i32, block_z: i32) -> f32 {
         let pos = Vector3::new(block_x, block_y, block_z);
         let erosion_idx = self.erosion;
