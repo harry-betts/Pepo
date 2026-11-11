@@ -530,6 +530,57 @@ impl BoundingBox {
 
         (t_min <= t_max && (0.0..=1.0).contains(&t_min)).then_some(t_min)
     }
+
+    /// Checks the directionally selected face planes, matching vanilla `AABB.clip`.
+    ///
+    /// Segments starting inside the box may return `None`, including when they exit.
+    #[must_use]
+    pub fn clip(&self, start: Vector3<f64>, end: Vector3<f64>) -> Option<Vector3<f64>> {
+        const EPSILON: f64 = 1.0e-7;
+
+        let min = [self.min.x, self.min.y, self.min.z];
+        let max = [self.max.x, self.max.y, self.max.z];
+        let start = [start.x, start.y, start.z];
+        let delta = [end.x - start[0], end.y - start[1], end.z - start[2]];
+        let mut closest_t = 1.0;
+
+        for axis in 0..3 {
+            let face = if delta[axis] > EPSILON {
+                min[axis]
+            } else if delta[axis] < -EPSILON {
+                max[axis]
+            } else {
+                continue;
+            };
+
+            let t = (face - start[axis]) / delta[axis];
+            if !(t > 0.0 && t < closest_t) {
+                continue;
+            }
+
+            let first = (axis + 1) % 3;
+            let second = (axis + 2) % 3;
+            let first_at_t = start[first] + t * delta[first];
+            let second_at_t = start[second] + t * delta[second];
+            if !(first_at_t > min[first] - EPSILON
+                && first_at_t < max[first] + EPSILON
+                && second_at_t > min[second] - EPSILON
+                && second_at_t < max[second] + EPSILON)
+            {
+                continue;
+            }
+
+            closest_t = t;
+        }
+
+        (closest_t < 1.0).then(|| {
+            Vector3::new(
+                start[0] + closest_t * delta[0],
+                start[1] + closest_t * delta[1],
+                start[2] + closest_t * delta[2],
+            )
+        })
+    }
 }
 
 /// Represents the dimensions of an entity.
@@ -589,5 +640,31 @@ mod tests {
 
         let dir_short = Vector3::new(2.0, 0.0, 0.0);
         assert!(bb.ray_intersection(start, dir_short).is_none());
+    }
+
+    #[test]
+    fn clip_matches_vanilla_directional_face_semantics() {
+        let bb = BoundingBox::new(Vector3::new(-1.0, -1.0, -1.0), Vector3::new(1.0, 1.0, 1.0));
+
+        assert_eq!(
+            bb.clip(Vector3::new(0.0, 0.0, 0.0), Vector3::new(0.5, 0.0, 0.0)),
+            None
+        );
+        assert_eq!(
+            bb.clip(Vector3::new(0.0, 0.0, 0.0), Vector3::new(2.0, 0.0, 0.0)),
+            None
+        );
+        assert_eq!(
+            bb.clip(Vector3::new(-2.0, 0.0, 0.0), Vector3::new(0.0, 0.0, 0.0)),
+            Some(Vector3::new(-1.0, 0.0, 0.0))
+        );
+        assert_eq!(
+            bb.clip(Vector3::new(-1.0, 0.0, 0.0), Vector3::new(0.0, 0.0, 0.0)),
+            None
+        );
+        assert_eq!(
+            bb.clip(Vector3::new(-2.0, 0.0, 0.0), Vector3::new(-1.0, 0.0, 0.0)),
+            None
+        );
     }
 }

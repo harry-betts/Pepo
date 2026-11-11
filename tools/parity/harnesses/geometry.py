@@ -55,6 +55,25 @@ def corpus():
     def H(v):
         return " ".join(h(x) for x in v)
 
+    unit_box = [-1.0, -1.0, -1.0, 1.0, 1.0, 1.0]
+    clip_cases = [
+        ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),       # degenerate inside
+        ([2.0, 0.0, 0.0], [2.0, 0.0, 0.0]),       # degenerate outside
+        ([-1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]),     # degenerate on boundary
+        ([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]),       # starts inside, heads out
+        ([0.0, 0.0, 0.0], [-2.0, 0.0, 0.0]),      # starts inside, heads out
+        ([-2.0, 0.0, 0.0], [2.0, 0.0, 0.0]),      # crosses positive
+        ([2.0, 0.0, 0.0], [-2.0, 0.0, 0.0]),      # crosses negative
+        ([-1.0, 0.0, 0.0], [0.0, 0.0, 0.0]),      # starts on selected face
+        ([1.0, 0.0, 0.0], [0.0, 0.0, 0.0]),       # starts on selected face inward
+        ([1.0, 0.0, 0.0], [2.0, 0.0, 0.0]),       # starts on opposite face
+        ([-2.0, 0.0, 0.0], [-1.0, 0.0, 0.0]),    # ends on selected face
+        ([2.0, 0.0, 0.0], [1.0, 0.0, 0.0]),       # ends on selected face
+        ([-2.0, 1.0, 0.0], [2.0, 1.0, 0.0]),      # runs along a box edge plane
+    ]
+    for start, end in clip_cases:
+        yield f"ab {H(unit_box)} clip {H(start)} {H(end)}"
+
     for _ in range(300):
         b = abx()
         yield f"ab {H(b)} inflate3 {H([f(), f(), f()])}"
@@ -65,4 +84,4 @@ def corpus():
         yield f"ab {H(b)} minmax {H(abx())}"
         yield f"ab {H(b)} intersects {H(abx())}"
         yield f"ab {H(b)} dist {H([f(), f(), f()])}"
-        yield f"ab {H(b)} cliphit {H([f(), f(), f()])} {H([f(), f(), f()])}"
+        yield f"ab {H(b)} clip {H([f(), f(), f()])} {H([f(), f(), f()])}"

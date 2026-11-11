@@ -21,6 +21,9 @@ fn bb(b: &BlockBox) -> String {
 fn ab(b: &BoundingBox) -> String {
     format!("{} {} {} {} {} {}", h(b.min.x), h(b.min.y), h(b.min.z), h(b.max.x), h(b.max.y), h(b.max.z))
 }
+fn v(v: Vector3<f64>) -> String {
+    format!("{} {} {}", h(v.x), h(v.y), h(v.z))
+}
 fn dir(s: &str) -> BlockDirection {
     match s {
         "n" => BlockDirection::North,
@@ -87,11 +90,10 @@ fn case(t: &[&str]) -> String {
                 "minmax" => ab(&b.minmax(&abox(t, 8))),
                 "intersects" => b.intersects(&abox(t, 8)).to_string(),
                 "dist" => h(b.squared_magnitude(Vector3::new(d(t[8]), d(t[9]), d(t[10])))),
-                "cliphit" => {
+                "clip" => {
                     let s = Vector3::new(d(t[8]), d(t[9]), d(t[10]));
                     let e = Vector3::new(d(t[11]), d(t[12]), d(t[13]));
-                    let dv = Vector3::new(e.x - s.x, e.y - s.y, e.z - s.z);
-                    if b.ray_intersection(s, dv).is_some() { "hit" } else { "none" }.to_string()
+                    b.clip(s, e).map(v).unwrap_or_else(|| "none".to_string())
                 }
                 k => panic!("{k}"),
             }
