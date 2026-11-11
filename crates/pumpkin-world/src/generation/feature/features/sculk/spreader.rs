@@ -663,6 +663,37 @@ mod tests {
     }
 
     #[test]
+    fn non_corner_neighbours_follow_vanilla_iteration_order() {
+        let actual: Vec<_> = NON_CORNER_NEIGHBOURS
+            .iter()
+            .map(|offset| (offset.x, offset.y, offset.z))
+            .collect();
+        assert_eq!(
+            actual,
+            [
+                (0, -1, -1),
+                (-1, 0, -1),
+                (0, 0, -1),
+                (1, 0, -1),
+                (0, 1, -1),
+                (-1, -1, 0),
+                (0, -1, 0),
+                (1, -1, 0),
+                (-1, 0, 0),
+                (1, 0, 0),
+                (-1, 1, 0),
+                (0, 1, 0),
+                (1, 1, 0),
+                (0, -1, 1),
+                (-1, 0, 1),
+                (0, 0, 1),
+                (1, 0, 1),
+                (0, 1, 1),
+            ]
+        );
+    }
+
+    #[test]
     fn world_gen_movement_checks_candidate_with_inclusive_radius() {
         let mut level = MockSculkLevel::new();
         let origin = BlockPos::new(0, 60, 0);
