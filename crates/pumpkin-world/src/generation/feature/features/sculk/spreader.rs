@@ -337,29 +337,34 @@ impl ChargeCursor {
             return;
         }
 
-        // Attempt movement.
-        if let Some(new_pos) = Self::valid_movement_position(level, self.pos, random) {
+        // Attempt movement (vanilla: on a failed move during world generation the cursor is
+        // discharged and dies; the radius limit is checked on the candidate position).
+        if let Some(new_pos) = Self::valid_movement_position(
+            level,
+            self.pos,
+            origin_pos,
+            random,
+            config.is_world_generation,
+        ) {
             if current_id == BlockId::SCULK_VEIN {
                 VeinRules::on_discharged(level, self.pos);
             }
             self.pos = new_pos;
-
-            // World-gen radius limit (XZ only): `dx² + dz² >= 225`.
-            if config.is_world_generation {
-                let dx = (self.pos.0.x - origin_pos.0.x) as i64;
-                let dz = (self.pos.0.z - origin_pos.0.z) as i64;
-                if dx * dx + dz * dz >= WORLD_GEN_RADIUS_SQ {
-                    self.charge = 0;
-                    return;
-                }
+            current_state = level.sculk_get(self.pos);
+            let _ = current_state;
+        } else if config.is_world_generation {
+            if current_id == BlockId::SCULK_VEIN {
+                VeinRules::on_discharged(level, self.pos);
             }
+            self.charge = 0;
+            return;
+        }
 
-            // Update faces from the new position's block.
-            if let Some(state) = level.sculk_get(self.pos) {
-                let id = state.to_block_id();
-                if is_sculk_behaviour(id) {
-                    self.faces = Some(Self::available_faces(state, id));
-                }
+        // Update faces from the (possibly new) position's block.
+        if let Some(state) = level.sculk_get(self.pos) {
+            let id = state.to_block_id();
+            if is_sculk_behaviour(id) {
+                self.faces = Some(Self::available_faces(state, id));
             }
         }
 
@@ -515,7 +520,9 @@ impl ChargeCursor {
     fn valid_movement_position(
         level: &dyn SculkLevel,
         pos: BlockPos,
+        origin_pos: BlockPos,
         random: &mut RandomGenerator,
+        world_gen: bool,
     ) -> Option<BlockPos> {
         let mut result = None;
 
@@ -529,6 +536,15 @@ impl ChargeCursor {
         for &idx in &order {
             let offset = NON_CORNER_NEIGHBOURS[idx as usize];
             let neighbour = pos.offset(offset);
+
+            // `canMoveToPos`: during world generation stay within 12 blocks (xz) of the origin.
+            if world_gen {
+                let dx = i64::from(neighbour.0.x - origin_pos.0.x);
+                let dz = i64::from(neighbour.0.z - origin_pos.0.z);
+                if dx * dx + dz * dz > 144 {
+                    continue;
+                }
+            }
 
             let Some(state) = level.sculk_get(neighbour) else {
                 continue;
