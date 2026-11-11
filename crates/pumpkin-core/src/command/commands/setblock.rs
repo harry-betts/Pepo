@@ -39,10 +39,20 @@ struct SetBlockExecutor(Mode);
 
 impl CommandExecutor for SetBlockExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let block_state_id = BlockStateArgumentType::get(context, "block")?.state_id;
+        let input_state_id = BlockStateArgumentType::get(context, "block")?.state_id;
         let mode = self.0;
         let world = context.source.world();
         let pos = BlockPosArgumentType::get_loaded_block_pos(context, "pos")?;
+        // Vanilla `BlockInput.place`: the state first goes through the neighbours' shape updates (so a wire /
+        // fence / pane / stairs set by command connects like a placed one); an air result keeps the input.
+        let block_state_id = {
+            let updated = world.update_from_neighbor_shapes(input_state_id, &pos);
+            if pumpkin_data::block_properties::is_air(updated) {
+                input_state_id
+            } else {
+                updated
+            }
+        };
 
         let success = match mode {
             Mode::Destroy => {
