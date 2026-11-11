@@ -1432,7 +1432,7 @@ mod tests {
     fn operation_reads_do_not_apply_auto_display_until_a_score_is_set() {
         let holder_with_display = |name: &str| ResolvedScoreHolder {
             name: name.to_string(),
-            display_name: TextComponent::text(name),
+            display_name: TextComponent::text(name.to_owned()),
             score_display_name: Some(TextComponent::text(format!("Display {name}"))),
         };
 
