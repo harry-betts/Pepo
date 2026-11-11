@@ -469,8 +469,21 @@ pub fn drop_loot(
 ) {
     if let Some(loot_table) = block.loot_table.and_then(|key| world.get_loot_table(key)) {
         let seed: i64 = rand::random();
+        // Vanilla exposes the block entity's components to the loot function before
+        // evaluating drops. Applying them afterwards would bypass include/exclude
+        // filters (for example, decorated pots copy decorations, not contents).
+        let block_entity_components = params.block_entity_components.clone().or_else(|| {
+            let entity = world.get_block_entity(pos)?;
+            let item = pumpkin_data::item::Item::from_id(block.item_id)?;
+            let mut source = ItemStack::new(1, item);
+            entity.collect_item_components(&mut source);
+            Some(Arc::new(
+                source.patch.into_iter().filter_map(|(id, value)| value.map(|v| (id, v))).collect(),
+            ))
+        });
         let params = LootContextParameters {
             world: Some(world),
+            block_entity_components,
             tool: Some(
                 params
                     .tool
@@ -492,13 +505,7 @@ pub fn drop_loot(
                 server.plugin_manager.fire_blocking(&server, &mut event);
             }
             if !event.cancelled {
-                let block_entity = world.get_block_entity(pos);
-                for mut stack in event.items {
-                    if let Some(block_entity) = &block_entity
-                        && Block::from_item_id(stack.item.id) == Some(block)
-                    {
-                        block_entity.collect_item_components(&mut stack);
-                    }
+                for stack in event.items {
                     world.drop_stack(pos, stack);
                 }
             }

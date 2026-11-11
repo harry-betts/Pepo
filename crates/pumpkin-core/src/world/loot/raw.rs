@@ -306,11 +306,10 @@ impl Generator<'_, '_> {
             }
             "copy_components" => {
                 let Some(source) = self.params.block_entity_components.clone() else { return true };
-                let include: Vec<String> = p
+                let include: Option<Vec<String>> = p
                     .get("include")
                     .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(Value::as_str).map(|s| strip(s).to_owned()).collect())
-                    .unwrap_or_default();
+                    .map(|a| a.iter().filter_map(Value::as_str).map(|s| strip(s).to_owned()).collect());
                 let exclude: Vec<String> = p
                     .get("exclude")
                     .and_then(Value::as_array)
@@ -319,7 +318,7 @@ impl Generator<'_, '_> {
                 for (id, value) in source.iter() {
                     let name = id.to_name();
                     let name = strip(name);
-                    if (!include.is_empty() && !include.iter().any(|i| i == name)) || exclude.iter().any(|e| e == name) {
+                    if include.as_ref().is_some_and(|ids| !ids.iter().any(|i| i == name)) || exclude.iter().any(|e| e == name) {
                         continue;
                     }
                     set_component(stack, *id, value.clone_dyn());

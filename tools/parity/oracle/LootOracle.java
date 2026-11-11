@@ -65,6 +65,20 @@ public class LootOracle {
             try {
                 var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, net.minecraft.resources.Identifier.withDefaultNamespace(p[0]));
                 var table = tables.getOrThrow(key).value();
+                // Inline variants exercise optional include/exclude semantics against
+                // the actual function codec, rather than a duplicate Java algorithm.
+                if (p.length > 3) {
+                    String fields = switch (p[3]) {
+                        case "all" -> "";
+                        case "empty" -> ",\"include\":[]";
+                        case "name" -> ",\"include\":[\"minecraft:custom_name\"]";
+                        case "exclude_name" -> ",\"exclude\":[\"minecraft:custom_name\"]";
+                        case "both" -> ",\"include\":[\"minecraft:custom_name\",\"minecraft:damage\"],\"exclude\":[\"minecraft:custom_name\"]";
+                        default -> throw new IllegalArgumentException(p[3]);
+                    };
+                    String json = "{\"type\":\"minecraft:block\",\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"minecraft:chest\",\"modifier\":{\"type\":\"minecraft:copy_components\",\"source\":\"block_entity\"" + fields + "}}]}]}";
+                    table = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC.parse(ops, com.google.gson.JsonParser.parseString(json)).getOrThrow();
+                }
                 var b = new net.minecraft.world.level.storage.loot.LootParams.Builder(level);
                 String[] c = p[2].split(":");
                 var origin = new net.minecraft.world.phys.Vec3(10.5, 64, -3.5);
@@ -75,6 +89,15 @@ public class LootOracle {
                 } else if (c[0].equals("block")) {
                     var blk = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(c[1]));
                     var tool = c.length > 2 ? new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(c[2]))) : net.minecraft.world.item.ItemStack.EMPTY;
+                    if (p.length > 3) {
+                        var be = new net.minecraft.world.level.block.entity.ChestBlockEntity(net.minecraft.core.BlockPos.ZERO, blk.defaultBlockState());
+                        be.setComponents(net.minecraft.core.component.DataComponentMap.builder()
+                            .set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Loot source"))
+                            .set(net.minecraft.core.component.DataComponents.DAMAGE, 7)
+                            .build());
+                        GameFixtures.set(be, net.minecraft.world.level.block.entity.BaseContainerBlockEntity.class, "name", net.minecraft.network.chat.Component.literal("Loot source"));
+                        b.withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY, be);
+                    }
                     params = b.withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
                         .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, blk.defaultBlockState())
                         .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, tool)

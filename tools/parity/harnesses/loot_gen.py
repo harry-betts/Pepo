@@ -26,6 +26,8 @@ def corpus():
         for s in (1, 2):
             for tool in TOOLS:
                 out.append(f"{t} {s} block:{t[7:]}{tool}")
+    for mode in ("all", "empty", "name", "exclude_name", "both"):
+        out.append(f"blocks/chest 1 block:chest {mode}")
     return out
 
 
@@ -48,6 +50,8 @@ def run(lab, fresh, show):
     path.write_text("\n".join(lines) + "\n")
     v = lab.run_oracle("LootOracle", path, cache=not fresh).splitlines()
     p = lab.run_probe("loot", path).splitlines()
+    if len(v) != len(lines) or len(p) != len(lines):
+        raise SystemExit(f"loot result count mismatch: corpus={len(lines)}, vanilla={len(v)}, pumpkin={len(p)}")
     bad = skipped = 0
     bytable = {}
     for a, b in zip(v, p):
@@ -58,7 +62,9 @@ def run(lab, fresh, show):
             jb_ = json.loads(jb.replace(",]", "]")) if not jb.startswith("ERR") else None
         except Exception as e:  # noqa
             ja_ = jb_ = None
-        if ja.startswith("ERR"):
+        if ka != kb:
+            raise SystemExit(f"loot result case mismatch: {ka!r} vs {kb!r}")
+        if ja.startswith("ERR") and len(ka.split()) <= 3:
             skipped += 1               # vanilla fixture limitation (no real level), not comparable
             continue
         if ja_ is None or jb_ is None:
