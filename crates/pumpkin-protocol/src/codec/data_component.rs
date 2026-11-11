@@ -3500,6 +3500,27 @@ mod tests {
     }
 
     #[test]
+    fn swing_animation_codec_uses_vanilla_ids() {
+        for (id, animation_type) in [
+            (0, SwingAnimationType::None),
+            (1, SwingAnimationType::Whack),
+            (2, SwingAnimationType::Stab),
+        ] {
+            let animation = SwingAnimationImpl {
+                animation_type,
+                duration: 6,
+            };
+            let mut encoded = Vec::new();
+            animation.serialize(&mut encoded).unwrap();
+            assert_eq!(encoded, [id, 6]);
+            assert_eq!(
+                SwingAnimationImpl::deserialize(&mut encoded.as_slice()).unwrap(),
+                animation
+            );
+        }
+    }
+
+    #[test]
     fn partial_profile_is_written_with_a_false_tag() {
         let mut encoded = Vec::new();
         textured_profile().serialize(&mut encoded).unwrap();
