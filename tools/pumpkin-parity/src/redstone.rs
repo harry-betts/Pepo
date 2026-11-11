@@ -1,0 +1,52 @@
+//! Run a command script on an in-process Pumpkin server and save the world.
+//!
+//! `pumpkin-parity redstone <world-root> <script>`; script lines:
+//!   `chunk <cx> <cz>`  load (generate) the chunk and its neighbours
+//!   `cmd <command>`    execute a command as the console
+//!   `tick <n>`         run n server ticks
+use std::path::PathBuf;
+
+use pumpkin_data::dimension::Dimension;
+use pumpkin_util::math::vector2::Vector2;
+
+pub fn run(args: &[String]) {
+    let root = PathBuf::from(&args[0]);
+    let script = std::fs::read_to_string(&args[1]).expect("script");
+    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let server = crate::worldgen::boot(&root).await;
+        let world = server.get_world_from_dimension(&Dimension::OVERWORLD);
+        let source = pumpkin_core::command::CommandSender::Console.into_source(&server);
+        for line in script.lines().filter(|l| !l.trim().is_empty()) {
+            let (op, rest) = line.split_once(' ').unwrap_or((line, ""));
+            match op {
+                "chunk" => {
+                    let v: Vec<i32> = rest.split(' ').map(|x| x.parse().unwrap()).collect();
+                    for dx in -1..=1 {
+                        for dz in -1..=1 {
+                            world.level.get_or_fetch_chunk(Vector2::new(v[0] + dx, v[1] + dz), |_| ()).await;
+                        }
+                    }
+                }
+                "cmd" => {
+                    let dispatcher = server.command_dispatcher.load();
+                    if let Err(e) = dispatcher.execute_input(rest, &source) {
+                        eprintln!("command failed: {rest}: {e:?}");
+                    }
+                }
+                "tick" => {
+                    for _ in 0..rest.parse::<u32>().unwrap() {
+                        let s = server.clone();
+                        tokio::task::block_in_place(|| s.tick());
+                        // let asynchronous per-tick work (chunk tasks, packet flushes) settle so runs are repeatable
+                        tokio::time::sleep(std::time::Duration::from_millis(8)).await;
+                    }
+                }
+                _ => panic!("script op {line}"),
+            }
+        }
+        server.save_all().await.expect("save");
+        server.shutdown().await;
+    });
+}

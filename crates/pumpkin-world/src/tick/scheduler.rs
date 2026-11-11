@@ -62,7 +62,10 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         });
 
         if inner.queued_ticks.insert((tick.position, tick.value)) {
-            let index = (offset + tick.delay as usize) % MAX_TICK_DELAY;
+            // `step_tick` takes the slot at the current offset and then advances it, so a tick with delay `d`
+            // (vanilla: due `d` ticks from now, delay 0 behaves like 1) belongs in the slot `d - 1` steps ahead.
+            // Before this the tick ran one step late (every repeater/observer/lamp/fluid delay was +1 tick).
+            let index = (offset + (tick.delay as usize).saturating_sub(1)) % MAX_TICK_DELAY;
 
             inner.tick_queue[index].push(OrderedTick {
                 priority: tick.priority,
@@ -136,7 +139,8 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         for i in 0..MAX_TICK_DELAY {
             let index = (offset + i) % MAX_TICK_DELAY;
             res.extend(inner.tick_queue[index].iter().map(|x| ScheduledTick {
-                delay: i as u8,
+                // inverse of the mapping in `schedule_tick`: slot `i` runs in `i + 1` steps
+                delay: (i + 1).min(usize::from(u8::MAX)) as u8,
                 priority: x.priority,
                 position: x.position,
                 value: x.value,

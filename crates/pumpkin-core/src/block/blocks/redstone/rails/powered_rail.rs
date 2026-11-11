@@ -43,7 +43,13 @@ impl BlockBehaviour for PoweredRailBlock {
     }
 
     fn placed(&self, args: PlacedArgs<'_>) {
-        update_flanking_rails_shape(args.world, args.block, args.state_id, args.position);
+        let state_id = super::common::reconnect_placed_rail(
+            args.world,
+            args.block,
+            args.state_id,
+            args.position,
+        );
+        update_flanking_rails_shape(args.world, args.block, state_id, args.position);
         self.update_powered_state(args.world, args.block, args.position);
     }
 

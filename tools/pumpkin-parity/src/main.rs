@@ -5,7 +5,9 @@
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
 mod clientbound;
+mod clock_marker;
 mod combat;
+mod command_tree;
 mod damage_data;
 mod effect_data;
 mod effects;
@@ -27,6 +29,7 @@ mod noise_fill;
 mod geometry;
 mod structures;
 mod random;
+mod redstone;
 mod router;
 mod seeds;
 mod xp;
@@ -44,6 +47,10 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("structures") {
         // structures <seed> <dimension> <corpus> <out>
         structures::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("redstone") {
+        redstone::run(&args[2..]);
         return;
     }
     if args.get(1).map(String::as_str) == Some("features") {
@@ -100,6 +107,8 @@ fn main() {
         "packets" => packets::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
+        "clock_marker" => clock_marker::run(&corpus, &mut out),
+        "command_tree" => command_tree::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
         "enchant_data" => enchant_data::run(&corpus, &mut out),
