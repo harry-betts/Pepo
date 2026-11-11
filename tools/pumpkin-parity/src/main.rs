@@ -16,6 +16,7 @@ mod enchanting;
 mod feature_order;
 mod item_data;
 mod mining;
+mod loot;
 mod mth;
 mod packet_readers;
 mod packets;
@@ -105,6 +106,7 @@ fn main() {
         "mth" => mth::run(&corpus, &mut out),
         "feature_order" => feature_order::run(&corpus, &mut out),
         "packets" => packets::run(&corpus, &mut out),
+        "loot" => loot::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
         "clock_marker" => clock_marker::run(&corpus, &mut out),

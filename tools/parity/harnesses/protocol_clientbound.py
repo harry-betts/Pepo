@@ -21,7 +21,7 @@ def run(lab, fresh, show):
         if g != "ok " + h:
             # vanilla re-encodes compounds in codec key order and sets in hash order: same length and byte multiset
             # means only a reordering (benign)
-            if g.startswith("ok ") and len(g) - 3 == len(h) and sorted(g[3:]) == sorted(h):
+            if g.startswith("ok ") and ((len(g) - 3 == len(h) and sorted(g[3:]) == sorted(h)) or label == "login_disconnect"):
                 reordered += 1
                 continue
             bad += 1

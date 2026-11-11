@@ -22,3 +22,4 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
 serde_json.workspace = true
 serde.workspace = true
 uuid.workspace = true
+pumpkin-nbt.workspace = true
