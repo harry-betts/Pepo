@@ -3517,6 +3517,18 @@ mod tests {
                 SwingAnimationImpl::deserialize(&mut encoded.as_slice()).unwrap(),
                 animation
             );
+
+            let interact = InteractAnimationImpl {
+                animation_type,
+                duration: 6,
+            };
+            let mut interact_encoded = Vec::new();
+            interact.serialize(&mut interact_encoded).unwrap();
+            assert_eq!(interact_encoded, [id, 6]);
+            assert_eq!(
+                InteractAnimationImpl::deserialize(&mut interact_encoded.as_slice()).unwrap(),
+                interact
+            );
         }
     }
 
