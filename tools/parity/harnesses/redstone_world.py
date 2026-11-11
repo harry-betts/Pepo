@@ -8,6 +8,7 @@ delayed lamp-off, ...). Use `--show N` for more differing positions.
 """
 import collections
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -107,11 +108,11 @@ def scenarios():
                     f"setblock {ox + 1} {y + 1} 3 redstone_block", f"setblock {ox + 2} {y + 1} 3 redstone_block",
                     f"setblock {ox + 3} {y + 1} 3 redstone_block"]
         add("door_trapdoor_gate_power", build, t)
+    only = os.environ.get("REDSTONE_ONLY")
+    if only:
+        names = only.split(",")
+        out = [o for o in out if any(o[0].startswith(n) for n in names)]
     return out
-
-
-def script(lines_per_instance):
-    pass
 
 
 def instance_events(idx, name, build, ticks):
@@ -260,6 +261,11 @@ def run(lab, fresh=False, show=8):
     for idx, (name, build, ticks) in enumerate(instances):
         ox = idx * 16 + 2
         v, p = read_box(vc, ox), read_box(pc, ox)
+        if os.environ.get("REDSTONE_DUMP"):
+            print(f"  == {name} ticks={ticks}")
+            for k in sorted(set(v) | set(p)):
+                if k[1] >= Y0:
+                    print(f"      {k}: vanilla={v.get(k, 'air')} pumpkin={p.get(k, 'air')}")
         diffs = [(k, v.get(k, "air"), p.get(k, "air")) for k in sorted(set(v) | set(p)) if v.get(k) != p.get(k)]
         if diffs:
             bad += 1
