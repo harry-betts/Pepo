@@ -1037,17 +1037,23 @@ mod tests {
     fn container_read_does_not_wrap_invalid_slot_indices() {
         use crate::{item::Item, item_stack::ItemStack};
 
-        let mut records = Vec::new();
-        for slot in [-1, 0, 255, 256, i32::MAX] {
+        let record = |slot| {
             let mut record = NbtCompound::new();
             record.put_int("slot", slot);
             let mut stack = NbtCompound::new();
             ItemStack::new(1, &Item::DIAMOND).write_item_stack(&mut stack);
             record.put_compound("item", stack);
-            records.push(NbtTag::Compound(record));
-        }
+            NbtTag::Compound(record)
+        };
 
-        let parsed = ContainerImpl::read_data(&NbtTag::List(records)).unwrap();
+        let invalid = [-1, 0, 255, 256, i32::MAX]
+            .into_iter()
+            .map(record)
+            .collect();
+        assert!(ContainerImpl::read_data(&NbtTag::List(invalid)).is_none());
+
+        let valid = [record(0), record(255)];
+        let parsed = ContainerImpl::read_data(&NbtTag::List(Vec::from(valid))).unwrap();
         let slots: Vec<u8> = parsed.items.iter().map(|(slot, _)| *slot).collect();
         assert_eq!(slots, [0, 255]);
     }

@@ -4,6 +4,7 @@
 //! result line per case. The matching vanilla oracle (tools/parity/oracle/*.java) prints the same
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
 mod block_flags;
+mod container_component;
 mod clientbound;
 mod clock_marker;
 mod combat;
@@ -119,6 +120,7 @@ fn main() {
         "combat" => combat::run(&corpus, &mut out),
         "crafting" => crafting::run(&corpus, &mut out),
         "clock_marker" => clock_marker::run(&corpus, &mut out),
+        "container_component" => container_component::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),

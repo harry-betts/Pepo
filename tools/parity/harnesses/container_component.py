@@ -25,6 +25,8 @@ def corpus():
         [],
         [entry(0, stack())],
         [entry(255, stack("minecraft:diamond", 3))],
+        [entry(254, stack("minecraft:stone", 99))],
+        [entry(17, stack("minecraft:air"))],
         [entry(9, stack("minecraft:stone", 2)), entry(1, stack("minecraft:dirt"))],
         [entry(1, stack("minecraft:stone")), entry(1, stack("minecraft:diamond", 2))],
         [entry(0, stack("minecraft:stone", 4, {"minecraft:damage": 17,

@@ -12,7 +12,6 @@ use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::entity::EntityBase;
-use pumpkin_command::ArgumentType;
 use pumpkin_data::data_component_impl::combat::SwingAnimationType;
 use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
