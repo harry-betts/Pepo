@@ -55,7 +55,7 @@ pub fn available(level: i32, item: &ItemStack) -> Vec<(&'static Enchantment, i32
     let is_book = item.item == &Item::BOOK;
     let mut out = Vec::new();
     for e in table_enchantments() {
-        if !(is_book || e.can_enchant(item.item)) {
+        if !(is_book || e.is_primary_item(item.item)) {
             continue;
         }
         for l in (1..=e.max_level).rev() {

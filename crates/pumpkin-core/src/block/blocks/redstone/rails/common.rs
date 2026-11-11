@@ -80,6 +80,31 @@ pub(super) fn compute_placed_rail_shape(
     shape
 }
 
+/// Vanilla `onPlace` for straight rails reconnects them to neighbouring rails also when the block was set without a
+/// player (commands, pistons): recompute the shape from the neighbours, keeping the current axis when ambiguous.
+pub(super) fn reconnect_placed_rail(
+    world: &Arc<World>,
+    block: &Block,
+    state_id: BlockStateId,
+    block_pos: &BlockPos,
+) -> BlockStateId {
+    let mut props = RailProperties::new(state_id, block);
+    let facing = match props.shape() {
+        RailShape::EastWest | RailShape::AscendingEast | RailShape::AscendingWest => {
+            HorizontalFacing::East
+        }
+        _ => HorizontalFacing::North,
+    };
+    let shape = compute_placed_rail_shape(world, block_pos, facing);
+    if shape.as_shape() == props.shape() {
+        return state_id;
+    }
+    props.set_straight_shape(shape);
+    let new_state = props.to_state_id(block);
+    world.set_block_state(block_pos, new_state, BlockFlags::NOTIFY_ALL);
+    new_state
+}
+
 pub(super) fn update_flanking_rails_shape(
     world: &Arc<World>,
     block: &Block,

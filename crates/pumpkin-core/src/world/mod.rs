@@ -6577,7 +6577,15 @@ impl World {
     ) -> BlockStateId {
         let mut current_state_id = state_id;
         let block = Block::from_state_id(state_id);
-        for direction in BlockDirection::all() {
+        // Vanilla `Block.UPDATE_SHAPE_ORDER`: west, east, north, south, down, up.
+        for direction in [
+            BlockDirection::West,
+            BlockDirection::East,
+            BlockDirection::North,
+            BlockDirection::South,
+            BlockDirection::Down,
+            BlockDirection::Up,
+        ] {
             let neighbor_pos = pos.offset(direction.to_offset());
             let neighbor_state_id = self.get_block_state_id(&neighbor_pos);
             current_state_id = self.block_registry.get_state_for_neighbor_update(

@@ -1,3 +1,4 @@
+use crate::command::argument_types::client_parsed::{ClientParsed, WordArgumentType};
 use pumpkin_data::noise_settings::NoiseSettings;
 use pumpkin_data::placed_feature::PlacedFeature as PlacedFeatureKey;
 use pumpkin_data::structures::{Structure, StructureKeys, StructureType};
@@ -150,13 +151,19 @@ impl CommandExecutor for PlaceTemplateExecutor {
             );
         };
 
+        let rotation = match context.get_argument::<String>("rotation").map(String::as_str) {
+            Ok("clockwise_90") => Rotation::Clockwise90,
+            Ok("180") => Rotation::Rotate180,
+            Ok("counterclockwise_90") => Rotation::CounterClockwise90,
+            _ => Rotation::None,
+        };
         let mut placer = WorldBlockPlacer::new(context.world());
         pumpkin_world::generation::structure::template::place_template(
             &mut placer,
             &template,
             block_pos.0,
             (0, 0),
-            Rotation::None,
+            rotation,
             false,
             false,
             &[],
@@ -193,7 +200,7 @@ impl CommandExecutor for PlaceJigsawExecutor {
         let target = context.get_argument::<Identifier>("target")?.to_string();
         let max_depth = *context.get_argument::<i32>("max_depth")?;
 
-        let block_pos = BlockPosArgumentType::get_block_pos(context, "pos").unwrap_or_else(|_| {
+        let block_pos = BlockPosArgumentType::get_block_pos(context, "position").unwrap_or_else(|_| {
             let p = context.source.position;
             BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
         });
@@ -704,7 +711,18 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     argument("template", TemplateNameArgumentType)
                         .executes(PlaceTemplateExecutor)
                         .then(
-                            argument("pos", BlockPosArgumentType).executes(PlaceTemplateExecutor),
+                            argument("pos", BlockPosArgumentType)
+                                .executes(PlaceTemplateExecutor)
+                                .then(
+                                    argument(
+                                        "rotation",
+                                        ClientParsed::new(
+                                            WordArgumentType,
+                                            JavaClientArgumentType::TemplateRotation,
+                                        ),
+                                    )
+                                    .executes(PlaceTemplateExecutor),
+                                ),
                         ),
                 ),
             )
@@ -730,7 +748,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             argument("max_depth", IntegerArgumentType::new(1, 20))
                                 .executes(PlaceJigsawExecutor)
                                 .then(
-                                    argument("pos", BlockPosArgumentType)
+                                    argument("position", BlockPosArgumentType)
                                         .executes(PlaceJigsawExecutor),
                                 ),
                         ),

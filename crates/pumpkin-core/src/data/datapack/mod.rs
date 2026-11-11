@@ -1035,6 +1035,36 @@ impl DatapackManager {
         })
     }
 
+    /// Runs a function with macro arguments: lines starting with `$` have every `$(key)` replaced by the
+    /// matching argument (numbers as their text, strings unquoted) before being run; a macro line with a
+    /// missing key is skipped like vanilla's failed macro expansion.
+    pub fn execute_function_with_arguments(
+        &self,
+        server: &Arc<Server>,
+        source: &CommandSource,
+        name: &str,
+        arguments: &pumpkin_nbt::compound::NbtCompound,
+    ) -> Result<usize, String> {
+        self.visit_function_lines(name, |line| {
+            let expanded;
+            let line = if let Some(template) = line.strip_prefix('$') {
+                match expand_macro_line(template, arguments) {
+                    Some(l) => {
+                        expanded = l;
+                        expanded.as_str()
+                    }
+                    None => return,
+                }
+            } else {
+                line
+            };
+            server
+                .command_dispatcher
+                .load()
+                .handle_command(source, line);
+        })
+    }
+
     fn visit_function_lines(
         &self,
         name: &str,
@@ -2429,4 +2459,31 @@ mod tests {
                 .any(|r| r.registry_id == "minecraft:wolf_variant")
         );
     }
+}
+
+/// Expands `$(key)` placeholders; `None` when a key is missing or unterminated.
+fn expand_macro_line(template: &str, arguments: &pumpkin_nbt::compound::NbtCompound) -> Option<String> {
+    use pumpkin_nbt::tag::NbtTag;
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(start) = rest.find("$(") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        let end = after.find(')')?;
+        let key = &after[..end];
+        let text = match arguments.get(key)? {
+            NbtTag::String(s) => s.to_string(),
+            NbtTag::Byte(v) => v.to_string(),
+            NbtTag::Short(v) => v.to_string(),
+            NbtTag::Int(v) => v.to_string(),
+            NbtTag::Long(v) => v.to_string(),
+            NbtTag::Float(v) => v.to_string(),
+            NbtTag::Double(v) => v.to_string(),
+            other => format!("{other:?}"),
+        };
+        out.push_str(&text);
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    Some(out)
 }

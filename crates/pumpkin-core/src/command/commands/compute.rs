@@ -1146,6 +1146,55 @@ impl SuggestionProvider for ContextFloatProviderSuggestionProvider {
     }
 }
 
+/// Evaluates the `provider` argument of the current command as an int or float number provider and returns
+/// the NBT value `data modify ... compute` stores (`IntTag` / `FloatTag`, no scaling).
+pub(crate) fn compute_value_tag(
+    context: &CommandContext,
+    target_type: TargetType,
+    float: bool,
+) -> Result<NbtTag, CommandSyntaxError> {
+    let ctx = build_context(context, target_type)?;
+    if float {
+        let provider = ProviderArgumentType::get(context, ARG_FLOAT_PROVIDER)?;
+        let (v, _) = evaluate_float(provider, &ctx)?;
+        if v.is_nan() || v.is_infinite() {
+            return Err(ERROR_EVALUATION_FAILED.create_without_context());
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        Ok(NbtTag::Float(v as f32))
+    } else {
+        let provider = ProviderArgumentType::get(context, ARG_INT_PROVIDER)?;
+        let (v, _) = evaluate_int(provider, &ctx)?;
+        #[allow(clippy::cast_possible_truncation)]
+        Ok(NbtTag::Int(v as i32))
+    }
+}
+
+/// `integer <provider>` / `float <provider>` nodes with a custom executor per kind (used by `data modify`).
+pub(crate) fn provider_nodes_with<B: ArgumentBuilder, E1, E2>(builder: B, int_executor: E1, float_executor: E2) -> B
+where
+    E1: CommandExecutor + 'static,
+    E2: CommandExecutor + 'static,
+{
+    builder
+        .then(literal("integer").then(
+            argument(
+                ARG_INT_PROVIDER,
+                ClientParsed::new(ProviderArgumentType, JavaClientArgumentType::ContextIntProvider),
+            )
+            .suggests(ContextIntProviderSuggestionProvider)
+            .executes(int_executor),
+        ))
+        .then(literal("float").then(
+            argument(
+                ARG_FLOAT_PROVIDER,
+                ClientParsed::new(ProviderArgumentType, JavaClientArgumentType::ContextFloatProvider),
+            )
+            .suggests(ContextFloatProviderSuggestionProvider)
+            .executes(float_executor),
+        ))
+}
+
 fn add_provider_nodes<B: ArgumentBuilder>(builder: B, target_type: TargetType) -> B {
     builder
         .then(

@@ -3,7 +3,14 @@ use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
 
-use crate::command::argument_builder::{ArgumentBuilder, argument, command};
+use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
+use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
+use crate::command::argument_types::entity::EntityArgumentType;
+use crate::command::argument_types::identifier::IdentifierArgumentType;
+use crate::command::argument_types::nbt::NbtCompoundArgumentType;
+use crate::command::argument_types::nbt_path::{NbtPath, NbtPathArgumentType};
+use crate::command::commands::data::TargetKind;
+use pumpkin_nbt::tag::NbtTag;
 use crate::command::argument_types::function::FunctionArgumentType;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
@@ -37,18 +44,57 @@ impl SuggestionProvider for FunctionSuggestionProvider {
     }
 }
 
-struct FunctionExecutor;
+#[derive(Clone, Copy)]
+enum FunctionArgs {
+    None,
+    Inline,
+    With { kind: TargetKind, has_path: bool },
+}
+
+struct FunctionExecutor(FunctionArgs);
 
 impl CommandExecutor for FunctionExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let name_str = FunctionArgumentType::get(context, "name")?;
         let server = context.server();
 
-        let Ok(executed_count) =
-            server
-                .datapack_manager
-                .execute_function(server, &context.source, name_str)
-        else {
+        let result = match self.0 {
+            FunctionArgs::None => {
+                server
+                    .datapack_manager
+                    .execute_function(server, &context.source, name_str)
+            }
+            FunctionArgs::Inline => {
+                let args = NbtCompoundArgumentType::get(context, "arguments")?.clone();
+                server.datapack_manager.execute_function_with_arguments(
+                    server,
+                    &context.source,
+                    name_str,
+                    &args,
+                )
+            }
+            FunctionArgs::With { kind, has_path } => {
+                let accessor = kind.access(context, "source")?;
+                let data = accessor.get_data()?;
+                let root = NbtTag::Compound(data);
+                let tags = if has_path {
+                    context.get_argument::<NbtPath>("path")?.get(&root)?
+                } else {
+                    vec![root]
+                };
+                let Some(NbtTag::Compound(args)) = tags.into_iter().next() else {
+                    return Err(ERROR_UNKNOWN_FUNCTION
+                        .create_without_context(TextComponent::text(name_str.to_string())));
+                };
+                server.datapack_manager.execute_function_with_arguments(
+                    server,
+                    &context.source,
+                    name_str,
+                    &args,
+                )
+            }
+        };
+        let Ok(executed_count) = result else {
             return Err(ERROR_UNKNOWN_FUNCTION
                 .create_without_context(TextComponent::text(name_str.to_string())));
         };
@@ -90,11 +136,62 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         PermissionDefault::Op(PermissionLvl::Two),
     ));
 
+    let with_node = literal("with")
+        .then(
+            literal("block").then(
+                argument("source", BlockPosArgumentType)
+                    .executes(FunctionExecutor(FunctionArgs::With {
+                        kind: TargetKind::Block,
+                        has_path: false,
+                    }))
+                    .then(argument("path", NbtPathArgumentType).executes(FunctionExecutor(
+                        FunctionArgs::With {
+                            kind: TargetKind::Block,
+                            has_path: true,
+                        },
+                    ))),
+            ),
+        )
+        .then(
+            literal("entity").then(
+                argument("source", EntityArgumentType::Entity)
+                    .executes(FunctionExecutor(FunctionArgs::With {
+                        kind: TargetKind::Entity,
+                        has_path: false,
+                    }))
+                    .then(argument("path", NbtPathArgumentType).executes(FunctionExecutor(
+                        FunctionArgs::With {
+                            kind: TargetKind::Entity,
+                            has_path: true,
+                        },
+                    ))),
+            ),
+        )
+        .then(
+            literal("storage").then(
+                argument("source", IdentifierArgumentType)
+                    .executes(FunctionExecutor(FunctionArgs::With {
+                        kind: TargetKind::Storage,
+                        has_path: false,
+                    }))
+                    .then(argument("path", NbtPathArgumentType).executes(FunctionExecutor(
+                        FunctionArgs::With {
+                            kind: TargetKind::Storage,
+                            has_path: true,
+                        },
+                    ))),
+            ),
+        );
     dispatcher.register(
         command("function", DESCRIPTION).requires(PERMISSION).then(
             argument("name", FunctionArgumentType)
                 .suggests(FunctionSuggestionProvider)
-                .executes(FunctionExecutor),
+                .executes(FunctionExecutor(FunctionArgs::None))
+                .then(
+                    argument("arguments", NbtCompoundArgumentType)
+                        .executes(FunctionExecutor(FunctionArgs::Inline)),
+                )
+                .then(with_node),
         ),
     );
 }
