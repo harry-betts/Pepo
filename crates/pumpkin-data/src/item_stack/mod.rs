@@ -851,7 +851,7 @@ impl ItemStack {
         // Try to get item by registry key
         let item = Item::from_registry_key(registry_key)?;
 
-        let count = compound.get_int("count")? as u8;
+        let count = u8::try_from(compound.get_int("count")?).ok()?;
 
         // Create the item stack
         let mut item_stack = Self::new(count, item);
@@ -916,6 +916,24 @@ mod tests {
         assert!(!plain.are_items_and_components_equal(&customized));
         assert!(!customized.are_items_and_components_equal(&plain));
         assert!(customized.are_items_and_components_equal(&customized.clone()));
+    }
+
+    #[test]
+    fn item_stack_read_rejects_counts_that_wrap_u8() {
+        let read_count = |count| {
+            let mut compound = NbtCompound::new();
+            compound.put_string("id", "minecraft:diamond".to_owned());
+            compound.put_int("count", count);
+            ItemStack::read_item_stack(&compound)
+        };
+
+        assert_eq!(read_count(1).unwrap().item_count, 1);
+        assert_eq!(read_count(255).unwrap().item_count, 255);
+        // Preserve the existing zero-count/empty-stack interpretation.
+        assert!(read_count(0).unwrap().is_empty());
+        for count in [-1, 256, i32::MAX] {
+            assert!(read_count(count).is_none(), "count {count} must not wrap");
+        }
     }
 
     #[test]
