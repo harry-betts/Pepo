@@ -58,6 +58,10 @@ impl ClientPacket for CEntityAnimation {
 pub struct CSwingArm {
     pub entity_id: VarInt,
     pub off_hand: bool,
+    /// Serialized 26.3 `SwingAnimationType` id (none=0, whack=1, stab=2).
+    pub animation: i32,
+    /// Swing duration, in ticks.
+    pub duration: i32,
 }
 
 impl CSwingArm {
@@ -66,6 +70,23 @@ impl CSwingArm {
         Self {
             entity_id,
             off_hand,
+            animation: 1,
+            duration: 6,
+        }
+    }
+
+    #[must_use]
+    pub const fn with_animation(
+        entity_id: VarInt,
+        off_hand: bool,
+        animation: i32,
+        duration: i32,
+    ) -> Self {
+        Self {
+            entity_id,
+            off_hand,
+            animation,
+            duration,
         }
     }
 }
@@ -89,9 +110,8 @@ impl ClientPacket for CSwingArm {
         write.write_var_int(&self.entity_id)?;
         if *version >= JavaMinecraftVersion::V_26_3 {
             write.write_var_int(&VarInt(i32::from(self.off_hand)))?;
-            // The swing animation of the held item, whacking for 6 ticks is the default one
-            write.write_var_int(&VarInt(1))?;
-            write.write_var_int(&VarInt(6))?;
+            write.write_var_int(&VarInt(self.animation))?;
+            write.write_var_int(&VarInt(self.duration))?;
         } else if self.off_hand {
             write.write_u8(Animation::SwingOffhand as u8)?;
         } else {
@@ -108,4 +128,22 @@ pub enum Animation {
     SwingOffhand,
     CriticalEffect,
     MagicCriticaleffect,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CSwingArm;
+    use crate::{ClientPacket, VarInt};
+    use pumpkin_util::version::JavaMinecraftVersion;
+
+    #[test]
+    fn swing_animation_packet_writes_hand_type_and_duration() {
+        let packet = CSwingArm::with_animation(VarInt(42), true, 2, 9);
+        let mut bytes = Vec::new();
+        packet
+            .write_packet_data(&mut bytes, &JavaMinecraftVersion::V_26_3)
+            .unwrap();
+
+        assert_eq!(bytes, [42, 1, 2, 9]);
+    }
 }

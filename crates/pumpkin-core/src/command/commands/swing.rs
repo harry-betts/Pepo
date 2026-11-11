@@ -1,13 +1,19 @@
 use std::sync::Arc;
 
-use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
+use crate::command::argument_builder::{
+    ArgumentBuilder, LiteralArgumentBuilder, argument, command, literal,
+};
 use crate::command::argument_types::entity::EntityArgumentType;
+use crate::command::argument_types::swing_animation::SwingAnimationArgumentType;
+use crate::command::argument_types::time::TimeArgumentType;
 use crate::command::context::command_context::CommandContext;
 use crate::command::context::command_source::CommandSource;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::entity::EntityBase;
+use pumpkin_command::ArgumentType;
+use pumpkin_data::data_component_impl::combat::SwingAnimationType;
 use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
@@ -18,6 +24,8 @@ const DESCRIPTION: &str = "Causes entities to swing their arm.";
 const PERMISSION: &str = "minecraft:command.swing";
 
 const ARG_TARGETS: &str = "targets";
+const ARG_ANIMATION: &str = "animation";
+const ARG_DURATION: &str = "duration";
 
 const ERROR_NO_LIVING_ENTITY: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_SWING_FAILED_NOTLIVING,
@@ -34,6 +42,8 @@ fn perform_swing(
     source: &CommandSource,
     targets: &[Arc<dyn EntityBase>],
     hand: HandType,
+    animation: SwingAnimationType,
+    duration: i32,
 ) -> CommandExecutorResult {
     let mut living_count = 0;
     let mut first_living = None;
@@ -41,8 +51,8 @@ fn perform_swing(
     for target in targets {
         if let Some(living) = target.get_living_entity() {
             match hand {
-                HandType::MainHand => living.swing_hand(),
-                HandType::OffHand => living.swing_off_hand(),
+                HandType::MainHand => living.swing_with_animation(false, animation, duration),
+                HandType::OffHand => living.swing_with_animation(true, animation, duration),
             }
             if first_living.is_none() {
                 first_living = Some(target);
@@ -75,12 +85,30 @@ fn perform_swing(
     Ok(living_count)
 }
 
-struct TargetsExecutor(HandType);
+struct TargetsExecutor {
+    hand: HandType,
+    has_animation: bool,
+    has_duration: bool,
+}
 
 impl CommandExecutor for TargetsExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_entities(context, ARG_TARGETS)?;
-        perform_swing(context.source.as_ref(), &targets, self.0)
+        perform_swing(
+            context.source.as_ref(),
+            &targets,
+            self.hand,
+            if self.has_animation {
+                SwingAnimationArgumentType::get(context, ARG_ANIMATION)?
+            } else {
+                SwingAnimationType::Whack
+            },
+            if self.has_duration {
+                TimeArgumentType::get(context, ARG_DURATION)?
+            } else {
+                6
+            },
+        )
     }
 }
 
@@ -89,7 +117,13 @@ struct SelfExecutor;
 impl CommandExecutor for SelfExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let target = context.source.entity_or_err()?;
-        perform_swing(context.source.as_ref(), &[target], HandType::MainHand)
+        perform_swing(
+            context.source.as_ref(),
+            &[target],
+            HandType::MainHand,
+            SwingAnimationType::Whack,
+            6,
+        )
     }
 }
 
@@ -105,12 +139,40 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             .requires(PERMISSION)
             .then(
                 argument(ARG_TARGETS, EntityArgumentType::Entities)
-                    .executes(TargetsExecutor(HandType::MainHand))
-                    .then(literal("mainhand").executes(TargetsExecutor(HandType::MainHand)))
-                    .then(literal("offhand").executes(TargetsExecutor(HandType::OffHand))),
+                    .executes(TargetsExecutor {
+                        hand: HandType::MainHand,
+                        has_animation: false,
+                        has_duration: false,
+                    })
+                    .then(swing_hand("mainhand", HandType::MainHand))
+                    .then(swing_hand("offhand", HandType::OffHand)),
             )
             .executes(SelfExecutor),
     );
+}
+
+fn swing_hand(name: &'static str, hand: HandType) -> LiteralArgumentBuilder {
+    literal(name)
+        .executes(TargetsExecutor {
+            hand,
+            has_animation: false,
+            has_duration: false,
+        })
+        .then(
+            argument(ARG_ANIMATION, SwingAnimationArgumentType)
+                .executes(TargetsExecutor {
+                    hand,
+                    has_animation: true,
+                    has_duration: false,
+                })
+                .then(
+                    argument(ARG_DURATION, TimeArgumentType::new(1)).executes(TargetsExecutor {
+                        hand,
+                        has_animation: true,
+                        has_duration: true,
+                    }),
+                ),
+        )
 }
 
 #[cfg(test)]
@@ -137,5 +199,27 @@ mod tests {
 
         let result = dispatcher.parse_input("swing @e offhand", &source);
         assert!(result.errors.is_empty());
+
+        for input in [
+            "swing @e mainhand whack",
+            "swing @e mainhand none 1",
+            "swing @e offhand stab 1s",
+        ] {
+            let result = dispatcher.parse_input(input, &source);
+            assert!(result.errors.is_empty(), "failed to parse {input}");
+        }
+
+        let result = dispatcher.parse_input("swing @e mainhand invalid", &source);
+        assert!(!result.errors.is_empty());
+
+        let mut duration = pumpkin_command::string_reader::StringReader::new("1s");
+        assert_eq!(
+            ArgumentType::<pumpkin_command::source::DummySource>::parse(
+                &TimeArgumentType::new(1),
+                &mut duration,
+            ),
+            Ok(20),
+            "vanilla duration seconds should parse to ticks"
+        );
     }
 }
