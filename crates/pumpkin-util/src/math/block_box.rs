@@ -36,16 +36,17 @@ impl BlockBox {
         max_y: i32,
         max_z: i32,
     ) -> Self {
+        // vanilla `BoundingBox` constructor: per axis the smaller value becomes min (inconsistent bounds are swapped)
         Self {
             min: Vector3 {
-                x: min_x,
-                y: min_y,
-                z: min_z,
+                x: if min_x < max_x { min_x } else { max_x },
+                y: if min_y < max_y { min_y } else { max_y },
+                z: if min_z < max_z { min_z } else { max_z },
             },
             max: Vector3 {
-                x: max_x,
-                y: max_y,
-                z: max_z,
+                x: if min_x < max_x { max_x } else { min_x },
+                y: if min_y < max_y { max_y } else { min_y },
+                z: if min_z < max_z { max_z } else { min_z },
             },
         }
     }
@@ -149,10 +150,14 @@ impl BlockBox {
     /// * `x`, `y`, `z` – Amount to expand on each axis.
     #[must_use]
     pub const fn expand(&self, x: i32, y: i32, z: i32) -> Self {
-        Self {
-            min: Vector3::new(self.min.x - x, self.min.y - y, self.min.z - z),
-            max: Vector3::new(self.max.x + x, self.max.y + y, self.max.z + z),
-        }
+        Self::new(
+            self.min.x - x,
+            self.min.y - y,
+            self.min.z - z,
+            self.max.x + x,
+            self.max.y + y,
+            self.max.z + z,
+        )
     }
 
     /// Moves the box by the given offsets.

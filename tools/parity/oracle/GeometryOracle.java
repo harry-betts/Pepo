@@ -78,6 +78,7 @@ public class GeometryOracle {
                                 Optional<Vec3> h = b.clip(new Vec3(D(t[8]), D(t[9]), D(t[10])), new Vec3(D(t[11]), D(t[12]), D(t[13])));
                                 r = h.isPresent() ? v(h.get()) : "none";
                             }
+                            case "cliphit" -> r = b.clip(new Vec3(D(t[8]), D(t[9]), D(t[10])), new Vec3(D(t[11]), D(t[12]), D(t[13]))).isPresent() ? "hit" : "none";
                             default -> throw new IllegalArgumentException(t[7]);
                         }
                     }

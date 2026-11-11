@@ -1891,7 +1891,7 @@ mod random_positions_and_hypot {
                 &level2,
             );
             assert!(
-                (calculated - result as f32).abs() < 1e-4,
+                (calculated - f64::from(result)).abs() < 1e-4,
                 "Failed at pos={pos:?}: got {calculated}, expected {result}"
             );
         }

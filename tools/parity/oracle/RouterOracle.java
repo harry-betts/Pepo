@@ -90,6 +90,47 @@ public class RouterOracle {
                 out.println(biomeName(list(t[1]).findValue(tp)));
                 continue;
             }
+            if (t[0].equals("surf")) {
+                // surf <settings> <seed> x z: aquifer surface level estimate at the quart-aligned column
+                RandomState rs4 = state(t[1], Long.parseLong(t[2]));
+                int ax = (Integer.parseInt(t[3]) >> 2) << 2, az = (Integer.parseInt(t[4]) >> 2) << 2;
+                float sv = rs4.sampleBlockValueUncached(settings(t[1]).aquifers().orElseThrow().surfaceLevel(), ax, 0, az);
+                out.println(net.minecraft.util.Mth.floor(sv));
+                continue;
+            }
+            if (t[0].equals("floats")) {
+                // floats <settings> <seed> x y z: raw temperature humidity continents erosion depth ridges (f32 bits)
+                RandomState rs5 = state(t[1], Long.parseLong(t[2]));
+                NoiseRouter nr = settings(t[1]).noiseRouter();
+                int fx = Integer.parseInt(t[3]), fy = Integer.parseInt(t[4]), fz = Integer.parseInt(t[5]);
+                DensityFunction[] fs = {nr.temperature(), nr.vegetation(), nr.continents(), nr.erosion(), nr.depth(), nr.ridges()};
+                StringBuilder fb = new StringBuilder();
+                for (DensityFunction df : fs) fb.append(fb.length() > 0 ? " " : "").append(String.format("0x%08x", Float.floatToRawIntBits(rs5.sampleBlockValueUncached(df, fx, fy, fz))));
+                out.println(fb);
+                continue;
+            }
+            if (t[0].equals("spawn")) {
+                // spawn <settings> <seed>: NoiseSpawnFinder (x y z of the found position)
+                RandomState rs3 = state(t[1], Long.parseLong(t[2]));
+                net.minecraft.core.BlockPos bp = net.minecraft.world.level.levelgen.NoiseSpawnFinder.findSpawnPosition(
+                    settings(t[1]).spawnTarget(), rs3.samplersWithContext(SamplerContext.EMPTY_UNCACHED));
+                out.println(bp.getX() + " " + bp.getY() + " " + bp.getZ());
+                continue;
+            }
+            if (t[0].equals("zbiome")) {
+                // zbiome <settings> <seed> x y z (block coordinates): BiomeManager.getBiome with the zoom/fiddle
+                String st = t[1];
+                long sd = Long.parseLong(t[2]);
+                RandomState rs2 = state(st, sd);
+                BiomeResolver res = resolvers.computeIfAbsent(st + ":" + sd, k -> {
+                    Climate.Sampler cs2 = rs2.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+                    if (st.equals("end")) return TheEndBiomeSource.create(lookup.lookupOrThrow(Registries.BIOME)).createResolver(cs2);
+                    return MultiNoiseBiomeSource.createFromList(list(st.equals("nether") ? "nether" : "overworld")).createResolver(cs2);
+                });
+                net.minecraft.world.level.biome.BiomeManager bm = new net.minecraft.world.level.biome.BiomeManager(res, net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(sd));
+                out.println(biomeName(bm.getBiome(Integer.parseInt(t[3]), Integer.parseInt(t[4]), Integer.parseInt(t[5]))));
+                continue;
+            }
             if (t[0].equals("biome")) {
                 // biome <settings> <seed> bx by bz (quart coordinates)
                 String st = t[1];
