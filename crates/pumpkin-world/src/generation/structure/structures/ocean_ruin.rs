@@ -97,6 +97,10 @@ const BIG_RUINS_MOSSY: &[&str] = &[
 
 pub struct OceanRuinGenerator {
     pub is_warm: bool,
+    /// `large_probability` of the structure data (0.3 for both vanilla ruins).
+    pub large_probability: f32,
+    /// `cluster_probability` of the structure data (0.9 warm / 0.9 cold in vanilla 26.3 data).
+    pub cluster_probability: f32,
 }
 
 impl StructureGenerator for OceanRuinGenerator {
@@ -118,8 +122,8 @@ impl StructureGenerator for OceanRuinGenerator {
             rotation,
             &mut context.random,
             self.is_warm,
-            0.3,
-            0.7,
+            self.large_probability,
+            self.cluster_probability,
         );
 
         Some(StructurePosition {
