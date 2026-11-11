@@ -35,20 +35,25 @@ pub enum ScoreHolder {
 pub struct ResolvedScoreHolder {
     pub name: String,
     pub display_name: TextComponent,
+    /// The live entity name used by objective display auto-update, if one exists.
+    pub score_display_name: Option<TextComponent>,
 }
 
 impl ResolvedScoreHolder {
     fn named(name: String) -> Self {
         Self {
             display_name: TextComponent::text(name.clone()),
+            score_display_name: None,
             name,
         }
     }
 
     fn entity(entity: &dyn EntityBase) -> Self {
+        let display_name = entity.get_display_name();
         Self {
             name: entity.get_scoreboard_name(),
-            display_name: entity.get_display_name(),
+            display_name: display_name.clone(),
+            score_display_name: Some(display_name),
         }
     }
 

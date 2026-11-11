@@ -32,7 +32,10 @@ use crate::slot::{NormalSlot, Slot};
 use crate::inventory::Inventory;
 use pumpkin_data::data_component_impl::{PotDecorationsImpl, ProvidesPotteryPatternImpl};
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPES_CRAFTING};
+use pumpkin_data::recipes::{
+    CraftingRecipeTypes, RECIPES_CRAFTING, RECIPES_SPECIAL, RecipeIngredientTypes,
+    RecipeResultStruct, SpecialRecipeKind,
+};
 use pumpkin_data::screen::WindowType;
 use pumpkin_data::statistic::StatisticCategory;
 use pumpkin_data::tag;
@@ -55,6 +58,8 @@ pub struct RecipeResult {
     pub item_id: String,
     pub count: u8,
     pub pot_decorations: Option<[u16; 4]>,
+    /// Original component patch preserved when a recipe transmutes an item.
+    pub source: Option<ItemStack>,
     pub components: &'static [(DataComponent, &'static dyn DataComponentImpl)],
 }
 
@@ -68,7 +73,11 @@ impl RecipeResult {
         let item = pumpkin_data::item::Item::from_registry_key(key)
             .unwrap_or(&pumpkin_data::item::Item::AIR);
         let mut stack = ItemStack::new(self.count, item);
+        if let Some(source) = &self.source {
+            stack.patch.clone_from(&source.patch);
+        }
         for (component, value) in self.components {
+            stack.patch.retain(|(id, _)| id != component);
             stack.patch.push((*component, Some(value.clone_dyn())));
         }
         if let Some(sherds) = self.pot_decorations {
@@ -114,6 +123,55 @@ fn perfect_matching(matrix: &[Vec<bool>], ingredients: usize) -> bool {
         false
     }
     assign(matrix, 0, &mut vec![false; ingredients])
+}
+
+/// Matches and assembles the data-driven vanilla transmute operation. Ingredient
+/// counts refer to occupied slots, and input takes precedence over material when
+/// the ingredient sets overlap, as in TransmuteRecipe.matches.
+fn transmute_result(
+    inventory: &dyn RecipeInputInventory,
+    input: &RecipeIngredientTypes,
+    material: &RecipeIngredientTypes,
+    material_range: (i32, i32),
+    result: Option<&RecipeResultStruct>,
+    add_material_count: bool,
+) -> Option<RecipeResult> {
+    let mut source = None;
+    let mut materials = 0;
+    for slot in 0..inventory.size() {
+        let stack = inventory.get_stack(slot);
+        if stack.is_empty() {
+            continue;
+        }
+        if input.match_item(stack.item) {
+            if source.is_some() {
+                return None;
+            }
+            source = Some(stack);
+        } else if material.match_item(stack.item) {
+            materials += 1;
+        } else {
+            return None;
+        }
+    }
+    let source = source?;
+    if !(material_range.0..=material_range.1).contains(&materials) {
+        return None;
+    }
+    let count =
+        i32::from(result.map_or(1, |r| r.count)) + if add_material_count { materials } else { 0 };
+    let output = RecipeResult {
+        item_id: result.map_or_else(|| source.item.registry_key.to_owned(), |r| r.id.to_owned()),
+        count: u8::try_from(count).ok()?,
+        pot_decorations: None,
+        components: result.map_or(&[], |r| r.components),
+        source: Some(source.clone()),
+    };
+    // Recoloring to the same effective item/components consumes no recipe.
+    if count == 1 && source.are_items_and_components_equal(&output.to_item_stack()) {
+        return None;
+    }
+    Some(output)
 }
 
 /// Checks if a recipe pattern is symmetrical horizontally.
@@ -235,6 +293,7 @@ fn recipe_matches(
                 item_id: result.id.to_string(),
                 count: result.count,
                 pot_decorations: None,
+                source: None,
                 components: result.components,
             })
         }
@@ -262,6 +321,7 @@ fn recipe_matches(
                 item_id: result.id.to_string(),
                 count: result.count,
                 pot_decorations: None,
+                source: None,
                 components: result.components,
             })
         }
@@ -270,29 +330,7 @@ fn recipe_matches(
             material,
             result,
             ..
-        }) => {
-            if count != 2 {
-                return None;
-            }
-            // One stack must be the input and the other the material (in either slot order).
-            let stacks: Vec<_> = (0..inventory.size())
-                .map(|i| inventory.get_stack(i))
-                .filter(|s| !s.is_empty())
-                .collect();
-            let matrix: Vec<Vec<bool>> = stacks
-                .iter()
-                .map(|s| vec![input.match_item(s.item), material.match_item(s.item)])
-                .collect();
-            if !perfect_matching(&matrix, 2) {
-                return None;
-            }
-            Some(RecipeResult {
-                item_id: result.id.to_string(),
-                count: result.count,
-                pot_decorations: None,
-                components: result.components,
-            })
-        }
+        }) => transmute_result(inventory, input, material, (1, 1), Some(result), false),
         GenericRecipe::Vanilla(CraftingRecipeTypes::CraftingDecoratedPot { .. }) => {
             if count != 4 || inventory.get_width() != 3 || inventory.get_height() != 3 {
                 return None;
@@ -316,6 +354,7 @@ fn recipe_matches(
                 item_id: "minecraft:decorated_pot".to_string(),
                 count: 1,
                 pot_decorations: Some(sherds),
+                source: None,
                 components: &[],
             })
         }
@@ -369,6 +408,7 @@ fn recipe_matches(
                 item_id: result.item_id.clone(),
                 count: result.count,
                 pot_decorations: None,
+                source: None,
                 components: &[],
             })
         }
@@ -396,6 +436,7 @@ fn recipe_matches(
                 item_id: result.item_id.clone(),
                 count: result.count,
                 pot_decorations: None,
+                source: None,
                 components: &[],
             })
         }
@@ -441,6 +482,34 @@ pub fn match_crafting_recipe(
             top_y,
             count,
             inventory,
+        ) {
+            return Some(result);
+        }
+    }
+
+    // Map cloning is the transmute form whose empty result keeps the input
+    // item and whose material range allows more than one occupied map slot.
+    for recipe in RECIPES_SPECIAL {
+        if recipe.kind != SpecialRecipeKind::MapCloning {
+            continue;
+        }
+        let input = recipe
+            .ingredients
+            .iter()
+            .find(|(role, _)| *role == "input")
+            .map(|(_, ingredient)| ingredient)?;
+        let material = recipe
+            .ingredients
+            .iter()
+            .find(|(role, _)| *role == "material")
+            .map(|(_, ingredient)| ingredient)?;
+        if let Some(result) = transmute_result(
+            inventory,
+            input,
+            material,
+            recipe.material_count.unwrap_or((1, 1)),
+            recipe.result.as_ref(),
+            recipe.add_material_count_to_result,
         ) {
             return Some(result);
         }
@@ -718,7 +787,10 @@ mod matching_tests {
     fn matching_is_not_first_fit() {
         // stack 0 fits both ingredients, stack 1 only ingredient 0: first-fit would fail.
         assert!(perfect_matching(&[vec![true, true], vec![true, false]], 2));
-        assert!(!perfect_matching(&[vec![true, false], vec![true, false]], 2));
+        assert!(!perfect_matching(
+            &[vec![true, false], vec![true, false]],
+            2
+        ));
         assert!(!perfect_matching(&[vec![true, true]], 2));
     }
 }
