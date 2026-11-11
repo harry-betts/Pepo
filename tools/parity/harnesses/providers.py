@@ -79,10 +79,68 @@ def corpus():
     for _ in range(400):
         mn, h, sea = rng.choice(dims)
         yield f"anchor {mn} {h} {sea} {J(anchor())}"
+    # Pin sea-level-relative sampling in multiple dimensions for each provider path.
+    for kind, mn, h, sea in [
+        ("xoro", -64, 384, 63),
+        ("legacy", 0, 128, 32),
+        ("xoro", -64, 320, 0),
+    ]:
+        for p in [
+            {
+                "type": "minecraft:uniform",
+                "min_inclusive": {"relative_to_sea_level": -8},
+                "max_inclusive": {"relative_to_sea_level": 8},
+            },
+            {
+                "type": "minecraft:trapezoid",
+                "min_inclusive": {"relative_to_sea_level": -8},
+                "max_inclusive": {"relative_to_sea_level": 8},
+                "plateau": 4,
+            },
+            {
+                "type": "minecraft:very_biased_to_bottom",
+                "min_inclusive": {"relative_to_sea_level": -8},
+                "max_inclusive": {"relative_to_sea_level": 8},
+                "inner": 3,
+            },
+            {"relative_to_sea_level": 5},
+        ]:
+            yield f"height {kind} 424242 8 {mn} {h} {sea} {J(p)}"
+            yield f"structure_height {kind} 424242 8 {mn} {h} {sea} {J(p)}"
+            if p.get("type") != "minecraft:very_biased_to_bottom":
+                yield f"carver_height {kind} 424242 8 {mn} {h} {sea} {J(p)}"
+    followup = {
+        "type": "minecraft:uniform",
+        "min_inclusive": {"absolute": -100},
+        "max_inclusive": {"absolute": 100},
+    }
+    equal_bound_cases = [
+        {
+            "type": "minecraft:uniform",
+            "min_inclusive": {"absolute": 7},
+            "max_inclusive": {"absolute": 7},
+        },
+        {
+            "type": "minecraft:trapezoid",
+            "min_inclusive": {"absolute": 7},
+            "max_inclusive": {"absolute": 7},
+        },
+        {
+            "type": "minecraft:very_biased_to_bottom",
+            "min_inclusive": {"absolute": 0},
+            "max_inclusive": {"absolute": 1},
+            "inner": 1,
+        },
+        {"relative_to_sea_level": 5},
+        {"type": "minecraft:constant", "value": {"relative_to_sea_level": 5}},
+    ]
+    for p in equal_bound_cases:
+        for operation in ("structure_sequence", "world_sequence"):
+            yield f"{operation} xoro 314159 8 -64 384 32 {J(p)} {J(followup)}"
+        if p.get("type") != "minecraft:very_biased_to_bottom":
+            yield f"carver_sequence xoro 314159 8 -64 384 32 {J(p)} {J(followup)}"
     for _ in range(600):
-        # NOTE: Pumpkin's HeightProvider::get has no sea-level parameter (always 63; KNOWN_ISSUES), so heights use sea 63.
-        mn, h, _sea = rng.choice(dims)
-        sea = 63
+        mn, h, sea = rng.choice(dims)
         a, b = anchor(), anchor()
         t = rng.randrange(4)
         if t == 0:
@@ -97,4 +155,8 @@ def corpus():
                 p["inner"] = rng.randint(1, 10)
         else:
             p = a
-        yield f"height {rng.choice(['xoro', 'legacy'])} {rng.randint(-2**63, 2**63 - 1)} 30 {mn} {h} {sea} {J(p)}"
+        case = f"{rng.choice(['xoro', 'legacy'])} {rng.randint(-2**63, 2**63 - 1)} 30 {mn} {h} {sea} {J(p)}"
+        yield f"height {case}"
+        yield f"structure_height {case}"
+        if p.get("type") != "minecraft:very_biased_to_bottom":
+            yield f"carver_height {case}"

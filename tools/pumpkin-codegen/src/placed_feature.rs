@@ -519,6 +519,10 @@ pub fn value_to_block_predicate(v: &Value) -> TokenStream {
 /// # Returns
 /// A `HeightProvider` variant token stream, or `compile_error!` for unknown types.
 pub fn value_to_height_provider(v: &Value) -> TokenStream {
+    if v.is_object() && v.get("type").is_none() {
+        let y = value_to_y_offset(v);
+        return quote! { HeightProvider::Constant(#y) };
+    }
     let type_str = v["type"].as_str().unwrap_or("");
     match type_str {
         "minecraft:uniform" => {
@@ -561,15 +565,8 @@ pub fn value_to_height_provider(v: &Value) -> TokenStream {
             }
         }
         "minecraft:constant" => {
-            // constant height provider wraps a y_offset
             let y = value_to_y_offset(&v["value"]);
-            // Map to uniform with same min/max
-            quote! {
-                HeightProvider::Uniform(UniformHeightProvider {
-                    min_inclusive: #y,
-                    max_inclusive: #y,
-                })
-            }
+            quote! { HeightProvider::Constant(#y) }
         }
         other => {
             let msg = format!("unknown height provider: {other}");
