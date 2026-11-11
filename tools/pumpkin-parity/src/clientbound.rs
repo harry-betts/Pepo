@@ -155,4 +155,7 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "set_score2", CUpdateScore::new("player".to_string(), "obj".to_string(), vi(5), None, Some(NumberFormat::Blank)));
     emit(o, "play", "set_objective", CUpdateObjectives::new("obj".to_string(), Mode::Add, t.clone(), RenderType::Hearts, Some(NumberFormat::Fixed(t.clone()))));
     emit(o, "play", "animate", CEntityAnimation::new(vi(4), Animation::LeaveBed));
+    // ---- previously missing packets ----
+    emit(o, "play", "add_transient_block", pumpkin_protocol::java::client::play::CAddTransientBlock::new(bp, vi(1234)));
+    emit(o, "configuration", "keep_alive", pumpkin_protocol::java::client::config::CConfigKeepAlive::new(-9));
 }

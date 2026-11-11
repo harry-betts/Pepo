@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fs};
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
+use quote::{ToTokens, format_ident, quote};
 use serde::Deserialize;
 
 /// Deserialized recipe entry from `recipes.json`, tagged by the `"type"` field.
@@ -428,6 +428,89 @@ impl ToTokens for CraftingDecoratedPotStruct {
     }
 }
 
+/// Token streams for every special crafting recipe (see `SpecialRecipe`).
+fn special_recipe_tokens(dir: &std::path::Path) -> Vec<TokenStream> {
+    let mut paths: Vec<_> = fs::read_dir(dir)
+        .expect("Missing recipe directory")
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|ext| ext == "json"))
+        .collect();
+    paths.sort();
+    let mut out = Vec::new();
+    for path in paths {
+        let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read recipe")).expect("recipe json");
+        let ty = v["type"].as_str().unwrap_or_default().strip_prefix("minecraft:").unwrap_or_default().to_owned();
+        let kind = match (ty.as_str(), stem.as_str()) {
+            ("crafting_special_bannerduplicate", _) => "BannerDuplicate",
+            ("crafting_special_bookcloning", _) => "BookCloning",
+            ("crafting_special_firework_rocket", _) => "FireworkRocket",
+            ("crafting_special_firework_star", _) => "FireworkStar",
+            ("crafting_special_firework_star_fade", _) => "FireworkStarFade",
+            ("crafting_special_mapextending", _) => "MapExtending",
+            ("crafting_special_repairitem", _) => "RepairItem",
+            ("crafting_special_shielddecoration", _) => "ShieldDecoration",
+            ("crafting_dye", _) => "Dye",
+            ("crafting_imbue", _) => "Imbue",
+            ("crafting_transmute", "map_cloning") => "MapCloning",
+            _ => continue,
+        };
+        let kind = format_ident!("{kind}");
+        let mut ingredients: Vec<TokenStream> = Vec::new();
+        let mut collect = |role: String, value: &serde_json::Value| {
+            let ing: RecipeIngredientTypes = serde_json::from_value(value.clone()).expect("ingredient");
+            ingredients.push(quote! { (#role, #ing) });
+        };
+        if let Some(obj) = v.as_object() {
+            for (key, value) in obj {
+                match key.as_str() {
+                    "type" | "category" | "group" | "result" | "material_count" | "add_material_count_to_result" => {}
+                    "shapes" => {
+                        for (shape, ing) in value.as_object().expect("shapes") {
+                            collect(format!("shapes/{shape}"), ing);
+                        }
+                    }
+                    _ => collect(key.clone(), value),
+                }
+            }
+        }
+        let group = v["group"].as_str().map_or_else(|| quote! { None }, |g| quote! { Some(#g) });
+        let result = match v.get("result") {
+            Some(r) if r.get("id").is_some() => {
+                let r: RecipeResultStruct = serde_json::from_value(r.clone()).expect("result");
+                quote! { Some(#r) }
+            }
+            _ => quote! { None },
+        };
+        let (count, add) = (
+            v.get("material_count").map_or_else(
+                || quote! { None },
+                |m| {
+                    let min = m["min"].as_i64().unwrap_or(1) as i32;
+                    let max = m["max"].as_i64().unwrap_or(min.into()) as i32;
+                    quote! { Some((#min, #max)) }
+                },
+            ),
+            v.get("add_material_count_to_result").and_then(serde_json::Value::as_bool).unwrap_or(false),
+        );
+        let id = format!("minecraft:{stem}");
+        out.push(quote! {
+            SpecialRecipe {
+                recipe_id: #id,
+                kind: SpecialRecipeKind::#kind,
+                group: #group,
+                ingredients: &[#(#ingredients),*],
+                result: #result,
+                material_count: #count,
+                add_material_count_to_result: #add,
+            }
+        });
+    }
+    out
+}
+
 /// Deserialized recipe result specifying the output item and count.
 #[derive(Deserialize)]
 pub struct RecipeResultStruct {
@@ -610,6 +693,8 @@ pub fn build() -> TokenStream {
     let mut smithing_trim_recipes = Vec::new();
     let mut smithing_transform_recipes = Vec::new();
 
+    let special_recipes = special_recipe_tokens(dir);
+
     for (recipe_id, recipe) in recipes_assets {
         match recipe {
             RecipeTypes::Blasting(recipe) => {
@@ -639,7 +724,10 @@ pub fn build() -> TokenStream {
                 crafting_recipes.push(recipe.to_token_stream());
             }
             RecipeTypes::CraftingTransmute(recipe) => {
-                crafting_recipes.push(recipe.to_token_stream());
+                // map_cloning has an empty result (the input map is copied): it lives in RECIPES_SPECIAL
+                if recipe_id != "minecraft:map_cloning" {
+                    crafting_recipes.push(recipe.to_token_stream());
+                }
             }
             RecipeTypes::CraftingDecoratedPot(recipe) => {
                 crafting_recipes.push(recipe.to_token_stream());
@@ -857,6 +945,43 @@ pub fn build() -> TokenStream {
         ];
         pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
             #(#smithing_transform_recipes),*
+        ];
+
+        /// Which special crafting recipe (hard-coded matching/behaviour, data only gives the ingredients).
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+        pub enum SpecialRecipeKind {
+            BannerDuplicate,
+            BookCloning,
+            FireworkRocket,
+            FireworkStar,
+            FireworkStarFade,
+            MapExtending,
+            RepairItem,
+            ShieldDecoration,
+            /// `crafting_dye`: dye a target item (leather armor, wolf armor, bundles ...).
+            Dye,
+            /// `crafting_imbue`: tipped arrows (lingering potion + arrows).
+            Imbue,
+            /// `crafting_transmute` map_cloning: result is a copy of the input with `material_count` added.
+            MapCloning,
+        }
+
+        /// Data of a special crafting recipe: `ingredients` are (role, ingredient) pairs, e.g. ("banner", ..),
+        /// ("dye", ..), ("shapes/burst", ..); `result` is None when the result derives from the input.
+        #[derive(Clone, Debug, Serialize)]
+        pub struct SpecialRecipe {
+            pub recipe_id: &'static str,
+            pub kind: SpecialRecipeKind,
+            pub group: Option<&'static str>,
+            pub ingredients: &'static [(&'static str, RecipeIngredientTypes)],
+            pub result: Option<RecipeResultStruct>,
+            /// `material_count` range of map_cloning (min, max)
+            pub material_count: Option<(i32, i32)>,
+            pub add_material_count_to_result: bool,
+        }
+
+        pub static RECIPES_SPECIAL: &[SpecialRecipe] = &[
+            #(#special_recipes),*
         ];
 
         #[derive(Clone, Debug, Serialize)]

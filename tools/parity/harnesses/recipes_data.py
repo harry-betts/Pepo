@@ -43,7 +43,7 @@ def run(lab, fresh, show):
             want[f"shaped|{d.get('group', '')}|{d.get('category', 'misc')}|{str(d.get('show_notification', True)).lower()}|{'/'.join(d['pattern'])}|{';'.join(k)}|{res(d['result'])}"] += 1
         elif t == "crafting_shapeless":
             want[f"shapeless|{d.get('group', '')}|{d.get('category', 'misc')}|{';'.join(sorted(ing(i) for i in d['ingredients']))}|{res(d['result'])}"] += 1
-        elif t == "crafting_transmute":
+        elif t == "crafting_transmute" and not f.endswith("/map_cloning.json"):
             want[f"transmute|{d.get('group', '')}|{d.get('category', 'misc')}|{ing(d['input'])}|{ing(d['material'])}|{res(d['result'])}"] += 1
         elif t == "crafting_decorated_pot":
             want[f"decorated_pot|{d.get('category', 'misc')}"] += 1
@@ -55,8 +55,24 @@ def run(lab, fresh, show):
             want[f"smithing_trim|{ing(d['template'])}|{ing(d['base'])}|{ing(d['addition'])}|{d['pattern']}"] += 1
         elif t == "smithing_transform":
             want[f"smithing_transform|{ing(d['template'])}|{ing(d['base'])}|{ing(d['addition'])}|{res(d['result'])}"] += 1
-        elif t.startswith("crafting_special") or t in ("crafting_dye", "crafting_imbue"):
-            want["special"] += 1
+        elif t.startswith("crafting_special") or t in ("crafting_dye", "crafting_imbue") or f.endswith("/map_cloning.json"):
+            kind = {"crafting_special_bannerduplicate": "BannerDuplicate", "crafting_special_bookcloning": "BookCloning",
+                    "crafting_special_firework_rocket": "FireworkRocket", "crafting_special_firework_star": "FireworkStar",
+                    "crafting_special_firework_star_fade": "FireworkStarFade", "crafting_special_mapextending": "MapExtending",
+                    "crafting_special_repairitem": "RepairItem", "crafting_special_shielddecoration": "ShieldDecoration",
+                    "crafting_dye": "Dye", "crafting_imbue": "Imbue", "crafting_transmute": "MapCloning"}[t]
+            ings = []
+            for k, v in d.items():
+                if k in ("type", "category", "group", "result", "material_count", "add_material_count_to_result"):
+                    continue
+                if k == "shapes":
+                    ings += [f"shapes/{a}={ing(b)}" for a, b in v.items()]
+                else:
+                    ings.append(f"{k}={ing(v)}")
+            mc = d.get("material_count")
+            mcs = f"Some(({mc['min']}, {mc['max']}))" if mc else "None"
+            r = d.get("result", {})
+            want[f"special|{kind}|{d.get('group', '')}|{';'.join(sorted(ings))}|{res(r) if 'id' in r else '-'}|{mcs}|{str(d.get('add_material_count_to_result', False)).lower()}"] += 1
         # brewing recipes are handled by potion_brewing (not compared here)
     r = subprocess.run([str(lab.probe_binary()), "recipes"], capture_output=True, text=True)
     if r.returncode:
@@ -65,9 +81,6 @@ def run(lab, fresh, show):
     bad = 0
     for k in sorted(set(want) | set(have)):
         if want[k] != have[k]:
-            if k == "special":
-                print(f"  special recipes: vanilla {want[k]} pumpkin {have[k]} (informational: Pumpkin merges/omits specials)")
-                continue
             bad += 1
             if bad <= show * 3:
                 print(f"  vanilla x{want[k]} pumpkin x{have[k]}: {k[:230]}")
