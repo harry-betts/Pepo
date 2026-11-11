@@ -24,6 +24,8 @@ mod features;
 mod noise;
 mod providers;
 mod noise_fill;
+mod geometry;
+mod structures;
 mod random;
 mod router;
 mod seeds;
@@ -37,6 +39,11 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("worldgen") {
         // worldgen <root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>
         worldgen::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("structures") {
+        // structures <seed> <dimension> <corpus> <out>
+        structures::run(&args[2..]);
         return;
     }
     if args.get(1).map(String::as_str) == Some("features") {
@@ -85,6 +92,8 @@ fn main() {
         "router" => router::run(&corpus, &mut out),
         "providers" => providers::run(&corpus, &mut out),
         "noise_fill" => noise_fill::run(&corpus, &mut out),
+        "columns" => noise_fill::run_columns(&corpus, &mut out),
+        "geometry" => geometry::run(&corpus, &mut out),
         "noise" => noise::run(&corpus, &mut out),
         "mth" => mth::run(&corpus, &mut out),
         "feature_order" => feature_order::run(&corpus, &mut out),

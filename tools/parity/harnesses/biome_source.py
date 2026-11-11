@@ -34,3 +34,9 @@ def corpus():
                     r = 800
                     x, z = rng.randint(-r, r), rng.randint(-r, r)
                 yield f"biome {s} {seed} {x} {rng.randint(*yb)} {z}"
+    # BiomeManager zoom (block coordinates)
+    for s in ("overworld", "nether", "end"):
+        for seed in SEEDS:
+            for i in range(300):
+                r = 40 if i < 100 else 4000
+                yield f"zbiome {s} {seed} {rng.randint(-r, r)} {rng.randint(-60, 120) if s == 'overworld' else rng.randint(0, 120)} {rng.randint(-r, r)}"

@@ -82,12 +82,10 @@ impl StructureGenerator for NetherFossilGenerator {
 
         let mut y = initial_y;
         if let Some(sampler) = context.height_sampler.as_deref_mut() {
-            let mut checked_column = false;
             while y > context.sea_level {
                 let Some(current) = sampler.sample_column_block(x, z, y) else {
                     break;
                 };
-                checked_column = true;
                 y -= 1;
                 let below = sampler
                     .sample_column_block(x, z, y)
@@ -100,7 +98,8 @@ impl StructureGenerator for NetherFossilGenerator {
                 }
             }
 
-            if checked_column && y <= context.sea_level {
+            // vanilla: `if (y <= seaLevel) return Optional.empty()`, also when the scan loop never ran
+            if y <= context.sea_level {
                 return None;
             }
         }

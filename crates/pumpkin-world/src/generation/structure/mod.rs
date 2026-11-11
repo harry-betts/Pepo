@@ -32,7 +32,7 @@ use crate::{
     },
 };
 
-pub(crate) mod height_sampler;
+pub mod height_sampler;
 pub mod piece;
 pub mod placement;
 pub mod shiftable_piece;
@@ -157,6 +157,8 @@ fn generate_structure_position_checked(
                 is_warm: structure
                     .biome_temp
                     .map_or(key == StructureKeys::OceanRuinWarm, |t| t == "warm"),
+                large_probability: 0.3,
+                cluster_probability: 0.9,
             };
             generator
                 .get_structure_position(context)

@@ -1678,6 +1678,27 @@ impl ProtoChunk {
         self.stage = StagedChunkEnum::StructureStart;
     }
 
+    /// Structure starts owned by this chunk as `(debug key name, bounding box, piece count)` (parity probes).
+    #[must_use]
+    pub fn structure_start_summaries(&self) -> Vec<(String, [i32; 6], usize)> {
+        self.structure_starts
+            .iter()
+            .filter_map(|(key, inst)| match inst {
+                StructureInstance::Start(pos) => {
+                    let b = pos.get_adjusted_bounding_box(key);
+                    let n = pos
+                        .collector
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .pieces
+                        .len();
+                    Some((format!("{key:?}"), [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], n))
+                }
+                StructureInstance::Reference(_) => None,
+            })
+            .collect()
+    }
+
     /// Attempts to create and store the selected structure start in this chunk.
     fn try_set_structure_start<'a>(
         &mut self,
