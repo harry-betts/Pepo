@@ -211,66 +211,57 @@ impl SurfaceTerrainBuilder {
         sea_level: i32,
         random_deriver: &XoroshiroSplitter,
     ) {
-        let iceburg_surface_noise =
-            (self.iceberg_surface_noise.sample(x as f64, 0.0, z as f64) * 8.25).abs();
-
-        let iceburg_pillar_noise =
+        // Mirrors vanilla `frozenOceanExtension`: the noise values are f32, everything after widening is f64.
+        let surface_noise =
+            (f64::from(self.iceberg_surface_noise.sample(f64::from(x), 0.0, f64::from(z))) * 8.25).abs();
+        let pillar_noise = f64::from(
             self.iceberg_pillar_noise
-                .sample(x as f64 * 1.28, 0.0, z as f64 * 1.28)
-                * 15.0;
+                .sample(f64::from(x) * 1.28, 0.0, f64::from(z) * 1.28)
+                * 15.0f32,
+        );
+        let threshold = surface_noise.min(pillar_noise);
+        if threshold <= 1.8 {
+            return;
+        }
+        let roof_noise = (f64::from(
+            self.iceberg_pillar_roof_noise
+                .sample(f64::from(x) * 1.17, 0.0, f64::from(z) * 1.17),
+        ) * 1.5)
+            .abs();
+        let mut height = (threshold * threshold * 1.2).min((roof_noise * 40.0).ceil() + 14.0);
+        // Biome.shouldMeltFrozenOceanIcebergSlightly: temperature at (x, seaLevel, z) > 0.1
+        let temperature = biome
+            .weather
+            .compute_temperature(f64::from(x), sea_level, f64::from(z), sea_level);
+        if temperature > 0.1f32 {
+            height -= 2.0;
+        }
+        if height <= 2.0 {
+            return;
+        }
+        let bottom_block = (f64::from(sea_level) - height - 7.0) as i32;
+        let top = height + f64::from(sea_level);
+        let top_block = top as i32;
 
-        let threshold = iceburg_surface_noise.min(iceburg_pillar_noise);
-        if threshold > 1.8 {
-            let iceburg_pillar_roof_noise =
-                (self
-                    .iceberg_pillar_roof_noise
-                    .sample(x as f64 * 1.17, 0.0, z as f64 * 1.17)
-                    * 1.5)
-                    .abs();
+        let mut rand = random_deriver.split_pos(x, 0, z);
+        let snow_block_count = 2 + rand.next_bounded_i32(4);
+        let snow_bottom = sea_level + 18 + rand.next_bounded_i32(10);
+        let mut snow_blocks = 0;
 
-            let scaled_threshold = threshold * threshold * 1.2;
-            let scaled_roof_noise = (iceburg_pillar_roof_noise * 40.0).ceil() + 14.0;
-
-            let mut block_threshold = scaled_threshold.min(scaled_roof_noise);
-
-            // TODO: Cache this
-            let temperature = biome
-                .weather
-                .compute_temperature(x as f64, sea_level, z as f64, sea_level);
-            if temperature > 0.1f32 {
-                block_threshold -= 2.0;
-            }
-
-            let (top_block, bottom_block) = if block_threshold > 2.0 {
-                let value = sea_level as f32 - block_threshold - 7.0;
-                (block_threshold as i32 + sea_level, value as i32)
-            } else {
-                (0, 0)
-            };
-
-            let mut rand = random_deriver.split_pos(x, 0, z);
-            let snow_block_count = 2 + rand.next_bounded_i32(4);
-            let snow_bottom = sea_level + 18 + rand.next_bounded_i32(10);
-            let mut snow_blocks = 0;
-
-            let top_y = current_top_y.max(top_block + 1);
-
-            for y in (estimated_surface_y..=top_y).rev() {
-                let pos = Vector3::new(x, y, z);
-                let block_state = chunk.get_block_state(&pos);
-                if (block_state.to_state().is_air() && y < top_block && rand.next_f64() > 0.01)
-                    || (block_state.to_block_id() == WATER_BLOCK
-                        && y > bottom_block
-                        && y < sea_level
-                        && bottom_block != 0
-                        && rand.next_f64() > 0.15)
-                {
-                    if snow_blocks <= snow_block_count && y > snow_bottom {
-                        chunk.set_block_state(x, y, z, Self::SNOW_BLOCK.default_state);
-                        snow_blocks += 1;
-                    } else {
-                        chunk.set_block_state(x, y, z, Self::PACKED_ICE.default_state);
-                    }
+        let start_y = current_top_y.max(top_block + 1);
+        for y in (estimated_surface_y..=start_y).rev() {
+            let block_state = chunk.get_block_state(&Vector3::new(x, y, z));
+            if (block_state.to_state().is_air() && y < top_block && rand.next_f64() > 0.01)
+                || (block_state.to_block_id() == WATER_BLOCK
+                    && y > bottom_block
+                    && y < sea_level
+                    && rand.next_f64() > 0.15)
+            {
+                if snow_blocks <= snow_block_count && y > snow_bottom {
+                    chunk.set_block_state(x, y, z, Self::SNOW_BLOCK.default_state);
+                    snow_blocks += 1;
+                } else {
+                    chunk.set_block_state(x, y, z, Self::PACKED_ICE.default_state);
                 }
             }
         }
