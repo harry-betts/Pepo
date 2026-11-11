@@ -70,3 +70,39 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         writeln!(out, "{}", cols[lz * 16 + lx]).unwrap();
     }
 }
+
+/// `column <settings> <seed> x z`: NoiseHeightSampler (structure placement) column + heights.
+pub fn run_columns(corpus: &str, out: &mut impl Write) {
+    use pumpkin_world::generation::structure::height_sampler::NoiseHeightSampler;
+    use pumpkin_world::generation::structure::structures::HeightSampler;
+    let mut gens: HashMap<String, VanillaGenerator> = HashMap::new();
+    for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
+        let t: Vec<&str> = line.split(' ').collect();
+        let g = gens.entry(format!("{} {}", t[0], t[1])).or_insert_with(|| {
+            VanillaGenerator::new_with_all_settings(Seed(t[1].parse::<i64>().unwrap() as u64), dim_of(t[0]), Some(t[0]), None, None)
+        });
+        let (x, z): (i32, i32) = (t[2].parse().unwrap(), t[3].parse().unwrap());
+        let mut hs = NoiseHeightSampler::new(g);
+        let h1 = hs.estimate_height(x, z);
+        let h2 = hs.estimate_ocean_floor_height(x, z) + 1;
+        let shape = &g.settings.shape;
+        let _ = h2;
+        let mut s = format!("{h1}");
+        let mut prev: Option<&'static str> = None;
+        let mut run = 0;
+        for y in (i32::from(shape.min_y)..i32::from(shape.min_y) + i32::from(shape.height)).rev() {
+            let name = hs.sample_column_block(x, z, y).map_or("air", |b| Block::from_state_id(b.id).name);
+            if Some(name) == prev {
+                run += 1;
+            } else {
+                if let Some(p) = prev {
+                    s.push_str(&format!(" {run}:{p}"));
+                }
+                prev = Some(name);
+                run = 1;
+            }
+        }
+        s.push_str(&format!(" {run}:{}", prev.unwrap()));
+        writeln!(out, "{s}").unwrap();
+    }
+}
