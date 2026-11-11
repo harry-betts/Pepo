@@ -242,6 +242,11 @@ impl Generator {
                         quote! { LootFunctionKind::ApplyBonus(#formula) }
                     }
                     LootFunctionKind::FurnaceSmelt => quote! { LootFunctionKind::FurnaceSmelt },
+                    LootFunctionKind::Raw { ref kind, ref params } => {
+                        let kind = kind.as_ref();
+                        let params = params.as_ref();
+                        quote! { LootFunctionKind::Raw { kind: std::borrow::Cow::Borrowed(#kind), params: std::borrow::Cow::Borrowed(#params) } }
+                    }
                     LootFunctionKind::SetStewEffect(ref effects) => {
                         let effects = effects.iter().map(|effect| {
                             let name = effect.effect.as_ref();

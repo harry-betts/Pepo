@@ -130,7 +130,7 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "open_screen", COpenScreen::new(vi(2), vi(5), &t));
     emit(o, "play", "custom_payload", CCustomPayload::new("minecraft:brand", b"\x07pumpkin"));
     emit(o, "configuration", "custom_payload", CPluginMessage::new("minecraft:brand", b"\x07pumpkin"));
-    emit(o, "configuration", "disconnect", CConfigDisconnect::new("{\"text\":\"bye\"}"));
+    emit(o, "configuration", "disconnect", CConfigDisconnect::new("bye"));
     emit(o, "configuration", "update_enabled_features", CFeatureFlags::new(&["minecraft:vanilla"]));
     emit(o, "configuration", "select_known_packs", CKnownPacks::new(&[KnownPack { namespace: "minecraft", id: "core", version: "26.3" }]));
     emit(o, "configuration", "transfer", CConfigTransfer::new("localhost", &vi(25565)));
@@ -155,4 +155,7 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "set_score2", CUpdateScore::new("player".to_string(), "obj".to_string(), vi(5), None, Some(NumberFormat::Blank)));
     emit(o, "play", "set_objective", CUpdateObjectives::new("obj".to_string(), Mode::Add, t.clone(), RenderType::Hearts, Some(NumberFormat::Fixed(t.clone()))));
     emit(o, "play", "animate", CEntityAnimation::new(vi(4), Animation::LeaveBed));
+    // ---- previously missing packets ----
+    emit(o, "play", "add_transient_block", pumpkin_protocol::java::client::play::CAddTransientBlock::new(bp, vi(1234)));
+    emit(o, "configuration", "keep_alive", pumpkin_protocol::java::client::config::CConfigKeepAlive::new(-9));
 }

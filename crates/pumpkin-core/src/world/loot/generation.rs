@@ -4,7 +4,7 @@ use super::{
     DynamicLootCondition, DynamicLootEntry, DynamicLootEntryKind, DynamicLootFunction,
     DynamicLootPool, DynamicLootTable, Item, ItemStack, LootCondition, LootContextParameters,
     LootEntry, LootEntryKind, LootFunction, LootFunctionKind, LootNumberProvider, LootPool,
-    LootTable, LootTableHandle, RandomImpl, Taggable, Xoroshiro, add_stew_effect,
+    LootTable, LootTableHandle, RandomImpl, Taggable, LegacyRand, add_stew_effect,
     apply_bonus_formula, check_condition, check_dynamic_condition, get_loot_table, smelt,
 };
 use pumpkin_data::data_component::DataComponent;
@@ -205,10 +205,11 @@ struct Candidate<'a> {
     item: Option<&'static Item>,
     parents: Vec<Functions<'a>>,
 }
-struct Stack {
-    item: &'static Item,
-    count: i32,
-    patch: Vec<(DataComponent, Option<Box<dyn DataComponentImpl>>)>,
+pub(super) struct Stack {
+    // fields are crate-visible for loot::raw
+    pub(super) item: &'static Item,
+    pub(super) count: i32,
+    pub(super) patch: Vec<(DataComponent, Option<Box<dyn DataComponentImpl>>)>,
 }
 
 pub(super) fn generate(
@@ -226,7 +227,7 @@ pub(super) fn generate(
         .is_some_and(|tool| tool.item == &Item::SHEARS);
     let mut generator = Generator {
         params,
-        rng: Xoroshiro::from_seed(seed as u64),
+        rng: LegacyRand::from_seed(seed as u64),
         visited: HashSet::new(),
         has_silk_touch,
         has_shears,
@@ -254,9 +255,9 @@ pub(super) fn generate(
     result
 }
 
-struct Generator<'a, 'b> {
-    params: &'a LootContextParameters<'b>,
-    rng: Xoroshiro,
+pub(super) struct Generator<'a, 'b> {
+    pub(super) params: &'a LootContextParameters<'b>,
+    pub(super) rng: LegacyRand,
     visited: HashSet<*const ()>,
     has_silk_touch: bool,
     has_shears: bool,
@@ -296,7 +297,7 @@ impl Generator<'_, '_> {
         }
         min + self.rng.next_bounded_i32(max - min + 1)
     }
-    fn number_int(&mut self, provider: LootNumberProvider) -> i32 {
+    pub(super) fn number_int(&mut self, provider: LootNumberProvider) -> i32 {
         match provider {
             LootNumberProvider::Constant(value) => value as i32,
             LootNumberProvider::Uniform { min, max } => self.between(min as i32, max as i32),
@@ -305,7 +306,7 @@ impl Generator<'_, '_> {
             }
         }
     }
-    fn number_float(&mut self, provider: LootNumberProvider) -> f32 {
+    pub(super) fn number_float(&mut self, provider: LootNumberProvider) -> f32 {
         match provider {
             LootNumberProvider::Constant(value) => value as f32,
             LootNumberProvider::Uniform { min, max } => {
@@ -585,6 +586,11 @@ impl Generator<'_, '_> {
                         let (item, count) = smelt(stack.item, stack.count);
                         stack.item = item;
                         stack.count = count;
+                    }
+                    LootFunctionKind::Raw { kind, params } => {
+                        if !self.raw(&kind, &params, &mut stack) {
+                            return;
+                        }
                     }
                     LootFunctionKind::SetStewEffect(effects) => {
                         if stack.item != &Item::SUSPICIOUS_STEW || effects.is_empty() {

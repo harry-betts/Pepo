@@ -11689,17 +11689,6 @@ pub static RECIPES_CRAFTING: &[CraftingRecipeTypes] = &[
             components: &[],
         },
     },
-    CraftingRecipeTypes::CraftingTransmute {
-        category: RecipeCategoryTypes::Misc,
-        group: Some("map_cloning"),
-        input: RecipeIngredientTypes::Tagged("#minecraft:clonable_maps"),
-        material: RecipeIngredientTypes::Simple("minecraft:map"),
-        result: RecipeResultStruct {
-            id: "minecraft:air",
-            count: 1u8,
-            components: &[],
-        },
-    },
     CraftingRecipeTypes::CraftingShapeless {
         category: RecipeCategoryTypes::Building,
         group: None,
@@ -24654,6 +24643,584 @@ pub static RECIPES_SMITHING_TRANSFORM: &[SmithingTransformRecipe] = &[
             count: 1u8,
             components: &[],
         },
+    },
+];
+#[doc = r" Which special crafting recipe (hard-coded matching/behaviour, data only gives the ingredients)."]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum SpecialRecipeKind {
+    BannerDuplicate,
+    BookCloning,
+    FireworkRocket,
+    FireworkStar,
+    FireworkStarFade,
+    MapExtending,
+    RepairItem,
+    ShieldDecoration,
+    #[doc = r" `crafting_dye`: dye a target item (leather armor, wolf armor, bundles ...)."]
+    Dye,
+    #[doc = r" `crafting_imbue`: tipped arrows (lingering potion + arrows)."]
+    Imbue,
+    #[doc = r" `crafting_transmute` map_cloning: result is a copy of the input with `material_count` added."]
+    MapCloning,
+}
+#[doc = r#" Data of a special crafting recipe: `ingredients` are (role, ingredient) pairs, e.g. ("banner", ..),"#]
+#[doc = r#" ("dye", ..), ("shapes/burst", ..); `result` is None when the result derives from the input."#]
+#[derive(Clone, Debug, Serialize)]
+pub struct SpecialRecipe {
+    pub recipe_id: &'static str,
+    pub kind: SpecialRecipeKind,
+    pub group: Option<&'static str>,
+    pub ingredients: &'static [(&'static str, RecipeIngredientTypes)],
+    pub result: Option<RecipeResultStruct>,
+    #[doc = r" `material_count` range of map_cloning (min, max)"]
+    pub material_count: Option<(i32, i32)>,
+    pub add_material_count_to_result: bool,
+}
+pub static RECIPES_SPECIAL: &[SpecialRecipe] = &[
+    SpecialRecipe {
+        recipe_id: "minecraft:black_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:black_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:black_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:blue_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:blue_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:blue_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:book_cloning",
+        kind: SpecialRecipeKind::BookCloning,
+        group: None,
+        ingredients: &[
+            (
+                "material",
+                RecipeIngredientTypes::Tagged("#minecraft:book_cloning_target"),
+            ),
+            (
+                "source",
+                RecipeIngredientTypes::Simple("minecraft:written_book"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:written_book",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:brown_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:brown_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:brown_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:cyan_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:cyan_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:cyan_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:firework_rocket",
+        kind: SpecialRecipeKind::FireworkRocket,
+        group: None,
+        ingredients: &[
+            ("fuel", RecipeIngredientTypes::Simple("minecraft:gunpowder")),
+            ("shell", RecipeIngredientTypes::Simple("minecraft:paper")),
+            (
+                "star",
+                RecipeIngredientTypes::Simple("minecraft:firework_star"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:firework_rocket",
+            count: 3u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:firework_star",
+        kind: SpecialRecipeKind::FireworkStar,
+        group: None,
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            ("fuel", RecipeIngredientTypes::Simple("minecraft:gunpowder")),
+            (
+                "shapes/burst",
+                RecipeIngredientTypes::Simple("minecraft:feather"),
+            ),
+            (
+                "shapes/creeper",
+                RecipeIngredientTypes::Tagged("#minecraft:skulls"),
+            ),
+            (
+                "shapes/large_ball",
+                RecipeIngredientTypes::Simple("minecraft:fire_charge"),
+            ),
+            (
+                "shapes/star",
+                RecipeIngredientTypes::Simple("minecraft:gold_nugget"),
+            ),
+            ("trail", RecipeIngredientTypes::Simple("minecraft:diamond")),
+            (
+                "twinkle",
+                RecipeIngredientTypes::Simple("minecraft:glowstone_dust"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:firework_star",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:firework_star_fade",
+        kind: SpecialRecipeKind::FireworkStarFade,
+        group: None,
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            (
+                "target",
+                RecipeIngredientTypes::Simple("minecraft:firework_star"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:firework_star",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:gray_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:gray_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:gray_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:green_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:green_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:green_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:leather_boots_dyed",
+        kind: SpecialRecipeKind::Dye,
+        group: Some("dyed_armor"),
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            (
+                "target",
+                RecipeIngredientTypes::Simple("minecraft:leather_boots"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:leather_boots",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:leather_chestplate_dyed",
+        kind: SpecialRecipeKind::Dye,
+        group: Some("dyed_armor"),
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            (
+                "target",
+                RecipeIngredientTypes::Simple("minecraft:leather_chestplate"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:leather_chestplate",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:leather_helmet_dyed",
+        kind: SpecialRecipeKind::Dye,
+        group: Some("dyed_armor"),
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            (
+                "target",
+                RecipeIngredientTypes::Simple("minecraft:leather_helmet"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:leather_helmet",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:leather_horse_armor_dyed",
+        kind: SpecialRecipeKind::Dye,
+        group: Some("dyed_armor"),
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            (
+                "target",
+                RecipeIngredientTypes::Simple("minecraft:leather_horse_armor"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:leather_horse_armor",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:leather_leggings_dyed",
+        kind: SpecialRecipeKind::Dye,
+        group: Some("dyed_armor"),
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            (
+                "target",
+                RecipeIngredientTypes::Simple("minecraft:leather_leggings"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:leather_leggings",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:light_blue_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:light_blue_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:light_blue_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:light_gray_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:light_gray_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:light_gray_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:lime_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:lime_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:lime_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:magenta_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:magenta_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:magenta_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:map_cloning",
+        kind: SpecialRecipeKind::MapCloning,
+        group: Some("map_cloning"),
+        ingredients: &[
+            (
+                "input",
+                RecipeIngredientTypes::Tagged("#minecraft:clonable_maps"),
+            ),
+            ("material", RecipeIngredientTypes::Simple("minecraft:map")),
+        ],
+        result: None,
+        material_count: Some((1i32, 8i32)),
+        add_material_count_to_result: true,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:map_extending",
+        kind: SpecialRecipeKind::MapExtending,
+        group: None,
+        ingredients: &[
+            (
+                "map",
+                RecipeIngredientTypes::Tagged("#minecraft:extendable_maps"),
+            ),
+            ("material", RecipeIngredientTypes::Simple("minecraft:paper")),
+        ],
+        result: None,
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:orange_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:orange_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:orange_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:pink_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:pink_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:pink_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:purple_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:purple_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:purple_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:red_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:red_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:red_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:repair_item",
+        kind: SpecialRecipeKind::RepairItem,
+        group: None,
+        ingredients: &[],
+        result: None,
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:shield_decoration",
+        kind: SpecialRecipeKind::ShieldDecoration,
+        group: None,
+        ingredients: &[
+            (
+                "banner",
+                RecipeIngredientTypes::Tagged("#minecraft:banners"),
+            ),
+            ("target", RecipeIngredientTypes::Simple("minecraft:shield")),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:shield",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:tipped_arrow",
+        kind: SpecialRecipeKind::Imbue,
+        group: None,
+        ingredients: &[
+            ("material", RecipeIngredientTypes::Simple("minecraft:arrow")),
+            (
+                "source",
+                RecipeIngredientTypes::Simple("minecraft:lingering_potion"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:tipped_arrow",
+            count: 8u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:white_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:white_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:white_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:wolf_armor_dyed",
+        kind: SpecialRecipeKind::Dye,
+        group: Some("dyed_armor"),
+        ingredients: &[
+            ("dye", RecipeIngredientTypes::Tagged("#minecraft:dyes")),
+            (
+                "target",
+                RecipeIngredientTypes::Simple("minecraft:wolf_armor"),
+            ),
+        ],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:wolf_armor",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
+    },
+    SpecialRecipe {
+        recipe_id: "minecraft:yellow_banner_duplicate",
+        kind: SpecialRecipeKind::BannerDuplicate,
+        group: None,
+        ingredients: &[(
+            "banner",
+            RecipeIngredientTypes::Simple("minecraft:yellow_banner"),
+        )],
+        result: Some(RecipeResultStruct {
+            id: "minecraft:yellow_banner",
+            count: 1u8,
+            components: &[],
+        }),
+        material_count: None,
+        add_material_count_to_result: false,
     },
 ];
 #[derive(Clone, Debug, Serialize)]
