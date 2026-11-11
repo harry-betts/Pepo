@@ -1052,4 +1052,15 @@ mod tests {
         assert_eq!(slots, [0, 255]);
     }
 
+    #[test]
+    fn swing_animation_ids_match_vanilla_stream_codec() {
+        for (id, animation) in [
+            (0, SwingAnimationType::None),
+            (1, SwingAnimationType::Whack),
+            (2, SwingAnimationType::Stab),
+        ] {
+            assert_eq!(animation.to_id(), id);
+            assert_eq!(SwingAnimationType::from_id(id), Some(animation));
+        }
+    }
 }
