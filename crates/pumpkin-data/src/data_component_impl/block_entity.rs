@@ -101,21 +101,43 @@ impl std::fmt::Debug for ContainerImpl {
 }
 impl ContainerImpl {
     pub fn read_data(tag: &NbtTag) -> Option<Self> {
-        let mut items = Vec::new();
-        if let NbtTag::List(l) = tag {
-            for item_tag in l {
-                if let NbtTag::Compound(c) = item_tag
-                    && let Some(slot) = c.get_int("slot")
-                    && let Ok(slot) = u8::try_from(slot)
-                    && let Some(item_compound) = c.get_compound("item")
-                    && let Some(stack) =
-                        crate::item_stack::ItemStack::read_item_stack(item_compound)
-                {
-                    items.push((slot, stack));
-                }
-            }
+        let NbtTag::List(records) = tag else {
+            return None;
+        };
+        if records.len() > 256 {
+            return None;
         }
-        Some(Self { items })
+
+        let mut items: [Option<crate::item_stack::ItemStack>; 256] = std::array::from_fn(|_| None);
+        for record in records {
+            let NbtTag::Compound(record) = record else {
+                return None;
+            };
+            let slot = u8::try_from(record.get_int("slot")?).ok()?;
+            let item_template = record.get_compound("item")?;
+            let count = match item_template.get("count") {
+                Some(_) => item_template.get_int("count")?,
+                None => 1,
+            };
+            if !(1..=99).contains(&count) {
+                return None;
+            }
+            let mut item_template = item_template.clone();
+            item_template.put_int("count", count);
+            let stack = crate::item_stack::ItemStack::read_item_stack(&item_template)?;
+            if stack.is_empty() {
+                return None;
+            }
+            items[usize::from(slot)] = Some(stack);
+        }
+
+        Some(Self {
+            items: items
+                .into_iter()
+                .enumerate()
+                .filter_map(|(slot, stack)| stack.map(|stack| (slot as u8, stack)))
+                .collect(),
+        })
     }
 }
 impl DataComponentImpl for ContainerImpl {

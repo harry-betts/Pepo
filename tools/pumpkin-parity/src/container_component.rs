@@ -1,5 +1,5 @@
 use pumpkin_data::data_component::DataComponent;
-use pumpkin_data::data_component_impl::ContainerImpl;
+use pumpkin_data::data_component_impl::{ContainerImpl, DataComponentImpl};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use serde_json::{Map, Number, Value, json};
@@ -35,6 +35,12 @@ fn json_to_nbt(value: &Value) -> NbtTag {
 }
 
 fn stack_json_to_nbt(value: &Value) -> NbtTag {
+    if let Value::String(id) = value {
+        let mut compound = NbtCompound::new();
+        compound.put_string("id", id.clone());
+        compound.put_int("count", 1);
+        return NbtTag::Compound(compound);
+    }
     let Some(fields) = value.as_object() else {
         return json_to_nbt(value);
     };
@@ -72,7 +78,9 @@ fn nbt_to_json(tag: &NbtTag) -> Value {
         NbtTag::Short(value) => json!(*value),
         NbtTag::Int(value) => json!(*value),
         NbtTag::Long(value) => json!(*value),
-        NbtTag::Float(value) => Number::from_f64(f64::from(*value)).map_or(Value::Null, Value::Number),
+        NbtTag::Float(value) => {
+            Number::from_f64(f64::from(*value)).map_or(Value::Null, Value::Number)
+        }
         NbtTag::Double(value) => Number::from_f64(*value).map_or(Value::Null, Value::Number),
         NbtTag::ByteArray(values) => json!(values),
         NbtTag::String(value) => json!(value.as_ref()),
@@ -104,10 +112,10 @@ fn stack_nbt_to_json(tag: &NbtTag) -> Value {
             if let NbtTag::Compound(components) = value {
                 let mut encoded = Map::new();
                 for (name, data) in &components.child_tags {
-                    let component_name = DataComponent::try_from_name(name)
-                        .map_or_else(|| name.to_string(), |component| {
-                            format!("minecraft:{}", component.to_name())
-                        });
+                    let component_name = DataComponent::try_from_name(name).map_or_else(
+                        || name.to_string(),
+                        |component| component.to_name().to_owned(),
+                    );
                     encoded.insert(component_name, nbt_to_json(data));
                 }
                 out.insert(key.to_string(), Value::Object(encoded));
@@ -133,10 +141,12 @@ fn case(line: &str) -> String {
 }
 
 pub fn run(corpus: &str, out: &mut impl Write) {
-    for (index, line) in corpus.lines().filter(|line| !line.trim().is_empty()).enumerate() {
-        let result = std::panic::catch_unwind(|| case(line)).unwrap_or_else(|_| {
-            format!("ERR")
-        });
+    for (index, line) in corpus
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .enumerate()
+    {
+        let result = std::panic::catch_unwind(|| case(line)).unwrap_or_else(|_| format!("ERR"));
         writeln!(out, "{result}").unwrap_or_else(|_| panic!("failed writing case {index}"));
     }
 }
