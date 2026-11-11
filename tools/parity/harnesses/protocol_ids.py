@@ -84,6 +84,14 @@ def run(lab, fresh, show):
             for dd, ss in cands:
                 if (dd, ss, n) in consts:
                     covered.add((dd, ss, res((dd, ss, n))))
+    # structs with a manual MultiVersionJavaPacket impl reference the id constant through a `use` instead
+    for f in (lab.ROOT / "crates/pumpkin-protocol/src/java").rglob("*.rs"):
+        t = f.read_text()
+        for m in re.finditer(r"packet::(clientbound|serverbound)::(\w+)::(\{[^}]*\}|\w+)", t):
+            dd, ss = m.group(1), "configuration" if m.group(2) == "config" else m.group(2)
+            for n in re.findall(r"[A-Z0-9_]+", m.group(3)):
+                if (dd, ss, n) in consts:
+                    covered.add((dd, ss, res((dd, ss, n))))
     missing = [(k, v) for k, v in sorted(van.items()) if (k[0], k[1], v) not in covered]
     print(f"  vanilla packets without a #[java_packet] struct: {len(missing)}")
     for k, v in missing:

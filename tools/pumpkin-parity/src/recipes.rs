@@ -67,4 +67,19 @@ pub fn run(out: &mut impl Write) {
     for r in RECIPES_SMITHING_TRANSFORM {
         writeln!(out, "smithing_transform|{}|{}|{}|{}", ing(&r.template), ing(&r.base), ing(&r.addition), res(&r.result)).unwrap();
     }
+    for r in RECIPES_SPECIAL {
+        let mut ing_s: Vec<String> = r.ingredients.iter().map(|(role, i)| format!("{role}={}", ing(i))).collect();
+        ing_s.sort();
+        writeln!(
+            out,
+            "special|{:?}|{}|{}|{}|{:?}|{}",
+            r.kind,
+            r.group.unwrap_or(""),
+            ing_s.join(";"),
+            r.result.as_ref().map_or_else(|| "-".to_string(), res),
+            r.material_count,
+            r.add_material_count_to_result
+        )
+        .unwrap();
+    }
 }
