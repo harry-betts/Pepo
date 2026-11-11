@@ -47,13 +47,14 @@ def centres(rect, step):
     return [(x, z) for x in range(rect[0], rect[2] + 1, step) for z in range(rect[1], rect[3] + 1, step)]
 
 
+ONLY = os.environ.get("PARITY_ONLY_FEATURES", "")   # isolate placed features (vanilla datapack + PUMPKIN_PARITY_ONLY_FEATURES)
 STATUS = os.environ.get("WORLDGEN_FEATURES_STATUS", "features")   # "terrain": compare the state before decoration
 
 
 def vanilla_dump(seed, dim, cs):
     """Run the vanilla oracle (cached). Returns (dump path, server world dir containing level.dat/data)."""
     classes = lab.build_oracle("FeaturesOracle")
-    key = lab.sha(lab.file_sha(lab.PARITY / "oracle" / "FeaturesOracle.java"), lab.jar_id(), seed, dim, cs, STATUS)[:16]
+    key = lab.sha(lab.file_sha(lab.PARITY / "oracle" / "FeaturesOracle.java"), lab.jar_id(), seed, dim, cs, STATUS, ONLY)[:16]
     work = lab.LOCAL / "worlds" / f"vfeat-{seed}-{dim}-{key}"
     out = work / "features.out"
     if out.exists() and (work / "world" / "level.dat").exists():
@@ -66,6 +67,10 @@ def vanilla_dump(seed, dim, cs):
              "enable-jmx-monitoring": "false", "spawn-monsters": "false", "spawn-animals": "false",
              "spawn-npcs": "false", "generate-structures": "true", "level-type": "minecraft:normal",
              "enable-query": "false", "enable-rcon": "false", "sync-chunk-writes": "false"}
+    if ONLY:
+        import types, vanilla_world
+        vanilla_world.Server._write_only_features_pack(types.SimpleNamespace(dir=work), ONLY)
+        props["initial-enabled-packs"] = "vanilla,file/parity_only_features"
     (work / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in props.items()))
     corpus = work / "corpus.txt"
     corpus.write_text("".join(f"{dim} {x} {z}\n" for x, z in cs))
@@ -80,7 +85,7 @@ def vanilla_dump(seed, dim, cs):
 
 
 def pumpkin_dump(vworld, seed, dim, cs):
-    key = lab.sha(seed, dim, cs, STATUS)[:12]
+    key = lab.sha(seed, dim, cs, STATUS, ONLY)[:12]
     root = lab.LOCAL / "worlds" / f"pfeat-{seed}-{dim}-{key}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
