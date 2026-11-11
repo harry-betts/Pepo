@@ -350,8 +350,6 @@ impl ChargeCursor {
                 VeinRules::on_discharged(level, self.pos);
             }
             self.pos = new_pos;
-            current_state = level.sculk_get(self.pos);
-            let _ = current_state;
         } else if config.is_world_generation {
             if current_id == BlockId::SCULK_VEIN {
                 VeinRules::on_discharged(level, self.pos);
@@ -665,6 +663,29 @@ mod tests {
     }
 
     #[test]
+    fn world_gen_movement_checks_candidate_with_inclusive_radius() {
+        let mut level = MockSculkLevel::new();
+        let origin = BlockPos::new(0, 60, 0);
+        let boundary = BlockPos::new(11, 60, 0);
+        let boundary_candidate = BlockPos::new(12, 60, 0);
+        level.set_id(boundary_candidate, Block::SCULK.default_state.id);
+        let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(1));
+        assert_eq!(
+            ChargeCursor::valid_movement_position(&level, boundary, origin, &mut random, true),
+            Some(boundary_candidate),
+        );
+
+        let outside = BlockPos::new(12, 60, 0);
+        let outside_candidate = BlockPos::new(13, 60, 0);
+        level.set_id(outside_candidate, Block::SCULK.default_state.id);
+        let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(1));
+        assert_eq!(
+            ChargeCursor::valid_movement_position(&level, outside, origin, &mut random, true),
+            None,
+        );
+    }
+
+    #[test]
     fn charge_saturation() {
         let mut s = SculkSpreader::new_world_gen_spreader();
         let origin = BlockPos::new(0, 60, 0);
@@ -753,7 +774,7 @@ mod tests {
         level.set_id(pos.up(), Block::SCULK_SENSOR.default_state.id);
         let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(1));
         assert_eq!(
-            ChargeCursor::valid_movement_position(&level, pos, &mut random),
+            ChargeCursor::valid_movement_position(&level, pos, pos, &mut random, false),
             None,
         );
     }
@@ -771,7 +792,7 @@ mod tests {
         level.set_id(pos.east(), Block::SCULK.default_state.id);
         let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(1));
         assert_eq!(
-            ChargeCursor::valid_movement_position(&level, pos, &mut random),
+            ChargeCursor::valid_movement_position(&level, pos, pos, &mut random, false),
             Some(pos.up()),
         );
     }
@@ -785,7 +806,7 @@ mod tests {
         level.set_id(pos.east(), Block::SCULK.default_state.id);
         let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(1));
         assert_eq!(
-            ChargeCursor::valid_movement_position(&level, pos, &mut random),
+            ChargeCursor::valid_movement_position(&level, pos, pos, &mut random, false),
             Some(pos.east()),
         );
     }
