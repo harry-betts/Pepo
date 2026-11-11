@@ -1648,6 +1648,33 @@ impl LivingEntity {
         world.broadcast_editioned(&je_packet, &be_packet);
     }
 
+    /// Broadcast a command-driven swing with an explicit 26.3 animation.
+    pub fn swing_with_animation(
+        &self,
+        off_hand: bool,
+        animation: pumpkin_data::data_component_impl::combat::SwingAnimationType,
+        duration: i32,
+    ) {
+        let world = self.entity.world.load();
+        let entity_id = self.entity_id();
+        let animation_id = match animation {
+            pumpkin_data::data_component_impl::combat::SwingAnimationType::None => 0,
+            pumpkin_data::data_component_impl::combat::SwingAnimationType::Whack => 1,
+            pumpkin_data::data_component_impl::combat::SwingAnimationType::Stab => 2,
+        };
+        let je_packet =
+            CSwingArm::with_animation(entity_id.into(), off_hand, animation_id, duration);
+        let be_packet = pumpkin_protocol::bedrock::server::animate::SAnimate {
+            action: pumpkin_protocol::bedrock::server::animate::AnimateAction::SwingArm,
+            target_actor_runtime_id: pumpkin_protocol::codec::var_ulong::VarULong(entity_id as u64),
+            data: 0.0,
+            swing_source: None,
+            hand: u8::from(off_hand),
+        };
+
+        world.broadcast_editioned(&je_packet, &be_packet);
+    }
+
     fn tick_movement(&self, caller: &dyn EntityBase) {
         if let Some(mob) = caller.get_mob() {
             mob.before_mob_ai_step();
