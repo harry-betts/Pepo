@@ -3533,6 +3533,28 @@ mod tests {
     }
 
     #[test]
+    fn consumable_animation_codec_preserves_new_vanilla_ids() {
+        for (id, animation) in [
+            (5, ConsumeAnimation::Trident),
+            (10, ConsumeAnimation::Bundle),
+            (11, ConsumeAnimation::Spear),
+        ] {
+            let consumable = ConsumableImpl::new(
+                2.0,
+                animation,
+                IdOr::Id(Sound::ItemHoneyBottleDrink),
+                false,
+                Cow::Borrowed(&[]),
+            );
+            let mut encoded = Vec::new();
+            consumable.serialize(&mut encoded).unwrap();
+            assert_eq!(encoded[4], id as u8);
+            let decoded = ConsumableImpl::deserialize(&mut encoded.as_slice()).unwrap();
+            assert_eq!(decoded.animation, animation);
+        }
+    }
+
+    #[test]
     fn partial_profile_is_written_with_a_false_tag() {
         let mut encoded = Vec::new();
         textured_profile().serialize(&mut encoded).unwrap();

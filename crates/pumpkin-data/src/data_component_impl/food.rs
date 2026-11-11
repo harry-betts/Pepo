@@ -104,17 +104,20 @@ impl StatusEffectInstance {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(i32)]
 pub enum ConsumeAnimation {
-    None,
-    Eat,
-    Drink,
-    Block,
-    Bow,
-    Spear,
-    Crossbow,
-    Spyglass,
-    Horn,
-    Brush,
+    None = 0,
+    Eat = 1,
+    Drink = 2,
+    Block = 3,
+    Bow = 4,
+    Trident = 5,
+    Crossbow = 6,
+    Spyglass = 7,
+    Horn = 8,
+    Brush = 9,
+    Bundle = 10,
+    Spear = 11,
 }
 
 impl ConsumeAnimation {
@@ -126,11 +129,13 @@ impl ConsumeAnimation {
             ConsumeAnimation::Drink => "drink",
             ConsumeAnimation::Block => "block",
             ConsumeAnimation::Bow => "bow",
+            ConsumeAnimation::Trident => "trident",
             ConsumeAnimation::Spear => "spear",
             ConsumeAnimation::Crossbow => "crossbow",
             ConsumeAnimation::Spyglass => "spyglass",
-            ConsumeAnimation::Horn => "horn",
+            ConsumeAnimation::Horn => "toot_horn",
             ConsumeAnimation::Brush => "brush",
+            ConsumeAnimation::Bundle => "bundle",
         }
     }
 }
@@ -143,11 +148,13 @@ impl TryFrom<i32> for ConsumeAnimation {
             2 => Ok(Self::Drink),
             3 => Ok(Self::Block),
             4 => Ok(Self::Bow),
-            5 => Ok(Self::Spear),
+            5 => Ok(Self::Trident),
             6 => Ok(Self::Crossbow),
             7 => Ok(Self::Spyglass),
             8 => Ok(Self::Horn),
             9 => Ok(Self::Brush),
+            10 => Ok(Self::Bundle),
+            11 => Ok(Self::Spear),
             _ => Err(()),
         }
     }
@@ -161,11 +168,13 @@ impl FromStr for ConsumeAnimation {
             "drink" => Ok(Self::Drink),
             "block" => Ok(Self::Block),
             "bow" => Ok(Self::Bow),
+            "trident" => Ok(Self::Trident),
             "spear" => Ok(Self::Spear),
             "crossbow" => Ok(Self::Crossbow),
             "spyglass" => Ok(Self::Spyglass),
-            "horn" => Ok(Self::Horn),
+            "toot_horn" => Ok(Self::Horn),
             "brush" => Ok(Self::Brush),
+            "bundle" => Ok(Self::Bundle),
             _ => Err(()),
         }
     }
