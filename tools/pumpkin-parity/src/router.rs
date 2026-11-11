@@ -14,6 +14,8 @@ use std::collections::HashMap;
 use std::io::Write;
 
 struct Entry {
+    proto: &'static ProtoNoiseRouters,
+    surf: Option<pumpkin_world::generation::noise::router::surface_height_sampler::SurfaceHeightEstimateSampler<'static>>,
     router: ChunkNoiseRouter<'static>,
     multi: MultiNoiseSampler<'static>,
 }
@@ -30,6 +32,8 @@ fn entry<'a>(cache: &'a mut HashMap<String, Entry>, settings_name: &str, seed: i
         let proto: &'static ProtoNoiseRouters = Box::leak(Box::new(ProtoNoiseRouters::generate(base, &cfg)));
         let opts = ChunkNoiseFunctionBuilderOptions::new(Vec::new(), Vec::new(), None);
         Entry {
+            proto,
+            surf: None,
             router: ChunkNoiseRouter::generate(&proto.noise, &opts),
             multi: MultiNoiseSampler::generate(&proto.multi_noise),
         }
@@ -45,6 +49,38 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             let v: Vec<i64> = t[2..8].iter().map(|s| s.parse().unwrap()).collect();
             let p = TargetPoint { temperature: v[0], humidity: v[1], continentalness: v[2], erosion: v[3], depth: v[4], weirdness: v[5] };
             writeln!(out, "{}", name(sup.biome_for_point(&p))).unwrap();
+            continue;
+        }
+        if t[0] == "floats" {
+            let seed: i64 = t[2].parse().unwrap();
+            let e = entry(&mut cache, t[1], seed);
+            let v = e.multi.sample_floats(t[3].parse().unwrap(), t[4].parse().unwrap(), t[5].parse().unwrap());
+            writeln!(out, "{}", v.map(|f| format!("0x{:08x}", f.to_bits())).join(" ")).unwrap();
+            continue;
+        }
+        if t[0] == "surf" {
+            use pumpkin_world::generation::noise::router::surface_height_sampler::{SurfaceHeightEstimateSampler, SurfaceHeightSamplerBuilderOptions};
+            let seed: i64 = t[2].parse().unwrap();
+            let settings = NoiseSettings::from_name(t[1]).unwrap();
+            let shape = &settings.shape;
+            let e = entry(&mut cache, t[1], seed);
+            let est = e.surf.get_or_insert_with(|| {
+                SurfaceHeightEstimateSampler::generate(
+                    &e.proto.surface_estimator,
+                    &SurfaceHeightSamplerBuilderOptions::new(i32::from(shape.min_y), i32::from(shape.max_y()), shape.vertical_cell_block_count() as usize),
+                )
+            });
+            writeln!(out, "{}", est.estimate_height(t[3].parse().unwrap(), t[4].parse().unwrap())).unwrap();
+            continue;
+        }
+        if t[0] == "spawn" {
+            use pumpkin_data::dimension::Dimension;
+            use pumpkin_util::world_seed::Seed;
+            let dim = match t[1] { "nether" => Dimension::THE_NETHER, "end" => Dimension::THE_END, _ => Dimension::OVERWORLD };
+            let g = pumpkin_world::generation::generator::VanillaGenerator::new_with_all_settings(
+                Seed(t[2].parse::<i64>().unwrap() as u64), dim, Some(t[1]), None, None);
+            let p = g.find_spawn_position();
+            writeln!(out, "{} {} {}", p.0.x, p.0.y, p.0.z).unwrap();
             continue;
         }
         if t[0] == "zbiome" {
