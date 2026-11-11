@@ -75,8 +75,22 @@ pub struct ContainerImpl {
     pub items: Vec<(u8, crate::item_stack::ItemStack)>,
 }
 impl PartialEq for ContainerImpl {
-    fn eq(&self, _other: &Self) -> bool {
-        false
+    fn eq(&self, other: &Self) -> bool {
+        // Vanilla expands serialized slots into an indexed list. Record order
+        // does not matter, and a later duplicate slot replaces an earlier one.
+        let mut left = [None; 256];
+        let mut right = [None; 256];
+        for (slot, stack) in &self.items {
+            left[usize::from(*slot)] = (!stack.is_empty()).then_some(stack);
+        }
+        for (slot, stack) in &other.items {
+            right[usize::from(*slot)] = (!stack.is_empty()).then_some(stack);
+        }
+        left.iter().zip(&right).all(|(a, b)| match (a, b) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.are_equal(b),
+            _ => false,
+        })
     }
 }
 impl Eq for ContainerImpl {}

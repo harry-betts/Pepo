@@ -2,6 +2,7 @@ use crate::command::argument_builder::{ArgumentBuilder, argument, command, liter
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
 use crate::command::argument_types::client_parsed::{ClientParsed, WordArgumentType};
 use crate::command::argument_types::component::ComponentArgumentType;
+use crate::command::argument_types::core::bool::BoolArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::core::string::StringArgumentType;
 use crate::command::argument_types::objective::ObjectiveArgumentType;
@@ -20,6 +21,7 @@ use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_protocol::java::client::play::RenderType;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
+use pumpkin_util::text::hover::HoverEvent;
 use pumpkin_util::text::TextComponent;
 
 const DESCRIPTION: &str = "Manages scoreboard objectives and players.";
@@ -35,6 +37,7 @@ const ARG_SCORE: &str = "score";
 const ARG_OPERATION: &str = "operation";
 const ARG_SOURCE_TARGETS: &str = "source";
 const ARG_SOURCE_OBJECTIVE: &str = "sourceObjective";
+const ARG_VALUE: &str = "value";
 
 const NO_SCORE_ERROR: CommandErrorType<2> = CommandErrorType::new(
     translation::java::COMMANDS_SCOREBOARD_PLAYERS_GET_NULL,
@@ -467,6 +470,7 @@ impl CommandExecutor for ObjectivesSetDisplayExecutor {
 #[derive(Clone)]
 enum ModifyKind {
     DisplayName,
+    DisplayAutoUpdate,
     RenderType(RenderType),
     NumberFormatClear,
     NumberFormatBlank,
@@ -492,6 +496,32 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_DISPLAYNAME,
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_DISPLAYNAME,
                     [TextComponent::text(name.clone()), display],
+                )
+            }
+            ModifyKind::DisplayAutoUpdate => {
+                let enabled = BoolArgumentType::get(context, ARG_VALUE)?;
+                if objective.display_auto_update == enabled {
+                    return Ok(0);
+                }
+                objective.display_auto_update = enabled;
+                let key = if enabled {
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_DISPLAYAUTOUPDATE_ENABLE
+                } else {
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_DISPLAYAUTOUPDATE_DISABLE
+                };
+                TextComponent::translate_cross(
+                    key,
+                    key,
+                    [
+                        TextComponent::text(name.clone()),
+                        TextComponent::translate_cross(
+                            translation::java::CHAT_SQUARE_BRACKETS,
+                            translation::java::CHAT_SQUARE_BRACKETS,
+                            [objective.display_name.clone().hover_event(
+                                HoverEvent::show_text(TextComponent::text(name.clone())),
+                            )],
+                        ),
+                    ],
                 )
             }
             ModifyKind::RenderType(render) => {
@@ -648,7 +678,13 @@ impl CommandExecutor for PlayersSetExecutor {
                 .display_name
                 .clone();
         for holder in &holders {
-            scoreboard.set_score_value(&world, holder.name.clone(), objective_name.clone(), value);
+            scoreboard.set_score_value_with_display_name(
+                &world,
+                holder.name.clone(),
+                objective_name.clone(),
+                value,
+                holder.score_display_name.clone(),
+            );
         }
         drop(scoreboard);
 
@@ -753,11 +789,12 @@ impl CommandExecutor for PlayersAddRemoveExecutor {
                 .clone();
         let mut result: i32 = 0;
         for holder in &holders {
-            result = result.wrapping_add(scoreboard.add_score(
+            result = result.wrapping_add(scoreboard.add_score_with_display_name(
                 &world,
                 holder.name.clone(),
                 objective_name.clone(),
                 delta,
+                holder.score_display_name.clone(),
             ));
         }
         drop(scoreboard);
@@ -944,17 +981,24 @@ impl PlayersOperationExecutor {
                 .get_score_value(&holder.name, objective_name)
                 .is_none()
             {
-                scoreboard.set_score_value(target, holder.name.clone(), objective_name, 0);
+                scoreboard.set_score_value_with_display_name(
+                    target,
+                    holder.name.clone(),
+                    objective_name,
+                    0,
+                    None,
+                );
             }
             for source in sources {
                 let source_value = scoreboard
                     .get_score_value(&source.name, source_objective)
                     .unwrap_or_else(|| {
-                        scoreboard.set_score_value(
+                        scoreboard.set_score_value_with_display_name(
                             target,
                             source.name.clone(),
                             source_objective,
                             0,
+                            None,
                         );
                         0
                     });
@@ -962,25 +1006,28 @@ impl PlayersOperationExecutor {
                     .get_score_value(&holder.name, objective_name)
                     .unwrap_or(0);
                 if operation == ScoreboardOperation::Swap {
-                    scoreboard.set_score_value(
+                    scoreboard.set_score_value_with_display_name(
                         target,
                         holder.name.clone(),
                         objective_name,
                         source_value,
+                        holder.score_display_name.clone(),
                     );
-                    scoreboard.set_score_value(
+                    scoreboard.set_score_value_with_display_name(
                         target,
                         source.name.clone(),
                         source_objective,
                         target_value,
+                        source.score_display_name.clone(),
                     );
                 } else {
                     let new_value = operation.apply(target_value, source_value)?;
-                    scoreboard.set_score_value(
+                    scoreboard.set_score_value_with_display_name(
                         target,
                         holder.name.clone(),
                         objective_name,
                         new_value,
+                        holder.score_display_name.clone(),
                     );
                 }
             }
@@ -1062,6 +1109,11 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                             )),
                                         )),
                                 )
+                                .then(literal("displayautoupdate").then(
+                                    argument(ARG_VALUE, BoolArgumentType).executes(
+                                        ObjectivesModifyExecutor(ModifyKind::DisplayAutoUpdate),
+                                    ),
+                                ))
                                 .then(
                                     literal("numberformat")
                                         .executes(ObjectivesModifyExecutor(
@@ -1249,6 +1301,7 @@ mod tests {
         ResolvedScoreHolder {
             name: name.to_string(),
             display_name: TextComponent::text(name.to_string()),
+            score_display_name: None,
         }
     }
 
@@ -1274,6 +1327,7 @@ mod tests {
         let entity = || ResolvedScoreHolder {
             name: "entity-uuid".to_string(),
             display_name: TextComponent::text("Named Pig"),
+            score_display_name: Some(TextComponent::text("Named Pig")),
         };
 
         let (value, feedback) = PlayersGetExecutor::get(&scoreboard, entity(), "test").unwrap();
@@ -1375,6 +1429,71 @@ mod tests {
     }
 
     #[test]
+    fn operation_reads_do_not_apply_auto_display_until_a_score_is_set() {
+        let holder_with_display = |name: &str| ResolvedScoreHolder {
+            name: name.to_string(),
+            display_name: TextComponent::text(name),
+            score_display_name: Some(TextComponent::text(format!("Display {name}"))),
+        };
+
+        let mut scoreboard = scoreboard_with_objective("dummy");
+        let mut objective = scoreboard.get_objective("test").unwrap().clone();
+        objective.display_auto_update = true;
+        scoreboard.update_objective(&NoTarget, objective);
+        PlayersOperationExecutor::apply(
+            &mut scoreboard,
+            &NoTarget,
+            &[holder_with_display("target")],
+            "test",
+            ScoreboardOperation::Assign,
+            &[holder_with_display("source")],
+            "test",
+        )
+        .unwrap();
+        assert_eq!(
+            scoreboard
+                .get_score("source", "test")
+                .unwrap()
+                .display_name,
+            None
+        );
+        assert_eq!(
+            scoreboard
+                .get_score("target", "test")
+                .unwrap()
+                .display_name,
+            Some(TextComponent::text("Display target"))
+        );
+
+        let mut scoreboard = scoreboard_with_objective("dummy");
+        let mut objective = scoreboard.get_objective("test").unwrap().clone();
+        objective.display_auto_update = true;
+        scoreboard.update_objective(&NoTarget, objective);
+        let error = PlayersOperationExecutor::apply(
+            &mut scoreboard,
+            &NoTarget,
+            &[holder_with_display("target")],
+            "test",
+            ScoreboardOperation::Divide,
+            &[holder_with_display("zero")],
+            "test",
+        )
+        .unwrap_err();
+        assert_eq!(
+            serde_json::to_value(error.message).unwrap()["translate"],
+            translation::java::ARGUMENTS_OPERATION_DIV0
+        );
+        assert_eq!(
+            scoreboard.get_score("target", "test").unwrap().display_name,
+            None
+        );
+        assert_eq!(
+            scoreboard.get_score("zero", "test").unwrap().display_name,
+            None
+        );
+    }
+
+    #[test]
     fn operations_sum_only_final_target_values_and_swap_sequentially() {
         let mut scoreboard = scoreboard_with_objective("dummy");
         for (name, value) in [("a", 1), ("b", 4), ("source1", 2), ("source2", 3)] {
@@ -1416,6 +1535,7 @@ mod tests {
         let one = vec![ResolvedScoreHolder {
             name: "entity-uuid".to_string(),
             display_name: TextComponent::text("Named Pig"),
+            score_display_name: Some(TextComponent::text("Named Pig")),
         }];
         let (holder_text, single) = holder_component(&one);
         assert!(single);
@@ -1425,6 +1545,7 @@ mod tests {
         many.push(ResolvedScoreHolder {
             name: "Coal".to_string(),
             display_name: TextComponent::text("Coal"),
+            score_display_name: None,
         });
         let (holder_text, single) = holder_component(&many);
         assert!(!single);

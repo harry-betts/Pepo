@@ -461,8 +461,11 @@ pub struct BundleContentsImpl {
     pub items: Vec<crate::item_stack::ItemStack>,
 }
 impl PartialEq for BundleContentsImpl {
-    fn eq(&self, _other: &Self) -> bool {
-        false
+    fn eq(&self, other: &Self) -> bool {
+        // Vanilla compares the ordered list of item templates, including counts
+        // and component patches; stack network IDs are not part of the value.
+        self.items.len() == other.items.len()
+            && self.items.iter().zip(&other.items).all(|(a, b)| a.are_equal(b))
     }
 }
 impl Eq for BundleContentsImpl {}

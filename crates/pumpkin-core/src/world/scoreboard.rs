@@ -18,6 +18,7 @@ use pumpkin_util::text::{TextComponent, color::NamedColor};
 use tracing::warn;
 
 use super::World;
+use crate::entity::EntityBase;
 use crate::entity::player::Player;
 
 pub trait ScoreboardTarget: Send + Sync {
@@ -27,6 +28,11 @@ pub trait ScoreboardTarget: Send + Sync {
         be_packet: &B,
     );
     fn send_je<J: ClientPacket + Sync>(&self, je_packet: &J);
+
+    /// Resolves a live holder's display name for automatic score formatting.
+    fn score_holder_display_name(&self, _scoreboard_name: &str) -> Option<TextComponent> {
+        None
+    }
 }
 
 impl ScoreboardTarget for World {
@@ -40,6 +46,20 @@ impl ScoreboardTarget for World {
 
     fn send_je<J: ClientPacket + Sync>(&self, je_packet: &J) {
         self.broadcast_packet_all(je_packet);
+    }
+
+    fn score_holder_display_name(&self, scoreboard_name: &str) -> Option<TextComponent> {
+        self.get_player_by_name(scoreboard_name)
+            .map(|player| player.get_display_name())
+            .or_else(|| {
+                let uuid = uuid::Uuid::parse_str(scoreboard_name).ok()?;
+                self.get_entity_by_uuid(uuid)
+                    .map(|entity| entity.get_display_name())
+                    .or_else(|| {
+                        self.get_player_by_uuid(uuid)
+                            .map(|player| player.get_display_name())
+                    })
+            })
     }
 }
 
@@ -55,6 +75,10 @@ impl<T: ScoreboardTarget + ?Sized> ScoreboardTarget for &T {
     fn send_je<J: ClientPacket + Sync>(&self, je_packet: &J) {
         (*self).send_je(je_packet);
     }
+
+    fn score_holder_display_name(&self, scoreboard_name: &str) -> Option<TextComponent> {
+        (*self).score_holder_display_name(scoreboard_name)
+    }
 }
 
 impl ScoreboardTarget for std::sync::Arc<World> {
@@ -68,6 +92,10 @@ impl ScoreboardTarget for std::sync::Arc<World> {
 
     fn send_je<J: ClientPacket + Sync>(&self, je_packet: &J) {
         self.broadcast_packet_all(je_packet);
+    }
+
+    fn score_holder_display_name(&self, scoreboard_name: &str) -> Option<TextComponent> {
+        self.as_ref().score_holder_display_name(scoreboard_name)
     }
 }
 
@@ -83,6 +111,13 @@ impl ScoreboardTarget for Player {
     fn send_je<J: ClientPacket + Sync>(&self, je_packet: &J) {
         self.try_send_client_packet(je_packet);
     }
+
+    fn score_holder_display_name(&self, scoreboard_name: &str) -> Option<TextComponent> {
+        self.gameprofile
+            .name
+            .eq_ignore_ascii_case(scoreboard_name)
+            .then(|| self.get_display_name())
+    }
 }
 
 impl ScoreboardTarget for std::sync::Arc<Player> {
@@ -96,6 +131,10 @@ impl ScoreboardTarget for std::sync::Arc<Player> {
 
     fn send_je<J: ClientPacket + Sync>(&self, je_packet: &J) {
         self.try_send_client_packet(je_packet);
+    }
+
+    fn score_holder_display_name(&self, scoreboard_name: &str) -> Option<TextComponent> {
+        self.as_ref().score_holder_display_name(scoreboard_name)
     }
 }
 
@@ -408,15 +447,76 @@ impl Scoreboard {
         value: i32,
     ) {
         let entity_s = entity_name.into();
+        let objective_s = objective_name.into();
+        let score_display_name = if self
+            .get_objective(&objective_s)
+            .is_some_and(|objective| objective.display_auto_update)
+        {
+            target.score_holder_display_name(&entity_s)
+        } else {
+            None
+        };
+        self.set_score_value_with_display_name(
+            target,
+            entity_s,
+            objective_s,
+            value,
+            score_display_name,
+        );
+    }
+
+    /// Sets a score with an explicit resolved holder name for auto-updating objectives.
+    pub fn set_score_value_with_display_name(
+        &mut self,
+        target: &impl ScoreboardTarget,
+        entity_name: impl Into<String>,
+        objective_name: impl Into<String>,
+        value: i32,
+        score_display_name: Option<TextComponent>,
+    ) {
+        let entity_name = entity_name.into();
+        let objective_name = objective_name.into();
+        let locked = self
+            .get_score(&entity_name, &objective_name)
+            .is_none_or(|score| score.locked);
+        self.set_score_value_with_display_name_and_locked(
+            target,
+            entity_name,
+            objective_name,
+            value,
+            score_display_name,
+            locked,
+        );
+    }
+
+    /// Sets a score and its lock state using an explicit resolved holder name.
+    pub fn set_score_value_with_display_name_and_locked(
+        &mut self,
+        target: &impl ScoreboardTarget,
+        entity_name: impl Into<String>,
+        objective_name: impl Into<String>,
+        value: i32,
+        score_display_name: Option<TextComponent>,
+        locked: bool,
+    ) {
+        let entity_s = entity_name.into();
         let obj_s = objective_name.into();
         let existing = self.get_score(&entity_s, &obj_s).cloned();
+        let mut display_name = existing.as_ref().and_then(|score| score.display_name.clone());
+        if self
+            .get_objective(&obj_s)
+            .is_some_and(|objective| objective.display_auto_update)
+            && let Some(holder_display_name) = score_display_name
+        {
+            display_name = Some(holder_display_name);
+        }
         let score = ScoreboardScore {
             entity_name: entity_s,
             objective_name: obj_s,
             value: VarInt(value),
-            display_name: existing.as_ref().and_then(|s| s.display_name.clone()),
+            display_name,
             number_format: existing.as_ref().and_then(|s| s.number_format.clone()),
-            locked: existing.as_ref().is_none_or(|s| s.locked),
+            locked,
         };
         self.update_score(target, score);
     }
@@ -430,9 +530,36 @@ impl Scoreboard {
     ) -> i32 {
         let entity_s = entity_name.into();
         let obj_s = objective_name.into();
+        let score_display_name = if self
+            .get_objective(&obj_s)
+            .is_some_and(|objective| objective.display_auto_update)
+        {
+            target.score_holder_display_name(&entity_s)
+        } else {
+            None
+        };
+        self.add_score_with_display_name(target, entity_s, obj_s, delta, score_display_name)
+    }
+
+    pub fn add_score_with_display_name(
+        &mut self,
+        target: &impl ScoreboardTarget,
+        entity_name: impl Into<String>,
+        objective_name: impl Into<String>,
+        delta: i32,
+        score_display_name: Option<TextComponent>,
+    ) -> i32 {
+        let entity_s = entity_name.into();
+        let obj_s = objective_name.into();
         let current_val = self.get_score_value(&entity_s, &obj_s).unwrap_or(0);
         let new_val = current_val.wrapping_add(delta);
-        self.set_score_value(target, entity_s, obj_s, new_val);
+        self.set_score_value_with_display_name(
+            target,
+            entity_s,
+            obj_s,
+            new_val,
+            score_display_name,
+        );
         new_val
     }
 
@@ -733,6 +860,8 @@ impl Scoreboard {
 pub struct ScoreboardObjective {
     pub name: String,
     pub display_name: TextComponent,
+    /// Whether value writes refresh each live score holder's display name.
+    pub display_auto_update: bool,
     pub render_type: RenderType,
     pub number_format: Option<NumberFormat>,
     pub criterion: String,
@@ -750,6 +879,7 @@ impl ScoreboardObjective {
         Self {
             name: name.into(),
             display_name,
+            display_auto_update: false,
             render_type,
             number_format,
             criterion: criterion.into(),
@@ -1288,5 +1418,146 @@ impl BedrockScoreboardBuilder {
     #[must_use]
     pub fn build(self) -> BedrockScoreboard {
         self.scoreboard
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct HolderDisplayTarget(TextComponent);
+
+    impl ScoreboardTarget for HolderDisplayTarget {
+        fn send_editioned<J: ClientPacket + Sync, B: BClientPacket + Sync>(
+            &self,
+            _je_packet: &J,
+            _be_packet: &B,
+        ) {
+        }
+
+        fn send_je<J: ClientPacket + Sync>(&self, _je_packet: &J) {}
+
+        fn score_holder_display_name(&self, _scoreboard_name: &str) -> Option<TextComponent> {
+            Some(self.0.clone())
+        }
+    }
+
+    #[test]
+    fn display_auto_update_uses_resolved_holder_names_on_score_writes() {
+        let target = HolderDisplayTarget(TextComponent::text("Holder"));
+        let mut scoreboard = Scoreboard::new();
+        scoreboard.add_objective(
+            &target,
+            ScoreboardObjective::new(
+                "objective",
+                TextComponent::text("Objective"),
+                RenderType::Integer,
+                None,
+                "dummy",
+            ),
+        );
+
+        scoreboard.set_score_value_with_display_name(
+            &target,
+            "holder",
+            "objective",
+            1,
+            Some(TextComponent::text("Resolved elsewhere")),
+        );
+        assert_eq!(
+            scoreboard
+                .get_score("holder", "objective")
+                .unwrap()
+                .display_name,
+            None
+        );
+
+        let mut objective = scoreboard.get_objective("objective").unwrap().clone();
+        objective.display_auto_update = true;
+        scoreboard.update_objective(&target, objective);
+        scoreboard.set_score_value_with_display_name(
+            &target,
+            "fake holder",
+            "objective",
+            1,
+            None,
+        );
+        assert_eq!(
+            scoreboard
+                .get_score("fake holder", "objective")
+                .unwrap()
+                .display_name,
+            None
+        );
+
+        scoreboard.set_score_value_with_display_name(
+            &target,
+            "holder",
+            "objective",
+            2,
+            Some(TextComponent::text("Resolved elsewhere")),
+        );
+        assert_eq!(
+            scoreboard
+                .get_score("holder", "objective")
+                .unwrap()
+                .display_name,
+            Some(TextComponent::text("Resolved elsewhere"))
+        );
+
+        scoreboard.set_score_value_with_display_name(
+            &target,
+            "holder",
+            "objective",
+            2,
+            Some(TextComponent::text("Updated elsewhere")),
+        );
+        assert_eq!(
+            scoreboard
+                .get_score("holder", "objective")
+                .unwrap()
+                .display_name,
+            Some(TextComponent::text("Updated elsewhere"))
+        );
+
+        let mut score = scoreboard.get_score("holder", "objective").unwrap().clone();
+        score.display_name = Some(TextComponent::text("Manual"));
+        scoreboard.update_score(&target, score);
+        scoreboard.set_score_value_with_display_name(
+            &target,
+            "holder",
+            "objective",
+            3,
+            Some(TextComponent::text("Updated elsewhere")),
+        );
+        assert_eq!(
+            scoreboard
+                .get_score("holder", "objective")
+                .unwrap()
+                .display_name,
+            Some(TextComponent::text("Updated elsewhere"))
+        );
+
+        let mut objective = scoreboard.get_objective("objective").unwrap().clone();
+        objective.display_auto_update = false;
+        scoreboard.update_objective(&target, objective);
+        let mut score = scoreboard.get_score("holder", "objective").unwrap().clone();
+        score.display_name = Some(TextComponent::text("Manual"));
+        scoreboard.update_score(&target, score);
+        let target = HolderDisplayTarget(TextComponent::text("Renamed"));
+        scoreboard.set_score_value_with_display_name(
+            &target,
+            "holder",
+            "objective",
+            4,
+            Some(TextComponent::text("Changed elsewhere")),
+        );
+        assert_eq!(
+            scoreboard
+                .get_score("holder", "objective")
+                .unwrap()
+                .display_name,
+            Some(TextComponent::text("Manual"))
+        );
     }
 }

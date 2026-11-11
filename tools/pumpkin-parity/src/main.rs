@@ -7,6 +7,7 @@ mod block_flags;
 mod clientbound;
 mod clock_marker;
 mod combat;
+mod crafting;
 mod command_tree;
 mod damage_data;
 mod effect_data;
@@ -33,8 +34,10 @@ mod random;
 mod redstone;
 mod router;
 mod seeds;
+mod scoreboard_names;
 mod xp;
 mod worldgen;
+mod wire_connections;
 
 use std::io::{BufWriter, Write};
 
@@ -48,6 +51,10 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("structures") {
         // structures <seed> <dimension> <corpus> <out>
         structures::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("wire_connections") {
+        wire_connections::run(&args[2..]);
         return;
     }
     if args.get(1).map(String::as_str) == Some("redstone") {
@@ -97,6 +104,7 @@ fn main() {
     match args[1].as_str() {
         "random" => random::run(&corpus, &mut out),
         "seeds" => seeds::run(&corpus, &mut out),
+        "scoreboard_names" => scoreboard_names::run(&corpus, &mut out),
         "router" => router::run(&corpus, &mut out),
         "providers" => providers::run(&corpus, &mut out),
         "noise_fill" => noise_fill::run(&corpus, &mut out),
@@ -109,6 +117,7 @@ fn main() {
         "loot" => loot::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
+        "crafting" => crafting::run(&corpus, &mut out),
         "clock_marker" => clock_marker::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),

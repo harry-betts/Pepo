@@ -1005,4 +1005,32 @@ mod tests {
         );
         assert_round_trip(SwingAnimationImpl::DEFAULT, SwingAnimationImpl::read_data);
     }
+    #[test]
+    fn contained_item_equality_checks_slots_counts_order_and_components() {
+        use crate::{item::Item, item_stack::ItemStack};
+        let diamond = ItemStack::new(3, &Item::DIAMOND);
+        let mut book = ItemStack::new(1, &Item::WRITTEN_BOOK);
+        book.set_custom_name("ledger".to_owned());
+        let container = ContainerImpl { items: vec![(2, diamond.clone()), (11, book.clone())] };
+        let mut reordered = ContainerImpl { items: vec![(11, book.clone()), (2, diamond.clone())] };
+        assert_eq!(container, reordered);
+        reordered.items[1].1.item_count = 4;
+        assert_ne!(container, reordered);
+        reordered.items[1].1.item_count = 3;
+        reordered.items[0].0 = 12;
+        assert_ne!(container, reordered);
+        reordered.items[0].0 = 11;
+        reordered.items[0].1.set_custom_name("different ledger".to_owned());
+        assert_ne!(container, reordered);
+
+        let bundle = BundleContentsImpl { items: vec![diamond.clone(), book.clone()] };
+        let mut other = BundleContentsImpl { items: vec![diamond, book] };
+        assert_eq!(bundle, other);
+        other.items.swap(0, 1);
+        assert_ne!(bundle, other);
+        other.items.swap(0, 1);
+        other.items[0].item_count = 4;
+        assert_ne!(bundle, other);
+    }
+
 }

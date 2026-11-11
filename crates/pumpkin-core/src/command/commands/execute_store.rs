@@ -134,7 +134,13 @@ fn score_branch(store_result: bool) -> LiteralArgumentBuilder {
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
                         for h in &holders {
-                            sb.set_score_value(&world, h.name.clone(), objective.clone(), v);
+                            sb.set_score_value_with_display_name(
+                                &world,
+                                h.name.clone(),
+                                objective.clone(),
+                                v,
+                                h.score_display_name.clone(),
+                            );
                         }
                     })
                 }),
