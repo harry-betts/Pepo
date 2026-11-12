@@ -1,23 +1,35 @@
 use crate::{generation::proto_chunk::GenerationCache, world::WorldPortalExt};
-use pumpkin_data::{BlockDirection, tag};
+use pumpkin_data::{BlockDirection, configured_feature::ConfiguredFeature};
 use pumpkin_util::{
     math::position::BlockPos,
     random::{RandomGenerator, RandomImpl},
 };
 
-use super::CoralFeature;
-
-pub struct CoralClawFeature;
+pub struct CoralClawFeature {
+    pub feature: ConfiguredFeature,
+}
 
 impl CoralClawFeature {
     pub fn generate<T: GenerationCache>(
+        feature_config: &Self,
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
+        min_y: i8,
+        height: u16,
+        feature_name: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
         pos: BlockPos,
     ) -> bool {
-        let block = CoralFeature::get_random_tag_entry(tag::Block::MINECRAFT_CORAL_BLOCKS, random);
-        if !CoralFeature::generate_coral_piece(chunk, block_registry, random, block, pos) {
+        if !super::CoralFeature::generate_coral_feature(
+            chunk,
+            block_registry,
+            feature_config.feature,
+            min_y,
+            height,
+            feature_name,
+            random,
+            pos,
+        ) {
             return false;
         }
         let claw_dir =
@@ -42,7 +54,7 @@ impl CoralClawFeature {
                 (claw_dir, random.next_bounded_i32(3) + 2)
             } else {
                 mut_pos = mut_pos.up();
-                let seg_dir = if random.next_bool() {
+                let seg_dir = if random.next_bounded_i32(2) == 0 {
                     branch_direction
                 } else {
                     BlockDirection::Up
@@ -51,11 +63,14 @@ impl CoralClawFeature {
             };
 
             for _ in 0..sideway_length {
-                if !CoralFeature::generate_coral_piece(
+                if !super::CoralFeature::generate_coral_feature(
                     chunk,
                     block_registry,
+                    feature_config.feature,
+                    min_y,
+                    height,
+                    feature_name,
                     random,
-                    block,
                     mut_pos,
                 ) {
                     break;
@@ -68,11 +83,14 @@ impl CoralClawFeature {
 
             for _ in 0..inway_length {
                 mut_pos = mut_pos.offset(claw_dir.to_offset());
-                if !CoralFeature::generate_coral_piece(
+                if !super::CoralFeature::generate_coral_feature(
                     chunk,
                     block_registry,
+                    feature_config.feature,
+                    min_y,
+                    height,
+                    feature_name,
                     random,
-                    block,
                     mut_pos,
                 ) {
                     break;
