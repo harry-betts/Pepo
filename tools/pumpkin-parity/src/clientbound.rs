@@ -103,6 +103,39 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "move_entity_pos_rot", CUpdateEntityPosRot::new(vi(5), Vector3::new(100i16, -200, 300), 10, 20, false));
     emit(o, "play", "move_entity_rot", CUpdateEntityRot::new(vi(5), 10, 20, true));
     emit(o, "play", "entity_position_sync", CEntityPositionSync::new(vi(5), Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.1, 0.2, 0.3), 45.0, 10.0, true));
+    emit(
+        o,
+        "play",
+        "add_entity",
+        pumpkin_protocol::java::client::play::CSpawnEntity::new(
+            vi(300),
+            uuid::Uuid::from_u128(0x11112222333344445555666677778888),
+            vi(123),
+            Vector3::new(-1.5, 64.25, 0.125),
+            90.0,
+            -180.0,
+            45.0,
+            vi(7),
+            Vector3::new(0.5, -0.5, 0.25),
+        ),
+    );
+    emit(
+        o,
+        "play",
+        "teleport_entity",
+        pumpkin_protocol::java::client::play::CTeleportEntity::new(
+            vi(300),
+            Vector3::new(-1.5, 64.25, 0.125),
+            Vector3::new(0.5, -0.5, 0.25),
+            90.0,
+            -180.0,
+            &[
+                pumpkin_protocol::PositionFlag::X,
+                pumpkin_protocol::PositionFlag::RotateDelta,
+            ],
+            true,
+        ),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
