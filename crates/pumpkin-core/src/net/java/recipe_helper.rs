@@ -187,10 +187,13 @@ pub fn select_craft_ingredients(
 
 #[cfg(test)]
 mod tests {
-    use super::{GenericIngredient, allocate_ingredients};
+    use super::{GenericIngredient, allocate_ingredients, compute_biggest_craftable};
     use pumpkin_data::item::Item;
     use pumpkin_data::item_stack::ItemStack;
     use pumpkin_data::recipes::RecipeIngredientTypes;
+    use pumpkin_inventory::entity_equipment::EntityEquipment;
+    use pumpkin_inventory::player::player_inventory::PlayerInventory;
+    use std::sync::{Arc, Mutex};
 
     static FLEXIBLE: RecipeIngredientTypes =
         RecipeIngredientTypes::OneOf(&["minecraft:oak_planks", "minecraft:spruce_planks"]);
@@ -217,6 +220,25 @@ mod tests {
     }
 
     #[test]
+    fn biggest_craftable_uses_a_feasible_overlapping_assignment() {
+        let ingredients = [
+            GenericIngredient::Vanilla(&FLEXIBLE),
+            GenericIngredient::Vanilla(&OAK_ONLY),
+        ];
+        let inventory = PlayerInventory::new(
+            Arc::new(Mutex::new(EntityEquipment::new())),
+            Arc::new(Default::default()),
+        );
+        {
+            let mut slots = inventory.main_inventory.write().unwrap();
+            slots[0] = ItemStack::new(1, &Item::OAK_PLANKS);
+            slots[1] = ItemStack::new(1, &Item::SPRUCE_PLANKS);
+        }
+
+        assert_eq!(compute_biggest_craftable(&ingredients, &inventory), 1);
+    }
+
+    #[test]
     fn allocation_does_not_combine_different_items_into_one_slot() {
         let ingredients = [GenericIngredient::Vanilla(&FLEXIBLE)];
         let stacks = [
@@ -240,5 +262,17 @@ mod tests {
 
         assert!(allocate_ingredients(&ingredients, &stacks, 2).is_none());
         assert!(allocate_ingredients(&ingredients, &stacks, 1).is_some());
+    }
+
+    #[test]
+    fn biggest_craftable_respects_non_stackable_ingredient_limits() {
+        let ingredients = [GenericIngredient::Vanilla(&SWORD_ONLY)];
+        let inventory = PlayerInventory::new(
+            Arc::new(Mutex::new(EntityEquipment::new())),
+            Arc::new(Default::default()),
+        );
+        inventory.main_inventory.write().unwrap()[0] = ItemStack::new(2, &Item::DIAMOND_SWORD);
+
+        assert_eq!(compute_biggest_craftable(&ingredients, &inventory), 1);
     }
 }
