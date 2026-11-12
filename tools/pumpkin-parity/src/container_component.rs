@@ -139,7 +139,7 @@ fn stack_nbt_to_json(tag: &NbtTag) -> Value {
                         || name.to_string(),
                         |component| component.to_name().to_owned(),
                     );
-                    let encoded_data = if matches!(component_name.as_str(), "minecraft:custom_name" | "minecraft:lore") {
+                    let encoded_data = if matches!(component_name.as_str(), "minecraft:custom_name" | "minecraft:item_name" | "minecraft:lore") {
                         text_component_nbt_to_json(data)
                     } else {
                         nbt_to_json(data)

@@ -184,17 +184,8 @@ fn decode_item_name(component_data: &[u8]) -> Result<Box<dyn DataComponentImpl>,
     let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
     let tag = NbtTag::deserialize(&mut nbt_reader)
         .map_err(|err| ReadingError::Message(format!("Failed to decode ItemName NBT: {err}")))?;
-    let name = match tag {
-        NbtTag::String(name) => name.to_string(),
-        NbtTag::Compound(compound) => compound
-            .get_string("translate")
-            .or_else(|| compound.get_string("text"))
-            .unwrap_or_default()
-            .to_owned(),
-        _ => String::new(),
-    };
     Ok(ItemNameImpl {
-        name: Cow::Owned(name),
+        name: pumpkin_data::data_component_impl::ItemNameValue::from_nbt(&tag),
     }
     .to_dyn())
 }

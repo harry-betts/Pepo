@@ -239,14 +239,9 @@ impl Generator<'_, '_> {
                 let Some(name) = p.get("name") else { return true };
                 let target = p.get("target").and_then(Value::as_str).unwrap_or("custom_name");
                 if target == "item_name" {
-                    let key = name
-                        .get("translate")
-                        .or_else(|| name.get("text"))
-                        .and_then(Value::as_str)
-                        .or_else(|| name.as_str())
-                        .unwrap_or_default()
-                        .to_owned();
-                    set_component(stack, DataComponent::ItemName, ItemNameImpl { name: Cow::Owned(key) }.to_dyn());
+                    let component = serde_json::from_value(name.clone())
+                        .unwrap_or_else(|_| pumpkin_util::text::TextComponent::empty());
+                    set_component(stack, DataComponent::ItemName, ItemNameImpl { name: component.into() }.to_dyn());
                 } else {
                     let text = name
                         .get("text")

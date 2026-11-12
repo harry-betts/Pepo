@@ -49,6 +49,8 @@ def corpus():
         [entry(5, stack("minecraft:stone", 1, {"minecraft:lore": [{"text": "underlined", "underlined": True}]}))],
         [entry(5, stack("minecraft:stone", 1, {"minecraft:lore": ["plain", 1]}))],
         [entry(5, stack("minecraft:stone", 1, {"minecraft:custom_name": 7}))],
+        [entry(5, stack("minecraft:stone", 1, {"minecraft:item_name": {"text": "blue name", "color": "blue", "bold": True}}))],
+        [entry(5, stack("minecraft:filled_map", 1, {"minecraft:item_name": {"translate": "filled_map.mansion"}}))],
         [entry(2, stack("minecraft:book", components={"minecraft:custom_data": {"label": "kept"}}))],
         # ItemStackTemplate defaults an absent count to one.
         [entry(3, stack("minecraft:stick"))],
