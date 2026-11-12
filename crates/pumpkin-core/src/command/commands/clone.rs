@@ -65,6 +65,21 @@ struct CloneExecutor {
     mask_mode: MaskMode,
     clone_mode: CloneMode,
     has_filter: bool,
+    strict: bool,
+}
+
+const fn clone_executor(
+    mask_mode: MaskMode,
+    clone_mode: CloneMode,
+    has_filter: bool,
+    strict: bool,
+) -> CloneExecutor {
+    CloneExecutor {
+        mask_mode,
+        clone_mode,
+        has_filter,
+        strict,
+    }
 }
 
 struct ClonedBlock {
@@ -195,8 +210,17 @@ impl CommandExecutor for CloneExecutor {
         }
 
         let mut count = 0;
+        let block_flags = if self.strict {
+            BlockFlags::NOTIFY_LISTENERS
+                | BlockFlags::SKIP_DROPS
+                | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK
+                | BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
+                | BlockFlags::UPDATE_KNOWN_SHAPE
+        } else {
+            BlockFlags::NOTIFY_ALL
+        };
         for block in &blocks_to_clone {
-            world.set_block_state(&block.dest_pos, block.state_id, BlockFlags::NOTIFY_ALL);
+            world.set_block_state(&block.dest_pos, block.state_id, block_flags);
 
             if let Some(nbt) = &block.block_entity_nbt {
                 let mut new_nbt = nbt.clone();
@@ -228,11 +252,7 @@ impl CommandExecutor for CloneExecutor {
         if self.clone_mode == CloneMode::Move {
             for block in &blocks_to_clone {
                 if !is_dest_pos(&block.src_pos) {
-                    world.set_block_state(
-                        &block.src_pos,
-                        BlockStateId::AIR,
-                        BlockFlags::NOTIFY_ALL,
-                    );
+                    world.set_block_state(&block.src_pos, BlockStateId::AIR, block_flags);
                 }
             }
         }
@@ -259,87 +279,84 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         PermissionDefault::Op(PermissionLvl::Two),
     ));
 
+    let mode_branch = |name: &'static str, mask_mode, strict| {
+        literal(name)
+            .executes(clone_executor(mask_mode, CloneMode::Normal, false, strict))
+            .then(literal("force").executes(clone_executor(
+                mask_mode,
+                CloneMode::Force,
+                false,
+                strict,
+            )))
+            .then(literal("move").executes(clone_executor(
+                mask_mode,
+                CloneMode::Move,
+                false,
+                strict,
+            )))
+            .then(literal("normal").executes(clone_executor(
+                mask_mode,
+                CloneMode::Normal,
+                false,
+                strict,
+            )))
+    };
+    let filtered_branch = |strict| {
+        literal("filtered").then(
+            argument(ARG_FILTER, BlockPredicateArgumentType)
+                .executes(clone_executor(
+                    MaskMode::Filtered,
+                    CloneMode::Normal,
+                    true,
+                    strict,
+                ))
+                .then(literal("force").executes(clone_executor(
+                    MaskMode::Filtered,
+                    CloneMode::Force,
+                    true,
+                    strict,
+                )))
+                .then(literal("move").executes(clone_executor(
+                    MaskMode::Filtered,
+                    CloneMode::Move,
+                    true,
+                    strict,
+                )))
+                .then(literal("normal").executes(clone_executor(
+                    MaskMode::Filtered,
+                    CloneMode::Normal,
+                    true,
+                    strict,
+                ))),
+        )
+    };
+
+    let strict = literal("strict")
+        .executes(clone_executor(
+            MaskMode::Replace,
+            CloneMode::Normal,
+            false,
+            true,
+        ))
+        .then(mode_branch("replace", MaskMode::Replace, true))
+        .then(mode_branch("masked", MaskMode::Masked, true))
+        .then(filtered_branch(true));
+
     dispatcher.register(
         command("clone", DESCRIPTION).requires(PERMISSION).then(
             argument(ARG_BEGIN, BlockPosArgumentType).then(
                 argument(ARG_END, BlockPosArgumentType).then(
                     argument(ARG_DEST, BlockPosArgumentType)
-                        .executes(CloneExecutor {
-                            mask_mode: MaskMode::Replace,
-                            clone_mode: CloneMode::Normal,
-                            has_filter: false,
-                        })
-                        .then(
-                            literal("replace")
-                                .executes(CloneExecutor {
-                                    mask_mode: MaskMode::Replace,
-                                    clone_mode: CloneMode::Normal,
-                                    has_filter: false,
-                                })
-                                .then(literal("force").executes(CloneExecutor {
-                                    mask_mode: MaskMode::Replace,
-                                    clone_mode: CloneMode::Force,
-                                    has_filter: false,
-                                }))
-                                .then(literal("move").executes(CloneExecutor {
-                                    mask_mode: MaskMode::Replace,
-                                    clone_mode: CloneMode::Move,
-                                    has_filter: false,
-                                }))
-                                .then(literal("normal").executes(CloneExecutor {
-                                    mask_mode: MaskMode::Replace,
-                                    clone_mode: CloneMode::Normal,
-                                    has_filter: false,
-                                })),
-                        )
-                        .then(
-                            literal("masked")
-                                .executes(CloneExecutor {
-                                    mask_mode: MaskMode::Masked,
-                                    clone_mode: CloneMode::Normal,
-                                    has_filter: false,
-                                })
-                                .then(literal("force").executes(CloneExecutor {
-                                    mask_mode: MaskMode::Masked,
-                                    clone_mode: CloneMode::Force,
-                                    has_filter: false,
-                                }))
-                                .then(literal("move").executes(CloneExecutor {
-                                    mask_mode: MaskMode::Masked,
-                                    clone_mode: CloneMode::Move,
-                                    has_filter: false,
-                                }))
-                                .then(literal("normal").executes(CloneExecutor {
-                                    mask_mode: MaskMode::Masked,
-                                    clone_mode: CloneMode::Normal,
-                                    has_filter: false,
-                                })),
-                        )
-                        .then(
-                            literal("filtered").then(
-                                argument(ARG_FILTER, BlockPredicateArgumentType)
-                                    .executes(CloneExecutor {
-                                        mask_mode: MaskMode::Filtered,
-                                        clone_mode: CloneMode::Normal,
-                                        has_filter: true,
-                                    })
-                                    .then(literal("force").executes(CloneExecutor {
-                                        mask_mode: MaskMode::Filtered,
-                                        clone_mode: CloneMode::Force,
-                                        has_filter: true,
-                                    }))
-                                    .then(literal("move").executes(CloneExecutor {
-                                        mask_mode: MaskMode::Filtered,
-                                        clone_mode: CloneMode::Move,
-                                        has_filter: true,
-                                    }))
-                                    .then(literal("normal").executes(CloneExecutor {
-                                        mask_mode: MaskMode::Filtered,
-                                        clone_mode: CloneMode::Normal,
-                                        has_filter: true,
-                                    })),
-                            ),
-                        ),
+                        .executes(clone_executor(
+                            MaskMode::Replace,
+                            CloneMode::Normal,
+                            false,
+                            false,
+                        ))
+                        .then(mode_branch("replace", MaskMode::Replace, false))
+                        .then(mode_branch("masked", MaskMode::Masked, false))
+                        .then(filtered_branch(false))
+                        .then(strict),
                 ),
             ),
         ),
