@@ -181,6 +181,7 @@ fn search_structure_starts(
     let mut nearest_concentric: Option<(
         FoundStructure,
         pumpkin_data::structures::StructureKeys,
+        f64,
     )> = None;
     for &(structure_set, target_structures) in searches {
         if !matches!(
@@ -232,15 +233,23 @@ fn search_structure_starts(
                 let position = BlockPos::new(chunk_x << 4, 0, chunk_z << 4);
                 let dx = f64::from(position.0.x - origin.0.x);
                 let dz = f64::from(position.0.z - origin.0.z);
+                // Vanilla chooses among concentric candidates using the chunk
+                // center, but returns the placement's locate position (chunk
+                // minimum) for the cross-placement comparison and final result.
+                let center_dx = dx + 8.0;
+                let center_dz = dz + 8.0;
+                let center_distance_sq = center_dx * center_dx + center_dz * center_dz;
                 let found = FoundStructure {
                     pos: position,
                     distance_sq: dx * dx + dz * dz,
                 };
                 if nearest_concentric
                     .as_ref()
-                    .is_none_or(|(current, _)| found.distance_sq < current.distance_sq)
+                    .is_none_or(|(_, _, current_distance)| {
+                        center_distance_sq < *current_distance
+                    })
                 {
-                    nearest_concentric = Some((found, key));
+                    nearest_concentric = Some((found, key, center_distance_sq));
                 }
             }
         }
@@ -345,14 +354,14 @@ fn search_structure_starts(
         if let Some((random, random_key)) = nearest_random {
             let nearest = nearest_concentric
                 .as_ref()
-                .filter(|(concentric, _)| concentric.distance_sq < random.distance_sq)
-                .map_or((random, random_key), |(concentric, key)| {
+                .filter(|(concentric, _, _)| concentric.distance_sq <= random.distance_sq)
+                .map_or((random, random_key), |(concentric, key, _)| {
                     (concentric.clone(), *key)
                 });
             return Some((nearest.0.pos, nearest.1));
         }
     }
-    nearest_concentric.map(|(found, key)| (found.pos, key))
+    nearest_concentric.map(|(found, key, _)| (found.pos, key))
 }
 
 fn find_nearest_concentric(
