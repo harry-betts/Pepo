@@ -209,7 +209,8 @@ mod tests {
     use pumpkin_inventory::entity_equipment::EntityEquipment;
     use pumpkin_inventory::player::player_inventory::PlayerInventory;
     use pumpkin_protocol::codec::recipe::{
-        DynamicRecipe, OwnedBrewingRecipe, OwnedCraftingRecipe, OwnedRecipeResult,
+        DynamicRecipe, OwnedBrewingRecipe, OwnedCookingRecipe, OwnedCookingRecipeType,
+        OwnedCraftingRecipe, OwnedRecipeIngredient, OwnedRecipeResult,
     };
     use std::sync::{Arc, Mutex};
 
@@ -305,6 +306,18 @@ mod tests {
                 output_item: "minecraft:potion".to_owned(),
                 output_potion: None,
             }),
+            DynamicRecipe::Cooking(OwnedCookingRecipeType::Smelting(OwnedCookingRecipe {
+                recipe_id: "minecraft:test_smelting".to_owned(),
+                category: pumpkin_data::recipes::RecipeCategoryTypes::Misc,
+                group: None,
+                ingredient: OwnedRecipeIngredient::Simple("minecraft:iron_ore".to_owned()),
+                cooking_time: 200,
+                experience: 0.7,
+                result: OwnedRecipeResult {
+                    item_id: "minecraft:iron_ingot".to_owned(),
+                    count: 1,
+                },
+            })),
             DynamicRecipe::Crafting(OwnedCraftingRecipe::Shapeless {
                 recipe_id: Some("minecraft:test_crafting".to_owned()),
                 category: pumpkin_data::recipes::RecipeCategoryTypes::Misc,
@@ -318,7 +331,8 @@ mod tests {
         ];
 
         let displayable = displayable_dynamic_recipes(&recipes);
-        assert_eq!(displayable.len(), 1);
-        assert!(matches!(displayable[0], DynamicRecipe::Crafting(_)));
+        assert_eq!(displayable.len(), 2);
+        assert!(matches!(displayable[0], DynamicRecipe::Cooking(_)));
+        assert!(matches!(displayable[1], DynamicRecipe::Crafting(_)));
     }
 }
