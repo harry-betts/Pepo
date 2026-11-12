@@ -69,7 +69,11 @@ const TIMELINES: [(&str, Option<i32>); 4] = [
 ];
 
 fn normalize(name: &str) -> String {
-    if name.contains(':') { name.to_string() } else { format!("minecraft:{name}") }
+    if name.contains(':') {
+        name.to_string()
+    } else {
+        format!("minecraft:{name}")
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -168,12 +172,16 @@ impl CommandExecutor for QueryExecutor {
                         .as_str(),
                 );
                 let Some((_, period)) = TIMELINES.iter().find(|(n, _)| *n == timeline) else {
-                    return Err(ERROR_WRONG_TIMELINE
-                        .create_without_context(TextComponent::text(timeline), TextComponent::text(clock_name)));
+                    return Err(ERROR_WRONG_TIMELINE.create_without_context(
+                        TextComponent::text(timeline),
+                        TextComponent::text(clock_name),
+                    ));
                 };
                 if clock_name != DEFAULT_CLOCK {
-                    return Err(ERROR_WRONG_TIMELINE
-                        .create_without_context(TextComponent::text(timeline), TextComponent::text(clock_name)));
+                    return Err(ERROR_WRONG_TIMELINE.create_without_context(
+                        TextComponent::text(timeline),
+                        TextComponent::text(clock_name),
+                    ));
                 }
                 let total = level_time.time_of_day;
                 if matches!(self.mode, QueryMode::Timeline) {
@@ -182,7 +190,10 @@ impl CommandExecutor for QueryExecutor {
                         TextComponent::translate_cross(
                             translation::java::COMMANDS_TIME_QUERY_TIMELINE,
                             translation::java::COMMANDS_TIME_QUERY_TIMELINE,
-                            [TextComponent::text(timeline), TextComponent::text(ticks.to_string())],
+                            [
+                                TextComponent::text(timeline),
+                                TextComponent::text(ticks.to_string()),
+                            ],
                         ),
                         false,
                     );
@@ -193,7 +204,10 @@ impl CommandExecutor for QueryExecutor {
                         TextComponent::translate_cross(
                             translation::java::COMMANDS_TIME_QUERY_TIMELINE_REPETITIONS,
                             translation::java::COMMANDS_TIME_QUERY_TIMELINE_REPETITIONS,
-                            [TextComponent::text(timeline), TextComponent::text(count.to_string())],
+                            [
+                                TextComponent::text(timeline),
+                                TextComponent::text(count.to_string()),
+                            ],
                         ),
                         false,
                     );
@@ -267,7 +281,10 @@ impl CommandExecutor for ActionExecutor {
                         TextComponent::text(clock_name),
                     ));
                 };
-                let m = ClockTimeMarker { ticks: *ticks, period: Some(24000) };
+                let m = ClockTimeMarker {
+                    ticks: *ticks,
+                    period: Some(24000),
+                };
                 let (level_time, target) = {
                     let mut guard = world
                         .level_time
@@ -401,10 +418,12 @@ impl CommandExecutor for ActionExecutor {
 macro_rules! build_branches {
     ($builder:expr, $has_clock:expr) => {{
         let set_node = literal("set")
-            .then(argument("timemarker", IdentifierArgumentType).executes(ActionExecutor {
-                action: Action::SetMarker,
-                has_clock: $has_clock,
-            }))
+            .then(
+                argument("timemarker", IdentifierArgumentType).executes(ActionExecutor {
+                    action: Action::SetMarker,
+                    has_clock: $has_clock,
+                }),
+            )
             .then(
                 argument("time", TimeArgumentType::any()).executes(ActionExecutor {
                     action: Action::Set(None),
@@ -440,17 +459,26 @@ macro_rules! build_branches {
                 mode: QueryMode::Time,
                 has_clock: $has_clock,
             }))
-            .then(literal("gametime").executes(QueryExecutor {
+            .then(
+                argument("timeline", IdentifierArgumentType)
+                    .executes(QueryExecutor {
+                        mode: QueryMode::Timeline,
+                        has_clock: $has_clock,
+                    })
+                    .then(literal("repetition").executes(QueryExecutor {
+                        mode: QueryMode::TimelineRepetition,
+                        has_clock: $has_clock,
+                    })),
+            );
+
+        let query_node = if $has_clock {
+            query_node
+        } else {
+            query_node.then(literal("gametime").executes(QueryExecutor {
                 mode: QueryMode::GameTime,
                 has_clock: $has_clock,
             }))
-            .then(argument("timeline", IdentifierArgumentType).executes(QueryExecutor {
-                mode: QueryMode::Timeline,
-                has_clock: $has_clock,
-            }).then(literal("repetition").executes(QueryExecutor {
-                mode: QueryMode::TimelineRepetition,
-                has_clock: $has_clock,
-            })));
+        };
 
         $builder
             .then(set_node)
