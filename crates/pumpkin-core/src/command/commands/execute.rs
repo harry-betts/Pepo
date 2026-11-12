@@ -50,8 +50,11 @@ use crate::command::node::tree::Tree;
 use crate::command::node::{
     CommandExecutor, CommandExecutorResult, RedirectModifier, RedirectModifierResult, Redirection,
 };
+use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
+use crate::command::suggestion::suggestions::SuggestionsBuilder;
 use crate::entity::EntityBase;
 use crate::entity::r#type::from_type;
+use crate::world::loot::{LootContextParameters, evaluate_predicate};
 use crate::world::scoreboard::Scoreboard;
 use crate::world::stopwatches::Stopwatches;
 use pumpkin_data::translation;
@@ -214,6 +217,48 @@ fn execute_if_entity_modifier(
         Ok(vec![context.source.clone()])
     } else {
         Ok(vec![])
+    }
+}
+
+fn execute_if_predicate_modifier(context: &CommandContext) -> RedirectModifierResult {
+    let predicate = IdentifierArgumentType::get(context, "predicate")?.to_string();
+    let world = context.source.world.as_deref();
+    let params = LootContextParameters {
+        world,
+        this_entity: context.source.entity.as_deref(),
+        position: Some(context.source.position),
+        world_time: world.map_or(0, |world| world.get_time_of_day().max(0) as u64),
+        ..LootContextParameters::default()
+    };
+    if evaluate_predicate(&predicate, &params) {
+        Ok(vec![context.source.clone()])
+    } else {
+        Ok(vec![])
+    }
+}
+
+fn execute_unless_predicate_modifier(context: &CommandContext) -> RedirectModifierResult {
+    if execute_if_predicate_modifier(context)?.is_empty() {
+        Ok(vec![context.source.clone()])
+    } else {
+        Ok(vec![])
+    }
+}
+
+struct ExecutePredicateSuggestionProvider;
+
+impl SuggestionProvider for ExecutePredicateSuggestionProvider {
+    fn suggest(
+        &self,
+        context: &CommandContext,
+        mut builder: SuggestionsBuilder,
+    ) -> SuggestionProviderResult {
+        if let Some(server) = &context.source.server {
+            for predicate in server.datapack_manager.get_predicate_ids() {
+                builder = builder.suggest(predicate);
+            }
+        }
+        builder.build()
     }
 }
 
@@ -1451,6 +1496,19 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         .then(
             literal("if")
                 .then(
+                    literal("predicate").then(
+                        argument("predicate", IdentifierArgumentType)
+                            .suggests(ExecutePredicateSuggestionProvider)
+                            .fork(
+                                Redirection::Root,
+                                RedirectModifier::Custom(Arc::new(
+                                    execute_if_predicate_modifier,
+                                )),
+                            )
+                            .executes(ConditionalExecutor(execute_if_predicate_modifier)),
+                    ),
+                )
+                .then(
                     literal("entity").then(
                         argument("entities", EntityArgumentType::Entities)
                             .fork(
@@ -1739,6 +1797,19 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         )
         .then(
             literal("unless")
+                .then(
+                    literal("predicate").then(
+                        argument("predicate", IdentifierArgumentType)
+                            .suggests(ExecutePredicateSuggestionProvider)
+                            .fork(
+                                Redirection::Root,
+                                RedirectModifier::Custom(Arc::new(
+                                    execute_unless_predicate_modifier,
+                                )),
+                            )
+                            .executes(ConditionalExecutor(execute_unless_predicate_modifier)),
+                    ),
+                )
                 .then(
                     literal("entity").then(
                         argument("entities", EntityArgumentType::Entities)
