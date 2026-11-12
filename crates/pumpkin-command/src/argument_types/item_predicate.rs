@@ -1,5 +1,7 @@
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::data_component::DataComponent;
+use pumpkin_data::data_component_impl::DataComponentImpl;
 use pumpkin_data::tag::{RegistryKey, get_tag_ids};
 use pumpkin_data::translation;
 use pumpkin_util::text::TextComponent;
@@ -23,19 +25,39 @@ pub const ERROR_UNKNOWN_TAG: CommandErrorType<1> = CommandErrorType::new(
 
 #[derive(Clone)]
 pub enum ItemPredicate {
-    Item(&'static Item),
-    Tag(Vec<u16>),
+    Item(&'static Item, super::item::ComponentPatch),
+    Tag(Vec<u16>, super::item::ComponentPatch),
     Any,
+    AnyComponents(super::item::ComponentPatch),
 }
 
 impl ItemPredicate {
+    fn components_match(stack: &ItemStack, components: &[(DataComponent, Option<Box<dyn DataComponentImpl>>)]) -> bool {
+        components.iter().all(|(id, expected)| match expected {
+            Some(expected) => stack.get_data_component_by_id(*id)
+                .is_some_and(|actual| expected.equal(actual)),
+            None => stack.get_data_component_by_id(*id).is_none(),
+        })
+    }
+
     #[must_use]
     pub fn test(&self, stack: &ItemStack) -> bool {
         match self {
             Self::Any => true,
-            Self::Item(item) => stack.get_item().id == item.id,
-            Self::Tag(tag) => tag.contains(&stack.get_item().id),
+            Self::AnyComponents(components) => Self::components_match(stack, components),
+            Self::Item(item, components) => stack.get_item().id == item.id
+                && Self::components_match(stack, components),
+            Self::Tag(tag, components) => tag.contains(&stack.get_item().id)
+                && Self::components_match(stack, components),
         }
+    }
+}
+
+fn parse_components(reader: &mut StringReader) -> Result<super::item::ComponentPatch, CommandSyntaxError> {
+    if reader.peek() == Some('[') {
+        super::item::read_components(reader)
+    } else {
+        Ok(Vec::new())
     }
 }
 
@@ -73,9 +95,9 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
                 }
             };
 
-            skip_components_and_nbt(reader);
-
-            Ok(ItemPredicate::Tag(items))
+            let components = parse_components(reader)?;
+            skip_nbt(reader);
+            Ok(ItemPredicate::Tag(items, components))
         } else {
             let start = reader.cursor();
             while let Some(c) = reader.peek() {
@@ -94,7 +116,13 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
             }
             let item_str = &reader.string()[start..reader.cursor()];
             if item_str == "*" {
-                return Ok(ItemPredicate::Any);
+                let components = parse_components(reader)?;
+                skip_nbt(reader);
+                return Ok(if components.is_empty() {
+                    ItemPredicate::Any
+                } else {
+                    ItemPredicate::AnyComponents(components)
+                });
             }
 
             let normalized = if item_str.contains(':') {
@@ -110,9 +138,9 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
                     ERROR_UNKNOWN_ITEM.create(reader, TextComponent::text(normalized))
                 })?;
 
-            skip_components_and_nbt(reader);
-
-            Ok(ItemPredicate::Item(item))
+            let components = parse_components(reader)?;
+            skip_nbt(reader);
+            Ok(ItemPredicate::Item(item, components))
         }
     }
 
@@ -138,18 +166,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
     }
 }
 
-fn skip_components_and_nbt(reader: &mut StringReader) {
-    if reader.peek() == Some('[') {
-        reader.skip();
-        let mut depth = 1;
-        while reader.can_read_char() && depth > 0 {
-            match reader.read() {
-                Some('[') => depth += 1,
-                Some(']') => depth -= 1,
-                _ => {}
-            }
-        }
-    }
+fn skip_nbt(reader: &mut StringReader) {
     if reader.peek() == Some('{') {
         reader.skip();
         let mut depth = 1;
