@@ -35,6 +35,38 @@ pub trait CookingBlockEntityBase:
     fn craft_recipe(&self, recipe: Option<&CookingRecipe>) -> bool;
 }
 
+pub(crate) fn cooking_recipe_output(recipe: &CookingRecipe) -> Option<ItemStack> {
+    let item = pumpkin_data::item::Item::from_registry_key(
+        recipe
+            .result
+            .id
+            .strip_prefix("minecraft:")
+            .unwrap_or(recipe.result.id),
+    )?;
+    let mut output = ItemStack::new(recipe.result.count, item);
+    output.patch.extend(
+        recipe
+            .result
+            .components
+            .iter()
+            .map(|(component, value)| (*component, Some(value.clone_dyn()))),
+    );
+    Some(output)
+}
+
+pub(crate) fn can_accept_cooking_output(
+    output: &ItemStack,
+    recipe_output: &ItemStack,
+    max_count: u8,
+) -> bool {
+    if output.is_empty() {
+        return true;
+    }
+    output.are_items_and_components_equal(recipe_output)
+        && u16::from(output.item_count) + u16::from(recipe_output.item_count)
+            <= u16::from(max_count.min(recipe_output.get_max_stack_size()))
+}
+
 #[macro_export]
 macro_rules! impl_cooking_block_entity_base {
     ($struct_name:ty, $recipe_kind:expr) => {
@@ -137,55 +169,42 @@ macro_rules! impl_cooking_block_entity_base {
                 max_count: u8,
             ) -> bool {
                 let Some(recipe) = recipe else { return false };
+                let Some(recipe_output) =
+                    crate::block::entities::furnace_like_block_entity::cooking_recipe_output(recipe)
+                else {
+                    return false;
+                };
                 let Ok(items) = self.items.try_read() else {
                     return false;
                 };
 
-                let is_top_items_empty = items[0].is_empty();
-                let side_item_stack = &items[2];
-
-                if side_item_stack.is_empty() {
-                    return !is_top_items_empty;
-                }
-
-                if let Some(recipe_output_item) = pumpkin_data::item::Item::from_registry_key(
-                    recipe
-                        .result
-                        .id
-                        .strip_prefix("minecraft:")
-                        .unwrap_or(&recipe.result.id),
-                ) && !is_top_items_empty
-                    && recipe_output_item.id == side_item_stack.item.id
-                    && side_item_stack.item_count < max_count
-                    && side_item_stack.item_count < side_item_stack.get_max_stack_size()
-                {
-                    return true;
-                }
-                false
+                !items[0].is_empty()
+                    && crate::block::entities::furnace_like_block_entity::can_accept_cooking_output(
+                        &items[2],
+                        &recipe_output,
+                        max_count,
+                    )
             }
             fn craft_recipe(&self, recipe: Option<&pumpkin_data::recipes::CookingRecipe>) -> bool {
                 let can_accept_output =
                     self.can_accept_recipe_output(recipe, self.get_max_count_per_stack());
                 if let Some(recipe) = recipe {
                     if can_accept_output {
+                        let Some(recipe_output) =
+                            crate::block::entities::furnace_like_block_entity::cooking_recipe_output(
+                                recipe,
+                            )
+                        else {
+                            return false;
+                        };
                         let Ok(mut items) = self.items.try_write() else {
                             return false;
                         };
-                        let Some(output_item) = pumpkin_data::item::Item::from_registry_key(
-                            recipe
-                                .result
-                                .id
-                                .strip_prefix("minecraft:")
-                                .unwrap_or(&recipe.result.id),
-                        ) else {
-                            return false;
-                        };
-                        let output_item_stack = ItemStack::new(recipe.result.count, output_item);
 
                         if items[2].are_equal(ItemStack::EMPTY) {
-                            items[2] = output_item_stack;
-                        } else if items[2].are_items_and_components_equal(&output_item_stack) {
-                            items[2].increment(1);
+                            items[2] = recipe_output;
+                        } else {
+                            items[2].increment(recipe_output.item_count);
                         }
 
                         // Track recipe usage for XP calculation (vanilla RecipesUsed format)
@@ -734,8 +753,49 @@ pub fn build_furnace_actor(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{build_furnace_actor, can_accept_cooking_output, cooking_recipe_output};
+    use pumpkin_data::item::Item;
+    use pumpkin_data::item_stack::ItemStack;
+    use pumpkin_data::recipes::{
+        CookingRecipe, RecipeCategoryTypes, RecipeIngredientTypes, RecipeResultStruct,
+    };
     use pumpkin_util::math::position::BlockPos;
+
+    #[test]
+    fn cooking_output_uses_recipe_count_and_checks_combined_stack_limit() {
+        let recipe = CookingRecipe {
+            recipe_id: "test:two_diamonds",
+            category: RecipeCategoryTypes::Misc,
+            group: None,
+            ingredient: RecipeIngredientTypes::Simple("minecraft:stone"),
+            cookingtime: 200,
+            experience: 0.0,
+            result: RecipeResultStruct {
+                id: "minecraft:diamond",
+                count: 2,
+                components: &[],
+            },
+        };
+        let result = cooking_recipe_output(&recipe).unwrap();
+        assert_eq!(result.item, &Item::DIAMOND);
+        assert_eq!(result.item_count, 2);
+        assert!(can_accept_cooking_output(&ItemStack::EMPTY, &result, 64));
+        assert!(can_accept_cooking_output(
+            &ItemStack::new(62, &Item::DIAMOND),
+            &result,
+            64
+        ));
+        assert!(!can_accept_cooking_output(
+            &ItemStack::new(63, &Item::DIAMOND),
+            &result,
+            64
+        ));
+        assert!(!can_accept_cooking_output(
+            &ItemStack::new(62, &Item::GOLD_INGOT),
+            &result,
+            64
+        ));
+    }
 
     #[test]
     fn furnace_actor_builder() {
