@@ -7,7 +7,7 @@ use pumpkin_protocol::codec::var_long::VarLong;
 use pumpkin_protocol::java::client::play::{CActionBar, CCombatDeath, CCustomPayload, CExplosion, CLogin, CPlayDisconnect, CRespawn, CServerData, CSoundEffect, CSubtitle, CSystemChatMessage, CTabList, CTitleText, COpenScreen, CEntitySoundEffect, CUpdateObjectives, CUpdateScore, CDisplayObjective as _CDO, CSetPassengers as _CSP, CStopSound, CEntityAnimation, Animation, PlayerSpawnData, CRemovePlayerInfo, CInitializeWorldBorder, CPlayerLookAt as _CPL};
 use pumpkin_protocol::java::client::config::{CKnownPacks, CPluginMessage, CConfigDisconnect, CFeatureFlags, CTransfer as CConfigTransfer};
 use pumpkin_protocol::java::client::login::{CLoginSuccess, CLoginDisconnect};
-use pumpkin_protocol::{KnownPack, IdOr, SoundEvent, NumberFormat};
+use pumpkin_protocol::{KnownPack, IdOr, NumberFormat, Property, SoundEvent};
 use pumpkin_protocol::java::client::play::{Mode, RenderType};
 use pumpkin_util::text::TextComponent;
 use pumpkin_data::dimension::Dimension;
@@ -150,6 +150,62 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "explode", CExplosion::new(Vector3::new(1.0, 2.0, 3.0), 4.0, 12, Some(Vector3::new(0.1, 0.2, 0.3)), vi(3), IdOr::Id(7)));
     emit(o, "play", "explode2", CExplosion::new(Vector3::new(1.0, 2.0, 3.0), 4.0, 0, None, vi(3), IdOr::Id(7)));
     emit(o, "play", "player_info_remove", CRemovePlayerInfo::new(&[uuid, uuid]));
+    let player_properties = [Property {
+        name: "textures".into(),
+        value: "signed-texture-payload".into(),
+        signature: Some("texture-signature".into()),
+    }];
+    let player_actions = [
+        pumpkin_protocol::java::client::play::PlayerAction::AddPlayer {
+            name: "Alex",
+            properties: &player_properties,
+        },
+        pumpkin_protocol::java::client::play::PlayerAction::InitializeChat(Some(
+            pumpkin_protocol::java::client::play::InitChat {
+                session_id: uuid,
+                expires_at: 1_800_000_000,
+                public_key: vec![0x30, 0x81, 0x9f, 0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00, 0x03, 0x81, 0x8d, 0x00, 0x30, 0x81, 0x89, 0x02, 0x81, 0x81, 0x00, 0xc6, 0x00, 0x05, 0xba, 0x65, 0x57, 0xcd, 0x60, 0x84, 0x1e, 0x69, 0x2c, 0xb9, 0x79, 0xaa, 0x3e, 0x25, 0x5d, 0xf8, 0xc5, 0xb2, 0x42, 0xd5, 0x38, 0x79, 0x50, 0xb7, 0x0d, 0x55, 0xc6, 0x94, 0x75, 0x40, 0x8e, 0xf6, 0xdb, 0x76, 0x8d, 0x70, 0xe0, 0x50, 0x0c, 0x9c, 0x21, 0x59, 0xeb, 0xaa, 0xb0, 0x94, 0x35, 0x64, 0xd5, 0x4a, 0x17, 0x80, 0xff, 0xbe, 0xc7, 0x53, 0x55, 0xa9, 0x86, 0xb3, 0xa8, 0x9e, 0x12, 0x0f, 0xdc, 0x66, 0x69, 0x4e, 0xc2, 0xcf, 0xb7, 0xe3, 0x3b, 0x7c, 0x12, 0x9d, 0x14, 0x5e, 0x8d, 0xde, 0x49, 0x45, 0xe6, 0x08, 0x8c, 0x17, 0x15, 0x16, 0x00, 0x39, 0xe8, 0x06, 0xa4, 0x99, 0x1b, 0x2b, 0x6f, 0xad, 0xeb, 0xc2, 0xcc, 0xc4, 0xe1, 0x3e, 0xae, 0x18, 0x3f, 0x61, 0x15, 0x69, 0x80, 0x52, 0xd5, 0xb4, 0xba, 0x7b, 0x20, 0x84, 0xf5, 0x92, 0x02, 0x51, 0x61, 0xff, 0x2b, 0x02, 0x03, 0x01, 0x00, 0x01].into_boxed_slice(),
+                signature: vec![9, 8, 7].into_boxed_slice(),
+            },
+        )),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateGameMode(vi(1)),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateListed(true),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateLatency(vi(127)),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateDisplayName(Some(&t)),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateListOrder(vi(300)),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateHat(false),
+    ];
+    let player = [pumpkin_protocol::java::client::play::Player {
+        uuid,
+        actions: &player_actions,
+    }];
+    emit(
+        o,
+        "play",
+        "player_info_update_all_actions",
+        pumpkin_protocol::java::client::play::CPlayerInfoUpdate::new(0xff, &player),
+    );
+    let player_actions_minimal = [
+        pumpkin_protocol::java::client::play::PlayerAction::InitializeChat(None),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateListed(false),
+        pumpkin_protocol::java::client::play::PlayerAction::UpdateHat(true),
+    ];
+    let players_minimal = [
+        pumpkin_protocol::java::client::play::Player {
+            uuid,
+            actions: &player_actions_minimal,
+        },
+        pumpkin_protocol::java::client::play::Player {
+            uuid: uuid::Uuid::from_u128(0xfedcba98765432100011223344556677),
+            actions: &player_actions_minimal,
+        },
+    ];
+    emit(
+        o,
+        "play",
+        "player_info_update_null_chat_multi_player",
+        pumpkin_protocol::java::client::play::CPlayerInfoUpdate::new(0x8a, &players_minimal),
+    );
     emit(o, "play", "initialize_border", CInitializeWorldBorder::new(0.0, 0.0, 60000000.0, 59999968.0, VarLong(0), vi(29999984), vi(5), vi(15)));
     emit(o, "play", "set_score", CUpdateScore::new("player".to_string(), "obj".to_string(), vi(5), Some(t.clone()), None));
     emit(o, "play", "set_score2", CUpdateScore::new("player".to_string(), "obj".to_string(), vi(5), None, Some(NumberFormat::Blank)));
