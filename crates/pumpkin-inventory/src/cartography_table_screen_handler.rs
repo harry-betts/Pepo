@@ -156,6 +156,19 @@ impl ScreenHandler for CartographyTableScreenHandler {
             if !stack.is_empty() {
                 clicked = stack.clone();
                 if slot_index == 2 {
+                    if stack
+                        .get_data_component::<MapPostProcessingImpl>()
+                        .is_some_and(|marker| marker.processing.is_some())
+                    {
+                        let has_empty_slot = (3..39).any(|index| {
+                            let target = self.get_behaviour().slots[index].clone();
+                            target.get_stack().is_empty() && target.can_insert(&stack)
+                        });
+                        if !has_empty_slot {
+                            return ItemStack::EMPTY.clone();
+                        }
+                        player.on_crafted_item(&mut stack);
+                    }
                     if !self.insert_item(&mut stack, 3, 39, true) {
                         return ItemStack::EMPTY.clone();
                     }

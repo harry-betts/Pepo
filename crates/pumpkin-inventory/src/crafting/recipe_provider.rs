@@ -2,6 +2,11 @@ use pumpkin_protocol::codec::recipe::DynamicRecipe;
 
 pub trait RecipeProvider: Send + Sync {
     fn get_dynamic_recipes(&self) -> Vec<DynamicRecipe>;
+
+    /// Returns the current scale for a server-owned map ID, when map data is available.
+    fn get_map_scale(&self, _map_id: i32) -> Option<i8> {
+        None
+    }
 }
 
 #[derive(Clone, Copy)]

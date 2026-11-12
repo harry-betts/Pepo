@@ -1,6 +1,10 @@
 use crate::entity::player::Player;
 use dashmap::DashMap;
+use pumpkin_data::data_component::DataComponent;
+use pumpkin_data::data_component_impl::{MapIdImpl, MapPostProcessing, MapPostProcessingImpl};
 use pumpkin_data::dimension::Dimension;
+use pumpkin_data::item::Item;
+use pumpkin_data::item_stack::ItemStack;
 use pumpkin_util::math::{position::BlockPos, vector2::Vector2};
 use std::sync::{Arc, Mutex};
 
@@ -40,6 +44,62 @@ impl MapManager {
         self.maps.insert(id, map.clone());
         map
     }
+}
+
+/// Applies the one-shot map operation attached to a crafted map stack.
+pub fn process_map_post_processing(
+    item: &mut ItemStack,
+    maps: &MapManager,
+    mut next_map_id: impl FnMut() -> i32,
+) {
+    if item.item != &Item::FILLED_MAP {
+        return;
+    }
+    let Some(post_processing) = item
+        .get_data_component::<MapPostProcessingImpl>()
+        .and_then(|component| component.processing)
+    else {
+        return;
+    };
+    item.remove_data_component(DataComponent::MapPostProcessing);
+
+    let Some(map_id) = item.get_data_component::<MapIdImpl>().map(|map| map.id) else {
+        return;
+    };
+    let Some(map_data) = maps.get_map(map_id) else {
+        return;
+    };
+    let Ok(map_data) = map_data.lock() else {
+        return;
+    };
+
+    let new_id = next_map_id();
+    let dimension = map_data.dimension.clone();
+    let center_x = map_data.center_x;
+    let center_z = map_data.center_z;
+    match post_processing {
+        MapPostProcessing::Scale => {
+            let scale = (map_data.scale + 1).clamp(0, 4);
+            drop(map_data);
+            let _ = maps.create_map(new_id, dimension, center_x, center_z, scale);
+        }
+        MapPostProcessing::Lock => {
+            let locked_map = MapData {
+                scale: map_data.scale,
+                locked: true,
+                dimension,
+                center_x,
+                center_z,
+                colors: map_data.colors.clone(),
+                decorations: map_data.decorations.clone(),
+                dirty: true,
+                fully_updated: map_data.fully_updated,
+            };
+            drop(map_data);
+            maps.maps.insert(new_id, Arc::new(Mutex::new(locked_map)));
+        }
+    }
+    item.set_data_component(MapIdImpl { id: new_id });
 }
 
 pub struct MapData {
@@ -132,10 +192,69 @@ impl MapData {
     }
 }
 
+#[derive(Clone)]
 pub struct MapDecoration {
     pub icon_type: i32,
     pub x: i8,
     pub z: i8,
     pub direction: i8,
     pub display_name: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MapDecoration, MapManager, process_map_post_processing};
+    use pumpkin_data::data_component_impl::{MapIdImpl, MapPostProcessingImpl};
+    use pumpkin_data::dimension::Dimension;
+    use pumpkin_data::item::Item;
+    use pumpkin_data::item_stack::ItemStack;
+
+    #[test]
+    fn scaling_a_crafted_map_creates_new_map_data_and_id() {
+        let maps = MapManager::new();
+        let _ = maps.create_map(12, Dimension::OVERWORLD, 128, -64, 3);
+        let mut item = ItemStack::new(1, &Item::FILLED_MAP);
+        item.set_data_component(MapIdImpl { id: 12 });
+        item.set_data_component(MapPostProcessingImpl::SCALE);
+
+        process_map_post_processing(&mut item, &maps, || 13);
+
+        assert_eq!(item.get_data_component::<MapIdImpl>().unwrap().id, 13);
+        assert!(item.get_data_component::<MapPostProcessingImpl>().is_none());
+        assert_eq!(maps.get_map(12).unwrap().lock().unwrap().scale, 3);
+        assert_eq!(maps.get_map(13).unwrap().lock().unwrap().scale, 4);
+    }
+
+    #[test]
+    fn locking_a_crafted_map_copies_its_data_without_mutating_source() {
+        let maps = MapManager::new();
+        let source = maps.create_map(20, Dimension::OVERWORLD, 4, 8, 2);
+        {
+            let mut source = source.lock().unwrap();
+            source.colors[9] = 41;
+            source.decorations.push(MapDecoration {
+                icon_type: 1,
+                x: 2,
+                z: -3,
+                direction: 4,
+                display_name: Some("marker".to_string()),
+            });
+        }
+        let mut item = ItemStack::new(1, &Item::FILLED_MAP);
+        item.set_data_component(MapIdImpl { id: 20 });
+        item.set_data_component(MapPostProcessingImpl::LOCK);
+
+        process_map_post_processing(&mut item, &maps, || 21);
+
+        assert_eq!(item.get_data_component::<MapIdImpl>().unwrap().id, 21);
+        let source = maps.get_map(20).unwrap();
+        let source = source.lock().unwrap();
+        assert!(!source.locked);
+        let locked = maps.get_map(21).unwrap();
+        let locked = locked.lock().unwrap();
+        assert!(locked.locked);
+        assert_eq!(locked.scale, source.scale);
+        assert_eq!(locked.colors[9], 41);
+        assert_eq!(locked.decorations.len(), 1);
+    }
 }

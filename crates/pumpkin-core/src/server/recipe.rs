@@ -1,7 +1,11 @@
+use std::sync::Arc;
 use std::sync::RwLock;
 
 use pumpkin_inventory::crafting::recipe_provider::RecipeProvider;
 pub use pumpkin_protocol::codec::recipe::DynamicRecipe;
+
+use super::Server;
+use pumpkin_data::dimension::Dimension;
 
 pub struct RecipeManager {
     dynamic_recipes: RwLock<Vec<DynamicRecipe>>,
@@ -67,5 +71,33 @@ impl RecipeProvider for RecipeManager {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
+    }
+}
+
+pub struct WorldRecipeProvider {
+    server: Arc<Server>,
+    dimension: Dimension,
+}
+
+impl WorldRecipeProvider {
+    #[must_use]
+    pub const fn new(server: Arc<Server>, dimension: Dimension) -> Self {
+        Self { server, dimension }
+    }
+}
+
+impl RecipeProvider for WorldRecipeProvider {
+    fn get_dynamic_recipes(&self) -> Vec<DynamicRecipe> {
+        self.server.recipe_manager.get_dynamic_recipes_internal()
+    }
+
+    fn get_map_scale(&self, map_id: i32) -> Option<i8> {
+        self.server
+            .map_manager
+            .get_map(map_id)?
+            .lock()
+            .ok()
+            .filter(|map| map.dimension.id == self.dimension.id)
+            .map(|map| map.scale)
     }
 }

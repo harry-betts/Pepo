@@ -169,11 +169,12 @@ pub trait Slot: Send + Sync {
             return None;
         }
         let min = min.min(max);
-        let stack = self.take_stack(min);
+        let mut stack = self.take_stack(min);
 
         if stack.is_empty() {
             None
         } else {
+            player.on_crafted_item(&mut stack);
             if self.get_cloned_stack().is_empty() {
                 self.set_stack_prev(ItemStack::EMPTY.clone(), stack.clone());
             }
