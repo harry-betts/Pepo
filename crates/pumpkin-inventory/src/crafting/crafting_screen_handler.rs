@@ -30,6 +30,7 @@ use crate::screen_handler::{
 use crate::slot::{NormalSlot, Slot};
 
 use crate::inventory::Inventory;
+use pumpkin_data::data_component_impl::BaseColorImpl;
 use pumpkin_data::data_component_impl::{
     BannerPatternsImpl, PotDecorationsImpl, ProvidesPotteryPatternImpl,
 };
@@ -859,6 +860,87 @@ pub fn match_crafting_recipe(
             });
         }
 
+        if recipe.kind == SpecialRecipeKind::ShieldDecoration {
+            let ingredient = |role: &str| {
+                recipe
+                    .ingredients
+                    .iter()
+                    .find(|(candidate, _)| *candidate == role)
+                    .map(|(_, ingredient)| ingredient)
+            };
+            let (Some(banner_ingredient), Some(target_ingredient), Some(result_template)) = (
+                ingredient("banner"),
+                ingredient("target"),
+                recipe.result.as_ref(),
+            ) else {
+                continue;
+            };
+            if count != 2 {
+                continue;
+            }
+
+            let mut banner = None;
+            let mut target = None;
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() {
+                    continue;
+                }
+                if banner_ingredient.match_item(stack.item) {
+                    if banner.is_some() || !stack.item.registry_key.ends_with("_banner") {
+                        valid = false;
+                        break;
+                    }
+                    banner = Some(stack);
+                } else if target_ingredient.match_item(stack.item) {
+                    if target.is_some()
+                        || stack
+                            .get_data_component::<BannerPatternsImpl>()
+                            .is_some_and(|patterns| !patterns.layers.is_empty())
+                    {
+                        valid = false;
+                        break;
+                    }
+                    target = Some(stack);
+                } else {
+                    valid = false;
+                    break;
+                }
+            }
+            let (Some(banner), Some(mut target)) = (banner, target) else {
+                continue;
+            };
+            if !valid {
+                continue;
+            }
+
+            let color_name = banner
+                .item
+                .registry_key
+                .strip_suffix("_banner")
+                .unwrap_or("white");
+            let Some(color) = pumpkin_data::dye_color::DyeColor::by_name(color_name) else {
+                continue;
+            };
+            let patterns = banner
+                .get_data_component::<BannerPatternsImpl>()
+                .cloned()
+                .unwrap_or_default();
+            target.set_data_component(patterns);
+            target.set_data_component(BaseColorImpl {
+                color: color.name().to_string(),
+            });
+            return Some(RecipeResult {
+                item_id: result_template.id.to_string(),
+                count: result_template.count,
+                pot_decorations: None,
+                source: Some(target),
+                components: result_template.components,
+                remaining_items: Vec::new(),
+            });
+        }
+
         if recipe.kind != SpecialRecipeKind::MapCloning {
             continue;
         }
@@ -1187,7 +1269,7 @@ mod matching_tests {
     use crate::crafting::crafting_inventory::CraftingInventory;
     use crate::inventory::Inventory;
     use pumpkin_data::data_component_impl::{
-        BannerPatternLayer, BannerPatternsImpl, DyeImpl, FireworkExplosionImpl,
+        BannerPatternLayer, BannerPatternsImpl, BaseColorImpl, DyeImpl, FireworkExplosionImpl,
         FireworkExplosionShape, FireworksImpl, WrittenBookContentImpl,
     };
     use pumpkin_data::dye_color::DyeColor;
@@ -1404,5 +1486,46 @@ mod matching_tests {
         );
         assert!(explosion.has_trail);
         assert!(explosion.has_twinkle);
+    }
+
+    #[test]
+    fn shield_decoration_copies_banner_patterns_and_base_color() {
+        let inventory = CraftingInventory::new(2, 2);
+        let mut banner = ItemStack::new(1, &Item::RED_BANNER);
+        banner.set_data_component(BannerPatternsImpl {
+            layers: vec![BannerPatternLayer {
+                pattern: "minecraft:stripe_bottom".to_string(),
+                color: DyeColor::Blue,
+            }],
+        });
+        inventory.set_stack(0, banner);
+        inventory.set_stack(1, ItemStack::new(1, &Item::SHIELD));
+
+        let result = match_crafting_recipe(&inventory, None)
+            .unwrap()
+            .to_item_stack();
+        assert_eq!(result.item.id, Item::SHIELD.id);
+        assert_eq!(
+            result.get_data_component::<BaseColorImpl>().unwrap().color,
+            "red"
+        );
+        assert_eq!(
+            result
+                .get_data_component::<BannerPatternsImpl>()
+                .unwrap()
+                .layers[0]
+                .pattern,
+            "minecraft:stripe_bottom"
+        );
+
+        let mut decorated_shield = ItemStack::new(1, &Item::SHIELD);
+        decorated_shield.set_data_component(BannerPatternsImpl {
+            layers: vec![BannerPatternLayer {
+                pattern: "minecraft:stripe_top".to_string(),
+                color: DyeColor::Blue,
+            }],
+        });
+        inventory.set_stack(1, decorated_shield);
+        assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }
