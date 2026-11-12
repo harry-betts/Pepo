@@ -787,6 +787,78 @@ pub fn match_crafting_recipe(
             });
         }
 
+        if recipe.kind == SpecialRecipeKind::FireworkStarFade {
+            let ingredient = |role: &str| {
+                recipe
+                    .ingredients
+                    .iter()
+                    .find(|(candidate, _)| *candidate == role)
+                    .map(|(_, ingredient)| ingredient)
+            };
+            let (Some(target), Some(dye), Some(result_template)) = (
+                ingredient("target"),
+                ingredient("dye"),
+                recipe.result.as_ref(),
+            ) else {
+                continue;
+            };
+            if count < 2 {
+                continue;
+            }
+
+            let mut target_stack = None;
+            let mut fade_colors = Vec::new();
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() {
+                    continue;
+                }
+                if dye.match_item(stack.item)
+                    && let Some(color) = stack.get_data_component::<DyeImpl>()
+                {
+                    fade_colors.push(color.color.firework_color() as i32);
+                } else if target.match_item(stack.item) {
+                    if target_stack.is_some() {
+                        valid = false;
+                        break;
+                    }
+                    target_stack = Some(stack);
+                } else {
+                    valid = false;
+                    break;
+                }
+            }
+            let Some(mut source) = target_stack else {
+                continue;
+            };
+            if !valid || fade_colors.is_empty() {
+                continue;
+            }
+            let mut explosion = source
+                .get_data_component::<FireworkExplosionImpl>()
+                .cloned()
+                .unwrap_or_else(|| {
+                    FireworkExplosionImpl::new(
+                        FireworkExplosionShape::SmallBall,
+                        Vec::new(),
+                        Vec::new(),
+                        false,
+                        false,
+                    )
+                });
+            explosion.fade_colors = fade_colors;
+            source.set_data_component(explosion);
+            return Some(RecipeResult {
+                item_id: result_template.id.to_string(),
+                count: result_template.count,
+                pot_decorations: None,
+                source: Some(source),
+                components: result_template.components,
+                remaining_items: Vec::new(),
+            });
+        }
+
         if recipe.kind != SpecialRecipeKind::MapCloning {
             continue;
         }
@@ -1298,5 +1370,39 @@ mod matching_tests {
 
         inventory.set_stack(5, ItemStack::new(1, &Item::FIRE_CHARGE));
         assert!(match_crafting_recipe(&inventory, None).is_none());
+    }
+
+    #[test]
+    fn firework_star_fade_adds_colors_and_preserves_existing_explosion() {
+        let inventory = CraftingInventory::new(2, 2);
+        let mut star = ItemStack::new(1, &Item::FIREWORK_STAR);
+        star.set_data_component(FireworkExplosionImpl::new(
+            FireworkExplosionShape::Creeper,
+            vec![0x00_1122],
+            Vec::new(),
+            true,
+            true,
+        ));
+        inventory.set_stack(0, star);
+        let mut dye = ItemStack::new(1, &Item::BLUE_DYE);
+        dye.set_data_component(DyeImpl {
+            color: DyeColor::Blue,
+        });
+        inventory.set_stack(1, dye);
+
+        let result = match_crafting_recipe(&inventory, None)
+            .unwrap()
+            .to_item_stack();
+        let explosion = result
+            .get_data_component::<FireworkExplosionImpl>()
+            .unwrap();
+        assert_eq!(explosion.shape, FireworkExplosionShape::Creeper);
+        assert_eq!(explosion.colors, [0x00_1122]);
+        assert_eq!(
+            explosion.fade_colors,
+            [DyeColor::Blue.firework_color() as i32]
+        );
+        assert!(explosion.has_trail);
+        assert!(explosion.has_twinkle);
     }
 }
