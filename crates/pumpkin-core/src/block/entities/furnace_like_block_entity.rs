@@ -8,6 +8,7 @@ use pumpkin_inventory::{Clearable, Inventory};
 pub trait CookingBlockEntityBase:
     Sync + Send + Inventory + PropertyDelegate + BlockEntity + Clearable
 {
+    fn cooking_recipe_kind(&self) -> pumpkin_data::recipes::CookingRecipeKind;
     fn get_cooking_time_spent(&self) -> u16;
     fn get_cooking_total_time(&self) -> u16;
     fn get_lit_time_remaining(&self) -> u16;
@@ -36,8 +37,12 @@ pub trait CookingBlockEntityBase:
 
 #[macro_export]
 macro_rules! impl_cooking_block_entity_base {
-    ($struct_name:ty) => {
+    ($struct_name:ty, $recipe_kind:expr) => {
         impl CookingBlockEntityBase for $struct_name {
+            fn cooking_recipe_kind(&self) -> pumpkin_data::recipes::CookingRecipeKind {
+                $recipe_kind
+            }
+
             fn get_cooking_time_spent(&self) -> u16 {
                 self.cooking_time_spent.load(Ordering::Relaxed)
             }
@@ -327,7 +332,7 @@ macro_rules! impl_inventory_for_cooking {
                 if slot == 0 && !is_same_item {
                     if let Some(recipe) = pumpkin_data::recipes::get_cooking_recipe_with_ingredient(
                         stack.item,
-                        CookingRecipeKind::Smelting,
+                        self.cooking_recipe_kind(),
                     ) {
                         self.set_cooking_total_time(recipe.cookingtime as u16);
                     } else {
