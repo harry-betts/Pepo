@@ -51,7 +51,6 @@ def corpus():
     def float_provider():
         k = rng.randrange(4)
         a = round(rng.uniform(-10, 10), rng.choice([1, 2, 4]))
-        a = a if a != 0 else 1.0   # vanilla ConstantFloat.of normalises -0.0 to +0.0 (irrelevant for data)
         if k == 0:
             return a if rng.random() < 0.5 else {"type": "minecraft:constant", "value": a}
         if k == 1:
@@ -75,6 +74,9 @@ def corpus():
         yield f"int {rng.choice(['xoro', 'legacy'])} {rng.randint(-2**63, 2**63 - 1)} 40 {J(int_provider())}"
     for _ in range(500):
         yield f"float {rng.choice(['xoro', 'legacy'])} {rng.randint(-2**63, 2**63 - 1)} 40 {J(float_provider())}"
+    for constant in (-0.0, 0.0):
+        yield f"float xoro 0 4 {J(constant)}"
+        yield f"float xoro 0 4 {J({'type': 'minecraft:constant', 'value': constant})}"
     dims = [(-64, 384, 63), (0, 128, 32), (0, 256, 0), (-64, 320, 63), (-32, 256, 10)]
     for _ in range(400):
         mn, h, sea = rng.choice(dims)

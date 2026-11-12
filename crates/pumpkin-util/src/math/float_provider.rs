@@ -80,6 +80,10 @@ impl ToTokens for FloatProvider {
 }
 
 impl FloatProvider {
+    const fn normalize_zero(value: f32) -> f32 {
+        if value == 0.0 { 0.0 } else { value }
+    }
+
     #[must_use]
     /// The minimum possible value this provider can generate.
     ///
@@ -93,7 +97,7 @@ impl FloatProvider {
                 NormalFloatProvider::ClampedNormal(clamped_normal) => clamped_normal.get_min(),
                 NormalFloatProvider::Trapezoid(trapezoid) => trapezoid.get_min(),
             },
-            Self::Constant(i) => *i,
+            Self::Constant(i) => Self::normalize_zero(*i),
         }
     }
 
@@ -112,7 +116,7 @@ impl FloatProvider {
                 NormalFloatProvider::ClampedNormal(clamped_normal) => clamped_normal.get(random),
                 NormalFloatProvider::Trapezoid(trapezoid) => trapezoid.get(random),
             },
-            Self::Constant(i) => *i,
+            Self::Constant(i) => Self::normalize_zero(*i),
         }
     }
 
@@ -129,7 +133,7 @@ impl FloatProvider {
                 NormalFloatProvider::ClampedNormal(clamped_normal) => clamped_normal.get_max(),
                 NormalFloatProvider::Trapezoid(trapezoid) => trapezoid.get_max(),
             },
-            Self::Constant(i) => *i,
+            Self::Constant(i) => Self::normalize_zero(*i),
         }
     }
 }
@@ -144,7 +148,16 @@ pub struct ConstantFloatProvider {
 #[cfg(feature = "codegen")]
 impl ToTokens for ConstantFloatProvider {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let value = LitFloat::new(&self.value.to_string(), Span::call_site());
+        let normalized_value = if self.value == 0.0 { 0.0 } else { self.value };
+        let value = LitFloat::new(
+            if normalized_value == 0.0 {
+                "0.0".to_owned()
+            } else {
+                normalized_value.to_string()
+            }
+            .as_str(),
+            Span::call_site(),
+        );
         tokens.extend(quote! {
             ConstantFloatProvider { value: #value }
         });
@@ -170,7 +183,7 @@ impl ConstantFloatProvider {
     /// The constant value.
     #[must_use]
     pub const fn get_min(&self) -> f32 {
-        self.value
+        if self.value == 0.0 { 0.0 } else { self.value }
     }
 
     /// Returns the constant value, ignoring the random number generator.
@@ -181,7 +194,7 @@ impl ConstantFloatProvider {
     /// # Returns
     /// The constant value.
     pub const fn get(&self, _random: &mut impl RandomImpl) -> f32 {
-        self.value
+        if self.value == 0.0 { 0.0 } else { self.value }
     }
 
     /// Returns the maximum value (same as the constant value).
@@ -190,7 +203,7 @@ impl ConstantFloatProvider {
     /// The constant value.
     #[must_use]
     pub const fn get_max(&self) -> f32 {
-        self.value
+        if self.value == 0.0 { 0.0 } else { self.value }
     }
 }
 
