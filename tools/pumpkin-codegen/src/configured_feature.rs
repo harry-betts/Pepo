@@ -941,13 +941,23 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
             }
         }
         "minecraft:coral_tree" => {
-            quote! { ConfiguredFeature::CoralTree(crate::generation::feature::features::coral::coral_tree::CoralTreeFeature) }
+            let feature = value_to_coral_feature(&config["feature"]);
+            quote! {
+                ConfiguredFeature::CoralTree(crate::generation::feature::features::coral::coral_tree::CoralTreeFeature {
+                    feature: #feature,
+                })
+            }
         }
         "minecraft:coral_mushroom" => {
             quote! { ConfiguredFeature::CoralMushroom(crate::generation::feature::features::coral::coral_mushroom::CoralMushroomFeature) }
         }
         "minecraft:coral_claw" => {
-            quote! { ConfiguredFeature::CoralClaw(crate::generation::feature::features::coral::coral_claw::CoralClawFeature) }
+            let feature = value_to_coral_feature(&config["feature"]);
+            quote! {
+                ConfiguredFeature::CoralClaw(crate::generation::feature::features::coral::coral_claw::CoralClawFeature {
+                    feature: #feature,
+                })
+            }
         }
         "minecraft:huge_fungus" => {
             let valid_base_block = value_to_block_state(&config["valid_base_block"]);
@@ -1193,6 +1203,13 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
             quote! { compile_error!(#msg) }
         }
     }
+}
+
+fn value_to_coral_feature(v: &Value) -> TokenStream {
+    let name = v["feature"].as_str().expect("coral feature must name a configured feature");
+    let name = name.strip_prefix("minecraft:").unwrap_or(name);
+    let variant = format_ident!("{}", name.to_pascal_case());
+    quote! { pumpkin_data::configured_feature::ConfiguredFeature::#variant }
 }
 
 fn value_to_accepted_neighbors(v: &Value) -> TokenStream {

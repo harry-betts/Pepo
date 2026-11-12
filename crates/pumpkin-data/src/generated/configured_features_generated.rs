@@ -5404,13 +5404,19 @@ fn build_configured_features()
             features: vec![
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralTree(
-                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature,
+                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralClaw(
-                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature,
+                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
@@ -5473,13 +5479,19 @@ fn build_configured_features()
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralTree(
-                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature,
+                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralClaw(
-                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature,
+                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
@@ -5542,13 +5554,19 @@ fn build_configured_features()
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralTree(
-                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature,
+                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralClaw(
-                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature,
+                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
@@ -5611,13 +5629,19 @@ fn build_configured_features()
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralTree(
-                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature,
+                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralClaw(
-                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature,
+                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
@@ -5680,13 +5704,19 @@ fn build_configured_features()
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralTree(
-                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature,
+                        crate::generation::feature::features::coral::coral_tree::CoralTreeFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },
                 PlacedFeature {
                     feature: Feature::Inlined(Box::new(ConfiguredFeature::CoralClaw(
-                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature,
+                        crate::generation::feature::features::coral::coral_claw::CoralClawFeature {
+                            feature:
+                                pumpkin_data::configured_feature::ConfiguredFeature::CoralTubeBlock,
+                        },
                     ))),
                     placement: vec![],
                 },

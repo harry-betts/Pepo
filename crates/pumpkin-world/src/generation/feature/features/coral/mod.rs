@@ -1,6 +1,8 @@
 use crate::{generation::proto_chunk::GenerationCache, world::WorldPortalExt};
+use crate::generation::feature::configured_features::CONFIGURED_FEATURES;
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockState,
+    configured_feature::ConfiguredFeature,
     block_properties::{LadderLikeProperties, SeaPickleLikeProperties},
     tag,
 };
@@ -16,6 +18,37 @@ pub mod coral_tree;
 pub struct CoralFeature;
 
 impl CoralFeature {
+    pub fn generate_coral_feature<T: GenerationCache>(
+        chunk: &mut T,
+        block_registry: &dyn WorldPortalExt,
+        feature_id: ConfiguredFeature,
+        min_y: i8,
+        height: u16,
+        feature_name: pumpkin_data::placed_feature::PlacedFeature,
+        random: &mut RandomGenerator,
+        pos: BlockPos,
+    ) -> bool {
+        let block = GenerationCache::get_block_state(chunk, &pos.0).to_block_id();
+        let above_block = GenerationCache::get_block_state(chunk, &pos.up().0).to_block_id();
+        if (block != BlockId::WATER && !block.has_tag(tag::Block::MINECRAFT_CORALS))
+            || above_block != BlockId::WATER
+        {
+            return false;
+        }
+        let Some(feature) = CONFIGURED_FEATURES.get(&feature_id) else {
+            return false;
+        };
+        feature.generate(
+            chunk,
+            block_registry,
+            min_y,
+            height,
+            feature_name,
+            random,
+            pos,
+        )
+    }
+
     pub fn generate_coral_piece<T: GenerationCache>(
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,

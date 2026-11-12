@@ -1,29 +1,38 @@
 use crate::{generation::proto_chunk::GenerationCache, world::WorldPortalExt};
-use pumpkin_data::{BlockDirection, tag};
+use pumpkin_data::{BlockDirection, configured_feature::ConfiguredFeature};
 use pumpkin_util::{
     math::position::BlockPos,
     random::{RandomGenerator, RandomImpl},
 };
 
-use super::CoralFeature;
-
-pub struct CoralTreeFeature;
+pub struct CoralTreeFeature {
+    pub feature: ConfiguredFeature,
+}
 
 impl CoralTreeFeature {
     pub fn generate<T: GenerationCache>(
+        feature_config: &Self,
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
-        _min_y: i8,
-        _height: u16,
-        _feature: pumpkin_data::placed_feature::PlacedFeature,
+        min_y: i8,
+        height: u16,
+        feature_name: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
         pos: BlockPos,
     ) -> bool {
-        let block = CoralFeature::get_random_tag_entry(tag::Block::MINECRAFT_CORAL_BLOCKS, random);
         let mut cur_pos = pos;
         let trunk_height = random.next_bounded_i32(3) + 1;
         for _ in 0..trunk_height {
-            if !CoralFeature::generate_coral_piece(chunk, block_registry, random, block, cur_pos) {
+            if !super::CoralFeature::generate_coral_feature(
+                chunk,
+                block_registry,
+                feature_config.feature,
+                min_y,
+                height,
+                feature_name,
+                random,
+                cur_pos,
+            ) {
                 return true;
             }
             cur_pos = cur_pos.up();
@@ -48,11 +57,14 @@ impl CoralTreeFeature {
             let mut segment_length = 0;
 
             for j in 0..branch_height {
-                if !CoralFeature::generate_coral_piece(
+                if !super::CoralFeature::generate_coral_feature(
                     chunk,
                     block_registry,
+                    feature_config.feature,
+                    min_y,
+                    height,
+                    feature_name,
                     random,
-                    block,
                     branch_pos,
                 ) {
                     break;
