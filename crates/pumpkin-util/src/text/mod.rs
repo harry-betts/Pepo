@@ -965,6 +965,7 @@ fn nbt_compound_to_json(compound: &pumpkin_nbt::NbtCompound) -> serde_json::Valu
 fn nbt_tag_to_json(tag: &pumpkin_nbt::tag::NbtTag) -> serde_json::Value {
     match tag {
         pumpkin_nbt::tag::NbtTag::End => serde_json::Value::Null,
+        pumpkin_nbt::tag::NbtTag::Byte(b) if *b == 0 || *b == 1 => serde_json::Value::Bool(*b == 1),
         pumpkin_nbt::tag::NbtTag::Byte(b) => serde_json::json!(*b),
         pumpkin_nbt::tag::NbtTag::Short(s) => serde_json::json!(*s),
         pumpkin_nbt::tag::NbtTag::Int(i) => serde_json::json!(*i),

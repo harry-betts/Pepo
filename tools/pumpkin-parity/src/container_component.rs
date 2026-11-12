@@ -102,6 +102,29 @@ fn nbt_to_json(tag: &NbtTag) -> Value {
     }
 }
 
+fn text_component_nbt_to_json(tag: &NbtTag) -> Value {
+    match tag {
+        NbtTag::Compound(compound) => {
+            let mut out = Map::new();
+            for (key, value) in &compound.child_tags {
+                let value = if matches!(key.as_ref(), "bold" | "italic" | "underlined" | "strikethrough" | "obfuscated") {
+                    match value {
+                        NbtTag::Byte(0) => Value::Bool(false),
+                        NbtTag::Byte(1) => Value::Bool(true),
+                        _ => text_component_nbt_to_json(value),
+                    }
+                } else {
+                    text_component_nbt_to_json(value)
+                };
+                out.insert(key.to_string(), value);
+            }
+            Value::Object(out)
+        }
+        NbtTag::List(values) => Value::Array(values.iter().map(text_component_nbt_to_json).collect()),
+        _ => nbt_to_json(tag),
+    }
+}
+
 fn stack_nbt_to_json(tag: &NbtTag) -> Value {
     let NbtTag::Compound(stack) = tag else {
         return nbt_to_json(tag);
@@ -116,7 +139,12 @@ fn stack_nbt_to_json(tag: &NbtTag) -> Value {
                         || name.to_string(),
                         |component| component.to_name().to_owned(),
                     );
-                    encoded.insert(component_name, nbt_to_json(data));
+                    let encoded_data = if matches!(component_name.as_str(), "minecraft:custom_name" | "minecraft:lore") {
+                        text_component_nbt_to_json(data)
+                    } else {
+                        nbt_to_json(data)
+                    };
+                    encoded.insert(component_name, encoded_data);
                 }
                 out.insert(key.to_string(), Value::Object(encoded));
                 continue;
