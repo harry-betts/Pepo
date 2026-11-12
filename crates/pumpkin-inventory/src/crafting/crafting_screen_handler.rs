@@ -30,6 +30,7 @@ use crate::screen_handler::{
 use crate::slot::{NormalSlot, Slot};
 
 use crate::inventory::Inventory;
+use pumpkin_data::data_component_impl::WrittenBookContentImpl;
 use pumpkin_data::data_component_impl::{PotDecorationsImpl, ProvidesPotteryPatternImpl};
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
@@ -490,6 +491,75 @@ pub fn match_crafting_recipe(
     // Map cloning is the transmute form whose empty result keeps the input
     // item and whose material range allows more than one occupied map slot.
     for recipe in RECIPES_SPECIAL {
+        if recipe.kind == SpecialRecipeKind::BookCloning {
+            let Some(source_ingredient) = recipe
+                .ingredients
+                .iter()
+                .find(|(role, _)| *role == "source")
+                .map(|(_, ingredient)| ingredient)
+            else {
+                continue;
+            };
+            let Some(material_ingredient) = recipe
+                .ingredients
+                .iter()
+                .find(|(role, _)| *role == "material")
+                .map(|(_, ingredient)| ingredient)
+            else {
+                continue;
+            };
+
+            let mut source = None;
+            let mut materials = 0usize;
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() {
+                    continue;
+                }
+                if source_ingredient.match_item(stack.item) {
+                    if source.is_some() {
+                        valid = false;
+                        break;
+                    }
+                    source = Some(stack);
+                } else if material_ingredient.match_item(stack.item) {
+                    materials += 1;
+                } else {
+                    valid = false;
+                    break;
+                }
+            }
+
+            let Some(mut source) = source else {
+                continue;
+            };
+            let Some(content) = source
+                .get_data_component::<WrittenBookContentImpl>()
+                .cloned()
+            else {
+                continue;
+            };
+            // WrittenBookContent#canBeCopied allows original and first-generation copies.
+            if !valid || materials == 0 || !(0..=1).contains(&content.generation) {
+                continue;
+            }
+            let Some(count) = u8::try_from(materials).ok() else {
+                continue;
+            };
+            source.set_data_component(WrittenBookContentImpl {
+                generation: content.generation + 1,
+                ..content
+            });
+            return Some(RecipeResult {
+                item_id: "minecraft:written_book".to_string(),
+                count,
+                pot_decorations: None,
+                source: Some(source),
+                components: &[],
+            });
+        }
+
         if recipe.kind != SpecialRecipeKind::MapCloning {
             continue;
         }
@@ -781,7 +851,13 @@ impl CraftingScreenHandler<CraftingInventory> for CraftingTableScreenHandler {}
 
 #[cfg(test)]
 mod matching_tests {
-    use super::perfect_matching;
+    use super::{match_crafting_recipe, perfect_matching};
+    use crate::crafting::crafting_inventory::CraftingInventory;
+    use crate::inventory::Inventory;
+    use pumpkin_data::data_component_impl::WrittenBookContentImpl;
+    use pumpkin_data::item::Item;
+    use pumpkin_data::item_stack::ItemStack;
+    use pumpkin_util::text::TextComponent;
 
     #[test]
     fn matching_is_not_first_fit() {
@@ -792,5 +868,59 @@ mod matching_tests {
             2
         ));
         assert!(!perfect_matching(&[vec![true, true]], 2));
+    }
+
+    #[test]
+    fn written_book_cloning_increments_generation_and_counts_material_stacks() {
+        let inventory = CraftingInventory::new(2, 2);
+        let mut source = ItemStack::new(1, &Item::WRITTEN_BOOK);
+        source.set_data_component(WrittenBookContentImpl {
+            title: "Title".to_string(),
+            author: "Author".to_string(),
+            generation: 0,
+            pages: vec![TextComponent::text("page")],
+        });
+        inventory.set_stack(0, source);
+        inventory.set_stack(1, ItemStack::new(64, &Item::WRITABLE_BOOK));
+        inventory.set_stack(2, ItemStack::new(1, &Item::WRITABLE_BOOK));
+
+        let result = match_crafting_recipe(&inventory, None)
+            .unwrap()
+            .to_item_stack();
+        assert_eq!(result.item.id, Item::WRITTEN_BOOK.id);
+        assert_eq!(result.item_count, 2);
+        assert_eq!(
+            result
+                .get_data_component::<WrittenBookContentImpl>()
+                .unwrap()
+                .generation,
+            1
+        );
+    }
+
+    #[test]
+    fn written_book_cloning_rejects_generation_two_and_unrelated_items() {
+        let inventory = CraftingInventory::new(2, 2);
+        let mut source = ItemStack::new(1, &Item::WRITTEN_BOOK);
+        source.set_data_component(WrittenBookContentImpl {
+            title: "Title".to_string(),
+            author: "Author".to_string(),
+            generation: 2,
+            pages: vec![TextComponent::text("page")],
+        });
+        inventory.set_stack(0, source);
+        inventory.set_stack(1, ItemStack::new(1, &Item::WRITABLE_BOOK));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+
+        let mut source = ItemStack::new(1, &Item::WRITTEN_BOOK);
+        source.set_data_component(WrittenBookContentImpl {
+            title: "Title".to_string(),
+            author: "Author".to_string(),
+            generation: 0,
+            pages: vec![TextComponent::text("page")],
+        });
+        inventory.set_stack(0, source);
+        inventory.set_stack(2, ItemStack::new(1, &Item::DIAMOND));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }

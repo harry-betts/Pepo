@@ -69,6 +69,8 @@ impl DataComponentImpl for WritableBookContentImpl {
 pub struct WrittenBookContentImpl {
     pub title: String,
     pub author: String,
+    /// Copy generation (0 original, up to 2 copy of a copy).
+    pub generation: i32,
     pub pages: Vec<TextComponent>,
 }
 impl WrittenBookContentImpl {
@@ -76,12 +78,16 @@ impl WrittenBookContentImpl {
         let mut pages = Vec::new();
         let mut title = String::new();
         let mut author = String::new();
+        let mut generation = 0;
         if let NbtTag::Compound(c) = tag {
             if let Some(value) = c.get("title").and_then(read_text) {
                 title = value;
             }
             if let Some(s) = c.get_string("author") {
                 author = s.to_string();
+            }
+            if let Some(value) = c.get_int("generation") {
+                generation = value;
             }
             if let Some(NbtTag::List(l)) = c.get("pages") {
                 for item in l {
@@ -94,6 +100,7 @@ impl WrittenBookContentImpl {
         Some(Self {
             title,
             author,
+            generation,
             pages,
         })
     }
@@ -103,6 +110,7 @@ impl DataComponentImpl for WrittenBookContentImpl {
         let mut compound = NbtCompound::new();
         compound.put("title", text_tag(&self.title));
         compound.put_string("author", self.author.clone());
+        compound.put_int("generation", self.generation);
         let pages_tags: Vec<NbtTag> = self.pages.iter().map(text_component_tag).collect();
         compound.put("pages", NbtTag::List(pages_tags));
         NbtTag::Compound(compound)
@@ -228,6 +236,7 @@ mod tests {
         let content = WrittenBookContentImpl {
             title: "Title".to_string(),
             author: "Author".to_string(),
+            generation: 1,
             pages: vec![TextComponent::text("one"), TextComponent::text("two")],
         };
         let tag = content.write_data();
