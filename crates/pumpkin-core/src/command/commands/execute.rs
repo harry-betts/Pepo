@@ -30,6 +30,7 @@ use crate::command::argument_types::identifier::IdentifierArgumentType;
 use crate::command::argument_types::nbt_path::{NbtPath, NbtPathArgumentType};
 use crate::command::argument_types::objective::ObjectiveArgumentType;
 use crate::command::argument_types::range::{FloatRangeArgumentType, IntRangeArgumentType};
+use crate::command::argument_types::slot::SlotsArgumentType;
 use crate::command::argument_types::resource::{ENTITY_TYPE_ARGUMENT, ResourceArgument};
 use crate::command::argument_types::resource_key::{
     BIOME_REGISTRY, DIMENSION_REGISTRY, ResourceKeyArgument,
@@ -60,6 +61,7 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::Vector2;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
+use pumpkin_inventory::Inventory;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -68,6 +70,11 @@ const PERMISSION: &str = "minecraft:command.execute";
 
 static ERROR_INVALID_DIMENSION: CommandErrorType<1> =
     CommandErrorType::new("argument.dimension.invalid", "argument.dimension.invalid");
+
+static ERROR_SLOTS_NOT_CONTAINER: CommandErrorType<3> = CommandErrorType::new(
+    translation::java::COMMANDS_ITEM_SOURCE_NOT_A_CONTAINER,
+    translation::java::COMMANDS_ITEM_SOURCE_NOT_A_CONTAINER,
+);
 
 const ERROR_CONDITIONAL_FAILED: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_EXECUTE_CONDITIONAL_FAIL,
@@ -513,6 +520,89 @@ fn add_conditional(
             RedirectModifier::Custom(Arc::new(modifier)),
         )
         .executes(ConditionalExecutor(modifier))
+}
+
+fn entity_slot_exists(entity: &dyn EntityBase, slot: usize) -> bool {
+    if let Some(player) = entity.get_player() {
+        return match slot {
+            0..=40 | 98..=103 | 105..=106 => true,
+            200..=226 => slot - 200 < player.ender_chest_inventory.size(),
+            _ => false,
+        };
+    }
+    if entity.get_slot_inventory().is_some_and(|inventory| slot < inventory.size()) {
+        return true;
+    }
+    entity.get_living_entity().is_some() && matches!(slot, 98..=103 | 105..=106)
+}
+
+fn count_entity_slots(context: &CommandContext) -> Result<i32, CommandSyntaxError> {
+    let entities = EntityArgumentType::get_optional_entities(context, "source")?;
+    let slots = SlotsArgumentType::get(context, "slots")?;
+    Ok(entities
+        .iter()
+        .flat_map(|entity| slots.iter().map(move |slot| (entity, slot)))
+        .filter(|(entity, slot)| entity_slot_exists(entity.as_ref(), **slot))
+        .count() as i32)
+}
+
+fn count_block_slots(context: &CommandContext) -> Result<i32, CommandSyntaxError> {
+    let position = BlockPosArgumentType::get_loaded_block_pos(context, "source")?;
+    let slots = SlotsArgumentType::get(context, "slots")?;
+    let world = context.source.world();
+    let inventory = world
+        .get_block_entity(&position)
+        .and_then(|block_entity| block_entity.get_inventory())
+        .ok_or_else(|| {
+            ERROR_SLOTS_NOT_CONTAINER.create_without_context(
+                TextComponent::text(position.0.x.to_string()),
+                TextComponent::text(position.0.y.to_string()),
+                TextComponent::text(position.0.z.to_string()),
+            )
+        })?;
+    Ok(slots
+        .iter()
+        .filter(|slot| **slot < inventory.size())
+        .count() as i32)
+}
+
+fn slots_modifier(
+    context: &CommandContext,
+    expected: bool,
+    count_slots: fn(&CommandContext) -> Result<i32, CommandSyntaxError>,
+) -> RedirectModifierResult {
+    let count = count_slots(context)?;
+    if (count > 0) == expected {
+        Ok(vec![context.source.clone()])
+    } else {
+        Ok(Vec::new())
+    }
+}
+
+fn execute_if_slots_modifier(context: &CommandContext) -> RedirectModifierResult {
+    slots_modifier(context, true, count_entity_slots)
+}
+
+fn execute_unless_slots_modifier(context: &CommandContext) -> RedirectModifierResult {
+    slots_modifier(context, false, count_entity_slots)
+}
+
+fn execute_if_block_slots_modifier(context: &CommandContext) -> RedirectModifierResult {
+    slots_modifier(context, true, count_block_slots)
+}
+
+fn execute_unless_block_slots_modifier(context: &CommandContext) -> RedirectModifierResult {
+    slots_modifier(context, false, count_block_slots)
+}
+
+fn count_entity_slots_conditional(context: &CommandContext) -> Result<Option<i32>, CommandSyntaxError> {
+    let count = count_entity_slots(context)?;
+    Ok((count > 0).then_some(count))
+}
+
+fn count_block_slots_conditional(context: &CommandContext) -> Result<Option<i32>, CommandSyntaxError> {
+    let count = count_block_slots(context)?;
+    Ok((count > 0).then_some(count))
 }
 
 fn execute_if_score_matches_modifier(
@@ -1347,6 +1437,43 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     ),
                 )
                 .then(
+                    literal("slots")
+                        .then(
+                            literal("entity").then(
+                                argument("source", EntityArgumentType::Entities).then(
+                                    argument("slots", SlotsArgumentType)
+                                        .fork(
+                                            Redirection::Root,
+                                            RedirectModifier::Custom(Arc::new(
+                                                execute_if_slots_modifier,
+                                            )),
+                                        )
+                                        .executes(NumericConditionalExecutor {
+                                            expected: true,
+                                            count: count_entity_slots_conditional,
+                                        }),
+                                ),
+                            ),
+                        )
+                        .then(
+                            literal("block").then(
+                                argument("source", BlockPosArgumentType).then(
+                                    argument("slots", SlotsArgumentType)
+                                        .fork(
+                                            Redirection::Root,
+                                            RedirectModifier::Custom(Arc::new(
+                                                execute_if_block_slots_modifier,
+                                            )),
+                                        )
+                                        .executes(NumericConditionalExecutor {
+                                            expected: true,
+                                            count: count_block_slots_conditional,
+                                        }),
+                                ),
+                            ),
+                        ),
+                )
+                .then(
                     literal("score").then(
                         argument("target", ScoreHolderArgumentType::Single).then(
                             argument("targetObjective", ObjectiveArgumentType)
@@ -1562,6 +1689,43 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             ),
                         ),
                     ),
+                )
+                .then(
+                    literal("slots")
+                        .then(
+                            literal("entity").then(
+                                argument("source", EntityArgumentType::Entities).then(
+                                    argument("slots", SlotsArgumentType)
+                                        .fork(
+                                            Redirection::Root,
+                                            RedirectModifier::Custom(Arc::new(
+                                                execute_unless_slots_modifier,
+                                            )),
+                                        )
+                                        .executes(NumericConditionalExecutor {
+                                            expected: false,
+                                            count: count_entity_slots_conditional,
+                                        }),
+                                ),
+                            ),
+                        )
+                        .then(
+                            literal("block").then(
+                                argument("source", BlockPosArgumentType).then(
+                                    argument("slots", SlotsArgumentType)
+                                        .fork(
+                                            Redirection::Root,
+                                            RedirectModifier::Custom(Arc::new(
+                                                execute_unless_block_slots_modifier,
+                                            )),
+                                        )
+                                        .executes(NumericConditionalExecutor {
+                                            expected: false,
+                                            count: count_block_slots_conditional,
+                                        }),
+                                ),
+                            ),
+                        ),
                 )
                 .then(
                     literal("score").then(

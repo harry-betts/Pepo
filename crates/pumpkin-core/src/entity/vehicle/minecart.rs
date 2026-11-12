@@ -114,6 +114,13 @@ impl MinecartEntity {
 const LOWERED_PASSENGER_ATTACHMENT: Vector3<f64> = Vector3::new(0.0, 0.0, 0.0);
 
 impl EntityBase for MinecartEntity {
+    fn get_slot_inventory(&self) -> Option<Arc<dyn Inventory>> {
+        self.container().map(|inventory| {
+            let inventory: Arc<dyn Inventory> = inventory.clone();
+            inventory
+        })
+    }
+
     fn passenger_attachment_point(
         &self,
         passenger: &dyn EntityBase,
