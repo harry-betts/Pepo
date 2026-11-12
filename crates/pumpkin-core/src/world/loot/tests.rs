@@ -544,7 +544,8 @@ async fn enchanted_count_uses_the_attackers_allowed_equipment_and_float_rounding
     };
     let table = parse_loot_table(r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","modifier":[{"type":"minecraft:set_count","count":0},{"type":"minecraft:enchanted_count_increase","enchantment":"minecraft:looting","count":{"type":"minecraft:uniform","min":0.0,"max":1.0}}]}]}]}"#).unwrap();
     let mut bins = [0; 4];
-    for seed in 0..4096 {
+    for seed in 0_i64..4096 {
+        let seed = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15_u64 as i64);
         let drops = generate_dynamic_loot_with_context(&table, seed, &params);
         let count = drops
             .first()
