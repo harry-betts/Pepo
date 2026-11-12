@@ -1,6 +1,7 @@
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::block_predicate::BlockPredicateArgumentType;
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
+use crate::command::argument_types::resource_key::{DIMENSION_REGISTRY, ResourceKeyArgument};
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
@@ -11,8 +12,10 @@ use pumpkin_util::PermissionLvl;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::Vector2;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
+use pumpkin_util::resource::ResourceKey;
 use pumpkin_util::text::TextComponent;
 use pumpkin_world::world::BlockFlags;
+use std::sync::Arc;
 
 const DESCRIPTION: &str = "Clones blocks from one region to another.";
 const PERMISSION: &str = "minecraft:command.clone";
@@ -21,6 +24,8 @@ const ARG_BEGIN: &str = "begin";
 const ARG_END: &str = "end";
 const ARG_DEST: &str = "destination";
 const ARG_FILTER: &str = "filter";
+const ARG_SOURCE_DIMENSION: &str = "sourceDimension";
+const ARG_TARGET_DIMENSION: &str = "targetDimension";
 
 const OVERLAP_ERROR: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_CLONE_OVERLAP,
@@ -47,6 +52,11 @@ const OUT_OF_WORLD_ERROR: CommandErrorType<0> = CommandErrorType::new(
     translation::java::ARGUMENT_POS_OUTOFWORLD,
 );
 
+const INVALID_DIMENSION_ERROR: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::ARGUMENT_DIMENSION_INVALID,
+    translation::java::ARGUMENT_DIMENSION_INVALID,
+);
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MaskMode {
     Replace,
@@ -66,6 +76,8 @@ struct CloneExecutor {
     clone_mode: CloneMode,
     has_filter: bool,
     strict: bool,
+    source_dimension_argument: Option<&'static str>,
+    target_dimension_argument: Option<&'static str>,
 }
 
 const fn clone_executor(
@@ -73,13 +85,42 @@ const fn clone_executor(
     clone_mode: CloneMode,
     has_filter: bool,
     strict: bool,
+    source_dimension_argument: Option<&'static str>,
+    target_dimension_argument: Option<&'static str>,
 ) -> CloneExecutor {
     CloneExecutor {
         mask_mode,
         clone_mode,
         has_filter,
         strict,
+        source_dimension_argument,
+        target_dimension_argument,
     }
+}
+
+fn world_from_dimension_argument(
+    context: &CommandContext,
+    dimension_argument: Option<&str>,
+) -> Result<
+    std::sync::Arc<crate::world::World>,
+    crate::command::errors::command_syntax_error::CommandSyntaxError,
+> {
+    let Some(dimension_argument) = dimension_argument else {
+        return Ok(context.source.world().clone());
+    };
+    let key = context.get_argument::<ResourceKey>(dimension_argument)?;
+    let dimension_name = key.identifier.to_string();
+    context
+        .source
+        .server()
+        .worlds
+        .load()
+        .iter()
+        .find(|world| world.dimension.minecraft_name == dimension_name)
+        .cloned()
+        .ok_or_else(|| {
+            INVALID_DIMENSION_ERROR.create_without_context(TextComponent::text(dimension_name))
+        })
 }
 
 struct ClonedBlock {
@@ -95,6 +136,10 @@ impl CommandExecutor for CloneExecutor {
         let begin = BlockPosArgumentType::get_block_pos(context, ARG_BEGIN)?;
         let end = BlockPosArgumentType::get_block_pos(context, ARG_END)?;
         let dest = BlockPosArgumentType::get_block_pos(context, ARG_DEST)?;
+        let source_world = world_from_dimension_argument(context, self.source_dimension_argument)?;
+        let destination_world =
+            world_from_dimension_argument(context, self.target_dimension_argument)?;
+        let same_world = Arc::ptr_eq(&source_world, &destination_world);
 
         let filter_block = if self.has_filter {
             Some(BlockPredicateArgumentType::get(context, ARG_FILTER)?)
@@ -136,21 +181,19 @@ impl CommandExecutor for CloneExecutor {
             || dest_max_z < min_z
             || dest_min_z > max_z);
 
-        if overlap && self.clone_mode != CloneMode::Force {
+        if same_world && overlap && self.clone_mode != CloneMode::Force {
             return Err(OVERLAP_ERROR.create_without_context());
         }
-
-        let world = context.source.world();
 
         let limit_check_pos_1 = BlockPos::new(min_x, min_y, min_z);
         let limit_check_pos_2 = BlockPos::new(max_x, max_y, max_z);
         let limit_check_pos_3 = BlockPos::new(dest_min_x, dest_min_y, dest_min_z);
         let limit_check_pos_4 = BlockPos::new(dest_max_x, dest_max_y, dest_max_z);
 
-        if !world.is_in_build_limit(limit_check_pos_1)
-            || !world.is_in_build_limit(limit_check_pos_2)
-            || !world.is_in_build_limit(limit_check_pos_3)
-            || !world.is_in_build_limit(limit_check_pos_4)
+        if !source_world.is_in_build_limit(limit_check_pos_1)
+            || !source_world.is_in_build_limit(limit_check_pos_2)
+            || !destination_world.is_in_build_limit(limit_check_pos_3)
+            || !destination_world.is_in_build_limit(limit_check_pos_4)
         {
             return Err(OUT_OF_WORLD_ERROR.create_without_context());
         }
@@ -158,7 +201,11 @@ impl CommandExecutor for CloneExecutor {
         for cx in (min_x >> 4)..=(max_x >> 4) {
             for cz in (min_z >> 4)..=(max_z >> 4) {
                 let chunk_pos = Vector2::new(cx, cz);
-                if world.level.read_chunk_sync(&chunk_pos, |_| ()).is_none() {
+                if source_world
+                    .level
+                    .read_chunk_sync(&chunk_pos, |_| ())
+                    .is_none()
+                {
                     return Err(NOT_LOADED_ERROR.create_without_context());
                 }
             }
@@ -167,7 +214,11 @@ impl CommandExecutor for CloneExecutor {
         for cx in (dest_min_x >> 4)..=(dest_max_x >> 4) {
             for cz in (dest_min_z >> 4)..=(dest_max_z >> 4) {
                 let chunk_pos = Vector2::new(cx, cz);
-                if world.level.read_chunk_sync(&chunk_pos, |_| ()).is_none() {
+                if destination_world
+                    .level
+                    .read_chunk_sync(&chunk_pos, |_| ())
+                    .is_none()
+                {
                     return Err(NOT_LOADED_ERROR.create_without_context());
                 }
             }
@@ -181,18 +232,18 @@ impl CommandExecutor for CloneExecutor {
                     let src_pos = BlockPos::new(min_x + x, min_y + y, min_z + z);
                     let dest_pos = BlockPos::new(dest_min_x + x, dest_min_y + y, dest_min_z + z);
 
-                    let state_id = world.get_block_state_id(&src_pos);
+                    let state_id = source_world.get_block_state_id(&src_pos);
 
                     let should_clone = match self.mask_mode {
                         MaskMode::Replace => true,
                         MaskMode::Masked => !pumpkin_data::block_properties::is_air(state_id),
                         MaskMode::Filtered => filter_block.as_ref().is_some_and(|f| {
-                            f.test(state_id, || world.get_block_entity_nbt(&src_pos))
+                            f.test(state_id, || source_world.get_block_entity_nbt(&src_pos))
                         }),
                     };
 
                     if should_clone {
-                        let block_entity_nbt = world.get_block_entity(&src_pos).map(|be| {
+                        let block_entity_nbt = source_world.get_block_entity(&src_pos).map(|be| {
                             let mut nbt = NbtCompound::new();
                             be.write_internal(&mut nbt);
                             nbt
@@ -220,7 +271,7 @@ impl CommandExecutor for CloneExecutor {
             BlockFlags::NOTIFY_ALL
         };
         for block in &blocks_to_clone {
-            world.set_block_state(&block.dest_pos, block.state_id, block_flags);
+            destination_world.set_block_state(&block.dest_pos, block.state_id, block_flags);
 
             if let Some(nbt) = &block.block_entity_nbt {
                 let mut new_nbt = nbt.clone();
@@ -229,7 +280,7 @@ impl CommandExecutor for CloneExecutor {
                 new_nbt.put_int("z", block.dest_pos.0.z);
 
                 if let Some(be) = crate::block::entities::block_entity_from_nbt(&new_nbt) {
-                    world.add_block_entity(be);
+                    destination_world.add_block_entity(be);
                 }
             }
 
@@ -251,13 +302,16 @@ impl CommandExecutor for CloneExecutor {
 
         if self.clone_mode == CloneMode::Move {
             for block in &blocks_to_clone {
-                if !is_dest_pos(&block.src_pos) {
-                    world.set_block_state(&block.src_pos, BlockStateId::AIR, block_flags);
+                if !same_world || !is_dest_pos(&block.src_pos) {
+                    source_world.set_block_state(&block.src_pos, BlockStateId::AIR, block_flags);
                 }
             }
         }
 
-        world.flush_block_updates();
+        source_world.flush_block_updates();
+        if !same_world {
+            destination_world.flush_block_updates();
+        }
 
         context.source.send_feedback(
             TextComponent::translate_cross(
@@ -279,29 +333,43 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         PermissionDefault::Op(PermissionLvl::Two),
     ));
 
-    let mode_branch = |name: &'static str, mask_mode, strict| {
-        literal(name)
-            .executes(clone_executor(mask_mode, CloneMode::Normal, false, strict))
-            .then(literal("force").executes(clone_executor(
-                mask_mode,
-                CloneMode::Force,
-                false,
-                strict,
-            )))
-            .then(literal("move").executes(clone_executor(
-                mask_mode,
-                CloneMode::Move,
-                false,
-                strict,
-            )))
-            .then(literal("normal").executes(clone_executor(
-                mask_mode,
-                CloneMode::Normal,
-                false,
-                strict,
-            )))
-    };
-    let filtered_branch = |strict| {
+    let mode_branch =
+        |name: &'static str, mask_mode, strict, source_dimension, target_dimension| {
+            literal(name)
+                .executes(clone_executor(
+                    mask_mode,
+                    CloneMode::Normal,
+                    false,
+                    strict,
+                    source_dimension,
+                    target_dimension,
+                ))
+                .then(literal("force").executes(clone_executor(
+                    mask_mode,
+                    CloneMode::Force,
+                    false,
+                    strict,
+                    source_dimension,
+                    target_dimension,
+                )))
+                .then(literal("move").executes(clone_executor(
+                    mask_mode,
+                    CloneMode::Move,
+                    false,
+                    strict,
+                    source_dimension,
+                    target_dimension,
+                )))
+                .then(literal("normal").executes(clone_executor(
+                    mask_mode,
+                    CloneMode::Normal,
+                    false,
+                    strict,
+                    source_dimension,
+                    target_dimension,
+                )))
+        };
+    let filtered_branch = |strict, source_dimension, target_dimension| {
         literal("filtered").then(
             argument(ARG_FILTER, BlockPredicateArgumentType)
                 .executes(clone_executor(
@@ -309,56 +377,121 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     CloneMode::Normal,
                     true,
                     strict,
+                    source_dimension,
+                    target_dimension,
                 ))
                 .then(literal("force").executes(clone_executor(
                     MaskMode::Filtered,
                     CloneMode::Force,
                     true,
                     strict,
+                    source_dimension,
+                    target_dimension,
                 )))
                 .then(literal("move").executes(clone_executor(
                     MaskMode::Filtered,
                     CloneMode::Move,
                     true,
                     strict,
+                    source_dimension,
+                    target_dimension,
                 )))
                 .then(literal("normal").executes(clone_executor(
                     MaskMode::Filtered,
                     CloneMode::Normal,
                     true,
                     strict,
+                    source_dimension,
+                    target_dimension,
                 ))),
         )
     };
 
-    let strict = literal("strict")
-        .executes(clone_executor(
-            MaskMode::Replace,
-            CloneMode::Normal,
-            false,
-            true,
-        ))
-        .then(mode_branch("replace", MaskMode::Replace, true))
-        .then(mode_branch("masked", MaskMode::Masked, true))
-        .then(filtered_branch(true));
+    let destination_branch = |source_dimension, target_dimension| {
+        let strict = literal("strict")
+            .executes(clone_executor(
+                MaskMode::Replace,
+                CloneMode::Normal,
+                false,
+                true,
+                source_dimension,
+                target_dimension,
+            ))
+            .then(mode_branch(
+                "replace",
+                MaskMode::Replace,
+                true,
+                source_dimension,
+                target_dimension,
+            ))
+            .then(mode_branch(
+                "masked",
+                MaskMode::Masked,
+                true,
+                source_dimension,
+                target_dimension,
+            ))
+            .then(filtered_branch(true, source_dimension, target_dimension));
+
+        argument(ARG_DEST, BlockPosArgumentType)
+            .executes(clone_executor(
+                MaskMode::Replace,
+                CloneMode::Normal,
+                false,
+                false,
+                source_dimension,
+                target_dimension,
+            ))
+            .then(mode_branch(
+                "replace",
+                MaskMode::Replace,
+                false,
+                source_dimension,
+                target_dimension,
+            ))
+            .then(mode_branch(
+                "masked",
+                MaskMode::Masked,
+                false,
+                source_dimension,
+                target_dimension,
+            ))
+            .then(filtered_branch(false, source_dimension, target_dimension))
+            .then(strict)
+    };
+
+    let target_dimension_branch = |source_dimension| {
+        literal("to").then(
+            argument(
+                ARG_TARGET_DIMENSION,
+                ResourceKeyArgument(DIMENSION_REGISTRY),
+            )
+            .then(destination_branch(
+                source_dimension,
+                Some(ARG_TARGET_DIMENSION),
+            )),
+        )
+    };
+    let begin_end_branch = |source_dimension| {
+        argument(ARG_BEGIN, BlockPosArgumentType).then(
+            argument(ARG_END, BlockPosArgumentType)
+                .then(destination_branch(source_dimension, None))
+                .then(target_dimension_branch(source_dimension)),
+        )
+    };
 
     dispatcher.register(
-        command("clone", DESCRIPTION).requires(PERMISSION).then(
-            argument(ARG_BEGIN, BlockPosArgumentType).then(
-                argument(ARG_END, BlockPosArgumentType).then(
-                    argument(ARG_DEST, BlockPosArgumentType)
-                        .executes(clone_executor(
-                            MaskMode::Replace,
-                            CloneMode::Normal,
-                            false,
-                            false,
-                        ))
-                        .then(mode_branch("replace", MaskMode::Replace, false))
-                        .then(mode_branch("masked", MaskMode::Masked, false))
-                        .then(filtered_branch(false))
-                        .then(strict),
+        command("clone", DESCRIPTION)
+            .requires(PERMISSION)
+            .then(begin_end_branch(None))
+            .then(
+                literal("from").then(
+                    argument(
+                        ARG_SOURCE_DIMENSION,
+                        ResourceKeyArgument(DIMENSION_REGISTRY),
+                    )
+                    .then(begin_end_branch(Some(ARG_SOURCE_DIMENSION))),
                 ),
             ),
-        ),
     );
 }
