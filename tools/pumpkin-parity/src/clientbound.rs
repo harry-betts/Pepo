@@ -277,6 +277,33 @@ pub fn run(out: &mut impl Write) {
             pumpkin_protocol::java::client::play::BosseventAction::UpdateFlags(0b010),
         ),
     );
+    let map_icons = [pumpkin_protocol::java::client::play::MapIcon::new(
+        vi(2),
+        -10,
+        20,
+        4,
+        Some(TextComponent::text("Map marker")),
+    )];
+    let map_pixels = [0, 1, 2, 3, 4, 5];
+    emit(
+        o,
+        "play",
+        "map_item_data_with_icon_and_patch",
+        pumpkin_protocol::java::client::play::CMapItemData::new(
+            vi(123),
+            2,
+            true,
+            true,
+            Some(&map_icons),
+            Some(pumpkin_protocol::java::client::play::MapPatch::new(
+                3,
+                2,
+                -4,
+                5,
+                &map_pixels,
+            )),
+        ),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
