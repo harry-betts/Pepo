@@ -35,7 +35,8 @@ use pumpkin_data::data_component_impl::{
     BannerPatternsImpl, PotDecorationsImpl, ProvidesPotteryPatternImpl,
 };
 use pumpkin_data::data_component_impl::{
-    DyeImpl, FireworkExplosionImpl, FireworkExplosionShape, FireworksImpl, WrittenBookContentImpl,
+    DyeImpl, FireworkExplosionImpl, FireworkExplosionShape, FireworksImpl, PotionContentsImpl,
+    WrittenBookContentImpl,
 };
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
@@ -941,6 +942,64 @@ pub fn match_crafting_recipe(
             });
         }
 
+        if recipe.kind == SpecialRecipeKind::Imbue {
+            let ingredient = |role: &str| {
+                recipe
+                    .ingredients
+                    .iter()
+                    .find(|(candidate, _)| *candidate == role)
+                    .map(|(_, ingredient)| ingredient)
+            };
+            let (Some(source_ingredient), Some(material_ingredient), Some(result_template)) = (
+                ingredient("source"),
+                ingredient("material"),
+                recipe.result.as_ref(),
+            ) else {
+                continue;
+            };
+            if inventory.get_width() != 3 || inventory.get_height() != 3 || count != 9 {
+                continue;
+            }
+
+            let source = inventory.get_stack(4);
+            if !source_ingredient.match_item(source.item) {
+                continue;
+            }
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                if slot == 4 {
+                    continue;
+                }
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() || !material_ingredient.match_item(stack.item) {
+                    valid = false;
+                    break;
+                }
+            }
+            let Some(contents) = source.get_data_component::<PotionContentsImpl>().cloned() else {
+                continue;
+            };
+            if !valid {
+                continue;
+            }
+            let item_id = result_template
+                .id
+                .strip_prefix("minecraft:")
+                .unwrap_or(result_template.id);
+            let result_item = pumpkin_data::item::Item::from_registry_key(item_id)
+                .unwrap_or(&pumpkin_data::item::Item::AIR);
+            let mut result_source = ItemStack::new(result_template.count, result_item);
+            result_source.set_data_component(contents);
+            return Some(RecipeResult {
+                item_id: result_template.id.to_string(),
+                count: result_template.count,
+                pot_decorations: None,
+                source: Some(result_source),
+                components: result_template.components,
+                remaining_items: Vec::new(),
+            });
+        }
+
         if recipe.kind != SpecialRecipeKind::MapCloning {
             continue;
         }
@@ -1270,7 +1329,7 @@ mod matching_tests {
     use crate::inventory::Inventory;
     use pumpkin_data::data_component_impl::{
         BannerPatternLayer, BannerPatternsImpl, BaseColorImpl, DyeImpl, FireworkExplosionImpl,
-        FireworkExplosionShape, FireworksImpl, WrittenBookContentImpl,
+        FireworkExplosionShape, FireworksImpl, PotionContentsImpl, WrittenBookContentImpl,
     };
     use pumpkin_data::dye_color::DyeColor;
     use pumpkin_data::item::Item;
@@ -1526,6 +1585,37 @@ mod matching_tests {
             }],
         });
         inventory.set_stack(1, decorated_shield);
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+    }
+
+    #[test]
+    fn imbue_recipe_transfers_lingering_potion_contents_to_tipped_arrows() {
+        let inventory = CraftingInventory::new(3, 3);
+        let mut potion = ItemStack::new(1, &Item::LINGERING_POTION);
+        let contents = PotionContentsImpl {
+            potion_id: Some(1),
+            custom_color: Some(0x12_3456),
+            custom_effects: Vec::new(),
+            custom_name: None,
+        };
+        potion.set_data_component(contents.clone());
+        inventory.set_stack(4, potion);
+        for slot in [0, 1, 2, 3, 5, 6, 7, 8] {
+            inventory.set_stack(slot, ItemStack::new(1, &Item::ARROW));
+        }
+
+        let result = match_crafting_recipe(&inventory, None)
+            .unwrap()
+            .to_item_stack();
+        assert_eq!(result.item.id, Item::TIPPED_ARROW.id);
+        assert_eq!(result.item_count, 8);
+        assert_eq!(
+            result.get_data_component::<PotionContentsImpl>().unwrap(),
+            &contents
+        );
+
+        inventory.set_stack(4, ItemStack::new(1, &Item::ARROW));
+        inventory.set_stack(0, ItemStack::new(1, &Item::LINGERING_POTION));
         assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }
