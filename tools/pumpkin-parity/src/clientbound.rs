@@ -211,6 +211,72 @@ pub fn run(out: &mut impl Write) {
             )],
         ),
     );
+    let boss_uuid = uuid::Uuid::from_u128(0x99998888777766665555444433332222);
+    emit(
+        o,
+        "play",
+        "boss_bar_add",
+        pumpkin_protocol::java::client::play::CBossEvent::new(
+            &boss_uuid,
+            pumpkin_protocol::java::client::play::BosseventAction::Add {
+                title: TextComponent::text("Parity boss"),
+                health: 0.75,
+                color: vi(5),
+                division: vi(3),
+                flags: 0b101,
+            },
+        ),
+    );
+    emit(
+        o,
+        "play",
+        "boss_bar_remove",
+        pumpkin_protocol::java::client::play::CBossEvent::new(
+            &boss_uuid,
+            pumpkin_protocol::java::client::play::BosseventAction::Remove,
+        ),
+    );
+    emit(
+        o,
+        "play",
+        "boss_bar_health",
+        pumpkin_protocol::java::client::play::CBossEvent::new(
+            &boss_uuid,
+            pumpkin_protocol::java::client::play::BosseventAction::UpdateHealth(0.25),
+        ),
+    );
+    emit(
+        o,
+        "play",
+        "boss_bar_title",
+        pumpkin_protocol::java::client::play::CBossEvent::new(
+            &boss_uuid,
+            pumpkin_protocol::java::client::play::BosseventAction::UpdateTile(TextComponent::text(
+                "Updated boss",
+            )),
+        ),
+    );
+    emit(
+        o,
+        "play",
+        "boss_bar_style",
+        pumpkin_protocol::java::client::play::CBossEvent::new(
+            &boss_uuid,
+            pumpkin_protocol::java::client::play::BosseventAction::UpdateStyle {
+                color: vi(2),
+                dividers: vi(4),
+            },
+        ),
+    );
+    emit(
+        o,
+        "play",
+        "boss_bar_flags",
+        pumpkin_protocol::java::client::play::CBossEvent::new(
+            &boss_uuid,
+            pumpkin_protocol::java::client::play::BosseventAction::UpdateFlags(0b010),
+        ),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
