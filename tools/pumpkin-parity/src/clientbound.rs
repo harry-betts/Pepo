@@ -182,6 +182,24 @@ pub fn run(out: &mut impl Write) {
             vec![0x00, 0x08, 0x01, 0xff].into_boxed_slice(),
         ),
     );
+    let mut int_metadata = Vec::new();
+    pumpkin_protocol::java::client::play::Metadata::new_raw(
+        pumpkin_data::tracked_data::TrackedId(9),
+        pumpkin_data::meta_data_type::MetaDataType::INT,
+        300i32,
+    )
+    .write(&mut int_metadata, &V)
+    .expect("write integer metadata");
+    int_metadata.push(0xff);
+    emit(
+        o,
+        "play",
+        "set_entity_metadata_integer",
+        pumpkin_protocol::java::client::play::CSetEntityMetadata::new(
+            vi(300),
+            int_metadata.into_boxed_slice(),
+        ),
+    );
     emit(
         o,
         "play",
