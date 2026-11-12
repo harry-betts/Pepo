@@ -31,7 +31,9 @@ use crate::slot::{NormalSlot, Slot};
 
 use crate::inventory::Inventory;
 use pumpkin_data::data_component_impl::WrittenBookContentImpl;
-use pumpkin_data::data_component_impl::{PotDecorationsImpl, ProvidesPotteryPatternImpl};
+use pumpkin_data::data_component_impl::{
+    BannerPatternsImpl, PotDecorationsImpl, ProvidesPotteryPatternImpl,
+};
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
     CraftingRecipeTypes, RECIPES_CRAFTING, RECIPES_SPECIAL, RecipeIngredientTypes,
@@ -62,6 +64,8 @@ pub struct RecipeResult {
     /// Original component patch preserved when a recipe transmutes an item.
     pub source: Option<ItemStack>,
     pub components: &'static [(DataComponent, &'static dyn DataComponentImpl)],
+    /// Items returned to the crafting grid when the result is taken.
+    pub remaining_items: Vec<(usize, ItemStack)>,
 }
 
 impl RecipeResult {
@@ -167,6 +171,7 @@ fn transmute_result(
         pot_decorations: None,
         components: result.map_or(&[], |r| r.components),
         source: Some(source.clone()),
+        remaining_items: Vec::new(),
     };
     // Recoloring to the same effective item/components consumes no recipe.
     if count == 1 && source.are_items_and_components_equal(&output.to_item_stack()) {
@@ -296,6 +301,7 @@ fn recipe_matches(
                 pot_decorations: None,
                 source: None,
                 components: result.components,
+                remaining_items: Vec::new(),
             })
         }
         GenericRecipe::Vanilla(CraftingRecipeTypes::CraftingShapeless {
@@ -324,6 +330,7 @@ fn recipe_matches(
                 pot_decorations: None,
                 source: None,
                 components: result.components,
+                remaining_items: Vec::new(),
             })
         }
         GenericRecipe::Vanilla(CraftingRecipeTypes::CraftingTransmute {
@@ -357,6 +364,7 @@ fn recipe_matches(
                 pot_decorations: Some(sherds),
                 source: None,
                 components: &[],
+                remaining_items: Vec::new(),
             })
         }
         GenericRecipe::Dynamic(OwnedCraftingRecipe::Shaped {
@@ -411,6 +419,7 @@ fn recipe_matches(
                 pot_decorations: None,
                 source: None,
                 components: &[],
+                remaining_items: Vec::new(),
             })
         }
         GenericRecipe::Dynamic(OwnedCraftingRecipe::Shapeless {
@@ -439,6 +448,7 @@ fn recipe_matches(
                 pot_decorations: None,
                 source: None,
                 components: &[],
+                remaining_items: Vec::new(),
             })
         }
         _ => None,
@@ -557,6 +567,59 @@ pub fn match_crafting_recipe(
                 pot_decorations: None,
                 source: Some(source),
                 components: &[],
+                remaining_items: Vec::new(),
+            });
+        }
+
+        if recipe.kind == SpecialRecipeKind::BannerDuplicate {
+            let Some((_, ingredient)) = recipe
+                .ingredients
+                .iter()
+                .find(|(role, _)| *role == "banner")
+            else {
+                continue;
+            };
+            let Some(result_template) = recipe.result.as_ref() else {
+                continue;
+            };
+            if count != 2 {
+                continue;
+            }
+
+            let mut banners = Vec::with_capacity(2);
+            let mut matched = true;
+            for slot in 0..inventory.size() {
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() {
+                    continue;
+                }
+                if !ingredient.match_item(stack.item) {
+                    matched = false;
+                    break;
+                }
+                let layers = stack
+                    .get_data_component::<BannerPatternsImpl>()
+                    .map_or(0, |patterns| patterns.layers.len());
+                banners.push((slot, stack, layers));
+            }
+            if !matched || banners.len() != 2 {
+                continue;
+            }
+
+            let (source_index, source) = match (banners[0].2, banners[1].2) {
+                (1..=6, 0) => (banners[0].0, &banners[0].1),
+                (0, 1..=6) => (banners[1].0, &banners[1].1),
+                _ => continue,
+            };
+            let mut remaining = source.clone();
+            remaining.set_count(1);
+            return Some(RecipeResult {
+                item_id: result_template.id.to_string(),
+                count: result_template.count,
+                pot_decorations: None,
+                source: Some(source.clone()),
+                components: result_template.components,
+                remaining_items: vec![(source_index, remaining)],
             });
         }
 
@@ -651,6 +714,9 @@ impl Slot for ResultSlot {
         self.refill_output();
     }
     fn on_take_item(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
+        let remaining_items = self
+            .match_recipe()
+            .map_or_else(Vec::new, |recipe| recipe.remaining_items);
         player.increment_stat(
             StatisticCategory::Crafted,
             stack.item.id as i32,
@@ -659,6 +725,36 @@ impl Slot for ResultSlot {
         player.on_recipe_crafted(stack);
         for i in 0..self.inventory.size() {
             self.inventory.remove_stack_specific(i, 1);
+        }
+        for (slot, mut remaining) in remaining_items {
+            let current = self.inventory.get_stack(slot);
+            if current.is_empty() {
+                self.inventory.set_stack(slot, remaining);
+            } else if current.are_items_and_components_equal(&remaining) {
+                let count = current.item_count.saturating_add(remaining.item_count);
+                let max_count = current.get_max_stack_size();
+                if count <= max_count {
+                    let mut restored = current;
+                    restored.set_count(count);
+                    self.inventory.set_stack(slot, restored);
+                } else {
+                    remaining.set_count(count - max_count);
+                    let mut restored = current;
+                    restored.set_count(max_count);
+                    self.inventory.set_stack(slot, restored);
+                    let inventory = player.get_inventory();
+                    inventory.insert_stack_anywhere(&mut remaining);
+                    if !remaining.is_empty() {
+                        player.drop_item(remaining, false);
+                    }
+                }
+            } else {
+                let inventory = player.get_inventory();
+                inventory.insert_stack_anywhere(&mut remaining);
+                if !remaining.is_empty() {
+                    player.drop_item(remaining, false);
+                }
+            }
         }
         self.mark_dirty();
     }
@@ -854,7 +950,10 @@ mod matching_tests {
     use super::{match_crafting_recipe, perfect_matching};
     use crate::crafting::crafting_inventory::CraftingInventory;
     use crate::inventory::Inventory;
-    use pumpkin_data::data_component_impl::WrittenBookContentImpl;
+    use pumpkin_data::data_component_impl::{
+        BannerPatternLayer, BannerPatternsImpl, WrittenBookContentImpl,
+    };
+    use pumpkin_data::dye_color::DyeColor;
     use pumpkin_data::item::Item;
     use pumpkin_data::item_stack::ItemStack;
     use pumpkin_util::text::TextComponent;
@@ -921,6 +1020,55 @@ mod matching_tests {
         });
         inventory.set_stack(0, source);
         inventory.set_stack(2, ItemStack::new(1, &Item::DIAMOND));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+    }
+
+    #[test]
+    fn banner_duplication_preserves_patterned_banner_and_returns_its_remainder() {
+        let inventory = CraftingInventory::new(2, 2);
+        let mut patterned = ItemStack::new(1, &Item::WHITE_BANNER);
+        patterned.set_data_component(BannerPatternsImpl {
+            layers: vec![BannerPatternLayer {
+                pattern: "minecraft:stripe_bottom".to_string(),
+                color: DyeColor::Red,
+            }],
+        });
+        inventory.set_stack(0, patterned);
+        inventory.set_stack(1, ItemStack::new(1, &Item::WHITE_BANNER));
+
+        let result = match_crafting_recipe(&inventory, None).unwrap();
+        let output = result.to_item_stack();
+        assert_eq!(output.item.id, Item::WHITE_BANNER.id);
+        assert_eq!(output.item_count, 1);
+        assert_eq!(
+            output
+                .get_data_component::<BannerPatternsImpl>()
+                .unwrap()
+                .layers
+                .len(),
+            1
+        );
+        assert_eq!(result.remaining_items.len(), 1);
+        assert_eq!(result.remaining_items[0].0, 0);
+        assert_eq!(result.remaining_items[0].1.item_count, 1);
+
+        inventory.set_stack(1, ItemStack::new(1, &Item::BLUE_BANNER));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+
+        inventory.set_stack(1, ItemStack::new(1, &Item::WHITE_BANNER));
+        inventory.set_stack(0, {
+            let mut overlaid = ItemStack::new(1, &Item::WHITE_BANNER);
+            overlaid.set_data_component(BannerPatternsImpl {
+                layers: vec![
+                    BannerPatternLayer {
+                        pattern: "minecraft:stripe_bottom".to_string(),
+                        color: DyeColor::Red,
+                    };
+                    7
+                ],
+            });
+            overlaid
+        });
         assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }
