@@ -10,13 +10,14 @@ use pumpkin_data::Enchantment;
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::data_component_impl::{
     BlockStateImpl, CustomNameImpl, DataComponentImpl, EnchantmentsImpl, InstrumentImpl, ItemNameImpl,
-    OminousBottleAmplifierImpl, PotionContentsImpl, StoredEnchantmentsImpl,
+    MapIdImpl, OminousBottleAmplifierImpl, PotionContentsImpl, StoredEnchantmentsImpl,
 };
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::potion::Potion;
 use pumpkin_data::tag::RegistryKey;
 use pumpkin_util::loot_table::parser::provider;
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::random::RandomImpl;
 use serde_json::Value;
 
@@ -320,8 +321,38 @@ impl Generator<'_, '_> {
                 }
             }
             "exploration_map" => {
-                // Needs a structure search in a live world (not available in loot generation here): the map stays
-                // a plain `minecraft:map`, exactly what vanilla returns when no structure is found.
+                let Some(world) = self.params.world else { return true };
+                let Some(position) = self.params.position else { return true };
+                let Some(destination) = p.get("destination") else { return true };
+                let Some(decoration) = p.get("decoration").and_then(Value::as_str).map(strip)
+                    .and_then(pumpkin_data::map_decoration::MapDecorationType::from_name)
+                else { return true };
+
+                let targets: Vec<_> = holder_set(destination, RegistryKey::WorldgenStructure)
+                    .iter().filter_map(|name| pumpkin_data::structures::StructureKeys::from_name(name)).collect();
+                if targets.is_empty() { return true; }
+                let sets = pumpkin_data::structures::StructureSet::ALL;
+                let matches: Vec<Vec<_>> = sets.iter().map(|set| set.structures.iter()
+                    .filter_map(|entry| targets.contains(&entry.structure).then_some(entry.structure)).collect()).collect();
+                let searches: Vec<_> = sets.iter().zip(&matches).filter(|(_, structures)| !structures.is_empty())
+                    .map(|(set, structures)| (set, structures.as_slice())).collect();
+                let origin = BlockPos(pumpkin_util::math::vector3::Vector3::new(
+                    position.x.floor() as i32, position.y.floor() as i32, position.z.floor() as i32));
+                let generator = world.level.world_gen.load_full();
+                let radius = p.get("search_radius").and_then(Value::as_i64).unwrap_or(100)
+                    .clamp(0, i64::from(i32::MAX)) as i32;
+                let Some((target, _)) = pumpkin_world::generation::generator::structure_finder::find_nearest_structure_start_in_sets(
+                    origin, &searches, radius, &generator) else { return true };
+                let Some(server) = world.server.upgrade() else { return true };
+                let map_id = server.next_map_id();
+                let zoom = p.get("zoom").and_then(Value::as_i64).unwrap_or(2).clamp(0, 4) as i8;
+                let map = server.map_manager.create_map(map_id, world.dimension.clone(), target.0.x, target.0.z, zoom);
+                map.lock().unwrap_or_else(std::sync::PoisonError::into_inner).decorations.push(
+                    crate::world::map::MapDecoration { icon_type: decoration.id as i32, x: 0, z: 0,
+                        direction: 8, display_name: None });
+                stack.item = &Item::FILLED_MAP;
+                stack.patch.retain(|(component, _)| *component != DataComponent::MapId);
+                stack.patch.push((DataComponent::MapId, Some(MapIdImpl { id: map_id }.to_dyn())));
             }
             "filtered" => {
                 let passes = p.get("item_filter").is_none_or(|f| item_filter(stack, f));
