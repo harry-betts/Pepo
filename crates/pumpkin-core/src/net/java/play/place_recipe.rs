@@ -10,7 +10,8 @@ impl JavaClient {
         packet: &SPlaceRecipe,
     ) {
         use crate::net::java::recipe_helper::{
-            GenericIngredient, compute_biggest_craftable, take_n_ingredient,
+            GenericIngredient, compute_biggest_craftable, select_craft_ingredients,
+            take_n_ingredient,
         };
         use crate::server::recipe::DynamicRecipe;
         use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING};
@@ -223,10 +224,31 @@ impl JavaClient {
             return;
         }
 
+        let Some(selected_ingredients) =
+            select_craft_ingredients(&active_ingredients, &player.inventory, amount_to_craft)
+        else {
+            let screen_handler_arc = player
+                .current_screen_handler
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone();
+            screen_handler_arc
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .send_content_updates();
+            return;
+        };
+
         // Fill each grid slot with exactly `amount_to_craft` matching items.
-        for (idx, ing) in ingredient_slots.iter().enumerate() {
-            let Some(ingredient) = ing else { continue };
-            let taken = take_n_ingredient(&player.inventory, ingredient, amount_to_craft);
+        let mut selected_ingredients = selected_ingredients.iter();
+        for (idx, ingredient) in ingredient_slots.iter().enumerate() {
+            if ingredient.is_none() {
+                continue;
+            }
+            let Some(exemplar) = selected_ingredients.next() else {
+                break;
+            };
+            let taken = take_n_ingredient(&player.inventory, exemplar, amount_to_craft);
             if !taken.is_empty() {
                 crafting_inv.set_stack(idx, taken);
             }
