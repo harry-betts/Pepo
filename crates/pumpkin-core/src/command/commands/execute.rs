@@ -27,6 +27,7 @@ use crate::command::argument_types::core::string::StringArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::entity_anchor::{EntityAnchorArgumentType, EntityAnchorExt};
 use crate::command::argument_types::identifier::IdentifierArgumentType;
+use crate::command::argument_types::item_predicate::ItemPredicateArgumentType;
 use crate::command::argument_types::nbt_path::{NbtPath, NbtPathArgumentType};
 use crate::command::argument_types::objective::ObjectiveArgumentType;
 use crate::command::argument_types::range::{FloatRangeArgumentType, IntRangeArgumentType};
@@ -568,6 +569,79 @@ fn count_block_slots(context: &CommandContext) -> Result<i32, CommandSyntaxError
         .count() as i32)
 }
 
+fn equipment_slot_for_source(slot: usize) -> Option<pumpkin_data::data_component_impl::EquipmentSlot> {
+    use pumpkin_data::data_component_impl::EquipmentSlot;
+    match slot {
+        98 => Some(EquipmentSlot::MAIN_HAND),
+        99 => Some(EquipmentSlot::OFF_HAND),
+        100 => Some(EquipmentSlot::FEET),
+        101 => Some(EquipmentSlot::LEGS),
+        102 => Some(EquipmentSlot::CHEST),
+        103 => Some(EquipmentSlot::HEAD),
+        105 => Some(EquipmentSlot::BODY),
+        106 => Some(EquipmentSlot::SADDLE),
+        _ => None,
+    }
+}
+
+fn entity_slot_stack(entity: &dyn EntityBase, slot: usize) -> Option<pumpkin_data::item_stack::ItemStack> {
+    if let Some(player) = entity.get_player() {
+        return match slot {
+            0..=40 => Some(player.inventory.get_stack(slot)),
+            98 => Some(player.inventory.held_item()),
+            99 => Some(player.inventory.get_stack(40)),
+            100..=103 => Some(player.inventory.get_stack(36 + slot - 100)),
+            105..=106 => equipment_slot_for_source(slot).map(|equipment_slot| {
+                player.living_entity.entity_equipment
+                    .lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&equipment_slot)
+            }),
+            200..=226 => Some(player.ender_chest_inventory.get_stack(slot - 200)),
+            _ => None,
+        };
+    }
+    if let Some((base, inventory)) = entity.get_slot_inventory()
+        && slot >= base
+        && slot - base < inventory.size()
+    {
+        return Some(inventory.get_stack(slot - base));
+    }
+    let living = entity.get_living_entity()?;
+    let equipment_slot = equipment_slot_for_source(slot)?;
+    Some(living.entity_equipment.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner).get(&equipment_slot))
+}
+
+fn count_entity_item_matches(context: &CommandContext) -> Result<i32, CommandSyntaxError> {
+    let entities = EntityArgumentType::get_optional_entities(context, "source")?;
+    let slots = SlotsArgumentType::get(context, "slots")?;
+    let predicate = ItemPredicateArgumentType::get(context, "item_predicate")?;
+    Ok(entities.iter().flat_map(|entity| slots.iter().map(move |slot| (entity, slot)))
+        .filter_map(|(entity, slot)| entity_slot_stack(entity.as_ref(), *slot))
+        .filter(|stack| predicate.test(stack))
+        .map(|stack| i32::from(stack.item_count))
+        .sum())
+}
+
+fn count_block_item_matches(context: &CommandContext) -> Result<i32, CommandSyntaxError> {
+    let position = BlockPosArgumentType::get_loaded_block_pos(context, "source")?;
+    let slots = SlotsArgumentType::get(context, "slots")?;
+    let predicate = ItemPredicateArgumentType::get(context, "item_predicate")?;
+    let world = context.source.world();
+    let inventory = world.get_block_entity(&position)
+        .and_then(|block_entity| block_entity.get_inventory())
+        .ok_or_else(|| ERROR_SLOTS_NOT_CONTAINER.create_without_context(
+            TextComponent::text(position.0.x.to_string()),
+            TextComponent::text(position.0.y.to_string()),
+            TextComponent::text(position.0.z.to_string()),
+        ))?;
+    Ok(slots.iter().filter(|slot| **slot < inventory.size())
+        .map(|slot| inventory.get_stack(*slot))
+        .filter(|stack| predicate.test(stack))
+        .map(|stack| i32::from(stack.item_count))
+        .sum())
+}
+
 fn slots_modifier(
     context: &CommandContext,
     expected: bool,
@@ -605,6 +679,36 @@ fn count_entity_slots_conditional(context: &CommandContext) -> Result<Option<i32
 fn count_block_slots_conditional(context: &CommandContext) -> Result<Option<i32>, CommandSyntaxError> {
     let count = count_block_slots(context)?;
     Ok((count > 0).then_some(count))
+}
+
+fn count_entity_items_conditional(context: &CommandContext) -> Result<Option<i32>, CommandSyntaxError> {
+    let count = count_entity_item_matches(context)?;
+    Ok((count > 0).then_some(count))
+}
+
+fn count_block_items_conditional(context: &CommandContext) -> Result<Option<i32>, CommandSyntaxError> {
+    let count = count_block_item_matches(context)?;
+    Ok((count > 0).then_some(count))
+}
+
+fn execute_if_entity_items_modifier(context: &CommandContext) -> RedirectModifierResult {
+    let count = count_entity_item_matches(context)?;
+    Ok((count > 0).then(|| context.source.clone()).into_iter().collect())
+}
+
+fn execute_unless_entity_items_modifier(context: &CommandContext) -> RedirectModifierResult {
+    let count = count_entity_item_matches(context)?;
+    Ok((count == 0).then(|| context.source.clone()).into_iter().collect())
+}
+
+fn execute_if_block_items_modifier(context: &CommandContext) -> RedirectModifierResult {
+    let count = count_block_item_matches(context)?;
+    Ok((count > 0).then(|| context.source.clone()).into_iter().collect())
+}
+
+fn execute_unless_block_items_modifier(context: &CommandContext) -> RedirectModifierResult {
+    let count = count_block_item_matches(context)?;
+    Ok((count == 0).then(|| context.source.clone()).into_iter().collect())
 }
 
 fn execute_if_score_matches_modifier(
@@ -1439,6 +1543,47 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     ),
                 )
                 .then(
+                    literal("items")
+                        .then(
+                            literal("entity").then(
+                                argument("source", EntityArgumentType::Entities).then(
+                                    argument("slots", SlotsArgumentType).then(
+                                        argument("item_predicate", ItemPredicateArgumentType)
+                                            .fork(
+                                                Redirection::Root,
+                                                RedirectModifier::Custom(Arc::new(
+                                                    execute_if_entity_items_modifier,
+                                                )),
+                                            )
+                                            .executes(NumericConditionalExecutor {
+                                                expected: true,
+                                                count: count_entity_items_conditional,
+                                            }),
+                                    ),
+                                ),
+                            ),
+                        )
+                        .then(
+                            literal("block").then(
+                                argument("source", BlockPosArgumentType).then(
+                                    argument("slots", SlotsArgumentType).then(
+                                        argument("item_predicate", ItemPredicateArgumentType)
+                                            .fork(
+                                                Redirection::Root,
+                                                RedirectModifier::Custom(Arc::new(
+                                                    execute_if_block_items_modifier,
+                                                )),
+                                            )
+                                            .executes(NumericConditionalExecutor {
+                                                expected: true,
+                                                count: count_block_items_conditional,
+                                            }),
+                                    ),
+                                ),
+                            ),
+                        ),
+                )
+                .then(
                     literal("slots")
                         .then(
                             literal("entity").then(
@@ -1691,6 +1836,47 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             ),
                         ),
                     ),
+                )
+                .then(
+                    literal("items")
+                        .then(
+                            literal("entity").then(
+                                argument("source", EntityArgumentType::Entities).then(
+                                    argument("slots", SlotsArgumentType).then(
+                                        argument("item_predicate", ItemPredicateArgumentType)
+                                            .fork(
+                                                Redirection::Root,
+                                                RedirectModifier::Custom(Arc::new(
+                                                    execute_unless_entity_items_modifier,
+                                                )),
+                                            )
+                                            .executes(NumericConditionalExecutor {
+                                                expected: false,
+                                                count: count_entity_items_conditional,
+                                            }),
+                                    ),
+                                ),
+                            ),
+                        )
+                        .then(
+                            literal("block").then(
+                                argument("source", BlockPosArgumentType).then(
+                                    argument("slots", SlotsArgumentType).then(
+                                        argument("item_predicate", ItemPredicateArgumentType)
+                                            .fork(
+                                                Redirection::Root,
+                                                RedirectModifier::Custom(Arc::new(
+                                                    execute_unless_block_items_modifier,
+                                                )),
+                                            )
+                                            .executes(NumericConditionalExecutor {
+                                                expected: false,
+                                                count: count_block_items_conditional,
+                                            }),
+                                    ),
+                                ),
+                            ),
+                        ),
                 )
                 .then(
                     literal("slots")
