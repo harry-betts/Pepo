@@ -1586,15 +1586,18 @@ mod matching_tests {
     use pumpkin_data::item_stack::ItemStack;
     use pumpkin_util::text::TextComponent;
 
-    struct MapScaleProvider(i8);
+    struct MapScaleProvider {
+        map_id: i32,
+        scale: i8,
+    }
 
     impl RecipeProvider for MapScaleProvider {
         fn get_dynamic_recipes(&self) -> Vec<pumpkin_protocol::codec::recipe::DynamicRecipe> {
             Vec::new()
         }
 
-        fn get_map_scale(&self, _map_id: i32) -> Option<i8> {
-            Some(self.0)
+        fn get_map_scale(&self, map_id: i32) -> Option<i8> {
+            (map_id == self.map_id).then_some(self.scale)
         }
     }
 
@@ -1961,7 +1964,10 @@ mod matching_tests {
             inventory.set_stack(slot, ItemStack::new(1, &Item::PAPER));
         }
 
-        let scale_three = MapScaleProvider(3);
+        let scale_three = MapScaleProvider {
+            map_id: 42,
+            scale: 3,
+        };
         let result = match_crafting_recipe(&inventory, Some(&scale_three))
             .unwrap()
             .to_item_stack();
@@ -1976,8 +1982,16 @@ mod matching_tests {
             Some(MapPostProcessing::Scale)
         );
 
-        let scale_four = MapScaleProvider(4);
+        let scale_four = MapScaleProvider {
+            map_id: 42,
+            scale: 4,
+        };
         assert!(match_crafting_recipe(&inventory, Some(&scale_four)).is_none());
+        let wrong_map_id = MapScaleProvider {
+            map_id: 43,
+            scale: 3,
+        };
+        assert!(match_crafting_recipe(&inventory, Some(&wrong_map_id)).is_none());
         assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }
