@@ -46,7 +46,13 @@ fn allocate_ingredients(
 
     let capacities: Vec<usize> = groups
         .iter()
-        .map(|(_, count)| (*count / u32::from(craft_count)) as usize)
+        .map(|(stack, count)| {
+            if craft_count > stack.get_max_stack_size() {
+                0
+            } else {
+                (*count / u32::from(craft_count)) as usize
+            }
+        })
         .collect();
     let candidates: Vec<Vec<usize>> = ingredients
         .iter()
@@ -189,6 +195,8 @@ mod tests {
     static FLEXIBLE: RecipeIngredientTypes =
         RecipeIngredientTypes::OneOf(&["minecraft:oak_planks", "minecraft:spruce_planks"]);
     static OAK_ONLY: RecipeIngredientTypes = RecipeIngredientTypes::Simple("minecraft:oak_planks");
+    static SWORD_ONLY: RecipeIngredientTypes =
+        RecipeIngredientTypes::Simple("minecraft:diamond_sword");
 
     #[test]
     fn allocation_reassigns_overlapping_ingredient_choices() {
@@ -223,5 +231,14 @@ mod tests {
         named_oak.set_custom_name("Named oak".to_owned());
         let component_variants = [ItemStack::new(1, &Item::OAK_PLANKS), named_oak];
         assert!(allocate_ingredients(&ingredients, &component_variants, 2).is_none());
+    }
+
+    #[test]
+    fn allocation_respects_the_ingredient_stack_limit() {
+        let ingredients = [GenericIngredient::Vanilla(&SWORD_ONLY)];
+        let stacks = [ItemStack::new(2, &Item::DIAMOND_SWORD)];
+
+        assert!(allocate_ingredients(&ingredients, &stacks, 2).is_none());
+        assert!(allocate_ingredients(&ingredients, &stacks, 1).is_some());
     }
 }
