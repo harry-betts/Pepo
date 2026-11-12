@@ -304,6 +304,29 @@ pub fn run(out: &mut impl Write) {
             )),
         ),
     );
+    let mut chunk_block_entity = pumpkin_nbt::compound::NbtCompound::new();
+    chunk_block_entity.put(
+        "CustomName",
+        pumpkin_nbt::tag::NbtTag::String("Chunk fixture".into()),
+    );
+    emit(
+        o,
+        "play",
+        "chunk_data_with_block_entity_and_empty_light",
+        pumpkin_protocol::java::client::play::CChunkData::new(
+            -3,
+            8,
+            pumpkin_protocol::java::client::play::ChunkHeightmaps::default(),
+            &[],
+            vec![pumpkin_protocol::java::client::play::ChunkBlockEntity::new(
+                0xba,
+                64,
+                vi(1),
+                chunk_block_entity,
+            )],
+            pumpkin_protocol::java::client::play::LightData::default(),
+        ),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
