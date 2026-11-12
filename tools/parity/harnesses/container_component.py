@@ -31,6 +31,18 @@ def corpus():
         [entry(1, stack("minecraft:stone")), entry(1, stack("minecraft:diamond", 2))],
         [entry(0, stack("minecraft:stone", 4, {"minecraft:damage": 17,
                                                      "minecraft:custom_data": {"marker": 23, "nested": {"ok": True}}}))],
+        # Persistent stack components exercise their vanilla codecs, not just
+        # the outer item-container record codec.
+        [entry(4, stack("minecraft:diamond_pickaxe", 1, {"minecraft:damage": 0}))],
+        [entry(4, stack("minecraft:diamond_pickaxe", 1, {"minecraft:damage": -1}))],
+        [entry(4, stack("minecraft:stone", 1, {"minecraft:max_stack_size": 1}))],
+        [entry(4, stack("minecraft:stone", 1, {"minecraft:max_stack_size": 0}))],
+        [entry(4, stack("minecraft:stone", 1, {"minecraft:max_stack_size": 100}))],
+        [entry(4, stack("minecraft:diamond_pickaxe", 1, {"minecraft:max_damage": -1}))],
+        [entry(4, stack("minecraft:diamond_pickaxe", 1, {"minecraft:max_damage": 0}))],
+        [entry(4, stack("minecraft:stone", 1, {"minecraft:unbreakable": {}}))],
+        [entry(4, stack("minecraft:stone", 1, {"minecraft:unbreakable": {"extra": True}}))],
+        [entry(4, stack("minecraft:stone", 1, {"minecraft:unbreakable": False}))],
         [entry(2, stack("minecraft:book", components={"minecraft:custom_data": {"label": "kept"}}))],
         # ItemStackTemplate defaults an absent count to one.
         [entry(3, stack("minecraft:stick"))],
