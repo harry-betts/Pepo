@@ -34,7 +34,7 @@ use pumpkin_data::data_component_impl::{
     BannerPatternsImpl, PotDecorationsImpl, ProvidesPotteryPatternImpl,
 };
 use pumpkin_data::data_component_impl::{
-    FireworkExplosionImpl, FireworksImpl, WrittenBookContentImpl,
+    DyeImpl, FireworkExplosionImpl, FireworkExplosionShape, FireworksImpl, WrittenBookContentImpl,
 };
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
@@ -686,6 +686,107 @@ pub fn match_crafting_recipe(
             });
         }
 
+        if recipe.kind == SpecialRecipeKind::FireworkStar {
+            let ingredient = |role: &str| {
+                recipe
+                    .ingredients
+                    .iter()
+                    .find(|(candidate, _)| *candidate == role)
+                    .map(|(_, ingredient)| ingredient)
+            };
+            let (Some(fuel), Some(dye), Some(result_template)) = (
+                ingredient("fuel"),
+                ingredient("dye"),
+                recipe.result.as_ref(),
+            ) else {
+                continue;
+            };
+            if count < 2 {
+                continue;
+            }
+
+            let mut fuel_count = 0;
+            let mut colors = Vec::new();
+            let mut shape = FireworkExplosionShape::SmallBall;
+            let mut shape_count = 0;
+            let mut has_trail = false;
+            let mut has_twinkle = false;
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() {
+                    continue;
+                }
+                if ingredient("twinkle").is_some_and(|kind| kind.match_item(stack.item)) {
+                    if has_twinkle {
+                        valid = false;
+                        break;
+                    }
+                    has_twinkle = true;
+                } else if ingredient("trail").is_some_and(|kind| kind.match_item(stack.item)) {
+                    if has_trail {
+                        valid = false;
+                        break;
+                    }
+                    has_trail = true;
+                } else if fuel.match_item(stack.item) {
+                    fuel_count += 1;
+                    if fuel_count > 1 {
+                        valid = false;
+                        break;
+                    }
+                } else if dye.match_item(stack.item)
+                    && let Some(color) = stack.get_data_component::<DyeImpl>()
+                {
+                    colors.push(color.color.firework_color() as i32);
+                } else {
+                    let found_shape = recipe.ingredients.iter().find_map(|(role, kind)| {
+                        let shape_name = role.strip_prefix("shapes/")?;
+                        kind.match_item(stack.item)
+                            .then(|| FireworkExplosionShape::from_name(shape_name))
+                            .flatten()
+                    });
+                    if let Some(found_shape) = found_shape {
+                        shape_count += 1;
+                        if shape_count > 1 {
+                            valid = false;
+                            break;
+                        }
+                        shape = found_shape;
+                    } else {
+                        valid = false;
+                        break;
+                    }
+                }
+            }
+            if !valid || fuel_count != 1 || colors.is_empty() {
+                continue;
+            }
+
+            let item_id = result_template
+                .id
+                .strip_prefix("minecraft:")
+                .unwrap_or(result_template.id);
+            let result_item = pumpkin_data::item::Item::from_registry_key(item_id)
+                .unwrap_or(&pumpkin_data::item::Item::AIR);
+            let mut result_source = ItemStack::new(result_template.count, result_item);
+            result_source.set_data_component(FireworkExplosionImpl::new(
+                shape,
+                colors,
+                Vec::new(),
+                has_trail,
+                has_twinkle,
+            ));
+            return Some(RecipeResult {
+                item_id: result_template.id.to_string(),
+                count: result_template.count,
+                pot_decorations: None,
+                source: Some(result_source),
+                components: result_template.components,
+                remaining_items: Vec::new(),
+            });
+        }
+
         if recipe.kind != SpecialRecipeKind::MapCloning {
             continue;
         }
@@ -1014,8 +1115,8 @@ mod matching_tests {
     use crate::crafting::crafting_inventory::CraftingInventory;
     use crate::inventory::Inventory;
     use pumpkin_data::data_component_impl::{
-        BannerPatternLayer, BannerPatternsImpl, FireworkExplosionImpl, FireworkExplosionShape,
-        FireworksImpl, WrittenBookContentImpl,
+        BannerPatternLayer, BannerPatternsImpl, DyeImpl, FireworkExplosionImpl,
+        FireworkExplosionShape, FireworksImpl, WrittenBookContentImpl,
     };
     use pumpkin_data::dye_color::DyeColor;
     use pumpkin_data::item::Item;
@@ -1167,6 +1268,35 @@ mod matching_tests {
         assert_eq!(fireworks.explosions[0].colors, [0x12_3456]);
 
         inventory.set_stack(2, ItemStack::new(1, &Item::DIAMOND));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+    }
+
+    #[test]
+    fn firework_star_crafting_builds_explosion_component() {
+        let inventory = CraftingInventory::new(3, 3);
+        inventory.set_stack(0, ItemStack::new(1, &Item::GUNPOWDER));
+        let mut dye = ItemStack::new(1, &Item::RED_DYE);
+        dye.set_data_component(DyeImpl {
+            color: DyeColor::Red,
+        });
+        inventory.set_stack(1, dye);
+        inventory.set_stack(2, ItemStack::new(1, &Item::FEATHER));
+        inventory.set_stack(3, ItemStack::new(1, &Item::DIAMOND));
+        inventory.set_stack(4, ItemStack::new(1, &Item::GLOWSTONE_DUST));
+
+        let result = match_crafting_recipe(&inventory, None)
+            .unwrap()
+            .to_item_stack();
+        assert_eq!(result.item.id, Item::FIREWORK_STAR.id);
+        let explosion = result
+            .get_data_component::<FireworkExplosionImpl>()
+            .unwrap();
+        assert_eq!(explosion.shape, FireworkExplosionShape::Burst);
+        assert_eq!(explosion.colors, [DyeColor::Red.firework_color() as i32]);
+        assert!(explosion.has_trail);
+        assert!(explosion.has_twinkle);
+
+        inventory.set_stack(5, ItemStack::new(1, &Item::FIRE_CHARGE));
         assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }
