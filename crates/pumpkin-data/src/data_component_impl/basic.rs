@@ -41,7 +41,8 @@ pub struct MaxStackSizeImpl {
 }
 impl MaxStackSizeImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        data.extract_int().map(|size| Self { size: size as u8 })
+        let size = data.extract_int()?;
+        (1..=99).contains(&size).then_some(Self { size: size as u8 })
     }
 }
 impl DataComponentImpl for MaxStackSizeImpl {
@@ -60,7 +61,8 @@ pub struct MaxDamageImpl {
 }
 impl MaxDamageImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        data.extract_int().map(|max_damage| Self { max_damage })
+        let max_damage = data.extract_int()?;
+        (max_damage > 0).then_some(Self { max_damage })
     }
 }
 impl DataComponentImpl for MaxDamageImpl {
@@ -76,7 +78,8 @@ pub struct DamageImpl {
 }
 impl DamageImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        data.extract_int().map(|damage| Self { damage })
+        let damage = data.extract_int()?;
+        (damage >= 0).then_some(Self { damage })
     }
 }
 impl DataComponentImpl for DamageImpl {
@@ -92,8 +95,8 @@ impl DataComponentImpl for DamageImpl {
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct UnbreakableImpl;
 impl UnbreakableImpl {
-    pub const fn read_data(_data: &NbtTag) -> Option<Self> {
-        Some(Self)
+    pub fn read_data(data: &NbtTag) -> Option<Self> {
+        matches!(data, NbtTag::Compound(_)).then_some(Self)
     }
 }
 impl DataComponentImpl for UnbreakableImpl {
