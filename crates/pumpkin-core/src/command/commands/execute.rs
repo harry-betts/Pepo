@@ -530,7 +530,9 @@ fn entity_slot_exists(entity: &dyn EntityBase, slot: usize) -> bool {
             _ => false,
         };
     }
-    if entity.get_slot_inventory().is_some_and(|inventory| slot < inventory.size()) {
+    if entity.get_slot_inventory().is_some_and(|(base, inventory)| {
+        slot >= base && slot - base < inventory.size()
+    }) {
         return true;
     }
     entity.get_living_entity().is_some() && matches!(slot, 98..=103 | 105..=106)

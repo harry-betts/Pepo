@@ -2715,10 +2715,10 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 }
 impl<T: Mob + Send + 'static> EntityBase for T {
-    fn get_slot_inventory(&self) -> Option<Arc<dyn pumpkin_inventory::Inventory>> {
+    fn get_slot_inventory(&self) -> Option<(usize, Arc<dyn pumpkin_inventory::Inventory>)> {
         self.as_abstract_horse().map(|horse| {
             let inventory: Arc<dyn pumpkin_inventory::Inventory> = horse.inventory();
-            inventory
+            (500, inventory)
         })
     }
 

@@ -240,7 +240,9 @@ pub const fn entity_type_to_bedrock_identifier(entity_type: &EntityType) -> &'st
 
 pub trait EntityBase: Send + Sync + std::any::Any {
     /// Inventory exposed through command slot sources (for example, a chest minecart or mount).
-    fn get_slot_inventory(&self) -> Option<std::sync::Arc<dyn pumpkin_inventory::Inventory>> {
+    fn get_slot_inventory(
+        &self,
+    ) -> Option<(usize, std::sync::Arc<dyn pumpkin_inventory::Inventory>)> {
         None
     }
 
