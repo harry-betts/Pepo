@@ -10,8 +10,8 @@ impl JavaClient {
         packet: &SPlaceRecipe,
     ) {
         use crate::net::java::recipe_helper::{
-            GenericIngredient, compute_biggest_craftable, select_craft_ingredients,
-            take_n_ingredient,
+            GenericIngredient, compute_biggest_craftable, displayable_dynamic_recipes,
+            select_craft_ingredients, take_n_ingredient,
         };
         use crate::server::recipe::DynamicRecipe;
         use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING};
@@ -46,6 +46,7 @@ impl JavaClient {
             .count();
         let cooking_display_count = RECIPES_COOKING.len();
         let dynamic_recipes = server.recipe_manager.get_dynamic_recipes();
+        let displayable_dynamic_recipes = displayable_dynamic_recipes(&dynamic_recipes);
 
         let (grid_width, crafting_inv) = {
             let screen_handler_arc = player
@@ -119,7 +120,9 @@ impl JavaClient {
             return;
         } else {
             let dynamic_id = target_id - crafting_display_count - cooking_display_count;
-            let Some(DynamicRecipe::Crafting(crafting)) = dynamic_recipes.get(dynamic_id) else {
+            let Some(DynamicRecipe::Crafting(crafting)) =
+                displayable_dynamic_recipes.get(dynamic_id).copied()
+            else {
                 return;
             };
 

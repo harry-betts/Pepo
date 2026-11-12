@@ -8,6 +8,7 @@ use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
 use crate::command::suggestion::suggestions::SuggestionsBuilder;
 use crate::entity::EntityBase;
+use crate::net::java::recipe_helper::displayable_dynamic_recipes;
 use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING};
 use pumpkin_data::translation;
 use pumpkin_protocol::codec::recipe::DynamicRecipe;
@@ -159,10 +160,7 @@ impl CommandExecutor for RecipeTakeExecutor {
 
         let dynamic_recipe_offset = crafting_display_count + RECIPES_COOKING.len();
 
-        let displayable_recipes: Vec<_> = all_recipes
-            .iter()
-            .filter(|r| matches!(r, DynamicRecipe::Crafting(_) | DynamicRecipe::Cooking(_)))
-            .collect();
+        let displayable_recipes = displayable_dynamic_recipes(&all_recipes);
 
         let is_all = recipe_str == "*";
 
