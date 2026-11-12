@@ -509,7 +509,7 @@ impl ItemStack {
         if let Some(item_name) =
             self.get_data_component::<crate::data_component_impl::ItemNameImpl>()
         {
-            return item_name.name.to_string();
+            return item_name.name.to_text_component().get_text();
         }
         self.item.registry_key.to_string()
     }
@@ -1120,7 +1120,7 @@ mod tests {
             DataComponent::ItemName,
             Some(
                 ItemNameImpl {
-                    name: Cow::Borrowed("filled_map.mansion"),
+                    name: pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[]).into(),
                 }
                 .to_dyn(),
             ),
@@ -1134,7 +1134,9 @@ mod tests {
             decoded
                 .get_data_component::<ItemNameImpl>()
                 .expect("item name should decode")
-                .name,
+            .name
+            .to_text_component()
+            .get_text(),
             "filled_map.mansion"
         );
     }

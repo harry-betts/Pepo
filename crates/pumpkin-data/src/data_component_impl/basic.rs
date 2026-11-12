@@ -136,32 +136,91 @@ impl DataComponentImpl for CustomNameImpl {
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub enum ItemNameValue {
+    Translation(Cow<'static, str>),
+    Component(TextComponent),
+}
+impl ItemNameValue {
+    #[must_use]
+    pub const fn translation(key: &'static str) -> Self {
+        Self::Translation(Cow::Borrowed(key))
+    }
+
+    #[must_use]
+    pub fn from_nbt(tag: &NbtTag) -> Self {
+        if let NbtTag::Compound(component) = tag
+            && component.child_tags.len() == 1
+            && let Some(key) = component.get_string("translate")
+        {
+            return Self::Translation(Cow::Owned(key.to_owned()));
+        }
+        Self::Component(TextComponent::from_nbt(tag))
+    }
+
+    #[must_use]
+    #[allow(deprecated)]
+    pub fn to_text_component(&self) -> TextComponent {
+        match self {
+            Self::Translation(key) => TextComponent::translate(key.clone(), &[]),
+            Self::Component(component) => component.clone(),
+        }
+    }
+
+    #[must_use]
+    pub fn to_nbt_tag(&self) -> NbtTag {
+        match self {
+            Self::Translation(key) => {
+                let mut component = NbtCompound::new();
+                component.put_string("translate", key.to_string());
+                NbtTag::Compound(component)
+            }
+            Self::Component(component) => component
+                .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_3),
+        }
+    }
+
+    fn get_hash(&self) -> i32 {
+        match self {
+            Self::Translation(key) => get_str_hash(key) as i32,
+            Self::Component(component) => {
+                get_str_hash(&component.to_json_for_version(&JavaMinecraftVersion::V_26_3)) as i32
+            }
+        }
+    }
+}
+impl From<TextComponent> for ItemNameValue {
+    fn from(component: TextComponent) -> Self {
+        Self::Component(component)
+    }
+}
+impl From<Cow<'static, str>> for ItemNameValue {
+    fn from(key: Cow<'static, str>) -> Self {
+        Self::Translation(key)
+    }
+}
+impl From<String> for ItemNameValue {
+    fn from(key: String) -> Self {
+        Self::Translation(Cow::Owned(key))
+    }
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct ItemNameImpl {
-    pub name: Cow<'static, str>,
+    pub name: ItemNameValue,
 }
 impl ItemNameImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        let name = match data {
-            NbtTag::String(name) => name.to_string(),
-            NbtTag::Compound(component) => component
-                .get_string("translate")
-                .or_else(|| component.get_string("text"))?
-                .to_owned(),
-            _ => return None,
-        };
-        Some(Self {
-            name: Cow::Owned(name),
+        matches!(data, NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)).then(|| Self {
+            name: ItemNameValue::from_nbt(data),
         })
     }
 }
 impl DataComponentImpl for ItemNameImpl {
     fn write_data(&self) -> NbtTag {
-        let mut component = NbtCompound::new();
-        component.put_string("translate", self.name.to_string());
-        NbtTag::Compound(component)
+        self.name.to_nbt_tag()
     }
     fn get_hash(&self) -> i32 {
-        get_str_hash(&self.name) as i32
+        self.name.get_hash()
     }
     default_impl!(ItemName);
 }

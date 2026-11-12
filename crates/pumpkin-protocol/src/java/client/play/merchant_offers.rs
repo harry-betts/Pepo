@@ -324,7 +324,7 @@ mod tests {
             DataComponent::ItemName,
             Some(
                 ItemNameImpl {
-                    name: Cow::Borrowed("filled_map.mansion"),
+                    name: pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[]).into(),
                 }
                 .to_dyn(),
             ),

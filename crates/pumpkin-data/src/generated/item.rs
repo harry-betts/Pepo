@@ -86,6 +86,7 @@ impl PartialEq for JavaToBedrockItemMapping {
         self.java_item.id == other.java_item.id
     }
 }
+#[allow(deprecated)]
 impl Item {
     pub const ABANDONED_CAMP_MAP: Self = Self {
         id: 1253,
@@ -95,7 +96,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.abandoned_camp_map"),
+                    name: ItemNameValue::translation("item.minecraft.abandoned_camp_map"),
                 },
             ),
             (
@@ -164,7 +165,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.acacia_boat"),
+                    name: ItemNameValue::translation("item.minecraft.acacia_boat"),
                 },
             ),
             (
@@ -243,7 +244,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_button"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_button"),
                 },
             ),
             (
@@ -322,7 +323,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.acacia_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.acacia_chest_boat"),
                 },
             ),
             (
@@ -401,7 +402,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_door"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_door"),
                 },
             ),
             (
@@ -480,7 +481,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_fence"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_fence"),
                 },
             ),
             (
@@ -559,7 +560,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_fence_gate"),
                 },
             ),
             (
@@ -638,7 +639,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_hanging_sign"),
                 },
             ),
             (
@@ -719,7 +720,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_leaves"),
                 },
             ),
             (
@@ -788,7 +789,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_log"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_log"),
                 },
             ),
             (
@@ -867,7 +868,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_planks"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_planks"),
                 },
             ),
             (
@@ -946,7 +947,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_pressure_plate"),
                 },
             ),
             (
@@ -1025,7 +1026,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_sapling"),
                 },
             ),
             (
@@ -1105,7 +1106,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_shelf"),
                 },
             ),
             (
@@ -1185,7 +1186,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_sign"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_sign"),
                 },
             ),
             (
@@ -1266,7 +1267,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_slab"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_slab"),
                 },
             ),
             (
@@ -1345,7 +1346,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_stairs"),
                 },
             ),
             (
@@ -1424,7 +1425,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_trapdoor"),
                 },
             ),
             (
@@ -1503,7 +1504,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.acacia_wood"),
+                    name: ItemNameValue::translation("block.minecraft.acacia_wood"),
                 },
             ),
             (
@@ -1582,7 +1583,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.activator_rail"),
+                    name: ItemNameValue::translation("block.minecraft.activator_rail"),
                 },
             ),
             (
@@ -1650,7 +1651,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.air"),
+                    name: ItemNameValue::translation("block.minecraft.air"),
                 },
             ),
             (
@@ -1718,7 +1719,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.allay_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.allay_spawn_egg"),
                 },
             ),
             (
@@ -1787,7 +1788,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.allium"),
+                    name: ItemNameValue::translation("block.minecraft.allium"),
                 },
             ),
             (
@@ -1856,7 +1857,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.amethyst_block"),
+                    name: ItemNameValue::translation("block.minecraft.amethyst_block"),
                 },
             ),
             (
@@ -1924,7 +1925,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.amethyst_cluster"),
+                    name: ItemNameValue::translation("block.minecraft.amethyst_cluster"),
                 },
             ),
             (
@@ -1992,7 +1993,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.amethyst_shard"),
+                    name: ItemNameValue::translation("item.minecraft.amethyst_shard"),
                 },
             ),
             (
@@ -2066,7 +2067,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.ancient_debris"),
+                    name: ItemNameValue::translation("block.minecraft.ancient_debris"),
                 },
             ),
             (
@@ -2140,7 +2141,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.andesite"),
+                    name: ItemNameValue::translation("block.minecraft.andesite"),
                 },
             ),
             (
@@ -2208,7 +2209,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.andesite_slab"),
+                    name: ItemNameValue::translation("block.minecraft.andesite_slab"),
                 },
             ),
             (
@@ -2276,7 +2277,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.andesite_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.andesite_stairs"),
                 },
             ),
             (
@@ -2344,7 +2345,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.andesite_wall"),
+                    name: ItemNameValue::translation("block.minecraft.andesite_wall"),
                 },
             ),
             (
@@ -2412,7 +2413,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.angler_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.angler_pottery_sherd"),
                 },
             ),
             (
@@ -2486,7 +2487,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.anvil"),
+                    name: ItemNameValue::translation("block.minecraft.anvil"),
                 },
             ),
             (
@@ -2554,7 +2555,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.apple"),
+                    name: ItemNameValue::translation("item.minecraft.apple"),
                 },
             ),
             (
@@ -2641,7 +2642,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.archer_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.archer_pottery_sherd"),
                 },
             ),
             (
@@ -2715,7 +2716,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.armadillo_scute"),
+                    name: ItemNameValue::translation("item.minecraft.armadillo_scute"),
                 },
             ),
             (
@@ -2783,7 +2784,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.armadillo_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.armadillo_spawn_egg"),
                 },
             ),
             (
@@ -2852,7 +2853,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.armor_stand"),
+                    name: ItemNameValue::translation("item.minecraft.armor_stand"),
                 },
             ),
             (
@@ -2920,7 +2921,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.arms_up_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.arms_up_pottery_sherd"),
                 },
             ),
             (
@@ -2994,7 +2995,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.arrow"),
+                    name: ItemNameValue::translation("item.minecraft.arrow"),
                 },
             ),
             (
@@ -3062,7 +3063,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.axolotl_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.axolotl_bucket"),
                 },
             ),
             (
@@ -3131,7 +3132,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.axolotl_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.axolotl_spawn_egg"),
                 },
             ),
             (
@@ -3200,7 +3201,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.azalea"),
+                    name: ItemNameValue::translation("block.minecraft.azalea"),
                 },
             ),
             (
@@ -3280,7 +3281,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.azalea_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.azalea_leaves"),
                 },
             ),
             (
@@ -3349,7 +3350,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.azure_bluet"),
+                    name: ItemNameValue::translation("block.minecraft.azure_bluet"),
                 },
             ),
             (
@@ -3418,7 +3419,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.baked_potato"),
+                    name: ItemNameValue::translation("item.minecraft.baked_potato"),
                 },
             ),
             (
@@ -3505,7 +3506,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo"),
                 },
             ),
             (
@@ -3584,7 +3585,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_block"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_block"),
                 },
             ),
             (
@@ -3663,7 +3664,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_button"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_button"),
                 },
             ),
             (
@@ -3742,7 +3743,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bamboo_chest_raft"),
+                    name: ItemNameValue::translation("item.minecraft.bamboo_chest_raft"),
                 },
             ),
             (
@@ -3821,7 +3822,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_door"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_door"),
                 },
             ),
             (
@@ -3900,7 +3901,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_fence"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_fence"),
                 },
             ),
             (
@@ -3979,7 +3980,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_fence_gate"),
                 },
             ),
             (
@@ -4058,7 +4059,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_hanging_sign"),
                 },
             ),
             (
@@ -4139,7 +4140,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_mosaic"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_mosaic"),
                 },
             ),
             (
@@ -4218,7 +4219,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_mosaic_slab"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_mosaic_slab"),
                 },
             ),
             (
@@ -4297,7 +4298,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_mosaic_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_mosaic_stairs"),
                 },
             ),
             (
@@ -4376,7 +4377,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_planks"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_planks"),
                 },
             ),
             (
@@ -4455,7 +4456,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_pressure_plate"),
                 },
             ),
             (
@@ -4534,7 +4535,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bamboo_raft"),
+                    name: ItemNameValue::translation("item.minecraft.bamboo_raft"),
                 },
             ),
             (
@@ -4613,7 +4614,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_shelf"),
                 },
             ),
             (
@@ -4693,7 +4694,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_sign"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_sign"),
                 },
             ),
             (
@@ -4774,7 +4775,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_slab"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_slab"),
                 },
             ),
             (
@@ -4853,7 +4854,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_stairs"),
                 },
             ),
             (
@@ -4932,7 +4933,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bamboo_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.bamboo_trapdoor"),
                 },
             ),
             (
@@ -5011,7 +5012,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.barrel"),
+                    name: ItemNameValue::translation("block.minecraft.barrel"),
                 },
             ),
             (
@@ -5091,7 +5092,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.barrier"),
+                    name: ItemNameValue::translation("block.minecraft.barrier"),
                 },
             ),
             (
@@ -5159,7 +5160,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.basalt"),
+                    name: ItemNameValue::translation("block.minecraft.basalt"),
                 },
             ),
             (
@@ -5227,7 +5228,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bat_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.bat_spawn_egg"),
                 },
             ),
             (
@@ -5296,7 +5297,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.beacon"),
+                    name: ItemNameValue::translation("block.minecraft.beacon"),
                 },
             ),
             (
@@ -5364,7 +5365,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bedrock"),
+                    name: ItemNameValue::translation("block.minecraft.bedrock"),
                 },
             ),
             (
@@ -5432,7 +5433,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bee_nest"),
+                    name: ItemNameValue::translation("block.minecraft.bee_nest"),
                 },
             ),
             (
@@ -5510,7 +5511,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bee_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.bee_spawn_egg"),
                 },
             ),
             (
@@ -5579,7 +5580,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.beef"),
+                    name: ItemNameValue::translation("item.minecraft.beef"),
                 },
             ),
             (
@@ -5665,7 +5666,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.beehive"),
+                    name: ItemNameValue::translation("block.minecraft.beehive"),
                 },
             ),
             (
@@ -5743,7 +5744,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.beetroot"),
+                    name: ItemNameValue::translation("item.minecraft.beetroot"),
                 },
             ),
             (
@@ -5831,7 +5832,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.beetroot_seeds"),
+                    name: ItemNameValue::translation("item.minecraft.beetroot_seeds"),
                 },
             ),
             (
@@ -5900,7 +5901,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.beetroot_soup"),
+                    name: ItemNameValue::translation("item.minecraft.beetroot_soup"),
                 },
             ),
             (
@@ -5992,7 +5993,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bell"),
+                    name: ItemNameValue::translation("block.minecraft.bell"),
                 },
             ),
             (
@@ -6060,7 +6061,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.big_dripleaf"),
+                    name: ItemNameValue::translation("block.minecraft.big_dripleaf"),
                 },
             ),
             (
@@ -6129,7 +6130,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.birch_boat"),
+                    name: ItemNameValue::translation("item.minecraft.birch_boat"),
                 },
             ),
             (
@@ -6208,7 +6209,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_button"),
+                    name: ItemNameValue::translation("block.minecraft.birch_button"),
                 },
             ),
             (
@@ -6287,7 +6288,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.birch_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.birch_chest_boat"),
                 },
             ),
             (
@@ -6366,7 +6367,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_door"),
+                    name: ItemNameValue::translation("block.minecraft.birch_door"),
                 },
             ),
             (
@@ -6445,7 +6446,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_fence"),
+                    name: ItemNameValue::translation("block.minecraft.birch_fence"),
                 },
             ),
             (
@@ -6524,7 +6525,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.birch_fence_gate"),
                 },
             ),
             (
@@ -6603,7 +6604,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.birch_hanging_sign"),
                 },
             ),
             (
@@ -6684,7 +6685,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.birch_leaves"),
                 },
             ),
             (
@@ -6753,7 +6754,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_log"),
+                    name: ItemNameValue::translation("block.minecraft.birch_log"),
                 },
             ),
             (
@@ -6832,7 +6833,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_planks"),
+                    name: ItemNameValue::translation("block.minecraft.birch_planks"),
                 },
             ),
             (
@@ -6911,7 +6912,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.birch_pressure_plate"),
                 },
             ),
             (
@@ -6990,7 +6991,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.birch_sapling"),
                 },
             ),
             (
@@ -7070,7 +7071,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.birch_shelf"),
                 },
             ),
             (
@@ -7150,7 +7151,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_sign"),
+                    name: ItemNameValue::translation("block.minecraft.birch_sign"),
                 },
             ),
             (
@@ -7231,7 +7232,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_slab"),
+                    name: ItemNameValue::translation("block.minecraft.birch_slab"),
                 },
             ),
             (
@@ -7310,7 +7311,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.birch_stairs"),
                 },
             ),
             (
@@ -7389,7 +7390,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.birch_trapdoor"),
                 },
             ),
             (
@@ -7468,7 +7469,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.birch_wood"),
+                    name: ItemNameValue::translation("block.minecraft.birch_wood"),
                 },
             ),
             (
@@ -7547,7 +7548,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_banner"),
+                    name: ItemNameValue::translation("block.minecraft.black_banner"),
                 },
             ),
             (
@@ -7627,7 +7628,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_bed"),
+                    name: ItemNameValue::translation("block.minecraft.black_bed"),
                 },
             ),
             (
@@ -7695,7 +7696,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.black_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.black_bundle"),
                 },
             ),
             (
@@ -7764,7 +7765,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_candle"),
+                    name: ItemNameValue::translation("block.minecraft.black_candle"),
                 },
             ),
             (
@@ -7832,7 +7833,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.black_carpet"),
                 },
             ),
             (
@@ -7930,7 +7931,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.black_concrete"),
                 },
             ),
             (
@@ -7998,7 +7999,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.black_concrete_powder"),
                 },
             ),
             (
@@ -8066,7 +8067,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.black_concrete_slab"),
                 },
             ),
             (
@@ -8134,7 +8135,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.black_concrete_stairs"),
                 },
             ),
             (
@@ -8202,7 +8203,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.black_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.black_cushion"),
                 },
             ),
             (
@@ -8281,7 +8282,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.black_dye"),
+                    name: ItemNameValue::translation("item.minecraft.black_dye"),
                 },
             ),
             (
@@ -8355,7 +8356,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.black_glazed_terracotta"),
                 },
             ),
             (
@@ -8423,7 +8424,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.black_harness"),
+                    name: ItemNameValue::translation("item.minecraft.black_harness"),
                 },
             ),
             (
@@ -8507,7 +8508,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.black_shulker_box"),
                 },
             ),
             (
@@ -8576,7 +8577,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.black_stained_glass"),
                 },
             ),
             (
@@ -8644,7 +8645,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.black_stained_glass_pane"),
                 },
             ),
             (
@@ -8712,7 +8713,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.black_terracotta"),
                 },
             ),
             (
@@ -8780,7 +8781,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_wool"),
+                    name: ItemNameValue::translation("block.minecraft.black_wool"),
                 },
             ),
             (
@@ -8859,7 +8860,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.black_wool_slab"),
                 },
             ),
             (
@@ -8938,7 +8939,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.black_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.black_wool_stairs"),
                 },
             ),
             (
@@ -9017,7 +9018,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blackstone"),
+                    name: ItemNameValue::translation("block.minecraft.blackstone"),
                 },
             ),
             (
@@ -9085,7 +9086,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blackstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.blackstone_slab"),
                 },
             ),
             (
@@ -9153,7 +9154,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blackstone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.blackstone_stairs"),
                 },
             ),
             (
@@ -9221,7 +9222,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blackstone_wall"),
+                    name: ItemNameValue::translation("block.minecraft.blackstone_wall"),
                 },
             ),
             (
@@ -9289,7 +9290,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blade_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.blade_pottery_sherd"),
                 },
             ),
             (
@@ -9363,7 +9364,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blast_furnace"),
+                    name: ItemNameValue::translation("block.minecraft.blast_furnace"),
                 },
             ),
             (
@@ -9432,7 +9433,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blaze_powder"),
+                    name: ItemNameValue::translation("item.minecraft.blaze_powder"),
                 },
             ),
             (
@@ -9501,7 +9502,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blaze_rod"),
+                    name: ItemNameValue::translation("item.minecraft.blaze_rod"),
                 },
             ),
             (
@@ -9580,7 +9581,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blaze_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.blaze_spawn_egg"),
                 },
             ),
             (
@@ -9649,7 +9650,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_banner"),
+                    name: ItemNameValue::translation("block.minecraft.blue_banner"),
                 },
             ),
             (
@@ -9729,7 +9730,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_bed"),
+                    name: ItemNameValue::translation("block.minecraft.blue_bed"),
                 },
             ),
             (
@@ -9797,7 +9798,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blue_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.blue_bundle"),
                 },
             ),
             (
@@ -9866,7 +9867,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_candle"),
+                    name: ItemNameValue::translation("block.minecraft.blue_candle"),
                 },
             ),
             (
@@ -9934,7 +9935,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.blue_carpet"),
                 },
             ),
             (
@@ -10032,7 +10033,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.blue_concrete"),
                 },
             ),
             (
@@ -10100,7 +10101,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.blue_concrete_powder"),
                 },
             ),
             (
@@ -10168,7 +10169,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.blue_concrete_slab"),
                 },
             ),
             (
@@ -10236,7 +10237,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.blue_concrete_stairs"),
                 },
             ),
             (
@@ -10304,7 +10305,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blue_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.blue_cushion"),
                 },
             ),
             (
@@ -10383,7 +10384,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blue_dye"),
+                    name: ItemNameValue::translation("item.minecraft.blue_dye"),
                 },
             ),
             (
@@ -10457,7 +10458,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blue_egg"),
+                    name: ItemNameValue::translation("item.minecraft.blue_egg"),
                 },
             ),
             (
@@ -10531,7 +10532,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.blue_glazed_terracotta"),
                 },
             ),
             (
@@ -10599,7 +10600,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.blue_harness"),
+                    name: ItemNameValue::translation("item.minecraft.blue_harness"),
                 },
             ),
             (
@@ -10683,7 +10684,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_ice"),
+                    name: ItemNameValue::translation("block.minecraft.blue_ice"),
                 },
             ),
             (
@@ -10751,7 +10752,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_orchid"),
+                    name: ItemNameValue::translation("block.minecraft.blue_orchid"),
                 },
             ),
             (
@@ -10820,7 +10821,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.blue_shulker_box"),
                 },
             ),
             (
@@ -10889,7 +10890,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.blue_stained_glass"),
                 },
             ),
             (
@@ -10957,7 +10958,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.blue_stained_glass_pane"),
                 },
             ),
             (
@@ -11025,7 +11026,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.blue_terracotta"),
                 },
             ),
             (
@@ -11093,7 +11094,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_wool"),
+                    name: ItemNameValue::translation("block.minecraft.blue_wool"),
                 },
             ),
             (
@@ -11172,7 +11173,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.blue_wool_slab"),
                 },
             ),
             (
@@ -11251,7 +11252,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.blue_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.blue_wool_stairs"),
                 },
             ),
             (
@@ -11330,7 +11331,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bogged_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.bogged_spawn_egg"),
                 },
             ),
             (
@@ -11399,7 +11400,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bolt_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.bolt_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -11467,7 +11470,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bone"),
+                    name: ItemNameValue::translation("item.minecraft.bone"),
                 },
             ),
             (
@@ -11535,7 +11538,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bone_block"),
+                    name: ItemNameValue::translation("block.minecraft.bone_block"),
                 },
             ),
             (
@@ -11603,7 +11606,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bone_meal"),
+                    name: ItemNameValue::translation("item.minecraft.bone_meal"),
                 },
             ),
             (
@@ -11671,7 +11674,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.book"),
+                    name: ItemNameValue::translation("item.minecraft.book"),
                 },
             ),
             (
@@ -11740,7 +11743,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bookshelf"),
+                    name: ItemNameValue::translation("block.minecraft.bookshelf"),
                 },
             ),
             (
@@ -11819,7 +11822,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bordure_indented_banner_pattern"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.bordure_indented_banner_pattern",
+                    ),
                 },
             ),
             (
@@ -11893,7 +11898,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bow"),
+                    name: ItemNameValue::translation("item.minecraft.bow"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -11975,7 +11980,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bowl"),
+                    name: ItemNameValue::translation("item.minecraft.bowl"),
                 },
             ),
             (
@@ -12054,7 +12059,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brain_coral"),
+                    name: ItemNameValue::translation("block.minecraft.brain_coral"),
                 },
             ),
             (
@@ -12122,7 +12127,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brain_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.brain_coral_block"),
                 },
             ),
             (
@@ -12190,7 +12195,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brain_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.brain_coral_fan"),
                 },
             ),
             (
@@ -12258,7 +12263,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bread"),
+                    name: ItemNameValue::translation("item.minecraft.bread"),
                 },
             ),
             (
@@ -12346,7 +12351,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.breeze_rod"),
+                    name: ItemNameValue::translation("item.minecraft.breeze_rod"),
                 },
             ),
             (
@@ -12414,7 +12419,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.breeze_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.breeze_spawn_egg"),
                 },
             ),
             (
@@ -12483,7 +12488,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brewer_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.brewer_pottery_sherd"),
                 },
             ),
             (
@@ -12557,7 +12562,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brewing_stand"),
+                    name: ItemNameValue::translation("block.minecraft.brewing_stand"),
                 },
             ),
             (
@@ -12626,7 +12631,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brick"),
+                    name: ItemNameValue::translation("item.minecraft.brick"),
                 },
             ),
             (
@@ -12694,7 +12699,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.brick_slab"),
                 },
             ),
             (
@@ -12762,7 +12767,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.brick_stairs"),
                 },
             ),
             (
@@ -12830,7 +12835,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.brick_wall"),
                 },
             ),
             (
@@ -12898,7 +12903,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bricks"),
+                    name: ItemNameValue::translation("block.minecraft.bricks"),
                 },
             ),
             (
@@ -12966,7 +12971,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_banner"),
+                    name: ItemNameValue::translation("block.minecraft.brown_banner"),
                 },
             ),
             (
@@ -13046,7 +13051,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_bed"),
+                    name: ItemNameValue::translation("block.minecraft.brown_bed"),
                 },
             ),
             (
@@ -13114,7 +13119,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brown_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.brown_bundle"),
                 },
             ),
             (
@@ -13183,7 +13188,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_candle"),
+                    name: ItemNameValue::translation("block.minecraft.brown_candle"),
                 },
             ),
             (
@@ -13251,7 +13256,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.brown_carpet"),
                 },
             ),
             (
@@ -13349,7 +13354,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.brown_concrete"),
                 },
             ),
             (
@@ -13417,7 +13422,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.brown_concrete_powder"),
                 },
             ),
             (
@@ -13485,7 +13490,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.brown_concrete_slab"),
                 },
             ),
             (
@@ -13553,7 +13558,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.brown_concrete_stairs"),
                 },
             ),
             (
@@ -13621,7 +13626,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brown_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.brown_cushion"),
                 },
             ),
             (
@@ -13700,7 +13705,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brown_dye"),
+                    name: ItemNameValue::translation("item.minecraft.brown_dye"),
                 },
             ),
             (
@@ -13774,7 +13779,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brown_egg"),
+                    name: ItemNameValue::translation("item.minecraft.brown_egg"),
                 },
             ),
             (
@@ -13848,7 +13853,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.brown_glazed_terracotta"),
                 },
             ),
             (
@@ -13916,7 +13921,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brown_harness"),
+                    name: ItemNameValue::translation("item.minecraft.brown_harness"),
                 },
             ),
             (
@@ -14000,7 +14005,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_mushroom"),
+                    name: ItemNameValue::translation("block.minecraft.brown_mushroom"),
                 },
             ),
             (
@@ -14069,7 +14074,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_mushroom_block"),
+                    name: ItemNameValue::translation("block.minecraft.brown_mushroom_block"),
                 },
             ),
             (
@@ -14138,7 +14143,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.brown_shulker_box"),
                 },
             ),
             (
@@ -14207,7 +14212,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.brown_stained_glass"),
                 },
             ),
             (
@@ -14275,7 +14280,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.brown_stained_glass_pane"),
                 },
             ),
             (
@@ -14343,7 +14348,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.brown_terracotta"),
                 },
             ),
             (
@@ -14411,7 +14416,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_wool"),
+                    name: ItemNameValue::translation("block.minecraft.brown_wool"),
                 },
             ),
             (
@@ -14490,7 +14495,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.brown_wool_slab"),
                 },
             ),
             (
@@ -14569,7 +14574,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.brown_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.brown_wool_stairs"),
                 },
             ),
             (
@@ -14648,7 +14653,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.brush"),
+                    name: ItemNameValue::translation("item.minecraft.brush"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -14718,7 +14723,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bubble_coral"),
+                    name: ItemNameValue::translation("block.minecraft.bubble_coral"),
                 },
             ),
             (
@@ -14786,7 +14791,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bubble_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.bubble_coral_block"),
                 },
             ),
             (
@@ -14854,7 +14859,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bubble_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.bubble_coral_fan"),
                 },
             ),
             (
@@ -14922,7 +14927,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bucket"),
+                    name: ItemNameValue::translation("item.minecraft.bucket"),
                 },
             ),
             (
@@ -14990,7 +14995,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.budding_amethyst"),
+                    name: ItemNameValue::translation("block.minecraft.budding_amethyst"),
                 },
             ),
             (
@@ -15058,7 +15063,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.bundle"),
+                    name: ItemNameValue::translation("item.minecraft.bundle"),
                 },
             ),
             (
@@ -15127,7 +15132,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.buried_ancient_city_map"),
+                    name: ItemNameValue::translation("item.minecraft.buried_ancient_city_map"),
                 },
             ),
             (
@@ -15196,7 +15201,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.buried_mineshaft_map"),
+                    name: ItemNameValue::translation("item.minecraft.buried_mineshaft_map"),
                 },
             ),
             (
@@ -15265,7 +15270,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.buried_treasure_map"),
+                    name: ItemNameValue::translation("item.minecraft.buried_treasure_map"),
                 },
             ),
             (
@@ -15334,7 +15339,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.buried_trial_chambers_map"),
+                    name: ItemNameValue::translation("item.minecraft.buried_trial_chambers_map"),
                 },
             ),
             (
@@ -15403,7 +15408,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.burn_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.burn_pottery_sherd"),
                 },
             ),
             (
@@ -15477,7 +15482,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.bush"),
+                    name: ItemNameValue::translation("block.minecraft.bush"),
                 },
             ),
             (
@@ -15546,7 +15551,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cactus"),
+                    name: ItemNameValue::translation("block.minecraft.cactus"),
                 },
             ),
             (
@@ -15615,7 +15620,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cactus_flower"),
+                    name: ItemNameValue::translation("block.minecraft.cactus_flower"),
                 },
             ),
             (
@@ -15684,7 +15689,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cake"),
+                    name: ItemNameValue::translation("block.minecraft.cake"),
                 },
             ),
             (
@@ -15753,7 +15758,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.calcite"),
+                    name: ItemNameValue::translation("block.minecraft.calcite"),
                 },
             ),
             (
@@ -15821,7 +15826,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.calibrated_sculk_sensor"),
+                    name: ItemNameValue::translation("block.minecraft.calibrated_sculk_sensor"),
                 },
             ),
             (
@@ -15889,7 +15894,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.camel_husk_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.camel_husk_spawn_egg"),
                 },
             ),
             (
@@ -15958,7 +15963,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.camel_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.camel_spawn_egg"),
                 },
             ),
             (
@@ -16027,7 +16032,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.campfire"),
+                    name: ItemNameValue::translation("block.minecraft.campfire"),
                 },
             ),
             (
@@ -16096,7 +16101,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.candle"),
+                    name: ItemNameValue::translation("block.minecraft.candle"),
                 },
             ),
             (
@@ -16164,7 +16169,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.carrot"),
+                    name: ItemNameValue::translation("item.minecraft.carrot"),
                 },
             ),
             (
@@ -16252,7 +16257,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.carrot_on_a_stick"),
+                    name: ItemNameValue::translation("item.minecraft.carrot_on_a_stick"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -16322,7 +16327,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cartography_table"),
+                    name: ItemNameValue::translation("block.minecraft.cartography_table"),
                 },
             ),
             (
@@ -16401,7 +16406,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.carved_pumpkin"),
+                    name: ItemNameValue::translation("block.minecraft.carved_pumpkin"),
                 },
             ),
             (
@@ -16492,7 +16497,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cat_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.cat_spawn_egg"),
                 },
             ),
             (
@@ -16561,7 +16566,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cauldron"),
+                    name: ItemNameValue::translation("block.minecraft.cauldron"),
                 },
             ),
             (
@@ -16629,7 +16634,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cave_spider_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.cave_spider_spawn_egg"),
                 },
             ),
             (
@@ -16698,7 +16703,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chain_command_block"),
+                    name: ItemNameValue::translation("block.minecraft.chain_command_block"),
                 },
             ),
             (
@@ -16766,7 +16771,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chainmail_boots"),
+                    name: ItemNameValue::translation("item.minecraft.chainmail_boots"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -16874,7 +16879,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chainmail_chestplate"),
+                    name: ItemNameValue::translation("item.minecraft.chainmail_chestplate"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -16982,7 +16987,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chainmail_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.chainmail_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -17090,7 +17095,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chainmail_leggings"),
+                    name: ItemNameValue::translation("item.minecraft.chainmail_leggings"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -17198,7 +17203,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.charcoal"),
+                    name: ItemNameValue::translation("item.minecraft.charcoal"),
                 },
             ),
             (
@@ -17277,7 +17282,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cherry_boat"),
+                    name: ItemNameValue::translation("item.minecraft.cherry_boat"),
                 },
             ),
             (
@@ -17356,7 +17361,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_button"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_button"),
                 },
             ),
             (
@@ -17435,7 +17440,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cherry_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.cherry_chest_boat"),
                 },
             ),
             (
@@ -17514,7 +17519,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_door"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_door"),
                 },
             ),
             (
@@ -17593,7 +17598,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_fence"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_fence"),
                 },
             ),
             (
@@ -17672,7 +17677,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_fence_gate"),
                 },
             ),
             (
@@ -17751,7 +17756,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_hanging_sign"),
                 },
             ),
             (
@@ -17832,7 +17837,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_leaves"),
                 },
             ),
             (
@@ -17901,7 +17906,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_log"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_log"),
                 },
             ),
             (
@@ -17980,7 +17985,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_planks"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_planks"),
                 },
             ),
             (
@@ -18059,7 +18064,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_pressure_plate"),
                 },
             ),
             (
@@ -18138,7 +18143,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_sapling"),
                 },
             ),
             (
@@ -18218,7 +18223,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_shelf"),
                 },
             ),
             (
@@ -18298,7 +18303,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_sign"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_sign"),
                 },
             ),
             (
@@ -18379,7 +18384,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_slab"),
                 },
             ),
             (
@@ -18458,7 +18463,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_stairs"),
                 },
             ),
             (
@@ -18537,7 +18542,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_trapdoor"),
                 },
             ),
             (
@@ -18616,7 +18621,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cherry_wood"),
+                    name: ItemNameValue::translation("block.minecraft.cherry_wood"),
                 },
             ),
             (
@@ -18695,7 +18700,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chest"),
+                    name: ItemNameValue::translation("block.minecraft.chest"),
                 },
             ),
             (
@@ -18775,7 +18780,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chest_minecart"),
+                    name: ItemNameValue::translation("item.minecraft.chest_minecart"),
                 },
             ),
             (
@@ -18843,7 +18848,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chicken"),
+                    name: ItemNameValue::translation("item.minecraft.chicken"),
                 },
             ),
             (
@@ -18939,7 +18944,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chicken_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.chicken_spawn_egg"),
                 },
             ),
             (
@@ -19008,7 +19013,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chipped_anvil"),
+                    name: ItemNameValue::translation("block.minecraft.chipped_anvil"),
                 },
             ),
             (
@@ -19076,7 +19081,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_bookshelf"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_bookshelf"),
                 },
             ),
             (
@@ -19156,7 +19161,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_cinnabar"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_cinnabar"),
                 },
             ),
             (
@@ -19224,7 +19229,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_copper"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_copper"),
                 },
             ),
             (
@@ -19292,7 +19297,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_deepslate"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_deepslate"),
                 },
             ),
             (
@@ -19360,7 +19365,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_nether_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_nether_bricks"),
                 },
             ),
             (
@@ -19428,7 +19433,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_polished_blackstone"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.chiseled_polished_blackstone",
+                    ),
                 },
             ),
             (
@@ -19496,7 +19503,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_quartz_block"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_quartz_block"),
                 },
             ),
             (
@@ -19564,7 +19571,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_red_sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_red_sandstone"),
                 },
             ),
             (
@@ -19632,7 +19639,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_resin_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_resin_bricks"),
                 },
             ),
             (
@@ -19700,7 +19707,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_sandstone"),
                 },
             ),
             (
@@ -19768,7 +19775,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_stone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_stone_bricks"),
                 },
             ),
             (
@@ -19836,7 +19843,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_sulfur"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_sulfur"),
                 },
             ),
             (
@@ -19904,7 +19911,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_tuff"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_tuff"),
                 },
             ),
             (
@@ -19972,7 +19979,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chiseled_tuff_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.chiseled_tuff_bricks"),
                 },
             ),
             (
@@ -20040,7 +20047,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chorus_flower"),
+                    name: ItemNameValue::translation("block.minecraft.chorus_flower"),
                 },
             ),
             (
@@ -20115,7 +20122,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.chorus_fruit"),
+                    name: ItemNameValue::translation("item.minecraft.chorus_fruit"),
                 },
             ),
             (
@@ -20201,7 +20208,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.chorus_plant"),
+                    name: ItemNameValue::translation("block.minecraft.chorus_plant"),
                 },
             ),
             (
@@ -20269,7 +20276,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar"),
                 },
             ),
             (
@@ -20337,7 +20344,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar_brick_slab"),
                 },
             ),
             (
@@ -20405,7 +20412,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar_brick_stairs"),
                 },
             ),
             (
@@ -20473,7 +20480,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar_brick_wall"),
                 },
             ),
             (
@@ -20541,7 +20548,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar_bricks"),
                 },
             ),
             (
@@ -20609,7 +20616,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar_slab"),
                 },
             ),
             (
@@ -20677,7 +20684,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar_stairs"),
                 },
             ),
             (
@@ -20745,7 +20752,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cinnabar_wall"),
+                    name: ItemNameValue::translation("block.minecraft.cinnabar_wall"),
                 },
             ),
             (
@@ -20813,7 +20820,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.clay"),
+                    name: ItemNameValue::translation("block.minecraft.clay"),
                 },
             ),
             (
@@ -20881,7 +20888,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.clay_ball"),
+                    name: ItemNameValue::translation("item.minecraft.clay_ball"),
                 },
             ),
             (
@@ -20949,7 +20956,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.clock"),
+                    name: ItemNameValue::translation("item.minecraft.clock"),
                 },
             ),
             (
@@ -21017,7 +21024,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.closed_eyeblossom"),
+                    name: ItemNameValue::translation("block.minecraft.closed_eyeblossom"),
                 },
             ),
             (
@@ -21086,7 +21093,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.coal"),
+                    name: ItemNameValue::translation("item.minecraft.coal"),
                 },
             ),
             (
@@ -21165,7 +21172,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.coal_block"),
+                    name: ItemNameValue::translation("block.minecraft.coal_block"),
                 },
             ),
             (
@@ -21244,7 +21251,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.coal_ore"),
+                    name: ItemNameValue::translation("block.minecraft.coal_ore"),
                 },
             ),
             (
@@ -21312,7 +21319,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.coarse_dirt"),
+                    name: ItemNameValue::translation("block.minecraft.coarse_dirt"),
                 },
             ),
             (
@@ -21380,7 +21387,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.coast_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.coast_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -21448,7 +21457,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobbled_deepslate"),
+                    name: ItemNameValue::translation("block.minecraft.cobbled_deepslate"),
                 },
             ),
             (
@@ -21516,7 +21525,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobbled_deepslate_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cobbled_deepslate_slab"),
                 },
             ),
             (
@@ -21584,7 +21593,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobbled_deepslate_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cobbled_deepslate_stairs"),
                 },
             ),
             (
@@ -21652,7 +21661,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobbled_deepslate_wall"),
+                    name: ItemNameValue::translation("block.minecraft.cobbled_deepslate_wall"),
                 },
             ),
             (
@@ -21720,7 +21729,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobblestone"),
+                    name: ItemNameValue::translation("block.minecraft.cobblestone"),
                 },
             ),
             (
@@ -21788,7 +21797,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobblestone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cobblestone_slab"),
                 },
             ),
             (
@@ -21856,7 +21865,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobblestone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cobblestone_stairs"),
                 },
             ),
             (
@@ -21924,7 +21933,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobblestone_wall"),
+                    name: ItemNameValue::translation("block.minecraft.cobblestone_wall"),
                 },
             ),
             (
@@ -21992,7 +22001,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cobweb"),
+                    name: ItemNameValue::translation("block.minecraft.cobweb"),
                 },
             ),
             (
@@ -22060,7 +22069,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cocoa_beans"),
+                    name: ItemNameValue::translation("item.minecraft.cocoa_beans"),
                 },
             ),
             (
@@ -22129,7 +22138,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cod"),
+                    name: ItemNameValue::translation("item.minecraft.cod"),
                 },
             ),
             (
@@ -22215,7 +22224,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cod_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.cod_bucket"),
                 },
             ),
             (
@@ -22292,7 +22301,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cod_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.cod_spawn_egg"),
                 },
             ),
             (
@@ -22361,7 +22370,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.command_block"),
+                    name: ItemNameValue::translation("block.minecraft.command_block"),
                 },
             ),
             (
@@ -22429,7 +22438,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.command_block_minecart"),
+                    name: ItemNameValue::translation("item.minecraft.command_block_minecart"),
                 },
             ),
             (
@@ -22497,7 +22506,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.comparator"),
+                    name: ItemNameValue::translation("block.minecraft.comparator"),
                 },
             ),
             (
@@ -22565,7 +22574,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.compass"),
+                    name: ItemNameValue::translation("item.minecraft.compass"),
                 },
             ),
             (
@@ -22633,7 +22642,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.composter"),
+                    name: ItemNameValue::translation("block.minecraft.composter"),
                 },
             ),
             (
@@ -22712,7 +22721,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.conduit"),
+                    name: ItemNameValue::translation("block.minecraft.conduit"),
                 },
             ),
             (
@@ -22780,7 +22789,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cooked_beef"),
+                    name: ItemNameValue::translation("item.minecraft.cooked_beef"),
                 },
             ),
             (
@@ -22866,7 +22875,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cooked_chicken"),
+                    name: ItemNameValue::translation("item.minecraft.cooked_chicken"),
                 },
             ),
             (
@@ -22952,7 +22961,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cooked_cod"),
+                    name: ItemNameValue::translation("item.minecraft.cooked_cod"),
                 },
             ),
             (
@@ -23038,7 +23047,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cooked_mutton"),
+                    name: ItemNameValue::translation("item.minecraft.cooked_mutton"),
                 },
             ),
             (
@@ -23124,7 +23133,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cooked_porkchop"),
+                    name: ItemNameValue::translation("item.minecraft.cooked_porkchop"),
                 },
             ),
             (
@@ -23210,7 +23219,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cooked_rabbit"),
+                    name: ItemNameValue::translation("item.minecraft.cooked_rabbit"),
                 },
             ),
             (
@@ -23296,7 +23305,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cooked_salmon"),
+                    name: ItemNameValue::translation("item.minecraft.cooked_salmon"),
                 },
             ),
             (
@@ -23382,7 +23391,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cookie"),
+                    name: ItemNameValue::translation("item.minecraft.cookie"),
                 },
             ),
             (
@@ -23469,7 +23478,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_axe"),
+                    name: ItemNameValue::translation("item.minecraft.copper_axe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -23594,7 +23603,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.copper_bars"),
                 },
             ),
             (
@@ -23662,7 +23671,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_block"),
+                    name: ItemNameValue::translation("block.minecraft.copper_block"),
                 },
             ),
             (
@@ -23730,7 +23739,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_boots"),
+                    name: ItemNameValue::translation("item.minecraft.copper_boots"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -23838,7 +23847,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.copper_bulb"),
                 },
             ),
             (
@@ -23906,7 +23915,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_chain"),
+                    name: ItemNameValue::translation("block.minecraft.copper_chain"),
                 },
             ),
             (
@@ -23974,7 +23983,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_chest"),
+                    name: ItemNameValue::translation("block.minecraft.copper_chest"),
                 },
             ),
             (
@@ -24042,7 +24051,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_chestplate"),
+                    name: ItemNameValue::translation("item.minecraft.copper_chestplate"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -24150,7 +24159,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.copper_door"),
                 },
             ),
             (
@@ -24218,7 +24227,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_golem_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.copper_golem_spawn_egg"),
                 },
             ),
             (
@@ -24287,7 +24296,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_golem_statue"),
+                    name: ItemNameValue::translation("block.minecraft.copper_golem_statue"),
                 },
             ),
             (
@@ -24364,7 +24373,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_grate"),
+                    name: ItemNameValue::translation("block.minecraft.copper_grate"),
                 },
             ),
             (
@@ -24432,7 +24441,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.copper_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -24540,7 +24549,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_hoe"),
+                    name: ItemNameValue::translation("item.minecraft.copper_hoe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -24665,7 +24674,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_horse_armor"),
+                    name: ItemNameValue::translation("item.minecraft.copper_horse_armor"),
                 },
             ),
             (
@@ -24764,7 +24773,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_ingot"),
+                    name: ItemNameValue::translation("item.minecraft.copper_ingot"),
                 },
             ),
             (
@@ -24838,7 +24847,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.copper_lantern"),
                 },
             ),
             (
@@ -24906,7 +24915,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_leggings"),
+                    name: ItemNameValue::translation("item.minecraft.copper_leggings"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -25014,7 +25023,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_nautilus_armor"),
+                    name: ItemNameValue::translation("item.minecraft.copper_nautilus_armor"),
                 },
             ),
             (
@@ -25113,7 +25122,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_nugget"),
+                    name: ItemNameValue::translation("item.minecraft.copper_nugget"),
                 },
             ),
             (
@@ -25181,7 +25190,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_ore"),
+                    name: ItemNameValue::translation("block.minecraft.copper_ore"),
                 },
             ),
             (
@@ -25249,7 +25258,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_pickaxe"),
+                    name: ItemNameValue::translation("item.minecraft.copper_pickaxe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -25368,7 +25377,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_shovel"),
+                    name: ItemNameValue::translation("item.minecraft.copper_shovel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -25493,7 +25502,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_spear"),
+                    name: ItemNameValue::translation("item.minecraft.copper_spear"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -25648,7 +25657,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.copper_sword"),
+                    name: ItemNameValue::translation("item.minecraft.copper_sword"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -25772,7 +25781,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_torch"),
+                    name: ItemNameValue::translation("block.minecraft.copper_torch"),
                 },
             ),
             (
@@ -25840,7 +25849,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.copper_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.copper_trapdoor"),
                 },
             ),
             (
@@ -25908,7 +25917,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cornflower"),
+                    name: ItemNameValue::translation("block.minecraft.cornflower"),
                 },
             ),
             (
@@ -25977,7 +25986,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cow_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.cow_spawn_egg"),
                 },
             ),
             (
@@ -26046,7 +26055,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cracked_deepslate_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.cracked_deepslate_bricks"),
                 },
             ),
             (
@@ -26114,7 +26123,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cracked_deepslate_tiles"),
+                    name: ItemNameValue::translation("block.minecraft.cracked_deepslate_tiles"),
                 },
             ),
             (
@@ -26182,7 +26191,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cracked_nether_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.cracked_nether_bricks"),
                 },
             ),
             (
@@ -26250,7 +26259,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cracked_polished_blackstone_bricks"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.cracked_polished_blackstone_bricks",
+                    ),
                 },
             ),
             (
@@ -26318,7 +26329,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cracked_stone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.cracked_stone_bricks"),
                 },
             ),
             (
@@ -26386,7 +26397,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crafter"),
+                    name: ItemNameValue::translation("block.minecraft.crafter"),
                 },
             ),
             (
@@ -26455,7 +26466,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crafting_table"),
+                    name: ItemNameValue::translation("block.minecraft.crafting_table"),
                 },
             ),
             (
@@ -26534,7 +26545,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.creaking_heart"),
+                    name: ItemNameValue::translation("block.minecraft.creaking_heart"),
                 },
             ),
             (
@@ -26602,7 +26613,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.creaking_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.creaking_spawn_egg"),
                 },
             ),
             (
@@ -26671,7 +26682,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.creeper_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.creeper_banner_pattern"),
                 },
             ),
             (
@@ -26745,7 +26756,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.creeper_head"),
+                    name: ItemNameValue::translation("block.minecraft.creeper_head"),
                 },
             ),
             (
@@ -26844,7 +26855,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.creeper_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.creeper_spawn_egg"),
                 },
             ),
             (
@@ -26913,7 +26924,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_button"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_button"),
                 },
             ),
             (
@@ -26981,7 +26992,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_door"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_door"),
                 },
             ),
             (
@@ -27049,7 +27060,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_fence"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_fence"),
                 },
             ),
             (
@@ -27117,7 +27128,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_fence_gate"),
                 },
             ),
             (
@@ -27185,7 +27196,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_fungus"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_fungus"),
                 },
             ),
             (
@@ -27254,7 +27265,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_hanging_sign"),
                 },
             ),
             (
@@ -27324,7 +27335,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_hyphae"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_hyphae"),
                 },
             ),
             (
@@ -27392,7 +27403,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_nylium"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_nylium"),
                 },
             ),
             (
@@ -27460,7 +27471,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_planks"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_planks"),
                 },
             ),
             (
@@ -27528,7 +27539,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_pressure_plate"),
                 },
             ),
             (
@@ -27596,7 +27607,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_roots"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_roots"),
                 },
             ),
             (
@@ -27665,7 +27676,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_shelf"),
                 },
             ),
             (
@@ -27734,7 +27745,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_sign"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_sign"),
                 },
             ),
             (
@@ -27804,7 +27815,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_slab"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_slab"),
                 },
             ),
             (
@@ -27872,7 +27883,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_stairs"),
                 },
             ),
             (
@@ -27940,7 +27951,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_stem"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_stem"),
                 },
             ),
             (
@@ -28008,7 +28019,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crimson_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.crimson_trapdoor"),
                 },
             ),
             (
@@ -28076,7 +28087,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.crossbow"),
+                    name: ItemNameValue::translation("item.minecraft.crossbow"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -28164,7 +28175,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.crying_obsidian"),
+                    name: ItemNameValue::translation("block.minecraft.crying_obsidian"),
                 },
             ),
             (
@@ -28232,7 +28243,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.cut_copper"),
                 },
             ),
             (
@@ -28300,7 +28311,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cut_copper_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cut_copper_slab"),
                 },
             ),
             (
@@ -28368,7 +28379,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cut_copper_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cut_copper_stairs"),
                 },
             ),
             (
@@ -28436,7 +28447,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cut_red_sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.cut_red_sandstone"),
                 },
             ),
             (
@@ -28504,7 +28515,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cut_red_sandstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cut_red_sandstone_slab"),
                 },
             ),
             (
@@ -28572,7 +28583,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cut_sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.cut_sandstone"),
                 },
             ),
             (
@@ -28640,7 +28651,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cut_sandstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cut_sandstone_slab"),
                 },
             ),
             (
@@ -28708,7 +28719,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_banner"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_banner"),
                 },
             ),
             (
@@ -28788,7 +28799,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_bed"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_bed"),
                 },
             ),
             (
@@ -28856,7 +28867,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cyan_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.cyan_bundle"),
                 },
             ),
             (
@@ -28925,7 +28936,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_candle"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_candle"),
                 },
             ),
             (
@@ -28993,7 +29004,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_carpet"),
                 },
             ),
             (
@@ -29091,7 +29102,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_concrete"),
                 },
             ),
             (
@@ -29159,7 +29170,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_concrete_powder"),
                 },
             ),
             (
@@ -29227,7 +29238,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_concrete_slab"),
                 },
             ),
             (
@@ -29295,7 +29306,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_concrete_stairs"),
                 },
             ),
             (
@@ -29363,7 +29374,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cyan_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.cyan_cushion"),
                 },
             ),
             (
@@ -29442,7 +29453,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cyan_dye"),
+                    name: ItemNameValue::translation("item.minecraft.cyan_dye"),
                 },
             ),
             (
@@ -29516,7 +29527,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_glazed_terracotta"),
                 },
             ),
             (
@@ -29584,7 +29595,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.cyan_harness"),
+                    name: ItemNameValue::translation("item.minecraft.cyan_harness"),
                 },
             ),
             (
@@ -29668,7 +29679,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_shulker_box"),
                 },
             ),
             (
@@ -29737,7 +29748,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_stained_glass"),
                 },
             ),
             (
@@ -29805,7 +29816,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_stained_glass_pane"),
                 },
             ),
             (
@@ -29873,7 +29884,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_terracotta"),
                 },
             ),
             (
@@ -29941,7 +29952,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_wool"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_wool"),
                 },
             ),
             (
@@ -30020,7 +30031,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_wool_slab"),
                 },
             ),
             (
@@ -30099,7 +30110,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.cyan_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.cyan_wool_stairs"),
                 },
             ),
             (
@@ -30178,7 +30189,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.damaged_anvil"),
+                    name: ItemNameValue::translation("block.minecraft.damaged_anvil"),
                 },
             ),
             (
@@ -30246,7 +30257,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dandelion"),
+                    name: ItemNameValue::translation("block.minecraft.dandelion"),
                 },
             ),
             (
@@ -30315,7 +30326,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.danger_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.danger_pottery_sherd"),
                 },
             ),
             (
@@ -30389,7 +30400,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.dark_oak_boat"),
+                    name: ItemNameValue::translation("item.minecraft.dark_oak_boat"),
                 },
             ),
             (
@@ -30468,7 +30479,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_button"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_button"),
                 },
             ),
             (
@@ -30547,7 +30558,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.dark_oak_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.dark_oak_chest_boat"),
                 },
             ),
             (
@@ -30626,7 +30637,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_door"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_door"),
                 },
             ),
             (
@@ -30705,7 +30716,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_fence"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_fence"),
                 },
             ),
             (
@@ -30784,7 +30795,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_fence_gate"),
                 },
             ),
             (
@@ -30863,7 +30874,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_hanging_sign"),
                 },
             ),
             (
@@ -30944,7 +30955,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_leaves"),
                 },
             ),
             (
@@ -31013,7 +31024,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_log"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_log"),
                 },
             ),
             (
@@ -31092,7 +31103,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_planks"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_planks"),
                 },
             ),
             (
@@ -31171,7 +31182,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_pressure_plate"),
                 },
             ),
             (
@@ -31250,7 +31261,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_sapling"),
                 },
             ),
             (
@@ -31330,7 +31341,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_shelf"),
                 },
             ),
             (
@@ -31410,7 +31421,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_sign"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_sign"),
                 },
             ),
             (
@@ -31491,7 +31502,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_slab"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_slab"),
                 },
             ),
             (
@@ -31570,7 +31581,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_stairs"),
                 },
             ),
             (
@@ -31649,7 +31660,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_trapdoor"),
                 },
             ),
             (
@@ -31728,7 +31739,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_oak_wood"),
+                    name: ItemNameValue::translation("block.minecraft.dark_oak_wood"),
                 },
             ),
             (
@@ -31807,7 +31818,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_prismarine"),
+                    name: ItemNameValue::translation("block.minecraft.dark_prismarine"),
                 },
             ),
             (
@@ -31875,7 +31886,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_prismarine_slab"),
+                    name: ItemNameValue::translation("block.minecraft.dark_prismarine_slab"),
                 },
             ),
             (
@@ -31943,7 +31954,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dark_prismarine_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.dark_prismarine_stairs"),
                 },
             ),
             (
@@ -32011,7 +32022,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.daylight_detector"),
+                    name: ItemNameValue::translation("block.minecraft.daylight_detector"),
                 },
             ),
             (
@@ -32090,7 +32101,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_brain_coral"),
+                    name: ItemNameValue::translation("block.minecraft.dead_brain_coral"),
                 },
             ),
             (
@@ -32158,7 +32169,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_brain_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.dead_brain_coral_block"),
                 },
             ),
             (
@@ -32226,7 +32237,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_brain_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.dead_brain_coral_fan"),
                 },
             ),
             (
@@ -32294,7 +32305,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_bubble_coral"),
+                    name: ItemNameValue::translation("block.minecraft.dead_bubble_coral"),
                 },
             ),
             (
@@ -32362,7 +32373,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_bubble_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.dead_bubble_coral_block"),
                 },
             ),
             (
@@ -32430,7 +32441,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_bubble_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.dead_bubble_coral_fan"),
                 },
             ),
             (
@@ -32498,7 +32509,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_bush"),
+                    name: ItemNameValue::translation("block.minecraft.dead_bush"),
                 },
             ),
             (
@@ -32577,7 +32588,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_fire_coral"),
+                    name: ItemNameValue::translation("block.minecraft.dead_fire_coral"),
                 },
             ),
             (
@@ -32645,7 +32656,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_fire_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.dead_fire_coral_block"),
                 },
             ),
             (
@@ -32713,7 +32724,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_fire_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.dead_fire_coral_fan"),
                 },
             ),
             (
@@ -32781,7 +32792,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_horn_coral"),
+                    name: ItemNameValue::translation("block.minecraft.dead_horn_coral"),
                 },
             ),
             (
@@ -32849,7 +32860,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_horn_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.dead_horn_coral_block"),
                 },
             ),
             (
@@ -32917,7 +32928,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_horn_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.dead_horn_coral_fan"),
                 },
             ),
             (
@@ -32985,7 +32996,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_tube_coral"),
+                    name: ItemNameValue::translation("block.minecraft.dead_tube_coral"),
                 },
             ),
             (
@@ -33053,7 +33064,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_tube_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.dead_tube_coral_block"),
                 },
             ),
             (
@@ -33121,7 +33132,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dead_tube_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.dead_tube_coral_fan"),
                 },
             ),
             (
@@ -33189,7 +33200,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.debug_stick"),
+                    name: ItemNameValue::translation("item.minecraft.debug_stick"),
                 },
             ),
             (
@@ -33262,7 +33273,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.decorated_pot"),
+                    name: ItemNameValue::translation("block.minecraft.decorated_pot"),
                 },
             ),
             (
@@ -33332,7 +33343,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate"),
                 },
             ),
             (
@@ -33400,7 +33411,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_brick_slab"),
                 },
             ),
             (
@@ -33468,7 +33479,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_brick_stairs"),
                 },
             ),
             (
@@ -33536,7 +33547,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_brick_wall"),
                 },
             ),
             (
@@ -33604,7 +33615,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_bricks"),
                 },
             ),
             (
@@ -33672,7 +33683,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_coal_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_coal_ore"),
                 },
             ),
             (
@@ -33740,7 +33751,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_copper_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_copper_ore"),
                 },
             ),
             (
@@ -33808,7 +33819,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_diamond_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_diamond_ore"),
                 },
             ),
             (
@@ -33876,7 +33887,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_emerald_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_emerald_ore"),
                 },
             ),
             (
@@ -33944,7 +33955,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_gold_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_gold_ore"),
                 },
             ),
             (
@@ -34012,7 +34023,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_iron_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_iron_ore"),
                 },
             ),
             (
@@ -34080,7 +34091,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_lapis_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_lapis_ore"),
                 },
             ),
             (
@@ -34148,7 +34159,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_redstone_ore"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_redstone_ore"),
                 },
             ),
             (
@@ -34216,7 +34227,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_tile_slab"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_tile_slab"),
                 },
             ),
             (
@@ -34284,7 +34295,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_tile_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_tile_stairs"),
                 },
             ),
             (
@@ -34352,7 +34363,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_tile_wall"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_tile_wall"),
                 },
             ),
             (
@@ -34420,7 +34431,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.deepslate_tiles"),
+                    name: ItemNameValue::translation("block.minecraft.deepslate_tiles"),
                 },
             ),
             (
@@ -34488,7 +34499,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.desert_pyramid_map"),
+                    name: ItemNameValue::translation("item.minecraft.desert_pyramid_map"),
                 },
             ),
             (
@@ -34557,7 +34568,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.desert_village_map"),
+                    name: ItemNameValue::translation("item.minecraft.desert_village_map"),
                 },
             ),
             (
@@ -34626,7 +34637,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.detector_rail"),
+                    name: ItemNameValue::translation("block.minecraft.detector_rail"),
                 },
             ),
             (
@@ -34694,7 +34705,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond"),
+                    name: ItemNameValue::translation("item.minecraft.diamond"),
                 },
             ),
             (
@@ -34768,7 +34779,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_axe"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_axe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -34893,7 +34904,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.diamond_block"),
+                    name: ItemNameValue::translation("block.minecraft.diamond_block"),
                 },
             ),
             (
@@ -34961,7 +34972,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_boots"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_boots"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -35069,7 +35080,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_chestplate"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_chestplate"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -35177,7 +35188,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -35285,7 +35296,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_hoe"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_hoe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -35410,7 +35421,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_horse_armor"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_horse_armor"),
                 },
             ),
             (
@@ -35509,7 +35520,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_leggings"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_leggings"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -35617,7 +35628,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_nautilus_armor"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_nautilus_armor"),
                 },
             ),
             (
@@ -35716,7 +35727,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.diamond_ore"),
+                    name: ItemNameValue::translation("block.minecraft.diamond_ore"),
                 },
             ),
             (
@@ -35784,7 +35795,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_pickaxe"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_pickaxe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -35903,7 +35914,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_shovel"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_shovel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -36028,7 +36039,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_spear"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_spear"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -36183,7 +36194,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.diamond_sword"),
+                    name: ItemNameValue::translation("item.minecraft.diamond_sword"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -36307,7 +36318,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.diorite"),
+                    name: ItemNameValue::translation("block.minecraft.diorite"),
                 },
             ),
             (
@@ -36375,7 +36386,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.diorite_slab"),
+                    name: ItemNameValue::translation("block.minecraft.diorite_slab"),
                 },
             ),
             (
@@ -36443,7 +36454,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.diorite_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.diorite_stairs"),
                 },
             ),
             (
@@ -36511,7 +36522,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.diorite_wall"),
+                    name: ItemNameValue::translation("block.minecraft.diorite_wall"),
                 },
             ),
             (
@@ -36579,7 +36590,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dirt"),
+                    name: ItemNameValue::translation("block.minecraft.dirt"),
                 },
             ),
             (
@@ -36647,7 +36658,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dirt_path"),
+                    name: ItemNameValue::translation("block.minecraft.dirt_path"),
                 },
             ),
             (
@@ -36715,7 +36726,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.disc_fragment_5"),
+                    name: ItemNameValue::translation("item.minecraft.disc_fragment_5"),
                 },
             ),
             (
@@ -36783,7 +36794,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dispenser"),
+                    name: ItemNameValue::translation("block.minecraft.dispenser"),
                 },
             ),
             (
@@ -36852,7 +36863,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.dolphin_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.dolphin_spawn_egg"),
                 },
             ),
             (
@@ -36921,7 +36932,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.donkey_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.donkey_spawn_egg"),
                 },
             ),
             (
@@ -36990,7 +37001,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.dragon_breath"),
+                    name: ItemNameValue::translation("item.minecraft.dragon_breath"),
                 },
             ),
             (
@@ -37058,7 +37069,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dragon_egg"),
+                    name: ItemNameValue::translation("block.minecraft.dragon_egg"),
                 },
             ),
             (
@@ -37126,7 +37137,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dragon_head"),
+                    name: ItemNameValue::translation("block.minecraft.dragon_head"),
                 },
             ),
             (
@@ -37216,7 +37227,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dried_ghast"),
+                    name: ItemNameValue::translation("block.minecraft.dried_ghast"),
                 },
             ),
             (
@@ -37284,7 +37295,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.dried_kelp"),
+                    name: ItemNameValue::translation("item.minecraft.dried_kelp"),
                 },
             ),
             (
@@ -37371,7 +37382,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dried_kelp_block"),
+                    name: ItemNameValue::translation("block.minecraft.dried_kelp_block"),
                 },
             ),
             (
@@ -37451,7 +37462,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dripstone_block"),
+                    name: ItemNameValue::translation("block.minecraft.dripstone_block"),
                 },
             ),
             (
@@ -37519,7 +37530,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.dropper"),
+                    name: ItemNameValue::translation("block.minecraft.dropper"),
                 },
             ),
             (
@@ -37588,7 +37599,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.drowned_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.drowned_spawn_egg"),
                 },
             ),
             (
@@ -37657,7 +37668,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.dune_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.dune_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -37725,7 +37738,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.echo_shard"),
+                    name: ItemNameValue::translation("item.minecraft.echo_shard"),
                 },
             ),
             (
@@ -37793,7 +37806,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.egg"),
+                    name: ItemNameValue::translation("item.minecraft.egg"),
                 },
             ),
             (
@@ -37867,7 +37880,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.elder_guardian_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.elder_guardian_spawn_egg"),
                 },
             ),
             (
@@ -37936,7 +37949,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.elytra"),
+                    name: ItemNameValue::translation("item.minecraft.elytra"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -38029,7 +38042,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.emerald"),
+                    name: ItemNameValue::translation("item.minecraft.emerald"),
                 },
             ),
             (
@@ -38103,7 +38116,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.emerald_block"),
+                    name: ItemNameValue::translation("block.minecraft.emerald_block"),
                 },
             ),
             (
@@ -38171,7 +38184,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.emerald_ore"),
+                    name: ItemNameValue::translation("block.minecraft.emerald_ore"),
                 },
             ),
             (
@@ -38239,7 +38252,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.enchanted_book"),
+                    name: ItemNameValue::translation("item.minecraft.enchanted_book"),
                 },
             ),
             (
@@ -38317,7 +38330,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.enchanted_golden_apple"),
+                    name: ItemNameValue::translation("item.minecraft.enchanted_golden_apple"),
                 },
             ),
             (
@@ -38443,7 +38456,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.enchanting_table"),
+                    name: ItemNameValue::translation("block.minecraft.enchanting_table"),
                 },
             ),
             (
@@ -38511,7 +38524,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.end_crystal"),
+                    name: ItemNameValue::translation("item.minecraft.end_crystal"),
                 },
             ),
             (
@@ -38583,7 +38596,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.end_portal_frame"),
+                    name: ItemNameValue::translation("block.minecraft.end_portal_frame"),
                 },
             ),
             (
@@ -38651,7 +38664,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.end_rod"),
+                    name: ItemNameValue::translation("block.minecraft.end_rod"),
                 },
             ),
             (
@@ -38719,7 +38732,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.end_stone"),
+                    name: ItemNameValue::translation("block.minecraft.end_stone"),
                 },
             ),
             (
@@ -38787,7 +38800,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.end_stone_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.end_stone_brick_slab"),
                 },
             ),
             (
@@ -38855,7 +38868,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.end_stone_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.end_stone_brick_stairs"),
                 },
             ),
             (
@@ -38923,7 +38936,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.end_stone_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.end_stone_brick_wall"),
                 },
             ),
             (
@@ -38991,7 +39004,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.end_stone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.end_stone_bricks"),
                 },
             ),
             (
@@ -39059,7 +39072,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.ender_chest"),
+                    name: ItemNameValue::translation("block.minecraft.ender_chest"),
                 },
             ),
             (
@@ -39127,7 +39140,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ender_dragon_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.ender_dragon_spawn_egg"),
                 },
             ),
             (
@@ -39196,7 +39209,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ender_eye"),
+                    name: ItemNameValue::translation("item.minecraft.ender_eye"),
                 },
             ),
             (
@@ -39271,7 +39284,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ender_pearl"),
+                    name: ItemNameValue::translation("item.minecraft.ender_pearl"),
                 },
             ),
             (
@@ -39339,7 +39352,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.enderman_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.enderman_spawn_egg"),
                 },
             ),
             (
@@ -39408,7 +39421,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.endermite_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.endermite_spawn_egg"),
                 },
             ),
             (
@@ -39477,7 +39490,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.evoker_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.evoker_spawn_egg"),
                 },
             ),
             (
@@ -39546,7 +39559,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.experience_bottle"),
+                    name: ItemNameValue::translation("item.minecraft.experience_bottle"),
                 },
             ),
             (
@@ -39618,7 +39631,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.explorer_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.explorer_pottery_sherd"),
                 },
             ),
             (
@@ -39692,7 +39705,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_chiseled_copper"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_chiseled_copper"),
                 },
             ),
             (
@@ -39760,7 +39773,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper"),
                 },
             ),
             (
@@ -39828,7 +39841,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_bars"),
                 },
             ),
             (
@@ -39896,7 +39909,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_bulb"),
                 },
             ),
             (
@@ -39964,7 +39977,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_chain"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_chain"),
                 },
             ),
             (
@@ -40032,7 +40045,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_chest"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_chest"),
                 },
             ),
             (
@@ -40100,7 +40113,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_door"),
                 },
             ),
             (
@@ -40168,7 +40181,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_golem_statue"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_golem_statue"),
                 },
             ),
             (
@@ -40245,7 +40258,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_grate"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_grate"),
                 },
             ),
             (
@@ -40313,7 +40326,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_lantern"),
                 },
             ),
             (
@@ -40381,7 +40394,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_copper_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_copper_trapdoor"),
                 },
             ),
             (
@@ -40449,7 +40462,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_cut_copper"),
                 },
             ),
             (
@@ -40517,7 +40530,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_cut_copper_slab"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_cut_copper_slab"),
                 },
             ),
             (
@@ -40585,7 +40598,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_cut_copper_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_cut_copper_stairs"),
                 },
             ),
             (
@@ -40653,7 +40666,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.exposed_lightning_rod"),
+                    name: ItemNameValue::translation("block.minecraft.exposed_lightning_rod"),
                 },
             ),
             (
@@ -40721,7 +40734,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.eye_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.eye_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -40789,7 +40804,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.farmland"),
+                    name: ItemNameValue::translation("block.minecraft.farmland"),
                 },
             ),
             (
@@ -40857,7 +40872,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.feather"),
+                    name: ItemNameValue::translation("item.minecraft.feather"),
                 },
             ),
             (
@@ -40925,7 +40940,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.fermented_spider_eye"),
+                    name: ItemNameValue::translation("item.minecraft.fermented_spider_eye"),
                 },
             ),
             (
@@ -40993,7 +41008,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.fern"),
+                    name: ItemNameValue::translation("block.minecraft.fern"),
                 },
             ),
             (
@@ -41062,7 +41077,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.field_masoned_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.field_masoned_banner_pattern"),
                 },
             ),
             (
@@ -41136,7 +41151,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.filled_map"),
+                    name: ItemNameValue::translation("item.minecraft.filled_map"),
                 },
             ),
             (
@@ -41205,7 +41220,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.fire_charge"),
+                    name: ItemNameValue::translation("item.minecraft.fire_charge"),
                 },
             ),
             (
@@ -41273,7 +41288,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.fire_coral"),
+                    name: ItemNameValue::translation("block.minecraft.fire_coral"),
                 },
             ),
             (
@@ -41341,7 +41356,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.fire_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.fire_coral_block"),
                 },
             ),
             (
@@ -41409,7 +41424,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.fire_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.fire_coral_fan"),
                 },
             ),
             (
@@ -41477,7 +41492,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.firefly_bush"),
+                    name: ItemNameValue::translation("block.minecraft.firefly_bush"),
                 },
             ),
             (
@@ -41546,7 +41561,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.firework_rocket"),
+                    name: ItemNameValue::translation("item.minecraft.firework_rocket"),
                 },
             ),
             (
@@ -41621,7 +41636,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.firework_star"),
+                    name: ItemNameValue::translation("item.minecraft.firework_star"),
                 },
             ),
             (
@@ -41689,7 +41704,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.fishing_rod"),
+                    name: ItemNameValue::translation("item.minecraft.fishing_rod"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -41771,7 +41786,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.fletching_table"),
+                    name: ItemNameValue::translation("block.minecraft.fletching_table"),
                 },
             ),
             (
@@ -41850,7 +41865,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.flint"),
+                    name: ItemNameValue::translation("item.minecraft.flint"),
                 },
             ),
             (
@@ -41918,7 +41933,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.flint_and_steel"),
+                    name: ItemNameValue::translation("item.minecraft.flint_and_steel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -41988,7 +42003,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.flow_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.flow_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -42056,7 +42073,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.flow_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.flow_banner_pattern"),
                 },
             ),
             (
@@ -42130,7 +42147,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.flow_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.flow_pottery_sherd"),
                 },
             ),
             (
@@ -42204,7 +42221,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.flower_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.flower_banner_pattern"),
                 },
             ),
             (
@@ -42278,7 +42295,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.flower_pot"),
+                    name: ItemNameValue::translation("block.minecraft.flower_pot"),
                 },
             ),
             (
@@ -42346,7 +42363,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.flowering_azalea"),
+                    name: ItemNameValue::translation("block.minecraft.flowering_azalea"),
                 },
             ),
             (
@@ -42426,7 +42443,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.flowering_azalea_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.flowering_azalea_leaves"),
                 },
             ),
             (
@@ -42495,7 +42512,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.fox_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.fox_spawn_egg"),
                 },
             ),
             (
@@ -42564,7 +42581,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.friend_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.friend_pottery_sherd"),
                 },
             ),
             (
@@ -42638,7 +42655,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.frog_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.frog_spawn_egg"),
                 },
             ),
             (
@@ -42707,7 +42724,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.frogspawn"),
+                    name: ItemNameValue::translation("block.minecraft.frogspawn"),
                 },
             ),
             (
@@ -42775,7 +42792,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.furnace"),
+                    name: ItemNameValue::translation("block.minecraft.furnace"),
                 },
             ),
             (
@@ -42844,7 +42861,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.furnace_minecart"),
+                    name: ItemNameValue::translation("item.minecraft.furnace_minecart"),
                 },
             ),
             (
@@ -42912,7 +42929,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ghast_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.ghast_spawn_egg"),
                 },
             ),
             (
@@ -42981,7 +42998,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ghast_tear"),
+                    name: ItemNameValue::translation("item.minecraft.ghast_tear"),
                 },
             ),
             (
@@ -43049,7 +43066,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gilded_blackstone"),
+                    name: ItemNameValue::translation("block.minecraft.gilded_blackstone"),
                 },
             ),
             (
@@ -43117,7 +43134,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.glass"),
+                    name: ItemNameValue::translation("block.minecraft.glass"),
                 },
             ),
             (
@@ -43185,7 +43202,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.glass_bottle"),
+                    name: ItemNameValue::translation("item.minecraft.glass_bottle"),
                 },
             ),
             (
@@ -43253,7 +43270,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.glass_pane"),
                 },
             ),
             (
@@ -43321,7 +43338,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.glistering_melon_slice"),
+                    name: ItemNameValue::translation("item.minecraft.glistering_melon_slice"),
                 },
             ),
             (
@@ -43389,7 +43406,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.globe_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.globe_banner_pattern"),
                 },
             ),
             (
@@ -43463,7 +43480,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.glow_berries"),
+                    name: ItemNameValue::translation("item.minecraft.glow_berries"),
                 },
             ),
             (
@@ -43550,7 +43567,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.glow_ink_sac"),
+                    name: ItemNameValue::translation("item.minecraft.glow_ink_sac"),
                 },
             ),
             (
@@ -43618,7 +43635,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.glow_item_frame"),
+                    name: ItemNameValue::translation("item.minecraft.glow_item_frame"),
                 },
             ),
             (
@@ -43686,7 +43703,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.glow_lichen"),
+                    name: ItemNameValue::translation("block.minecraft.glow_lichen"),
                 },
             ),
             (
@@ -43755,7 +43772,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.glow_squid_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.glow_squid_spawn_egg"),
                 },
             ),
             (
@@ -43824,7 +43841,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.glowstone"),
+                    name: ItemNameValue::translation("block.minecraft.glowstone"),
                 },
             ),
             (
@@ -43892,7 +43909,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.glowstone_dust"),
+                    name: ItemNameValue::translation("item.minecraft.glowstone_dust"),
                 },
             ),
             (
@@ -43960,7 +43977,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.goat_horn"),
+                    name: ItemNameValue::translation("item.minecraft.goat_horn"),
                 },
             ),
             (
@@ -44034,7 +44051,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.goat_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.goat_spawn_egg"),
                 },
             ),
             (
@@ -44103,7 +44120,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gold_block"),
+                    name: ItemNameValue::translation("block.minecraft.gold_block"),
                 },
             ),
             (
@@ -44171,7 +44188,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.gold_ingot"),
+                    name: ItemNameValue::translation("item.minecraft.gold_ingot"),
                 },
             ),
             (
@@ -44245,7 +44262,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.gold_nugget"),
+                    name: ItemNameValue::translation("item.minecraft.gold_nugget"),
                 },
             ),
             (
@@ -44313,7 +44330,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gold_ore"),
+                    name: ItemNameValue::translation("block.minecraft.gold_ore"),
                 },
             ),
             (
@@ -44381,7 +44398,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_apple"),
+                    name: ItemNameValue::translation("item.minecraft.golden_apple"),
                 },
             ),
             (
@@ -44487,7 +44504,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_axe"),
+                    name: ItemNameValue::translation("item.minecraft.golden_axe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -44612,7 +44629,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_boots"),
+                    name: ItemNameValue::translation("item.minecraft.golden_boots"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -44720,7 +44737,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_carrot"),
+                    name: ItemNameValue::translation("item.minecraft.golden_carrot"),
                 },
             ),
             (
@@ -44806,7 +44823,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_chestplate"),
+                    name: ItemNameValue::translation("item.minecraft.golden_chestplate"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -44914,7 +44931,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.golden_dandelion"),
+                    name: ItemNameValue::translation("block.minecraft.golden_dandelion"),
                 },
             ),
             (
@@ -44982,7 +44999,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.golden_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -45090,7 +45107,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_hoe"),
+                    name: ItemNameValue::translation("item.minecraft.golden_hoe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -45215,7 +45232,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_horse_armor"),
+                    name: ItemNameValue::translation("item.minecraft.golden_horse_armor"),
                 },
             ),
             (
@@ -45314,7 +45331,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_leggings"),
+                    name: ItemNameValue::translation("item.minecraft.golden_leggings"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -45422,7 +45439,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_nautilus_armor"),
+                    name: ItemNameValue::translation("item.minecraft.golden_nautilus_armor"),
                 },
             ),
             (
@@ -45521,7 +45538,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_pickaxe"),
+                    name: ItemNameValue::translation("item.minecraft.golden_pickaxe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -45640,7 +45657,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_shovel"),
+                    name: ItemNameValue::translation("item.minecraft.golden_shovel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -45765,7 +45782,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_spear"),
+                    name: ItemNameValue::translation("item.minecraft.golden_spear"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -45920,7 +45937,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.golden_sword"),
+                    name: ItemNameValue::translation("item.minecraft.golden_sword"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -46044,7 +46061,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.granite"),
+                    name: ItemNameValue::translation("block.minecraft.granite"),
                 },
             ),
             (
@@ -46112,7 +46129,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.granite_slab"),
+                    name: ItemNameValue::translation("block.minecraft.granite_slab"),
                 },
             ),
             (
@@ -46180,7 +46197,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.granite_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.granite_stairs"),
                 },
             ),
             (
@@ -46248,7 +46265,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.granite_wall"),
+                    name: ItemNameValue::translation("block.minecraft.granite_wall"),
                 },
             ),
             (
@@ -46316,7 +46333,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.grass_block"),
+                    name: ItemNameValue::translation("block.minecraft.grass_block"),
                 },
             ),
             (
@@ -46384,7 +46401,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gravel"),
+                    name: ItemNameValue::translation("block.minecraft.gravel"),
                 },
             ),
             (
@@ -46452,7 +46469,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_banner"),
+                    name: ItemNameValue::translation("block.minecraft.gray_banner"),
                 },
             ),
             (
@@ -46532,7 +46549,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_bed"),
+                    name: ItemNameValue::translation("block.minecraft.gray_bed"),
                 },
             ),
             (
@@ -46600,7 +46617,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.gray_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.gray_bundle"),
                 },
             ),
             (
@@ -46669,7 +46686,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_candle"),
+                    name: ItemNameValue::translation("block.minecraft.gray_candle"),
                 },
             ),
             (
@@ -46737,7 +46754,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.gray_carpet"),
                 },
             ),
             (
@@ -46835,7 +46852,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.gray_concrete"),
                 },
             ),
             (
@@ -46903,7 +46920,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.gray_concrete_powder"),
                 },
             ),
             (
@@ -46971,7 +46988,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.gray_concrete_slab"),
                 },
             ),
             (
@@ -47039,7 +47056,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.gray_concrete_stairs"),
                 },
             ),
             (
@@ -47107,7 +47124,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.gray_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.gray_cushion"),
                 },
             ),
             (
@@ -47186,7 +47203,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.gray_dye"),
+                    name: ItemNameValue::translation("item.minecraft.gray_dye"),
                 },
             ),
             (
@@ -47260,7 +47277,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.gray_glazed_terracotta"),
                 },
             ),
             (
@@ -47328,7 +47345,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.gray_harness"),
+                    name: ItemNameValue::translation("item.minecraft.gray_harness"),
                 },
             ),
             (
@@ -47412,7 +47429,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.gray_shulker_box"),
                 },
             ),
             (
@@ -47481,7 +47498,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.gray_stained_glass"),
                 },
             ),
             (
@@ -47549,7 +47566,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.gray_stained_glass_pane"),
                 },
             ),
             (
@@ -47617,7 +47634,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.gray_terracotta"),
                 },
             ),
             (
@@ -47685,7 +47702,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_wool"),
+                    name: ItemNameValue::translation("block.minecraft.gray_wool"),
                 },
             ),
             (
@@ -47764,7 +47781,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.gray_wool_slab"),
                 },
             ),
             (
@@ -47843,7 +47860,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.gray_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.gray_wool_stairs"),
                 },
             ),
             (
@@ -47922,7 +47939,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_banner"),
+                    name: ItemNameValue::translation("block.minecraft.green_banner"),
                 },
             ),
             (
@@ -48002,7 +48019,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_bed"),
+                    name: ItemNameValue::translation("block.minecraft.green_bed"),
                 },
             ),
             (
@@ -48070,7 +48087,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.green_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.green_bundle"),
                 },
             ),
             (
@@ -48139,7 +48156,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_candle"),
+                    name: ItemNameValue::translation("block.minecraft.green_candle"),
                 },
             ),
             (
@@ -48207,7 +48224,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.green_carpet"),
                 },
             ),
             (
@@ -48305,7 +48322,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.green_concrete"),
                 },
             ),
             (
@@ -48373,7 +48390,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.green_concrete_powder"),
                 },
             ),
             (
@@ -48441,7 +48458,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.green_concrete_slab"),
                 },
             ),
             (
@@ -48509,7 +48526,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.green_concrete_stairs"),
                 },
             ),
             (
@@ -48577,7 +48594,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.green_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.green_cushion"),
                 },
             ),
             (
@@ -48656,7 +48673,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.green_dye"),
+                    name: ItemNameValue::translation("item.minecraft.green_dye"),
                 },
             ),
             (
@@ -48730,7 +48747,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.green_glazed_terracotta"),
                 },
             ),
             (
@@ -48798,7 +48815,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.green_harness"),
+                    name: ItemNameValue::translation("item.minecraft.green_harness"),
                 },
             ),
             (
@@ -48882,7 +48899,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.green_shulker_box"),
                 },
             ),
             (
@@ -48951,7 +48968,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.green_stained_glass"),
                 },
             ),
             (
@@ -49019,7 +49036,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.green_stained_glass_pane"),
                 },
             ),
             (
@@ -49087,7 +49104,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.green_terracotta"),
                 },
             ),
             (
@@ -49155,7 +49172,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_wool"),
+                    name: ItemNameValue::translation("block.minecraft.green_wool"),
                 },
             ),
             (
@@ -49234,7 +49251,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.green_wool_slab"),
                 },
             ),
             (
@@ -49313,7 +49330,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.green_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.green_wool_stairs"),
                 },
             ),
             (
@@ -49392,7 +49409,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.grindstone"),
+                    name: ItemNameValue::translation("block.minecraft.grindstone"),
                 },
             ),
             (
@@ -49460,7 +49477,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.guardian_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.guardian_spawn_egg"),
                 },
             ),
             (
@@ -49529,7 +49546,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.gunpowder"),
+                    name: ItemNameValue::translation("item.minecraft.gunpowder"),
                 },
             ),
             (
@@ -49597,7 +49614,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.guster_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.guster_banner_pattern"),
                 },
             ),
             (
@@ -49671,7 +49688,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.guster_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.guster_pottery_sherd"),
                 },
             ),
             (
@@ -49745,7 +49762,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.hanging_roots"),
+                    name: ItemNameValue::translation("block.minecraft.hanging_roots"),
                 },
             ),
             (
@@ -49814,7 +49831,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.happy_ghast_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.happy_ghast_spawn_egg"),
                 },
             ),
             (
@@ -49883,7 +49900,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.hay_block"),
+                    name: ItemNameValue::translation("block.minecraft.hay_block"),
                 },
             ),
             (
@@ -49952,7 +49969,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.heart_of_the_sea"),
+                    name: ItemNameValue::translation("item.minecraft.heart_of_the_sea"),
                 },
             ),
             (
@@ -50020,7 +50037,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.heart_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.heart_pottery_sherd"),
                 },
             ),
             (
@@ -50094,7 +50111,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.heartbreak_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.heartbreak_pottery_sherd"),
                 },
             ),
             (
@@ -50168,7 +50185,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.heavy_core"),
+                    name: ItemNameValue::translation("block.minecraft.heavy_core"),
                 },
             ),
             (
@@ -50236,7 +50253,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.heavy_weighted_pressure_plate"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.heavy_weighted_pressure_plate",
+                    ),
                 },
             ),
             (
@@ -50304,7 +50323,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.hoglin_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.hoglin_spawn_egg"),
                 },
             ),
             (
@@ -50373,7 +50392,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.honey_block"),
+                    name: ItemNameValue::translation("block.minecraft.honey_block"),
                 },
             ),
             (
@@ -50441,7 +50460,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.honey_bottle"),
+                    name: ItemNameValue::translation("item.minecraft.honey_bottle"),
                 },
             ),
             (
@@ -50535,7 +50554,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.honeycomb"),
+                    name: ItemNameValue::translation("item.minecraft.honeycomb"),
                 },
             ),
             (
@@ -50603,7 +50622,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.honeycomb_block"),
+                    name: ItemNameValue::translation("block.minecraft.honeycomb_block"),
                 },
             ),
             (
@@ -50671,7 +50690,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.hopper"),
+                    name: ItemNameValue::translation("block.minecraft.hopper"),
                 },
             ),
             (
@@ -50740,7 +50759,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.hopper_minecart"),
+                    name: ItemNameValue::translation("item.minecraft.hopper_minecart"),
                 },
             ),
             (
@@ -50808,7 +50827,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.horn_coral"),
+                    name: ItemNameValue::translation("block.minecraft.horn_coral"),
                 },
             ),
             (
@@ -50876,7 +50895,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.horn_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.horn_coral_block"),
                 },
             ),
             (
@@ -50944,7 +50963,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.horn_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.horn_coral_fan"),
                 },
             ),
             (
@@ -51012,7 +51031,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.horse_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.horse_spawn_egg"),
                 },
             ),
             (
@@ -51081,7 +51100,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.host_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.host_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -51149,7 +51170,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.howl_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.howl_pottery_sherd"),
                 },
             ),
             (
@@ -51223,7 +51244,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.husk_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.husk_spawn_egg"),
                 },
             ),
             (
@@ -51292,7 +51313,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.ice"),
+                    name: ItemNameValue::translation("block.minecraft.ice"),
                 },
             ),
             (
@@ -51360,7 +51381,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.infested_chiseled_stone_bricks"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.infested_chiseled_stone_bricks",
+                    ),
                 },
             ),
             (
@@ -51428,7 +51451,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.infested_cobblestone"),
+                    name: ItemNameValue::translation("block.minecraft.infested_cobblestone"),
                 },
             ),
             (
@@ -51496,7 +51519,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.infested_cracked_stone_bricks"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.infested_cracked_stone_bricks",
+                    ),
                 },
             ),
             (
@@ -51564,7 +51589,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.infested_deepslate"),
+                    name: ItemNameValue::translation("block.minecraft.infested_deepslate"),
                 },
             ),
             (
@@ -51632,7 +51657,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.infested_mossy_stone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.infested_mossy_stone_bricks"),
                 },
             ),
             (
@@ -51700,7 +51725,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.infested_stone"),
+                    name: ItemNameValue::translation("block.minecraft.infested_stone"),
                 },
             ),
             (
@@ -51768,7 +51793,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.infested_stone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.infested_stone_bricks"),
                 },
             ),
             (
@@ -51836,7 +51861,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ink_sac"),
+                    name: ItemNameValue::translation("item.minecraft.ink_sac"),
                 },
             ),
             (
@@ -51904,7 +51929,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_axe"),
+                    name: ItemNameValue::translation("item.minecraft.iron_axe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -52029,7 +52054,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.iron_bars"),
+                    name: ItemNameValue::translation("block.minecraft.iron_bars"),
                 },
             ),
             (
@@ -52097,7 +52122,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.iron_block"),
+                    name: ItemNameValue::translation("block.minecraft.iron_block"),
                 },
             ),
             (
@@ -52165,7 +52190,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_boots"),
+                    name: ItemNameValue::translation("item.minecraft.iron_boots"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -52273,7 +52298,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.iron_chain"),
+                    name: ItemNameValue::translation("block.minecraft.iron_chain"),
                 },
             ),
             (
@@ -52341,7 +52366,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_chestplate"),
+                    name: ItemNameValue::translation("item.minecraft.iron_chestplate"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -52449,7 +52474,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.iron_door"),
+                    name: ItemNameValue::translation("block.minecraft.iron_door"),
                 },
             ),
             (
@@ -52517,7 +52542,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_golem_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.iron_golem_spawn_egg"),
                 },
             ),
             (
@@ -52586,7 +52611,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.iron_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -52694,7 +52719,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_hoe"),
+                    name: ItemNameValue::translation("item.minecraft.iron_hoe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -52819,7 +52844,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_horse_armor"),
+                    name: ItemNameValue::translation("item.minecraft.iron_horse_armor"),
                 },
             ),
             (
@@ -52918,7 +52943,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_ingot"),
+                    name: ItemNameValue::translation("item.minecraft.iron_ingot"),
                 },
             ),
             (
@@ -52992,7 +53017,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_leggings"),
+                    name: ItemNameValue::translation("item.minecraft.iron_leggings"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -53100,7 +53125,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_nautilus_armor"),
+                    name: ItemNameValue::translation("item.minecraft.iron_nautilus_armor"),
                 },
             ),
             (
@@ -53199,7 +53224,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_nugget"),
+                    name: ItemNameValue::translation("item.minecraft.iron_nugget"),
                 },
             ),
             (
@@ -53267,7 +53292,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.iron_ore"),
+                    name: ItemNameValue::translation("block.minecraft.iron_ore"),
                 },
             ),
             (
@@ -53335,7 +53360,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_pickaxe"),
+                    name: ItemNameValue::translation("item.minecraft.iron_pickaxe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -53454,7 +53479,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_shovel"),
+                    name: ItemNameValue::translation("item.minecraft.iron_shovel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -53579,7 +53604,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_spear"),
+                    name: ItemNameValue::translation("item.minecraft.iron_spear"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -53734,7 +53759,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.iron_sword"),
+                    name: ItemNameValue::translation("item.minecraft.iron_sword"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -53858,7 +53883,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.iron_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.iron_trapdoor"),
                 },
             ),
             (
@@ -53926,7 +53951,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.item_frame"),
+                    name: ItemNameValue::translation("item.minecraft.item_frame"),
                 },
             ),
             (
@@ -53994,7 +54019,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jack_o_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.jack_o_lantern"),
                 },
             ),
             (
@@ -54062,7 +54087,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jigsaw"),
+                    name: ItemNameValue::translation("block.minecraft.jigsaw"),
                 },
             ),
             (
@@ -54130,7 +54155,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jukebox"),
+                    name: ItemNameValue::translation("block.minecraft.jukebox"),
                 },
             ),
             (
@@ -54209,7 +54234,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.jungle_boat"),
+                    name: ItemNameValue::translation("item.minecraft.jungle_boat"),
                 },
             ),
             (
@@ -54288,7 +54313,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_button"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_button"),
                 },
             ),
             (
@@ -54367,7 +54392,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.jungle_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.jungle_chest_boat"),
                 },
             ),
             (
@@ -54446,7 +54471,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_door"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_door"),
                 },
             ),
             (
@@ -54525,7 +54550,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_fence"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_fence"),
                 },
             ),
             (
@@ -54604,7 +54629,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_fence_gate"),
                 },
             ),
             (
@@ -54683,7 +54708,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_hanging_sign"),
                 },
             ),
             (
@@ -54764,7 +54789,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_leaves"),
                 },
             ),
             (
@@ -54833,7 +54858,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_log"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_log"),
                 },
             ),
             (
@@ -54912,7 +54937,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_planks"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_planks"),
                 },
             ),
             (
@@ -54991,7 +55016,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_pressure_plate"),
                 },
             ),
             (
@@ -55070,7 +55095,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.jungle_pyramid_map"),
+                    name: ItemNameValue::translation("item.minecraft.jungle_pyramid_map"),
                 },
             ),
             (
@@ -55139,7 +55164,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_sapling"),
                 },
             ),
             (
@@ -55219,7 +55244,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_shelf"),
                 },
             ),
             (
@@ -55299,7 +55324,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_sign"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_sign"),
                 },
             ),
             (
@@ -55380,7 +55405,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_slab"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_slab"),
                 },
             ),
             (
@@ -55459,7 +55484,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_stairs"),
                 },
             ),
             (
@@ -55538,7 +55563,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_trapdoor"),
                 },
             ),
             (
@@ -55617,7 +55642,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.jungle_wood"),
+                    name: ItemNameValue::translation("block.minecraft.jungle_wood"),
                 },
             ),
             (
@@ -55696,7 +55721,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.kelp"),
+                    name: ItemNameValue::translation("block.minecraft.kelp"),
                 },
             ),
             (
@@ -55765,7 +55790,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.knowledge_book"),
+                    name: ItemNameValue::translation("item.minecraft.knowledge_book"),
                 },
             ),
             (
@@ -55834,7 +55859,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.ladder"),
+                    name: ItemNameValue::translation("block.minecraft.ladder"),
                 },
             ),
             (
@@ -55913,7 +55938,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lantern"),
+                    name: ItemNameValue::translation("block.minecraft.lantern"),
                 },
             ),
             (
@@ -55981,7 +56006,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lapis_block"),
+                    name: ItemNameValue::translation("block.minecraft.lapis_block"),
                 },
             ),
             (
@@ -56049,7 +56074,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lapis_lazuli"),
+                    name: ItemNameValue::translation("item.minecraft.lapis_lazuli"),
                 },
             ),
             (
@@ -56123,7 +56148,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lapis_ore"),
+                    name: ItemNameValue::translation("block.minecraft.lapis_ore"),
                 },
             ),
             (
@@ -56191,7 +56216,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.large_amethyst_bud"),
+                    name: ItemNameValue::translation("block.minecraft.large_amethyst_bud"),
                 },
             ),
             (
@@ -56259,7 +56284,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.large_fern"),
+                    name: ItemNameValue::translation("block.minecraft.large_fern"),
                 },
             ),
             (
@@ -56328,7 +56353,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lava_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.lava_bucket"),
                 },
             ),
             (
@@ -56407,7 +56432,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lead"),
+                    name: ItemNameValue::translation("item.minecraft.lead"),
                 },
             ),
             (
@@ -56475,7 +56500,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.leaf_litter"),
+                    name: ItemNameValue::translation("block.minecraft.leaf_litter"),
                 },
             ),
             (
@@ -56555,7 +56580,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.leather"),
+                    name: ItemNameValue::translation("item.minecraft.leather"),
                 },
             ),
             (
@@ -56623,7 +56648,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.leather_boots"),
+                    name: ItemNameValue::translation("item.minecraft.leather_boots"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -56731,7 +56756,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.leather_chestplate"),
+                    name: ItemNameValue::translation("item.minecraft.leather_chestplate"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -56839,7 +56864,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.leather_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.leather_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -56947,7 +56972,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.leather_horse_armor"),
+                    name: ItemNameValue::translation("item.minecraft.leather_horse_armor"),
                 },
             ),
             (
@@ -57046,7 +57071,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.leather_leggings"),
+                    name: ItemNameValue::translation("item.minecraft.leather_leggings"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -57154,7 +57179,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lectern"),
+                    name: ItemNameValue::translation("block.minecraft.lectern"),
                 },
             ),
             (
@@ -57233,7 +57258,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lever"),
+                    name: ItemNameValue::translation("block.minecraft.lever"),
                 },
             ),
             (
@@ -57301,7 +57326,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light"),
+                    name: ItemNameValue::translation("block.minecraft.light"),
                 },
             ),
             (
@@ -57375,7 +57400,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_banner"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_banner"),
                 },
             ),
             (
@@ -57455,7 +57480,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_bed"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_bed"),
                 },
             ),
             (
@@ -57523,7 +57548,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_blue_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.light_blue_bundle"),
                 },
             ),
             (
@@ -57592,7 +57617,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_candle"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_candle"),
                 },
             ),
             (
@@ -57660,7 +57685,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_carpet"),
                 },
             ),
             (
@@ -57758,7 +57783,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_concrete"),
                 },
             ),
             (
@@ -57826,7 +57851,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_concrete_powder"),
                 },
             ),
             (
@@ -57894,7 +57919,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_concrete_slab"),
                 },
             ),
             (
@@ -57962,7 +57987,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_concrete_stairs"),
                 },
             ),
             (
@@ -58030,7 +58055,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_blue_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.light_blue_cushion"),
                 },
             ),
             (
@@ -58109,7 +58134,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_blue_dye"),
+                    name: ItemNameValue::translation("item.minecraft.light_blue_dye"),
                 },
             ),
             (
@@ -58183,7 +58208,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_glazed_terracotta"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.light_blue_glazed_terracotta",
+                    ),
                 },
             ),
             (
@@ -58251,7 +58278,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_blue_harness"),
+                    name: ItemNameValue::translation("item.minecraft.light_blue_harness"),
                 },
             ),
             (
@@ -58335,7 +58362,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_shulker_box"),
                 },
             ),
             (
@@ -58404,7 +58431,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_stained_glass"),
                 },
             ),
             (
@@ -58472,7 +58499,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_stained_glass_pane"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.light_blue_stained_glass_pane",
+                    ),
                 },
             ),
             (
@@ -58540,7 +58569,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_terracotta"),
                 },
             ),
             (
@@ -58608,7 +58637,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_wool"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_wool"),
                 },
             ),
             (
@@ -58687,7 +58716,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_wool_slab"),
                 },
             ),
             (
@@ -58766,7 +58795,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_blue_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.light_blue_wool_stairs"),
                 },
             ),
             (
@@ -58845,7 +58874,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_banner"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_banner"),
                 },
             ),
             (
@@ -58925,7 +58954,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_bed"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_bed"),
                 },
             ),
             (
@@ -58993,7 +59022,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_gray_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.light_gray_bundle"),
                 },
             ),
             (
@@ -59062,7 +59091,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_candle"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_candle"),
                 },
             ),
             (
@@ -59130,7 +59159,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_carpet"),
                 },
             ),
             (
@@ -59228,7 +59257,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_concrete"),
                 },
             ),
             (
@@ -59296,7 +59325,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_concrete_powder"),
                 },
             ),
             (
@@ -59364,7 +59393,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_concrete_slab"),
                 },
             ),
             (
@@ -59432,7 +59461,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_concrete_stairs"),
                 },
             ),
             (
@@ -59500,7 +59529,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_gray_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.light_gray_cushion"),
                 },
             ),
             (
@@ -59579,7 +59608,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_gray_dye"),
+                    name: ItemNameValue::translation("item.minecraft.light_gray_dye"),
                 },
             ),
             (
@@ -59653,7 +59682,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_glazed_terracotta"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.light_gray_glazed_terracotta",
+                    ),
                 },
             ),
             (
@@ -59721,7 +59752,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.light_gray_harness"),
+                    name: ItemNameValue::translation("item.minecraft.light_gray_harness"),
                 },
             ),
             (
@@ -59805,7 +59836,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_shulker_box"),
                 },
             ),
             (
@@ -59874,7 +59905,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_stained_glass"),
                 },
             ),
             (
@@ -59942,7 +59973,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_stained_glass_pane"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.light_gray_stained_glass_pane",
+                    ),
                 },
             ),
             (
@@ -60010,7 +60043,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_terracotta"),
                 },
             ),
             (
@@ -60078,7 +60111,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_wool"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_wool"),
                 },
             ),
             (
@@ -60157,7 +60190,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_wool_slab"),
                 },
             ),
             (
@@ -60236,7 +60269,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_gray_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.light_gray_wool_stairs"),
                 },
             ),
             (
@@ -60315,7 +60348,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.light_weighted_pressure_plate"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.light_weighted_pressure_plate",
+                    ),
                 },
             ),
             (
@@ -60383,7 +60418,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lightning_rod"),
+                    name: ItemNameValue::translation("block.minecraft.lightning_rod"),
                 },
             ),
             (
@@ -60451,7 +60486,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lilac"),
+                    name: ItemNameValue::translation("block.minecraft.lilac"),
                 },
             ),
             (
@@ -60520,7 +60555,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lily_of_the_valley"),
+                    name: ItemNameValue::translation("block.minecraft.lily_of_the_valley"),
                 },
             ),
             (
@@ -60589,7 +60624,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lily_pad"),
+                    name: ItemNameValue::translation("block.minecraft.lily_pad"),
                 },
             ),
             (
@@ -60658,7 +60693,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_banner"),
+                    name: ItemNameValue::translation("block.minecraft.lime_banner"),
                 },
             ),
             (
@@ -60738,7 +60773,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_bed"),
+                    name: ItemNameValue::translation("block.minecraft.lime_bed"),
                 },
             ),
             (
@@ -60806,7 +60841,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lime_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.lime_bundle"),
                 },
             ),
             (
@@ -60875,7 +60910,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_candle"),
+                    name: ItemNameValue::translation("block.minecraft.lime_candle"),
                 },
             ),
             (
@@ -60943,7 +60978,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.lime_carpet"),
                 },
             ),
             (
@@ -61041,7 +61076,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.lime_concrete"),
                 },
             ),
             (
@@ -61109,7 +61144,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.lime_concrete_powder"),
                 },
             ),
             (
@@ -61177,7 +61212,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.lime_concrete_slab"),
                 },
             ),
             (
@@ -61245,7 +61280,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.lime_concrete_stairs"),
                 },
             ),
             (
@@ -61313,7 +61348,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lime_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.lime_cushion"),
                 },
             ),
             (
@@ -61392,7 +61427,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lime_dye"),
+                    name: ItemNameValue::translation("item.minecraft.lime_dye"),
                 },
             ),
             (
@@ -61466,7 +61501,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.lime_glazed_terracotta"),
                 },
             ),
             (
@@ -61534,7 +61569,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lime_harness"),
+                    name: ItemNameValue::translation("item.minecraft.lime_harness"),
                 },
             ),
             (
@@ -61618,7 +61653,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.lime_shulker_box"),
                 },
             ),
             (
@@ -61687,7 +61722,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.lime_stained_glass"),
                 },
             ),
             (
@@ -61755,7 +61790,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.lime_stained_glass_pane"),
                 },
             ),
             (
@@ -61823,7 +61858,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.lime_terracotta"),
                 },
             ),
             (
@@ -61891,7 +61926,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_wool"),
+                    name: ItemNameValue::translation("block.minecraft.lime_wool"),
                 },
             ),
             (
@@ -61970,7 +62005,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.lime_wool_slab"),
                 },
             ),
             (
@@ -62049,7 +62084,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lime_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.lime_wool_stairs"),
                 },
             ),
             (
@@ -62128,7 +62163,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.lingering_potion"),
+                    name: ItemNameValue::translation("item.minecraft.lingering_potion"),
                 },
             ),
             (
@@ -62209,7 +62244,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.llama_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.llama_spawn_egg"),
                 },
             ),
             (
@@ -62278,7 +62313,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.lodestone"),
+                    name: ItemNameValue::translation("block.minecraft.lodestone"),
                 },
             ),
             (
@@ -62346,7 +62381,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.loom"),
+                    name: ItemNameValue::translation("block.minecraft.loom"),
                 },
             ),
             (
@@ -62425,7 +62460,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mace"),
+                    name: ItemNameValue::translation("item.minecraft.mace"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -62533,7 +62568,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_banner"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_banner"),
                 },
             ),
             (
@@ -62613,7 +62648,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_bed"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_bed"),
                 },
             ),
             (
@@ -62681,7 +62716,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.magenta_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.magenta_bundle"),
                 },
             ),
             (
@@ -62750,7 +62785,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_candle"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_candle"),
                 },
             ),
             (
@@ -62818,7 +62853,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_carpet"),
                 },
             ),
             (
@@ -62916,7 +62951,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_concrete"),
                 },
             ),
             (
@@ -62984,7 +63019,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_concrete_powder"),
                 },
             ),
             (
@@ -63052,7 +63087,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_concrete_slab"),
                 },
             ),
             (
@@ -63120,7 +63155,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_concrete_stairs"),
                 },
             ),
             (
@@ -63188,7 +63223,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.magenta_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.magenta_cushion"),
                 },
             ),
             (
@@ -63267,7 +63302,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.magenta_dye"),
+                    name: ItemNameValue::translation("item.minecraft.magenta_dye"),
                 },
             ),
             (
@@ -63341,7 +63376,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_glazed_terracotta"),
                 },
             ),
             (
@@ -63409,7 +63444,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.magenta_harness"),
+                    name: ItemNameValue::translation("item.minecraft.magenta_harness"),
                 },
             ),
             (
@@ -63493,7 +63528,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_shulker_box"),
                 },
             ),
             (
@@ -63562,7 +63597,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_stained_glass"),
                 },
             ),
             (
@@ -63630,7 +63665,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_stained_glass_pane"),
                 },
             ),
             (
@@ -63698,7 +63733,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_terracotta"),
                 },
             ),
             (
@@ -63766,7 +63801,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_wool"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_wool"),
                 },
             ),
             (
@@ -63845,7 +63880,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_wool_slab"),
                 },
             ),
             (
@@ -63924,7 +63959,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magenta_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.magenta_wool_stairs"),
                 },
             ),
             (
@@ -64003,7 +64038,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.magma_block"),
+                    name: ItemNameValue::translation("block.minecraft.magma_block"),
                 },
             ),
             (
@@ -64071,7 +64106,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.magma_cream"),
+                    name: ItemNameValue::translation("item.minecraft.magma_cream"),
                 },
             ),
             (
@@ -64139,7 +64174,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.magma_cube_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.magma_cube_spawn_egg"),
                 },
             ),
             (
@@ -64208,7 +64243,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mangrove_boat"),
+                    name: ItemNameValue::translation("item.minecraft.mangrove_boat"),
                 },
             ),
             (
@@ -64287,7 +64322,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_button"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_button"),
                 },
             ),
             (
@@ -64366,7 +64401,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mangrove_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.mangrove_chest_boat"),
                 },
             ),
             (
@@ -64445,7 +64480,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_door"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_door"),
                 },
             ),
             (
@@ -64524,7 +64559,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_fence"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_fence"),
                 },
             ),
             (
@@ -64603,7 +64638,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_fence_gate"),
                 },
             ),
             (
@@ -64682,7 +64717,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_hanging_sign"),
                 },
             ),
             (
@@ -64763,7 +64798,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_leaves"),
                 },
             ),
             (
@@ -64832,7 +64867,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_log"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_log"),
                 },
             ),
             (
@@ -64911,7 +64946,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_planks"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_planks"),
                 },
             ),
             (
@@ -64990,7 +65025,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_pressure_plate"),
                 },
             ),
             (
@@ -65069,7 +65104,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_propagule"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_propagule"),
                 },
             ),
             (
@@ -65149,7 +65184,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_roots"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_roots"),
                 },
             ),
             (
@@ -65229,7 +65264,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_shelf"),
                 },
             ),
             (
@@ -65309,7 +65344,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_sign"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_sign"),
                 },
             ),
             (
@@ -65390,7 +65425,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_slab"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_slab"),
                 },
             ),
             (
@@ -65469,7 +65504,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_stairs"),
                 },
             ),
             (
@@ -65548,7 +65583,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_trapdoor"),
                 },
             ),
             (
@@ -65627,7 +65662,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mangrove_wood"),
+                    name: ItemNameValue::translation("block.minecraft.mangrove_wood"),
                 },
             ),
             (
@@ -65706,7 +65741,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.map"),
+                    name: ItemNameValue::translation("item.minecraft.map"),
                 },
             ),
             (
@@ -65774,7 +65809,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.medium_amethyst_bud"),
+                    name: ItemNameValue::translation("block.minecraft.medium_amethyst_bud"),
                 },
             ),
             (
@@ -65842,7 +65877,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.melon"),
+                    name: ItemNameValue::translation("block.minecraft.melon"),
                 },
             ),
             (
@@ -65911,7 +65946,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.melon_seeds"),
+                    name: ItemNameValue::translation("item.minecraft.melon_seeds"),
                 },
             ),
             (
@@ -65980,7 +66015,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.melon_slice"),
+                    name: ItemNameValue::translation("item.minecraft.melon_slice"),
                 },
             ),
             (
@@ -66067,7 +66102,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.milk_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.milk_bucket"),
                 },
             ),
             (
@@ -66151,7 +66186,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.minecart"),
+                    name: ItemNameValue::translation("item.minecraft.minecart"),
                 },
             ),
             (
@@ -66219,7 +66254,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.miner_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.miner_pottery_sherd"),
                 },
             ),
             (
@@ -66293,7 +66328,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mojang_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.mojang_banner_pattern"),
                 },
             ),
             (
@@ -66367,7 +66402,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mooshroom_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.mooshroom_spawn_egg"),
                 },
             ),
             (
@@ -66436,7 +66471,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.moss_block"),
+                    name: ItemNameValue::translation("block.minecraft.moss_block"),
                 },
             ),
             (
@@ -66505,7 +66540,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.moss_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.moss_carpet"),
                 },
             ),
             (
@@ -66574,7 +66609,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_cobblestone"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_cobblestone"),
                 },
             ),
             (
@@ -66642,7 +66677,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_cobblestone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_cobblestone_slab"),
                 },
             ),
             (
@@ -66710,7 +66745,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_cobblestone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_cobblestone_stairs"),
                 },
             ),
             (
@@ -66778,7 +66813,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_cobblestone_wall"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_cobblestone_wall"),
                 },
             ),
             (
@@ -66846,7 +66881,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_stone_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_stone_brick_slab"),
                 },
             ),
             (
@@ -66914,7 +66949,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_stone_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_stone_brick_stairs"),
                 },
             ),
             (
@@ -66982,7 +67017,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_stone_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_stone_brick_wall"),
                 },
             ),
             (
@@ -67050,7 +67085,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mossy_stone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.mossy_stone_bricks"),
                 },
             ),
             (
@@ -67118,7 +67153,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mourner_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.mourner_pottery_sherd"),
                 },
             ),
             (
@@ -67192,7 +67227,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mud"),
+                    name: ItemNameValue::translation("block.minecraft.mud"),
                 },
             ),
             (
@@ -67260,7 +67295,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mud_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.mud_brick_slab"),
                 },
             ),
             (
@@ -67328,7 +67363,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mud_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.mud_brick_stairs"),
                 },
             ),
             (
@@ -67396,7 +67431,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mud_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.mud_brick_wall"),
                 },
             ),
             (
@@ -67464,7 +67499,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mud_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.mud_bricks"),
                 },
             ),
             (
@@ -67532,7 +67567,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.muddy_mangrove_roots"),
+                    name: ItemNameValue::translation("block.minecraft.muddy_mangrove_roots"),
                 },
             ),
             (
@@ -67600,7 +67635,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mule_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.mule_spawn_egg"),
                 },
             ),
             (
@@ -67669,7 +67704,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mushroom_stem"),
+                    name: ItemNameValue::translation("block.minecraft.mushroom_stem"),
                 },
             ),
             (
@@ -67738,7 +67773,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mushroom_stew"),
+                    name: ItemNameValue::translation("item.minecraft.mushroom_stew"),
                 },
             ),
             (
@@ -67836,7 +67871,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_11"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_11"),
                 },
             ),
             (
@@ -67910,7 +67945,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_13"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_13"),
                 },
             ),
             (
@@ -67984,7 +68019,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_5"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_5"),
                 },
             ),
             (
@@ -68058,7 +68093,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_blocks"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_blocks"),
                 },
             ),
             (
@@ -68132,7 +68167,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_bounce"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_bounce"),
                 },
             ),
             (
@@ -68206,7 +68241,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_cat"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_cat"),
                 },
             ),
             (
@@ -68280,7 +68315,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_chirp"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_chirp"),
                 },
             ),
             (
@@ -68354,7 +68389,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_creator"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_creator"),
                 },
             ),
             (
@@ -68428,7 +68463,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_creator_music_box"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_creator_music_box"),
                 },
             ),
             (
@@ -68502,7 +68537,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_far"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_far"),
                 },
             ),
             (
@@ -68576,7 +68611,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_lava_chicken"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_lava_chicken"),
                 },
             ),
             (
@@ -68650,7 +68685,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_mall"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_mall"),
                 },
             ),
             (
@@ -68724,7 +68759,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_mellohi"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_mellohi"),
                 },
             ),
             (
@@ -68798,7 +68833,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_otherside"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_otherside"),
                 },
             ),
             (
@@ -68872,7 +68907,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_pigstep"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_pigstep"),
                 },
             ),
             (
@@ -68946,7 +68981,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_precipice"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_precipice"),
                 },
             ),
             (
@@ -69020,7 +69055,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_relic"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_relic"),
                 },
             ),
             (
@@ -69094,7 +69129,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_stal"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_stal"),
                 },
             ),
             (
@@ -69168,7 +69203,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_strad"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_strad"),
                 },
             ),
             (
@@ -69242,7 +69277,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_tears"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_tears"),
                 },
             ),
             (
@@ -69316,7 +69351,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_wait"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_wait"),
                 },
             ),
             (
@@ -69390,7 +69425,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.music_disc_ward"),
+                    name: ItemNameValue::translation("item.minecraft.music_disc_ward"),
                 },
             ),
             (
@@ -69458,7 +69493,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.mutton"),
+                    name: ItemNameValue::translation("item.minecraft.mutton"),
                 },
             ),
             (
@@ -69544,7 +69579,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.mycelium"),
+                    name: ItemNameValue::translation("block.minecraft.mycelium"),
                 },
             ),
             (
@@ -69612,7 +69647,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.name_tag"),
+                    name: ItemNameValue::translation("item.minecraft.name_tag"),
                 },
             ),
             (
@@ -69680,7 +69715,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.nautilus_shell"),
+                    name: ItemNameValue::translation("item.minecraft.nautilus_shell"),
                 },
             ),
             (
@@ -69748,7 +69783,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.nautilus_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.nautilus_spawn_egg"),
                 },
             ),
             (
@@ -69817,7 +69852,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.nether_brick"),
+                    name: ItemNameValue::translation("item.minecraft.nether_brick"),
                 },
             ),
             (
@@ -69885,7 +69920,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_brick_fence"),
+                    name: ItemNameValue::translation("block.minecraft.nether_brick_fence"),
                 },
             ),
             (
@@ -69953,7 +69988,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.nether_brick_slab"),
                 },
             ),
             (
@@ -70021,7 +70056,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.nether_brick_stairs"),
                 },
             ),
             (
@@ -70089,7 +70124,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.nether_brick_wall"),
                 },
             ),
             (
@@ -70157,7 +70192,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.nether_bricks"),
                 },
             ),
             (
@@ -70225,7 +70260,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_gold_ore"),
+                    name: ItemNameValue::translation("block.minecraft.nether_gold_ore"),
                 },
             ),
             (
@@ -70293,7 +70328,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_quartz_ore"),
+                    name: ItemNameValue::translation("block.minecraft.nether_quartz_ore"),
                 },
             ),
             (
@@ -70361,7 +70396,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_sprouts"),
+                    name: ItemNameValue::translation("block.minecraft.nether_sprouts"),
                 },
             ),
             (
@@ -70430,7 +70465,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.nether_star"),
+                    name: ItemNameValue::translation("item.minecraft.nether_star"),
                 },
             ),
             (
@@ -70508,7 +70543,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.nether_wart"),
+                    name: ItemNameValue::translation("item.minecraft.nether_wart"),
                 },
             ),
             (
@@ -70577,7 +70612,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.nether_wart_block"),
+                    name: ItemNameValue::translation("block.minecraft.nether_wart_block"),
                 },
             ),
             (
@@ -70646,7 +70681,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_axe"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_axe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -70777,7 +70812,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.netherite_block"),
+                    name: ItemNameValue::translation("block.minecraft.netherite_block"),
                 },
             ),
             (
@@ -70851,7 +70886,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_boots"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_boots"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -70972,7 +71007,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_chestplate"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_chestplate"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -71093,7 +71128,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -71214,7 +71249,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_hoe"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_hoe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -71345,7 +71380,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_horse_armor"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_horse_armor"),
                 },
             ),
             (
@@ -71457,7 +71492,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_ingot"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_ingot"),
                 },
             ),
             (
@@ -71537,7 +71572,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_leggings"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_leggings"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -71658,7 +71693,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_nautilus_armor"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_nautilus_armor"),
                 },
             ),
             (
@@ -71770,7 +71805,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_pickaxe"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_pickaxe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -71895,7 +71930,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_scrap"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_scrap"),
                 },
             ),
             (
@@ -71969,7 +72004,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_shovel"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_shovel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -72100,7 +72135,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_spear"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_spear"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -72261,7 +72296,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_sword"),
+                    name: ItemNameValue::translation("item.minecraft.netherite_sword"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -72391,7 +72426,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.netherite_upgrade_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.netherite_upgrade_smithing_template",
+                    ),
                 },
             ),
             (
@@ -72459,7 +72496,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.netherrack"),
+                    name: ItemNameValue::translation("block.minecraft.netherrack"),
                 },
             ),
             (
@@ -72527,7 +72564,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.note_block"),
+                    name: ItemNameValue::translation("block.minecraft.note_block"),
                 },
             ),
             (
@@ -72606,7 +72643,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.oak_boat"),
+                    name: ItemNameValue::translation("item.minecraft.oak_boat"),
                 },
             ),
             (
@@ -72685,7 +72722,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_button"),
+                    name: ItemNameValue::translation("block.minecraft.oak_button"),
                 },
             ),
             (
@@ -72764,7 +72801,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.oak_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.oak_chest_boat"),
                 },
             ),
             (
@@ -72843,7 +72880,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_door"),
+                    name: ItemNameValue::translation("block.minecraft.oak_door"),
                 },
             ),
             (
@@ -72922,7 +72959,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_fence"),
+                    name: ItemNameValue::translation("block.minecraft.oak_fence"),
                 },
             ),
             (
@@ -73001,7 +73038,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.oak_fence_gate"),
                 },
             ),
             (
@@ -73080,7 +73117,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.oak_hanging_sign"),
                 },
             ),
             (
@@ -73161,7 +73198,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.oak_leaves"),
                 },
             ),
             (
@@ -73230,7 +73267,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_log"),
+                    name: ItemNameValue::translation("block.minecraft.oak_log"),
                 },
             ),
             (
@@ -73309,7 +73346,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_planks"),
+                    name: ItemNameValue::translation("block.minecraft.oak_planks"),
                 },
             ),
             (
@@ -73388,7 +73425,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.oak_pressure_plate"),
                 },
             ),
             (
@@ -73467,7 +73504,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.oak_sapling"),
                 },
             ),
             (
@@ -73547,7 +73584,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.oak_shelf"),
                 },
             ),
             (
@@ -73627,7 +73664,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_sign"),
+                    name: ItemNameValue::translation("block.minecraft.oak_sign"),
                 },
             ),
             (
@@ -73708,7 +73745,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_slab"),
+                    name: ItemNameValue::translation("block.minecraft.oak_slab"),
                 },
             ),
             (
@@ -73787,7 +73824,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.oak_stairs"),
                 },
             ),
             (
@@ -73866,7 +73903,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.oak_trapdoor"),
                 },
             ),
             (
@@ -73945,7 +73982,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oak_wood"),
+                    name: ItemNameValue::translation("block.minecraft.oak_wood"),
                 },
             ),
             (
@@ -74024,7 +74061,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.observer"),
+                    name: ItemNameValue::translation("block.minecraft.observer"),
                 },
             ),
             (
@@ -74092,7 +74129,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.obsidian"),
+                    name: ItemNameValue::translation("block.minecraft.obsidian"),
                 },
             ),
             (
@@ -74160,7 +74197,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ocean_monument_map"),
+                    name: ItemNameValue::translation("item.minecraft.ocean_monument_map"),
                 },
             ),
             (
@@ -74229,7 +74266,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ocelot_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.ocelot_spawn_egg"),
                 },
             ),
             (
@@ -74298,7 +74335,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.ochre_froglight"),
+                    name: ItemNameValue::translation("block.minecraft.ochre_froglight"),
                 },
             ),
             (
@@ -74366,7 +74403,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ominous_bottle"),
+                    name: ItemNameValue::translation("item.minecraft.ominous_bottle"),
                 },
             ),
             (
@@ -74450,7 +74487,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ominous_trial_key"),
+                    name: ItemNameValue::translation("item.minecraft.ominous_trial_key"),
                 },
             ),
             (
@@ -74518,7 +74555,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.open_eyeblossom"),
+                    name: ItemNameValue::translation("block.minecraft.open_eyeblossom"),
                 },
             ),
             (
@@ -74587,7 +74624,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_banner"),
+                    name: ItemNameValue::translation("block.minecraft.orange_banner"),
                 },
             ),
             (
@@ -74667,7 +74704,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_bed"),
+                    name: ItemNameValue::translation("block.minecraft.orange_bed"),
                 },
             ),
             (
@@ -74735,7 +74772,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.orange_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.orange_bundle"),
                 },
             ),
             (
@@ -74804,7 +74841,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_candle"),
+                    name: ItemNameValue::translation("block.minecraft.orange_candle"),
                 },
             ),
             (
@@ -74872,7 +74909,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.orange_carpet"),
                 },
             ),
             (
@@ -74970,7 +75007,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.orange_concrete"),
                 },
             ),
             (
@@ -75038,7 +75075,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.orange_concrete_powder"),
                 },
             ),
             (
@@ -75106,7 +75143,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.orange_concrete_slab"),
                 },
             ),
             (
@@ -75174,7 +75211,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.orange_concrete_stairs"),
                 },
             ),
             (
@@ -75242,7 +75279,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.orange_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.orange_cushion"),
                 },
             ),
             (
@@ -75321,7 +75358,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.orange_dye"),
+                    name: ItemNameValue::translation("item.minecraft.orange_dye"),
                 },
             ),
             (
@@ -75395,7 +75432,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.orange_glazed_terracotta"),
                 },
             ),
             (
@@ -75463,7 +75500,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.orange_harness"),
+                    name: ItemNameValue::translation("item.minecraft.orange_harness"),
                 },
             ),
             (
@@ -75547,7 +75584,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_poplar_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.orange_poplar_leaves"),
                 },
             ),
             (
@@ -75616,7 +75653,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.orange_shulker_box"),
                 },
             ),
             (
@@ -75685,7 +75722,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.orange_stained_glass"),
                 },
             ),
             (
@@ -75753,7 +75790,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.orange_stained_glass_pane"),
                 },
             ),
             (
@@ -75821,7 +75858,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.orange_terracotta"),
                 },
             ),
             (
@@ -75889,7 +75926,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_tulip"),
+                    name: ItemNameValue::translation("block.minecraft.orange_tulip"),
                 },
             ),
             (
@@ -75958,7 +75995,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_wool"),
+                    name: ItemNameValue::translation("block.minecraft.orange_wool"),
                 },
             ),
             (
@@ -76037,7 +76074,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.orange_wool_slab"),
                 },
             ),
             (
@@ -76116,7 +76153,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.orange_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.orange_wool_stairs"),
                 },
             ),
             (
@@ -76195,7 +76232,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxeye_daisy"),
+                    name: ItemNameValue::translation("block.minecraft.oxeye_daisy"),
                 },
             ),
             (
@@ -76264,7 +76301,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_chiseled_copper"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_chiseled_copper"),
                 },
             ),
             (
@@ -76332,7 +76369,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper"),
                 },
             ),
             (
@@ -76400,7 +76437,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_bars"),
                 },
             ),
             (
@@ -76468,7 +76505,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_bulb"),
                 },
             ),
             (
@@ -76536,7 +76573,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_chain"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_chain"),
                 },
             ),
             (
@@ -76604,7 +76641,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_chest"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_chest"),
                 },
             ),
             (
@@ -76672,7 +76709,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_door"),
                 },
             ),
             (
@@ -76740,7 +76777,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_golem_statue"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.oxidized_copper_golem_statue",
+                    ),
                 },
             ),
             (
@@ -76817,7 +76856,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_grate"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_grate"),
                 },
             ),
             (
@@ -76885,7 +76924,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_lantern"),
                 },
             ),
             (
@@ -76953,7 +76992,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_copper_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_copper_trapdoor"),
                 },
             ),
             (
@@ -77021,7 +77060,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_cut_copper"),
                 },
             ),
             (
@@ -77089,7 +77128,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_cut_copper_slab"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_cut_copper_slab"),
                 },
             ),
             (
@@ -77157,7 +77196,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_cut_copper_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_cut_copper_stairs"),
                 },
             ),
             (
@@ -77225,7 +77264,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.oxidized_lightning_rod"),
+                    name: ItemNameValue::translation("block.minecraft.oxidized_lightning_rod"),
                 },
             ),
             (
@@ -77293,7 +77332,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.packed_ice"),
+                    name: ItemNameValue::translation("block.minecraft.packed_ice"),
                 },
             ),
             (
@@ -77361,7 +77400,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.packed_mud"),
+                    name: ItemNameValue::translation("block.minecraft.packed_mud"),
                 },
             ),
             (
@@ -77429,7 +77468,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.painting"),
+                    name: ItemNameValue::translation("item.minecraft.painting"),
                 },
             ),
             (
@@ -77497,7 +77536,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_hanging_moss"),
+                    name: ItemNameValue::translation("block.minecraft.pale_hanging_moss"),
                 },
             ),
             (
@@ -77566,7 +77605,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_moss_block"),
+                    name: ItemNameValue::translation("block.minecraft.pale_moss_block"),
                 },
             ),
             (
@@ -77635,7 +77674,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_moss_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.pale_moss_carpet"),
                 },
             ),
             (
@@ -77704,7 +77743,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pale_oak_boat"),
+                    name: ItemNameValue::translation("item.minecraft.pale_oak_boat"),
                 },
             ),
             (
@@ -77783,7 +77822,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_button"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_button"),
                 },
             ),
             (
@@ -77862,7 +77901,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pale_oak_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.pale_oak_chest_boat"),
                 },
             ),
             (
@@ -77941,7 +77980,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_door"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_door"),
                 },
             ),
             (
@@ -78020,7 +78059,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_fence"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_fence"),
                 },
             ),
             (
@@ -78099,7 +78138,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_fence_gate"),
                 },
             ),
             (
@@ -78178,7 +78217,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_hanging_sign"),
                 },
             ),
             (
@@ -78259,7 +78298,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_leaves"),
                 },
             ),
             (
@@ -78328,7 +78367,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_log"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_log"),
                 },
             ),
             (
@@ -78407,7 +78446,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_planks"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_planks"),
                 },
             ),
             (
@@ -78486,7 +78525,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_pressure_plate"),
                 },
             ),
             (
@@ -78565,7 +78604,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_sapling"),
                 },
             ),
             (
@@ -78645,7 +78684,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_shelf"),
                 },
             ),
             (
@@ -78725,7 +78764,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_sign"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_sign"),
                 },
             ),
             (
@@ -78806,7 +78845,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_slab"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_slab"),
                 },
             ),
             (
@@ -78885,7 +78924,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_stairs"),
                 },
             ),
             (
@@ -78964,7 +79003,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_trapdoor"),
                 },
             ),
             (
@@ -79043,7 +79082,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pale_oak_wood"),
+                    name: ItemNameValue::translation("block.minecraft.pale_oak_wood"),
                 },
             ),
             (
@@ -79122,7 +79161,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.panda_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.panda_spawn_egg"),
                 },
             ),
             (
@@ -79191,7 +79230,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.paper"),
+                    name: ItemNameValue::translation("item.minecraft.paper"),
                 },
             ),
             (
@@ -79259,7 +79298,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.parched_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.parched_spawn_egg"),
                 },
             ),
             (
@@ -79328,7 +79367,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.parrot_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.parrot_spawn_egg"),
                 },
             ),
             (
@@ -79397,7 +79436,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pearlescent_froglight"),
+                    name: ItemNameValue::translation("block.minecraft.pearlescent_froglight"),
                 },
             ),
             (
@@ -79465,7 +79504,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.peony"),
+                    name: ItemNameValue::translation("block.minecraft.peony"),
                 },
             ),
             (
@@ -79534,7 +79573,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.petrified_oak_slab"),
+                    name: ItemNameValue::translation("block.minecraft.petrified_oak_slab"),
                 },
             ),
             (
@@ -79602,7 +79641,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.phantom_membrane"),
+                    name: ItemNameValue::translation("item.minecraft.phantom_membrane"),
                 },
             ),
             (
@@ -79670,7 +79709,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.phantom_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.phantom_spawn_egg"),
                 },
             ),
             (
@@ -79739,7 +79778,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pig_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.pig_spawn_egg"),
                 },
             ),
             (
@@ -79808,7 +79847,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.piglin_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.piglin_banner_pattern"),
                 },
             ),
             (
@@ -79882,7 +79921,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.piglin_brute_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.piglin_brute_spawn_egg"),
                 },
             ),
             (
@@ -79951,7 +79990,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.piglin_head"),
+                    name: ItemNameValue::translation("block.minecraft.piglin_head"),
                 },
             ),
             (
@@ -80051,7 +80090,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.piglin_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.piglin_spawn_egg"),
                 },
             ),
             (
@@ -80120,7 +80159,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pillager_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.pillager_spawn_egg"),
                 },
             ),
             (
@@ -80189,7 +80228,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_banner"),
+                    name: ItemNameValue::translation("block.minecraft.pink_banner"),
                 },
             ),
             (
@@ -80269,7 +80308,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_bed"),
+                    name: ItemNameValue::translation("block.minecraft.pink_bed"),
                 },
             ),
             (
@@ -80337,7 +80376,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pink_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.pink_bundle"),
                 },
             ),
             (
@@ -80406,7 +80445,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_candle"),
+                    name: ItemNameValue::translation("block.minecraft.pink_candle"),
                 },
             ),
             (
@@ -80474,7 +80513,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.pink_carpet"),
                 },
             ),
             (
@@ -80572,7 +80611,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.pink_concrete"),
                 },
             ),
             (
@@ -80640,7 +80679,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.pink_concrete_powder"),
                 },
             ),
             (
@@ -80708,7 +80747,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.pink_concrete_slab"),
                 },
             ),
             (
@@ -80776,7 +80815,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.pink_concrete_stairs"),
                 },
             ),
             (
@@ -80844,7 +80883,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pink_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.pink_cushion"),
                 },
             ),
             (
@@ -80923,7 +80962,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pink_dye"),
+                    name: ItemNameValue::translation("item.minecraft.pink_dye"),
                 },
             ),
             (
@@ -80997,7 +81036,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.pink_glazed_terracotta"),
                 },
             ),
             (
@@ -81065,7 +81104,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pink_harness"),
+                    name: ItemNameValue::translation("item.minecraft.pink_harness"),
                 },
             ),
             (
@@ -81149,7 +81188,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_petals"),
+                    name: ItemNameValue::translation("block.minecraft.pink_petals"),
                 },
             ),
             (
@@ -81218,7 +81257,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.pink_shulker_box"),
                 },
             ),
             (
@@ -81287,7 +81326,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.pink_stained_glass"),
                 },
             ),
             (
@@ -81355,7 +81394,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.pink_stained_glass_pane"),
                 },
             ),
             (
@@ -81423,7 +81462,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.pink_terracotta"),
                 },
             ),
             (
@@ -81491,7 +81530,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_tulip"),
+                    name: ItemNameValue::translation("block.minecraft.pink_tulip"),
                 },
             ),
             (
@@ -81560,7 +81599,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_wool"),
+                    name: ItemNameValue::translation("block.minecraft.pink_wool"),
                 },
             ),
             (
@@ -81639,7 +81678,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.pink_wool_slab"),
                 },
             ),
             (
@@ -81718,7 +81757,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pink_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.pink_wool_stairs"),
                 },
             ),
             (
@@ -81797,7 +81836,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.piston"),
+                    name: ItemNameValue::translation("block.minecraft.piston"),
                 },
             ),
             (
@@ -81865,7 +81904,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pitcher_plant"),
+                    name: ItemNameValue::translation("block.minecraft.pitcher_plant"),
                 },
             ),
             (
@@ -81934,7 +81973,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pitcher_pod"),
+                    name: ItemNameValue::translation("item.minecraft.pitcher_pod"),
                 },
             ),
             (
@@ -82003,7 +82042,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.plains_village_map"),
+                    name: ItemNameValue::translation("item.minecraft.plains_village_map"),
                 },
             ),
             (
@@ -82072,7 +82111,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.player_head"),
+                    name: ItemNameValue::translation("block.minecraft.player_head"),
                 },
             ),
             (
@@ -82162,7 +82201,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.plenty_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.plenty_pottery_sherd"),
                 },
             ),
             (
@@ -82236,7 +82275,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.podzol"),
+                    name: ItemNameValue::translation("block.minecraft.podzol"),
                 },
             ),
             (
@@ -82304,7 +82343,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pointed_dripstone"),
+                    name: ItemNameValue::translation("block.minecraft.pointed_dripstone"),
                 },
             ),
             (
@@ -82372,7 +82411,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.poisonous_potato"),
+                    name: ItemNameValue::translation("item.minecraft.poisonous_potato"),
                 },
             ),
             (
@@ -82468,7 +82507,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.polar_bear_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.polar_bear_spawn_egg"),
                 },
             ),
             (
@@ -82537,7 +82576,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_andesite"),
+                    name: ItemNameValue::translation("block.minecraft.polished_andesite"),
                 },
             ),
             (
@@ -82605,7 +82644,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_andesite_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_andesite_slab"),
                 },
             ),
             (
@@ -82673,7 +82712,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_andesite_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_andesite_stairs"),
                 },
             ),
             (
@@ -82741,7 +82780,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_basalt"),
+                    name: ItemNameValue::translation("block.minecraft.polished_basalt"),
                 },
             ),
             (
@@ -82809,7 +82848,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone"),
+                    name: ItemNameValue::translation("block.minecraft.polished_blackstone"),
                 },
             ),
             (
@@ -82877,7 +82916,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_brick_slab"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.polished_blackstone_brick_slab",
+                    ),
                 },
             ),
             (
@@ -82945,7 +82986,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_brick_stairs"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.polished_blackstone_brick_stairs",
+                    ),
                 },
             ),
             (
@@ -83013,7 +83056,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_brick_wall"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.polished_blackstone_brick_wall",
+                    ),
                 },
             ),
             (
@@ -83081,7 +83126,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.polished_blackstone_bricks"),
                 },
             ),
             (
@@ -83149,7 +83194,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_button"),
+                    name: ItemNameValue::translation("block.minecraft.polished_blackstone_button"),
                 },
             ),
             (
@@ -83217,7 +83262,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_pressure_plate"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.polished_blackstone_pressure_plate",
+                    ),
                 },
             ),
             (
@@ -83285,7 +83332,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_blackstone_slab"),
                 },
             ),
             (
@@ -83353,7 +83400,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_blackstone_stairs"),
                 },
             ),
             (
@@ -83421,7 +83468,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_blackstone_wall"),
+                    name: ItemNameValue::translation("block.minecraft.polished_blackstone_wall"),
                 },
             ),
             (
@@ -83489,7 +83536,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_cinnabar"),
+                    name: ItemNameValue::translation("block.minecraft.polished_cinnabar"),
                 },
             ),
             (
@@ -83557,7 +83604,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_cinnabar_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_cinnabar_slab"),
                 },
             ),
             (
@@ -83625,7 +83672,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_cinnabar_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_cinnabar_stairs"),
                 },
             ),
             (
@@ -83693,7 +83740,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_cinnabar_wall"),
+                    name: ItemNameValue::translation("block.minecraft.polished_cinnabar_wall"),
                 },
             ),
             (
@@ -83761,7 +83808,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_deepslate"),
+                    name: ItemNameValue::translation("block.minecraft.polished_deepslate"),
                 },
             ),
             (
@@ -83829,7 +83876,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_deepslate_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_deepslate_slab"),
                 },
             ),
             (
@@ -83897,7 +83944,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_deepslate_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_deepslate_stairs"),
                 },
             ),
             (
@@ -83965,7 +84012,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_deepslate_wall"),
+                    name: ItemNameValue::translation("block.minecraft.polished_deepslate_wall"),
                 },
             ),
             (
@@ -84033,7 +84080,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_diorite"),
+                    name: ItemNameValue::translation("block.minecraft.polished_diorite"),
                 },
             ),
             (
@@ -84101,7 +84148,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_diorite_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_diorite_slab"),
                 },
             ),
             (
@@ -84169,7 +84216,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_diorite_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_diorite_stairs"),
                 },
             ),
             (
@@ -84237,7 +84284,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_granite"),
+                    name: ItemNameValue::translation("block.minecraft.polished_granite"),
                 },
             ),
             (
@@ -84305,7 +84352,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_granite_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_granite_slab"),
                 },
             ),
             (
@@ -84373,7 +84420,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_granite_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_granite_stairs"),
                 },
             ),
             (
@@ -84441,7 +84488,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_sulfur"),
+                    name: ItemNameValue::translation("block.minecraft.polished_sulfur"),
                 },
             ),
             (
@@ -84509,7 +84556,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_sulfur_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_sulfur_slab"),
                 },
             ),
             (
@@ -84577,7 +84624,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_sulfur_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_sulfur_stairs"),
                 },
             ),
             (
@@ -84645,7 +84692,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_sulfur_wall"),
+                    name: ItemNameValue::translation("block.minecraft.polished_sulfur_wall"),
                 },
             ),
             (
@@ -84713,7 +84760,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_tuff"),
+                    name: ItemNameValue::translation("block.minecraft.polished_tuff"),
                 },
             ),
             (
@@ -84781,7 +84828,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_tuff_slab"),
+                    name: ItemNameValue::translation("block.minecraft.polished_tuff_slab"),
                 },
             ),
             (
@@ -84849,7 +84896,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_tuff_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.polished_tuff_stairs"),
                 },
             ),
             (
@@ -84917,7 +84964,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.polished_tuff_wall"),
+                    name: ItemNameValue::translation("block.minecraft.polished_tuff_wall"),
                 },
             ),
             (
@@ -84985,7 +85032,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.poplar_boat"),
+                    name: ItemNameValue::translation("item.minecraft.poplar_boat"),
                 },
             ),
             (
@@ -85064,7 +85111,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_button"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_button"),
                 },
             ),
             (
@@ -85143,7 +85190,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.poplar_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.poplar_chest_boat"),
                 },
             ),
             (
@@ -85222,7 +85269,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_door"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_door"),
                 },
             ),
             (
@@ -85301,7 +85348,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_fence"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_fence"),
                 },
             ),
             (
@@ -85380,7 +85427,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_fence_gate"),
                 },
             ),
             (
@@ -85459,7 +85506,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_hanging_sign"),
                 },
             ),
             (
@@ -85540,7 +85587,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_log"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_log"),
                 },
             ),
             (
@@ -85619,7 +85666,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_planks"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_planks"),
                 },
             ),
             (
@@ -85698,7 +85745,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_pressure_plate"),
                 },
             ),
             (
@@ -85777,7 +85824,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_sapling"),
                 },
             ),
             (
@@ -85857,7 +85904,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_shelf"),
                 },
             ),
             (
@@ -85937,7 +85984,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_sign"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_sign"),
                 },
             ),
             (
@@ -86018,7 +86065,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_slab"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_slab"),
                 },
             ),
             (
@@ -86097,7 +86144,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_stairs"),
                 },
             ),
             (
@@ -86176,7 +86223,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_trapdoor"),
                 },
             ),
             (
@@ -86255,7 +86302,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poplar_wood"),
+                    name: ItemNameValue::translation("block.minecraft.poplar_wood"),
                 },
             ),
             (
@@ -86334,7 +86381,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.popped_chorus_fruit"),
+                    name: ItemNameValue::translation("item.minecraft.popped_chorus_fruit"),
                 },
             ),
             (
@@ -86402,7 +86449,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.poppy"),
+                    name: ItemNameValue::translation("block.minecraft.poppy"),
                 },
             ),
             (
@@ -86471,7 +86518,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.porkchop"),
+                    name: ItemNameValue::translation("item.minecraft.porkchop"),
                 },
             ),
             (
@@ -86557,7 +86604,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.potato"),
+                    name: ItemNameValue::translation("item.minecraft.potato"),
                 },
             ),
             (
@@ -86645,7 +86692,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.potent_sulfur"),
+                    name: ItemNameValue::translation("block.minecraft.potent_sulfur"),
                 },
             ),
             (
@@ -86713,7 +86760,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.potion"),
+                    name: ItemNameValue::translation("item.minecraft.potion"),
                 },
             ),
             (
@@ -86806,7 +86853,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.powder_snow_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.powder_snow_bucket"),
                 },
             ),
             (
@@ -86874,7 +86921,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.powered_rail"),
+                    name: ItemNameValue::translation("block.minecraft.powered_rail"),
                 },
             ),
             (
@@ -86942,7 +86989,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.prismarine"),
+                    name: ItemNameValue::translation("block.minecraft.prismarine"),
                 },
             ),
             (
@@ -87010,7 +87057,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.prismarine_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.prismarine_brick_slab"),
                 },
             ),
             (
@@ -87078,7 +87125,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.prismarine_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.prismarine_brick_stairs"),
                 },
             ),
             (
@@ -87146,7 +87193,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.prismarine_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.prismarine_bricks"),
                 },
             ),
             (
@@ -87214,7 +87261,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.prismarine_crystals"),
+                    name: ItemNameValue::translation("item.minecraft.prismarine_crystals"),
                 },
             ),
             (
@@ -87282,7 +87329,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.prismarine_shard"),
+                    name: ItemNameValue::translation("item.minecraft.prismarine_shard"),
                 },
             ),
             (
@@ -87350,7 +87397,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.prismarine_slab"),
+                    name: ItemNameValue::translation("block.minecraft.prismarine_slab"),
                 },
             ),
             (
@@ -87418,7 +87465,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.prismarine_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.prismarine_stairs"),
                 },
             ),
             (
@@ -87486,7 +87533,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.prismarine_wall"),
+                    name: ItemNameValue::translation("block.minecraft.prismarine_wall"),
                 },
             ),
             (
@@ -87554,7 +87601,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.prize_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.prize_pottery_sherd"),
                 },
             ),
             (
@@ -87628,7 +87675,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pufferfish"),
+                    name: ItemNameValue::translation("item.minecraft.pufferfish"),
                 },
             ),
             (
@@ -87742,7 +87789,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pufferfish_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.pufferfish_bucket"),
                 },
             ),
             (
@@ -87819,7 +87866,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pufferfish_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.pufferfish_spawn_egg"),
                 },
             ),
             (
@@ -87888,7 +87935,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.pumpkin"),
+                    name: ItemNameValue::translation("block.minecraft.pumpkin"),
                 },
             ),
             (
@@ -87957,7 +88004,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pumpkin_pie"),
+                    name: ItemNameValue::translation("item.minecraft.pumpkin_pie"),
                 },
             ),
             (
@@ -88044,7 +88091,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.pumpkin_seeds"),
+                    name: ItemNameValue::translation("item.minecraft.pumpkin_seeds"),
                 },
             ),
             (
@@ -88113,7 +88160,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_banner"),
+                    name: ItemNameValue::translation("block.minecraft.purple_banner"),
                 },
             ),
             (
@@ -88193,7 +88240,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_bed"),
+                    name: ItemNameValue::translation("block.minecraft.purple_bed"),
                 },
             ),
             (
@@ -88261,7 +88308,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.purple_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.purple_bundle"),
                 },
             ),
             (
@@ -88330,7 +88377,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_candle"),
+                    name: ItemNameValue::translation("block.minecraft.purple_candle"),
                 },
             ),
             (
@@ -88398,7 +88445,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.purple_carpet"),
                 },
             ),
             (
@@ -88496,7 +88543,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.purple_concrete"),
                 },
             ),
             (
@@ -88564,7 +88611,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.purple_concrete_powder"),
                 },
             ),
             (
@@ -88632,7 +88679,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.purple_concrete_slab"),
                 },
             ),
             (
@@ -88700,7 +88747,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.purple_concrete_stairs"),
                 },
             ),
             (
@@ -88768,7 +88815,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.purple_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.purple_cushion"),
                 },
             ),
             (
@@ -88847,7 +88894,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.purple_dye"),
+                    name: ItemNameValue::translation("item.minecraft.purple_dye"),
                 },
             ),
             (
@@ -88921,7 +88968,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.purple_glazed_terracotta"),
                 },
             ),
             (
@@ -88989,7 +89036,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.purple_harness"),
+                    name: ItemNameValue::translation("item.minecraft.purple_harness"),
                 },
             ),
             (
@@ -89073,7 +89120,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.purple_shulker_box"),
                 },
             ),
             (
@@ -89142,7 +89189,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.purple_stained_glass"),
                 },
             ),
             (
@@ -89210,7 +89257,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.purple_stained_glass_pane"),
                 },
             ),
             (
@@ -89278,7 +89325,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.purple_terracotta"),
                 },
             ),
             (
@@ -89346,7 +89393,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_wool"),
+                    name: ItemNameValue::translation("block.minecraft.purple_wool"),
                 },
             ),
             (
@@ -89425,7 +89472,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.purple_wool_slab"),
                 },
             ),
             (
@@ -89504,7 +89551,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purple_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.purple_wool_stairs"),
                 },
             ),
             (
@@ -89583,7 +89630,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purpur_block"),
+                    name: ItemNameValue::translation("block.minecraft.purpur_block"),
                 },
             ),
             (
@@ -89651,7 +89698,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purpur_pillar"),
+                    name: ItemNameValue::translation("block.minecraft.purpur_pillar"),
                 },
             ),
             (
@@ -89719,7 +89766,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purpur_slab"),
+                    name: ItemNameValue::translation("block.minecraft.purpur_slab"),
                 },
             ),
             (
@@ -89787,7 +89834,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.purpur_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.purpur_stairs"),
                 },
             ),
             (
@@ -89855,7 +89902,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.quartz"),
+                    name: ItemNameValue::translation("item.minecraft.quartz"),
                 },
             ),
             (
@@ -89929,7 +89976,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.quartz_block"),
+                    name: ItemNameValue::translation("block.minecraft.quartz_block"),
                 },
             ),
             (
@@ -89997,7 +90044,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.quartz_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.quartz_bricks"),
                 },
             ),
             (
@@ -90065,7 +90112,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.quartz_pillar"),
+                    name: ItemNameValue::translation("block.minecraft.quartz_pillar"),
                 },
             ),
             (
@@ -90133,7 +90180,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.quartz_slab"),
+                    name: ItemNameValue::translation("block.minecraft.quartz_slab"),
                 },
             ),
             (
@@ -90201,7 +90248,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.quartz_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.quartz_stairs"),
                 },
             ),
             (
@@ -90269,7 +90316,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.rabbit"),
+                    name: ItemNameValue::translation("item.minecraft.rabbit"),
                 },
             ),
             (
@@ -90355,7 +90402,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.rabbit_foot"),
+                    name: ItemNameValue::translation("item.minecraft.rabbit_foot"),
                 },
             ),
             (
@@ -90423,7 +90470,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.rabbit_hide"),
+                    name: ItemNameValue::translation("item.minecraft.rabbit_hide"),
                 },
             ),
             (
@@ -90491,7 +90538,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.rabbit_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.rabbit_spawn_egg"),
                 },
             ),
             (
@@ -90560,7 +90607,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.rabbit_stew"),
+                    name: ItemNameValue::translation("item.minecraft.rabbit_stew"),
                 },
             ),
             (
@@ -90652,7 +90699,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.rail"),
+                    name: ItemNameValue::translation("block.minecraft.rail"),
                 },
             ),
             (
@@ -90720,7 +90767,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.raiser_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.raiser_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -90788,7 +90837,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ravager_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.ravager_spawn_egg"),
                 },
             ),
             (
@@ -90857,7 +90906,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.raw_copper"),
+                    name: ItemNameValue::translation("item.minecraft.raw_copper"),
                 },
             ),
             (
@@ -90925,7 +90974,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.raw_copper_block"),
+                    name: ItemNameValue::translation("block.minecraft.raw_copper_block"),
                 },
             ),
             (
@@ -90993,7 +91042,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.raw_gold"),
+                    name: ItemNameValue::translation("item.minecraft.raw_gold"),
                 },
             ),
             (
@@ -91061,7 +91110,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.raw_gold_block"),
+                    name: ItemNameValue::translation("block.minecraft.raw_gold_block"),
                 },
             ),
             (
@@ -91129,7 +91178,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.raw_iron"),
+                    name: ItemNameValue::translation("item.minecraft.raw_iron"),
                 },
             ),
             (
@@ -91197,7 +91246,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.raw_iron_block"),
+                    name: ItemNameValue::translation("block.minecraft.raw_iron_block"),
                 },
             ),
             (
@@ -91265,7 +91314,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.recovery_compass"),
+                    name: ItemNameValue::translation("item.minecraft.recovery_compass"),
                 },
             ),
             (
@@ -91333,7 +91382,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_banner"),
+                    name: ItemNameValue::translation("block.minecraft.red_banner"),
                 },
             ),
             (
@@ -91413,7 +91462,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_bed"),
+                    name: ItemNameValue::translation("block.minecraft.red_bed"),
                 },
             ),
             (
@@ -91481,7 +91530,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.red_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.red_bundle"),
                 },
             ),
             (
@@ -91550,7 +91599,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_candle"),
+                    name: ItemNameValue::translation("block.minecraft.red_candle"),
                 },
             ),
             (
@@ -91618,7 +91667,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.red_carpet"),
                 },
             ),
             (
@@ -91716,7 +91765,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.red_concrete"),
                 },
             ),
             (
@@ -91784,7 +91833,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.red_concrete_powder"),
                 },
             ),
             (
@@ -91852,7 +91901,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.red_concrete_slab"),
                 },
             ),
             (
@@ -91920,7 +91969,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.red_concrete_stairs"),
                 },
             ),
             (
@@ -91988,7 +92037,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.red_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.red_cushion"),
                 },
             ),
             (
@@ -92067,7 +92116,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.red_dye"),
+                    name: ItemNameValue::translation("item.minecraft.red_dye"),
                 },
             ),
             (
@@ -92141,7 +92190,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.red_glazed_terracotta"),
                 },
             ),
             (
@@ -92209,7 +92258,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.red_harness"),
+                    name: ItemNameValue::translation("item.minecraft.red_harness"),
                 },
             ),
             (
@@ -92293,7 +92342,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_mushroom"),
+                    name: ItemNameValue::translation("block.minecraft.red_mushroom"),
                 },
             ),
             (
@@ -92362,7 +92411,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_mushroom_block"),
+                    name: ItemNameValue::translation("block.minecraft.red_mushroom_block"),
                 },
             ),
             (
@@ -92431,7 +92480,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_nether_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.red_nether_brick_slab"),
                 },
             ),
             (
@@ -92499,7 +92548,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_nether_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.red_nether_brick_stairs"),
                 },
             ),
             (
@@ -92567,7 +92616,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_nether_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.red_nether_brick_wall"),
                 },
             ),
             (
@@ -92635,7 +92684,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_nether_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.red_nether_bricks"),
                 },
             ),
             (
@@ -92703,7 +92752,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_poplar_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.red_poplar_leaves"),
                 },
             ),
             (
@@ -92772,7 +92821,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_sand"),
+                    name: ItemNameValue::translation("block.minecraft.red_sand"),
                 },
             ),
             (
@@ -92840,7 +92889,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.red_sandstone"),
                 },
             ),
             (
@@ -92908,7 +92957,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_sandstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.red_sandstone_slab"),
                 },
             ),
             (
@@ -92976,7 +93025,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_sandstone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.red_sandstone_stairs"),
                 },
             ),
             (
@@ -93044,7 +93093,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_sandstone_wall"),
+                    name: ItemNameValue::translation("block.minecraft.red_sandstone_wall"),
                 },
             ),
             (
@@ -93112,7 +93161,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_shrub"),
+                    name: ItemNameValue::translation("block.minecraft.red_shrub"),
                 },
             ),
             (
@@ -93181,7 +93230,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.red_shulker_box"),
                 },
             ),
             (
@@ -93250,7 +93299,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.red_stained_glass"),
                 },
             ),
             (
@@ -93318,7 +93367,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.red_stained_glass_pane"),
                 },
             ),
             (
@@ -93386,7 +93435,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.red_terracotta"),
                 },
             ),
             (
@@ -93454,7 +93503,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_tulip"),
+                    name: ItemNameValue::translation("block.minecraft.red_tulip"),
                 },
             ),
             (
@@ -93523,7 +93572,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_wool"),
+                    name: ItemNameValue::translation("block.minecraft.red_wool"),
                 },
             ),
             (
@@ -93602,7 +93651,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.red_wool_slab"),
                 },
             ),
             (
@@ -93681,7 +93730,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.red_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.red_wool_stairs"),
                 },
             ),
             (
@@ -93760,7 +93809,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.redstone"),
+                    name: ItemNameValue::translation("item.minecraft.redstone"),
                 },
             ),
             (
@@ -93834,7 +93883,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.redstone_block"),
+                    name: ItemNameValue::translation("block.minecraft.redstone_block"),
                 },
             ),
             (
@@ -93902,7 +93951,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.redstone_lamp"),
+                    name: ItemNameValue::translation("block.minecraft.redstone_lamp"),
                 },
             ),
             (
@@ -93970,7 +94019,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.redstone_ore"),
+                    name: ItemNameValue::translation("block.minecraft.redstone_ore"),
                 },
             ),
             (
@@ -94038,7 +94087,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.redstone_torch"),
+                    name: ItemNameValue::translation("block.minecraft.redstone_torch"),
                 },
             ),
             (
@@ -94106,7 +94155,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.reinforced_deepslate"),
+                    name: ItemNameValue::translation("block.minecraft.reinforced_deepslate"),
                 },
             ),
             (
@@ -94174,7 +94223,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.repeater"),
+                    name: ItemNameValue::translation("block.minecraft.repeater"),
                 },
             ),
             (
@@ -94242,7 +94291,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.repeating_command_block"),
+                    name: ItemNameValue::translation("block.minecraft.repeating_command_block"),
                 },
             ),
             (
@@ -94310,7 +94359,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.resin_block"),
+                    name: ItemNameValue::translation("block.minecraft.resin_block"),
                 },
             ),
             (
@@ -94378,7 +94427,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.resin_brick"),
+                    name: ItemNameValue::translation("item.minecraft.resin_brick"),
                 },
             ),
             (
@@ -94452,7 +94501,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.resin_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.resin_brick_slab"),
                 },
             ),
             (
@@ -94520,7 +94569,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.resin_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.resin_brick_stairs"),
                 },
             ),
             (
@@ -94588,7 +94637,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.resin_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.resin_brick_wall"),
                 },
             ),
             (
@@ -94656,7 +94705,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.resin_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.resin_bricks"),
                 },
             ),
             (
@@ -94724,7 +94773,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.resin_clump"),
+                    name: ItemNameValue::translation("item.minecraft.resin_clump"),
                 },
             ),
             (
@@ -94792,7 +94841,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.respawn_anchor"),
+                    name: ItemNameValue::translation("block.minecraft.respawn_anchor"),
                 },
             ),
             (
@@ -94860,7 +94909,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.rib_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.rib_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -94928,7 +94979,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.rooted_dirt"),
+                    name: ItemNameValue::translation("block.minecraft.rooted_dirt"),
                 },
             ),
             (
@@ -94996,7 +95047,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.rose_bush"),
+                    name: ItemNameValue::translation("block.minecraft.rose_bush"),
                 },
             ),
             (
@@ -95065,7 +95116,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.rotten_flesh"),
+                    name: ItemNameValue::translation("item.minecraft.rotten_flesh"),
                 },
             ),
             (
@@ -95161,7 +95212,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.saddle"),
+                    name: ItemNameValue::translation("item.minecraft.saddle"),
                 },
             ),
             (
@@ -95245,7 +95296,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.salmon"),
+                    name: ItemNameValue::translation("item.minecraft.salmon"),
                 },
             ),
             (
@@ -95331,7 +95382,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.salmon_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.salmon_bucket"),
                 },
             ),
             (
@@ -95408,7 +95459,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.salmon_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.salmon_spawn_egg"),
                 },
             ),
             (
@@ -95477,7 +95528,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sand"),
+                    name: ItemNameValue::translation("block.minecraft.sand"),
                 },
             ),
             (
@@ -95545,7 +95596,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.sandstone"),
                 },
             ),
             (
@@ -95613,7 +95664,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sandstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.sandstone_slab"),
                 },
             ),
             (
@@ -95681,7 +95732,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sandstone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.sandstone_stairs"),
                 },
             ),
             (
@@ -95749,7 +95800,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sandstone_wall"),
+                    name: ItemNameValue::translation("block.minecraft.sandstone_wall"),
                 },
             ),
             (
@@ -95817,7 +95868,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.savanna_village_map"),
+                    name: ItemNameValue::translation("item.minecraft.savanna_village_map"),
                 },
             ),
             (
@@ -95886,7 +95937,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.scaffolding"),
+                    name: ItemNameValue::translation("block.minecraft.scaffolding"),
                 },
             ),
             (
@@ -95965,7 +96016,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.scrape_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.scrape_pottery_sherd"),
                 },
             ),
             (
@@ -96039,7 +96090,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sculk"),
+                    name: ItemNameValue::translation("block.minecraft.sculk"),
                 },
             ),
             (
@@ -96107,7 +96158,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sculk_catalyst"),
+                    name: ItemNameValue::translation("block.minecraft.sculk_catalyst"),
                 },
             ),
             (
@@ -96175,7 +96226,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sculk_sensor"),
+                    name: ItemNameValue::translation("block.minecraft.sculk_sensor"),
                 },
             ),
             (
@@ -96243,7 +96294,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sculk_shrieker"),
+                    name: ItemNameValue::translation("block.minecraft.sculk_shrieker"),
                 },
             ),
             (
@@ -96311,7 +96362,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sculk_vein"),
+                    name: ItemNameValue::translation("block.minecraft.sculk_vein"),
                 },
             ),
             (
@@ -96379,7 +96430,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sea_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.sea_lantern"),
                 },
             ),
             (
@@ -96447,7 +96498,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sea_pickle"),
+                    name: ItemNameValue::translation("block.minecraft.sea_pickle"),
                 },
             ),
             (
@@ -96516,7 +96567,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.seagrass"),
+                    name: ItemNameValue::translation("block.minecraft.seagrass"),
                 },
             ),
             (
@@ -96585,7 +96636,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sentry_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.sentry_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -96653,7 +96706,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.shaper_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.shaper_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -96721,7 +96776,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sheaf_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.sheaf_pottery_sherd"),
                 },
             ),
             (
@@ -96795,7 +96850,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.shears"),
+                    name: ItemNameValue::translation("item.minecraft.shears"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -96895,7 +96950,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sheep_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.sheep_spawn_egg"),
                 },
             ),
             (
@@ -96964,7 +97019,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.shelf_mushroom"),
+                    name: ItemNameValue::translation("block.minecraft.shelf_mushroom"),
                 },
             ),
             (
@@ -97033,7 +97088,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.shelter_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.shelter_pottery_sherd"),
                 },
             ),
             (
@@ -97107,7 +97162,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.shield"),
+                    name: ItemNameValue::translation("item.minecraft.shield"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -97201,7 +97256,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.short_dry_grass"),
+                    name: ItemNameValue::translation("block.minecraft.short_dry_grass"),
                 },
             ),
             (
@@ -97281,7 +97336,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.short_grass"),
+                    name: ItemNameValue::translation("block.minecraft.short_grass"),
                 },
             ),
             (
@@ -97350,7 +97405,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.shroomlight"),
+                    name: ItemNameValue::translation("block.minecraft.shroomlight"),
                 },
             ),
             (
@@ -97419,7 +97474,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.shulker_box"),
                 },
             ),
             (
@@ -97488,7 +97543,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.shulker_shell"),
+                    name: ItemNameValue::translation("item.minecraft.shulker_shell"),
                 },
             ),
             (
@@ -97556,7 +97611,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.shulker_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.shulker_spawn_egg"),
                 },
             ),
             (
@@ -97625,7 +97680,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.silence_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.silence_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -97693,7 +97750,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.silverfish_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.silverfish_spawn_egg"),
                 },
             ),
             (
@@ -97762,7 +97819,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.skeleton_horse_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.skeleton_horse_spawn_egg"),
                 },
             ),
             (
@@ -97831,7 +97888,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.skeleton_skull"),
+                    name: ItemNameValue::translation("block.minecraft.skeleton_skull"),
                 },
             ),
             (
@@ -97930,7 +97987,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.skeleton_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.skeleton_spawn_egg"),
                 },
             ),
             (
@@ -97999,7 +98056,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.skull_banner_pattern"),
+                    name: ItemNameValue::translation("item.minecraft.skull_banner_pattern"),
                 },
             ),
             (
@@ -98073,7 +98130,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.skull_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.skull_pottery_sherd"),
                 },
             ),
             (
@@ -98147,7 +98204,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.slime_ball"),
+                    name: ItemNameValue::translation("item.minecraft.slime_ball"),
                 },
             ),
             (
@@ -98215,7 +98272,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.slime_block"),
+                    name: ItemNameValue::translation("block.minecraft.slime_block"),
                 },
             ),
             (
@@ -98283,7 +98340,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.slime_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.slime_spawn_egg"),
                 },
             ),
             (
@@ -98352,7 +98409,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.small_amethyst_bud"),
+                    name: ItemNameValue::translation("block.minecraft.small_amethyst_bud"),
                 },
             ),
             (
@@ -98420,7 +98477,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.small_dripleaf"),
+                    name: ItemNameValue::translation("block.minecraft.small_dripleaf"),
                 },
             ),
             (
@@ -98489,7 +98546,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smithing_table"),
+                    name: ItemNameValue::translation("block.minecraft.smithing_table"),
                 },
             ),
             (
@@ -98568,7 +98625,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smoker"),
+                    name: ItemNameValue::translation("block.minecraft.smoker"),
                 },
             ),
             (
@@ -98637,7 +98694,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_basalt"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_basalt"),
                 },
             ),
             (
@@ -98705,7 +98762,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_quartz"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_quartz"),
                 },
             ),
             (
@@ -98773,7 +98830,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_quartz_slab"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_quartz_slab"),
                 },
             ),
             (
@@ -98841,7 +98898,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_quartz_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_quartz_stairs"),
                 },
             ),
             (
@@ -98909,7 +98966,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_red_sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_red_sandstone"),
                 },
             ),
             (
@@ -98977,7 +99034,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_red_sandstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_red_sandstone_slab"),
                 },
             ),
             (
@@ -99045,7 +99102,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_red_sandstone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_red_sandstone_stairs"),
                 },
             ),
             (
@@ -99113,7 +99170,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_sandstone"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_sandstone"),
                 },
             ),
             (
@@ -99181,7 +99238,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_sandstone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_sandstone_slab"),
                 },
             ),
             (
@@ -99249,7 +99306,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_sandstone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_sandstone_stairs"),
                 },
             ),
             (
@@ -99317,7 +99374,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_stone"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_stone"),
                 },
             ),
             (
@@ -99385,7 +99442,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.smooth_stone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.smooth_stone_slab"),
                 },
             ),
             (
@@ -99453,7 +99510,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sniffer_egg"),
+                    name: ItemNameValue::translation("block.minecraft.sniffer_egg"),
                 },
             ),
             (
@@ -99521,7 +99578,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sniffer_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.sniffer_spawn_egg"),
                 },
             ),
             (
@@ -99590,7 +99647,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.snort_pottery_sherd"),
+                    name: ItemNameValue::translation("item.minecraft.snort_pottery_sherd"),
                 },
             ),
             (
@@ -99664,7 +99721,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.snout_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.snout_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -99732,7 +99791,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.snow"),
+                    name: ItemNameValue::translation("block.minecraft.snow"),
                 },
             ),
             (
@@ -99800,7 +99859,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.snow_block"),
+                    name: ItemNameValue::translation("block.minecraft.snow_block"),
                 },
             ),
             (
@@ -99868,7 +99927,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.snow_golem_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.snow_golem_spawn_egg"),
                 },
             ),
             (
@@ -99937,7 +99996,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.snowball"),
+                    name: ItemNameValue::translation("item.minecraft.snowball"),
                 },
             ),
             (
@@ -100005,7 +100064,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.snowy_village_map"),
+                    name: ItemNameValue::translation("item.minecraft.snowy_village_map"),
                 },
             ),
             (
@@ -100074,7 +100133,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.soul_campfire"),
+                    name: ItemNameValue::translation("block.minecraft.soul_campfire"),
                 },
             ),
             (
@@ -100143,7 +100202,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.soul_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.soul_lantern"),
                 },
             ),
             (
@@ -100211,7 +100270,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.soul_sand"),
+                    name: ItemNameValue::translation("block.minecraft.soul_sand"),
                 },
             ),
             (
@@ -100279,7 +100338,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.soul_soil"),
+                    name: ItemNameValue::translation("block.minecraft.soul_soil"),
                 },
             ),
             (
@@ -100347,7 +100406,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.soul_torch"),
+                    name: ItemNameValue::translation("block.minecraft.soul_torch"),
                 },
             ),
             (
@@ -100415,7 +100474,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spawner"),
+                    name: ItemNameValue::translation("block.minecraft.spawner"),
                 },
             ),
             (
@@ -100483,7 +100542,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.spectral_arrow"),
+                    name: ItemNameValue::translation("item.minecraft.spectral_arrow"),
                 },
             ),
             (
@@ -100551,7 +100610,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.spider_eye"),
+                    name: ItemNameValue::translation("item.minecraft.spider_eye"),
                 },
             ),
             (
@@ -100647,7 +100706,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.spider_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.spider_spawn_egg"),
                 },
             ),
             (
@@ -100716,7 +100775,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.spire_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.spire_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -100784,7 +100845,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.splash_potion"),
+                    name: ItemNameValue::translation("item.minecraft.splash_potion"),
                 },
             ),
             (
@@ -100861,7 +100922,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sponge"),
+                    name: ItemNameValue::translation("block.minecraft.sponge"),
                 },
             ),
             (
@@ -100929,7 +100990,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spore_blossom"),
+                    name: ItemNameValue::translation("block.minecraft.spore_blossom"),
                 },
             ),
             (
@@ -100998,7 +101059,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.spruce_boat"),
+                    name: ItemNameValue::translation("item.minecraft.spruce_boat"),
                 },
             ),
             (
@@ -101077,7 +101138,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_button"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_button"),
                 },
             ),
             (
@@ -101156,7 +101217,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.spruce_chest_boat"),
+                    name: ItemNameValue::translation("item.minecraft.spruce_chest_boat"),
                 },
             ),
             (
@@ -101235,7 +101296,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_door"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_door"),
                 },
             ),
             (
@@ -101314,7 +101375,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_fence"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_fence"),
                 },
             ),
             (
@@ -101393,7 +101454,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_fence_gate"),
                 },
             ),
             (
@@ -101472,7 +101533,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_hanging_sign"),
                 },
             ),
             (
@@ -101553,7 +101614,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_leaves"),
                 },
             ),
             (
@@ -101622,7 +101683,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_log"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_log"),
                 },
             ),
             (
@@ -101701,7 +101762,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_planks"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_planks"),
                 },
             ),
             (
@@ -101780,7 +101841,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_pressure_plate"),
                 },
             ),
             (
@@ -101859,7 +101920,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_sapling"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_sapling"),
                 },
             ),
             (
@@ -101939,7 +102000,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_shelf"),
                 },
             ),
             (
@@ -102019,7 +102080,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_sign"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_sign"),
                 },
             ),
             (
@@ -102100,7 +102161,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_slab"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_slab"),
                 },
             ),
             (
@@ -102179,7 +102240,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_stairs"),
                 },
             ),
             (
@@ -102258,7 +102319,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_trapdoor"),
                 },
             ),
             (
@@ -102337,7 +102398,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.spruce_wood"),
+                    name: ItemNameValue::translation("block.minecraft.spruce_wood"),
                 },
             ),
             (
@@ -102416,7 +102477,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.spyglass"),
+                    name: ItemNameValue::translation("item.minecraft.spyglass"),
                 },
             ),
             (
@@ -102484,7 +102545,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.squid_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.squid_spawn_egg"),
                 },
             ),
             (
@@ -102553,7 +102614,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stick"),
+                    name: ItemNameValue::translation("item.minecraft.stick"),
                 },
             ),
             (
@@ -102632,7 +102693,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sticky_piston"),
+                    name: ItemNameValue::translation("block.minecraft.sticky_piston"),
                 },
             ),
             (
@@ -102700,7 +102761,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone"),
+                    name: ItemNameValue::translation("block.minecraft.stone"),
                 },
             ),
             (
@@ -102768,7 +102829,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stone_axe"),
+                    name: ItemNameValue::translation("item.minecraft.stone_axe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -102893,7 +102954,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.stone_brick_slab"),
                 },
             ),
             (
@@ -102961,7 +103022,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.stone_brick_stairs"),
                 },
             ),
             (
@@ -103029,7 +103090,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.stone_brick_wall"),
                 },
             ),
             (
@@ -103097,7 +103158,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.stone_bricks"),
                 },
             ),
             (
@@ -103165,7 +103226,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_button"),
+                    name: ItemNameValue::translation("block.minecraft.stone_button"),
                 },
             ),
             (
@@ -103233,7 +103294,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stone_hoe"),
+                    name: ItemNameValue::translation("item.minecraft.stone_hoe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -103358,7 +103419,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stone_pickaxe"),
+                    name: ItemNameValue::translation("item.minecraft.stone_pickaxe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -103477,7 +103538,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.stone_pressure_plate"),
                 },
             ),
             (
@@ -103545,7 +103606,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stone_shovel"),
+                    name: ItemNameValue::translation("item.minecraft.stone_shovel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -103670,7 +103731,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_slab"),
+                    name: ItemNameValue::translation("block.minecraft.stone_slab"),
                 },
             ),
             (
@@ -103738,7 +103799,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stone_spear"),
+                    name: ItemNameValue::translation("item.minecraft.stone_spear"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -103893,7 +103954,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stone_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.stone_stairs"),
                 },
             ),
             (
@@ -103961,7 +104022,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stone_sword"),
+                    name: ItemNameValue::translation("item.minecraft.stone_sword"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -104085,7 +104146,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stonecutter"),
+                    name: ItemNameValue::translation("block.minecraft.stonecutter"),
                 },
             ),
             (
@@ -104153,7 +104214,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.straw_bed"),
+                    name: ItemNameValue::translation("block.minecraft.straw_bed"),
                 },
             ),
             (
@@ -104222,7 +104283,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.stray_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.stray_spawn_egg"),
                 },
             ),
             (
@@ -104291,7 +104352,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.strider_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.strider_spawn_egg"),
                 },
             ),
             (
@@ -104360,7 +104421,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.string"),
+                    name: ItemNameValue::translation("item.minecraft.string"),
                 },
             ),
             (
@@ -104428,7 +104489,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_acacia_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_acacia_log"),
                 },
             ),
             (
@@ -104507,7 +104568,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_acacia_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_acacia_wood"),
                 },
             ),
             (
@@ -104586,7 +104647,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_bamboo_block"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_bamboo_block"),
                 },
             ),
             (
@@ -104665,7 +104726,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_birch_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_birch_log"),
                 },
             ),
             (
@@ -104744,7 +104805,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_birch_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_birch_wood"),
                 },
             ),
             (
@@ -104823,7 +104884,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_cherry_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_cherry_log"),
                 },
             ),
             (
@@ -104902,7 +104963,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_cherry_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_cherry_wood"),
                 },
             ),
             (
@@ -104981,7 +105042,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_crimson_hyphae"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_crimson_hyphae"),
                 },
             ),
             (
@@ -105049,7 +105110,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_crimson_stem"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_crimson_stem"),
                 },
             ),
             (
@@ -105117,7 +105178,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_dark_oak_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_dark_oak_log"),
                 },
             ),
             (
@@ -105196,7 +105257,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_dark_oak_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_dark_oak_wood"),
                 },
             ),
             (
@@ -105275,7 +105336,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_jungle_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_jungle_log"),
                 },
             ),
             (
@@ -105354,7 +105415,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_jungle_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_jungle_wood"),
                 },
             ),
             (
@@ -105433,7 +105494,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_mangrove_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_mangrove_log"),
                 },
             ),
             (
@@ -105512,7 +105573,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_mangrove_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_mangrove_wood"),
                 },
             ),
             (
@@ -105591,7 +105652,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_oak_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_oak_log"),
                 },
             ),
             (
@@ -105670,7 +105731,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_oak_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_oak_wood"),
                 },
             ),
             (
@@ -105749,7 +105810,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_pale_oak_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_pale_oak_log"),
                 },
             ),
             (
@@ -105828,7 +105889,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_pale_oak_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_pale_oak_wood"),
                 },
             ),
             (
@@ -105907,7 +105968,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_poplar_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_poplar_log"),
                 },
             ),
             (
@@ -105986,7 +106047,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_poplar_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_poplar_wood"),
                 },
             ),
             (
@@ -106065,7 +106126,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_spruce_log"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_spruce_log"),
                 },
             ),
             (
@@ -106144,7 +106205,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_spruce_wood"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_spruce_wood"),
                 },
             ),
             (
@@ -106223,7 +106284,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_warped_hyphae"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_warped_hyphae"),
                 },
             ),
             (
@@ -106291,7 +106352,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.stripped_warped_stem"),
+                    name: ItemNameValue::translation("block.minecraft.stripped_warped_stem"),
                 },
             ),
             (
@@ -106359,7 +106420,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.structure_block"),
+                    name: ItemNameValue::translation("block.minecraft.structure_block"),
                 },
             ),
             (
@@ -106427,7 +106488,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.structure_void"),
+                    name: ItemNameValue::translation("block.minecraft.structure_void"),
                 },
             ),
             (
@@ -106495,7 +106556,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sugar"),
+                    name: ItemNameValue::translation("item.minecraft.sugar"),
                 },
             ),
             (
@@ -106563,7 +106624,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sugar_cane"),
+                    name: ItemNameValue::translation("block.minecraft.sugar_cane"),
                 },
             ),
             (
@@ -106632,7 +106693,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur"),
                 },
             ),
             (
@@ -106700,7 +106761,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_brick_slab"),
                 },
             ),
             (
@@ -106768,7 +106829,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_brick_stairs"),
                 },
             ),
             (
@@ -106836,7 +106897,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_brick_wall"),
                 },
             ),
             (
@@ -106904,7 +106965,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_bricks"),
                 },
             ),
             (
@@ -106972,7 +107033,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sulfur_cube_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.sulfur_cube_bucket"),
                 },
             ),
             (
@@ -107041,7 +107102,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sulfur_cube_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.sulfur_cube_spawn_egg"),
                 },
             ),
             (
@@ -107110,7 +107171,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_slab"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_slab"),
                 },
             ),
             (
@@ -107178,7 +107239,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_spike"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_spike"),
                 },
             ),
             (
@@ -107246,7 +107307,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_stairs"),
                 },
             ),
             (
@@ -107314,7 +107375,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sulfur_wall"),
+                    name: ItemNameValue::translation("block.minecraft.sulfur_wall"),
                 },
             ),
             (
@@ -107382,7 +107443,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.sunflower"),
+                    name: ItemNameValue::translation("block.minecraft.sunflower"),
                 },
             ),
             (
@@ -107451,7 +107512,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.suspicious_gravel"),
+                    name: ItemNameValue::translation("block.minecraft.suspicious_gravel"),
                 },
             ),
             (
@@ -107519,7 +107580,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.suspicious_sand"),
+                    name: ItemNameValue::translation("block.minecraft.suspicious_sand"),
                 },
             ),
             (
@@ -107587,7 +107648,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.suspicious_stew"),
+                    name: ItemNameValue::translation("item.minecraft.suspicious_stew"),
                 },
             ),
             (
@@ -107680,7 +107741,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.swamp_hut_map"),
+                    name: ItemNameValue::translation("item.minecraft.swamp_hut_map"),
                 },
             ),
             (
@@ -107749,7 +107810,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.sweet_berries"),
+                    name: ItemNameValue::translation("item.minecraft.sweet_berries"),
                 },
             ),
             (
@@ -107836,7 +107897,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tadpole_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.tadpole_bucket"),
                 },
             ),
             (
@@ -107905,7 +107966,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tadpole_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.tadpole_spawn_egg"),
                 },
             ),
             (
@@ -107974,7 +108035,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.taiga_village_map"),
+                    name: ItemNameValue::translation("item.minecraft.taiga_village_map"),
                 },
             ),
             (
@@ -108043,7 +108104,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tall_dry_grass"),
+                    name: ItemNameValue::translation("block.minecraft.tall_dry_grass"),
                 },
             ),
             (
@@ -108123,7 +108184,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tall_grass"),
+                    name: ItemNameValue::translation("block.minecraft.tall_grass"),
                 },
             ),
             (
@@ -108192,7 +108253,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.target"),
+                    name: ItemNameValue::translation("block.minecraft.target"),
                 },
             ),
             (
@@ -108260,7 +108321,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.terracotta"),
                 },
             ),
             (
@@ -108328,7 +108389,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.test_block"),
+                    name: ItemNameValue::translation("block.minecraft.test_block"),
                 },
             ),
             (
@@ -108402,7 +108463,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.test_instance_block"),
+                    name: ItemNameValue::translation("block.minecraft.test_instance_block"),
                 },
             ),
             (
@@ -108470,7 +108531,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tide_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.tide_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -108538,7 +108601,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tinted_glass"),
+                    name: ItemNameValue::translation("block.minecraft.tinted_glass"),
                 },
             ),
             (
@@ -108606,7 +108669,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tipped_arrow"),
+                    name: ItemNameValue::translation("item.minecraft.tipped_arrow"),
                 },
             ),
             (
@@ -108687,7 +108750,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tnt"),
+                    name: ItemNameValue::translation("block.minecraft.tnt"),
                 },
             ),
             (
@@ -108755,7 +108818,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tnt_minecart"),
+                    name: ItemNameValue::translation("item.minecraft.tnt_minecart"),
                 },
             ),
             (
@@ -108823,7 +108886,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.torch"),
+                    name: ItemNameValue::translation("block.minecraft.torch"),
                 },
             ),
             (
@@ -108891,7 +108954,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.torchflower"),
+                    name: ItemNameValue::translation("block.minecraft.torchflower"),
                 },
             ),
             (
@@ -108960,7 +109023,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.torchflower_seeds"),
+                    name: ItemNameValue::translation("item.minecraft.torchflower_seeds"),
                 },
             ),
             (
@@ -109029,7 +109092,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.totem_of_undying"),
+                    name: ItemNameValue::translation("item.minecraft.totem_of_undying"),
                 },
             ),
             (
@@ -109098,7 +109161,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.trader_llama_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.trader_llama_spawn_egg"),
                 },
             ),
             (
@@ -109167,7 +109230,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.trapped_chest"),
+                    name: ItemNameValue::translation("block.minecraft.trapped_chest"),
                 },
             ),
             (
@@ -109247,7 +109310,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.trial_key"),
+                    name: ItemNameValue::translation("item.minecraft.trial_key"),
                 },
             ),
             (
@@ -109315,7 +109378,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.trial_spawner"),
+                    name: ItemNameValue::translation("block.minecraft.trial_spawner"),
                 },
             ),
             (
@@ -109383,7 +109446,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.trident"),
+                    name: ItemNameValue::translation("item.minecraft.trident"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -109485,7 +109548,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tripwire_hook"),
+                    name: ItemNameValue::translation("block.minecraft.tripwire_hook"),
                 },
             ),
             (
@@ -109553,7 +109616,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tropical_fish"),
+                    name: ItemNameValue::translation("item.minecraft.tropical_fish"),
                 },
             ),
             (
@@ -109639,7 +109702,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tropical_fish_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.tropical_fish_bucket"),
                 },
             ),
             (
@@ -109716,7 +109779,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.tropical_fish_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.tropical_fish_spawn_egg"),
                 },
             ),
             (
@@ -109785,7 +109848,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tube_coral"),
+                    name: ItemNameValue::translation("block.minecraft.tube_coral"),
                 },
             ),
             (
@@ -109853,7 +109916,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tube_coral_block"),
+                    name: ItemNameValue::translation("block.minecraft.tube_coral_block"),
                 },
             ),
             (
@@ -109921,7 +109984,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tube_coral_fan"),
+                    name: ItemNameValue::translation("block.minecraft.tube_coral_fan"),
                 },
             ),
             (
@@ -109989,7 +110052,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff"),
+                    name: ItemNameValue::translation("block.minecraft.tuff"),
                 },
             ),
             (
@@ -110057,7 +110120,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff_brick_slab"),
+                    name: ItemNameValue::translation("block.minecraft.tuff_brick_slab"),
                 },
             ),
             (
@@ -110125,7 +110188,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff_brick_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.tuff_brick_stairs"),
                 },
             ),
             (
@@ -110193,7 +110256,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff_brick_wall"),
+                    name: ItemNameValue::translation("block.minecraft.tuff_brick_wall"),
                 },
             ),
             (
@@ -110261,7 +110324,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff_bricks"),
+                    name: ItemNameValue::translation("block.minecraft.tuff_bricks"),
                 },
             ),
             (
@@ -110329,7 +110392,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff_slab"),
+                    name: ItemNameValue::translation("block.minecraft.tuff_slab"),
                 },
             ),
             (
@@ -110397,7 +110460,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.tuff_stairs"),
                 },
             ),
             (
@@ -110465,7 +110528,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.tuff_wall"),
+                    name: ItemNameValue::translation("block.minecraft.tuff_wall"),
                 },
             ),
             (
@@ -110533,7 +110596,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.turtle_egg"),
+                    name: ItemNameValue::translation("block.minecraft.turtle_egg"),
                 },
             ),
             (
@@ -110601,7 +110664,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.turtle_helmet"),
+                    name: ItemNameValue::translation("item.minecraft.turtle_helmet"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -110709,7 +110772,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.turtle_scute"),
+                    name: ItemNameValue::translation("item.minecraft.turtle_scute"),
                 },
             ),
             (
@@ -110777,7 +110840,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.turtle_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.turtle_spawn_egg"),
                 },
             ),
             (
@@ -110846,7 +110909,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.twisting_vines"),
+                    name: ItemNameValue::translation("block.minecraft.twisting_vines"),
                 },
             ),
             (
@@ -110915,7 +110978,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.vault"),
+                    name: ItemNameValue::translation("block.minecraft.vault"),
                 },
             ),
             (
@@ -110983,7 +111046,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.verdant_froglight"),
+                    name: ItemNameValue::translation("block.minecraft.verdant_froglight"),
                 },
             ),
             (
@@ -111051,7 +111114,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.vex_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.vex_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -111119,7 +111184,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.vex_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.vex_spawn_egg"),
                 },
             ),
             (
@@ -111188,7 +111253,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.villager_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.villager_spawn_egg"),
                 },
             ),
             (
@@ -111257,7 +111322,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.vindicator_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.vindicator_spawn_egg"),
                 },
             ),
             (
@@ -111326,7 +111391,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.vine"),
+                    name: ItemNameValue::translation("block.minecraft.vine"),
                 },
             ),
             (
@@ -111395,7 +111460,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wandering_trader_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.wandering_trader_spawn_egg"),
                 },
             ),
             (
@@ -111464,7 +111529,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.ward_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.ward_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -111532,7 +111599,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.warden_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.warden_spawn_egg"),
                 },
             ),
             (
@@ -111601,7 +111668,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.warm_ocean_ruins_map"),
+                    name: ItemNameValue::translation("item.minecraft.warm_ocean_ruins_map"),
                 },
             ),
             (
@@ -111670,7 +111737,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_button"),
+                    name: ItemNameValue::translation("block.minecraft.warped_button"),
                 },
             ),
             (
@@ -111738,7 +111805,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_door"),
+                    name: ItemNameValue::translation("block.minecraft.warped_door"),
                 },
             ),
             (
@@ -111806,7 +111873,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_fence"),
+                    name: ItemNameValue::translation("block.minecraft.warped_fence"),
                 },
             ),
             (
@@ -111874,7 +111941,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_fence_gate"),
+                    name: ItemNameValue::translation("block.minecraft.warped_fence_gate"),
                 },
             ),
             (
@@ -111942,7 +112009,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_fungus"),
+                    name: ItemNameValue::translation("block.minecraft.warped_fungus"),
                 },
             ),
             (
@@ -112011,7 +112078,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.warped_fungus_on_a_stick"),
+                    name: ItemNameValue::translation("item.minecraft.warped_fungus_on_a_stick"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -112081,7 +112148,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_hanging_sign"),
+                    name: ItemNameValue::translation("block.minecraft.warped_hanging_sign"),
                 },
             ),
             (
@@ -112151,7 +112218,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_hyphae"),
+                    name: ItemNameValue::translation("block.minecraft.warped_hyphae"),
                 },
             ),
             (
@@ -112219,7 +112286,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_nylium"),
+                    name: ItemNameValue::translation("block.minecraft.warped_nylium"),
                 },
             ),
             (
@@ -112287,7 +112354,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_planks"),
+                    name: ItemNameValue::translation("block.minecraft.warped_planks"),
                 },
             ),
             (
@@ -112355,7 +112422,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_pressure_plate"),
+                    name: ItemNameValue::translation("block.minecraft.warped_pressure_plate"),
                 },
             ),
             (
@@ -112423,7 +112490,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_roots"),
+                    name: ItemNameValue::translation("block.minecraft.warped_roots"),
                 },
             ),
             (
@@ -112492,7 +112559,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_shelf"),
+                    name: ItemNameValue::translation("block.minecraft.warped_shelf"),
                 },
             ),
             (
@@ -112561,7 +112628,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_sign"),
+                    name: ItemNameValue::translation("block.minecraft.warped_sign"),
                 },
             ),
             (
@@ -112631,7 +112698,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_slab"),
+                    name: ItemNameValue::translation("block.minecraft.warped_slab"),
                 },
             ),
             (
@@ -112699,7 +112766,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.warped_stairs"),
                 },
             ),
             (
@@ -112767,7 +112834,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_stem"),
+                    name: ItemNameValue::translation("block.minecraft.warped_stem"),
                 },
             ),
             (
@@ -112835,7 +112902,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.warped_trapdoor"),
                 },
             ),
             (
@@ -112903,7 +112970,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.warped_wart_block"),
+                    name: ItemNameValue::translation("block.minecraft.warped_wart_block"),
                 },
             ),
             (
@@ -112972,7 +113039,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.water_bucket"),
+                    name: ItemNameValue::translation("item.minecraft.water_bucket"),
                 },
             ),
             (
@@ -113040,7 +113107,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_chiseled_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_chiseled_copper"),
                 },
             ),
             (
@@ -113108,7 +113175,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_bars"),
                 },
             ),
             (
@@ -113176,7 +113243,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_block"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_block"),
                 },
             ),
             (
@@ -113244,7 +113311,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_bulb"),
                 },
             ),
             (
@@ -113312,7 +113379,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_chain"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_chain"),
                 },
             ),
             (
@@ -113380,7 +113447,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_chest"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_chest"),
                 },
             ),
             (
@@ -113448,7 +113515,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_door"),
                 },
             ),
             (
@@ -113516,7 +113583,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_golem_statue"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_golem_statue"),
                 },
             ),
             (
@@ -113593,7 +113660,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_grate"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_grate"),
                 },
             ),
             (
@@ -113661,7 +113728,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_lantern"),
                 },
             ),
             (
@@ -113729,7 +113796,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_copper_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_copper_trapdoor"),
                 },
             ),
             (
@@ -113797,7 +113864,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_cut_copper"),
                 },
             ),
             (
@@ -113865,7 +113932,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_cut_copper_slab"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_cut_copper_slab"),
                 },
             ),
             (
@@ -113933,7 +114000,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_cut_copper_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_cut_copper_stairs"),
                 },
             ),
             (
@@ -114001,7 +114068,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_chiseled_copper"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_exposed_chiseled_copper",
+                    ),
                 },
             ),
             (
@@ -114069,7 +114138,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_copper"),
                 },
             ),
             (
@@ -114137,7 +114206,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_copper_bars"),
                 },
             ),
             (
@@ -114205,7 +114274,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_copper_bulb"),
                 },
             ),
             (
@@ -114273,7 +114342,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_chain"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_copper_chain"),
                 },
             ),
             (
@@ -114341,7 +114410,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_chest"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_copper_chest"),
                 },
             ),
             (
@@ -114409,7 +114478,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_copper_door"),
                 },
             ),
             (
@@ -114477,7 +114546,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_golem_statue"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_exposed_copper_golem_statue",
+                    ),
                 },
             ),
             (
@@ -114554,7 +114625,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_grate"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_copper_grate"),
                 },
             ),
             (
@@ -114622,7 +114693,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_lantern"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_exposed_copper_lantern",
+                    ),
                 },
             ),
             (
@@ -114690,7 +114763,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_copper_trapdoor"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_exposed_copper_trapdoor",
+                    ),
                 },
             ),
             (
@@ -114758,7 +114833,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_cut_copper"),
                 },
             ),
             (
@@ -114826,7 +114901,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_cut_copper_slab"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_exposed_cut_copper_slab",
+                    ),
                 },
             ),
             (
@@ -114894,7 +114971,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_cut_copper_stairs"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_exposed_cut_copper_stairs",
+                    ),
                 },
             ),
             (
@@ -114962,7 +115041,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_exposed_lightning_rod"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_exposed_lightning_rod"),
                 },
             ),
             (
@@ -115030,7 +115109,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_lightning_rod"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_lightning_rod"),
                 },
             ),
             (
@@ -115098,7 +115177,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_chiseled_copper"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_oxidized_chiseled_copper",
+                    ),
                 },
             ),
             (
@@ -115166,7 +115247,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_copper"),
                 },
             ),
             (
@@ -115234,7 +115315,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_copper_bars"),
                 },
             ),
             (
@@ -115302,7 +115383,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_copper_bulb"),
                 },
             ),
             (
@@ -115370,7 +115451,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_chain"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_copper_chain"),
                 },
             ),
             (
@@ -115438,7 +115519,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_chest"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_copper_chest"),
                 },
             ),
             (
@@ -115506,7 +115587,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_copper_door"),
                 },
             ),
             (
@@ -115574,7 +115655,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_golem_statue"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_oxidized_copper_golem_statue",
+                    ),
                 },
             ),
             (
@@ -115651,7 +115734,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_grate"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_copper_grate"),
                 },
             ),
             (
@@ -115719,7 +115802,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_lantern"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_oxidized_copper_lantern",
+                    ),
                 },
             ),
             (
@@ -115787,7 +115872,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_copper_trapdoor"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_oxidized_copper_trapdoor",
+                    ),
                 },
             ),
             (
@@ -115855,7 +115942,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_oxidized_cut_copper"),
                 },
             ),
             (
@@ -115923,7 +116010,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_cut_copper_slab"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_oxidized_cut_copper_slab",
+                    ),
                 },
             ),
             (
@@ -115991,7 +116080,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_cut_copper_stairs"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_oxidized_cut_copper_stairs",
+                    ),
                 },
             ),
             (
@@ -116059,7 +116150,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_oxidized_lightning_rod"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_oxidized_lightning_rod",
+                    ),
                 },
             ),
             (
@@ -116127,7 +116220,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_chiseled_copper"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_chiseled_copper",
+                    ),
                 },
             ),
             (
@@ -116195,7 +116290,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_weathered_copper"),
                 },
             ),
             (
@@ -116263,7 +116358,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_weathered_copper_bars"),
                 },
             ),
             (
@@ -116331,7 +116426,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_weathered_copper_bulb"),
                 },
             ),
             (
@@ -116399,7 +116494,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_chain"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_copper_chain",
+                    ),
                 },
             ),
             (
@@ -116467,7 +116564,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_chest"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_copper_chest",
+                    ),
                 },
             ),
             (
@@ -116535,7 +116634,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_weathered_copper_door"),
                 },
             ),
             (
@@ -116603,7 +116702,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_golem_statue"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_copper_golem_statue",
+                    ),
                 },
             ),
             (
@@ -116680,7 +116781,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_grate"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_copper_grate",
+                    ),
                 },
             ),
             (
@@ -116748,7 +116851,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_lantern"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_copper_lantern",
+                    ),
                 },
             ),
             (
@@ -116816,7 +116921,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_copper_trapdoor"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_copper_trapdoor",
+                    ),
                 },
             ),
             (
@@ -116884,7 +116991,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.waxed_weathered_cut_copper"),
                 },
             ),
             (
@@ -116952,7 +117059,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_cut_copper_slab"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_cut_copper_slab",
+                    ),
                 },
             ),
             (
@@ -117020,7 +117129,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_cut_copper_stairs"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_cut_copper_stairs",
+                    ),
                 },
             ),
             (
@@ -117088,7 +117199,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.waxed_weathered_lightning_rod"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.waxed_weathered_lightning_rod",
+                    ),
                 },
             ),
             (
@@ -117156,7 +117269,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wayfinder_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.wayfinder_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -117224,7 +117339,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_chiseled_copper"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_chiseled_copper"),
                 },
             ),
             (
@@ -117292,7 +117407,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper"),
                 },
             ),
             (
@@ -117360,7 +117475,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_bars"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_bars"),
                 },
             ),
             (
@@ -117428,7 +117543,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_bulb"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_bulb"),
                 },
             ),
             (
@@ -117496,7 +117611,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_chain"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_chain"),
                 },
             ),
             (
@@ -117564,7 +117679,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_chest"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_chest"),
                 },
             ),
             (
@@ -117632,7 +117747,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_door"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_door"),
                 },
             ),
             (
@@ -117700,7 +117815,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_golem_statue"),
+                    name: ItemNameValue::translation(
+                        "block.minecraft.weathered_copper_golem_statue",
+                    ),
                 },
             ),
             (
@@ -117777,7 +117894,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_grate"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_grate"),
                 },
             ),
             (
@@ -117845,7 +117962,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_lantern"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_lantern"),
                 },
             ),
             (
@@ -117913,7 +118030,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_copper_trapdoor"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_copper_trapdoor"),
                 },
             ),
             (
@@ -117981,7 +118098,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_cut_copper"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_cut_copper"),
                 },
             ),
             (
@@ -118049,7 +118166,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_cut_copper_slab"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_cut_copper_slab"),
                 },
             ),
             (
@@ -118117,7 +118234,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_cut_copper_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_cut_copper_stairs"),
                 },
             ),
             (
@@ -118185,7 +118302,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weathered_lightning_rod"),
+                    name: ItemNameValue::translation("block.minecraft.weathered_lightning_rod"),
                 },
             ),
             (
@@ -118253,7 +118370,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.weeping_vines"),
+                    name: ItemNameValue::translation("block.minecraft.weeping_vines"),
                 },
             ),
             (
@@ -118322,7 +118439,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.wet_sponge"),
+                    name: ItemNameValue::translation("block.minecraft.wet_sponge"),
                 },
             ),
             (
@@ -118390,7 +118507,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wheat"),
+                    name: ItemNameValue::translation("item.minecraft.wheat"),
                 },
             ),
             (
@@ -118459,7 +118576,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wheat_seeds"),
+                    name: ItemNameValue::translation("item.minecraft.wheat_seeds"),
                 },
             ),
             (
@@ -118528,7 +118645,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_banner"),
+                    name: ItemNameValue::translation("block.minecraft.white_banner"),
                 },
             ),
             (
@@ -118608,7 +118725,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_bed"),
+                    name: ItemNameValue::translation("block.minecraft.white_bed"),
                 },
             ),
             (
@@ -118676,7 +118793,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.white_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.white_bundle"),
                 },
             ),
             (
@@ -118745,7 +118862,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_candle"),
+                    name: ItemNameValue::translation("block.minecraft.white_candle"),
                 },
             ),
             (
@@ -118813,7 +118930,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.white_carpet"),
                 },
             ),
             (
@@ -118911,7 +119028,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.white_concrete"),
                 },
             ),
             (
@@ -118979,7 +119096,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.white_concrete_powder"),
                 },
             ),
             (
@@ -119047,7 +119164,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.white_concrete_slab"),
                 },
             ),
             (
@@ -119115,7 +119232,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.white_concrete_stairs"),
                 },
             ),
             (
@@ -119183,7 +119300,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.white_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.white_cushion"),
                 },
             ),
             (
@@ -119262,7 +119379,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.white_dye"),
+                    name: ItemNameValue::translation("item.minecraft.white_dye"),
                 },
             ),
             (
@@ -119336,7 +119453,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.white_glazed_terracotta"),
                 },
             ),
             (
@@ -119404,7 +119521,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.white_harness"),
+                    name: ItemNameValue::translation("item.minecraft.white_harness"),
                 },
             ),
             (
@@ -119488,7 +119605,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.white_shulker_box"),
                 },
             ),
             (
@@ -119557,7 +119674,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.white_stained_glass"),
                 },
             ),
             (
@@ -119625,7 +119742,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.white_stained_glass_pane"),
                 },
             ),
             (
@@ -119693,7 +119810,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.white_terracotta"),
                 },
             ),
             (
@@ -119761,7 +119878,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_tulip"),
+                    name: ItemNameValue::translation("block.minecraft.white_tulip"),
                 },
             ),
             (
@@ -119830,7 +119947,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_wool"),
+                    name: ItemNameValue::translation("block.minecraft.white_wool"),
                 },
             ),
             (
@@ -119909,7 +120026,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.white_wool_slab"),
                 },
             ),
             (
@@ -119988,7 +120105,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.white_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.white_wool_stairs"),
                 },
             ),
             (
@@ -120067,7 +120184,9 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wild_armor_trim_smithing_template"),
+                    name: ItemNameValue::translation(
+                        "item.minecraft.wild_armor_trim_smithing_template",
+                    ),
                 },
             ),
             (
@@ -120135,7 +120254,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.wildflowers"),
+                    name: ItemNameValue::translation("block.minecraft.wildflowers"),
                 },
             ),
             (
@@ -120211,7 +120330,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wind_charge"),
+                    name: ItemNameValue::translation("item.minecraft.wind_charge"),
                 },
             ),
             (
@@ -120279,7 +120398,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.witch_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.witch_spawn_egg"),
                 },
             ),
             (
@@ -120348,7 +120467,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.wither_rose"),
+                    name: ItemNameValue::translation("block.minecraft.wither_rose"),
                 },
             ),
             (
@@ -120417,7 +120536,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.wither_skeleton_skull"),
+                    name: ItemNameValue::translation("block.minecraft.wither_skeleton_skull"),
                 },
             ),
             (
@@ -120507,7 +120626,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wither_skeleton_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.wither_skeleton_spawn_egg"),
                 },
             ),
             (
@@ -120576,7 +120695,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wither_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.wither_spawn_egg"),
                 },
             ),
             (
@@ -120645,7 +120764,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wolf_armor"),
+                    name: ItemNameValue::translation("item.minecraft.wolf_armor"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -120754,7 +120873,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wolf_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.wolf_spawn_egg"),
                 },
             ),
             (
@@ -120823,7 +120942,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wooden_axe"),
+                    name: ItemNameValue::translation("item.minecraft.wooden_axe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -120959,7 +121078,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wooden_hoe"),
+                    name: ItemNameValue::translation("item.minecraft.wooden_hoe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -121095,7 +121214,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wooden_pickaxe"),
+                    name: ItemNameValue::translation("item.minecraft.wooden_pickaxe"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -121225,7 +121344,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wooden_shovel"),
+                    name: ItemNameValue::translation("item.minecraft.wooden_shovel"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -121361,7 +121480,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wooden_spear"),
+                    name: ItemNameValue::translation("item.minecraft.wooden_spear"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -121527,7 +121646,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.wooden_sword"),
+                    name: ItemNameValue::translation("item.minecraft.wooden_sword"),
                 },
             ),
             (Damage, &DamageImpl { damage: 0 }),
@@ -121662,7 +121781,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.woodland_mansion_map"),
+                    name: ItemNameValue::translation("item.minecraft.woodland_mansion_map"),
                 },
             ),
             (
@@ -121731,7 +121850,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.writable_book"),
+                    name: ItemNameValue::translation("item.minecraft.writable_book"),
                 },
             ),
             (
@@ -121803,7 +121922,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.written_book"),
+                    name: ItemNameValue::translation("item.minecraft.written_book"),
                 },
             ),
             (
@@ -121875,7 +121994,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_banner"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_banner"),
                 },
             ),
             (
@@ -121955,7 +122074,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_bed"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_bed"),
                 },
             ),
             (
@@ -122023,7 +122142,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.yellow_bundle"),
+                    name: ItemNameValue::translation("item.minecraft.yellow_bundle"),
                 },
             ),
             (
@@ -122092,7 +122211,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_candle"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_candle"),
                 },
             ),
             (
@@ -122160,7 +122279,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_carpet"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_carpet"),
                 },
             ),
             (
@@ -122258,7 +122377,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_concrete"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_concrete"),
                 },
             ),
             (
@@ -122326,7 +122445,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_concrete_powder"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_concrete_powder"),
                 },
             ),
             (
@@ -122394,7 +122513,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_concrete_slab"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_concrete_slab"),
                 },
             ),
             (
@@ -122462,7 +122581,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_concrete_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_concrete_stairs"),
                 },
             ),
             (
@@ -122530,7 +122649,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.yellow_cushion"),
+                    name: ItemNameValue::translation("item.minecraft.yellow_cushion"),
                 },
             ),
             (
@@ -122609,7 +122728,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.yellow_dye"),
+                    name: ItemNameValue::translation("item.minecraft.yellow_dye"),
                 },
             ),
             (
@@ -122683,7 +122802,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_glazed_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_glazed_terracotta"),
                 },
             ),
             (
@@ -122751,7 +122870,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.yellow_harness"),
+                    name: ItemNameValue::translation("item.minecraft.yellow_harness"),
                 },
             ),
             (
@@ -122835,7 +122954,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_poplar_leaves"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_poplar_leaves"),
                 },
             ),
             (
@@ -122904,7 +123023,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_shulker_box"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_shulker_box"),
                 },
             ),
             (
@@ -122973,7 +123092,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_stained_glass"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_stained_glass"),
                 },
             ),
             (
@@ -123041,7 +123160,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_stained_glass_pane"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_stained_glass_pane"),
                 },
             ),
             (
@@ -123109,7 +123228,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_terracotta"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_terracotta"),
                 },
             ),
             (
@@ -123177,7 +123296,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_wool"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_wool"),
                 },
             ),
             (
@@ -123256,7 +123375,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_wool_slab"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_wool_slab"),
                 },
             ),
             (
@@ -123335,7 +123454,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.yellow_wool_stairs"),
+                    name: ItemNameValue::translation("block.minecraft.yellow_wool_stairs"),
                 },
             ),
             (
@@ -123414,7 +123533,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.zoglin_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.zoglin_spawn_egg"),
                 },
             ),
             (
@@ -123483,7 +123602,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("block.minecraft.zombie_head"),
+                    name: ItemNameValue::translation("block.minecraft.zombie_head"),
                 },
             ),
             (
@@ -123582,7 +123701,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.zombie_horse_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.zombie_horse_spawn_egg"),
                 },
             ),
             (
@@ -123651,7 +123770,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.zombie_nautilus_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.zombie_nautilus_spawn_egg"),
                 },
             ),
             (
@@ -123720,7 +123839,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.zombie_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.zombie_spawn_egg"),
                 },
             ),
             (
@@ -123789,7 +123908,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.zombie_villager_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.zombie_villager_spawn_egg"),
                 },
             ),
             (
@@ -123858,7 +123977,7 @@ impl Item {
             (
                 ItemName,
                 &ItemNameImpl {
-                    name: Cow::Borrowed("item.minecraft.zombified_piglin_spawn_egg"),
+                    name: ItemNameValue::translation("item.minecraft.zombified_piglin_spawn_egg"),
                 },
             ),
             (
@@ -123922,20 +124041,18 @@ impl Item {
     #[must_use]
     #[allow(deprecated)]
     pub fn translated_name(&self) -> TextComponent {
-        let name = self
-            .components
+        self.components
             .iter()
             .find_map(|(id, data)| {
                 if id == &ItemName {
                     data.as_any()
                         .downcast_ref::<ItemNameImpl>()
-                        .map(|name| name.name.as_ref())
+                        .map(|name| name.name.to_text_component())
                 } else {
                     None
                 }
             })
-            .unwrap_or(self.registry_key);
-        TextComponent::translate(name, &[])
+            .unwrap_or_else(|| TextComponent::translate(self.registry_key, &[]))
     }
     #[doc = "Try to parse an item from a resource location string."]
     #[must_use]
@@ -127564,7 +127681,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const APPLE : Self = Self { id : 883 , registry_key : "minecraft:apple" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x17minecraft:use_animation\x08\x05value\x03eat\0\n\x17minecraft:use_modifiers\x01\x0Femit_vibrations\x01\x05\x0Cuse_duration\xCD\xCC\xCC?\x05\x11movement_modifier33\xB3>\x08\x0Bstart_using\x06always\0\n\x16minecraft:display_name\x08\x05value\x0Fitem.apple.name\0\t\titem_tags\x08\x02\x11minecraft:is_food\n\x0Fitem_properties\x01\x04foil\0\x01\rhand_equipped\0\x03\x0Emax_stack_size\x80\x01\x03\x11creative_category\x04\x03\ruse_animation\x02\x03\x0Bframe_count\x02\x03\x11enchantable_value\0\x01\x0Eshould_despawn\x01\x03\x0Cuse_duration@\x01\x0Eallow_off_hand\0\x08\x0Ecreative_group\0\x01\x12hidden_in_commands\x02\x01\x17can_destroy_in_creative\x01\x03\x06damage\0\x01\x0Eliquid_clipped\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x05apple\0\0\x08\x10enchantable_slot\x04none\x01\x0Fstacked_by_data\0\x05\x0Cmining_speed\0\0\x80?\0\n\x0Eminecraft:food\x05\x13saturation_modifier\x9A\x99\x99>\x03\tnutrition\x08\n\x11using_converts_to\0\x01\x0Ecan_always_eat\0\0\n\x0Eminecraft:tags\t\x04tags\x08\x02\x11minecraft:is_food\0\0\0" } ;
+    pub const APPLE : Self = Self { id : 883 , registry_key : "minecraft:apple" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x03\x11creative_category\x04\x03\x0Bframe_count\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x05apple\0\0\x08\x10enchantable_slot\x04none\x03\x0Cuse_duration@\x03\ruse_animation\x02\x03\x0Emax_stack_size\x80\x01\x03\x06damage\0\x01\rhand_equipped\0\x01\x04foil\0\x01\x0Eshould_despawn\x01\x01\x0Eliquid_clipped\0\x01\x12hidden_in_commands\x02\x05\x0Cmining_speed\0\0\x80?\x01\x0Fstacked_by_data\0\x01\x0Eallow_off_hand\0\x08\x0Ecreative_group\0\x01\x17can_destroy_in_creative\x01\x03\x11enchantable_value\0\0\t\titem_tags\x08\x02\x11minecraft:is_food\n\x16minecraft:display_name\x08\x05value\x0Fitem.apple.name\0\n\x0Eminecraft:tags\t\x04tags\x08\x02\x11minecraft:is_food\0\n\x17minecraft:use_animation\x08\x05value\x03eat\0\n\x17minecraft:use_modifiers\x05\x11movement_modifier33\xB3>\x01\x0Femit_vibrations\x01\x08\x0Bstart_using\x06always\x05\x0Cuse_duration\xCD\xCC\xCC?\0\n\x0Eminecraft:food\x03\tnutrition\x08\x01\x0Ecan_always_eat\0\n\x11using_converts_to\0\x05\x13saturation_modifier\x9A\x99\x99>\0\0\0" } ;
     pub const ARCHER_POTTERY_SHERD: Self = Self {
         id: 673,
         registry_key: "minecraft:archer_pottery_sherd",
@@ -127649,7 +127766,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BAKED_POTATO : Self = Self { id : 281 , registry_key : "minecraft:baked_potato" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\x11using_converts_to\0\x03\rcooldown_time\0\x03\ron_use_action\x01\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\tnutrition\n\x05\x13saturation_modifier\x9A\x99\x19?\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const BAKED_POTATO : Self = Self { id : 281 , registry_key : "minecraft:baked_potato" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\tnutrition\n\x05\x13saturation_modifier\x9A\x99\x19?\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x08\rcooldown_type\0\x03\rcooldown_time\0\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const BALLOON: Self = Self {
         id: 614,
         registry_key: "minecraft:balloon",
@@ -127902,7 +128019,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BEEF : Self = Self { id : 273 , registry_key : "minecraft:beef" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\x11using_converts_to\0\x01\x0Ecan_always_eat\0\x03\tnutrition\x06\x05\x13saturation_modifier\x9A\x99\x99>\x08\rcooldown_type\0\x03\ron_use_action\x01\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const BEEF : Self = Self { id : 273 , registry_key : "minecraft:beef" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\rcooldown_time\0\x03\tnutrition\x06\x08\rcooldown_type\0\x08\x11using_converts_to\0\x05\x13saturation_modifier\x9A\x99\x99>\x01\x0Ecan_always_eat\0\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const BEEHIVE: Self = Self {
         id: -219,
         registry_key: "minecraft:beehive",
@@ -127910,9 +128027,9 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BEETROOT : Self = Self { id : 285 , registry_key : "minecraft:beetroot" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x05\x13saturation_modifier\x9A\x99\x19?\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\tnutrition\x02\x03\rcooldown_time\0\x03\ron_use_action\x01\x08\x11using_converts_to\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const BEETROOT : Self = Self { id : 285 , registry_key : "minecraft:beetroot" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x03\tnutrition\x02\x05\x13saturation_modifier\x9A\x99\x19?\0\0\0" } ;
     pub const BEETROOT_SEEDS : Self = Self { id : 295 , registry_key : "minecraft:beetroot_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\rplant_at_face\x02up\x08\x0Bcrop_result\x12minecraft:beetroot\x01\x1Aplant_at_any_solid_surface\0\t\x08plant_at\x08\x02\x12minecraft:farmland\0\0\0" } ;
-    pub const BEETROOT_SOUP : Self = Self { id : 286 , registry_key : "minecraft:beetroot_soup" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x18minecraft:max_stack_size\x02\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\tnutrition\x0C\x03\ron_use_action\x01\x03\rcooldown_time\0\x08\rcooldown_type\0\x05\x13saturation_modifier\x9A\x99\x19?\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\x04bowl\0\0\0" } ;
+    pub const BEETROOT_SOUP : Self = Self { id : 286 , registry_key : "minecraft:beetroot_soup" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\x03\x18minecraft:max_stack_size\x02\n\x0Eminecraft:food\x08\rcooldown_type\0\x03\tnutrition\x0C\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x08\x11using_converts_to\x04bowl\x05\x13saturation_modifier\x9A\x99\x19?\0\0\0" } ;
     pub const BELL: Self = Self {
         id: -206,
         registry_key: "minecraft:bell",
@@ -128074,7 +128191,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BLACK_BUNDLE : Self = Self { id : 862 , registry_key : "minecraft:black_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x03\x11creative_category\x06\x03\x0Bframe_count\x02\x03\x0Emax_stack_size\x02\x03\ruse_animation\0\x01\x0Fstacked_by_data\0\x03\x06damage\0\x08\x10enchantable_slot\x04none\x01\x12hidden_in_commands\x02\x01\x04foil\0\x08\x0Ecreative_group\0\x01\rhand_equipped\0\x05\x0Cmining_speed\0\0\x80?\x03\x11enchantable_value\0\x01\x0Eallow_off_hand\0\x03\x0Cuse_duration\0\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x17bundle_black_open_front\x08\x07default\x0Cbundle_black\x08\x10bundle_open_back\x16bundle_black_open_back\0\0\x01\x0Eshould_despawn\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\t\titem_tags\0\0\0\0" } ;
+    pub const BLACK_BUNDLE : Self = Self { id : 862 , registry_key : "minecraft:black_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\t\titem_tags\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x03\x0Bframe_count\x02\x03\x11creative_category\x06\x01\x04foil\0\x05\x0Cmining_speed\0\0\x80?\x03\x0Cuse_duration\0\x01\x0Eliquid_clipped\0\x03\x11enchantable_value\0\x03\ruse_animation\0\x03\x06damage\0\x08\x10enchantable_slot\x04none\x01\x17can_destroy_in_creative\x01\x01\rhand_equipped\0\x03\x0Emax_stack_size\x02\x01\x0Eshould_despawn\x01\x01\x0Eallow_off_hand\0\x01\x12hidden_in_commands\x02\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x16bundle_black_open_back\x08\x11bundle_open_front\x17bundle_black_open_front\x08\x07default\x0Cbundle_black\0\0\x01\x0Fstacked_by_data\0\x08\x0Ecreative_group\0\0\n\x16minecraft:storage_item\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\0\0" } ;
     pub const BLACK_CANDLE: Self = Self {
         id: -428,
         registry_key: "minecraft:black_candle",
@@ -128292,7 +128409,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BLUE_BUNDLE : Self = Self { id : 863 , registry_key : "minecraft:blue_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\t\titem_tags\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x0Fitem_properties\x03\x11enchantable_value\0\x01\x04foil\0\x08\x0Ecreative_group\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Bbundle_blue\x08\x11bundle_open_front\x16bundle_blue_open_front\x08\x10bundle_open_back\x15bundle_blue_open_back\0\0\x03\x06damage\0\x01\rhand_equipped\0\x03\ruse_animation\0\x08\x10enchantable_slot\x04none\x05\x0Cmining_speed\0\0\x80?\x03\x0Cuse_duration\0\x01\x12hidden_in_commands\x02\x03\x11creative_category\x06\x01\x0Fstacked_by_data\0\x03\x0Bframe_count\x02\x03\x0Emax_stack_size\x02\x01\x0Eallow_off_hand\0\x01\x0Eliquid_clipped\0\x01\x0Eshould_despawn\x01\x01\x17can_destroy_in_creative\x01\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\x03\tmax_slots\x80\x01\0\0\0" } ;
+    pub const BLUE_BUNDLE : Self = Self { id : 863 , registry_key : "minecraft:blue_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x0Fitem_properties\x01\x0Fstacked_by_data\0\x01\x0Eallow_off_hand\0\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x15bundle_blue_open_back\x08\x07default\x0Bbundle_blue\x08\x11bundle_open_front\x16bundle_blue_open_front\0\0\x08\x0Ecreative_group\0\x01\x12hidden_in_commands\x02\x01\rhand_equipped\0\x03\x0Cuse_duration\0\x03\x0Emax_stack_size\x02\x01\x04foil\0\x03\x11enchantable_value\0\x01\x17can_destroy_in_creative\x01\x01\x0Eshould_despawn\x01\x05\x0Cmining_speed\0\0\x80?\x01\x0Eliquid_clipped\0\x03\x11creative_category\x06\x03\ruse_animation\0\x03\x06damage\0\x03\x0Bframe_count\x02\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\t\titem_tags\0\0\0\0" } ;
     pub const BLUE_CANDLE: Self = Self {
         id: -424,
         registry_key: "minecraft:blue_candle",
@@ -128573,8 +128690,8 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BREAD : Self = Self { id : 261 , registry_key : "minecraft:bread" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x03\tnutrition\n\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x19?\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\0\x03\x16minecraft:use_duration@\0\0" } ;
-    pub const BREEZE_ROD : Self = Self { id : 879 , registry_key : "minecraft:breeze_rod" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x05\x0Cmining_speed\0\0\x80?\x03\ruse_animation\0\x01\x0Eliquid_clipped\0\x03\x11enchantable_value\0\x03\x0Emax_stack_size\x80\x01\x01\x12hidden_in_commands\x02\x08\x0Ecreative_group\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\nbreeze_rod\0\0\x01\x04foil\0\x01\x0Fstacked_by_data\0\x08\x10enchantable_slot\x04none\x03\x0Cuse_duration\0\x03\x11creative_category\x08\x01\x17can_destroy_in_creative\x01\x03\x06damage\0\x01\rhand_equipped\x01\x01\x0Eshould_despawn\x01\x01\x0Eallow_off_hand\0\x03\x0Bframe_count\x02\0\n\x16minecraft:display_name\x08\x05value\x14item.breeze_rod.name\0\t\titem_tags\0\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\0\0" } ;
+    pub const BREAD : Self = Self { id : 261 , registry_key : "minecraft:bread" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\ron_use_action\x01\x05\x13saturation_modifier\x9A\x99\x19?\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\x11using_converts_to\0\x03\tnutrition\n\x03\rcooldown_time\0\0\0\0" } ;
+    pub const BREEZE_ROD : Self = Self { id : 879 , registry_key : "minecraft:breeze_rod" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:display_name\x08\x05value\x14item.breeze_rod.name\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x0Fitem_properties\x03\x0Cuse_duration\0\x03\x11creative_category\x08\x01\x0Eliquid_clipped\0\x01\x04foil\0\x01\x0Fstacked_by_data\0\x03\x11enchantable_value\0\x08\x10enchantable_slot\x04none\x03\x0Bframe_count\x02\x01\x12hidden_in_commands\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\nbreeze_rod\0\0\x05\x0Cmining_speed\0\0\x80?\x03\x0Emax_stack_size\x80\x01\x03\ruse_animation\0\x03\x06damage\0\x01\x0Eallow_off_hand\0\x08\x0Ecreative_group\0\x01\x17can_destroy_in_creative\x01\x01\rhand_equipped\x01\x01\x0Eshould_despawn\x01\0\t\titem_tags\0\0\0\0" } ;
     pub const BREEZE_SPAWN_EGG: Self = Self {
         id: 506,
         registry_key: "minecraft:breeze_spawn_egg",
@@ -128638,7 +128755,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BROWN_BUNDLE : Self = Self { id : 864 , registry_key : "minecraft:brown_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x03\ruse_animation\0\x01\rhand_equipped\0\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x17bundle_brown_open_front\x08\x07default\x0Cbundle_brown\x08\x10bundle_open_back\x16bundle_brown_open_back\0\0\x01\x0Eallow_off_hand\0\x05\x0Cmining_speed\0\0\x80?\x03\x11creative_category\x06\x03\x0Cuse_duration\0\x03\x06damage\0\x08\x10enchantable_slot\x04none\x03\x0Bframe_count\x02\x03\x0Emax_stack_size\x02\x01\x0Eshould_despawn\x01\x01\x17can_destroy_in_creative\x01\x08\x0Ecreative_group\0\x01\x04foil\0\x01\x12hidden_in_commands\x02\x03\x11enchantable_value\0\x01\x0Fstacked_by_data\0\x01\x0Eliquid_clipped\0\0\t\titem_tags\0\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\0\0\0" } ;
+    pub const BROWN_BUNDLE : Self = Self { id : 864 , registry_key : "minecraft:brown_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x08\x0Ecreative_group\0\x01\x0Eshould_despawn\x01\x03\x0Cuse_duration\0\x03\x0Bframe_count\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Cbundle_brown\x08\x10bundle_open_back\x16bundle_brown_open_back\x08\x11bundle_open_front\x17bundle_brown_open_front\0\0\x01\x0Eallow_off_hand\0\x01\x12hidden_in_commands\x02\x03\x11enchantable_value\0\x03\x06damage\0\x03\ruse_animation\0\x08\x10enchantable_slot\x04none\x01\rhand_equipped\0\x03\x0Emax_stack_size\x02\x03\x11creative_category\x06\x01\x04foil\0\x01\x17can_destroy_in_creative\x01\x01\x0Eliquid_clipped\0\x01\x0Fstacked_by_data\0\x05\x0Cmining_speed\0\0\x80?\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\t\titem_tags\0\0\0\0" } ;
     pub const BROWN_CANDLE: Self = Self {
         id: -425,
         registry_key: "minecraft:brown_candle",
@@ -128856,7 +128973,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const BUNDLE : Self = Self { id : 865 , registry_key : "minecraft:bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x0Fitem_properties\x08\x0Ecreative_group\0\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x01\x17can_destroy_in_creative\x01\x01\rhand_equipped\0\x03\x0Cuse_duration\0\x03\x06damage\0\x05\x0Cmining_speed\0\0\x80?\x08\x10enchantable_slot\x04none\x03\x11creative_category\x06\x03\x0Bframe_count\x02\x03\ruse_animation\0\x03\x11enchantable_value\0\x03\x0Emax_stack_size\x02\x01\x12hidden_in_commands\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x06bundle\x08\x10bundle_open_back\x10bundle_open_back\x08\x11bundle_open_front\x11bundle_open_front\0\0\x01\x0Eallow_off_hand\0\x01\x04foil\0\x01\x0Eliquid_clipped\0\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\t\titem_tags\0\0\0\0" } ;
+    pub const BUNDLE : Self = Self { id : 865 , registry_key : "minecraft:bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\t\titem_tags\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\x03\tmax_slots\x80\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\0\n\x0Fitem_properties\x01\x17can_destroy_in_creative\x01\x03\x06damage\0\x08\x10enchantable_slot\x04none\x03\x0Bframe_count\x02\x03\x0Emax_stack_size\x02\x01\x0Fstacked_by_data\0\x03\ruse_animation\0\x03\x11creative_category\x06\x05\x0Cmining_speed\0\0\x80?\x03\x11enchantable_value\0\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x11bundle_open_front\x08\x07default\x06bundle\x08\x10bundle_open_back\x10bundle_open_back\0\0\x03\x0Cuse_duration\0\x01\x0Eliquid_clipped\0\x01\rhand_equipped\0\x08\x0Ecreative_group\0\x01\x0Eallow_off_hand\0\x01\x12hidden_in_commands\x02\x01\x0Eshould_despawn\x01\x01\x04foil\0\0\0\0" } ;
     pub const BURN_POTTERY_SHERD: Self = Self {
         id: 677,
         registry_key: "minecraft:burn_pottery_sherd",
@@ -128920,7 +129037,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const CAMERA : Self = Self { id : 609 , registry_key : "minecraft:camera" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x08\x0Fminecraft:block\x10minecraft:camera\n\x10minecraft:camera\x05\x17black_bars_screen_ratio\n\xD7\xA3=\x05\x10shutter_duration\xCD\xCCL>\x05\x14shutter_screen_ratio\0\0\0?\x05\x13slide_away_duration\xCD\xCCL>\x05\x10picture_duration\0\0\x80?\x05\x13black_bars_duration\xCD\xCCL>\0\x03\x16minecraft:use_duration\xC0\x9A\x0C\0\0" } ;
+    pub const CAMERA : Self = Self { id : 609 , registry_key : "minecraft:camera" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x08\x0Fminecraft:block\x10minecraft:camera\n\x10minecraft:camera\x05\x13black_bars_duration\xCD\xCCL>\x05\x17black_bars_screen_ratio\n\xD7\xA3=\x05\x14shutter_screen_ratio\0\0\0?\x05\x13slide_away_duration\xCD\xCCL>\x05\x10picture_duration\0\0\x80?\x05\x10shutter_duration\xCD\xCCL>\0\x03\x16minecraft:use_duration\xC0\x9A\x0C\0\0" } ;
     pub const CAMPFIRE: Self = Self {
         id: 601,
         registry_key: "minecraft:campfire",
@@ -128949,7 +129066,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const CARROT : Self = Self { id : 279 , registry_key : "minecraft:carrot" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\x03\tnutrition\x06\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x19?\x08\x11using_converts_to\0\0\n\x0Eminecraft:seed\x01\x1Aplant_at_any_solid_surface\0\x08\x0Bcrop_result\x11minecraft:carrots\x08\rplant_at_face\x02up\t\x08plant_at\x08\x02\x12minecraft:farmland\0\0\0" } ;
+    pub const CARROT : Self = Self { id : 279 , registry_key : "minecraft:carrot" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\x05\x13saturation_modifier\x9A\x99\x19?\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x03\tnutrition\x06\x08\x11using_converts_to\0\0\n\x0Eminecraft:seed\x08\x0Bcrop_result\x11minecraft:carrots\x08\rplant_at_face\x02up\t\x08plant_at\x08\x02\x12minecraft:farmland\x01\x1Aplant_at_any_solid_surface\0\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const CARROT_ON_A_STICK: Self = Self {
         id: 527,
         registry_key: "minecraft:carrot_on_a_stick",
@@ -129251,7 +129368,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const CHICKEN : Self = Self { id : 275 , registry_key : "minecraft:chicken" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\t\x07effects\n\x02\x08\x04name\x06hunger\x03\tamplifier\0\x05\x06chance\x9A\x99\x99>\x08\rdescriptionId\rpotion.hunger\x03\x08duration<\x03\x02id\"\0\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99>\x08\x11using_converts_to\0\x03\ron_use_action\x01\x03\tnutrition\x04\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const CHICKEN : Self = Self { id : 275 , registry_key : "minecraft:chicken" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\ron_use_action\x01\x08\rcooldown_type\0\x08\x11using_converts_to\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x03\tnutrition\x04\t\x07effects\n\x02\x08\x04name\x06hunger\x08\rdescriptionId\rpotion.hunger\x05\x06chance\x9A\x99\x99>\x03\x08duration<\x03\tamplifier\0\x03\x02id\"\0\x05\x13saturation_modifier\x9A\x99\x99>\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const CHICKEN_SPAWN_EGG: Self = Self {
         id: 439,
         registry_key: "minecraft:chicken_spawn_egg",
@@ -129371,7 +129488,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const CHORUS_FRUIT : Self = Self { id : 568 , registry_key : "minecraft:chorus_fruit" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\rcooldown_time(\x08\rcooldown_type\x0Bchorusfruit\x01\x0Ecan_always_eat\x01\x08\x11using_converts_to\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99>\x03\tnutrition\x08\x03\ron_use_action\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const CHORUS_FRUIT : Self = Self { id : 568 , registry_key : "minecraft:chorus_fruit" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x01\x0Ecan_always_eat\x01\x05\x13saturation_modifier\x9A\x99\x99>\x08\x11using_converts_to\0\x03\tnutrition\x08\x03\ron_use_action\0\x03\rcooldown_time(\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\x0Bchorusfruit\0\0\0" } ;
     pub const CHORUS_PLANT: Self = Self {
         id: 240,
         registry_key: "minecraft:chorus_plant",
@@ -129596,7 +129713,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const COD : Self = Self { id : 264 , registry_key : "minecraft:cod" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x01\x19minecraft:stacked_by_data\x01\n\x0Eminecraft:food\x03\tnutrition\x04\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x05\x13saturation_modifier\xCD\xCC\xCC=\x08\rcooldown_type\0\x03\ron_use_action\x01\x08\x11using_converts_to\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const COD : Self = Self { id : 264 , registry_key : "minecraft:cod" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\ron_use_action\x01\x08\x11using_converts_to\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x03\tnutrition\x04\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x05\x13saturation_modifier\xCD\xCC\xCC=\0\x01\x19minecraft:stacked_by_data\x01\0\0" } ;
     pub const COD_BUCKET: Self = Self {
         id: 367,
         registry_key: "minecraft:cod_bucket",
@@ -129723,14 +129840,14 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const COOKED_BEEF : Self = Self { id : 274 , registry_key : "minecraft:cooked_beef" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\ron_use_action\x01\x05\x13saturation_modifier\xCD\xCCL?\x03\rcooldown_time\0\x08\x11using_converts_to\0\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\x03\tnutrition\x10\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\0\0" } ;
-    pub const COOKED_CHICKEN : Self = Self { id : 276 , registry_key : "minecraft:cooked_chicken" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\ron_use_action\x01\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\x11using_converts_to\0\x05\x13saturation_modifier\x9A\x99\x19?\x03\tnutrition\x0C\x03\rcooldown_time\0\0\x03\x16minecraft:use_duration@\0\0" } ;
-    pub const COOKED_COD : Self = Self { id : 268 , registry_key : "minecraft:cooked_cod" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x03\ron_use_action\x01\x03\rcooldown_time\0\x08\rcooldown_type\0\x03\tnutrition\n\x05\x13saturation_modifier\x9A\x99\x19?\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\x03\x16minecraft:use_duration@\x01\x19minecraft:stacked_by_data\x01\0\0" } ;
-    pub const COOKED_MUTTON : Self = Self { id : 561 , registry_key : "minecraft:cooked_mutton" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x05\x13saturation_modifier\xCD\xCCL?\x03\tnutrition\x0C\x03\ron_use_action\x01\x08\x11using_converts_to\0\x08\rcooldown_type\0\0\x03\x16minecraft:use_duration@\0\0" } ;
-    pub const COOKED_PORKCHOP : Self = Self { id : 263 , registry_key : "minecraft:cooked_porkchop" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\ron_use_action\x01\x05\x13saturation_modifier\xCD\xCCL?\x08\rcooldown_type\0\x03\tnutrition\x10\x08\x11using_converts_to\0\x03\rcooldown_time\0\x01\x0Ecan_always_eat\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\x03\x16minecraft:use_duration@\0\0" } ;
-    pub const COOKED_RABBIT : Self = Self { id : 289 , registry_key : "minecraft:cooked_rabbit" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\rcooldown_type\0\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x19?\x08\x11using_converts_to\0\x01\x0Ecan_always_eat\0\x03\tnutrition\n\0\x03\x16minecraft:use_duration@\0\0" } ;
-    pub const COOKED_SALMON : Self = Self { id : 269 , registry_key : "minecraft:cooked_salmon" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\x08\rcooldown_type\0\x03\tnutrition\x0C\x05\x13saturation_modifier\xCD\xCCL?\x03\rcooldown_time\0\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\0\x01\x19minecraft:stacked_by_data\x01\x03\x16minecraft:use_duration@\0\0" } ;
-    pub const COOKIE : Self = Self { id : 271 , registry_key : "minecraft:cookie" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x05\x13saturation_modifier\xCD\xCC\xCC=\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x08\x11using_converts_to\0\x03\tnutrition\x04\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x03\ron_use_action\x01\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const COOKED_BEEF : Self = Self { id : 274 , registry_key : "minecraft:cooked_beef" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\tnutrition\x10\x03\ron_use_action\x01\x08\rcooldown_type\0\x05\x13saturation_modifier\xCD\xCCL?\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\x11using_converts_to\0\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const COOKED_CHICKEN : Self = Self { id : 276 , registry_key : "minecraft:cooked_chicken" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x03\tnutrition\x0C\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x19?\x03\rcooldown_time\0\x08\rcooldown_type\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const COOKED_COD : Self = Self { id : 268 , registry_key : "minecraft:cooked_cod" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x01\x19minecraft:stacked_by_data\x01\n\x0Eminecraft:food\x03\ron_use_action\x01\x03\tnutrition\n\x08\x11using_converts_to\0\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x19?\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const COOKED_MUTTON : Self = Self { id : 561 , registry_key : "minecraft:cooked_mutton" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\rcooldown_type\0\x05\x13saturation_modifier\xCD\xCCL?\x03\tnutrition\x0C\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\x11using_converts_to\0\x03\rcooldown_time\0\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const COOKED_PORKCHOP : Self = Self { id : 263 , registry_key : "minecraft:cooked_porkchop" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\x05\x13saturation_modifier\xCD\xCCL?\x08\x11using_converts_to\0\x03\rcooldown_time\0\x03\tnutrition\x10\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const COOKED_RABBIT : Self = Self { id : 289 , registry_key : "minecraft:cooked_rabbit" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x19?\x08\x11using_converts_to\0\x03\tnutrition\n\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\ron_use_action\x01\x08\rcooldown_type\0\0\0\0" } ;
+    pub const COOKED_SALMON : Self = Self { id : 269 , registry_key : "minecraft:cooked_salmon" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x05\x13saturation_modifier\xCD\xCCL?\x03\rcooldown_time\0\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x03\tnutrition\x0C\x03\ron_use_action\x01\0\x01\x19minecraft:stacked_by_data\x01\0\0" } ;
+    pub const COOKIE : Self = Self { id : 271 , registry_key : "minecraft:cookie" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\ron_use_action\x01\x03\rcooldown_time\0\x05\x13saturation_modifier\xCD\xCC\xCC=\x01\x0Ecan_always_eat\0\x03\tnutrition\x04\x08\rcooldown_type\0\x08\x11using_converts_to\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\0\0" } ;
     pub const COPPER_AXE: Self = Self {
         id: 752,
         registry_key: "minecraft:copper_axe",
@@ -129892,7 +130009,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const COPPER_SPEAR : Self = Self { id : 855 , registry_key : "minecraft:copper_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:tags\t\x04tags\x08\x04\x15minecraft:copper_tier\x12minecraft:is_spear\0\n\x12minecraft:cooldown\x08\x08category\x05spear\x05\x08duration\x9A\x99Y?\x08\x04type\x06attack\0\n\x15minecraft:enchantable\x01\x05value\r\x08\x04slot\x0Bmelee_spear\0\t\titem_tags\x08\x04\x15minecraft:copper_tier\x12minecraft:is_spear\n\x14minecraft:durability\x03\x0Emax_durability\xFC\x02\n\rdamage_chance\x03\x03max\xC8\x01\x03\x03min\0\0\0\n\x0Fitem_properties\x03\x0Emax_stack_size\x02\x01\x17can_destroy_in_creative\x01\x01\x0Eallow_off_hand\0\x01\x04foil\0\x03\x06damage\x04\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Ccopper_spear\0\0\x01\x0Eliquid_clipped\0\x01\x0Eshould_despawn\x01\x03\x0Cuse_duration\x80\xE4\xAF\x01\x03\ruse_animation\0\x01\rhand_equipped\x01\x08\x0Ecreative_group\0\x03\x0Bframe_count\x02\x05\x0Cmining_speed\0\0\x80?\x03\x11creative_category\x06\x08\x10enchantable_slot\x0Bmelee_spear\x03\x11enchantable_value\x1A\x01\x12hidden_in_commands\x02\x01\x0Fstacked_by_data\0\0\n\x18minecraft:swing_duration\x05\x05value\x9A\x99Y?\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\x05\rhitbox_margin\0\0\x80>\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\x02\x05delay\r\0\n\x14knockback_conditions\x02\x0Cmax_duration\xA5\0\x05\tmin_speed33\xA3@\x05\x12min_relative_speed\0\0\0\0\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\x05\x11damage_multiplier\x85\xEBQ?\n\x11damage_conditions\x05\tmin_speed\0\0\0\0\x02\x0Cmax_duration\xFA\0\x05\x12min_relative_speed33\x93@\0\x05\x0Fdamage_modifier\0\0\0\0\n\x13dismount_conditions\x05\x12min_relative_speed\0\0\0\0\x02\x0Cmax_durationP\0\x05\tmin_speed\0\0@A\0\0\0\n\x10minecraft:damage\x02\x05value\x02\0\0\n\x17minecraft:use_modifiers\x08\x0Bstart_sound\x15item.copper_spear.use\x08\x0Bstart_using\x06always\x01\x0Femit_vibrations\0\x05\x0Cuse_duration\0\xA0\x8CG\x05\x11movement_modifier\0\0\x80?\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x19minecraft:piercing_weapon\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x05\rhitbox_margin\0\0\x80>\0\n\x16minecraft:swing_sounds\x08\nattack_hit\x1Citem.copper_spear.attack_hit\x08\x0Battack_miss\x1Ditem.copper_spear.attack_miss\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\x08\rrepair_amount)context.other->query.remaining_durability\t\x05items\n\x02\x08\x04name\x16minecraft:copper_spear\0\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\t\x05items\n\x02\x08\x04name\x16minecraft:copper_ingot\0\0\0\n\x16minecraft:display_name\x08\x05value\x16item.copper_spear.name\0\0\0" } ;
+    pub const COPPER_SPEAR : Self = Self { id : 855 , registry_key : "minecraft:copper_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\t\titem_tags\x08\x04\x15minecraft:copper_tier\x12minecraft:is_spear\n\x14minecraft:durability\x03\x0Emax_durability\xFC\x02\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\x05\x0Fdamage_modifier\0\0\0\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x02\x05delay\r\0\n\x14knockback_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\x02\x0Cmax_duration\xA5\0\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\x05\rhitbox_margin\0\0\x80>\n\x11damage_conditions\x05\tmin_speed\0\0\0\0\x02\x0Cmax_duration\xFA\0\x05\x12min_relative_speed33\x93@\0\n\x13dismount_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\0@A\x02\x0Cmax_durationP\0\0\x05\x11damage_multiplier\x85\xEBQ?\0\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x15minecraft:copper_tier\x12minecraft:is_spear\0\n\x12minecraft:cooldown\x08\x08category\x05spear\x08\x04type\x06attack\x05\x08duration\x9A\x99Y?\0\n\x16minecraft:display_name\x08\x05value\x16item.copper_spear.name\0\n\x17minecraft:use_modifiers\x01\x0Femit_vibrations\0\x05\x0Cuse_duration\0\xA0\x8CG\x08\x0Bstart_using\x06always\x08\x0Bstart_sound\x15item.copper_spear.use\x05\x11movement_modifier\0\0\x80?\0\n\x19minecraft:piercing_weapon\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\x05\rhitbox_margin\0\0\x80>\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\0\n\x0Fitem_properties\x08\x0Ecreative_group\0\x03\x11creative_category\x06\x01\x17can_destroy_in_creative\x01\x03\x11enchantable_value\x1A\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Ccopper_spear\0\0\x01\x0Fstacked_by_data\0\x01\x0Eallow_off_hand\0\x03\x06damage\x04\x03\ruse_animation\0\x03\x0Bframe_count\x02\x03\x0Cuse_duration\x80\xE4\xAF\x01\x01\x04foil\0\x03\x0Emax_stack_size\x02\x01\rhand_equipped\x01\x01\x0Eshould_despawn\x01\x01\x0Eliquid_clipped\0\x08\x10enchantable_slot\x0Bmelee_spear\x05\x0Cmining_speed\0\0\x80?\x01\x12hidden_in_commands\x02\0\n\x10minecraft:damage\x02\x05value\x02\0\0\n\x15minecraft:enchantable\x01\x05value\r\x08\x04slot\x0Bmelee_spear\0\n\x16minecraft:swing_sounds\x08\nattack_hit\x1Citem.copper_spear.attack_hit\x08\x0Battack_miss\x1Ditem.copper_spear.attack_miss\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\t\x05items\n\x02\x08\x04name\x16minecraft:copper_spear\0\x08\rrepair_amount)context.other->query.remaining_durability\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\t\x05items\n\x02\x08\x04name\x16minecraft:copper_ingot\0\0\0\n\x18minecraft:swing_duration\x05\x05value\x9A\x99Y?\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\0\0" } ;
     pub const COPPER_SWORD: Self = Self {
         id: 749,
         registry_key: "minecraft:copper_sword",
@@ -130257,7 +130374,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const CYAN_BUNDLE : Self = Self { id : 866 , registry_key : "minecraft:cyan_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:storage_item\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\0\t\titem_tags\0\0\n\x0Fitem_properties\x03\x0Bframe_count\x02\x03\x11enchantable_value\0\x01\x17can_destroy_in_creative\x01\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x16bundle_cyan_open_front\x08\x10bundle_open_back\x15bundle_cyan_open_back\x08\x07default\x0Bbundle_cyan\0\0\x05\x0Cmining_speed\0\0\x80?\x03\x06damage\0\x01\x0Eshould_despawn\x01\x01\x0Eliquid_clipped\0\x01\x0Fstacked_by_data\0\x03\ruse_animation\0\x01\rhand_equipped\0\x03\x11creative_category\x06\x01\x0Eallow_off_hand\0\x01\x12hidden_in_commands\x02\x03\x0Cuse_duration\0\x03\x0Emax_stack_size\x02\x08\x0Ecreative_group\0\x01\x04foil\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\0\0" } ;
+    pub const CYAN_BUNDLE : Self = Self { id : 866 , registry_key : "minecraft:cyan_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:storage_item\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\0\n\x0Fitem_properties\x01\x12hidden_in_commands\x02\x03\x0Bframe_count\x02\x03\x11creative_category\x06\x03\x06damage\0\x01\rhand_equipped\0\x01\x17can_destroy_in_creative\x01\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\0\x01\x0Eallow_off_hand\0\x03\ruse_animation\0\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x15bundle_cyan_open_back\x08\x07default\x0Bbundle_cyan\x08\x11bundle_open_front\x16bundle_cyan_open_front\0\0\x03\x11enchantable_value\0\x01\x0Eliquid_clipped\0\x01\x0Eshould_despawn\x01\x08\x10enchantable_slot\x04none\x05\x0Cmining_speed\0\0\x80?\x08\x0Ecreative_group\0\x01\x04foil\0\x03\x0Emax_stack_size\x02\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\t\titem_tags\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\0\0" } ;
     pub const CYAN_CANDLE: Self = Self {
         id: -422,
         registry_key: "minecraft:cyan_candle",
@@ -131021,7 +131138,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const DIAMOND_SPEAR : Self = Self { id : 856 , registry_key : "minecraft:diamond_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x18minecraft:swing_duration\x05\x05valueff\x86?\0\n\x10minecraft:damage\x02\x05value\x04\0\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\t\x05items\n\x02\x08\x04name\x17minecraft:diamond_spear\0\x08\rrepair_amount)context.other->query.remaining_durability\0\t\x05items\n\x02\x08\x04name\x11minecraft:diamond\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\n\x14minecraft:durability\x03\x0Emax_durability\xB0\x18\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\0\n\x12minecraft:cooldown\x05\x08durationff\x86?\x08\x08category\x05spear\x08\x04type\x06attack\0\n\x16minecraft:display_name\x08\x05value\x17item.diamond_spear.name\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x13dismount_conditions\x02\x0Cmax_duration<\0\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\0 A\0\n\x11damage_conditions\x02\x0Cmax_duration\xC8\0\x05\tmin_speed\0\0\0\0\x05\x12min_relative_speed33\x93@\0\x05\rhitbox_margin\0\0\x80>\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x14knockback_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\x02\x0Cmax_duration\x82\0\0\x05\x0Fdamage_modifier\0\0\0\0\x05\x11damage_multiplier\x9A\x99\x89?\x02\x05delay\n\0\0\0\n\x17minecraft:use_modifiers\x01\x0Femit_vibrations\0\x08\x0Bstart_sound\x16item.diamond_spear.use\x05\x0Cuse_duration\0\xA0\x8CG\x08\x0Bstart_using\x06always\x05\x11movement_modifier\0\0\x80?\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x19minecraft:piercing_weapon\x05\rhitbox_margin\0\0\x80>\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\0\n\x0Eminecraft:tags\t\x04tags\x08\x06\x16minecraft:diamond_tier\x1Dminecraft:transformable_items\x12minecraft:is_spear\0\n\x0Fitem_properties\x01\x0Eallow_off_hand\0\x08\x0Ecreative_group\0\x08\x10enchantable_slot\x0Bmelee_spear\x03\x11enchantable_value\x14\x03\x06damage\x08\x03\x0Emax_stack_size\x02\x01\x04foil\0\x03\x11creative_category\x06\x01\rhand_equipped\x01\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x05\x0Cmining_speed\0\0\x80?\x03\x0Bframe_count\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\rdiamond_spear\0\0\x03\x0Cuse_duration\x80\xE4\xAF\x01\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x01\x12hidden_in_commands\x02\x03\ruse_animation\0\0\n\x15minecraft:enchantable\x01\x05value\n\x08\x04slot\x0Bmelee_spear\0\n\x16minecraft:swing_sounds\x08\x0Battack_miss\x1Eitem.diamond_spear.attack_miss\x08\nattack_hit\x1Ditem.diamond_spear.attack_hit\0\t\titem_tags\x08\x06\x16minecraft:diamond_tier\x1Dminecraft:transformable_items\x12minecraft:is_spear\0\0" } ;
+    pub const DIAMOND_SPEAR : Self = Self { id : 856 , registry_key : "minecraft:diamond_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x12minecraft:cooldown\x08\x08category\x05spear\x05\x08durationff\x86?\x08\x04type\x06attack\0\n\x17minecraft:use_modifiers\x08\x0Bstart_using\x06always\x05\x0Cuse_duration\0\xA0\x8CG\x08\x0Bstart_sound\x16item.diamond_spear.use\x01\x0Femit_vibrations\0\x05\x11movement_modifier\0\0\x80?\0\n\x0Eminecraft:tags\t\x04tags\x08\x06\x16minecraft:diamond_tier\x1Dminecraft:transformable_items\x12minecraft:is_spear\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x14knockback_conditions\x02\x0Cmax_duration\x82\0\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\0\n\x13dismount_conditions\x02\x0Cmax_duration<\0\x05\tmin_speed\0\0 A\x05\x12min_relative_speed\0\0\0\0\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x05\rhitbox_margin\0\0\x80>\n\x11damage_conditions\x05\x12min_relative_speed33\x93@\x05\tmin_speed\0\0\0\0\x02\x0Cmax_duration\xC8\0\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\x05\x0Fdamage_modifier\0\0\0\0\x02\x05delay\n\0\x05\x11damage_multiplier\x9A\x99\x89?\0\0\n\x14minecraft:durability\x03\x0Emax_durability\xB0\x18\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\0\n\x19minecraft:piercing_weapon\x05\rhitbox_margin\0\0\x80>\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\0\n\x16minecraft:swing_sounds\x08\x0Battack_miss\x1Eitem.diamond_spear.attack_miss\x08\nattack_hit\x1Ditem.diamond_spear.attack_hit\0\n\x10minecraft:damage\x02\x05value\x04\0\0\n\x15minecraft:enchantable\x01\x05value\n\x08\x04slot\x0Bmelee_spear\0\t\titem_tags\x08\x06\x16minecraft:diamond_tier\x1Dminecraft:transformable_items\x12minecraft:is_spear\n\x0Fitem_properties\x08\x10enchantable_slot\x0Bmelee_spear\x08\x0Ecreative_group\0\x03\x11enchantable_value\x14\n\x0Eminecraft:icon\n\x08textures\x08\x07default\rdiamond_spear\0\0\x01\x12hidden_in_commands\x02\x01\x0Eliquid_clipped\0\x03\x0Emax_stack_size\x02\x05\x0Cmining_speed\0\0\x80?\x03\ruse_animation\0\x03\x0Cuse_duration\x80\xE4\xAF\x01\x03\x0Bframe_count\x02\x01\x17can_destroy_in_creative\x01\x01\x04foil\0\x01\x0Fstacked_by_data\0\x03\x06damage\x08\x01\x0Eallow_off_hand\0\x03\x11creative_category\x06\x01\rhand_equipped\x01\x01\x0Eshould_despawn\x01\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\x08\rrepair_amount)context.other->query.remaining_durability\t\x05items\n\x02\x08\x04name\x17minecraft:diamond_spear\0\0\t\x05items\n\x02\x08\x04name\x11minecraft:diamond\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\n\x16minecraft:display_name\x08\x05value\x17item.diamond_spear.name\0\n\x18minecraft:swing_duration\x05\x05valueff\x86?\0\0\0" } ;
     pub const DIAMOND_SWORD: Self = Self {
         id: 318,
         registry_key: "minecraft:diamond_sword",
@@ -131183,7 +131300,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const DRIED_KELP : Self = Self { id : 270 , registry_key : "minecraft:dried_kelp" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration \n\x0Eminecraft:food\x05\x13saturation_modifier\xCD\xCC\xCC=\x03\tnutrition\x02\x08\x11using_converts_to\0\x08\rcooldown_type\0\x03\rcooldown_time\0\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\0\0\0" } ;
+    pub const DRIED_KELP : Self = Self { id : 270 , registry_key : "minecraft:dried_kelp" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration \n\x0Eminecraft:food\x08\x11using_converts_to\0\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\ron_use_action\x01\x03\tnutrition\x02\x08\rcooldown_type\0\x05\x13saturation_modifier\xCD\xCC\xCC=\0\0\0" } ;
     pub const DRIED_KELP_BLOCK: Self = Self {
         id: -139,
         registry_key: "minecraft:dried_kelp_block",
@@ -132129,7 +132246,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const ENCHANTED_GOLDEN_APPLE : Self = Self { id : 259 , registry_key : "minecraft:enchanted_golden_apple" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\x01\x19minecraft:stacked_by_data\x01\n\x0Eminecraft:food\t\x07effects\n\x08\x08\x04name\x0Cregeneration\x03\x08duration<\x03\tamplifier\x02\x05\x06chance\0\0\x80?\x08\rdescriptionId\x13potion.regeneration\x03\x02id\x14\0\x05\x06chance\0\0\x80?\x03\x02id,\x08\x04name\nabsorption\x03\tamplifier\x06\x03\x08duration\xF0\x01\x08\rdescriptionId\x11potion.absorption\0\x08\x04name\nresistance\x05\x06chance\0\0\x80?\x08\rdescriptionId\x11potion.resistance\x03\tamplifier\0\x03\x02id\x16\x03\x08duration\xD8\x04\0\x08\x04name\x0Ffire_resistance\x03\tamplifier\0\x05\x06chance\0\0\x80?\x03\x02id\x18\x08\rdescriptionId\x15potion.fireResistance\x03\x08duration\xD8\x04\0\x08\rcooldown_type\0\x03\tnutrition\x08\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x01\x0Ecan_always_eat\x01\x05\x13saturation_modifier\x9A\x99\x99?\x08\x11using_converts_to\0\x03\ron_use_action\x01\0\x01\x0Eminecraft:foil\x01\0\0" } ;
+    pub const ENCHANTED_GOLDEN_APPLE : Self = Self { id : 259 , registry_key : "minecraft:enchanted_golden_apple" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x01\x19minecraft:stacked_by_data\x01\x01\x0Eminecraft:foil\x01\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x05\x13saturation_modifier\x9A\x99\x99?\x08\rcooldown_type\0\x03\rcooldown_time\0\t\x07effects\n\x08\x08\rdescriptionId\x13potion.regeneration\x03\tamplifier\x02\x05\x06chance\0\0\x80?\x03\x08duration<\x08\x04name\x0Cregeneration\x03\x02id\x14\0\x03\x08duration\xF0\x01\x05\x06chance\0\0\x80?\x08\x04name\nabsorption\x03\tamplifier\x06\x03\x02id,\x08\rdescriptionId\x11potion.absorption\0\x03\x08duration\xD8\x04\x03\x02id\x16\x08\x04name\nresistance\x08\rdescriptionId\x11potion.resistance\x05\x06chance\0\0\x80?\x03\tamplifier\0\0\x03\tamplifier\0\x08\rdescriptionId\x15potion.fireResistance\x08\x04name\x0Ffire_resistance\x05\x06chance\0\0\x80?\x03\x08duration\xD8\x04\x03\x02id\x18\0\x08\x11using_converts_to\0\x03\tnutrition\x08\x01\x0Ecan_always_eat\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\0\0\0" } ;
     pub const ENCHANTING_TABLE: Self = Self {
         id: 116,
         registry_key: "minecraft:enchanting_table",
@@ -132711,7 +132828,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const GLOW_BERRIES : Self = Self { id : 884 , registry_key : "minecraft:glow_berries" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\rplant_at_face\x04down\x08\x0Bcrop_result\x14minecraft:cave_vines\t\x08plant_at\x08\x04\ncave_vines\x1Ccave_vines_head_with_berries\x01\x1Aplant_at_any_solid_surface\x01\0\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\x11using_converts_to\0\x03\ron_use_action\x01\x03\rcooldown_time\0\x08\rcooldown_type\0\x03\tnutrition\x04\x05\x13saturation_modifier\x9A\x99\x99>\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const GLOW_BERRIES : Self = Self { id : 884 , registry_key : "minecraft:glow_berries" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x03\ron_use_action\x01\x05\x13saturation_modifier\x9A\x99\x99>\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\tnutrition\x04\x08\x11using_converts_to\0\0\n\x0Eminecraft:seed\x01\x1Aplant_at_any_solid_surface\x01\x08\x0Bcrop_result\x14minecraft:cave_vines\t\x08plant_at\x08\x04\ncave_vines\x1Ccave_vines_head_with_berries\x08\rplant_at_face\x04down\0\0\0" } ;
     pub const GLOW_FRAME: Self = Self {
         id: 638,
         registry_key: "minecraft:glow_frame",
@@ -132810,7 +132927,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const GOLDEN_APPLE : Self = Self { id : 258 , registry_key : "minecraft:golden_apple" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x01\x19minecraft:stacked_by_data\x01\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\t\x07effects\n\x04\x03\x02id\x14\x08\rdescriptionId\x13potion.regeneration\x08\x04name\x0Cregeneration\x05\x06chance\0\0\x80?\x03\tamplifier\x02\x03\x08duration\n\0\x08\rdescriptionId\x11potion.absorption\x03\x02id,\x05\x06chance\0\0\x80?\x08\x04name\nabsorption\x03\tamplifier\0\x03\x08duration\xF0\x01\0\x01\x0Ecan_always_eat\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x99?\x08\x11using_converts_to\0\x03\tnutrition\x08\x08\rcooldown_type\0\x03\ron_use_action\x01\0\0\0" } ;
+    pub const GOLDEN_APPLE : Self = Self { id : 258 , registry_key : "minecraft:golden_apple" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x07effects\n\x04\x05\x06chance\0\0\x80?\x08\x04name\x0Cregeneration\x08\rdescriptionId\x13potion.regeneration\x03\tamplifier\x02\x03\x08duration\n\x03\x02id\x14\0\x05\x06chance\0\0\x80?\x03\tamplifier\0\x08\rdescriptionId\x11potion.absorption\x03\x08duration\xF0\x01\x03\x02id,\x08\x04name\nabsorption\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99?\x01\x0Ecan_always_eat\x01\x08\x11using_converts_to\0\x03\ron_use_action\x01\x03\rcooldown_time\0\x08\rcooldown_type\0\x03\tnutrition\x08\0\x01\x19minecraft:stacked_by_data\x01\x03\x16minecraft:use_duration@\0\0" } ;
     pub const GOLDEN_AXE: Self = Self {
         id: 328,
         registry_key: "minecraft:golden_axe",
@@ -132825,7 +132942,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const GOLDEN_CARROT : Self = Self { id : 283 , registry_key : "minecraft:golden_carrot" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x08\rcooldown_type\0\x03\ron_use_action\x01\x08\x11using_converts_to\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x05\x13saturation_modifier\x9A\x99\x99?\x03\tnutrition\x0C\x03\rcooldown_time\0\0\0\0" } ;
+    pub const GOLDEN_CARROT : Self = Self { id : 283 , registry_key : "minecraft:golden_carrot" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\rcooldown_time\0\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\x03\tnutrition\x0C\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99?\x08\x11using_converts_to\0\x08\rcooldown_type\0\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const GOLDEN_CHESTPLATE: Self = Self {
         id: 355,
         registry_key: "minecraft:golden_chestplate",
@@ -132896,7 +133013,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const GOLDEN_SPEAR : Self = Self { id : 857 , registry_key : "minecraft:golden_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x15minecraft:enchantable\x01\x05value\x16\x08\x04slot\x0Bmelee_spear\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\x02\x05delay\x0E\0\x05\x0Fdamage_modifier\0\0\0\0\x05\rhitbox_margin\0\0\x80>\x05\x11damage_multiplier333?\n\x13dismount_conditions\x05\tmin_speed\0\0PA\x05\x12min_relative_speed\0\0\0\0\x02\x0Cmax_durationF\0\0\n\x14knockback_conditions\x02\x0Cmax_duration\xAA\0\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\0\n\x11damage_conditions\x05\tmin_speed\0\0\0\0\x05\x12min_relative_speed33\x93@\x02\x0Cmax_duration\x13\x01\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\0\0\n\x16minecraft:swing_sounds\x08\x0Battack_miss\x1Ditem.golden_spear.attack_miss\x08\nattack_hit\x1Citem.golden_spear.attack_hit\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\t\x05items\n\x02\x08\x04name\x16minecraft:golden_spear\0\x08\rrepair_amount)context.other->query.remaining_durability\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\t\x05items\n\x02\x08\x04name\x14minecraft:gold_ingot\0\0\0\n\x12minecraft:cooldown\x08\x08category\x05spear\x08\x04type\x06attack\x05\x08duration33s?\0\t\titem_tags\x08\x04\x15minecraft:golden_tier\x12minecraft:is_spear\n\x19minecraft:piercing_weapon\x05\rhitbox_margin\0\0\x80>\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\0\n\x14minecraft:durability\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\x03\x0Emax_durability<\0\n\x0Fitem_properties\x03\x0Bframe_count\x02\x05\x0Cmining_speed\0\0\x80?\x01\x0Eliquid_clipped\0\x01\x0Fstacked_by_data\0\x03\x11enchantable_value,\x01\x04foil\0\x03\x11creative_category\x06\x01\x12hidden_in_commands\x02\x08\x0Ecreative_group\0\x03\ruse_animation\0\x03\x06damage\x02\x01\x0Eallow_off_hand\0\x03\x0Cuse_duration\x80\xE4\xAF\x01\n\x0Eminecraft:icon\n\x08textures\x08\x07default\ngold_spear\0\0\x03\x0Emax_stack_size\x02\x01\rhand_equipped\x01\x01\x17can_destroy_in_creative\x01\x08\x10enchantable_slot\x0Bmelee_spear\x01\x0Eshould_despawn\x01\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x16minecraft:display_name\x08\x05value\x16item.golden_spear.name\0\n\x18minecraft:swing_duration\x05\x05value33s?\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x15minecraft:golden_tier\x12minecraft:is_spear\0\n\x10minecraft:damage\x02\x05value\x01\0\0\n\x17minecraft:use_modifiers\x05\x11movement_modifier\0\0\x80?\x08\x0Bstart_sound\x15item.golden_spear.use\x01\x0Femit_vibrations\0\x08\x0Bstart_using\x06always\x05\x0Cuse_duration\0\xA0\x8CG\0\0\0" } ;
+    pub const GOLDEN_SPEAR : Self = Self { id : 857 , registry_key : "minecraft:golden_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x14minecraft:durability\x03\x0Emax_durability<\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x15minecraft:enchantable\x01\x05value\x16\x08\x04slot\x0Bmelee_spear\0\n\x12minecraft:cooldown\x05\x08duration33s?\x08\x04type\x06attack\x08\x08category\x05spear\0\n\x16minecraft:display_name\x08\x05value\x16item.golden_spear.name\0\n\x19minecraft:piercing_weapon\x05\rhitbox_margin\0\0\x80>\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\0\t\titem_tags\x08\x04\x15minecraft:golden_tier\x12minecraft:is_spear\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\t\x05items\n\x02\x08\x04name\x16minecraft:golden_spear\0\x08\rrepair_amount)context.other->query.remaining_durability\0\t\x05items\n\x02\x08\x04name\x14minecraft:gold_ingot\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\n\x16minecraft:swing_sounds\x08\nattack_hit\x1Citem.golden_spear.attack_hit\x08\x0Battack_miss\x1Ditem.golden_spear.attack_miss\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x15minecraft:golden_tier\x12minecraft:is_spear\0\n\x10minecraft:damage\x02\x05value\x01\0\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\n\x11damage_conditions\x02\x0Cmax_duration\x13\x01\x05\tmin_speed\0\0\0\0\x05\x12min_relative_speed33\x93@\0\x05\x0Fdamage_modifier\0\0\0\0\x05\x11damage_multiplier333?\x02\x05delay\x0E\0\n\x13dismount_conditions\x02\x0Cmax_durationF\0\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\0PA\0\x05\rhitbox_margin\0\0\x80>\n\x14knockback_conditions\x02\x0Cmax_duration\xAA\0\x05\tmin_speed33\xA3@\x05\x12min_relative_speed\0\0\0\0\0\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\0\0\n\x17minecraft:use_modifiers\x08\x0Bstart_sound\x15item.golden_spear.use\x05\x0Cuse_duration\0\xA0\x8CG\x08\x0Bstart_using\x06always\x05\x11movement_modifier\0\0\x80?\x01\x0Femit_vibrations\0\0\n\x0Fitem_properties\x01\x0Eallow_off_hand\0\x03\x11creative_category\x06\x08\x10enchantable_slot\x0Bmelee_spear\x03\x11enchantable_value,\x01\x0Eliquid_clipped\0\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\x80\xE4\xAF\x01\x01\rhand_equipped\x01\x01\x17can_destroy_in_creative\x01\x03\x0Bframe_count\x02\x01\x12hidden_in_commands\x02\x03\ruse_animation\0\x01\x0Eshould_despawn\x01\x03\x06damage\x02\x01\x04foil\0\x08\x0Ecreative_group\0\x03\x0Emax_stack_size\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\ngold_spear\0\0\x05\x0Cmining_speed\0\0\x80?\0\n\x18minecraft:swing_duration\x05\x05value33s?\0\0\0" } ;
     pub const GOLDEN_SWORD: Self = Self {
         id: 325,
         registry_key: "minecraft:golden_sword",
@@ -132960,7 +133077,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const GRAY_BUNDLE : Self = Self { id : 867 , registry_key : "minecraft:gray_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x0Fitem_properties\x08\x10enchantable_slot\x04none\x03\ruse_animation\0\x03\x0Emax_stack_size\x02\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\0\x01\x12hidden_in_commands\x02\x05\x0Cmining_speed\0\0\x80?\x01\rhand_equipped\0\x01\x17can_destroy_in_creative\x01\x01\x04foil\0\x03\x0Bframe_count\x02\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x15bundle_gray_open_back\x08\x07default\x0Bbundle_gray\x08\x11bundle_open_front\x16bundle_gray_open_front\0\0\x03\x06damage\0\x01\x0Eshould_despawn\x01\x08\x0Ecreative_group\0\x03\x11enchantable_value\0\x03\x11creative_category\x06\x01\x0Eallow_off_hand\0\x01\x0Eliquid_clipped\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\t\titem_tags\0\0\n\x16minecraft:storage_item\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\0\0" } ;
+    pub const GRAY_BUNDLE : Self = Self { id : 867 , registry_key : "minecraft:gray_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\t\titem_tags\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x08\x10enchantable_slot\x04none\x03\x0Emax_stack_size\x02\x03\x0Cuse_duration\0\x03\x11creative_category\x06\x08\x0Ecreative_group\0\x01\x0Eallow_off_hand\0\x01\x04foil\0\x01\x12hidden_in_commands\x02\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x15bundle_gray_open_back\x08\x07default\x0Bbundle_gray\x08\x11bundle_open_front\x16bundle_gray_open_front\0\0\x01\x0Fstacked_by_data\0\x03\x0Bframe_count\x02\x05\x0Cmining_speed\0\0\x80?\x01\rhand_equipped\0\x03\x06damage\0\x01\x0Eliquid_clipped\0\x01\x0Eshould_despawn\x01\x01\x17can_destroy_in_creative\x01\x03\ruse_animation\0\x03\x11enchantable_value\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\0\0" } ;
     pub const GRAY_CANDLE: Self = Self {
         id: -420,
         registry_key: "minecraft:gray_candle",
@@ -133101,7 +133218,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const GREEN_BUNDLE : Self = Self { id : 868 , registry_key : "minecraft:green_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x17bundle_green_open_front\x08\x10bundle_open_back\x16bundle_green_open_back\x08\x07default\x0Cbundle_green\0\0\x03\ruse_animation\0\x03\x06damage\0\x03\x0Bframe_count\x02\x01\x0Eallow_off_hand\0\x03\x0Emax_stack_size\x02\x01\x12hidden_in_commands\x02\x01\x17can_destroy_in_creative\x01\x03\x11creative_category\x06\x01\x04foil\0\x01\rhand_equipped\0\x08\x10enchantable_slot\x04none\x01\x0Eliquid_clipped\0\x01\x0Eshould_despawn\x01\x03\x0Cuse_duration\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Fstacked_by_data\0\x08\x0Ecreative_group\0\x03\x11enchantable_value\0\0\n\x16minecraft:storage_item\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\t\rallowed_items\0\0\x03\tmax_slots\x80\x01\0\t\titem_tags\0\0\0\0" } ;
+    pub const GREEN_BUNDLE : Self = Self { id : 868 , registry_key : "minecraft:green_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\t\titem_tags\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x0Fitem_properties\x03\x11creative_category\x06\x01\x0Eshould_despawn\x01\x08\x10enchantable_slot\x04none\x03\x11enchantable_value\0\x01\x0Eallow_off_hand\0\x03\x0Emax_stack_size\x02\x05\x0Cmining_speed\0\0\x80?\x08\x0Ecreative_group\0\x01\x04foil\0\x01\x0Fstacked_by_data\0\x01\rhand_equipped\0\x03\x06damage\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Cbundle_green\x08\x11bundle_open_front\x17bundle_green_open_front\x08\x10bundle_open_back\x16bundle_green_open_back\0\0\x01\x17can_destroy_in_creative\x01\x01\x12hidden_in_commands\x02\x03\x0Cuse_duration\0\x03\x0Bframe_count\x02\x03\ruse_animation\0\x01\x0Eliquid_clipped\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\x03\tmax_slots\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\0\0" } ;
     pub const GREEN_CANDLE: Self = Self {
         id: -426,
         registry_key: "minecraft:green_candle",
@@ -133606,7 +133723,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const HONEY_BOTTLE : Self = Self { id : 604 , registry_key : "minecraft:honey_bottle" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x18minecraft:max_stack_size \n\x0Eminecraft:food\x08\rcooldown_type\0\x03\tnutrition\x0C\x08\x11using_converts_to\x0Cglass_bottle\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\x01\x03\rcooldown_time\0\x03\ron_use_action\x01\x05\x13saturation_modifier\xCD\xCC\xCC=\t\x0Eremove_effects\x03\x02&\0\x03\x16minecraft:use_durationP\0\0" } ;
+    pub const HONEY_BOTTLE : Self = Self { id : 604 , registry_key : "minecraft:honey_bottle" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x18minecraft:max_stack_size \x03\x16minecraft:use_durationP\n\x0Eminecraft:food\x03\tnutrition\x0C\t\x0Eremove_effects\x03\x02&\x03\ron_use_action\x01\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\x01\x05\x13saturation_modifier\xCD\xCC\xCC=\x03\rcooldown_time\0\x08\x11using_converts_to\x0Cglass_bottle\0\0\0" } ;
     pub const HONEYCOMB: Self = Self {
         id: 603,
         registry_key: "minecraft:honeycomb",
@@ -133922,7 +134039,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const IRON_SPEAR : Self = Self { id : 858 , registry_key : "minecraft:iron_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x14minecraft:durability\n\rdamage_chance\x03\x03max\xC8\x01\x03\x03min\0\0\x03\x0Emax_durability\xF4\x03\0\n\x16minecraft:swing_sounds\x08\nattack_hit\x1Aitem.iron_spear.attack_hit\x08\x0Battack_miss\x1Bitem.iron_spear.attack_miss\0\n\x17minecraft:use_modifiers\x05\x0Cuse_duration\0\xA0\x8CG\x08\x0Bstart_using\x06always\x08\x0Bstart_sound\x13item.iron_spear.use\x01\x0Femit_vibrations\0\x05\x11movement_modifier\0\0\x80?\0\n\x19minecraft:piercing_weapon\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\x05\rhitbox_margin\0\0\x80>\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\0\n\x0Fitem_properties\x01\rhand_equipped\x01\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\x08\x0Ecreative_group\0\x03\x0Cuse_duration\x80\xE4\xAF\x01\x03\x0Bframe_count\x02\x01\x04foil\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\niron_spear\0\0\x03\x0Emax_stack_size\x02\x03\x11creative_category\x06\x01\x17can_destroy_in_creative\x01\x01\x0Eallow_off_hand\0\x08\x10enchantable_slot\x0Bmelee_spear\x03\x11enchantable_value\x1C\x01\x12hidden_in_commands\x02\x01\x0Eliquid_clipped\0\x03\ruse_animation\0\x03\x06damage\x06\x01\x0Fstacked_by_data\0\0\n\x10minecraft:damage\x02\x05value\x03\0\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x13minecraft:iron_tier\x12minecraft:is_spear\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x14knockback_conditions\x02\x0Cmax_duration\x87\0\x05\tmin_speed33\xA3@\x05\x12min_relative_speed\0\0\0\0\0\n\x13dismount_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\x000A\x02\x0Cmax_duration2\0\0\x05\rhitbox_margin\0\0\x80>\x05\x11damage_multiplier33s?\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x02\x05delay\x0C\0\n\x11damage_conditions\x02\x0Cmax_duration\xE1\0\x05\x12min_relative_speed33\x93@\x05\tmin_speed\0\0\0\0\0\x05\x0Fdamage_modifier\0\0\0\0\0\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x0E\0\t\titem_tags\x08\x04\x13minecraft:iron_tier\x12minecraft:is_spear\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x18minecraft:swing_duration\x05\x05value33s?\0\n\x12minecraft:cooldown\x08\x08category\x05spear\x05\x08duration33s?\x08\x04type\x06attack\0\n\x16minecraft:display_name\x08\x05value\x14item.iron_spear.name\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\t\x05items\n\x02\x08\x04name\x14minecraft:iron_spear\0\x08\rrepair_amount)context.other->query.remaining_durability\0\t\x05items\n\x02\x08\x04name\x14minecraft:iron_ingot\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\0\0" } ;
+    pub const IRON_SPEAR : Self = Self { id : 858 , registry_key : "minecraft:iron_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\t\x05items\n\x02\x08\x04name\x14minecraft:iron_spear\0\x08\rrepair_amount)context.other->query.remaining_durability\0\t\x05items\n\x02\x08\x04name\x14minecraft:iron_ingot\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x11damage_conditions\x05\x12min_relative_speed33\x93@\x02\x0Cmax_duration\xE1\0\x05\tmin_speed\0\0\0\0\0\n\x13dismount_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\x000A\x02\x0Cmax_duration2\0\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\x05\rhitbox_margin\0\0\x80>\x02\x05delay\x0C\0\x05\x11damage_multiplier33s?\x05\x0Fdamage_modifier\0\0\0\0\n\x14knockback_conditions\x02\x0Cmax_duration\x87\0\x05\tmin_speed33\xA3@\x05\x12min_relative_speed\0\0\0\0\0\0\0\n\x14minecraft:durability\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\x03\x0Emax_durability\xF4\x03\0\n\x16minecraft:display_name\x08\x05value\x14item.iron_spear.name\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x13minecraft:iron_tier\x12minecraft:is_spear\0\n\x16minecraft:swing_sounds\x08\x0Battack_miss\x1Bitem.iron_spear.attack_miss\x08\nattack_hit\x1Aitem.iron_spear.attack_hit\0\n\x19minecraft:piercing_weapon\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x05\rhitbox_margin\0\0\x80>\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\0\n\x17minecraft:use_modifiers\x08\x0Bstart_using\x06always\x08\x0Bstart_sound\x13item.iron_spear.use\x05\x11movement_modifier\0\0\x80?\x01\x0Femit_vibrations\0\x05\x0Cuse_duration\0\xA0\x8CG\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x0E\0\n\x0Fitem_properties\x01\x04foil\0\x01\x0Eallow_off_hand\0\x01\x0Eliquid_clipped\0\x05\x0Cmining_speed\0\0\x80?\x08\x10enchantable_slot\x0Bmelee_spear\x03\x0Cuse_duration\x80\xE4\xAF\x01\x01\x0Eshould_despawn\x01\x03\x0Emax_stack_size\x02\x03\ruse_animation\0\x03\x06damage\x06\x01\x12hidden_in_commands\x02\x03\x11enchantable_value\x1C\x01\x0Fstacked_by_data\0\x01\rhand_equipped\x01\x08\x0Ecreative_group\0\x03\x11creative_category\x06\n\x0Eminecraft:icon\n\x08textures\x08\x07default\niron_spear\0\0\x01\x17can_destroy_in_creative\x01\x03\x0Bframe_count\x02\0\n\x12minecraft:cooldown\x08\x04type\x06attack\x05\x08duration33s?\x08\x08category\x05spear\0\t\titem_tags\x08\x04\x13minecraft:iron_tier\x12minecraft:is_spear\n\x10minecraft:damage\x02\x05value\x03\0\0\n\x18minecraft:swing_duration\x05\x05value33s?\0\0\0" } ;
     pub const IRON_SWORD: Self = Self {
         id: 309,
         registry_key: "minecraft:iron_sword",
@@ -134504,7 +134621,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const LIGHT_BLUE_BUNDLE : Self = Self { id : 869 , registry_key : "minecraft:light_blue_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\t\titem_tags\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x16minecraft:storage_item\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\t\rallowed_items\0\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x0Fitem_properties\x03\x11creative_category\x06\x01\rhand_equipped\0\x01\x0Eallow_off_hand\0\x01\x17can_destroy_in_creative\x01\x01\x12hidden_in_commands\x02\x03\x11enchantable_value\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x11bundle_light_blue\x08\x10bundle_open_back\x1Bbundle_light_blue_open_back\x08\x11bundle_open_front\x1Cbundle_light_blue_open_front\0\0\x08\x0Ecreative_group\0\x08\x10enchantable_slot\x04none\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x03\x0Emax_stack_size\x02\x03\x0Bframe_count\x02\x01\x0Eliquid_clipped\0\x05\x0Cmining_speed\0\0\x80?\x03\x06damage\0\x01\x04foil\0\x03\ruse_animation\0\x03\x0Cuse_duration\0\0\0\0" } ;
+    pub const LIGHT_BLUE_BUNDLE : Self = Self { id : 869 , registry_key : "minecraft:light_blue_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\t\titem_tags\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x03\x0Emax_stack_size\x02\x08\x10enchantable_slot\x04none\x01\x12hidden_in_commands\x02\x01\x17can_destroy_in_creative\x01\x01\rhand_equipped\0\x01\x0Eallow_off_hand\0\x03\x0Bframe_count\x02\x05\x0Cmining_speed\0\0\x80?\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x11bundle_light_blue\x08\x10bundle_open_back\x1Bbundle_light_blue_open_back\x08\x11bundle_open_front\x1Cbundle_light_blue_open_front\0\0\x01\x0Fstacked_by_data\0\x03\ruse_animation\0\x08\x0Ecreative_group\0\x03\x11enchantable_value\0\x03\x11creative_category\x06\x03\x0Cuse_duration\0\x01\x04foil\0\x01\x0Eshould_despawn\x01\x03\x06damage\0\x01\x0Eliquid_clipped\0\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\t\rallowed_items\0\0\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\0\0\0" } ;
     pub const LIGHT_BLUE_CANDLE: Self = Self {
         id: -416,
         registry_key: "minecraft:light_blue_candle",
@@ -134645,7 +134762,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const LIGHT_GRAY_BUNDLE : Self = Self { id : 870 , registry_key : "minecraft:light_gray_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\t\titem_tags\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x08\x10enchantable_slot\x04none\x01\x04foil\0\x03\ruse_animation\0\x08\x0Ecreative_group\0\x03\x11creative_category\x06\x01\x12hidden_in_commands\x02\x03\x0Bframe_count\x02\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\x01\x0Eallow_off_hand\0\x01\rhand_equipped\0\x01\x0Eliquid_clipped\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x11bundle_light_gray\x08\x11bundle_open_front\x1Cbundle_light_gray_open_front\x08\x10bundle_open_back\x1Bbundle_light_gray_open_back\0\0\x01\x17can_destroy_in_creative\x01\x03\x06damage\0\x03\x11enchantable_value\0\x03\x0Emax_stack_size\x02\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\0\0" } ;
+    pub const LIGHT_GRAY_BUNDLE : Self = Self { id : 870 , registry_key : "minecraft:light_gray_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\t\titem_tags\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x01\x17can_destroy_in_creative\x01\x03\x06damage\0\x03\x11creative_category\x06\x03\x0Bframe_count\x02\x01\x04foil\0\x08\x0Ecreative_group\0\x01\x0Eshould_despawn\x01\x03\x0Emax_stack_size\x02\x01\x0Fstacked_by_data\0\x01\x0Eallow_off_hand\0\x03\ruse_animation\0\x03\x0Cuse_duration\0\x08\x10enchantable_slot\x04none\x01\x12hidden_in_commands\x02\x05\x0Cmining_speed\0\0\x80?\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x1Cbundle_light_gray_open_front\x08\x10bundle_open_back\x1Bbundle_light_gray_open_back\x08\x07default\x11bundle_light_gray\0\0\x03\x11enchantable_value\0\x01\rhand_equipped\0\x01\x0Eliquid_clipped\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\0\0" } ;
     pub const LIGHT_GRAY_CANDLE: Self = Self {
         id: -421,
         registry_key: "minecraft:light_gray_candle",
@@ -134807,7 +134924,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const LIME_BUNDLE : Self = Self { id : 871 , registry_key : "minecraft:lime_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\t\titem_tags\0\0\n\x16minecraft:storage_item\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x03\x11creative_category\x06\x03\x0Emax_stack_size\x02\x03\x0Cuse_duration\0\x01\x12hidden_in_commands\x02\x03\x06damage\0\x01\x0Eallow_off_hand\0\x08\x0Ecreative_group\0\x08\x10enchantable_slot\x04none\x05\x0Cmining_speed\0\0\x80?\x03\ruse_animation\0\x01\x04foil\0\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x03\x11enchantable_value\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Bbundle_lime\x08\x10bundle_open_back\x15bundle_lime_open_back\x08\x11bundle_open_front\x16bundle_lime_open_front\0\0\x01\rhand_equipped\0\x03\x0Bframe_count\x02\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\0\0" } ;
+    pub const LIME_BUNDLE : Self = Self { id : 871 , registry_key : "minecraft:lime_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:storage_item\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x0Fitem_properties\x01\rhand_equipped\0\x01\x0Eallow_off_hand\0\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\0\x01\x12hidden_in_commands\x02\x03\x0Bframe_count\x02\x03\x11creative_category\x06\x08\x0Ecreative_group\0\x01\x0Eshould_despawn\x01\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x15bundle_lime_open_back\x08\x11bundle_open_front\x16bundle_lime_open_front\x08\x07default\x0Bbundle_lime\0\0\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x05\x0Cmining_speed\0\0\x80?\x03\x0Emax_stack_size\x02\x03\x11enchantable_value\0\x01\x04foil\0\x03\x06damage\0\x03\ruse_animation\0\0\t\titem_tags\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\0\0" } ;
     pub const LIME_CANDLE: Self = Self {
         id: -418,
         registry_key: "minecraft:lime_candle",
@@ -135053,7 +135170,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const MAGENTA_BUNDLE : Self = Self { id : 872 , registry_key : "minecraft:magenta_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\t\titem_tags\0\0\n\x16minecraft:storage_item\t\rallowed_items\0\0\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x01\x17can_destroy_in_creative\x01\x03\x11creative_category\x06\x03\x11enchantable_value\0\x08\x10enchantable_slot\x04none\x03\x06damage\0\x01\rhand_equipped\0\x05\x0Cmining_speed\0\0\x80?\x01\x04foil\0\x03\x0Emax_stack_size\x02\x01\x0Eliquid_clipped\0\x01\x12hidden_in_commands\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Ebundle_magenta\x08\x11bundle_open_front\x19bundle_magenta_open_front\x08\x10bundle_open_back\x18bundle_magenta_open_back\0\0\x03\x0Bframe_count\x02\x03\ruse_animation\0\x08\x0Ecreative_group\0\x01\x0Eallow_off_hand\0\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\0\0\0\0" } ;
+    pub const MAGENTA_BUNDLE : Self = Self { id : 872 , registry_key : "minecraft:magenta_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\t\titem_tags\0\0\n\x0Fitem_properties\x01\x0Eallow_off_hand\0\x01\x0Fstacked_by_data\0\x03\x06damage\0\x01\x17can_destroy_in_creative\x01\x03\x11creative_category\x06\x03\x11enchantable_value\0\x08\x0Ecreative_group\0\x03\x0Emax_stack_size\x02\x05\x0Cmining_speed\0\0\x80?\x01\x0Eliquid_clipped\0\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x18bundle_magenta_open_back\x08\x11bundle_open_front\x19bundle_magenta_open_front\x08\x07default\x0Ebundle_magenta\0\0\x03\x0Bframe_count\x02\x03\ruse_animation\0\x01\x0Eshould_despawn\x01\x08\x10enchantable_slot\x04none\x01\x12hidden_in_commands\x02\x01\rhand_equipped\0\x03\x0Cuse_duration\0\x01\x04foil\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\0\0" } ;
     pub const MAGENTA_CANDLE: Self = Self {
         id: -415,
         registry_key: "minecraft:magenta_candle",
@@ -135397,8 +135514,8 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const MELON_SEEDS : Self = Self { id : 293 , registry_key : "minecraft:melon_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x01\x1Aplant_at_any_solid_surface\0\t\x08plant_at\x08\x02\x12minecraft:farmland\x08\rplant_at_face\x02up\x08\x0Bcrop_result\x14minecraft:melon_stem\0\0\0" } ;
-    pub const MELON_SLICE : Self = Self { id : 272 , registry_key : "minecraft:melon_slice" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\ron_use_action\x01\x08\x11using_converts_to\0\x03\rcooldown_time\0\x03\tnutrition\x04\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99>\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const MELON_SEEDS : Self = Self { id : 293 , registry_key : "minecraft:melon_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x14minecraft:melon_stem\x01\x1Aplant_at_any_solid_surface\0\t\x08plant_at\x08\x02\x12minecraft:farmland\x08\rplant_at_face\x02up\0\0\0" } ;
+    pub const MELON_SLICE : Self = Self { id : 272 , registry_key : "minecraft:melon_slice" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\rcooldown_type\0\x03\rcooldown_time\0\x03\tnutrition\x04\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x05\x13saturation_modifier\x9A\x99\x99>\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const MELON_STEM: Self = Self {
         id: 105,
         registry_key: "minecraft:melon_stem",
@@ -135616,7 +135733,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const MUSHROOM_STEW : Self = Self { id : 260 , registry_key : "minecraft:mushroom_stew" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x18minecraft:max_stack_size\x02\n\x0Eminecraft:food\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x19?\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\x03\tnutrition\x0C\x08\x11using_converts_to\x04bowl\x03\ron_use_action\x01\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const MUSHROOM_STEW : Self = Self { id : 260 , registry_key : "minecraft:mushroom_stew" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x18minecraft:max_stack_size\x02\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x19?\x03\ron_use_action\x01\x08\rcooldown_type\0\x03\tnutrition\x0C\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\x04bowl\0\0\0" } ;
     pub const MUSIC_DISC_11: Self = Self {
         id: 554,
         registry_key: "minecraft:music_disc_11",
@@ -135771,7 +135888,7 @@ impl BedrockItem {
         component_based: true,
         definition_components: b"\n\0\0",
     };
-    pub const MUTTON : Self = Self { id : 560 , registry_key : "minecraft:mutton" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x99>\x03\tnutrition\x04\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x03\ron_use_action\x01\0\0\0" } ;
+    pub const MUTTON : Self = Self { id : 560 , registry_key : "minecraft:mutton" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\x11using_converts_to\0\x08\rcooldown_type\0\x03\tnutrition\x04\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\x03\ron_use_action\x01\x05\x13saturation_modifier\x9A\x99\x99>\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const MYCELIUM: Self = Self {
         id: 110,
         registry_key: "minecraft:mycelium",
@@ -135863,7 +135980,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const NETHER_WART : Self = Self { id : 294 , registry_key : "minecraft:nether_wart" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\t\x08plant_at\x08\x02\tsoul_sand\x08\x0Bcrop_result\x15minecraft:nether_wart\x01\x1Aplant_at_any_solid_surface\0\x08\rplant_at_face\x02up\0\0\0" } ;
+    pub const NETHER_WART : Self = Self { id : 294 , registry_key : "minecraft:nether_wart" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x15minecraft:nether_wart\x01\x1Aplant_at_any_solid_surface\0\t\x08plant_at\x08\x02\tsoul_sand\x08\rplant_at_face\x02up\0\0\0" } ;
     pub const NETHER_WART_BLOCK: Self = Self {
         id: 214,
         registry_key: "minecraft:nether_wart_block",
@@ -135969,7 +136086,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const NETHERITE_SPEAR : Self = Self { id : 859 , registry_key : "minecraft:netherite_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:display_name\x08\x05value\x19item.netherite_spear.name\0\t\titem_tags\x08\x04\x18minecraft:netherite_tier\x12minecraft:is_spear\n\x12minecraft:cooldown\x08\x08category\x05spear\x08\x04type\x06attack\x05\x08duration33\x93?\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x18minecraft:netherite_tier\x12minecraft:is_spear\0\n\x0Fitem_properties\x03\x0Emax_stack_size\x02\x05\x0Cmining_speed\0\0\x80?\x01\x17can_destroy_in_creative\x01\x01\x04foil\0\x01\x0Eallow_off_hand\0\x08\x0Ecreative_group\0\x01\rhand_equipped\x01\x03\x0Cuse_duration\x80\xE4\xAF\x01\x03\x0Bframe_count\x02\x08\x10enchantable_slot\x0Bmelee_spear\x01\x12hidden_in_commands\x02\x01\x0Eliquid_clipped\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Fnetherite_spear\0\0\x03\x11enchantable_value\x1E\x03\x06damage\n\x01\x0Eshould_despawn\x01\x03\ruse_animation\0\x03\x11creative_category\x06\x01\x0Fstacked_by_data\0\0\n\x19minecraft:piercing_weapon\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x05\rhitbox_margin\0\0\x80>\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\x08\rrepair_amount)context.other->query.remaining_durability\t\x05items\n\x02\x08\x04name\x19minecraft:netherite_spear\0\0\t\x05items\n\x02\x08\x04name\x19minecraft:netherite_ingot\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\n\x16minecraft:swing_sounds\x08\nattack_hit\x1Fitem.netherite_spear.attack_hit\x08\x0Battack_miss item.netherite_spear.attack_miss\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x18minecraft:swing_duration\x05\x05value33\x93?\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x0F\0\n\x14minecraft:durability\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\x03\x0Emax_durability\xDC\x1F\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\x05\x11damage_multiplier\x9A\x99\x99?\x05\x0Fdamage_modifier\0\0\0\0\x05\rhitbox_margin\0\0\x80>\x02\x05delay\x08\0\n\x14knockback_conditions\x05\tmin_speed33\xA3@\x02\x0Cmax_durationn\0\x05\x12min_relative_speed\0\0\0\0\0\n\x13dismount_conditions\x05\tmin_speed\0\0\x10A\x02\x0Cmax_duration2\0\x05\x12min_relative_speed\0\0\0\0\0\n\x11damage_conditions\x02\x0Cmax_duration\xAF\0\x05\tmin_speed\0\0\0\0\x05\x12min_relative_speed33\x93@\0\0\0\n\x18minecraft:fire_resistant\x01\x05value\x01\0\n\x17minecraft:use_modifiers\x05\x0Cuse_duration\0\xA0\x8CG\x01\x0Femit_vibrations\0\x08\x0Bstart_using\x06always\x08\x0Bstart_sound\x18item.netherite_spear.use\x05\x11movement_modifier\0\0\x80?\0\n\x10minecraft:damage\x02\x05value\x05\0\0\0\0" } ;
+    pub const NETHERITE_SPEAR : Self = Self { id : 859 , registry_key : "minecraft:netherite_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x10minecraft:damage\x02\x05value\x05\0\0\t\titem_tags\x08\x04\x18minecraft:netherite_tier\x12minecraft:is_spear\n\x18minecraft:fire_resistant\x01\x05value\x01\0\n\x18minecraft:swing_duration\x05\x05value33\x93?\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x18minecraft:netherite_tier\x12minecraft:is_spear\0\n\x16minecraft:swing_sounds\x08\x0Battack_miss item.netherite_spear.attack_miss\x08\nattack_hit\x1Fitem.netherite_spear.attack_hit\0\n\x17minecraft:use_modifiers\x08\x0Bstart_sound\x18item.netherite_spear.use\x08\x0Bstart_using\x06always\x05\x0Cuse_duration\0\xA0\x8CG\x01\x0Femit_vibrations\0\x05\x11movement_modifier\0\0\x80?\0\n\x12minecraft:cooldown\x05\x08duration33\x93?\x08\x04type\x06attack\x08\x08category\x05spear\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x14knockback_conditions\x02\x0Cmax_durationn\0\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\0\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\x02\x05delay\x08\0\n\x11damage_conditions\x02\x0Cmax_duration\xAF\0\x05\tmin_speed\0\0\0\0\x05\x12min_relative_speed33\x93@\0\x05\x11damage_multiplier\x9A\x99\x99?\x05\rhitbox_margin\0\0\x80>\x05\x0Fdamage_modifier\0\0\0\0\n\x13dismount_conditions\x05\x12min_relative_speed\0\0\0\0\x02\x0Cmax_duration2\0\x05\tmin_speed\0\0\x10A\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\0\0\n\x0Fitem_properties\x03\x0Emax_stack_size\x02\x03\ruse_animation\0\x01\x04foil\0\x03\x11creative_category\x06\x01\x0Eshould_despawn\x01\x01\x0Eliquid_clipped\0\x08\x0Ecreative_group\0\x05\x0Cmining_speed\0\0\x80?\x03\x11enchantable_value\x1E\x03\x0Cuse_duration\x80\xE4\xAF\x01\x01\x0Eallow_off_hand\0\x08\x10enchantable_slot\x0Bmelee_spear\x03\x0Bframe_count\x02\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Fnetherite_spear\0\0\x03\x06damage\n\x01\rhand_equipped\x01\x01\x17can_destroy_in_creative\x01\x01\x12hidden_in_commands\x02\x01\x0Fstacked_by_data\0\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\x08\rrepair_amount)context.other->query.remaining_durability\t\x05items\n\x02\x08\x04name\x19minecraft:netherite_spear\0\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\t\x05items\n\x02\x08\x04name\x19minecraft:netherite_ingot\0\0\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x0F\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x16minecraft:display_name\x08\x05value\x19item.netherite_spear.name\0\n\x14minecraft:durability\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\x03\x0Emax_durability\xDC\x1F\0\n\x19minecraft:piercing_weapon\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x05\rhitbox_margin\0\0\x80>\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\0\0" } ;
     pub const NETHERITE_SWORD: Self = Self {
         id: 619,
         registry_key: "minecraft:netherite_sword",
@@ -136166,7 +136283,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const OMINOUS_TRIAL_KEY : Self = Self { id : 880 , registry_key : "minecraft:ominous_trial_key" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x03\ruse_animation\0\x01\rhand_equipped\0\x01\x0Eshould_despawn\x01\x01\x0Eliquid_clipped\0\x08\x10enchantable_slot\x04none\x05\x0Cmining_speed\0\0\x80?\x01\x12hidden_in_commands\x02\x03\x0Cuse_duration\0\x03\x11creative_category\x08\x01\x0Eallow_off_hand\0\x01\x0Fstacked_by_data\0\x03\x11enchantable_value\0\x08\x0Ecreative_group\0\x01\x04foil\0\x03\x0Emax_stack_size\x80\x01\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x11ominous_trial_key\0\0\x03\x0Bframe_count\x02\x01\x17can_destroy_in_creative\x01\x03\x06damage\0\0\t\titem_tags\0\0\n\x16minecraft:display_name\x08\x05value\x1Bitem.ominous_trial_key.name\0\0\0" } ;
+    pub const OMINOUS_TRIAL_KEY : Self = Self { id : 880 , registry_key : "minecraft:ominous_trial_key" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x01\x12hidden_in_commands\x02\x01\x0Eshould_despawn\x01\x03\x11enchantable_value\0\x03\x11creative_category\x08\x01\x17can_destroy_in_creative\x01\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x11ominous_trial_key\0\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Fstacked_by_data\0\x03\x06damage\0\x01\x04foil\0\x01\rhand_equipped\0\x08\x10enchantable_slot\x04none\x08\x0Ecreative_group\0\x03\x0Cuse_duration\0\x01\x0Eliquid_clipped\0\x03\ruse_animation\0\x03\x0Emax_stack_size\x80\x01\x03\x0Bframe_count\x02\x01\x0Eallow_off_hand\0\0\t\titem_tags\0\0\n\x16minecraft:display_name\x08\x05value\x1Bitem.ominous_trial_key.name\0\0\0" } ;
     pub const OPEN_EYEBLOSSOM: Self = Self {
         id: -1018,
         registry_key: "minecraft:open_eyeblossom",
@@ -136174,7 +136291,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const ORANGE_BUNDLE : Self = Self { id : 873 , registry_key : "minecraft:orange_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x16minecraft:storage_item\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x0Fitem_properties\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x18bundle_orange_open_front\x08\x07default\rbundle_orange\x08\x10bundle_open_back\x17bundle_orange_open_back\0\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Fstacked_by_data\0\x03\ruse_animation\0\x01\rhand_equipped\0\x01\x0Eshould_despawn\x01\x03\x0Bframe_count\x02\x01\x0Eliquid_clipped\0\x03\x06damage\0\x03\x11creative_category\x06\x03\x11enchantable_value\0\x03\x0Emax_stack_size\x02\x01\x04foil\0\x01\x12hidden_in_commands\x02\x01\x17can_destroy_in_creative\x01\x08\x0Ecreative_group\0\x01\x0Eallow_off_hand\0\x08\x10enchantable_slot\x04none\x03\x0Cuse_duration\0\0\t\titem_tags\0\0\0\0" } ;
+    pub const ORANGE_BUNDLE : Self = Self { id : 873 , registry_key : "minecraft:orange_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:storage_item\t\rallowed_items\0\0\x03\tmax_slots\x80\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\0\t\titem_tags\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x0Fitem_properties\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\x03\x0Bframe_count\x02\x01\x0Eliquid_clipped\0\x03\x0Emax_stack_size\x02\x03\x06damage\0\x01\x17can_destroy_in_creative\x01\x01\x0Fstacked_by_data\0\x08\x0Ecreative_group\0\x01\rhand_equipped\0\x01\x0Eallow_off_hand\0\x03\x0Cuse_duration\0\x03\ruse_animation\0\x03\x11enchantable_value\0\x01\x12hidden_in_commands\x02\x03\x11creative_category\x06\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x07default\rbundle_orange\x08\x10bundle_open_back\x17bundle_orange_open_back\x08\x11bundle_open_front\x18bundle_orange_open_front\0\0\x01\x04foil\0\0\0\0" } ;
     pub const ORANGE_CANDLE: Self = Self {
         id: -414,
         registry_key: "minecraft:orange_candle",
@@ -136756,7 +136873,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const PINK_BUNDLE : Self = Self { id : 874 , registry_key : "minecraft:pink_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x0Fitem_properties\x03\x0Bframe_count\x02\x01\x12hidden_in_commands\x02\x03\x06damage\0\x01\x04foil\0\x01\x0Eallow_off_hand\0\x01\rhand_equipped\0\x08\x0Ecreative_group\0\x01\x0Fstacked_by_data\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x03\x0Emax_stack_size\x02\x03\x11creative_category\x06\x01\x0Eshould_despawn\x01\x03\ruse_animation\0\x03\x0Cuse_duration\0\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x15bundle_pink_open_back\x08\x07default\x0Bbundle_pink\x08\x11bundle_open_front\x16bundle_pink_open_front\0\0\x03\x11enchantable_value\0\0\t\titem_tags\0\0\n\x16minecraft:storage_item\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\0\0" } ;
+    pub const PINK_BUNDLE : Self = Self { id : 874 , registry_key : "minecraft:pink_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\t\titem_tags\0\0\n\x0Fitem_properties\x03\x0Cuse_duration\0\x01\rhand_equipped\0\x03\x0Bframe_count\x02\x03\ruse_animation\0\x01\x0Eallow_off_hand\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Bbundle_pink\x08\x10bundle_open_back\x15bundle_pink_open_back\x08\x11bundle_open_front\x16bundle_pink_open_front\0\0\x08\x0Ecreative_group\0\x03\x0Emax_stack_size\x02\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\x03\x11enchantable_value\0\x01\x0Eliquid_clipped\0\x03\x06damage\0\x03\x11creative_category\x06\x01\x0Fstacked_by_data\0\x01\x04foil\0\x01\x12hidden_in_commands\x02\x01\x17can_destroy_in_creative\x01\x08\x10enchantable_slot\x04none\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x16minecraft:storage_item\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\0\0" } ;
     pub const PINK_CANDLE: Self = Self {
         id: -419,
         registry_key: "minecraft:pink_candle",
@@ -136939,7 +137056,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const PITCHER_POD : Self = Self { id : 297 , registry_key : "minecraft:pitcher_pod" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x01\x1Aplant_at_any_solid_surface\0\x08\x0Bcrop_result\x16minecraft:pitcher_crop\x08\rplant_at_face\x02up\t\x08plant_at\x08\x02\x12minecraft:farmland\0\0\0" } ;
+    pub const PITCHER_POD : Self = Self { id : 297 , registry_key : "minecraft:pitcher_pod" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x16minecraft:pitcher_crop\x08\rplant_at_face\x02up\t\x08plant_at\x08\x02\x12minecraft:farmland\x01\x1Aplant_at_any_solid_surface\0\0\0\0" } ;
     pub const PLANKS: Self = Self {
         id: 817,
         registry_key: "minecraft:planks",
@@ -136975,7 +137092,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const POISONOUS_POTATO : Self = Self { id : 282 , registry_key : "minecraft:poisonous_potato" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99>\x03\rcooldown_time\0\x08\x11using_converts_to\0\x03\tnutrition\x04\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\t\x07effects\n\x02\x03\x02id&\x08\x04name\x06poison\x03\x08duration\n\x03\tamplifier\0\x05\x06chance\x9A\x99\x19?\x08\rdescriptionId\rpotion.poison\0\x03\ron_use_action\x01\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const POISONOUS_POTATO : Self = Self { id : 282 , registry_key : "minecraft:poisonous_potato" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x99>\t\x07effects\n\x02\x05\x06chance\x9A\x99\x19?\x03\tamplifier\0\x08\rdescriptionId\rpotion.poison\x03\x08duration\n\x03\x02id&\x08\x04name\x06poison\0\x08\x11using_converts_to\0\x03\tnutrition\x04\0\0\0" } ;
     pub const POLAR_BEAR_SPAWN_EGG: Self = Self {
         id: 477,
         registry_key: "minecraft:polar_bear_spawn_egg",
@@ -137452,7 +137569,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const PORKCHOP : Self = Self { id : 262 , registry_key : "minecraft:porkchop" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\rcooldown_time\0\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\x08\x11using_converts_to\0\x03\ron_use_action\x01\x05\x13saturation_modifier\x9A\x99\x99>\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\tnutrition\x06\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const PORKCHOP : Self = Self { id : 262 , registry_key : "minecraft:porkchop" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x99>\x08\rcooldown_type\0\x08\x11using_converts_to\0\x03\tnutrition\x06\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const PORTAL: Self = Self {
         id: 90,
         registry_key: "minecraft:portal",
@@ -137467,7 +137584,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const POTATO : Self = Self { id : 280 , registry_key : "minecraft:potato" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\rplant_at_face\x02up\x01\x1Aplant_at_any_solid_surface\0\x08\x0Bcrop_result\x12minecraft:potatoes\t\x08plant_at\x08\x02\x12minecraft:farmland\0\n\x0Eminecraft:food\x03\tnutrition\x02\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x03\ron_use_action\x01\x05\x13saturation_modifier\x9A\x99\x99>\x08\rcooldown_type\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const POTATO : Self = Self { id : 280 , registry_key : "minecraft:potato" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x12minecraft:potatoes\x01\x1Aplant_at_any_solid_surface\0\t\x08plant_at\x08\x02\x12minecraft:farmland\x08\rplant_at_face\x02up\0\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99>\x08\x11using_converts_to\0\x03\rcooldown_time\0\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\x03\tnutrition\x02\0\0\0" } ;
     pub const POTATOES: Self = Self {
         id: 142,
         registry_key: "minecraft:potatoes",
@@ -137601,7 +137718,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const PUFFERFISH : Self = Self { id : 267 , registry_key : "minecraft:pufferfish" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\x08\x11using_converts_to\0\t\x07effects\n\x06\x03\x08durationx\x05\x06chance\0\0\x80?\x08\rdescriptionId\rpotion.poison\x03\x02id&\x08\x04name\x06poison\x03\tamplifier\x02\0\x08\x04name\x06nausea\x03\tamplifier\0\x05\x06chance\0\0\x80?\x03\x08duration\x1E\x03\x02id\x12\x08\rdescriptionId\x10potion.confusion\0\x03\tamplifier\x04\x08\x04name\x06hunger\x05\x06chance\0\0\x80?\x08\rdescriptionId\rpotion.hunger\x03\x08duration\x1E\x03\x02id\"\0\x03\tnutrition\x02\x05\x13saturation_modifier\xCD\xCC\xCC=\x01\x0Ecan_always_eat\0\x03\rcooldown_time\0\0\x03\x16minecraft:use_duration@\x01\x19minecraft:stacked_by_data\x01\0\0" } ;
+    pub const PUFFERFISH : Self = Self { id : 267 , registry_key : "minecraft:pufferfish" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\t\x07effects\n\x06\x05\x06chance\0\0\x80?\x03\x02id&\x08\x04name\x06poison\x03\tamplifier\x02\x08\rdescriptionId\rpotion.poison\x03\x08durationx\0\x05\x06chance\0\0\x80?\x03\x08duration\x1E\x08\rdescriptionId\x10potion.confusion\x03\x02id\x12\x08\x04name\x06nausea\x03\tamplifier\0\0\x03\x08duration\x1E\x05\x06chance\0\0\x80?\x03\tamplifier\x04\x08\rdescriptionId\rpotion.hunger\x08\x04name\x06hunger\x03\x02id\"\0\x08\x11using_converts_to\0\x05\x13saturation_modifier\xCD\xCC\xCC=\x03\rcooldown_time\0\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x03\tnutrition\x02\x01\x0Ecan_always_eat\0\0\x01\x19minecraft:stacked_by_data\x01\x03\x16minecraft:use_duration@\0\0" } ;
     pub const PUFFERFISH_BUCKET: Self = Self {
         id: 370,
         registry_key: "minecraft:pufferfish_bucket",
@@ -137623,8 +137740,8 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const PUMPKIN_PIE : Self = Self { id : 284 , registry_key : "minecraft:pumpkin_pie" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x05\x13saturation_modifier\x9A\x99\x99>\x03\tnutrition\x10\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\x08\rcooldown_type\0\x03\rcooldown_time\0\x08\x11using_converts_to\0\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
-    pub const PUMPKIN_SEEDS : Self = Self { id : 292 , registry_key : "minecraft:pumpkin_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\t\x08plant_at\x08\x02\x12minecraft:farmland\x01\x1Aplant_at_any_solid_surface\0\x08\x0Bcrop_result\x16minecraft:pumpkin_stem\x08\rplant_at_face\x02up\0\0\0" } ;
+    pub const PUMPKIN_PIE : Self = Self { id : 284 , registry_key : "minecraft:pumpkin_pie" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\rcooldown_type\0\x03\tnutrition\x10\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\x05\x13saturation_modifier\x9A\x99\x99>\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const PUMPKIN_SEEDS : Self = Self { id : 292 , registry_key : "minecraft:pumpkin_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x16minecraft:pumpkin_stem\t\x08plant_at\x08\x02\x12minecraft:farmland\x01\x1Aplant_at_any_solid_surface\0\x08\rplant_at_face\x02up\0\0\0" } ;
     pub const PUMPKIN_STEM: Self = Self {
         id: 104,
         registry_key: "minecraft:pumpkin_stem",
@@ -137632,7 +137749,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const PURPLE_BUNDLE : Self = Self { id : 875 , registry_key : "minecraft:purple_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x0Fitem_properties\x03\x06damage\0\x03\x0Cuse_duration\0\x08\x10enchantable_slot\x04none\x01\x12hidden_in_commands\x02\x01\x0Eshould_despawn\x01\x03\ruse_animation\0\x03\x0Emax_stack_size\x02\x01\x0Eallow_off_hand\0\x03\x11enchantable_value\0\x03\x0Bframe_count\x02\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x01\x04foil\0\x01\rhand_equipped\0\x08\x0Ecreative_group\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Fstacked_by_data\0\x03\x11creative_category\x06\n\x0Eminecraft:icon\n\x08textures\x08\x07default\rbundle_purple\x08\x10bundle_open_back\x17bundle_purple_open_back\x08\x11bundle_open_front\x18bundle_purple_open_front\0\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\t\titem_tags\0\0\0\0" } ;
+    pub const PURPLE_BUNDLE : Self = Self { id : 875 , registry_key : "minecraft:purple_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x08\x0Ecreative_group\0\x03\x11creative_category\x06\x01\x0Eshould_despawn\x01\x01\x17can_destroy_in_creative\x01\x01\x0Eallow_off_hand\0\x01\x04foil\0\x03\x0Emax_stack_size\x02\x01\x12hidden_in_commands\x02\x03\x0Bframe_count\x02\x03\x0Cuse_duration\0\x01\rhand_equipped\0\x03\x11enchantable_value\0\x03\ruse_animation\0\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x18bundle_purple_open_front\x08\x10bundle_open_back\x17bundle_purple_open_back\x08\x07default\rbundle_purple\0\0\x01\x0Eliquid_clipped\0\x05\x0Cmining_speed\0\0\x80?\x03\x06damage\0\x08\x10enchantable_slot\x04none\x01\x0Fstacked_by_data\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\t\titem_tags\0\0\0\0" } ;
     pub const PURPLE_CANDLE: Self = Self {
         id: -423,
         registry_key: "minecraft:purple_candle",
@@ -137864,7 +137981,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const RABBIT : Self = Self { id : 288 , registry_key : "minecraft:rabbit" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\tnutrition\x06\x03\ron_use_action\x01\x08\x11using_converts_to\0\x05\x13saturation_modifier\x9A\x99\x99>\x01\x0Ecan_always_eat\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x08\rcooldown_type\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const RABBIT : Self = Self { id : 288 , registry_key : "minecraft:rabbit" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\tnutrition\x06\x03\ron_use_action\x01\x08\x11using_converts_to\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x05\x13saturation_modifier\x9A\x99\x99>\x03\rcooldown_time\0\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const RABBIT_FOOT: Self = Self {
         id: 538,
         registry_key: "minecraft:rabbit_foot",
@@ -137886,7 +138003,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const RABBIT_STEW : Self = Self { id : 290 , registry_key : "minecraft:rabbit_stew" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x18minecraft:max_stack_size\x02\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\x03\tnutrition\x14\x08\rcooldown_type\0\x03\rcooldown_time\0\x08\x11using_converts_to\x04bowl\x05\x13saturation_modifier\x9A\x99\x19?\0\0\0" } ;
+    pub const RABBIT_STEW : Self = Self { id : 290 , registry_key : "minecraft:rabbit_stew" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\x03\x18minecraft:max_stack_size\x02\n\x0Eminecraft:food\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\rcooldown_type\0\x03\rcooldown_time\0\x01\x0Ecan_always_eat\0\x03\ron_use_action\x01\x08\x11using_converts_to\x04bowl\x05\x13saturation_modifier\x9A\x99\x19?\x03\tnutrition\x14\0\0\0" } ;
     pub const RAIL: Self = Self {
         id: 66,
         registry_key: "minecraft:rail",
@@ -137964,7 +138081,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const RED_BUNDLE : Self = Self { id : 876 , registry_key : "minecraft:red_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x0Fitem_properties\x01\x0Eallow_off_hand\0\x03\x11creative_category\x06\x03\x0Bframe_count\x02\x03\x11enchantable_value\0\x03\ruse_animation\0\x01\rhand_equipped\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\nbundle_red\x08\x10bundle_open_back\x14bundle_red_open_back\x08\x11bundle_open_front\x15bundle_red_open_front\0\0\x08\x10enchantable_slot\x04none\x01\x04foil\0\x08\x0Ecreative_group\0\x03\x06damage\0\x01\x12hidden_in_commands\x02\x03\x0Emax_stack_size\x02\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\0\x01\x17can_destroy_in_creative\x01\x01\x0Eliquid_clipped\0\0\t\titem_tags\0\0\n\x16minecraft:storage_item\t\rallowed_items\0\0\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x01\x1Aallow_nested_storage_items\x01\x03\tmax_slots\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\0\0" } ;
+    pub const RED_BUNDLE : Self = Self { id : 876 , registry_key : "minecraft:red_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x0Fitem_properties\x01\x17can_destroy_in_creative\x01\x03\x0Emax_stack_size\x02\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x07default\nbundle_red\x08\x11bundle_open_front\x15bundle_red_open_front\x08\x10bundle_open_back\x14bundle_red_open_back\0\0\x03\x0Bframe_count\x02\x01\x0Eshould_despawn\x01\x08\x0Ecreative_group\0\x05\x0Cmining_speed\0\0\x80?\x01\x04foil\0\x01\x0Fstacked_by_data\0\x01\x0Eallow_off_hand\0\x03\ruse_animation\0\x03\x0Cuse_duration\0\x01\x0Eliquid_clipped\0\x01\x12hidden_in_commands\x02\x03\x11creative_category\x06\x03\x06damage\0\x01\rhand_equipped\0\x03\x11enchantable_value\0\0\n\x16minecraft:storage_item\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\t\rallowed_items\0\0\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\t\titem_tags\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\0\0" } ;
     pub const RED_CANDLE: Self = Self {
         id: -427,
         registry_key: "minecraft:red_candle",
@@ -138154,7 +138271,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const RED_SHRUB : Self = Self { id : 853 , registry_key : "minecraft:red_shrub" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x15minecraft:compostable\x01\x11composting_chance\x1E\0\t\titem_tags\0\0\n\x0Fitem_properties\x08\x10enchantable_slot\x04none\x01\x0Eliquid_clipped\0\x03\x11creative_category\x04\x03\x06damage\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\tred_shrub\0\0\x03\x11enchantable_value\0\x01\x04foil\0\x01\x0Fstacked_by_data\0\x03\ruse_animation\0\x01\x12hidden_in_commands\x02\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\x03\x0Bframe_count\x02\x08\x0Ecreative_group\0\x01\x17can_destroy_in_creative\x01\x03\x0Cuse_duration\0\x01\rhand_equipped\0\x01\x0Eallow_off_hand\0\x03\x0Emax_stack_size\x80\x01\0\n\x1Dminecraft:publisher_on_use_on\x01\x13autoSucceedOnClient\0\0\n\x16minecraft:display_name\x08\x05value\x13tile.red_shrub.name\0\n\x16minecraft:block_placer\x01\x10alignedPlacement\0\x01\x11canUseBlockAsIcon\x01\t\x06use_on\0\0\x08\x05block\x13minecraft:red_shrub\x01\x10replaceBlockItem\x01\0\0\0" } ;
+    pub const RED_SHRUB : Self = Self { id : 853 , registry_key : "minecraft:red_shrub" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:block_placer\x01\x10replaceBlockItem\x01\x01\x11canUseBlockAsIcon\x01\x08\x05block\x13minecraft:red_shrub\t\x06use_on\0\0\x01\x10alignedPlacement\0\0\n\x15minecraft:compostable\x01\x11composting_chance\x1E\0\n\x0Fitem_properties\n\x0Eminecraft:icon\n\x08textures\x08\x07default\tred_shrub\0\0\x01\x17can_destroy_in_creative\x01\x01\x0Eliquid_clipped\0\x03\x06damage\0\x03\ruse_animation\0\x03\x0Emax_stack_size\x80\x01\x01\x0Eshould_despawn\x01\x05\x0Cmining_speed\0\0\x80?\x01\x0Eallow_off_hand\0\x03\x0Cuse_duration\0\x01\rhand_equipped\0\x01\x04foil\0\x01\x0Fstacked_by_data\0\x03\x0Bframe_count\x02\x03\x11enchantable_value\0\x03\x11creative_category\x04\x01\x12hidden_in_commands\x02\x08\x0Ecreative_group\0\x08\x10enchantable_slot\x04none\0\n\x1Dminecraft:publisher_on_use_on\x01\x13autoSucceedOnClient\0\0\t\titem_tags\0\0\n\x16minecraft:display_name\x08\x05value\x13tile.red_shrub.name\0\0\0" } ;
     pub const RED_SHULKER_BOX: Self = Self {
         id: -626,
         registry_key: "minecraft:red_shulker_box",
@@ -138365,7 +138482,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const ROTTEN_FLESH : Self = Self { id : 277 , registry_key : "minecraft:rotten_flesh" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x08\x11using_converts_to\0\x05\x13saturation_modifier\xCD\xCC\xCC=\x08\rcooldown_type\0\x03\ron_use_action\x01\x03\rcooldown_time\0\x03\tnutrition\x08\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x01\x0Ecan_always_eat\0\t\x07effects\n\x02\x05\x06chance\xCD\xCCL?\x03\x08duration<\x03\x02id\"\x08\x04name\x06hunger\x03\tamplifier\0\x08\rdescriptionId\rpotion.hunger\0\0\0\0" } ;
+    pub const ROTTEN_FLESH : Self = Self { id : 277 , registry_key : "minecraft:rotten_flesh" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\x05\x13saturation_modifier\xCD\xCC\xCC=\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\tnutrition\x08\x08\rcooldown_type\0\t\x07effects\n\x02\x03\tamplifier\0\x05\x06chance\xCD\xCCL?\x03\x08duration<\x08\rdescriptionId\rpotion.hunger\x03\x02id\"\x08\x04name\x06hunger\0\x08\x11using_converts_to\0\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const SADDLE: Self = Self {
         id: 374,
         registry_key: "minecraft:saddle",
@@ -138373,7 +138490,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const SALMON : Self = Self { id : 265 , registry_key : "minecraft:salmon" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\rcooldown_time\0\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\xCD\xCC\xCC=\x08\x11using_converts_to\0\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\x03\tnutrition\x04\0\x01\x19minecraft:stacked_by_data\x01\0\0" } ;
+    pub const SALMON : Self = Self { id : 265 , registry_key : "minecraft:salmon" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x01\x0Ecan_always_eat\0\x03\tnutrition\x04\x05\x13saturation_modifier\xCD\xCC\xCC=\x08\x11using_converts_to\0\x03\rcooldown_time\0\x08\rcooldown_type\0\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\x01\x19minecraft:stacked_by_data\x01\0\0" } ;
     pub const SALMON_BUCKET: Self = Self {
         id: 368,
         registry_key: "minecraft:salmon_bucket",
@@ -138542,7 +138659,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const SHELF_MUSHROOM : Self = Self { id : 854 , registry_key : "minecraft:shelf_mushroom" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x15minecraft:compostable\x01\x11composting_chanceA\0\t\titem_tags\x08\x02\x1Cminecraft:mushrooms_for_stew\n\x1Dminecraft:publisher_on_use_on\x01\x13autoSucceedOnClient\0\0\n\x0Eminecraft:tags\t\x04tags\x08\x02\x1Cminecraft:mushrooms_for_stew\0\n\x16minecraft:display_name\x08\x05value\x18tile.shelf_mushroom.name\0\n\x0Fitem_properties\x03\x0Cuse_duration\0\x03\x11creative_category\x04\x03\x0Bframe_count\x02\x03\x06damage\0\x01\x04foil\0\x01\x0Eallow_off_hand\0\x01\rhand_equipped\0\x01\x12hidden_in_commands\x02\x03\x0Emax_stack_size\x80\x01\x05\x0Cmining_speed\0\0\x80?\x01\x17can_destroy_in_creative\x01\x08\x10enchantable_slot\x04none\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x08\x0Ecreative_group\0\x03\x11enchantable_value\0\x01\x0Eliquid_clipped\0\x03\ruse_animation\0\0\n\x16minecraft:block_placer\x01\x10replaceBlockItem\x01\t\x06use_on\0\0\x01\x10alignedPlacement\0\x08\x05block\x18minecraft:shelf_mushroom\x01\x11canUseBlockAsIcon\x01\0\0\0" } ;
+    pub const SHELF_MUSHROOM : Self = Self { id : 854 , registry_key : "minecraft:shelf_mushroom" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Dminecraft:publisher_on_use_on\x01\x13autoSucceedOnClient\0\0\n\x0Eminecraft:tags\t\x04tags\x08\x02\x1Cminecraft:mushrooms_for_stew\0\n\x16minecraft:block_placer\t\x06use_on\0\0\x01\x10alignedPlacement\0\x01\x10replaceBlockItem\x01\x08\x05block\x18minecraft:shelf_mushroom\x01\x11canUseBlockAsIcon\x01\0\t\titem_tags\x08\x02\x1Cminecraft:mushrooms_for_stew\n\x0Fitem_properties\x03\x11creative_category\x04\x01\x0Eallow_off_hand\0\x01\rhand_equipped\0\x03\x0Emax_stack_size\x80\x01\x03\x06damage\0\x03\x0Cuse_duration\0\x08\x10enchantable_slot\x04none\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x01\x04foil\0\x01\x12hidden_in_commands\x02\x08\x0Ecreative_group\0\x03\x0Bframe_count\x02\x01\x0Fstacked_by_data\0\x03\ruse_animation\0\x03\x11enchantable_value\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\0\n\x15minecraft:compostable\x01\x11composting_chanceA\0\n\x16minecraft:display_name\x08\x05value\x18tile.shelf_mushroom.name\0\0\0" } ;
     pub const SHELTER_POTTERY_SHERD: Self = Self {
         id: 692,
         registry_key: "minecraft:shelter_pottery_sherd",
@@ -138935,7 +139052,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const SPIDER_EYE : Self = Self { id : 278 , registry_key : "minecraft:spider_eye" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\x03\tnutrition\x04\x05\x13saturation_modifier\xCD\xCCL?\x03\ron_use_action\x01\x03\rcooldown_time\0\x08\x11using_converts_to\0\t\x07effects\n\x02\x08\rdescriptionId\rpotion.poison\x05\x06chance\0\0\x80?\x03\x08duration\n\x03\x02id&\x03\tamplifier\0\x08\x04name\x06poison\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\0\0" } ;
+    pub const SPIDER_EYE : Self = Self { id : 278 , registry_key : "minecraft:spider_eye" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x01\x0Ecan_always_eat\0\x08\rcooldown_type\0\x08\x11using_converts_to\0\x03\tnutrition\x04\x03\ron_use_action\x01\t\x07effects\n\x02\x03\x08duration\n\x05\x06chance\0\0\x80?\x08\rdescriptionId\rpotion.poison\x03\tamplifier\0\x03\x02id&\x08\x04name\x06poison\0\x05\x13saturation_modifier\xCD\xCCL?\x03\rcooldown_time\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\0\x03\x16minecraft:use_duration@\0\0" } ;
     pub const SPIDER_SPAWN_EGG: Self = Self {
         id: 450,
         registry_key: "minecraft:spider_spawn_egg",
@@ -139300,7 +139417,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const STONE_SPEAR : Self = Self { id : 860 , registry_key : "minecraft:stone_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x19minecraft:piercing_weapon\x05\rhitbox_margin\0\0\x80>\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\x05\x0Fdamage_modifier\0\0\0\0\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\x02\x05delay\x0E\0\x05\x11damage_multiplier\x85\xEBQ?\n\x11damage_conditions\x05\x12min_relative_speed33\x93@\x02\x0Cmax_duration\x13\x01\x05\tmin_speed\0\0\0\0\0\n\x13dismount_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\0PA\x02\x0Cmax_durationZ\0\0\x05\rhitbox_margin\0\0\x80>\n\x14knockback_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\x02\x0Cmax_duration\xB4\0\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\0\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\x08\rrepair_amount)context.other->query.remaining_durability\t\x05items\n\x02\x08\x04name\x15minecraft:stone_spear\0\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\t\x05items\n\x02\x08\x04tags,q.all_tags('minecraft:stone_tool_materials')\0\0\0\n\x10minecraft:damage\x02\x05value\x02\0\0\n\x12minecraft:cooldown\x08\x08category\x05spear\x05\x08duration\0\0@?\x08\x04type\x06attack\0\t\titem_tags\x08\x04\x14minecraft:stone_tier\x12minecraft:is_spear\n\x17minecraft:use_modifiers\x01\x0Femit_vibrations\0\x05\x11movement_modifier\0\0\x80?\x08\x0Bstart_using\x06always\x08\x0Bstart_sound\x14item.stone_spear.use\x05\x0Cuse_duration\0\xA0\x8CG\0\n\x0Fitem_properties\x03\x11enchantable_value\n\x01\x0Eallow_off_hand\0\x03\x11creative_category\x06\x03\x0Bframe_count\x02\x03\x0Cuse_duration\x80\xE4\xAF\x01\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x01\rhand_equipped\x01\x08\x10enchantable_slot\x0Bmelee_spear\x08\x0Ecreative_group\0\x05\x0Cmining_speed\0\0\x80?\x01\x12hidden_in_commands\x02\x03\x0Emax_stack_size\x02\x03\x06damage\x04\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Bstone_spear\0\0\x01\x0Fstacked_by_data\0\x01\x04foil\0\x03\ruse_animation\0\x01\x0Eshould_despawn\x01\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x05\0\n\x14minecraft:durability\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\x03\x0Emax_durability\x84\x02\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x16minecraft:display_name\x08\x05value\x15item.stone_spear.name\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x14minecraft:stone_tier\x12minecraft:is_spear\0\n\x16minecraft:swing_sounds\x08\x0Battack_miss\x1Citem.stone_spear.attack_miss\x08\nattack_hit\x1Bitem.stone_spear.attack_hit\0\n\x18minecraft:swing_duration\x05\x05value\0\0@?\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\0\0" } ;
+    pub const STONE_SPEAR : Self = Self { id : 860 , registry_key : "minecraft:stone_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x14minecraft:durability\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\x03\x0Emax_durability\x84\x02\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x14minecraft:stone_tier\x12minecraft:is_spear\0\n\x16minecraft:swing_sounds\x08\nattack_hit\x1Bitem.stone_spear.attack_hit\x08\x0Battack_miss\x1Citem.stone_spear.attack_miss\0\n\x12minecraft:cooldown\x05\x08duration\0\0@?\x08\x08category\x05spear\x08\x04type\x06attack\0\n\x0Fitem_properties\x03\x06damage\x04\x03\x11enchantable_value\n\x01\rhand_equipped\x01\x03\x0Cuse_duration\x80\xE4\xAF\x01\x01\x0Eallow_off_hand\0\x05\x0Cmining_speed\0\0\x80?\x03\x0Bframe_count\x02\x01\x0Eliquid_clipped\0\x08\x10enchantable_slot\x0Bmelee_spear\x01\x17can_destroy_in_creative\x01\x01\x0Eshould_despawn\x01\x08\x0Ecreative_group\0\x01\x04foil\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Bstone_spear\0\0\x03\x11creative_category\x06\x03\x0Emax_stack_size\x02\x01\x0Fstacked_by_data\0\x01\x12hidden_in_commands\x02\x03\ruse_animation\0\0\n\x10minecraft:damage\x02\x05value\x02\0\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x11damage_conditions\x05\x12min_relative_speed33\x93@\x02\x0Cmax_duration\x13\x01\x05\tmin_speed\0\0\0\0\0\x05\x11damage_multiplier\x85\xEBQ?\x05\x0Fdamage_modifier\0\0\0\0\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x13dismount_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\0PA\x02\x0Cmax_durationZ\0\0\n\x14knockback_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\x02\x0Cmax_duration\xB4\0\0\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\x05\rhitbox_margin\0\0\x80>\x02\x05delay\x0E\0\0\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x05\0\n\x19minecraft:piercing_weapon\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\x05\rhitbox_margin\0\0\x80>\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x18minecraft:swing_duration\x05\x05value\0\0@?\0\n\x17minecraft:use_modifiers\x01\x0Femit_vibrations\0\x05\x11movement_modifier\0\0\x80?\x08\x0Bstart_sound\x14item.stone_spear.use\x08\x0Bstart_using\x06always\x05\x0Cuse_duration\0\xA0\x8CG\0\t\titem_tags\x08\x04\x14minecraft:stone_tier\x12minecraft:is_spear\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x16minecraft:display_name\x08\x05value\x15item.stone_spear.name\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\t\x05items\n\x02\x08\x04name\x15minecraft:stone_spear\0\x08\rrepair_amount)context.other->query.remaining_durability\0\t\x05items\n\x02\x08\x04tags,q.all_tags('minecraft:stone_tool_materials')\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\0\0" } ;
     pub const STONE_STAIRS: Self = Self {
         id: 67,
         registry_key: "minecraft:stone_stairs",
@@ -139679,8 +139796,8 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const SUSPICIOUS_STEW : Self = Self { id : 602 , registry_key : "minecraft:suspicious_stew" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x18minecraft:max_stack_size\x02\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x03\tnutrition\x0C\x01\x0Ecan_always_eat\x01\x03\ron_use_action\x02\x08\x11using_converts_to\x04bowl\x03\rcooldown_time\0\x08\rcooldown_type\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x19?\0\0\0" } ;
-    pub const SWEET_BERRIES : Self = Self { id : 287 , registry_key : "minecraft:sweet_berries" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x08\rcooldown_type\0\x03\tnutrition\x04\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x99>\x01\x0Ecan_always_eat\0\x08\x11using_converts_to\0\x03\ron_use_action\x01\0\x03\x16minecraft:use_duration@\n\x0Eminecraft:seed\x08\x0Bcrop_result\x1Aminecraft:sweet_berry_bush\t\x08plant_at\x08\x14\x08farmland\x05grass\x04dirt\x0Bcoarse_dirt\x06podzol\nmoss_block\x08mycelium\x03mud\x14muddy_mangrove_roots\x0Fdirt_with_roots\x01\x1Aplant_at_any_solid_surface\0\x08\rplant_at_face\x02up\0\0\0" } ;
+    pub const SUSPICIOUS_STEW : Self = Self { id : 602 , registry_key : "minecraft:suspicious_stew" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:food\x03\rcooldown_time\0\x05\x13saturation_modifier\x9A\x99\x19?\x08\rcooldown_type\0\x01\x0Ecan_always_eat\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x08\x11using_converts_to\x04bowl\x03\tnutrition\x0C\x03\ron_use_action\x02\0\x03\x16minecraft:use_duration@\x03\x18minecraft:max_stack_size\x02\0\0" } ;
+    pub const SWEET_BERRIES : Self = Self { id : 287 , registry_key : "minecraft:sweet_berries" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x03\x16minecraft:use_duration@\n\x0Eminecraft:seed\t\x08plant_at\x08\x14\x08farmland\x05grass\x04dirt\x0Bcoarse_dirt\x06podzol\nmoss_block\x08mycelium\x03mud\x14muddy_mangrove_roots\x0Fdirt_with_roots\x01\x1Aplant_at_any_solid_surface\0\x08\rplant_at_face\x02up\x08\x0Bcrop_result\x1Aminecraft:sweet_berry_bush\0\n\x0Eminecraft:food\x03\tnutrition\x04\x03\rcooldown_time\0\x03\ron_use_action\x01\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x05\x13saturation_modifier\x9A\x99\x99>\x08\x11using_converts_to\0\x08\rcooldown_type\0\x01\x0Ecan_always_eat\0\0\0\0" } ;
     pub const SWEET_BERRY_BUSH: Self = Self {
         id: -207,
         registry_key: "minecraft:sweet_berry_bush",
@@ -139779,7 +139896,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const TORCHFLOWER_SEEDS : Self = Self { id : 296 , registry_key : "minecraft:torchflower_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x1Aminecraft:torchflower_crop\t\x08plant_at\x08\x02\x12minecraft:farmland\x01\x1Aplant_at_any_solid_surface\0\x08\rplant_at_face\x02up\0\0\0" } ;
+    pub const TORCHFLOWER_SEEDS : Self = Self { id : 296 , registry_key : "minecraft:torchflower_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\t\x08plant_at\x08\x02\x12minecraft:farmland\x08\rplant_at_face\x02up\x08\x0Bcrop_result\x1Aminecraft:torchflower_crop\x01\x1Aplant_at_any_solid_surface\0\0\0\0" } ;
     pub const TOTEM_OF_UNDYING: Self = Self {
         id: 578,
         registry_key: "minecraft:totem_of_undying",
@@ -139808,7 +139925,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const TRIAL_KEY : Self = Self { id : 881 , registry_key : "minecraft:trial_key" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x01\x17can_destroy_in_creative\x01\x03\x0Bframe_count\x02\x03\x11enchantable_value\0\x01\x0Eshould_despawn\x01\x03\x0Emax_stack_size\x80\x01\x01\x04foil\0\x08\x0Ecreative_group\0\x03\x06damage\0\x03\x11creative_category\x08\x01\x12hidden_in_commands\x02\x01\x0Eliquid_clipped\0\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x07default\ttrial_key\0\0\x01\x0Eallow_off_hand\0\x05\x0Cmining_speed\0\0\x80?\x03\ruse_animation\0\x03\x0Cuse_duration\0\x01\rhand_equipped\0\x01\x0Fstacked_by_data\0\0\t\titem_tags\0\0\n\x16minecraft:display_name\x08\x05value\x13item.trial_key.name\0\0\0" } ;
+    pub const TRIAL_KEY : Self = Self { id : 881 , registry_key : "minecraft:trial_key" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x01\rhand_equipped\0\x01\x04foil\0\x01\x0Eliquid_clipped\0\x01\x0Eallow_off_hand\0\x01\x17can_destroy_in_creative\x01\x03\x0Bframe_count\x02\x01\x12hidden_in_commands\x02\x03\x0Emax_stack_size\x80\x01\n\x0Eminecraft:icon\n\x08textures\x08\x07default\ttrial_key\0\0\x03\x0Cuse_duration\0\x08\x10enchantable_slot\x04none\x03\x11creative_category\x08\x03\x11enchantable_value\0\x08\x0Ecreative_group\0\x03\ruse_animation\0\x03\x06damage\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\0\t\titem_tags\0\0\n\x16minecraft:display_name\x08\x05value\x13item.trial_key.name\0\0\0" } ;
     pub const TRIAL_SPAWNER: Self = Self {
         id: -315,
         registry_key: "minecraft:trial_spawner",
@@ -139837,7 +139954,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const TROPICAL_FISH : Self = Self { id : 266 , registry_key : "minecraft:tropical_fish" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x01\x19minecraft:stacked_by_data\x01\n\x0Eminecraft:food\x03\rcooldown_time\0\x08\rcooldown_type\0\x08\x11using_converts_to\0\x05\x13saturation_modifier\xCD\xCC\xCC=\x03\tnutrition\x02\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\ron_use_action\x01\x01\x0Ecan_always_eat\0\0\x03\x16minecraft:use_duration@\0\0" } ;
+    pub const TROPICAL_FISH : Self = Self { id : 266 , registry_key : "minecraft:tropical_fish" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\x01\x19minecraft:stacked_by_data\x01\x03\x16minecraft:use_duration@\n\x0Eminecraft:food\x08\x11using_converts_to\0\t\x0Con_use_range\x05\x06\0\0\0A\0\0\0A\0\0\0A\x03\tnutrition\x02\x05\x13saturation_modifier\xCD\xCC\xCC=\x03\rcooldown_time\0\x01\x0Ecan_always_eat\0\x03\ron_use_action\x01\x08\rcooldown_type\0\0\0\0" } ;
     pub const TROPICAL_FISH_BUCKET: Self = Self {
         id: 369,
         registry_key: "minecraft:tropical_fish_bucket",
@@ -140888,8 +141005,8 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const WHEAT_SEEDS : Self = Self { id : 291 , registry_key : "minecraft:wheat_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x0Fminecraft:wheat\x01\x1Aplant_at_any_solid_surface\0\t\x08plant_at\x08\x02\x12minecraft:farmland\x08\rplant_at_face\x02up\0\0\0" } ;
-    pub const WHITE_BUNDLE : Self = Self { id : 877 , registry_key : "minecraft:white_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x16minecraft:storage_item\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\0\n\x0Fitem_properties\x08\x10enchantable_slot\x04none\x01\x04foil\0\x05\x0Cmining_speed\0\0\x80?\x01\x0Eliquid_clipped\0\x03\x11creative_category\x06\x01\x0Eallow_off_hand\0\x01\x12hidden_in_commands\x02\x03\x11enchantable_value\0\x03\x0Cuse_duration\0\x01\rhand_equipped\0\x01\x0Fstacked_by_data\0\x01\x17can_destroy_in_creative\x01\x03\x0Bframe_count\x02\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x16bundle_white_open_back\x08\x11bundle_open_front\x17bundle_white_open_front\x08\x07default\x0Cbundle_white\0\0\x01\x0Eshould_despawn\x01\x03\ruse_animation\0\x08\x0Ecreative_group\0\x03\x0Emax_stack_size\x02\x03\x06damage\0\0\t\titem_tags\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\0\0" } ;
+    pub const WHEAT_SEEDS : Self = Self { id : 291 , registry_key : "minecraft:wheat_seeds" , version : BedrockItemVersion :: Legacy , component_based : false , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:seed\x08\x0Bcrop_result\x0Fminecraft:wheat\t\x08plant_at\x08\x02\x12minecraft:farmland\x08\rplant_at_face\x02up\x01\x1Aplant_at_any_solid_surface\0\0\0\0" } ;
+    pub const WHITE_BUNDLE : Self = Self { id : 877 , registry_key : "minecraft:white_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:storage_item\t\rallowed_items\0\0\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x0Fitem_properties\x08\x0Ecreative_group\0\x03\x06damage\0\n\x0Eminecraft:icon\n\x08textures\x08\x11bundle_open_front\x17bundle_white_open_front\x08\x07default\x0Cbundle_white\x08\x10bundle_open_back\x16bundle_white_open_back\0\0\x03\x11creative_category\x06\x03\x0Bframe_count\x02\x01\x0Eallow_off_hand\0\x01\x17can_destroy_in_creative\x01\x01\rhand_equipped\0\x01\x0Eliquid_clipped\0\x03\x0Emax_stack_size\x02\x08\x10enchantable_slot\x04none\x03\ruse_animation\0\x01\x04foil\0\x05\x0Cmining_speed\0\0\x80?\x03\x0Cuse_duration\0\x03\x11enchantable_value\0\x01\x12hidden_in_commands\x02\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\t\titem_tags\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\0\0" } ;
     pub const WHITE_CANDLE: Self = Self {
         id: -413,
         registry_key: "minecraft:white_candle",
@@ -141051,7 +141168,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const WIND_CHARGE : Self = Self { id : 882 , registry_key : "minecraft:wind_charge" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x12minecraft:cooldown\x08\x08category\x0Bwind_charge\x08\x04type\x03use\x05\x08duration\0\0\0?\0\t\titem_tags\0\0\n\x0Fitem_properties\x05\x0Cmining_speed\0\0\x80?\x03\x11enchantable_value\0\x01\rhand_equipped\0\x01\x0Eliquid_clipped\0\x03\x06damage\0\x03\x0Bframe_count\x02\x08\x0Ecreative_group\0\x03\x0Emax_stack_size\x80\x01\x01\x17can_destroy_in_creative\x01\x01\x0Eshould_despawn\x01\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Bwind_charge\0\0\x01\x12hidden_in_commands\x02\x01\x0Eallow_off_hand\0\x03\x11creative_category\x06\x03\ruse_animation\0\x03\x0Cuse_duration\0\x01\x0Fstacked_by_data\0\x01\x04foil\0\0\n\x13minecraft:throwable\x05\x11min_draw_duration\0\0\0\0\x01\x12do_swing_animation\x01\x01\x1Cscale_power_by_draw_duration\0\x05\x12launch_power_scale\0\0\xC0?\x05\x10max_launch_power\0\0\xC0?\x05\x11max_draw_duration\0\0\0\0\0\n\x16minecraft:display_name\x08\x05value\x15item.wind_charge.name\0\n\x14minecraft:projectile\x05\x16minimum_critical_power\0\0\0\0\x08\x11projectile_entity\"minecraft:wind_charge_projectile<>\0\0\0" } ;
+    pub const WIND_CHARGE : Self = Self { id : 882 , registry_key : "minecraft:wind_charge" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x03\x11creative_category\x06\x03\x0Bframe_count\x02\x01\x12hidden_in_commands\x02\x03\x06damage\0\x03\x0Emax_stack_size\x80\x01\x08\x10enchantable_slot\x04none\n\x0Eminecraft:icon\n\x08textures\x08\x07default\x0Bwind_charge\0\0\x01\x0Eallow_off_hand\0\x01\x17can_destroy_in_creative\x01\x05\x0Cmining_speed\0\0\x80?\x01\x04foil\0\x01\rhand_equipped\0\x01\x0Eliquid_clipped\0\x08\x0Ecreative_group\0\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x03\ruse_animation\0\x03\x11enchantable_value\0\x03\x0Cuse_duration\0\0\t\titem_tags\0\0\n\x14minecraft:projectile\x08\x11projectile_entity\"minecraft:wind_charge_projectile<>\x05\x16minimum_critical_power\0\0\0\0\0\n\x13minecraft:throwable\x01\x1Cscale_power_by_draw_duration\0\x05\x11max_draw_duration\0\0\0\0\x05\x10max_launch_power\0\0\xC0?\x05\x12launch_power_scale\0\0\xC0?\x01\x12do_swing_animation\x01\x05\x11min_draw_duration\0\0\0\0\0\n\x16minecraft:display_name\x08\x05value\x15item.wind_charge.name\0\n\x12minecraft:cooldown\x05\x08duration\0\0\0?\x08\x04type\x03use\x08\x08category\x0Bwind_charge\0\0\0" } ;
     pub const WITCH_SPAWN_EGG: Self = Self {
         id: 456,
         registry_key: "minecraft:witch_spawn_egg",
@@ -141164,7 +141281,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const WOODEN_SPEAR : Self = Self { id : 861 , registry_key : "minecraft:wooden_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Eminecraft:fuel\x05\x08duration\0\0 A\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x15minecraft:wooden_tier\x12minecraft:is_spear\0\n\x19minecraft:piercing_weapon\x05\rhitbox_margin\0\0\x80>\n\x05reach\x05\x03max\0\0\x90@\x05\x03min\0\0\0@\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x0F\0\n\x0Fitem_properties\x01\x04foil\0\x01\rhand_equipped\x01\x01\x0Fstacked_by_data\0\x03\x0Cuse_duration\x80\xE4\xAF\x01\n\x0Eminecraft:icon\n\x08textures\x08\x07default\nwood_spear\0\0\x01\x0Eshould_despawn\x01\x08\x10enchantable_slot\x0Bmelee_spear\x03\x11enchantable_value\x1E\x03\x11creative_category\x06\x03\ruse_animation\0\x03\x0Emax_stack_size\x02\x01\x0Eliquid_clipped\0\x01\x17can_destroy_in_creative\x01\x01\x0Eallow_off_hand\0\x08\x0Ecreative_group\0\x03\x06damage\x02\x01\x12hidden_in_commands\x02\x05\x0Cmining_speed\0\0\x80?\x03\x0Bframe_count\x02\0\n\x12minecraft:cooldown\x08\x08category\x05spear\x05\x08durationff&?\x08\x04type\x06attack\0\n\x10minecraft:damage\x02\x05value\x01\0\0\n\x16minecraft:swing_sounds\x08\nattack_hit\x1Citem.wooden_spear.attack_hit\x08\x0Battack_miss\x1Ditem.wooden_spear.attack_miss\0\n\x17minecraft:use_modifiers\x01\x0Femit_vibrations\0\x08\x0Bstart_sound\x15item.wooden_spear.use\x05\x11movement_modifier\0\0\x80?\x05\x0Cuse_duration\0\xA0\x8CG\x08\x0Bstart_using\x06always\0\n\x18minecraft:swing_duration\x05\x05valueff&?\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x13dismount_conditions\x02\x0Cmax_durationd\0\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed\0\0`A\0\x05\x11damage_multiplier333?\x05\x0Fdamage_modifier\0\0\0\0\n\x11damage_conditions\x02\x0Cmax_duration,\x01\x05\tmin_speed\0\0\0\0\x05\x12min_relative_speed33\x93@\0\n\x14knockback_conditions\x05\tmin_speed33\xA3@\x02\x0Cmax_duration\xC8\0\x05\x12min_relative_speed\0\0\0\0\0\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\x02\x05delay\x0F\0\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\x05\rhitbox_margin\0\0\x80>\0\0\n\x14minecraft:durability\n\rdamage_chance\x03\x03min\0\x03\x03max\xC8\x01\0\x03\x0Emax_durabilityx\0\t\titem_tags\x08\x04\x15minecraft:wooden_tier\x12minecraft:is_spear\n\x16minecraft:display_name\x08\x05value\x16item.wooden_spear.name\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\x08\rrepair_amount)context.other->query.remaining_durability\t\x05items\n\x02\x08\x04name\x16minecraft:wooden_spear\0\0\t\x05items\n\x02\x08\x04tags\x1Eq.all_tags('minecraft:planks')\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\0\0" } ;
+    pub const WOODEN_SPEAR : Self = Self { id : 861 , registry_key : "minecraft:wooden_spear" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x16minecraft:swing_sounds\x08\x0Battack_miss\x1Ditem.wooden_spear.attack_miss\x08\nattack_hit\x1Citem.wooden_spear.attack_hit\0\n\x0Eminecraft:tags\t\x04tags\x08\x04\x15minecraft:wooden_tier\x12minecraft:is_spear\0\n\x0Fitem_properties\x03\ruse_animation\0\x03\x11enchantable_value\x1E\x03\x0Cuse_duration\x80\xE4\xAF\x01\x08\x10enchantable_slot\x0Bmelee_spear\n\x0Eminecraft:icon\n\x08textures\x08\x07default\nwood_spear\0\0\x01\x17can_destroy_in_creative\x01\x03\x11creative_category\x06\x05\x0Cmining_speed\0\0\x80?\x08\x0Ecreative_group\0\x01\x0Eshould_despawn\x01\x03\x06damage\x02\x01\rhand_equipped\x01\x01\x0Eallow_off_hand\0\x01\x04foil\0\x01\x0Fstacked_by_data\0\x03\x0Bframe_count\x02\x03\x0Emax_stack_size\x02\x01\x0Eliquid_clipped\0\x01\x12hidden_in_commands\x02\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x19minecraft:piercing_weapon\n\x0Ecreative_reach\x05\x03max\0\0\xF0@\x05\x03min\0\0\0@\0\x05\rhitbox_margin\0\0\x80>\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\0\n\x0Eminecraft:fuel\x05\x08duration\0\0 A\0\n\x15minecraft:enchantable\x08\x04slot\x0Bmelee_spear\x01\x05value\x0F\0\n\x12minecraft:cooldown\x08\x04type\x06attack\x08\x08category\x05spear\x05\x08durationff&?\0\n\x18minecraft:swing_duration\x05\x05valueff&?\0\t\titem_tags\x08\x04\x15minecraft:wooden_tier\x12minecraft:is_spear\n\x17minecraft:use_modifiers\x05\x0Cuse_duration\0\xA0\x8CG\x08\x0Bstart_sound\x15item.wooden_spear.use\x01\x0Femit_vibrations\0\x08\x0Bstart_using\x06always\x05\x11movement_modifier\0\0\x80?\0\n\x10minecraft:damage\x02\x05value\x01\0\0\n\x16minecraft:display_name\x08\x05value\x16item.wooden_spear.name\0\n\x17minecraft:hand_equipped\x01\x05value\x01\0\n\x14minecraft:durability\x03\x0Emax_durabilityx\n\rdamage_chance\x03\x03max\xC8\x01\x03\x03min\0\0\0\n\x18minecraft:kinetic_weapon\n\x18minecraft:kinetic_weapon\n\x13dismount_conditions\x02\x0Cmax_durationd\0\x05\tmin_speed\0\0`A\x05\x12min_relative_speed\0\0\0\0\0\n\x0Ecreative_reach\x05\x03min\0\0\0@\x05\x03max\0\0\xF0@\0\n\x11damage_conditions\x05\x12min_relative_speed33\x93@\x05\tmin_speed\0\0\0\0\x02\x0Cmax_duration,\x01\0\n\x14knockback_conditions\x05\x12min_relative_speed\0\0\0\0\x05\tmin_speed33\xA3@\x02\x0Cmax_duration\xC8\0\0\x05\rhitbox_margin\0\0\x80>\x05\x0Fdamage_modifier\0\0\0\0\n\x05reach\x05\x03min\0\0\0@\x05\x03max\0\0\x90@\0\x02\x05delay\x0F\0\x05\x11damage_multiplier333?\0\0\n\x14minecraft:repairable\t\x0Crepair_items\n\x04\x08\rrepair_amount)context.other->query.remaining_durability\t\x05items\n\x02\x08\x04name\x16minecraft:wooden_spear\0\0\t\x05items\n\x02\x08\x04tags\x1Eq.all_tags('minecraft:planks')\0\x08\rrepair_amount\x1Bquery.max_durability * 0.25\0\0\0\0" } ;
     pub const WOODEN_SWORD: Self = Self {
         id: 310,
         registry_key: "minecraft:wooden_sword",
@@ -141193,7 +141310,7 @@ impl BedrockItem {
         component_based: false,
         definition_components: b"\n\0\0",
     };
-    pub const YELLOW_BUNDLE : Self = Self { id : 878 , registry_key : "minecraft:yellow_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x0Fitem_properties\x03\x11enchantable_value\0\x03\x0Bframe_count\x02\x01\x0Fstacked_by_data\0\x08\x0Ecreative_group\0\x01\x0Eshould_despawn\x01\x01\x12hidden_in_commands\x02\x03\x0Emax_stack_size\x02\x03\ruse_animation\0\x03\x06damage\0\x01\x04foil\0\x01\x0Eallow_off_hand\0\x01\rhand_equipped\0\x01\x0Eliquid_clipped\0\n\x0Eminecraft:icon\n\x08textures\x08\x07default\rbundle_yellow\x08\x10bundle_open_back\x17bundle_yellow_open_back\x08\x11bundle_open_front\x18bundle_yellow_open_front\0\0\x03\x11creative_category\x06\x03\x0Cuse_duration\0\x05\x0Cmining_speed\0\0\x80?\x01\x17can_destroy_in_creative\x01\x08\x10enchantable_slot\x04none\0\t\titem_tags\0\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\x01\x1Aallow_nested_storage_items\x01\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\t\rallowed_items\0\0\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\0\0" } ;
+    pub const YELLOW_BUNDLE : Self = Self { id : 878 , registry_key : "minecraft:yellow_bundle" , version : BedrockItemVersion :: DataDriven , component_based : true , definition_components : b"\n\0\n\ncomponents\n\x1Eminecraft:storage_weight_limit\x03\x10max_weight_limit\x80\x01\0\n\x1Cminecraft:bundle_interaction\x03\x12num_viewable_slots\x18\0\n\x16minecraft:storage_item\t\rallowed_items\0\0\t\x0Cbanned_items\n\x04\x08\x04name\x15minecraft:shulker_box\0\x08\x04name\x1Cminecraft:undyed_shulker_box\0\x03\tmax_slots\x80\x01\x01\x1Aallow_nested_storage_items\x01\0\n\x0Fitem_properties\x03\x11enchantable_value\0\x03\x0Emax_stack_size\x02\x01\x17can_destroy_in_creative\x01\x01\rhand_equipped\0\x03\x11creative_category\x06\x03\x06damage\0\x01\x04foil\0\x03\x0Cuse_duration\0\x01\x12hidden_in_commands\x02\x08\x10enchantable_slot\x04none\x05\x0Cmining_speed\0\0\x80?\x03\x0Bframe_count\x02\x03\ruse_animation\0\x01\x0Eallow_off_hand\0\n\x0Eminecraft:icon\n\x08textures\x08\x10bundle_open_back\x17bundle_yellow_open_back\x08\x07default\rbundle_yellow\x08\x11bundle_open_front\x18bundle_yellow_open_front\0\0\x01\x0Eliquid_clipped\0\x01\x0Eshould_despawn\x01\x01\x0Fstacked_by_data\0\x08\x0Ecreative_group\0\0\n!minecraft:storage_weight_modifier\x03\x16weight_in_storage_item\x08\0\n\x18minecraft:max_stack_size\x01\x05value\x01\0\t\titem_tags\0\0\0\0" } ;
     pub const YELLOW_CANDLE: Self = Self {
         id: -417,
         registry_key: "minecraft:yellow_candle",
