@@ -36,8 +36,8 @@ use pumpkin_data::data_component_impl::{
 };
 use pumpkin_data::data_component_impl::{DamageImpl, MaxDamageImpl};
 use pumpkin_data::data_component_impl::{
-    DyeImpl, FireworkExplosionImpl, FireworkExplosionShape, FireworksImpl, PotionContentsImpl,
-    WrittenBookContentImpl,
+    DyeImpl, DyedColorImpl, FireworkExplosionImpl, FireworkExplosionShape, FireworksImpl,
+    PotionContentsImpl, WrittenBookContentImpl,
 };
 use pumpkin_data::enchantment::Enchantment;
 use pumpkin_data::item_stack::ItemStack;
@@ -644,6 +644,72 @@ pub fn match_crafting_recipe(
             });
         }
 
+        if recipe.kind == SpecialRecipeKind::Dye {
+            let ingredient = |role: &str| {
+                recipe
+                    .ingredients
+                    .iter()
+                    .find(|(candidate, _)| *candidate == role)
+                    .map(|(_, ingredient)| ingredient)
+            };
+            let (Some(target_ingredient), Some(dye_ingredient), Some(result_template)) = (
+                ingredient("target"),
+                ingredient("dye"),
+                recipe.result.as_ref(),
+            ) else {
+                continue;
+            };
+
+            let mut target = None;
+            let mut dyes = Vec::new();
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() {
+                    continue;
+                }
+                if target_ingredient.match_item(stack.item) {
+                    if target.is_some() {
+                        valid = false;
+                        break;
+                    }
+                    target = Some(stack);
+                } else if dye_ingredient.match_item(stack.item) {
+                    if let Some(dye) = stack.get_data_component::<DyeImpl>() {
+                        dyes.push(dye.color);
+                    } else {
+                        valid = false;
+                        break;
+                    }
+                } else {
+                    valid = false;
+                    break;
+                }
+            }
+            let Some(mut target) = target else {
+                continue;
+            };
+            if !valid || dyes.is_empty() {
+                continue;
+            }
+            let blended = blend_dyed_color(
+                target
+                    .get_data_component::<DyedColorImpl>()
+                    .map(|color| color.rgb),
+                &dyes,
+            );
+            target.set_count(result_template.count);
+            target.set_data_component(DyedColorImpl { rgb: blended });
+            return Some(RecipeResult {
+                item_id: result_template.id.to_string(),
+                count: result_template.count,
+                pot_decorations: None,
+                source: Some(target.clone()),
+                components: result_template.components,
+                remaining_items: Vec::new(),
+            });
+        }
+
         if recipe.kind == SpecialRecipeKind::BannerDuplicate {
             let Some((_, ingredient)) = recipe
                 .ingredients
@@ -1114,6 +1180,45 @@ pub fn match_crafting_recipe(
     }
 
     None
+}
+
+/// Matches vanilla `DyedItemColor.applyDyes`, including its brightness normalization.
+fn blend_dyed_color(original: Option<i32>, dyes: &[pumpkin_data::dye_color::DyeColor]) -> i32 {
+    let mut red = 0i32;
+    let mut green = 0i32;
+    let mut blue = 0i32;
+    let mut brightness = 0i32;
+    let mut count = 0i32;
+    if let Some(rgb) = original {
+        let r = (rgb >> 16) & 0xff;
+        let g = (rgb >> 8) & 0xff;
+        let b = rgb & 0xff;
+        red += r;
+        green += g;
+        blue += b;
+        brightness += r.max(g).max(b);
+        count += 1;
+    }
+    for dye in dyes {
+        let rgb = dye.texture_diffuse_color() as i32;
+        let r = (rgb >> 16) & 0xff;
+        let g = (rgb >> 8) & 0xff;
+        let b = rgb & 0xff;
+        red += r;
+        green += g;
+        blue += b;
+        brightness += r.max(g).max(b);
+        count += 1;
+    }
+    let red = red / count;
+    let green = green / count;
+    let blue = blue / count;
+    let average_brightness = brightness as f32 / count as f32;
+    let max_component = red.max(green).max(blue) as f32;
+    let red = (red as f32 * average_brightness / max_component) as i32;
+    let green = (green as f32 * average_brightness / max_component) as i32;
+    let blue = (blue as f32 * average_brightness / max_component) as i32;
+    (red << 16) | (green << 8) | blue
 }
 
 impl ResultSlot {
@@ -1723,6 +1828,38 @@ mod matching_tests {
 
         // Vanilla rejects stacks containing more than one item.
         inventory.set_stack(7, ItemStack::new(2, &Item::DIAMOND_PICKAXE));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+    }
+
+    #[test]
+    fn dye_recipe_blends_target_color_and_copies_target_components() {
+        use pumpkin_data::data_component_impl::DyedColorImpl;
+
+        let inventory = CraftingInventory::new(3, 3);
+        let mut boots = ItemStack::new(1, &Item::LEATHER_BOOTS);
+        boots.set_data_component(DyedColorImpl { rgb: 0x00_00ff00 });
+        boots.set_data_component(pumpkin_data::data_component_impl::CustomNameImpl {
+            name: pumpkin_util::text::TextComponent::text("kept"),
+        });
+        inventory.set_stack(0, boots);
+        inventory.set_stack(1, ItemStack::new(1, &Item::RED_DYE));
+        inventory.set_stack(2, ItemStack::new(1, &Item::BLUE_DYE));
+
+        let result = match_crafting_recipe(&inventory, None)
+            .unwrap()
+            .to_item_stack();
+        assert_eq!(result.item, &Item::LEATHER_BOOTS);
+        assert_eq!(
+            result.get_data_component::<DyedColorImpl>().unwrap().rgb,
+            0x00_7fc870
+        );
+        assert!(
+            result
+                .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
+                .is_some()
+        );
+
+        inventory.set_stack(3, ItemStack::new(1, &Item::DIAMOND));
         assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }
