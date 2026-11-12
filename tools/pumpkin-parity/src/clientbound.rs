@@ -309,6 +309,7 @@ pub fn run(out: &mut impl Write) {
         "CustomName",
         pumpkin_nbt::tag::NbtTag::String("Chunk fixture".into()),
     );
+    let chunk_section_payload = [0x01, 0x02, 0x80, 0xff];
     emit(
         o,
         "play",
@@ -317,7 +318,7 @@ pub fn run(out: &mut impl Write) {
             -3,
             8,
             pumpkin_protocol::java::client::play::ChunkHeightmaps::default(),
-            &[],
+            &chunk_section_payload,
             vec![pumpkin_protocol::java::client::play::ChunkBlockEntity::new(
                 0xba,
                 64,
