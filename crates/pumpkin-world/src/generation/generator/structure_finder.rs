@@ -175,8 +175,80 @@ fn search_structure_starts(
     let world_seed = noise_generator.random_config.seed as i64;
     let global_cache = &noise_generator.global_structure_cache;
 
+    // Concentric-ring placements (vanilla strongholds) are not bounded by a
+    // random-spread region radius. Vanilla searches their generated positions
+    // separately, then compares the nearest result against random-spread hits.
+    let mut nearest_concentric: Option<(
+        FoundStructure,
+        pumpkin_data::structures::StructureKeys,
+    )> = None;
+    for &(structure_set, target_structures) in searches {
+        if !matches!(
+            structure_set.placement.placement_type,
+            StructurePlacementType::ConcentricRings(_)
+        ) {
+            continue;
+        }
+        for &(chunk_x, chunk_z) in global_cache.get_stronghold_chunks() {
+            for &key in target_structures {
+                let start = global_cache.get_or_compute_structure_start(
+                    key,
+                    chunk_x,
+                    chunk_z,
+                    || {
+                        let settings = noise_generator.settings;
+                        let mut height_sampler = NoiseHeightSampler::new(noise_generator);
+                        let mut biome_sampler =
+                            MultiNoiseSampler::generate(&noise_generator.base_router.multi_noise);
+                        let biome_supplier: &dyn BiomeSupplier =
+                            &MultiNoiseBiomeSupplier::OVERWORLD;
+                        let context = StructureGeneratorContext {
+                            seed: world_seed,
+                            chunk_x,
+                            chunk_z,
+                            random: create_chunk_random(world_seed, chunk_x, chunk_z),
+                            sea_level: settings.sea_level,
+                            min_y: (settings.shape.min_y as i32)
+                                .max(noise_generator.dimension.min_y),
+                            height: settings
+                                .shape
+                                .height
+                                .min(noise_generator.dimension.height as u16),
+                            height_sampler: Some(&mut height_sampler),
+                            structure_key: Some(key),
+                        };
+                        lazily_generate_structure(
+                            &key,
+                            Structure::get(&key),
+                            context,
+                            biome_supplier,
+                            &mut biome_sampler,
+                        )
+                    },
+                );
+                if start.is_none() {
+                    continue;
+                }
+                let position = BlockPos::new(chunk_x << 4, 0, chunk_z << 4);
+                let dx = f64::from(position.0.x - origin.0.x);
+                let dz = f64::from(position.0.z - origin.0.z);
+                let found = FoundStructure {
+                    pos: position,
+                    distance_sq: dx * dx + dz * dz,
+                };
+                if nearest_concentric
+                    .as_ref()
+                    .is_none_or(|(current, _)| found.distance_sq < current.distance_sq)
+                {
+                    nearest_concentric = Some((found, key));
+                }
+            }
+        }
+    }
+
     for radius in 0..=max_search_radius {
-        let mut nearest: Option<(FoundStructure, pumpkin_data::structures::StructureKeys)> = None;
+        let mut nearest_random: Option<(FoundStructure, pumpkin_data::structures::StructureKeys)> =
+            None;
         'placement: for &(structure_set, target_structures) in searches {
             let StructurePlacementType::RandomSpread(placement) =
                 &structure_set.placement.placement_type
@@ -257,11 +329,11 @@ fn search_structure_starts(
                             pos: position,
                             distance_sq: dx * dx + dz * dz,
                         };
-                        if nearest
+                        if nearest_random
                             .as_ref()
                             .is_none_or(|(current, _)| found.distance_sq < current.distance_sq)
                         {
-                            nearest = Some((found, key));
+                            nearest_random = Some((found, key));
                         }
                         if first_in_each_placement {
                             continue 'placement;
@@ -270,11 +342,17 @@ fn search_structure_starts(
                 }
             }
         }
-        if let Some((found, key)) = nearest {
-            return Some((found.pos, key));
+        if let Some((random, random_key)) = nearest_random {
+            let nearest = nearest_concentric
+                .as_ref()
+                .filter(|(concentric, _)| concentric.distance_sq < random.distance_sq)
+                .map_or((random, random_key), |(concentric, key)| {
+                    (concentric.clone(), *key)
+                });
+            return Some((nearest.0.pos, nearest.1));
         }
     }
-    None
+    nearest_concentric.map(|(found, key)| (found.pos, key))
 }
 
 fn find_nearest_concentric(
