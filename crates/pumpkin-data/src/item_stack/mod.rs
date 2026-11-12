@@ -205,6 +205,19 @@ impl ItemStack {
         false
     }
 
+    /// Gets an effective component by id, including item defaults and patch removals.
+    #[must_use]
+    pub fn get_data_component_by_id(&self, id: DataComponent) -> Option<&dyn DataComponentImpl> {
+        for (component_id, component) in &self.patch {
+            if *component_id == id {
+                return component.as_deref();
+            }
+        }
+        self.item.components.iter()
+            .find(|(component_id, _)| *component_id == id)
+            .map(|(_, component)| *component)
+    }
+
     pub fn has_enchantments(&self) -> bool {
         self.get_data_component::<EnchantmentsImpl>()
             .is_some_and(|e| !e.enchantment.is_empty())

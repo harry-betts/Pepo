@@ -36,9 +36,9 @@ pub const ERROR_REPEATED_COMPONENT: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENTS_ITEM_COMPONENT_REPEATED,
 );
 
-type ComponentPatch = Vec<(DataComponent, Option<Box<dyn DataComponentImpl>>)>;
+pub(super) type ComponentPatch = Vec<(DataComponent, Option<Box<dyn DataComponentImpl>>)>;
 
-fn read_components(reader: &mut StringReader) -> Result<ComponentPatch, CommandSyntaxError> {
+pub(super) fn read_components(reader: &mut StringReader) -> Result<ComponentPatch, CommandSyntaxError> {
     reader.expect('[')?;
     let mut patch: ComponentPatch = Vec::new();
     while reader.can_read_char() && reader.peek() != Some(']') {
