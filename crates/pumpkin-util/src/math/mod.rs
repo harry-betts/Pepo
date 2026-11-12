@@ -254,12 +254,12 @@ pub fn length_squared_2d_f32(x: f32, y: f32) -> f32 {
 
 #[must_use]
 pub fn length_2d(x: f64, y: f64) -> f64 {
-    x.hypot(y)
+    (x * x + y * y).sqrt()
 }
 
 #[must_use]
 pub fn length_2d_f32(x: f32, y: f32) -> f32 {
-    x.hypot(y)
+    f64::from(x * x + y * y).sqrt() as f32
 }
 
 #[must_use]
