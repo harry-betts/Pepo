@@ -158,11 +158,18 @@ impl CommandExecutor for CloneExecutor {
         let size_y = max_y - min_y + 1;
         let size_z = max_z - min_z + 1;
 
-        let volume = size_x * size_y * size_z;
+        let volume = i64::from(size_x) * i64::from(size_y) * i64::from(size_z);
+        let max_block_modifications = context
+            .source
+            .world()
+            .level_info
+            .load()
+            .game_rules
+            .max_block_modifications;
 
-        if volume > 32768 {
+        if volume > max_block_modifications {
             return Err(TOOBIG_ERROR.create_without_context_args_slice(&[
-                TextComponent::text("32768"),
+                TextComponent::text(max_block_modifications.to_string()),
                 TextComponent::text(volume.to_string()),
             ]));
         }
