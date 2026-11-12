@@ -182,6 +182,35 @@ pub fn run(out: &mut impl Write) {
             vec![0x00, 0x08, 0x01, 0xff].into_boxed_slice(),
         ),
     );
+    emit(
+        o,
+        "play",
+        "update_attributes",
+        pumpkin_protocol::java::client::play::CUpdateAttributes::new(
+            vi(300),
+            vec![pumpkin_protocol::java::client::play::Property::new(
+                vi(i32::from(pumpkin_data::attributes::Attributes::MAX_HEALTH.id)),
+                20.0,
+                vec![
+                    pumpkin_protocol::java::client::play::AttributeModifier::new(
+                        "minecraft:parity_fixture/add_value".to_string(),
+                        2.5,
+                        0,
+                    ),
+                    pumpkin_protocol::java::client::play::AttributeModifier::new(
+                        "minecraft:parity_fixture/multiply_base".to_string(),
+                        0.1,
+                        1,
+                    ),
+                    pumpkin_protocol::java::client::play::AttributeModifier::new(
+                        "minecraft:parity_fixture/multiply_total".to_string(),
+                        0.2,
+                        2,
+                    ),
+                ],
+            )],
+        ),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
