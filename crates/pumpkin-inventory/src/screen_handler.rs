@@ -250,6 +250,9 @@ pub trait InventoryPlayer: Send + Sync {
     /// Called when the player takes a crafted item from a crafting result slot.
     fn on_recipe_crafted(&self, _item: &ItemStack) {}
 
+    /// Applies vanilla's one-shot post-processing marker before a crafted item is transferred.
+    fn on_crafted_item(&self, _item: &mut ItemStack) {}
+
     /// Called when the player takes a brewed potion from a brewing stand potion slot.
     fn on_brewed_potion(&self) {}
 }

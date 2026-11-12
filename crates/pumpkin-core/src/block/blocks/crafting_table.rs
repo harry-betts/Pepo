@@ -40,12 +40,16 @@ impl BlockBehaviour for CraftingTableBlock {
         &self,
         args: GetScreenHandlerFactoryArgs<'_>,
     ) -> Option<Box<dyn ScreenHandlerFactory>> {
-        let recipe_manager = args.server.recipe_manager.clone();
-        Some(Box::new(CraftingTableScreenFactory(recipe_manager)))
+        let server = args.world.server.upgrade()?;
+        let recipe_provider = Arc::new(crate::server::recipe::WorldRecipeProvider::new(
+            server,
+            args.world.dimension.clone(),
+        ));
+        Some(Box::new(CraftingTableScreenFactory(recipe_provider)))
     }
 }
 
-struct CraftingTableScreenFactory(Arc<crate::server::RecipeManager>);
+struct CraftingTableScreenFactory(Arc<crate::server::recipe::WorldRecipeProvider>);
 
 impl ScreenHandlerFactory for CraftingTableScreenFactory {
     fn create_screen_handler(

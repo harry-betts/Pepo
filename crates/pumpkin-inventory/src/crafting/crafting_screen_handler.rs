@@ -39,6 +39,7 @@ use pumpkin_data::data_component_impl::{
     DyeImpl, DyedColorImpl, FireworkExplosionImpl, FireworkExplosionShape, FireworksImpl,
     PotionContentsImpl, WrittenBookContentImpl,
 };
+use pumpkin_data::data_component_impl::{MapIdImpl, MapPostProcessingImpl};
 use pumpkin_data::enchantment::Enchantment;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
@@ -1135,6 +1136,66 @@ pub fn match_crafting_recipe(
             });
         }
 
+        if recipe.kind == SpecialRecipeKind::MapExtending {
+            let ingredient = |role: &str| {
+                recipe
+                    .ingredients
+                    .iter()
+                    .find(|(candidate, _)| *candidate == role)
+                    .map(|(_, ingredient)| ingredient)
+            };
+            let (Some(map_ingredient), Some(material_ingredient)) =
+                (ingredient("map"), ingredient("material"))
+            else {
+                continue;
+            };
+            if inventory.get_width() != 3 || inventory.get_height() != 3 || count != 9 {
+                continue;
+            }
+
+            let map = inventory.get_stack(4);
+            if !map_ingredient.match_item(map.item) {
+                continue;
+            }
+            let Some(map_id) = map.get_data_component::<MapIdImpl>() else {
+                continue;
+            };
+            let Some(scale) = provider.and_then(|provider| provider.get_map_scale(map_id.id))
+            else {
+                continue;
+            };
+            if scale >= 4 {
+                continue;
+            }
+
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                if slot == 4 {
+                    continue;
+                }
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() || !material_ingredient.match_item(stack.item) {
+                    valid = false;
+                    break;
+                }
+            }
+            if !valid {
+                continue;
+            }
+
+            let mut map = map.clone();
+            map.set_count(1);
+            map.set_data_component(MapPostProcessingImpl::SCALE);
+            return Some(RecipeResult {
+                item_id: format!("minecraft:{}", map.item.registry_key),
+                count: 1,
+                pot_decorations: None,
+                source: Some(map),
+                components: &[],
+                remaining_items: Vec::new(),
+            });
+        }
+
         if recipe.kind != SpecialRecipeKind::MapCloning {
             continue;
         }
@@ -1447,6 +1508,19 @@ impl ScreenHandler for CraftingTableScreenHandler {
             let mut slot_stack = slot.get_stack();
             let stack_prev = slot_stack.clone();
             if slot_index == 0 {
+                if slot_stack
+                    .get_data_component::<MapPostProcessingImpl>()
+                    .is_some_and(|marker| marker.processing.is_some())
+                {
+                    let has_empty_slot = (10..46).any(|index| {
+                        let target = self.get_behaviour().slots[index as usize].clone();
+                        target.get_stack().is_empty() && target.can_insert(&slot_stack)
+                    });
+                    if !has_empty_slot {
+                        return ItemStack::EMPTY.clone();
+                    }
+                    player.on_crafted_item(&mut slot_stack);
+                }
                 if !self.insert_item(&mut slot_stack, 10, 46, true) {
                     return ItemStack::EMPTY.clone();
                 }
@@ -1500,15 +1574,29 @@ impl CraftingScreenHandler<CraftingInventory> for CraftingTableScreenHandler {}
 mod matching_tests {
     use super::{match_crafting_recipe, perfect_matching};
     use crate::crafting::crafting_inventory::CraftingInventory;
+    use crate::crafting::recipe_provider::RecipeProvider;
     use crate::inventory::Inventory;
     use pumpkin_data::data_component_impl::{
         BannerPatternLayer, BannerPatternsImpl, BaseColorImpl, DyeImpl, FireworkExplosionImpl,
-        FireworkExplosionShape, FireworksImpl, PotionContentsImpl, WrittenBookContentImpl,
+        FireworkExplosionShape, FireworksImpl, MapIdImpl, MapPostProcessing, MapPostProcessingImpl,
+        PotionContentsImpl, WrittenBookContentImpl,
     };
     use pumpkin_data::dye_color::DyeColor;
     use pumpkin_data::item::Item;
     use pumpkin_data::item_stack::ItemStack;
     use pumpkin_util::text::TextComponent;
+
+    struct MapScaleProvider(i8);
+
+    impl RecipeProvider for MapScaleProvider {
+        fn get_dynamic_recipes(&self) -> Vec<pumpkin_protocol::codec::recipe::DynamicRecipe> {
+            Vec::new()
+        }
+
+        fn get_map_scale(&self, _map_id: i32) -> Option<i8> {
+            Some(self.0)
+        }
+    }
 
     #[test]
     fn matching_is_not_first_fit() {
@@ -1860,6 +1948,36 @@ mod matching_tests {
         );
 
         inventory.set_stack(3, ItemStack::new(1, &Item::DIAMOND));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+    }
+
+    #[test]
+    fn map_extending_requires_map_data_below_maximum_scale() {
+        let inventory = CraftingInventory::new(3, 3);
+        let mut map = ItemStack::new(1, &Item::FILLED_MAP);
+        map.set_data_component(MapIdImpl { id: 42 });
+        inventory.set_stack(4, map);
+        for slot in [0, 1, 2, 3, 5, 6, 7, 8] {
+            inventory.set_stack(slot, ItemStack::new(1, &Item::PAPER));
+        }
+
+        let scale_three = MapScaleProvider(3);
+        let result = match_crafting_recipe(&inventory, Some(&scale_three))
+            .unwrap()
+            .to_item_stack();
+        assert_eq!(result.item, &Item::FILLED_MAP);
+        assert_eq!(result.item_count, 1);
+        assert_eq!(result.get_data_component::<MapIdImpl>().unwrap().id, 42);
+        assert_eq!(
+            result
+                .get_data_component::<MapPostProcessingImpl>()
+                .unwrap()
+                .processing,
+            Some(MapPostProcessing::Scale)
+        );
+
+        let scale_four = MapScaleProvider(4);
+        assert!(match_crafting_recipe(&inventory, Some(&scale_four)).is_none());
         assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }

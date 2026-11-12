@@ -177,6 +177,7 @@ fn swing_hand(name: &'static str, hand: HandType) -> LiteralArgumentBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pumpkin_command::argument_types::argument_type::ArgumentType;
     use std::sync::Arc;
 
     #[test]

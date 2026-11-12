@@ -9071,6 +9071,16 @@ impl InventoryPlayer for Player {
         );
     }
 
+    fn on_crafted_item(&self, item: &mut pumpkin_data::item_stack::ItemStack) {
+        let world = self.world();
+        let Some(server) = world.server.upgrade() else {
+            return;
+        };
+        crate::world::map::process_map_post_processing(item, &server.map_manager, || {
+            server.next_map_id()
+        });
+    }
+
     fn on_brewed_potion(&self) {
         self.trigger_advancement(
             crate::entity::player::advancement::trigger::AdvancementTrigger::BrewedPotion,
