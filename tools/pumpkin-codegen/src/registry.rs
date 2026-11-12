@@ -84,14 +84,6 @@ pub(crate) fn build() -> TokenStream {
             }
         }
 
-        // Inject "raw" chat type for vanilla parity
-        if let Some(chat) = data.get_mut("chat_type") {
-            chat.insert("raw".to_string(), serde_json::json!({
-                "chat": { "translation_key": "%s", "parameters": ["content"] },
-                "narration": { "translation_key": "%s says %s", "parameters": ["sender", "content"] }
-            }));
-        }
-
         let reg_tokens: Vec<TokenStream> = data
             .iter()
             .map(|(reg_name, entries)| {
