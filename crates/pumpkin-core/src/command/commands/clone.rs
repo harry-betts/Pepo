@@ -196,10 +196,6 @@ impl CommandExecutor for CloneExecutor {
 
         let mut count = 0;
         for block in &blocks_to_clone {
-            // Replacing a block state does not remove its block entity in the
-            // level API. Vanilla's block placement path does, so clear the
-            // destination entity before applying the copied state.
-            world.remove_block_entity(&block.dest_pos);
             world.set_block_state(&block.dest_pos, block.state_id, BlockFlags::NOTIFY_ALL);
 
             if let Some(nbt) = &block.block_entity_nbt {
@@ -232,7 +228,6 @@ impl CommandExecutor for CloneExecutor {
         if self.clone_mode == CloneMode::Move {
             for block in &blocks_to_clone {
                 if !is_dest_pos(&block.src_pos) {
-                    world.remove_block_entity(&block.src_pos);
                     world.set_block_state(
                         &block.src_pos,
                         BlockStateId::AIR,
