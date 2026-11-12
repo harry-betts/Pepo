@@ -34,10 +34,12 @@ use pumpkin_data::data_component_impl::BaseColorImpl;
 use pumpkin_data::data_component_impl::{
     BannerPatternsImpl, PotDecorationsImpl, ProvidesPotteryPatternImpl,
 };
+use pumpkin_data::data_component_impl::{DamageImpl, MaxDamageImpl};
 use pumpkin_data::data_component_impl::{
     DyeImpl, FireworkExplosionImpl, FireworkExplosionShape, FireworksImpl, PotionContentsImpl,
     WrittenBookContentImpl,
 };
+use pumpkin_data::enchantment::Enchantment;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
     CraftingRecipeTypes, RECIPES_CRAFTING, RECIPES_SPECIAL, RecipeIngredientTypes,
@@ -46,6 +48,7 @@ use pumpkin_data::recipes::{
 use pumpkin_data::screen::WindowType;
 use pumpkin_data::statistic::StatisticCategory;
 use pumpkin_data::tag;
+use pumpkin_data::tag::Enchantment as EnchantmentTag;
 use pumpkin_data::tag::Taggable;
 use pumpkin_protocol::codec::recipe::{DynamicRecipe, OwnedCraftingRecipe};
 
@@ -570,6 +573,72 @@ pub fn match_crafting_recipe(
                 count,
                 pot_decorations: None,
                 source: Some(source),
+                components: &[],
+                remaining_items: Vec::new(),
+            });
+        }
+
+        if recipe.kind == SpecialRecipeKind::RepairItem {
+            if count != 2 {
+                continue;
+            }
+            let mut pair = Vec::with_capacity(2);
+            let mut valid = true;
+            for slot in 0..inventory.size() {
+                let stack = inventory.get_stack(slot);
+                if stack.is_empty() {
+                    continue;
+                }
+                if stack.item_count != 1
+                    || stack.get_data_component::<MaxDamageImpl>().is_none()
+                    || stack.get_data_component::<DamageImpl>().is_none()
+                {
+                    valid = false;
+                    break;
+                }
+                pair.push(stack);
+            }
+            let [first, second] = pair.as_slice() else {
+                continue;
+            };
+            if !valid || first.item != second.item {
+                continue;
+            }
+
+            let first_max = first.get_max_damage().unwrap_or(0);
+            let second_max = second.get_max_damage().unwrap_or(0);
+            let max_damage = first_max.max(second_max);
+            let remaining_durability = (first_max - first.get_damage())
+                + (second_max - second.get_damage())
+                + max_damage * 5 / 100;
+            let mut result = ItemStack::new(1, first.item);
+            result.set_data_component(MaxDamageImpl { max_damage });
+            result.set_damage((max_damage - remaining_durability).max(0));
+
+            let first_enchantments =
+                crate::grindstone_screen_handler::get_enchantments_for_crafting(first);
+            let second_enchantments =
+                crate::grindstone_screen_handler::get_enchantments_for_crafting(second);
+            let mut curses = Vec::<(&'static Enchantment, i32)>::new();
+            for (enchantment, level) in first_enchantments.into_iter().chain(second_enchantments) {
+                if !enchantment.has_tag(&EnchantmentTag::MINECRAFT_CURSE) {
+                    continue;
+                }
+                if let Some((_, current)) = curses
+                    .iter_mut()
+                    .find(|(candidate, _)| *candidate == enchantment)
+                {
+                    *current = (*current).max(level);
+                } else {
+                    curses.push((enchantment, level));
+                }
+            }
+            crate::grindstone_screen_handler::set_enchantments(&mut result, curses);
+            return Some(RecipeResult {
+                item_id: format!("minecraft:{}", first.item.registry_key),
+                count: 1,
+                pot_decorations: None,
+                source: Some(result),
                 components: &[],
                 remaining_items: Vec::new(),
             });
@@ -1616,6 +1685,44 @@ mod matching_tests {
 
         inventory.set_stack(4, ItemStack::new(1, &Item::ARROW));
         inventory.set_stack(0, ItemStack::new(1, &Item::LINGERING_POTION));
+        assert!(match_crafting_recipe(&inventory, None).is_none());
+    }
+
+    #[test]
+    fn repair_item_combines_durability_and_keeps_only_curses() {
+        use pumpkin_data::data_component_impl::{DamageImpl, EnchantmentsImpl, MaxDamageImpl};
+        use pumpkin_data::enchantment::Enchantment;
+        use std::borrow::Cow;
+
+        let inventory = CraftingInventory::new(3, 3);
+        let mut first = ItemStack::new(1, &Item::DIAMOND_PICKAXE);
+        first.set_data_component(MaxDamageImpl { max_damage: 100 });
+        first.set_data_component(DamageImpl { damage: 80 });
+        first.set_data_component(EnchantmentsImpl {
+            enchantment: Cow::Owned(vec![
+                (&Enchantment::MENDING, 1),
+                (&Enchantment::VANISHING_CURSE, 1),
+            ]),
+        });
+        let mut second = ItemStack::new(1, &Item::DIAMOND_PICKAXE);
+        second.set_data_component(MaxDamageImpl { max_damage: 120 });
+        second.set_data_component(DamageImpl { damage: 60 });
+        inventory.set_stack(1, first);
+        inventory.set_stack(7, second);
+
+        let result = match_crafting_recipe(&inventory, None)
+            .unwrap()
+            .to_item_stack();
+        assert_eq!(result.item, &Item::DIAMOND_PICKAXE);
+        assert_eq!(result.get_max_damage(), Some(120));
+        assert_eq!(result.get_damage(), 34);
+        let enchantments = result.get_data_component::<EnchantmentsImpl>().unwrap();
+        assert_eq!(enchantments.enchantment.len(), 1);
+        assert!(enchantments.enchantment[0].0 == &Enchantment::VANISHING_CURSE);
+        assert_eq!(enchantments.enchantment[0].1, 1);
+
+        // Vanilla rejects stacks containing more than one item.
+        inventory.set_stack(7, ItemStack::new(2, &Item::DIAMOND_PICKAXE));
         assert!(match_crafting_recipe(&inventory, None).is_none());
     }
 }
