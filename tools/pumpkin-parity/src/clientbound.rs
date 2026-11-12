@@ -173,6 +173,15 @@ pub fn run(out: &mut impl Write) {
             ],
         ),
     );
+    emit(
+        o,
+        "play",
+        "set_entity_metadata_boolean",
+        pumpkin_protocol::java::client::play::CSetEntityMetadata::new(
+            vi(300),
+            vec![0x00, 0x08, 0x01, 0xff].into_boxed_slice(),
+        ),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
