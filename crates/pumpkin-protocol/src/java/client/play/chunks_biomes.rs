@@ -1,7 +1,7 @@
 use pumpkin_data::packet::clientbound::play::CHUNKS_BIOMES;
 use pumpkin_macros::java_packet;
 
-use crate::{ClientPacket, codec::var_int::VarInt, ser::NetworkWriteExt};
+use crate::{ClientPacket, WritingError, codec::var_int::VarInt, ser::NetworkWriteExt};
 use pumpkin_util::version::JavaMinecraftVersion;
 
 pub struct ChunkBiomeEntry<'a> {
@@ -30,8 +30,18 @@ impl ClientPacket for CChunksBiomes<'_> {
     ) -> Result<(), crate::ser::WritingError> {
         write.write_var_int(&VarInt(self.chunks.len() as i32))?;
         for chunk in self.chunks {
-            write.write_i32_be(chunk.chunk_x)?;
-            write.write_i32_be(chunk.chunk_z)?;
+            // ChunkPos's StreamCodec writes pack(x, z): x in the low 32 bits,
+            // z in the high 32 bits.
+            let packed_position = u64::from(chunk.chunk_x as u32)
+                | (u64::from(chunk.chunk_z as u32) << 32);
+            write.write_i64_be(packed_position as i64)?;
+            if chunk.data.len() > 2 * 1024 * 1024 {
+                return Err(WritingError::Message(format!(
+                    "chunk biome data exceeds 2097152 bytes: {}",
+                    chunk.data.len()
+                )));
+            }
+            write.write_var_int(&VarInt(chunk.data.len() as i32))?;
             write.write_slice(chunk.data)?;
         }
         Ok(())

@@ -327,6 +327,18 @@ pub fn run(out: &mut impl Write) {
             pumpkin_protocol::java::client::play::LightData::default(),
         ),
     );
+    let biome_data = [0x00, 0x7f, 0x80, 0xff];
+    let biome_chunks = [pumpkin_protocol::java::client::play::ChunkBiomeEntry {
+        chunk_x: -3,
+        chunk_z: 8,
+        data: &biome_data,
+    }];
+    emit(
+        o,
+        "play",
+        "chunks_biomes_packed_position_and_payload_length",
+        pumpkin_protocol::java::client::play::CChunksBiomes::new(&biome_chunks),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
