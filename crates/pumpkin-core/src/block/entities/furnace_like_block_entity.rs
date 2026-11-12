@@ -754,12 +754,17 @@ pub fn build_furnace_actor(
 #[cfg(test)]
 mod tests {
     use super::{build_furnace_actor, can_accept_cooking_output, cooking_recipe_output};
+    use pumpkin_data::data_component::DataComponent;
+    use pumpkin_data::data_component_impl::{DataComponentImpl, UnbreakableImpl};
     use pumpkin_data::item::Item;
     use pumpkin_data::item_stack::ItemStack;
     use pumpkin_data::recipes::{
         CookingRecipe, RecipeCategoryTypes, RecipeIngredientTypes, RecipeResultStruct,
     };
     use pumpkin_util::math::position::BlockPos;
+
+    static RESULT_COMPONENTS: [(DataComponent, &'static dyn DataComponentImpl); 1] =
+        [(DataComponent::Unbreakable, &UnbreakableImpl)];
 
     #[test]
     fn cooking_output_uses_recipe_count_and_checks_combined_stack_limit() {
@@ -773,20 +778,22 @@ mod tests {
             result: RecipeResultStruct {
                 id: "minecraft:diamond",
                 count: 2,
-                components: &[],
+                components: &RESULT_COMPONENTS,
             },
         };
         let result = cooking_recipe_output(&recipe).unwrap();
         assert_eq!(result.item, &Item::DIAMOND);
         assert_eq!(result.item_count, 2);
+        assert!(result.get_data_component::<UnbreakableImpl>().is_some());
         assert!(can_accept_cooking_output(&ItemStack::EMPTY, &result, 64));
-        assert!(can_accept_cooking_output(
-            &ItemStack::new(62, &Item::DIAMOND),
-            &result,
-            64
-        ));
+        let mut matching_output = ItemStack::new(62, &Item::DIAMOND);
+        matching_output.set_data_component(UnbreakableImpl);
+        assert!(can_accept_cooking_output(&matching_output, &result, 64));
+        let mut over_limit_output = ItemStack::new(63, &Item::DIAMOND);
+        over_limit_output.set_data_component(UnbreakableImpl);
+        assert!(!can_accept_cooking_output(&over_limit_output, &result, 64));
         assert!(!can_accept_cooking_output(
-            &ItemStack::new(63, &Item::DIAMOND),
+            &ItemStack::new(62, &Item::DIAMOND),
             &result,
             64
         ));
