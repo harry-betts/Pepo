@@ -324,8 +324,9 @@ impl Generator<'_, '_> {
                 let Some(world) = self.params.world else { return true };
                 let Some(position) = self.params.position else { return true };
                 let Some(destination) = p.get("destination") else { return true };
-                let Some(decoration) = p.get("decoration").and_then(Value::as_str).map(strip)
-                    .and_then(pumpkin_data::map_decoration::MapDecorationType::from_name)
+                let decoration = p.get("decoration").and_then(Value::as_str).map(strip)
+                    .unwrap_or("woodland_mansion");
+                let Some(decoration) = pumpkin_data::map_decoration::MapDecorationType::from_name(decoration)
                 else { return true };
 
                 let targets: Vec<_> = holder_set(destination, RegistryKey::WorldgenStructure)
@@ -339,13 +340,14 @@ impl Generator<'_, '_> {
                 let origin = BlockPos(pumpkin_util::math::vector3::Vector3::new(
                     position.x.floor() as i32, position.y.floor() as i32, position.z.floor() as i32));
                 let generator = world.level.world_gen.load_full();
-                let radius = p.get("search_radius").and_then(Value::as_i64).unwrap_or(100)
-                    .clamp(0, i64::from(i32::MAX)) as i32;
+                let radius = p.get("search_radius").and_then(Value::as_i64)
+                    .and_then(|value| i32::try_from(value).ok()).unwrap_or(50);
                 let Some((target, _)) = pumpkin_world::generation::generator::structure_finder::find_nearest_structure_start_in_sets(
                     origin, &searches, radius, &generator) else { return true };
                 let Some(server) = world.server.upgrade() else { return true };
                 let map_id = server.next_map_id();
-                let zoom = p.get("zoom").and_then(Value::as_i64).unwrap_or(2).clamp(0, 4) as i8;
+                let zoom = p.get("zoom").and_then(Value::as_i64)
+                    .and_then(|value| i8::try_from(value).ok()).unwrap_or(2);
                 let map = server.map_manager.create_map(map_id, world.dimension.clone(), target.0.x, target.0.z, zoom);
                 map.lock().unwrap_or_else(std::sync::PoisonError::into_inner).decorations.push(
                     crate::world::map::MapDecoration { icon_type: decoration.id as i32, x: 0, z: 0,
