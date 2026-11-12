@@ -1,5 +1,4 @@
-use std::sync::Arc;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock, Weak};
 
 use pumpkin_inventory::crafting::recipe_provider::RecipeProvider;
 pub use pumpkin_protocol::codec::recipe::DynamicRecipe;
@@ -75,24 +74,31 @@ impl RecipeProvider for RecipeManager {
 }
 
 pub struct WorldRecipeProvider {
-    server: Arc<Server>,
+    server: Weak<Server>,
     dimension: Dimension,
 }
 
 impl WorldRecipeProvider {
     #[must_use]
-    pub const fn new(server: Arc<Server>, dimension: Dimension) -> Self {
-        Self { server, dimension }
+    pub fn new(server: &Arc<Server>, dimension: Dimension) -> Self {
+        Self {
+            server: Arc::downgrade(server),
+            dimension,
+        }
     }
 }
 
 impl RecipeProvider for WorldRecipeProvider {
     fn get_dynamic_recipes(&self) -> Vec<DynamicRecipe> {
-        self.server.recipe_manager.get_dynamic_recipes_internal()
+        self.server
+            .upgrade()
+            .map(|server| server.recipe_manager.get_dynamic_recipes_internal())
+            .unwrap_or_default()
     }
 
     fn get_map_scale(&self, map_id: i32) -> Option<i8> {
         self.server
+            .upgrade()?
             .map_manager
             .get_map(map_id)?
             .lock()

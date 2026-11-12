@@ -42,7 +42,7 @@ impl BlockBehaviour for CraftingTableBlock {
     ) -> Option<Box<dyn ScreenHandlerFactory>> {
         let server = args.world.server.upgrade()?;
         let recipe_provider = Arc::new(crate::server::recipe::WorldRecipeProvider::new(
-            server,
+            &server,
             args.world.dimension.clone(),
         ));
         Some(Box::new(CraftingTableScreenFactory(recipe_provider)))
