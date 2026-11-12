@@ -464,12 +464,12 @@ mod override_tests {
     }
 
     #[test]
-    fn version_is_an_alias_of_pumpkin() {
+    fn version_is_an_independent_executable_command() {
         let manager = PermissionManager::new();
         let dispatcher = default_dispatcher(&manager, &CommandsConfig::default());
 
         assert!(dispatcher.has_command("version"));
-        assert_eq!(dispatcher.primary_command_name("version"), "pumpkin");
+        assert_eq!(dispatcher.primary_command_name("version"), "version");
         assert!(!dispatcher.has_command("ver"));
     }
 }
