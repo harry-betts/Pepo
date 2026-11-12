@@ -20,9 +20,108 @@ impl GenericIngredient<'_> {
     }
 }
 
+fn allocate_ingredients(
+    ingredients: &[GenericIngredient<'_>],
+    stacks: &[ItemStack],
+    craft_count: u8,
+) -> Option<Vec<ItemStack>> {
+    if craft_count == 0 {
+        return None;
+    }
+
+    // A crafting slot must contain one stackable item/component combination.
+    // Keep those groups separate so a tag or one-of ingredient cannot merge
+    // unrelated variants into an invalid stack.
+    let mut groups: Vec<(ItemStack, u32)> = Vec::new();
+    for stack in stacks.iter().filter(|stack| !stack.is_empty()) {
+        if let Some((_, count)) = groups
+            .iter_mut()
+            .find(|(representative, _)| representative.are_items_and_components_equal(stack))
+        {
+            *count += u32::from(stack.item_count);
+        } else {
+            groups.push((stack.clone(), u32::from(stack.item_count)));
+        }
+    }
+
+    let capacities: Vec<usize> = groups
+        .iter()
+        .map(|(_, count)| (*count / u32::from(craft_count)) as usize)
+        .collect();
+    let candidates: Vec<Vec<usize>> = ingredients
+        .iter()
+        .map(|ingredient| {
+            groups
+                .iter()
+                .enumerate()
+                .filter_map(|(index, (stack, _))| {
+                    (capacities[index] > 0 && ingredient.match_item(stack.item)).then_some(index)
+                })
+                .collect()
+        })
+        .collect();
+    if candidates.iter().any(Vec::is_empty) {
+        return None;
+    }
+
+    // Assign the most constrained ingredients first. The augmenting search
+    // can move earlier choices when overlapping ingredients need the same
+    // inventory group (for example, a shared wood tag plus an oak-only slot).
+    let mut order: Vec<usize> = (0..ingredients.len()).collect();
+    order.sort_by_key(|index| candidates[*index].len());
+    let mut assignments = vec![None; ingredients.len()];
+
+    fn assign(
+        ingredient: usize,
+        candidates: &[Vec<usize>],
+        capacities: &[usize],
+        assignments: &mut [Option<usize>],
+        visited_groups: &mut [bool],
+    ) -> bool {
+        for &group in &candidates[ingredient] {
+            if visited_groups[group] {
+                continue;
+            }
+            visited_groups[group] = true;
+
+            let occupants: Vec<usize> = assignments
+                .iter()
+                .enumerate()
+                .filter_map(|(index, assigned)| (*assigned == Some(group)).then_some(index))
+                .collect();
+            if occupants.len() < capacities[group]
+                || occupants
+                    .into_iter()
+                    .any(|other| assign(other, candidates, capacities, assignments, visited_groups))
+            {
+                assignments[ingredient] = Some(group);
+                return true;
+            }
+        }
+        false
+    }
+
+    for ingredient in order {
+        if !assign(
+            ingredient,
+            &candidates,
+            &capacities,
+            &mut assignments,
+            &mut vec![false; groups.len()],
+        ) {
+            return None;
+        }
+    }
+
+    assignments
+        .into_iter()
+        .map(|group| group.map(|index| groups[index].0.clone()))
+        .collect()
+}
+
 pub fn take_n_ingredient(
     inventory: &PlayerInventory,
-    ingredient: &GenericIngredient<'_>,
+    exemplar: &ItemStack,
     count: u8,
 ) -> ItemStack {
     let mut taken = 0u8;
@@ -33,7 +132,7 @@ pub fn take_n_ingredient(
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     for stack in main_inventory.iter_mut() {
-        if !stack.is_empty() && ingredient.match_item(stack.item) {
+        if !stack.is_empty() && stack.are_items_and_components_equal(exemplar) {
             let to_take = (count - taken).min(stack.item_count);
             let sub_stack = stack.split(to_take);
             taken += sub_stack.item_count;
@@ -55,33 +154,74 @@ pub fn compute_biggest_craftable(
     ingredients: &[GenericIngredient<'_>],
     inventory: &PlayerInventory,
 ) -> u8 {
-    let mut available: Vec<(&'static Item, u32)> = Vec::new();
     let main_inventory = inventory
         .main_inventory
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    for stack in main_inventory.iter() {
-        if !stack.is_empty() {
-            if let Some(e) = available.iter_mut().find(|(i, _)| i.id == stack.item.id) {
-                e.1 += u32::from(stack.item_count);
-            } else {
-                available.push((stack.item, u32::from(stack.item_count)));
-            }
-        }
-    }
 
-    'outer: for amount in (1u32..=64).rev() {
-        let mut budget = available.clone();
-        for ing in ingredients {
-            let Some(idx) = budget
-                .iter()
-                .position(|(item, count)| *count >= amount && ing.match_item(item))
-            else {
-                continue 'outer;
-            };
-            budget[idx].1 -= amount;
+    for amount in (1u8..=64).rev() {
+        if allocate_ingredients(ingredients, main_inventory.as_slice(), amount).is_some() {
+            return amount;
         }
-        return amount as u8;
     }
     0
+}
+
+pub fn select_craft_ingredients(
+    ingredients: &[GenericIngredient<'_>],
+    inventory: &PlayerInventory,
+    craft_count: u8,
+) -> Option<Vec<ItemStack>> {
+    let main_inventory = inventory
+        .main_inventory
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    allocate_ingredients(ingredients, main_inventory.as_slice(), craft_count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GenericIngredient, allocate_ingredients};
+    use pumpkin_data::item::Item;
+    use pumpkin_data::item_stack::ItemStack;
+    use pumpkin_data::recipes::RecipeIngredientTypes;
+
+    static FLEXIBLE: RecipeIngredientTypes =
+        RecipeIngredientTypes::OneOf(&["minecraft:oak_planks", "minecraft:spruce_planks"]);
+    static OAK_ONLY: RecipeIngredientTypes = RecipeIngredientTypes::Simple("minecraft:oak_planks");
+
+    #[test]
+    fn allocation_reassigns_overlapping_ingredient_choices() {
+        let ingredients = [
+            GenericIngredient::Vanilla(&FLEXIBLE),
+            GenericIngredient::Vanilla(&OAK_ONLY),
+        ];
+        // Oak is first in inventory order. A greedy allocator spends it on
+        // the flexible slot and incorrectly concludes the oak-only slot fails.
+        let stacks = [
+            ItemStack::new(1, &Item::OAK_PLANKS),
+            ItemStack::new(1, &Item::SPRUCE_PLANKS),
+        ];
+
+        let allocation = allocate_ingredients(&ingredients, &stacks, 1).unwrap();
+        assert_eq!(allocation[0].item, &Item::SPRUCE_PLANKS);
+        assert_eq!(allocation[1].item, &Item::OAK_PLANKS);
+    }
+
+    #[test]
+    fn allocation_does_not_combine_different_items_into_one_slot() {
+        let ingredients = [GenericIngredient::Vanilla(&FLEXIBLE)];
+        let stacks = [
+            ItemStack::new(1, &Item::OAK_PLANKS),
+            ItemStack::new(1, &Item::SPRUCE_PLANKS),
+        ];
+
+        assert!(allocate_ingredients(&ingredients, &stacks, 2).is_none());
+
+        let ingredients = [GenericIngredient::Vanilla(&OAK_ONLY)];
+        let mut named_oak = ItemStack::new(1, &Item::OAK_PLANKS);
+        named_oak.set_custom_name("Named oak".to_owned());
+        let component_variants = [ItemStack::new(1, &Item::OAK_PLANKS), named_oak];
+        assert!(allocate_ingredients(&ingredients, &component_variants, 2).is_none());
+    }
 }
