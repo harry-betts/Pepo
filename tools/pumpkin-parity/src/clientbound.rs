@@ -136,6 +136,43 @@ pub fn run(out: &mut impl Write) {
             true,
         ),
     );
+    emit(
+        o,
+        "play",
+        "set_equipment_multi_slot",
+        pumpkin_protocol::java::client::play::CSetEquipment::new(
+            vi(300),
+            vec![
+                (
+                    0,
+                    pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer(
+                        std::borrow::Cow::Owned(pumpkin_data::item_stack::ItemStack::new(
+                            1,
+                            &pumpkin_data::item::Item::DIAMOND_SWORD,
+                        )),
+                    ),
+                ),
+                (
+                    1,
+                    pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer(
+                        std::borrow::Cow::Owned(pumpkin_data::item_stack::ItemStack::new(
+                            1,
+                            &pumpkin_data::item::Item::SHIELD,
+                        )),
+                    ),
+                ),
+                (
+                    5,
+                    pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer(
+                        std::borrow::Cow::Owned(pumpkin_data::item_stack::ItemStack::new(
+                            1,
+                            &pumpkin_data::item::Item::DIAMOND_HELMET,
+                        )),
+                    ),
+                ),
+            ],
+        ),
+    );
     emit(o, "play", "set_title_animation", CTitleAnimation::new(10, 70, 20));
     emit(o, "play", "set_entity_link", CSetEntityLink::new(5, 6, true));
     emit(o, "play", "set_passengers", CSetPassengers::new(vi(5), &[vi(6), vi(7)]));
