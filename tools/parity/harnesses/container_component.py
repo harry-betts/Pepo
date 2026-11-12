@@ -43,6 +43,10 @@ def corpus():
         [entry(4, stack("minecraft:stone", 1, {"minecraft:unbreakable": {}}))],
         [entry(4, stack("minecraft:stone", 1, {"minecraft:unbreakable": {"extra": True}}))],
         [entry(4, stack("minecraft:stone", 1, {"minecraft:unbreakable": False}))],
+        [entry(5, stack("minecraft:stone", 1, {"minecraft:custom_name": {"text": "tagged name"}}))],
+        [entry(5, stack("minecraft:stone", 1, {"minecraft:custom_name": {"text": "red name", "color": "red", "italic": True}}))],
+        [entry(5, stack("minecraft:stone", 1, {"minecraft:lore": [{"text": "first line"}, {"text": "second line"}]}))],
+        [entry(5, stack("minecraft:stone", 1, {"minecraft:lore": ["plain", 1]}))],
         [entry(2, stack("minecraft:book", components={"minecraft:custom_data": {"label": "kept"}}))],
         # ItemStackTemplate defaults an absent count to one.
         [entry(3, stack("minecraft:stick"))],
