@@ -196,6 +196,36 @@ def scenarios():
             return [f"setblock {ox + 5} {y} 5 tnt", f"setblock {ox + 5} {y} 6 redstone_block",
                     f"setblock {ox + 7} {y} 5 gold_block", f"setblock {ox + 5} {y} 3 glass"]
         add("tnt_primed_explosion", build, t)
+    # --- containers (block entity contents and timers) ---
+    for t in (1, 4, 8, 9, 16, 17, 40, 80):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 3} {y} 3 chest", f"setblock {ox + 3} {y + 1} 3 hopper[facing=down]",
+                    f"item replace block {ox + 3} {y + 1} 3 container.0 with stone 8",
+                    f"item replace block {ox + 3} {y + 1} 3 container.2 with oak_planks 3",
+                    # sideways chain into a second chest
+                    f"setblock {ox + 8} {y} 6 chest", f"setblock {ox + 7} {y} 6 hopper[facing=east]",
+                    f"setblock {ox + 6} {y} 6 hopper[facing=east]",
+                    f"item replace block {ox + 6} {y} 6 container.0 with iron_ingot 5"]
+        add("hopper_transfer", build, t)
+    for t in (1, 10, 100, 199, 200, 201, 210, 400):
+        def build(ox):
+            y = Y0
+            c = []
+            for i, kind in enumerate(("furnace", "smoker", "blast_furnace")):
+                x = ox + 2 + i * 3
+                c += [f"setblock {x} {y} 3 {kind}",
+                      f"item replace block {x} {y} 3 container.0 with {'beef' if kind == 'smoker' else 'raw_iron'} 3",
+                      f"item replace block {x} {y} 3 container.1 with coal 1"]
+            return c
+        add("furnace_cooking", build, t)
+    for t in (1, 2, 4, 6, 12):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 3} {y} 3 dropper[facing=east]", f"setblock {ox + 4} {y} 3 chest",
+                    f"item replace block {ox + 3} {y} 3 container.0 with diamond 4",
+                    f"setblock {ox + 3} {y + 1} 3 redstone_block"]
+        add("dropper_into_chest", build, t)
     only = os.environ.get("REDSTONE_ONLY")
     if only:
         names = only.split(",")
@@ -335,13 +365,31 @@ def read_box(chunks, ox):
     return out
 
 
+BE_KEYS = ("TransferCooldown", "lit_time_remaining", "lit_total_time", "cooking_time_spent", "cooking_total_time")
+
+
+def read_block_entities(chunks, ox):
+    """{(x, y, z): canonical string} of the block entities in the instance area: id, items, a few timing fields."""
+    out = {}
+    for cx in {(ox - 2) >> 4, (ox + 13) >> 4}:
+        ch = chunks.get((cx, 0))
+        for be in (ch.get("block_entities") or []) if ch else []:
+            x, y, z = be.get("x"), be.get("y"), be.get("z")
+            if not (ox - 2 <= x < ox + 14 and 0 <= z < 13 and Y0 - 1 <= y < Y0 + 7):
+                continue
+            items = sorted((int(i.get("Slot", 0)), i.get("id"), int(i.get("count", 1))) for i in (be.get("Items") or []))
+            extra = [f"{k}={int(be[k])}" for k in BE_KEYS if k in be and int(be[k]) != 0]
+            out[(x, y, z)] = f"BE {be.get('id')} items={items} {' '.join(extra)}".strip()
+    return out
+
+
 def run(lab, fresh=False, show=8):
     empty = lab.LOCAL / "empty.txt"
     empty.parent.mkdir(parents=True, exist_ok=True)
     empty.write_text("\n")
     anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
     instances = scenarios()
-    key = lab.sha(lab.jar_id(), SEED, "v3", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
+    key = lab.sha(lab.jar_id(), SEED, "v4", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
     vroot = vanilla_run(lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", SEED, instances, fresh)
     proot, perr = pumpkin_run(lab, vroot, instances)
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
@@ -351,6 +399,10 @@ def run(lab, fresh=False, show=8):
     for idx, (name, build, ticks) in enumerate(instances):
         ox = idx * 16 + 2
         v, p = read_box(vc, ox), read_box(pc, ox)
+        # block entities are compared under a separate key space (y offset by 1000)
+        for src, dst in ((read_block_entities(vc, ox), v), (read_block_entities(pc, ox), p)):
+            for (x, y, z), val in src.items():
+                dst[(x, y + 1000, z)] = val
         if os.environ.get("REDSTONE_DUMP"):
             print(f"  == {name} ticks={ticks}")
             for k in sorted(set(v) | set(p)):
