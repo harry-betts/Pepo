@@ -1,5 +1,5 @@
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicI32, Ordering},
 };
 
@@ -23,10 +23,11 @@ pub struct MobSpawnerBlockEntity {
     pub max_nearby_entities: i32,
     pub required_player_range: i32,
     pub entity_type: AtomicCell<Option<&'static EntityType>>,
-    /// Keep the complete vanilla weighted spawn entries even though the current
-    /// runtime spawner only uses the first entry to determine its entity type.
-    /// Dropping these here silently destroys custom spawner data on save.
+    /// Keep the complete vanilla weighted spawn entries. They are selected when
+    /// the spawner resets its delay and must survive subsequent saves.
     spawn_potentials: Vec<NbtTag>,
+    /// Retain custom entity NBT and spawn rules from vanilla's current SpawnData.
+    spawn_data: Mutex<Option<NbtCompound>>,
 }
 
 impl MobSpawnerBlockEntity {
@@ -52,6 +53,7 @@ impl MobSpawnerBlockEntity {
             required_player_range: Self::DEFAULT_REQUIRED_PLAYER_RANGE,
             entity_type: AtomicCell::new(entity_type),
             spawn_potentials: Vec::new(),
+            spawn_data: Mutex::new(None),
         }
     }
 
@@ -65,16 +67,31 @@ impl MobSpawnerBlockEntity {
         nbt.put_short("RequiredPlayerRange", self.required_player_range as i16);
         nbt.put_list("SpawnPotentials", self.spawn_potentials.clone());
 
-        if let Some(entity_type) = self.entity_type.load() {
-            let mut spawn_entry = NbtCompound::new();
-
-            let mut entity_nbt = NbtCompound::new();
-            entity_nbt.put_string("id", format!("minecraft:{}", entity_type.resource_name));
-
-            spawn_entry.put_compound("entity", entity_nbt);
-
-            nbt.put_compound("SpawnData", spawn_entry);
+        if let Some(spawn_data) = self.spawn_data_nbt() {
+            nbt.put_compound("SpawnData", spawn_data);
         }
+    }
+
+    fn spawn_data_nbt(&self) -> Option<NbtCompound> {
+        let entity_type = self.entity_type.load();
+        let saved_spawn_data = self
+            .spawn_data
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        if entity_type.is_none() && saved_spawn_data.is_none() {
+            return None;
+        }
+        let mut spawn_data = saved_spawn_data.unwrap_or_default();
+        if let Some(entity_type) = entity_type {
+            let mut entity = spawn_data
+                .get_compound("entity")
+                .cloned()
+                .unwrap_or_default();
+            entity.put_string("id", format!("minecraft:{}", entity_type.resource_name));
+            spawn_data.put_compound("entity", entity);
+        }
+        Some(spawn_data)
     }
 }
 
@@ -91,12 +108,79 @@ impl MobSpawnerBlockEntity {
             },
             Ordering::Relaxed,
         );
+        let total_weight = self
+            .spawn_potentials
+            .iter()
+            .filter_map(spawn_potential_weight)
+            .sum::<u64>();
+        if total_weight > 0 {
+            let roll = rand::random_range(0..total_weight);
+            if let Some(entity_type) = select_spawn_potential(&self.spawn_potentials, roll) {
+                self.entity_type.store(Some(entity_type.0));
+                *self
+                    .spawn_data
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(entity_type.1);
+            }
+        }
         world.add_synced_block_event(self.position, 1, 0);
     }
 
     pub fn set_entity_type(&self, entity_type: &'static EntityType) {
         self.entity_type.store(Some(entity_type));
     }
+}
+
+fn spawn_potential_weight(tag: &NbtTag) -> Option<u64> {
+    let potential = tag.extract_compound()?;
+    let weight = potential.get_int("weight").unwrap_or(1);
+    (weight > 0).then_some(weight as u64)
+}
+
+/// Resolve the entity type selected by the vanilla weighted list for a given
+/// zero-based roll. `update_spawns` supplies a random roll; this pure helper
+/// keeps the weighted boundaries easy to verify.
+fn select_spawn_potential(
+    potentials: &[NbtTag],
+    mut roll: u64,
+) -> Option<(&'static EntityType, NbtCompound)> {
+    for potential in potentials {
+        let Some(potential) = potential.extract_compound() else {
+            continue;
+        };
+        let weight = potential.get_int("weight").unwrap_or(1);
+        if weight <= 0 {
+            continue;
+        }
+        let weight = weight as u64;
+        if roll >= weight {
+            roll -= weight;
+            continue;
+        }
+
+        let data = potential.get_compound("data");
+        let id = data
+            .and_then(|data| {
+                data.get_compound("entity")
+                    .and_then(|entity| entity.get_string("id"))
+                    .or_else(|| data.get_string("id"))
+            })
+            .or_else(|| {
+                potential
+                    .get_compound("entity")
+                    .and_then(|entity| entity.get_string("id"))
+            })
+            .or_else(|| potential.get_string("id"))?;
+        let entity_type = EntityType::from_name(id)?;
+        let mut spawn_data = data.cloned().unwrap_or_default();
+        if spawn_data.get_compound("entity").is_none() {
+            let mut entity = NbtCompound::new();
+            entity.put_string("id", id.to_owned());
+            spawn_data.put_compound("entity", entity);
+        }
+        return Some((entity_type, spawn_data));
+    }
+    None
 }
 
 impl BlockEntity for MobSpawnerBlockEntity {
@@ -283,6 +367,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
             required_player_range,
             entity_type: AtomicCell::new(entity_type),
             spawn_potentials: nbt.get_list("SpawnPotentials").unwrap_or_default().to_vec(),
+            spawn_data: Mutex::new(nbt.get_compound("SpawnData").cloned()),
         }
     }
 
@@ -301,15 +386,8 @@ impl BlockEntity for MobSpawnerBlockEntity {
         final_nbt.put_short("RequiredPlayerRange", self.required_player_range as i16);
         final_nbt.put_list("SpawnPotentials", self.spawn_potentials.clone());
 
-        if let Some(entity_type) = self.entity_type.load() {
-            let mut spawn_entry = NbtCompound::new();
-
-            let mut entity_nbt = NbtCompound::new();
-            entity_nbt.put_string("id", format!("minecraft:{}", entity_type.resource_name));
-
-            spawn_entry.put_compound("entity", entity_nbt);
-
-            final_nbt.put_compound("SpawnData", spawn_entry);
+        if let Some(spawn_data) = self.spawn_data_nbt() {
+            final_nbt.put_compound("SpawnData", spawn_data);
         }
         Some(final_nbt)
     }
@@ -346,7 +424,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
 
 #[cfg(test)]
 mod tests {
-    use super::{BlockEntity, MobSpawnerBlockEntity};
+    use super::{BlockEntity, MobSpawnerBlockEntity, select_spawn_potential};
     use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
     use pumpkin_util::math::position::BlockPos;
 
@@ -360,23 +438,26 @@ mod tests {
         data.put_compound("entity", entity);
 
         let mut potential = NbtCompound::new();
-        potential.put_compound("data", data);
+        potential.put_compound("data", data.clone());
         potential.put_int("weight", 7);
 
         let original = vec![NbtTag::Compound(potential)];
         let mut input = NbtCompound::new();
         input.put_list("SpawnPotentials", original.clone());
+        input.put_compound("SpawnData", data.clone());
 
         let spawner = MobSpawnerBlockEntity::from_nbt(&input, BlockPos::new(1, 2, 3));
         let mut saved = NbtCompound::new();
         spawner.write_spawner_nbt(&mut saved);
         assert_eq!(saved.get_list("SpawnPotentials"), Some(original.as_slice()));
+        assert_eq!(saved.get_compound("SpawnData"), Some(&data));
 
         let chunk_data = spawner.chunk_data_nbt().expect("spawner has chunk data");
         assert_eq!(
             chunk_data.get_list("SpawnPotentials"),
             Some(original.as_slice())
         );
+        assert_eq!(chunk_data.get_compound("SpawnData"), Some(&data));
     }
 
     #[test]
@@ -385,5 +466,48 @@ mod tests {
         let mut saved = NbtCompound::new();
         spawner.write_spawner_nbt(&mut saved);
         assert_eq!(saved.get_list("SpawnPotentials"), Some([].as_slice()));
+    }
+
+    #[test]
+    fn weighted_spawn_potential_boundaries_follow_entry_weights() {
+        let potential = |entity_id: &str, weight| {
+            let mut entity = NbtCompound::new();
+            entity.put_string("id", entity_id.to_owned());
+            let mut data = NbtCompound::new();
+            data.put_compound("entity", entity);
+            let mut potential = NbtCompound::new();
+            potential.put_compound("data", data);
+            potential.put_int("weight", weight);
+            NbtTag::Compound(potential)
+        };
+
+        let potentials = vec![
+            potential("minecraft:zombie", 2),
+            potential("minecraft:skeleton", 3),
+        ];
+        assert_eq!(
+            select_spawn_potential(&potentials, 0).map(|(entity, _)| entity.resource_name),
+            Some("zombie")
+        );
+        assert_eq!(
+            select_spawn_potential(&potentials, 1).map(|(entity, _)| entity.resource_name),
+            Some("zombie")
+        );
+        assert_eq!(
+            select_spawn_potential(&potentials, 2).map(|(entity, _)| entity.resource_name),
+            Some("skeleton")
+        );
+        assert_eq!(
+            select_spawn_potential(&potentials, 4).map(|(entity, _)| entity.resource_name),
+            Some("skeleton")
+        );
+        let (_, selected_data) = select_spawn_potential(&potentials, 4).expect("weighted entry");
+        assert_eq!(
+            selected_data
+                .get_compound("entity")
+                .and_then(|entity| entity.get_string("id")),
+            Some("minecraft:skeleton")
+        );
+        assert_eq!(select_spawn_potential(&potentials, 5), None);
     }
 }
