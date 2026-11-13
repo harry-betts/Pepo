@@ -5,6 +5,7 @@ use std::sync::{
 
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::{
+    data_component_impl::EquipmentSlot,
     entity::{EntityStatus, EntityType},
     game_event::GameEvent,
     world::WorldEvent,
@@ -238,10 +239,11 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 .and_then(|data| data.get_compound("equipment"))
                 .and_then(|equipment| equipment.get_string("loot_table"))
                 .map(ToOwned::to_owned);
-            let equipment_slot_drop_chance = spawn_data
+            let equipment_slot_drop_chances = spawn_data
                 .as_ref()
                 .and_then(|data| data.get_compound("equipment"))
-                .and_then(|equipment| equipment.get_float("slot_drop_chances"));
+                .and_then(|equipment| equipment.get("slot_drop_chances"))
+                .cloned();
             let spawn_nbt = spawn_data
                 .and_then(|data| data.get_compound("entity").cloned())
                 .unwrap_or_else(|| {
@@ -372,7 +374,9 @@ impl BlockEntity for MobSpawnerBlockEntity {
                                 |equippable| equippable.slot.clone(),
                             );
                         equipment.put(&slot, item.clone());
-                        if let Some(chance) = equipment_slot_drop_chance {
+                        if let Some(chance) =
+                            equipment_drop_chance(equipment_slot_drop_chances.as_ref(), &slot)
+                        {
                             drop_chances.insert(slot.clone(), chance);
                         }
                         changes.push((slot, item));
@@ -541,6 +545,14 @@ fn default_spawn_potentials(spawn_data: Option<&NbtCompound>) -> Vec<NbtTag> {
     potential.put_int("weight", 1);
     potential.put_compound("data", spawn_data.cloned().unwrap_or_default());
     vec![NbtTag::Compound(potential)]
+}
+
+fn equipment_drop_chance(value: Option<&NbtTag>, slot: &EquipmentSlot) -> Option<f32> {
+    match value {
+        Some(NbtTag::Float(chance)) => Some(*chance),
+        Some(NbtTag::Compound(chances)) => chances.get_float(slot.to_name().as_ref()),
+        _ => None,
+    }
 }
 
 impl MobSpawnerBlockEntity {
