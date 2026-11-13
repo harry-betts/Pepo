@@ -2592,8 +2592,8 @@ fn expand_macro_line(
             NbtTag::Short(v) => v.to_string(),
             NbtTag::Int(v) => v.to_string(),
             NbtTag::Long(v) => v.to_string(),
-            NbtTag::Float(v) => v.to_string(),
-            NbtTag::Double(v) => v.to_string(),
+            NbtTag::Float(v) => format_macro_decimal(f64::from(*v)),
+            NbtTag::Double(v) => format_macro_decimal(*v),
             other => other.to_string(),
         };
         out.push_str(&text);
@@ -2601,4 +2601,25 @@ fn expand_macro_line(
     }
     out.push_str(rest);
     Ok(out)
+}
+
+fn format_macro_decimal(value: f64) -> String {
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    if value.is_infinite() {
+        return if value.is_sign_negative() {
+            "-∞".to_owned()
+        } else {
+            "∞".to_owned()
+        };
+    }
+    let mut formatted = format!("{value:.15}");
+    while formatted.ends_with('0') {
+        formatted.pop();
+    }
+    if formatted.ends_with('.') {
+        formatted.pop();
+    }
+    formatted
 }
