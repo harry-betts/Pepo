@@ -499,28 +499,48 @@ impl World {
         let path = data_dir.join("chunk_tickets.dat");
         // TicketStorage also persists other ticket types (notably portal tickets). Preserve their
         // codec entries when replacing the forced-ticket set so an edit cannot erase vanilla data.
-        let mut entries: Vec<pumpkin_nbt::tag::NbtTag> = std::fs::File::open(&path)
-            .ok()
-            .and_then(|file| pumpkin_nbt::nbt_compress::read_gzip_compound_tag(file).ok())
-            .and_then(|root| {
-                let data = root.get_compound("data").unwrap_or(&root);
-                match data.get("tickets") {
-                    Some(pumpkin_nbt::tag::NbtTag::List(tickets)) => Some(
-                        tickets
-                            .iter()
-                            .filter(|entry| {
-                                let pumpkin_nbt::tag::NbtTag::Compound(ticket) = entry else {
-                                    return false;
-                                };
-                                ticket.get_string("type") != Some("minecraft:forced")
-                            })
-                            .cloned()
-                            .collect(),
-                    ),
-                    _ => None,
+        let mut entries: Vec<pumpkin_nbt::tag::NbtTag> = if path.exists() {
+            let file = match std::fs::File::open(&path) {
+                Ok(file) => file,
+                Err(error) => {
+                    error!(
+                        "Failed to read existing ticket data at {}: {error}",
+                        path.display()
+                    );
+                    return;
                 }
-            })
-            .unwrap_or_default();
+            };
+            let root = match pumpkin_nbt::nbt_compress::read_gzip_compound_tag(file) {
+                Ok(root) => root,
+                Err(error) => {
+                    error!(
+                        "Failed to decode existing ticket data at {}: {error}",
+                        path.display()
+                    );
+                    return;
+                }
+            };
+            let data = root.get_compound("data").unwrap_or(&root);
+            let Some(pumpkin_nbt::tag::NbtTag::List(tickets)) = data.get("tickets") else {
+                error!(
+                    "Existing ticket data at {} has no tickets list; refusing to overwrite",
+                    path.display()
+                );
+                return;
+            };
+            tickets
+                .iter()
+                .filter(|entry| {
+                    let pumpkin_nbt::tag::NbtTag::Compound(ticket) = entry else {
+                        return false;
+                    };
+                    ticket.get_string("type") != Some("minecraft:forced")
+                })
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
         for pos in chunks.iter() {
             let mut ticket = NbtCompound::new();
             ticket.put(
