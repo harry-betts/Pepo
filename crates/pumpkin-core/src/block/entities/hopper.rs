@@ -101,7 +101,9 @@ impl BlockEntity for HopperBlockEntity {
         let Some(properties) = hopper_properties(block.id, state.id) else {
             return;
         };
-        if self.cooldown_time.fetch_sub(1, Ordering::Relaxed) <= 0 {
+        // Vanilla decrements first and transfers when the resulting cooldown
+        // is zero. `fetch_sub` returns the pre-decrement value, so 1 is ready.
+        if self.cooldown_time.fetch_sub(1, Ordering::Relaxed) <= 1 {
             self.cooldown_time.store(0, Ordering::Relaxed);
             if properties.enabled
                 && let Some(entity) = world.get_block_entity(&self.position)
@@ -461,13 +463,12 @@ impl HopperBlockEntity {
                         && hopper.cooldown_time.load(Ordering::Relaxed) <= 8
                     {
                         if let Some(from_hopper) = from.as_any().downcast_ref::<Self>() {
-                            if from_hopper.cooldown_time.load(Ordering::Relaxed)
-                                >= hopper.cooldown_time.load(Ordering::Relaxed)
-                            {
-                                hopper.cooldown_time.store(7, Ordering::Relaxed);
-                            } else {
-                                hopper.cooldown_time.store(8, Ordering::Relaxed);
-                            }
+                            let same_or_later_tick =
+                                hopper.ticked_game_time.load(Ordering::Relaxed)
+                                    >= from_hopper.ticked_game_time.load(Ordering::Relaxed);
+                            hopper
+                                .cooldown_time
+                                .store(if same_or_later_tick { 7 } else { 8 }, Ordering::Relaxed);
                         } else {
                             hopper.cooldown_time.store(8, Ordering::Relaxed);
                         }
