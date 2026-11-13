@@ -8,7 +8,7 @@ use pumpkin_data::{entity::EntityType, world::WorldEvent};
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::{
     Difficulty,
-    math::{position::BlockPos, vector3::Vector3},
+    math::{boundingbox::BoundingBox, position::BlockPos, vector3::Vector3},
 };
 
 use crate::{
@@ -216,29 +216,6 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 return;
             }
 
-            let search_radius_horiz = (self.spawn_range * 2) as f64;
-            let search_radius_vert = 4.0;
-            let nearby_count = world
-                .entities
-                .load()
-                .iter()
-                .filter(|e| {
-                    let ent = e.get_entity();
-                    if ent.entity_type.id != entity_type.id {
-                        return false;
-                    }
-                    let pos = ent.pos.load();
-                    (pos.x - center.x).abs() <= search_radius_horiz
-                        && (pos.z - center.z).abs() <= search_radius_horiz
-                        && (pos.y - center.y).abs() <= search_radius_vert
-                })
-                .count();
-
-            if nearby_count as i32 >= self.max_nearby_entities {
-                self.update_spawns(world);
-                return;
-            }
-
             let spawn_data = self.spawn_data_nbt();
             let custom_spawn_rules = spawn_data
                 .as_ref()
@@ -302,6 +279,10 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 // data, then the spawner's processor places the result at this roll's
                 // position and rotation.
                 entity.get_entity().set_pos(spawn_pos);
+                if self.nearby_entity_count(world, entity_type) >= self.max_nearby_entities {
+                    self.update_spawns(world);
+                    return;
+                }
                 let yaw = rand::random::<f32>() * 360.0;
                 entity.get_entity().set_rotation(yaw, 0.0);
                 // Vanilla only runs Mob.finalizeSpawn for the bare `{id}` case.
@@ -490,6 +471,40 @@ impl BlockEntity for MobSpawnerBlockEntity {
     }
 }
 
+impl MobSpawnerBlockEntity {
+    fn nearby_entity_count(&self, world: &World, entity_type: &'static EntityType) -> i32 {
+        let bounds = nearby_spawn_bounds(self.position, self.spawn_range);
+        world
+            .entities
+            .load()
+            .iter()
+            .filter(|existing| {
+                let existing = existing.get_entity();
+                existing.entity_type.id == entity_type.id
+                    && bounds.intersects(&existing.bounding_box.load())
+            })
+            .count() as i32
+    }
+}
+
+fn nearby_spawn_bounds(position: BlockPos, spawn_range: i32) -> BoundingBox {
+    let range = f64::from(spawn_range);
+    let position = position.0;
+    BoundingBox::new(
+        Vector3::new(
+            f64::from(position.x),
+            f64::from(position.y),
+            f64::from(position.z),
+        ),
+        Vector3::new(
+            f64::from(position.x + 1),
+            f64::from(position.y + 1),
+            f64::from(position.z + 1),
+        ),
+    )
+    .expand(range, range, range)
+}
+
 fn custom_spawn_rules_allow(rules: &NbtCompound, world: &World, pos: &BlockPos) -> bool {
     let block_light = i32::from(world.get_block_light_level(pos).unwrap_or(0));
     let sky_light = world.get_effective_sky_brightness(pos);
@@ -517,11 +532,11 @@ fn should_finalize_spawn_data(entity_nbt: &NbtCompound) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BlockEntity, MobSpawnerBlockEntity, nbt_light_range_contains, select_spawn_potential,
-        should_finalize_spawn_data,
+        BlockEntity, MobSpawnerBlockEntity, nbt_light_range_contains, nearby_spawn_bounds,
+        select_spawn_potential, should_finalize_spawn_data,
     };
     use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
-    use pumpkin_util::math::position::BlockPos;
+    use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
 
     #[test]
     fn custom_spawn_potentials_survive_load_and_save() {
@@ -631,5 +646,12 @@ mod tests {
         bare.put_int("Health", 10);
         assert!(!should_finalize_spawn_data(&bare));
         assert!(!should_finalize_spawn_data(&NbtCompound::new()));
+    }
+
+    #[test]
+    fn nearby_spawn_bounds_expand_the_block_cube_by_spawn_range() {
+        let bounds = nearby_spawn_bounds(BlockPos::new(0, 0, 0), 4);
+        assert_eq!(bounds.min, Vector3::new(-4.0, -4.0, -4.0));
+        assert_eq!(bounds.max, Vector3::new(5.0, 5.0, 5.0));
     }
 }
