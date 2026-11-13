@@ -398,11 +398,13 @@ impl World {
             NbtCompound::new()
         };
 
+        let forced_chunks = Self::load_forced_chunks(&level.level_folder.dim_folder);
+
         if let Some(server_arc) = server.upgrade() {
             let _ = level.rt_handle.set(server_arc.runtime.clone());
         }
 
-        Self {
+        let world = Self {
             uuid: Uuid::new_v4(),
             level,
             level_info,
@@ -437,13 +439,83 @@ impl World {
             navigation_change_sequence: std::sync::atomic::AtomicU64::new(0),
             tick_spawns: std::sync::Mutex::new(Vec::new()),
             active_chunk_tracker: std::sync::Mutex::new(ActiveChunkTracker::default()),
-            forced_chunks: std::sync::Mutex::new(FxHashSet::default()),
+            forced_chunks: std::sync::Mutex::new(forced_chunks.clone()),
             server,
             block_entities: DashMap::new(),
             pending_block_entity_migrations: crossbeam::queue::SegQueue::new(),
             custom_data: std::sync::Mutex::new(custom_data),
             custom_block_entity_data: DashMap::new(),
             entity_tracker: entity_tracker::EntityTracker::new(),
+        };
+
+        if !forced_chunks.is_empty() {
+            let mut chunk_loading = world
+                .level
+                .chunk_loading
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for pos in forced_chunks {
+                chunk_loading.add_force_ticket(pos);
+            }
+            chunk_loading.send_change();
+        }
+        world
+    }
+
+    fn load_forced_chunks(folder: &std::path::Path) -> FxHashSet<Vector2<i32>> {
+        let path = folder.join("pumpkin_forced_chunks.nbt");
+        let Ok(bytes) = std::fs::read(&path) else {
+            return FxHashSet::default();
+        };
+        let Ok(nbt) =
+            pumpkin_nbt::Nbt::read_unnamed(&mut pumpkin_nbt::deserializer::NbtReadHelperJava::new(
+                &mut std::io::Cursor::new(bytes),
+            ))
+        else {
+            warn!("Failed to read forced chunk data from {}", path.display());
+            return FxHashSet::default();
+        };
+        let Some(pumpkin_nbt::tag::NbtTag::List(chunks)) = nbt.root_tag.get("chunks") else {
+            return FxHashSet::default();
+        };
+        chunks
+            .iter()
+            .filter_map(|tag| {
+                let pumpkin_nbt::tag::NbtTag::Compound(chunk) = tag else {
+                    return None;
+                };
+                Some(Vector2::new(chunk.get_int("x")?, chunk.get_int("z")?))
+            })
+            .collect()
+    }
+
+    fn save_forced_chunks(&self) {
+        let chunks = self
+            .forced_chunks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut entries = Vec::with_capacity(chunks.len());
+        for pos in chunks.iter() {
+            let mut chunk = NbtCompound::new();
+            chunk.put_int("x", pos.x);
+            chunk.put_int("z", pos.y);
+            entries.push(pumpkin_nbt::tag::NbtTag::Compound(chunk));
+        }
+        let mut root = NbtCompound::new();
+        root.put_list("chunks", entries);
+        let path = self
+            .level
+            .level_folder
+            .dim_folder
+            .join("pumpkin_forced_chunks.nbt");
+        let temporary = path.with_extension("nbt_new");
+        let result = std::fs::write(&temporary, pumpkin_nbt::Nbt::from(root).write())
+            .and_then(|()| std::fs::rename(&temporary, &path));
+        if let Err(err) = result {
+            error!(
+                "Failed to save forced chunk data to {}: {err}",
+                path.display()
+            );
         }
     }
 
@@ -7445,6 +7517,8 @@ impl World {
     }
 
     pub async fn save(&self) {
+        self.save_forced_chunks();
+
         let entities = self.entities.load_full();
         self.save_entities_by_chunk(&entities, self.level.live_entity_chunk_positions())
             .await;
