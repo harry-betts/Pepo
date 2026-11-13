@@ -289,7 +289,7 @@ impl LargeDripstoneFeature {
         }
         let id = GenerationCache::get_block_state(chunk, &BlockPos::new(pos.0.x, y, pos.0.z).0)
             .to_block_id();
-        if super::is_base(id) || id == BlockId::LAVA {
+        if super::is_base(id, super::SpeleothemBlocks::DRIPSTONE) || id == BlockId::LAVA {
             Some(y)
         } else {
             None

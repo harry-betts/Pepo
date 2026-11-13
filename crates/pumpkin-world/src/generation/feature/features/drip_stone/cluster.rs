@@ -7,12 +7,34 @@ use pumpkin_util::{
 use super::Column;
 use crate::generation::proto_chunk::GenerationCache;
 
-/// Vanilla `SpeleothemClusterFeature` with the vanilla `dripstone_cluster` configuration:
-/// floor_to_ceiling_search_range 12, height uniform[3,6], radius uniform[2,8],
+/// Vanilla `SpeleothemClusterFeature`. Blocks, the height range and the wetness provider come
+/// from the configured feature (dripstone and sulfur spike clusters differ in exactly those);
+/// the remaining values are identical in both vanilla configurations and kept as constants:
+/// floor_to_ceiling_search_range 12, radius uniform[2,8],
 /// max_stalagmite_stalactite_height_diff 1, height_deviation 3, layer thickness uniform[2,4],
-/// density uniform[0.3,0.7), wetness clamped_normal(0.1, 0.3, 0.1, 0.9),
-/// chance_of_speleothem_at_max_distance_from_center 0.1, max distance from edge 3, from center 8.
-pub struct DripstoneClusterFeature;
+/// density uniform[0.3,0.7), chance_of_speleothem_at_max_distance_from_center 0.1,
+/// max distance from edge 3, from center 8. The code generator asserts those.
+pub struct DripstoneClusterFeature {
+    pub blocks: super::SpeleothemBlocks,
+    /// `height`: uniform int, inclusive.
+    pub height_min: i32,
+    pub height_max: i32,
+    pub wetness: Wetness,
+}
+
+/// The `wetness` float provider.
+#[derive(Clone, Copy)]
+pub enum Wetness {
+    /// `ConstantFloat`: no RNG draw.
+    Constant(f32),
+    /// `ClampedNormalFloat`: one gaussian draw.
+    ClampedNormal {
+        mean: f32,
+        deviation: f32,
+        min: f32,
+        max: f32,
+    },
+}
 
 const SEARCH_RANGE: i32 = 12;
 const MAX_HEIGHT_DIFF: i32 = 1;
@@ -61,7 +83,6 @@ fn clamped_map_f64(v: f64, in_min: f64, in_max: f64, out_min: f64, out_max: f64)
 }
 
 impl DripstoneClusterFeature {
-    #[allow(clippy::unused_self)]
     pub fn generate<T: GenerationCache>(
         &self,
         chunk: &mut T,
@@ -71,13 +92,20 @@ impl DripstoneClusterFeature {
         if !super::is_empty_or_water(chunk, pos) {
             return false;
         }
-        let height = random_between_inclusive(random, 3, 6);
-        // wetness: ClampedNormalFloat(mean 0.1, deviation 0.3, min 0.1, max 0.9)
-        let wetness = clamp_f32(
-            0.1f32 + (random.next_gaussian() as f32) * 0.3f32,
-            0.1f32,
-            0.9f32,
-        );
+        let height = random_between_inclusive(random, self.height_min, self.height_max);
+        let wetness = match self.wetness {
+            Wetness::Constant(value) => value,
+            Wetness::ClampedNormal {
+                mean,
+                deviation,
+                min,
+                max,
+            } => clamp_f32(
+                mean + (random.next_gaussian() as f32) * deviation,
+                min,
+                max,
+            ),
+        };
         // density: UniformFloat[0.3, 0.7)
         let density = random_between_f32(random, 0.3, 0.7);
         let radius_x = random_between_inclusive(random, 2, 8);
@@ -87,7 +115,7 @@ impl DripstoneClusterFeature {
             for dz in -radius_z..=radius_z {
                 let chance = Self::get_chance_of_speleothem(radius_x, radius_z, dx, dz);
                 let column_pos = pos.add(dx, 0, dz);
-                Self::place_column(
+                self.place_column(
                     chunk, random, column_pos, dx, dz, wetness, chance, height, density,
                 );
             }
@@ -143,11 +171,11 @@ impl DripstoneClusterFeature {
             || super::is_water_fluid(state)
     }
 
-    fn can_place_pool<T: GenerationCache>(chunk: &T, pos: BlockPos) -> bool {
+    fn can_place_pool<T: GenerationCache>(&self, chunk: &T, pos: BlockPos) -> bool {
         let state = GenerationCache::get_block_state(chunk, &pos.0).to_block_id();
         if state == BlockId::WATER
-            || state == BlockId::DRIPSTONE_BLOCK
-            || state == BlockId::POINTED_DRIPSTONE
+            || state == self.blocks.base.id
+            || state == self.blocks.pointed.id
         {
             return false;
         }
@@ -163,6 +191,7 @@ impl DripstoneClusterFeature {
     }
 
     fn replace_blocks_with_base_blocks<T: GenerationCache>(
+        &self,
         chunk: &mut T,
         pos: BlockPos,
         thickness: i32,
@@ -170,7 +199,7 @@ impl DripstoneClusterFeature {
     ) {
         let mut cur = pos;
         for _ in 0..thickness {
-            if !super::place_base_block_if_possible(chunk, cur) {
+            if !super::place_base_block_if_possible(chunk, cur, self.blocks) {
                 return;
             }
             cur = cur.offset(dir.to_offset());
@@ -180,6 +209,7 @@ impl DripstoneClusterFeature {
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::too_many_lines)]
     fn place_column<T: GenerationCache>(
+        &self,
         chunk: &mut T,
         random: &mut RandomGenerator,
         pos: BlockPos,
@@ -203,7 +233,7 @@ impl DripstoneClusterFeature {
         let mut column2 = Column { floor, ceiling };
         if make_pool
             && let Some(f) = floor
-            && Self::can_place_pool(chunk, BlockPos::new(pos.0.x, f, pos.0.z))
+            && self.can_place_pool(chunk, BlockPos::new(pos.0.x, f, pos.0.z))
         {
             column2 = Column {
                 floor: Some(f - 1),
@@ -222,7 +252,7 @@ impl DripstoneClusterFeature {
             && !Self::is_lava(chunk, BlockPos::new(pos.0.x, c, pos.0.z))
         {
             let thickness = random_between_inclusive(random, 2, 4);
-            Self::replace_blocks_with_base_blocks(
+            self.replace_blocks_with_base_blocks(
                 chunk,
                 BlockPos::new(pos.0.x, c, pos.0.z),
                 thickness,
@@ -243,7 +273,7 @@ impl DripstoneClusterFeature {
             && !Self::is_lava(chunk, BlockPos::new(pos.0.x, f, pos.0.z))
         {
             let thickness = random_between_inclusive(random, 2, 4);
-            Self::replace_blocks_with_base_blocks(
+            self.replace_blocks_with_base_blocks(
                 chunk,
                 BlockPos::new(pos.0.x, f, pos.0.z),
                 thickness,
@@ -285,6 +315,7 @@ impl DripstoneClusterFeature {
                 BlockDirection::Down,
                 u,
                 merge,
+                self.blocks,
             );
         }
         if let Some(f) = floor2 {
@@ -294,6 +325,7 @@ impl DripstoneClusterFeature {
                 BlockDirection::Up,
                 v,
                 merge,
+                self.blocks,
             );
         }
     }

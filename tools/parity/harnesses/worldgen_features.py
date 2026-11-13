@@ -27,7 +27,10 @@ AREA = "pumpkin-world feature placement (isolated per chunk)"
 
 CASES = [
     (12345, "overworld", (24, 24, 39, 39), 5),
-    (-4172144997902289642, "overworld", (-40, -40, -25, -25), 5),
+    # Spawn of this seed is at chunk (-28, -27): the vanilla server fully generates the spawn area at
+    # start-up, which contaminates isolated chunks near it. Keep sampled centres >= 15 chunks away.
+    (-4172144997902289642, "overworld", (-65, -65, -50, -50), 5),
+    (-4172144997902289642, "overworld", (40, 40, 55, 55), 5),
 ]
 
 

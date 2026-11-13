@@ -538,8 +538,10 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
                 .unwrap_or(0.7) as f32;
             let r2 = config["chance_of_spread_radius2"].as_f64().unwrap_or(0.5) as f32;
             let r3 = config["chance_of_spread_radius3"].as_f64().unwrap_or(0.5) as f32;
+            let blocks = speleothem_blocks(config);
             quote! {
                 ConfiguredFeature::PointedDripstone(SmallDripstoneFeature {
+                    blocks: #blocks,
                     taller_dripstone: #taller,
                     directional_spread: #dir_spread,
                     spread_radius2: #r2,
@@ -1020,7 +1022,36 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
             quote! { ConfiguredFeature::BonusChest(crate::generation::feature::features::bonus_chest::BonusChestFeature {}) }
         }
         "minecraft:dripstone_cluster" | "minecraft:speleothem_cluster" => {
-            quote! { ConfiguredFeature::DripstoneCluster(crate::generation::feature::features::drip_stone::cluster::DripstoneClusterFeature {}) }
+            let blocks = speleothem_blocks(config);
+            // Only blocks, height and wetness differ between the vanilla configurations; the
+            // feature keeps the rest as constants, so fail loudly if the data ever changes.
+            assert_eq!(config["floor_to_ceiling_search_range"].as_i64(), Some(12));
+            assert_eq!(config["height_deviation"].as_i64(), Some(3));
+            assert_eq!(config["max_stalagmite_stalactite_height_diff"].as_i64(), Some(1));
+            assert_eq!(config["max_distance_from_edge_affecting_chance_of_speleothem"].as_i64(), Some(3));
+            assert_eq!(config["max_distance_from_center_affecting_height_bias"].as_i64(), Some(8));
+            assert_eq!(config["radius"]["min_inclusive"].as_i64(), Some(2));
+            assert_eq!(config["radius"]["max_inclusive"].as_i64(), Some(8));
+            assert_eq!(config["speleothem_block_layer_thickness"]["min_inclusive"].as_i64(), Some(2));
+            assert_eq!(config["speleothem_block_layer_thickness"]["max_inclusive"].as_i64(), Some(4));
+            assert_eq!(config["density"]["min_inclusive"].as_f64(), Some(0.3));
+            assert_eq!(config["density"]["max_exclusive"].as_f64(), Some(0.7));
+            assert_eq!(config["chance_of_speleothem_at_max_distance_from_center"].as_f64(), Some(0.1));
+            assert_eq!(config["height"]["type"].as_str(), Some("minecraft:uniform"));
+            let height_min = config["height"]["min_inclusive"].as_i64().unwrap() as i32;
+            let height_max = config["height"]["max_inclusive"].as_i64().unwrap() as i32;
+            let wetness = if let Some(value) = config["wetness"].as_f64() {
+                let value = value as f32;
+                quote! { crate::generation::feature::features::drip_stone::cluster::Wetness::Constant(#value) }
+            } else {
+                assert_eq!(config["wetness"]["type"].as_str(), Some("minecraft:clamped_normal"));
+                let mean = config["wetness"]["mean"].as_f64().unwrap() as f32;
+                let deviation = config["wetness"]["deviation"].as_f64().unwrap() as f32;
+                let min = config["wetness"]["min"].as_f64().unwrap() as f32;
+                let max = config["wetness"]["max"].as_f64().unwrap() as f32;
+                quote! { crate::generation::feature::features::drip_stone::cluster::Wetness::ClampedNormal { mean: #mean, deviation: #deviation, min: #min, max: #max } }
+            };
+            quote! { ConfiguredFeature::DripstoneCluster(crate::generation::feature::features::drip_stone::cluster::DripstoneClusterFeature { blocks: #blocks, height_min: #height_min, height_max: #height_max, wetness: #wetness }) }
         }
         "minecraft:sequence" => {
             let features_arr = config["features"]
@@ -2159,5 +2190,28 @@ fn value_to_placement_modifier_cf(v: &Value) -> TokenStream {
             quote! { PlacementModifier::EnvironmentScan(EnvironmentScanPlacementModifier { direction_of_search: #dir, target_condition: #tc, allowed_search_condition: #asc, max_steps: #steps }) }
         }
         _ => quote! { PlacementModifier::Biome(BiomePlacementModifier) },
+    }
+}
+
+/// `base_block` / `pointed_block` / `replaceable_blocks` of a speleothem feature config.
+fn speleothem_blocks(config: &serde_json::Value) -> TokenStream {
+    let block_ident = |key: &str, default: &str| {
+        let name = config[key].as_str().unwrap_or(default);
+        let name = name.strip_prefix("minecraft:").unwrap_or(name);
+        format_ident!("{}", name.to_uppercase())
+    };
+    let base = block_ident("base_block", "minecraft:dripstone_block");
+    let pointed = block_ident("pointed_block", "minecraft:pointed_dripstone");
+    let tag = config["replaceable_blocks"]
+        .as_str()
+        .unwrap_or("#minecraft:dripstone_replaceable_blocks");
+    let tag = tag.strip_prefix('#').unwrap_or(tag);
+    let tag = format_ident!("{}", tag.replace([':', '/'], "_").to_uppercase());
+    quote! {
+        crate::generation::feature::features::drip_stone::SpeleothemBlocks {
+            base: &pumpkin_data::Block::#base,
+            pointed: &pumpkin_data::Block::#pointed,
+            replaceable: pumpkin_data::tag::Block::#tag,
+        }
     }
 }
