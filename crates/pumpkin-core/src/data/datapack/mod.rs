@@ -1132,18 +1132,23 @@ impl DatapackManager {
         };
 
         let mut total_executed = 0;
-        source.push_function_return_frame();
-        'function: for lines in functions {
+        let mut return_value = None;
+        for lines in functions {
+            // A tag schedules each member as its own function call. Returning from one member
+            // ends that member's frame, while the next tagged function still runs.
+            source.push_function_return_frame();
             for line in lines.iter() {
                 if visit(line) {
                     total_executed += 1;
                     if source.function_return_requested() {
-                        break 'function;
+                        break;
                     }
                 }
             }
+            if let Some(value) = source.pop_function_return_frame() {
+                return_value = Some(value);
+            }
         }
-        let return_value = source.pop_function_return_frame();
 
         Ok(FunctionExecutionOutcome {
             executed_count: total_executed,
