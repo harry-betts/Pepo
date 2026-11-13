@@ -17,8 +17,8 @@ use pumpkin_util::{
 
 use crate::{
     block::entities::BlockEntity,
-    entity::EntityBase,
     entity::mob::spawn::finalize_spawn,
+    entity::{EntityBase, r#type::self_and_passengers},
     world::{World, game_event::GameEventContext},
 };
 
@@ -382,7 +382,14 @@ impl BlockEntity for MobSpawnerBlockEntity {
                     living.send_equipment_changes(&changes);
                 }
 
-                if !world.spawn_entity(entity.clone()) {
+                let mut added = true;
+                for spawned_entity in self_and_passengers(&entity) {
+                    if !world.spawn_entity(spawned_entity) {
+                        added = false;
+                        break;
+                    }
+                }
+                if !added {
                     cancelled_any = true;
                     continue;
                 }
