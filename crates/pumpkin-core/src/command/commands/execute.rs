@@ -265,7 +265,7 @@ fn execute_function_condition(context: &CommandContext, expected: bool) -> Redir
         })?;
     let succeeded = outcome
         .return_value
-        .map_or(outcome.executed_count > 0, |result| result.success_value());
+        .map_or(outcome.executed_count > 0, |result| result.result_value() != 0);
     if succeeded == expected {
         Ok(vec![context.source.clone()])
     } else {
