@@ -5,7 +5,7 @@ use std::sync::{
 
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::{entity::EntityType, world::WorldEvent};
-use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
 
 use crate::{
@@ -23,6 +23,10 @@ pub struct MobSpawnerBlockEntity {
     pub max_nearby_entities: i32,
     pub required_player_range: i32,
     pub entity_type: AtomicCell<Option<&'static EntityType>>,
+    /// Keep the complete vanilla weighted spawn entries even though the current
+    /// runtime spawner only uses the first entry to determine its entity type.
+    /// Dropping these here silently destroys custom spawner data on save.
+    spawn_potentials: Vec<NbtTag>,
 }
 
 impl MobSpawnerBlockEntity {
@@ -47,6 +51,7 @@ impl MobSpawnerBlockEntity {
             max_nearby_entities: Self::DEFAULT_MAX_NEARBY_ENTITIES,
             required_player_range: Self::DEFAULT_REQUIRED_PLAYER_RANGE,
             entity_type: AtomicCell::new(entity_type),
+            spawn_potentials: Vec::new(),
         }
     }
 
@@ -58,6 +63,7 @@ impl MobSpawnerBlockEntity {
         nbt.put_short("SpawnRange", self.spawn_range as i16);
         nbt.put_short("MaxNearbyEntities", self.max_nearby_entities as i16);
         nbt.put_short("RequiredPlayerRange", self.required_player_range as i16);
+        nbt.put_list("SpawnPotentials", self.spawn_potentials.clone());
 
         if let Some(entity_type) = self.entity_type.load() {
             let mut spawn_entry = NbtCompound::new();
@@ -276,6 +282,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
             max_nearby_entities,
             required_player_range,
             entity_type: AtomicCell::new(entity_type),
+            spawn_potentials: nbt.get_list("SpawnPotentials").unwrap_or_default().to_vec(),
         }
     }
 
@@ -292,6 +299,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
         final_nbt.put_short("SpawnRange", self.spawn_range as i16);
         final_nbt.put_short("MaxNearbyEntities", self.max_nearby_entities as i16);
         final_nbt.put_short("RequiredPlayerRange", self.required_player_range as i16);
+        final_nbt.put_list("SpawnPotentials", self.spawn_potentials.clone());
 
         if let Some(entity_type) = self.entity_type.load() {
             let mut spawn_entry = NbtCompound::new();
@@ -333,5 +341,49 @@ impl BlockEntity for MobSpawnerBlockEntity {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BlockEntity, MobSpawnerBlockEntity};
+    use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
+    use pumpkin_util::math::position::BlockPos;
+
+    #[test]
+    fn custom_spawn_potentials_survive_load_and_save() {
+        let mut entity = NbtCompound::new();
+        entity.put_string("id", "minecraft:zombie".to_owned());
+        entity.put_int("CustomName", 42);
+
+        let mut data = NbtCompound::new();
+        data.put_compound("entity", entity);
+
+        let mut potential = NbtCompound::new();
+        potential.put_compound("data", data);
+        potential.put_int("weight", 7);
+
+        let original = vec![NbtTag::Compound(potential)];
+        let mut input = NbtCompound::new();
+        input.put_list("SpawnPotentials", original.clone());
+
+        let spawner = MobSpawnerBlockEntity::from_nbt(&input, BlockPos::new(1, 2, 3));
+        let mut saved = NbtCompound::new();
+        spawner.write_spawner_nbt(&mut saved);
+        assert_eq!(saved.get_list("SpawnPotentials"), Some(original.as_slice()));
+
+        let chunk_data = spawner.chunk_data_nbt().expect("spawner has chunk data");
+        assert_eq!(
+            chunk_data.get_list("SpawnPotentials"),
+            Some(original.as_slice())
+        );
+    }
+
+    #[test]
+    fn new_spawner_serializes_empty_spawn_potentials() {
+        let spawner = MobSpawnerBlockEntity::new(BlockPos::new(0, 0, 0), None);
+        let mut saved = NbtCompound::new();
+        spawner.write_spawner_nbt(&mut saved);
+        assert_eq!(saved.get_list("SpawnPotentials"), Some([].as_slice()));
     }
 }

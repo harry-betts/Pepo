@@ -68,7 +68,10 @@ impl std::fmt::Display for FunctionExecutionError {
                 write!(formatter, "Missing arguments to function {function}")
             }
             Self::MissingMacroArgument { function, argument } => {
-                write!(formatter, "Missing argument {argument} to function {function}")
+                write!(
+                    formatter,
+                    "Missing argument {argument} to function {function}"
+                )
             }
         }
     }
@@ -93,7 +96,10 @@ impl FunctionExecutionError {
         TextComponent::translate_cross(
             key,
             key,
-            arguments.into_iter().map(TextComponent::text).collect::<Vec<_>>(),
+            arguments
+                .into_iter()
+                .map(TextComponent::text)
+                .collect::<Vec<_>>(),
         )
     }
 
@@ -1182,7 +1188,9 @@ impl DatapackManager {
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(fns) = tags.get(tag_name) else {
-                return Err(FunctionExecutionError::UnknownFunction(format!("#{tag_name}")));
+                return Err(FunctionExecutionError::UnknownFunction(format!(
+                    "#{tag_name}"
+                )));
             };
             (fns.clone(), true)
         } else {
@@ -2278,7 +2286,8 @@ fn load_recipes_from_dir(
 }
 #[cfg(test)]
 mod tests {
-    use super::DatapackManager;
+    use super::{DatapackManager, FunctionExecutionError};
+    use crate::command::CommandSource;
 
     #[test]
     fn function_dispatch_releases_the_functions_lock() {
@@ -2293,8 +2302,9 @@ mod tests {
             );
 
         let mut visited = Vec::new();
+        let source = CommandSource::dummy();
         let executed = manager
-            .visit_function_lines("test:reentrant", |line| {
+            .visit_function_lines("test:reentrant", &source, None, |line| {
                 let functions = manager
                     .functions
                     .try_write()
@@ -2304,7 +2314,7 @@ mod tests {
             })
             .expect("execute function lines");
 
-        assert_eq!(executed, 2);
+        assert_eq!(executed.executed_count, 2);
         assert_eq!(visited, ["first command", "second command"]);
     }
 
@@ -2329,23 +2339,26 @@ mod tests {
             );
 
         let mut visited = Vec::new();
+        let source = CommandSource::dummy();
         let executed = manager
-            .visit_function_lines("#test:mixed", |line| visited.push(line.to_string()))
+            .visit_function_lines("#test:mixed", &source, None, |line| {
+                visited.push(line.to_string());
+            })
             .expect("execute function tag");
-        assert_eq!(executed, 1);
+        assert_eq!(executed.executed_count, 1);
         assert_eq!(visited, ["known command"]);
 
         assert_eq!(
             manager
-                .visit_function_lines("test:missing", |_| {})
+                .visit_function_lines("test:missing", &source, None, |_| {})
                 .expect_err("unknown function must fail"),
-            "Unknown function: test:missing"
+            FunctionExecutionError::UnknownFunction("test:missing".to_owned())
         );
         assert_eq!(
             manager
-                .visit_function_lines("#test:missing", |_| {})
+                .visit_function_lines("#test:missing", &source, None, |_| {})
                 .expect_err("unknown function tag must fail"),
-            "Unknown function tag: #test:missing"
+            FunctionExecutionError::UnknownFunction("#test:missing".to_owned())
         );
     }
 
@@ -2695,7 +2708,11 @@ fn macro_nbt_to_string(tag: &NbtTag) -> String {
         ),
         NbtTag::IntArray(values) => format!(
             "[I;{}]",
-            values.iter().map(i32::to_string).collect::<Vec<_>>().join(",")
+            values
+                .iter()
+                .map(i32::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
         ),
         NbtTag::LongArray(values) => format!(
             "[L;{}]",
@@ -2712,16 +2729,13 @@ fn quote_macro_snbt_key(value: &str) -> String {
     let allowed = !value.is_empty()
         && !value.eq_ignore_ascii_case("true")
         && !value.eq_ignore_ascii_case("false")
-        && value
-            .chars()
-            .enumerate()
-            .all(|(index, ch)| {
-                if index == 0 {
-                    ch.is_ascii_alphabetic() || matches!(ch, '.' | '_')
-                } else {
-                    ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '+' | '-')
-                }
-            });
+        && value.chars().enumerate().all(|(index, ch)| {
+            if index == 0 {
+                ch.is_ascii_alphabetic() || matches!(ch, '.' | '_')
+            } else {
+                ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '+' | '-')
+            }
+        });
     if allowed {
         value.to_owned()
     } else {
