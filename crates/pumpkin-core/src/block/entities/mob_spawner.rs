@@ -340,6 +340,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
 
                 if let Some(loot_table_id) = &equipment_loot_table
                     && let Some(loot_table) = world.get_loot_table(loot_table_id)
+                    && entity.get_mob().is_some()
                     && let Some(living) = entity.get_living_entity()
                 {
                     let seed = rand::random::<i64>();
