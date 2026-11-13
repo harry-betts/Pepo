@@ -321,6 +321,9 @@ impl Generator<'_, '_> {
                 }
             }
             "exploration_map" => {
+                if stack.count <= 0 {
+                    return true;
+                }
                 let Some(world) = self.params.world else { return true };
                 let Some(position) = self.params.position else { return true };
                 let Some(destination) = p.get("destination") else { return true };
