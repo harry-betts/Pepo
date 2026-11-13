@@ -782,6 +782,8 @@ impl World {
     }
 
     pub async fn shutdown(&self) {
+        self.save_forced_chunks();
+
         let entities = self.entities.load_full();
         self.save_entities_by_chunk(&entities, self.level.live_entity_chunk_positions())
             .await;
