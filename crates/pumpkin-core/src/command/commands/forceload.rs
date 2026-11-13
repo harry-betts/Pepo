@@ -71,6 +71,7 @@ impl CommandExecutor for ForceloadAddExecutor {
             ));
         }
 
+        let mut newly_forced = Vec::new();
         {
             let mut forced = world
                 .forced_chunks
@@ -78,10 +79,13 @@ impl CommandExecutor for ForceloadAddExecutor {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             for x in min_x..=max_x {
                 for z in min_z..=max_z {
-                    forced.insert(Vector2::new(x, z));
+                    if forced.insert(Vector2::new(x, z)) {
+                        newly_forced.push(Vector2::new(x, z));
+                    }
                 }
             }
         }
+        update_force_tickets(world, &newly_forced, &[]);
 
         world.update_active_chunks();
 
@@ -154,6 +158,7 @@ impl CommandExecutor for ForceloadRemoveExecutor {
             ));
         }
 
+        let mut unforced = Vec::new();
         {
             let mut forced = world
                 .forced_chunks
@@ -161,10 +166,13 @@ impl CommandExecutor for ForceloadRemoveExecutor {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             for x in min_x..=max_x {
                 for z in min_z..=max_z {
-                    forced.remove(&Vector2::new(x, z));
+                    if forced.remove(&Vector2::new(x, z)) {
+                        unforced.push(Vector2::new(x, z));
+                    }
                 }
             }
         }
+        update_force_tickets(world, &[], &unforced);
 
         world.update_active_chunks();
 
@@ -213,7 +221,9 @@ impl CommandExecutor for ForceloadRemoveAllExecutor {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let count = forced.len();
-            forced.clear();
+            let unforced: Vec<_> = forced.drain().collect();
+            drop(forced);
+            update_force_tickets(world, &[], &unforced);
             count
         };
 
@@ -366,4 +376,29 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         );
 
     dispatcher.register(builder);
+}
+
+/// Vanilla `/forceload` holds a FORCED ticket: the chunk is loaded and stays loaded (and ticking)
+/// until it is removed. Marking the chunk active alone lets the chunk system unload it, which
+/// freezes or loses its scheduled ticks.
+fn update_force_tickets(
+    world: &crate::world::World,
+    added: &[Vector2<i32>],
+    removed: &[Vector2<i32>],
+) {
+    if added.is_empty() && removed.is_empty() {
+        return;
+    }
+    let mut chunk_loading = world
+        .level
+        .chunk_loading
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for pos in added {
+        chunk_loading.add_force_ticket(*pos);
+    }
+    for pos in removed {
+        chunk_loading.remove_force_ticket(*pos);
+    }
+    chunk_loading.send_change();
 }
