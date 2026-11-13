@@ -253,7 +253,7 @@ fn execute_unless_predicate_modifier(context: &CommandContext) -> RedirectModifi
 }
 
 fn execute_function_condition(context: &CommandContext, expected: bool) -> RedirectModifierResult {
-    let function = FunctionArgumentType::get(context, "function")?;
+    let function = FunctionArgumentType::get(context, "name")?;
     let server = context.server();
     let results = Arc::new(std::sync::Mutex::new(Vec::new()));
     let callback = Arc::new(FunctionConditionResultCallback(results.clone()));
@@ -1594,13 +1594,12 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             literal("if")
                 .then(
                     literal("function").then(
-                        argument("function", FunctionArgumentType)
+                        argument("name", FunctionArgumentType)
                             .suggests(super::function::FunctionSuggestionProvider)
                             .fork(
                                 Redirection::Root,
                                 RedirectModifier::Custom(Arc::new(execute_if_function_modifier)),
-                            )
-                            .executes(ConditionalExecutor(execute_if_function_modifier)),
+                            ),
                     ),
                 )
                 .then(
@@ -1905,15 +1904,14 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             literal("unless")
                 .then(
                     literal("function").then(
-                        argument("function", FunctionArgumentType)
+                        argument("name", FunctionArgumentType)
                             .suggests(super::function::FunctionSuggestionProvider)
                             .fork(
                                 Redirection::Root,
                                 RedirectModifier::Custom(Arc::new(
                                     execute_unless_function_modifier,
                                 )),
-                            )
-                            .executes(ConditionalExecutor(execute_unless_function_modifier)),
+                            ),
                     ),
                 )
                 .then(
