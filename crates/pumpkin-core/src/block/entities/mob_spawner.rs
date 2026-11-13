@@ -8,10 +8,7 @@ use pumpkin_data::{entity::EntityType, world::WorldEvent};
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
 
-use crate::{
-    block::entities::BlockEntity, entity::EntityBase, entity::mob::spawn::finalize_spawn,
-    world::World,
-};
+use crate::{block::entities::BlockEntity, entity::EntityBase, world::World};
 
 pub struct MobSpawnerBlockEntity {
     pub position: BlockPos,
@@ -236,6 +233,14 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 return;
             }
 
+            let spawn_nbt = self
+                .spawn_data_nbt()
+                .and_then(|data| data.get_compound("entity").cloned())
+                .unwrap_or_else(|| {
+                    let mut nbt = NbtCompound::new();
+                    nbt.put_string("id", format!("minecraft:{}", entity_type.resource_name));
+                    nbt
+                });
             let spawn_range = self.spawn_range;
             let mut spawned_any = false;
             let mut cancelled_any = false;
@@ -264,12 +269,15 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 ) {
                     continue;
                 }
-                let entity = crate::entity::r#type::from_type(
-                    entity_type,
-                    spawn_pos,
-                    world,
-                    uuid::Uuid::new_v4(),
-                );
+                let Some(entity) =
+                    crate::entity::r#type::load_entity_from_nbt(&spawn_nbt, spawn_pos, world)
+                else {
+                    continue;
+                };
+                // Vanilla's EntityType.loadEntityRecursive loads the saved entity
+                // data, then the spawner's processor places the result at this roll's
+                // position and rotation.
+                entity.get_entity().set_pos(spawn_pos);
                 let yaw = rand::random::<f32>() * 360.0;
                 entity.get_entity().set_rotation(yaw, 0.0);
 
@@ -289,13 +297,6 @@ impl BlockEntity for MobSpawnerBlockEntity {
                     continue;
                 }
 
-                // TODO: support SpawnData NBT (`entity` tag, custom_spawn_rules, equipment).
-                finalize_spawn(
-                    &entity,
-                    world,
-                    crate::entity::mob::spawn::EntitySpawnReason::Spawner,
-                    None,
-                );
                 world.spawn_entity(entity);
                 world.sync_world_event(WorldEvent::ParticlesMobblockSpawn, self.position, 0);
                 spawned_any = true;
