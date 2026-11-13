@@ -285,6 +285,12 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 // data, then the spawner's processor places the result at this roll's
                 // position and rotation.
                 entity.get_entity().set_pos(spawn_pos);
+                if entity
+                    .get_mob()
+                    .is_some_and(|mob| !mob.check_spawn_obstruction(world))
+                {
+                    continue;
+                }
                 if self.nearby_entity_count(world, entity_type) >= self.max_nearby_entities {
                     self.update_spawns(world);
                     return;
