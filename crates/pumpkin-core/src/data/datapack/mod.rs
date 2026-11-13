@@ -27,7 +27,7 @@ use pumpkin_nbt::{NbtCompound, nbt_compress::read_gzip_compound_tag};
 use pumpkin_protocol::codec::recipe::DynamicRecipe;
 use pumpkin_util::loot_table::DynamicLootTable;
 
-use crate::command::context::command_source::CommandSource;
+use crate::command::context::command_source::{CommandSource, ReturnValue};
 use crate::server::Server;
 use crate::server::recipe::RecipeManager;
 use crate::world::loot::LootTableHandle;
@@ -44,6 +44,12 @@ pub struct KnownPackData {
     pub namespace: String,
     pub id: String,
     pub version: String,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct FunctionExecutionOutcome {
+    pub executed_count: usize,
+    pub return_value: Option<ReturnValue>,
 }
 
 #[derive(Clone, Debug)]
@@ -1027,6 +1033,16 @@ impl DatapackManager {
         source: &CommandSource,
         name: &str,
     ) -> Result<usize, String> {
+        self.execute_function_with_outcome(server, source, name)
+            .map(|outcome| outcome.executed_count)
+    }
+
+    pub fn execute_function_with_outcome(
+        &self,
+        server: &Arc<Server>,
+        source: &CommandSource,
+        name: &str,
+    ) -> Result<FunctionExecutionOutcome, String> {
         self.visit_function_lines(name, source, |line| {
             server
                 .command_dispatcher
@@ -1046,6 +1062,17 @@ impl DatapackManager {
         name: &str,
         arguments: &pumpkin_nbt::compound::NbtCompound,
     ) -> Result<usize, String> {
+        self.execute_function_with_arguments_outcome(server, source, name, arguments)
+            .map(|outcome| outcome.executed_count)
+    }
+
+    pub fn execute_function_with_arguments_outcome(
+        &self,
+        server: &Arc<Server>,
+        source: &CommandSource,
+        name: &str,
+        arguments: &pumpkin_nbt::compound::NbtCompound,
+    ) -> Result<FunctionExecutionOutcome, String> {
         self.visit_function_lines(name, source, |line| {
             let expanded;
             let line = if let Some(template) = line.strip_prefix('$') {
@@ -1072,7 +1099,7 @@ impl DatapackManager {
         name: &str,
         source: &CommandSource,
         mut visit: impl FnMut(&str) -> bool,
-    ) -> Result<usize, String> {
+    ) -> Result<FunctionExecutionOutcome, String> {
         let (functions_to_run, is_tag) = if let Some(tag_name) = name.strip_prefix('#') {
             let tags = self
                 .function_tags
@@ -1105,20 +1132,23 @@ impl DatapackManager {
         };
 
         let mut total_executed = 0;
-        for lines in functions {
-            source.push_function_return_frame();
+        source.push_function_return_frame();
+        'function: for lines in functions {
             for line in lines.iter() {
                 if visit(line) {
                     total_executed += 1;
                     if source.function_return_requested() {
-                        break;
+                        break 'function;
                     }
                 }
             }
-            source.pop_function_return_frame();
         }
+        let return_value = source.pop_function_return_frame();
 
-        Ok(total_executed)
+        Ok(FunctionExecutionOutcome {
+            executed_count: total_executed,
+            return_value,
+        })
     }
 
     #[must_use]
