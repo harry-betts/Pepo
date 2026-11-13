@@ -108,6 +108,39 @@ def scenarios():
                     f"setblock {ox + 1} {y + 1} 3 redstone_block", f"setblock {ox + 2} {y + 1} 3 redstone_block",
                     f"setblock {ox + 3} {y + 1} 3 redstone_block"]
         add("door_trapdoor_gate_power", build, t)
+    # --- fluids and gravity (block ticks beyond redstone) ---
+    def walls(ox):
+        # glass ring so a fluid cannot run onto the neighbouring instance's floor
+        y = Y0
+        return [f"fill {ox - 1} {y} 1 {ox + 12} {y + 1} 1 glass", f"fill {ox - 1} {y} 11 {ox + 12} {y + 1} 11 glass",
+                f"fill {ox - 1} {y} 1 {ox - 1} {y + 1} 11 glass", f"fill {ox + 12} {y} 1 {ox + 12} {y + 1} 11 glass"]
+    for t in (1, 5, 10, 20, 40):
+        def build(ox):
+            return walls(ox) + [f"setblock {ox + 6} {Y0} 6 water"]
+        add("water_flow_flat", build, t)
+    for t in (5, 30, 60, 120):
+        def build(ox):
+            return walls(ox) + [f"setblock {ox + 6} {Y0} 6 lava"]
+        add("lava_flow_flat", build, t)
+    for t in (5, 10, 20, 40):
+        def build(ox):
+            # a source on a 3-high pillar: falling column + spread at the bottom
+            return walls(ox) + [f"fill {ox + 6} {Y0} 6 {ox + 6} {Y0 + 2} 6 stone", f"setblock {ox + 6} {Y0 + 3} 6 water"]
+        add("water_fall_pillar", build, t)
+    for t in (2, 10, 20, 40):
+        def build(ox):
+            return [f"setblock {ox + 3} {Y0 + 5} 3 sand", f"setblock {ox + 5} {Y0 + 5} 3 gravel",
+                    f"setblock {ox + 7} {Y0 + 4} 3 red_sand", f"setblock {ox + 9} {Y0 + 5} 3 white_concrete_powder"]
+        add("falling_blocks", build, t)
+    for t in (5, 20, 40):
+        def build(ox):
+            # water meeting lava: cobblestone / obsidian / stone generation
+            return walls(ox) + [f"setblock {ox + 3} {Y0} 6 lava", f"setblock {ox + 8} {Y0} 6 water"]
+        add("water_meets_lava", build, t)
+    for t in (2, 10, 30):
+        def build(ox):
+            return walls(ox) + [f"setblock {ox + 5} {Y0} 5 white_concrete_powder", f"setblock {ox + 6} {Y0} 5 water"]
+        add("concrete_powder_water", build, t)
     only = os.environ.get("REDSTONE_ONLY")
     if only:
         names = only.split(",")
