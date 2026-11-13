@@ -27,7 +27,7 @@ static ERROR_UNKNOWN_FUNCTION: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
 );
 
-struct FunctionSuggestionProvider;
+pub(super) struct FunctionSuggestionProvider;
 
 impl SuggestionProvider for FunctionSuggestionProvider {
     fn suggest(
