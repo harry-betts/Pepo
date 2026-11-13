@@ -232,6 +232,10 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 .and_then(|data| data.get_compound("equipment"))
                 .and_then(|equipment| equipment.get_string("loot_table"))
                 .map(ToOwned::to_owned);
+            let equipment_slot_drop_chance = spawn_data
+                .as_ref()
+                .and_then(|data| data.get_compound("equipment"))
+                .and_then(|equipment| equipment.get_float("slot_drop_chances"));
             let spawn_nbt = spawn_data
                 .and_then(|data| data.get_compound("entity").cloned())
                 .unwrap_or_else(|| {
@@ -333,11 +337,17 @@ impl BlockEntity for MobSpawnerBlockEntity {
                         seed,
                         &crate::world::loot::LootContextParameters {
                             world: Some(world),
+                            this_entity: Some(entity.get_entity()),
+                            position: Some(spawn_pos),
                             ..Default::default()
                         },
                     );
                     let mut equipment = living
                         .entity_equipment
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let mut drop_chances = living
+                        .equipment_drop_chances
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
                     let mut changes = Vec::new();
@@ -351,8 +361,12 @@ impl BlockEntity for MobSpawnerBlockEntity {
                                 |equippable| equippable.slot.clone(),
                             );
                         equipment.put(&slot, item.clone());
+                        if let Some(chance) = equipment_slot_drop_chance {
+                            drop_chances.insert(slot.clone(), chance);
+                        }
                         changes.push((slot, item));
                     }
+                    drop(drop_chances);
                     drop(equipment);
                     living.send_equipment_changes(&changes);
                 }
