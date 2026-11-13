@@ -17,6 +17,7 @@ use pumpkin_util::math::wrap_degrees;
 use pumpkin_util::text::TextComponent;
 use pumpkin_util::text::color::{Color, NamedColor};
 use std::sync::Arc;
+use std::sync::Mutex;
 
 pub const REQUIRES_PLAYER: CommandErrorType<0> = CommandErrorType::new(
     translation::java::PERMISSIONS_REQUIRES_PLAYER,
@@ -58,10 +59,46 @@ pub struct CommandSource {
     pub server: Option<Arc<Server>>,
     pub silent: bool,
     pub command_result_taker: ResultValueTaker,
+    /// Active nested datapack function frames used by `/return`.
+    pub function_return_frames: Arc<Mutex<Vec<Option<ReturnValue>>>>,
     pub entity_anchor: EntityAnchor,
 }
 
 impl CommandSource {
+    pub(crate) fn push_function_return_frame(&self) {
+        self.function_return_frames
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(None);
+    }
+
+    pub(crate) fn set_function_return(&self, value: ReturnValue) {
+        if let Some(frame) = self
+            .function_return_frames
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .last_mut()
+        {
+            *frame = Some(value);
+        }
+    }
+
+    pub(crate) fn function_return_requested(&self) -> bool {
+        self.function_return_frames
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .last()
+            .is_some_and(Option::is_some)
+    }
+
+    pub(crate) fn pop_function_return_frame(&self) -> Option<ReturnValue> {
+        self.function_return_frames
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .pop()
+            .flatten()
+    }
+
     /// Creates a dummy [`CommandSource`], great for unit testing.
     ///
     /// # Note
@@ -85,6 +122,7 @@ impl CommandSource {
             server: None,
             silent: false,
             command_result_taker: ResultValueTaker::new(),
+            function_return_frames: Arc::new(Mutex::new(Vec::new())),
             entity_anchor: EntityAnchor::Feet,
         }
     }
@@ -112,6 +150,7 @@ impl CommandSource {
             server: Some(server),
             silent: false,
             command_result_taker: ResultValueTaker(Vec::new()),
+            function_return_frames: Arc::new(Mutex::new(Vec::new())),
             entity_anchor: EntityAnchor::Feet,
         }
     }
@@ -131,6 +170,7 @@ impl CommandSource {
             server: self.server,
             silent: self.silent,
             command_result_taker: self.command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -150,6 +190,7 @@ impl CommandSource {
             server: self.server,
             silent: true,
             command_result_taker: self.command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -171,6 +212,7 @@ impl CommandSource {
             server: self.server,
             silent: self.silent,
             command_result_taker: self.command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -190,6 +232,7 @@ impl CommandSource {
             server: self.server,
             silent: self.silent,
             command_result_taker: self.command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -209,6 +252,7 @@ impl CommandSource {
             server: self.server,
             silent: self.silent,
             command_result_taker: self.command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -236,6 +280,7 @@ impl CommandSource {
             server: self.server,
             silent: true,
             command_result_taker: self.command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -255,6 +300,7 @@ impl CommandSource {
             server: self.server,
             silent: self.silent,
             command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -274,6 +320,7 @@ impl CommandSource {
             server: self.server,
             silent: true,
             command_result_taker: self.command_result_taker,
+            function_return_frames: self.function_return_frames,
             entity_anchor,
         }
     }

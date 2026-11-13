@@ -4,6 +4,7 @@ use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::context::command_context::CommandContext;
+use crate::command::context::command_source::ReturnValue;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult, Redirection};
 
@@ -15,6 +16,9 @@ struct ReturnValueExecutor;
 impl CommandExecutor for ReturnValueExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let value = IntegerArgumentType::get(context, "value")?;
+        context
+            .source
+            .set_function_return(ReturnValue::Success(value));
         Ok(value)
     }
 }
@@ -22,7 +26,8 @@ impl CommandExecutor for ReturnValueExecutor {
 struct ReturnFailExecutor;
 
 impl CommandExecutor for ReturnFailExecutor {
-    fn execute(&self, _context: &CommandContext) -> CommandExecutorResult {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        context.source.set_function_return(ReturnValue::Failure);
         Ok(0)
     }
 }

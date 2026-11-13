@@ -1027,11 +1027,12 @@ impl DatapackManager {
         source: &CommandSource,
         name: &str,
     ) -> Result<usize, String> {
-        self.visit_function_lines(name, |line| {
+        self.visit_function_lines(name, source, |line| {
             server
                 .command_dispatcher
                 .load()
                 .handle_command(source, line);
+            true
         })
     }
 
@@ -1045,7 +1046,7 @@ impl DatapackManager {
         name: &str,
         arguments: &pumpkin_nbt::compound::NbtCompound,
     ) -> Result<usize, String> {
-        self.visit_function_lines(name, |line| {
+        self.visit_function_lines(name, source, |line| {
             let expanded;
             let line = if let Some(template) = line.strip_prefix('$') {
                 match expand_macro_line(template, arguments) {
@@ -1053,7 +1054,7 @@ impl DatapackManager {
                         expanded = l;
                         expanded.as_str()
                     }
-                    None => return,
+                    None => return false,
                 }
             } else {
                 line
@@ -1062,13 +1063,15 @@ impl DatapackManager {
                 .command_dispatcher
                 .load()
                 .handle_command(source, line);
+            true
         })
     }
 
     fn visit_function_lines(
         &self,
         name: &str,
-        mut visit: impl FnMut(&str),
+        source: &CommandSource,
+        mut visit: impl FnMut(&str) -> bool,
     ) -> Result<usize, String> {
         let (functions_to_run, is_tag) = if let Some(tag_name) = name.strip_prefix('#') {
             let tags = self
@@ -1103,10 +1106,16 @@ impl DatapackManager {
 
         let mut total_executed = 0;
         for lines in functions {
+            source.push_function_return_frame();
             for line in lines.iter() {
-                visit(line);
-                total_executed += 1;
+                if visit(line) {
+                    total_executed += 1;
+                    if source.function_return_requested() {
+                        break;
+                    }
+                }
             }
+            source.pop_function_return_frame();
         }
 
         Ok(total_executed)
@@ -2462,7 +2471,10 @@ mod tests {
 }
 
 /// Expands `$(key)` placeholders; `None` when a key is missing or unterminated.
-fn expand_macro_line(template: &str, arguments: &pumpkin_nbt::compound::NbtCompound) -> Option<String> {
+fn expand_macro_line(
+    template: &str,
+    arguments: &pumpkin_nbt::compound::NbtCompound,
+) -> Option<String> {
     use pumpkin_nbt::tag::NbtTag;
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
