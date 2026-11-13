@@ -3,6 +3,7 @@
 //! Each probe reads a corpus (one case per line), runs the Pumpkin implementation and prints one
 //! result line per case. The matching vanilla oracle (tools/parity/oracle/*.java) prints the same
 //! format from real Minecraft code; tools/parity/parity.py diffs the two byte for byte.
+mod biome_temperature;
 mod biome_zoom;
 mod block_flags;
 mod container_component;
@@ -107,6 +108,7 @@ fn main() {
         "random" => random::run(&corpus, &mut out),
         "seeds" => seeds::run(&corpus, &mut out),
         "biome_zoom" => biome_zoom::run(&corpus, &mut out),
+        "biome_temperature" => biome_temperature::run(&corpus, &mut out),
         "scoreboard_names" => scoreboard_names::run(&corpus, &mut out),
         "router" => router::run(&corpus, &mut out),
         "providers" => providers::run(&corpus, &mut out),

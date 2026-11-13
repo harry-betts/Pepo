@@ -132,7 +132,13 @@ impl Weather {
 
         if y > offset_sea_level {
             let temperature_noise =
-                (TEMPERATURE_NOISE.sample(x / 8.0, z / 8.0, false) * 8.0) as f32;
+                // Vanilla divides in float (`getX() / 8.0F`) before widening to double; this only
+                // differs from a double division beyond 2^24 blocks, but must match there too.
+                (TEMPERATURE_NOISE.sample(
+                    f64::from(x as f32 / 8.0f32),
+                    f64::from(z as f32 / 8.0f32),
+                    false,
+                ) * 8.0) as f32;
 
             modified_temperature
                 - (temperature_noise + y as f32 - offset_sea_level as f32) * 0.05f32 / 40.0f32
