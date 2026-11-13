@@ -415,10 +415,26 @@ impl NumberFormat {
     pub fn write(&self, write: &mut impl ser::NetworkWriteExt) -> Result<(), ser::WritingError> {
         match self {
             Self::Blank => write.write_var_int(&0.into()),
-            Self::Styled(_style) => {
+            Self::Styled(style) => {
                 write.write_var_int(&1.into())?;
-                // TODO: Style write
-                Ok(())
+                let mut value = serde_json::to_value(style)
+                    .map_err(|error| ser::WritingError::Message(error.to_string()))?;
+                if let (Some(shadow_color), Some(fields)) =
+                    (style.shadow_color, value.as_object_mut())
+                {
+                    fields.insert(
+                        "shadow_color".into(),
+                        serde_json::Value::from(shadow_color.to_argb_int()),
+                    );
+                }
+                let pumpkin_nbt::tag::NbtTag::Compound(compound) = ser::json_to_nbt_tag(&value)
+                else {
+                    return Err(ser::WritingError::Message(
+                        "serialized style was not an NBT compound".into(),
+                    ));
+                };
+                let bytes = pumpkin_nbt::Nbt::from(compound).write_unnamed();
+                write.write_slice(&bytes)
             }
             Self::Fixed(text) => {
                 write.write_var_int(&2.into())?;

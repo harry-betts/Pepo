@@ -5,6 +5,7 @@ use crate::command::argument_types::component::ComponentArgumentType;
 use crate::command::argument_types::core::bool::BoolArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::core::string::StringArgumentType;
+use crate::command::argument_types::nbt::NbtCompoundArgumentType;
 use crate::command::argument_types::objective::ObjectiveArgumentType;
 use crate::command::argument_types::operation::{OperationArgumentType, ScoreboardOperation};
 use crate::command::argument_types::score_holder::{ResolvedScoreHolder, ScoreHolderArgumentType};
@@ -17,12 +18,15 @@ use crate::world::scoreboard::{
     Scoreboard, ScoreboardObjective, ScoreboardScore, ScoreboardTarget,
 };
 use pumpkin_data::translation;
+use pumpkin_nbt::tag::NbtTag;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_protocol::java::client::play::RenderType;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
-use pumpkin_util::text::hover::HoverEvent;
 use pumpkin_util::text::TextComponent;
+use pumpkin_util::text::hover::HoverEvent;
+use pumpkin_util::text::style::Style;
+use serde_json::Value;
 
 const DESCRIPTION: &str = "Manages scoreboard objectives and players.";
 const PERMISSION: &str = "minecraft:command.scoreboard";
@@ -58,6 +62,51 @@ const FAILED_ENABLE_ERROR: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_SCOREBOARD_PLAYERS_ENABLE_FAILED,
     translation::java::COMMANDS_SCOREBOARD_PLAYERS_ENABLE_FAILED,
 );
+
+const INVALID_STYLE_ERROR: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::ARGUMENT_STYLE_INVALID,
+    translation::java::ARGUMENT_STYLE_INVALID,
+);
+
+fn nbt_to_json(tag: &NbtTag) -> Option<Value> {
+    Some(match tag {
+        NbtTag::Byte(value) => Value::Bool(*value != 0),
+        NbtTag::Short(value) => Value::from(*value),
+        NbtTag::Int(value) => Value::from(*value),
+        NbtTag::Long(value) => Value::from(*value),
+        NbtTag::Float(value) => Value::from(f64::from(*value)),
+        NbtTag::Double(value) => Value::from(*value),
+        NbtTag::String(value) => Value::String(value.to_string()),
+        NbtTag::Compound(compound) => Value::Object(
+            compound
+                .child_tags
+                .iter()
+                .map(|(key, value)| Some((key.to_string(), nbt_to_json(value)?)))
+                .collect::<Option<_>>()?,
+        ),
+        NbtTag::List(values) => {
+            Value::Array(values.iter().map(nbt_to_json).collect::<Option<Vec<_>>>()?)
+        }
+        NbtTag::ByteArray(values) => {
+            Value::Array(values.iter().map(|value| Value::from(*value)).collect())
+        }
+        NbtTag::IntArray(values) => {
+            Value::Array(values.iter().map(|value| Value::from(*value)).collect())
+        }
+        NbtTag::LongArray(values) => {
+            Value::Array(values.iter().map(|value| Value::from(*value)).collect())
+        }
+        NbtTag::End => return None,
+    })
+}
+
+fn style_argument(context: &CommandContext) -> Result<Style, CommandSyntaxError> {
+    let compound = NbtCompoundArgumentType::get(context, "style")?;
+    serde_json::from_value(nbt_to_json(&NbtTag::Compound(compound.clone())).unwrap_or_default())
+        .map_err(|_| {
+            INVALID_STYLE_ERROR.create_without_context(TextComponent::text(compound.to_string()))
+        })
+}
 
 struct ObjectivesAddExecutor {
     has_display_name: bool,
@@ -308,9 +357,9 @@ impl CommandExecutor for PlayersListExecutor {
             let mut entries: Vec<(String, i32, TextComponent)> = scores
                 .iter()
                 .filter_map(|(objective, score)| {
-                    scoreboard.get_objective(objective).map(|o| {
-                        (objective.clone(), score.value.0, o.display_name.clone())
-                    })
+                    scoreboard
+                        .get_objective(objective)
+                        .map(|o| (objective.clone(), score.value.0, o.display_name.clone()))
                 })
                 .collect();
             entries.sort_by(|a, b| a.0.cmp(&b.0));
@@ -433,8 +482,9 @@ impl CommandExecutor for ObjectivesSetDisplayExecutor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.has_objective {
             let name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
-            let display =
-                ObjectiveArgumentType::objective_or_error(&scoreboard, &name)?.display_name.clone();
+            let display = ObjectiveArgumentType::objective_or_error(&scoreboard, &name)?
+                .display_name
+                .clone();
             if scoreboard.get_display_objective(*slot) == Some(name.as_str()) {
                 return Err(DISPLAY_ALREADY_SET.create_without_context());
             }
@@ -475,6 +525,7 @@ enum ModifyKind {
     NumberFormatClear,
     NumberFormatBlank,
     NumberFormatFixed,
+    NumberFormatStyled,
 }
 
 struct ObjectivesModifyExecutor(ModifyKind);
@@ -517,9 +568,12 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                         TextComponent::translate_cross(
                             translation::java::CHAT_SQUARE_BRACKETS,
                             translation::java::CHAT_SQUARE_BRACKETS,
-                            [objective.display_name.clone().hover_event(
-                                HoverEvent::show_text(TextComponent::text(name.clone())),
-                            )],
+                            [objective
+                                .display_name
+                                .clone()
+                                .hover_event(HoverEvent::show_text(TextComponent::text(
+                                    name.clone(),
+                                )))],
                         ),
                     ],
                 )
@@ -557,6 +611,15 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                     [objective.display_name.clone()],
                 )
             }
+            ModifyKind::NumberFormatStyled => {
+                let style = style_argument(context)?;
+                objective.number_format = Some(pumpkin_protocol::NumberFormat::Styled(style));
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
+                    translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
+                    [objective.display_name.clone()],
+                )
+            }
         };
         scoreboard.update_objective(&world, objective);
         drop(scoreboard);
@@ -572,6 +635,7 @@ enum DisplayKind {
     FormatClear,
     FormatBlank,
     FormatFixed,
+    FormatStyled,
 }
 
 struct PlayersDisplayExecutor(DisplayKind);
@@ -588,6 +652,11 @@ impl CommandExecutor for PlayersDisplayExecutor {
         let fixed = match self.0 {
             DisplayKind::FormatFixed => Some(ComponentArgumentType::get(context, "contents")?),
             _ => None,
+        };
+        let styled = if matches!(self.0, DisplayKind::FormatStyled) {
+            Some(style_argument(context)?)
+        } else {
+            None
         };
         let mut scoreboard = world
             .scoreboard
@@ -616,6 +685,10 @@ impl CommandExecutor for PlayersDisplayExecutor {
                 }
                 DisplayKind::FormatFixed => {
                     score.number_format = fixed.clone().map(pumpkin_protocol::NumberFormat::Fixed);
+                }
+                DisplayKind::FormatStyled => {
+                    score.number_format =
+                        styled.clone().map(pumpkin_protocol::NumberFormat::Styled);
                 }
             }
             scoreboard.update_score(&world, score);
@@ -1093,8 +1166,9 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         literal("modify").then(
                             argument(ARG_OBJECTIVE, ObjectiveArgumentType)
                                 .then(literal("displayname").then(
-                                    argument(ARG_DISPLAY_NAME, ComponentArgumentType)
-                                        .executes(ObjectivesModifyExecutor(ModifyKind::DisplayName)),
+                                    argument(ARG_DISPLAY_NAME, ComponentArgumentType).executes(
+                                        ObjectivesModifyExecutor(ModifyKind::DisplayName),
+                                    ),
                                 ))
                                 .then(
                                     literal("rendertype")
@@ -1119,16 +1193,30 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                         .executes(ObjectivesModifyExecutor(
                                             ModifyKind::NumberFormatClear,
                                         ))
-                                        .then(literal("blank").executes(
-                                            ObjectivesModifyExecutor(ModifyKind::NumberFormatBlank),
-                                        ))
+                                        .then(literal("blank").executes(ObjectivesModifyExecutor(
+                                            ModifyKind::NumberFormatBlank,
+                                        )))
                                         .then(literal("fixed").then(
                                             argument("contents", ComponentArgumentType).executes(
                                                 ObjectivesModifyExecutor(
                                                     ModifyKind::NumberFormatFixed,
                                                 ),
                                             ),
-                                        )),
+                                        ))
+                                        .then(
+                                            literal("styled").then(
+                                                argument(
+                                                    "style",
+                                                    ClientParsed::new(
+                                                        NbtCompoundArgumentType,
+                                                        JavaClientArgumentType::Style,
+                                                    ),
+                                                )
+                                                .executes(ObjectivesModifyExecutor(
+                                                    ModifyKind::NumberFormatStyled,
+                                                )),
+                                            ),
+                                        ),
                                 ),
                         ),
                     )
@@ -1158,29 +1246,56 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 literal("players")
                     .then(
                         literal("display")
-                            .then(literal("name").then(
-                                argument(ARG_TARGETS, ScoreHolderArgumentType::Multiple).then(
-                                    argument(ARG_OBJECTIVE, ObjectiveArgumentType)
-                                        .executes(PlayersDisplayExecutor(DisplayKind::NameClear))
-                                        .then(argument("name", ComponentArgumentType).executes(
-                                            PlayersDisplayExecutor(DisplayKind::NameSet),
-                                        )),
-                                ),
-                            ))
-                            .then(literal("numberformat").then(
-                                argument(ARG_TARGETS, ScoreHolderArgumentType::Multiple).then(
-                                    argument(ARG_OBJECTIVE, ObjectiveArgumentType)
-                                        .executes(PlayersDisplayExecutor(DisplayKind::FormatClear))
-                                        .then(literal("blank").executes(PlayersDisplayExecutor(
-                                            DisplayKind::FormatBlank,
-                                        )))
-                                        .then(literal("fixed").then(
-                                            argument("contents", ComponentArgumentType).executes(
-                                                PlayersDisplayExecutor(DisplayKind::FormatFixed),
+                            .then(
+                                literal("name").then(
+                                    argument(ARG_TARGETS, ScoreHolderArgumentType::Multiple).then(
+                                        argument(ARG_OBJECTIVE, ObjectiveArgumentType)
+                                            .executes(PlayersDisplayExecutor(
+                                                DisplayKind::NameClear,
+                                            ))
+                                            .then(
+                                                argument("name", ComponentArgumentType).executes(
+                                                    PlayersDisplayExecutor(DisplayKind::NameSet),
+                                                ),
                                             ),
-                                        )),
+                                    ),
                                 ),
-                            )),
+                            )
+                            .then(
+                                literal("numberformat").then(
+                                    argument(ARG_TARGETS, ScoreHolderArgumentType::Multiple).then(
+                                        argument(ARG_OBJECTIVE, ObjectiveArgumentType)
+                                            .executes(PlayersDisplayExecutor(
+                                                DisplayKind::FormatClear,
+                                            ))
+                                            .then(literal("blank").executes(
+                                                PlayersDisplayExecutor(DisplayKind::FormatBlank),
+                                            ))
+                                            .then(
+                                                literal("fixed").then(
+                                                    argument("contents", ComponentArgumentType)
+                                                        .executes(PlayersDisplayExecutor(
+                                                            DisplayKind::FormatFixed,
+                                                        )),
+                                                ),
+                                            )
+                                            .then(
+                                                literal("styled").then(
+                                                    argument(
+                                                        "style",
+                                                        ClientParsed::new(
+                                                            NbtCompoundArgumentType,
+                                                            JavaClientArgumentType::Style,
+                                                        ),
+                                                    )
+                                                    .executes(PlayersDisplayExecutor(
+                                                        DisplayKind::FormatStyled,
+                                                    )),
+                                                ),
+                                            ),
+                                    ),
+                                ),
+                            ),
                     )
                     .then(
                         literal("list")
@@ -1451,17 +1566,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            scoreboard
-                .get_score("source", "test")
-                .unwrap()
-                .display_name,
+            scoreboard.get_score("source", "test").unwrap().display_name,
             None
         );
         assert_eq!(
-            scoreboard
-                .get_score("target", "test")
-                .unwrap()
-                .display_name,
+            scoreboard.get_score("target", "test").unwrap().display_name,
             Some(TextComponent::text("Display target"))
         );
 
