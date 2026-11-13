@@ -521,23 +521,27 @@ impl World {
                 }
             };
             let data = root.get_compound("data").unwrap_or(&root);
-            let Some(pumpkin_nbt::tag::NbtTag::List(tickets)) = data.get("tickets") else {
-                error!(
-                    "Existing ticket data at {} has no tickets list; refusing to overwrite",
-                    path.display()
-                );
-                return;
-            };
-            tickets
-                .iter()
-                .filter(|entry| {
-                    let pumpkin_nbt::tag::NbtTag::Compound(ticket) = entry else {
-                        return false;
-                    };
-                    ticket.get_string("type") != Some("minecraft:forced")
-                })
-                .cloned()
-                .collect()
+            match data.get("tickets") {
+                // The vanilla codec omits its optional field when the ticket list is empty.
+                None => Vec::new(),
+                Some(pumpkin_nbt::tag::NbtTag::List(tickets)) => tickets
+                    .iter()
+                    .filter(|entry| {
+                        let pumpkin_nbt::tag::NbtTag::Compound(ticket) = entry else {
+                            return false;
+                        };
+                        ticket.get_string("type") != Some("minecraft:forced")
+                    })
+                    .cloned()
+                    .collect(),
+                Some(_) => {
+                    error!(
+                        "Existing ticket data at {} has an invalid tickets field; refusing to overwrite",
+                        path.display()
+                    );
+                    return;
+                }
+            }
         } else {
             Vec::new()
         };
