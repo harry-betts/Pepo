@@ -16,8 +16,8 @@ use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 
 mod components;
 mod generation;
-mod raw;
 mod predicates;
+mod raw;
 
 #[derive(Default, Clone)]
 pub struct LootContextParameters<'a> {
@@ -40,7 +40,14 @@ pub struct LootContextParameters<'a> {
     pub is_on_fire: Option<bool>,
     pub direct_attacker_weapon: Option<ItemStack>,
     /// Components of the broken block's block entity (source of `copy_components`).
-    pub block_entity_components: Option<std::sync::Arc<Vec<(pumpkin_data::data_component::DataComponent, Box<dyn pumpkin_data::data_component_impl::DataComponentImpl>)>>>,
+    pub block_entity_components: Option<
+        std::sync::Arc<
+            Vec<(
+                pumpkin_data::data_component::DataComponent,
+                Box<dyn pumpkin_data::data_component_impl::DataComponentImpl>,
+            )>,
+        >,
+    >,
 }
 
 fn attacker_enchantment_level(params: &LootContextParameters<'_>, name: &str) -> i32 {
@@ -374,6 +381,18 @@ pub fn generate_loot_with_context(
 ) -> Vec<ItemStack> {
     generation::generate(generation::Table::Static(table), seed, params)
 }
+
+/// Applies a data-driven item modifier to an existing stack with loot context.
+#[must_use]
+pub fn apply_dynamic_item_modifier(
+    stack: ItemStack,
+    functions: &[DynamicLootFunction],
+    seed: i64,
+    params: &LootContextParameters<'_>,
+) -> ItemStack {
+    generation::apply_dynamic_item_modifier(stack, functions, seed, params)
+}
+
 pub use generate_loot as generate_chest_loot;
 #[must_use]
 pub fn generate_dynamic_loot(table: &DynamicLootTable, seed: i64) -> Vec<ItemStack> {
