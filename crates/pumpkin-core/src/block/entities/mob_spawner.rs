@@ -429,6 +429,10 @@ impl BlockEntity for MobSpawnerBlockEntity {
             get_num("MaxNearbyEntities").unwrap_or(Self::DEFAULT_MAX_NEARBY_ENTITIES);
         let required_player_range =
             get_num("RequiredPlayerRange").unwrap_or(Self::DEFAULT_REQUIRED_PLAYER_RANGE);
+        let spawn_potentials = nbt
+            .get_list("SpawnPotentials")
+            .map(<[NbtTag]>::to_vec)
+            .unwrap_or_else(|| default_spawn_potentials(nbt.get_compound("SpawnData")));
 
         let entity_type = nbt
             .get_compound("SpawnData")
@@ -469,7 +473,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
             max_nearby_entities,
             required_player_range,
             entity_type: AtomicCell::new(entity_type),
-            spawn_potentials: nbt.get_list("SpawnPotentials").unwrap_or_default().to_vec(),
+            spawn_potentials,
             spawn_data: Mutex::new(nbt.get_compound("SpawnData").cloned()),
         }
     }
@@ -523,6 +527,13 @@ impl BlockEntity for MobSpawnerBlockEntity {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
+}
+
+fn default_spawn_potentials(spawn_data: Option<&NbtCompound>) -> Vec<NbtTag> {
+    let mut potential = NbtCompound::new();
+    potential.put_int("weight", 1);
+    potential.put_compound("data", spawn_data.cloned().unwrap_or_default());
+    vec![NbtTag::Compound(potential)]
 }
 
 impl MobSpawnerBlockEntity {
