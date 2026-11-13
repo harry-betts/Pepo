@@ -299,16 +299,12 @@ impl ChargeCursor {
         let mut current_state = level.sculk_get(self.pos);
         let mut current_id = current_state.map_or(BlockId::AIR, BlockStateId::to_block_id);
 
-        // Attempt vein spreading first. Sculk behaviour blocks (sculk /
-        // sculk vein) use the multiface `spread_all`, while every other
-        // block switches on the cursor's facings (`None` → same-space,
-        // empty → `spread_all`, non-empty → regrow).
+        // `SculkBehaviour`'s default `attemptSpreadVein` uses the full
+        // multiface spreader regardless of the cursor's facings. Both
+        // SculkBlock and SculkVeinBlock inherit that default in 26.3, as do
+        // ordinary blocks through `SculkBehaviour.DEFAULT`.
         if spread_veins {
-            let spread = if is_sculk_behaviour(current_id) {
-                VeinRules::spread_all(level, self.pos)
-            } else {
-                VeinRules::attempt_spread_vein(level, self.pos, current_state, self.faces)
-            };
+            let spread = VeinRules::spread_all(level, self.pos);
             // Re-read the state after a successful spread, except for
             // sculk: only sculk never changes state when spread over.
             if spread && current_id != BlockId::SCULK {
