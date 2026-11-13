@@ -61,10 +61,19 @@ pub struct CommandSource {
     pub command_result_taker: ResultValueTaker,
     /// Active nested datapack function frames used by `/return`.
     pub function_return_frames: Arc<Mutex<Vec<Option<ReturnValue>>>>,
+    /// One-shot command result override used by `/function` when a frame returns.
+    command_result_override: Arc<Mutex<Option<ReturnValue>>>,
     pub entity_anchor: EntityAnchor,
 }
 
 impl CommandSource {
+    pub(crate) fn set_command_result_override(&self, value: ReturnValue) {
+        *self
+            .command_result_override
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(value);
+    }
+
     pub(crate) fn push_function_return_frame(&self) {
         self.function_return_frames
             .lock()
@@ -123,6 +132,7 @@ impl CommandSource {
             silent: false,
             command_result_taker: ResultValueTaker::new(),
             function_return_frames: Arc::new(Mutex::new(Vec::new())),
+            command_result_override: Arc::new(Mutex::new(None)),
             entity_anchor: EntityAnchor::Feet,
         }
     }
@@ -151,6 +161,7 @@ impl CommandSource {
             silent: false,
             command_result_taker: ResultValueTaker(Vec::new()),
             function_return_frames: Arc::new(Mutex::new(Vec::new())),
+            command_result_override: Arc::new(Mutex::new(None)),
             entity_anchor: EntityAnchor::Feet,
         }
     }
@@ -171,6 +182,7 @@ impl CommandSource {
             silent: self.silent,
             command_result_taker: self.command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -191,6 +203,7 @@ impl CommandSource {
             silent: true,
             command_result_taker: self.command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -213,6 +226,7 @@ impl CommandSource {
             silent: self.silent,
             command_result_taker: self.command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -233,6 +247,7 @@ impl CommandSource {
             silent: self.silent,
             command_result_taker: self.command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -253,6 +268,7 @@ impl CommandSource {
             silent: self.silent,
             command_result_taker: self.command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -281,6 +297,7 @@ impl CommandSource {
             silent: true,
             command_result_taker: self.command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -301,6 +318,7 @@ impl CommandSource {
             silent: self.silent,
             command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
         }
     }
@@ -321,6 +339,7 @@ impl CommandSource {
             silent: true,
             command_result_taker: self.command_result_taker,
             function_return_frames: self.function_return_frames,
+            command_result_override: self.command_result_override,
             entity_anchor,
         }
     }
@@ -520,6 +539,12 @@ impl pumpkin_command::source::CommandSource for CommandSource {
     }
 
     fn call_result(&self, result: ReturnValue) {
+        let result = self
+            .command_result_override
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .unwrap_or(result);
         if result.success_value()
             && let crate::command::CommandSender::CommandBlock(block_entity, _) = &self.output
         {
