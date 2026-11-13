@@ -12,6 +12,7 @@ use crate::command::argument_types::nbt::NbtCompoundArgumentType;
 use crate::command::argument_types::nbt_path::{NbtPath, NbtPathArgumentType};
 use crate::command::commands::data::{TargetKind, get_single_tag};
 use crate::command::context::command_context::CommandContext;
+use crate::data::datapack::FunctionExecutionError;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
@@ -25,6 +26,10 @@ const PERMISSION: &str = "minecraft:command.function";
 static ERROR_UNKNOWN_FUNCTION: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
+);
+static ERROR_FUNCTION_INSTANTIATION_FAILURE: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_FUNCTION_INSTANTIATIONFAILURE,
+    translation::java::COMMANDS_FUNCTION_INSTANTIATIONFAILURE,
 );
 static ERROR_ARGUMENT_NOT_COMPOUND: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_FUNCTION_ERROR_ARGUMENT_NOT_COMPOUND,
@@ -120,10 +125,14 @@ impl CommandExecutor for FunctionExecutor {
                     )
             }
         };
-        let Ok(outcome) = result else {
-            return Err(ERROR_UNKNOWN_FUNCTION
-                .create_without_context(TextComponent::text(name_str.to_string())));
-        };
+        let outcome = result.map_err(|error| match error {
+            FunctionExecutionError::UnknownFunction(_) => ERROR_UNKNOWN_FUNCTION
+                .create_without_context(TextComponent::text(name_str.to_string())),
+            error => ERROR_FUNCTION_INSTANTIATION_FAILURE.create_without_context(
+                TextComponent::text(error.function_name().to_owned()),
+                error.message_component(),
+            ),
+        })?;
         let executed_count = outcome.executed_count;
         let command_result = outcome.return_value.map_or(executed_count as i32, |value| {
             context.source.set_command_result_override(value);

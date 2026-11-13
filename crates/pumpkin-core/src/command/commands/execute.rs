@@ -267,8 +267,8 @@ fn execute_function_condition(context: &CommandContext, expected: bool) -> Redir
         .execute_function_with_outcome(server, &function_source, function)
         .map_err(|error| {
             ERROR_FUNCTION_CONDITION_INSTANTIATION.create_without_context(
-                TextComponent::text(function.to_owned()),
-                TextComponent::text(error),
+                TextComponent::text(error.function_name().to_owned()),
+                error.message_component(),
             )
         })?;
     let _ = outcome;

@@ -26,6 +26,7 @@ use pumpkin_nbt::tag::NbtTag;
 use pumpkin_nbt::{NbtCompound, nbt_compress::read_gzip_compound_tag};
 use pumpkin_protocol::codec::recipe::DynamicRecipe;
 use pumpkin_util::loot_table::DynamicLootTable;
+use pumpkin_util::text::TextComponent;
 
 use crate::command::context::command_source::{CommandSource, ReturnValue};
 use crate::server::Server;
@@ -50,6 +51,58 @@ pub struct KnownPackData {
 pub struct FunctionExecutionOutcome {
     pub executed_count: usize,
     pub return_value: Option<ReturnValue>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FunctionExecutionError {
+    UnknownFunction(String),
+    MissingMacroArguments { function: String },
+    MissingMacroArgument { function: String, argument: String },
+}
+
+impl std::fmt::Display for FunctionExecutionError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownFunction(name) => write!(formatter, "Unknown function: {name}"),
+            Self::MissingMacroArguments { function } => {
+                write!(formatter, "Missing arguments to function {function}")
+            }
+            Self::MissingMacroArgument { function, argument } => {
+                write!(formatter, "Missing argument {argument} to function {function}")
+            }
+        }
+    }
+}
+
+impl FunctionExecutionError {
+    #[must_use]
+    pub fn function_name(&self) -> &str {
+        match self {
+            Self::UnknownFunction(name) => name,
+            Self::MissingMacroArguments { function }
+            | Self::MissingMacroArgument { function, .. } => function,
+        }
+    }
+
+    #[must_use]
+    pub fn message_component(&self) -> TextComponent {
+        match self {
+            Self::UnknownFunction(name) => TextComponent::text(name.clone()),
+            Self::MissingMacroArguments { function } => TextComponent::translate_cross(
+                pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENTS,
+                pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENTS,
+                [TextComponent::text(function.clone())],
+            ),
+            Self::MissingMacroArgument { function, argument } => TextComponent::translate_cross(
+                pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENT,
+                pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENT,
+                [
+                    TextComponent::text(function.clone()),
+                    TextComponent::text(argument.clone()),
+                ],
+            ),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1034,6 +1087,7 @@ impl DatapackManager {
         name: &str,
     ) -> Result<usize, String> {
         self.execute_function_with_outcome(server, source, name)
+            .map_err(|error| error.to_string())
             .map(|outcome| outcome.executed_count)
     }
 
@@ -1042,19 +1096,18 @@ impl DatapackManager {
         server: &Arc<Server>,
         source: &CommandSource,
         name: &str,
-    ) -> Result<FunctionExecutionOutcome, String> {
-        self.visit_function_lines(name, source, |line| {
+    ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
+        self.visit_function_lines(name, source, None, |line| {
             server
                 .command_dispatcher
                 .load()
                 .handle_command(source, line);
-            true
         })
     }
 
     /// Runs a function with macro arguments: lines starting with `$` have every `$(key)` replaced by the
     /// matching argument (numbers as their text, strings unquoted) before being run; a macro line with a
-    /// missing key is skipped like vanilla's failed macro expansion.
+    /// missing key rejects the function invocation.
     pub fn execute_function_with_arguments(
         &self,
         server: &Arc<Server>,
@@ -1063,6 +1116,7 @@ impl DatapackManager {
         arguments: &pumpkin_nbt::compound::NbtCompound,
     ) -> Result<usize, String> {
         self.execute_function_with_arguments_outcome(server, source, name, arguments)
+            .map_err(|error| error.to_string())
             .map(|outcome| outcome.executed_count)
     }
 
@@ -1072,25 +1126,12 @@ impl DatapackManager {
         source: &CommandSource,
         name: &str,
         arguments: &pumpkin_nbt::compound::NbtCompound,
-    ) -> Result<FunctionExecutionOutcome, String> {
-        self.visit_function_lines(name, source, |line| {
-            let expanded;
-            let line = if let Some(template) = line.strip_prefix('$') {
-                match expand_macro_line(template, arguments) {
-                    Some(l) => {
-                        expanded = l;
-                        expanded.as_str()
-                    }
-                    None => return false,
-                }
-            } else {
-                line
-            };
+    ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
+        self.visit_function_lines(name, source, Some(arguments), |line| {
             server
                 .command_dispatcher
                 .load()
                 .handle_command(source, line);
-            true
         })
     }
 
@@ -1098,15 +1139,16 @@ impl DatapackManager {
         &self,
         name: &str,
         source: &CommandSource,
-        mut visit: impl FnMut(&str) -> bool,
-    ) -> Result<FunctionExecutionOutcome, String> {
+        macro_arguments: Option<&pumpkin_nbt::compound::NbtCompound>,
+        mut visit: impl FnMut(&str),
+    ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
         let (functions_to_run, is_tag) = if let Some(tag_name) = name.strip_prefix('#') {
             let tags = self
                 .function_tags
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(fns) = tags.get(tag_name) else {
-                return Err(format!("Unknown function tag: #{tag_name}"));
+                return Err(FunctionExecutionError::UnknownFunction(format!("#{tag_name}")));
             };
             (fns.clone(), true)
         } else {
@@ -1122,27 +1164,52 @@ impl DatapackManager {
             for fn_id in functions_to_run {
                 let Some(lines) = all_fns.get(&fn_id) else {
                     if !is_tag {
-                        return Err(format!("Unknown function: {fn_id}"));
+                        return Err(FunctionExecutionError::UnknownFunction(fn_id));
                     }
                     continue;
                 };
-                functions.push(Arc::clone(lines));
+                functions.push((fn_id, Arc::clone(lines)));
             }
             functions
         };
 
+        // Vanilla instantiates every function before scheduling any of them. Validate and
+        // expand all macro lines first so a missing key cannot partially execute a tag.
+        let mut instantiated = Vec::with_capacity(functions.len());
+        for (function, lines) in functions {
+            let has_macro = lines.iter().any(|line| line.starts_with('$'));
+            if has_macro && macro_arguments.is_none() {
+                return Err(FunctionExecutionError::MissingMacroArguments { function });
+            }
+            let mut expanded_lines = Vec::with_capacity(lines.len());
+            for line in lines.iter() {
+                if let Some(template) = line.strip_prefix('$') {
+                    let args = macro_arguments.unwrap_or_else(|| unreachable!());
+                    let expanded = expand_macro_line(template, args).map_err(|argument| {
+                        FunctionExecutionError::MissingMacroArgument {
+                            function: function.clone(),
+                            argument,
+                        }
+                    })?;
+                    expanded_lines.push(expanded);
+                } else {
+                    expanded_lines.push(line.clone());
+                }
+            }
+            instantiated.push(expanded_lines);
+        }
+
         let mut total_executed = 0;
         let mut return_value = None;
-        for lines in functions {
+        for lines in instantiated {
             // A tag schedules each member as its own function call. Returning from one member
             // ends that member's frame, while the next tagged function still runs.
             source.push_function_return_frame();
             for line in lines.iter() {
-                if visit(line) {
-                    total_executed += 1;
-                    if source.function_return_requested() {
-                        break;
-                    }
+                visit(line);
+                total_executed += 1;
+                if source.function_return_requested() {
+                    break;
                 }
             }
             if let Some(value) = source.pop_function_return_frame() {
@@ -2505,20 +2572,21 @@ mod tests {
     }
 }
 
-/// Expands `$(key)` placeholders; `None` when a key is missing or unterminated.
+/// Expands `$(key)` placeholders; returns the missing key or an empty string for
+/// an unterminated placeholder.
 fn expand_macro_line(
     template: &str,
     arguments: &pumpkin_nbt::compound::NbtCompound,
-) -> Option<String> {
+) -> Result<String, String> {
     use pumpkin_nbt::tag::NbtTag;
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
     while let Some(start) = rest.find("$(") {
         out.push_str(&rest[..start]);
         let after = &rest[start + 2..];
-        let end = after.find(')')?;
+        let end = after.find(')').ok_or_else(String::new)?;
         let key = &after[..end];
-        let text = match arguments.get(key)? {
+        let text = match arguments.get(key).ok_or_else(|| key.to_owned())? {
             NbtTag::String(s) => s.to_string(),
             NbtTag::Byte(v) => v.to_string(),
             NbtTag::Short(v) => v.to_string(),
@@ -2526,11 +2594,11 @@ fn expand_macro_line(
             NbtTag::Long(v) => v.to_string(),
             NbtTag::Float(v) => v.to_string(),
             NbtTag::Double(v) => v.to_string(),
-            other => format!("{other:?}"),
+            other => other.to_string(),
         };
         out.push_str(&text);
         rest = &after[end + 1..];
     }
     out.push_str(rest);
-    Some(out)
+    Ok(out)
 }
