@@ -2,10 +2,11 @@ use std::collections::HashSet;
 
 use super::{
     DynamicLootCondition, DynamicLootEntry, DynamicLootEntryKind, DynamicLootFunction,
-    DynamicLootPool, DynamicLootTable, Item, ItemStack, LootCondition, LootContextParameters,
-    LootEntry, LootEntryKind, LootFunction, LootFunctionKind, LootNumberProvider, LootPool,
-    LootTable, LootTableHandle, RandomImpl, Taggable, LegacyRand, add_stew_effect,
-    apply_bonus_formula, check_condition, check_dynamic_condition, get_loot_table, smelt,
+    DynamicLootPool, DynamicLootTable, Item, ItemStack, LegacyRand, LootCondition,
+    LootContextParameters, LootEntry, LootEntryKind, LootFunction, LootFunctionKind,
+    LootNumberProvider, LootPool, LootTable, LootTableHandle, RandomImpl, Taggable,
+    add_stew_effect, apply_bonus_formula, check_condition, check_dynamic_condition, get_loot_table,
+    smelt,
 };
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::data_component_impl::DataComponentImpl;
@@ -253,6 +254,50 @@ pub(super) fn generate(
         }
     }
     result
+}
+
+pub(super) fn apply_dynamic_item_modifier(
+    mut stack: ItemStack,
+    functions: &[DynamicLootFunction],
+    seed: i64,
+    params: &LootContextParameters<'_>,
+) -> ItemStack {
+    if stack.is_empty() {
+        return stack;
+    }
+    let has_silk_touch = params
+        .tool
+        .as_ref()
+        .is_some_and(|tool| tool.get_enchantment_level(&pumpkin_data::Enchantment::SILK_TOUCH) > 0);
+    let has_shears = params
+        .tool
+        .as_ref()
+        .is_some_and(|tool| tool.item == &Item::SHEARS);
+    let mut generator = Generator {
+        params,
+        rng: LegacyRand::from_seed(seed as u64),
+        visited: HashSet::new(),
+        has_silk_touch,
+        has_shears,
+    };
+    let initial = Stack {
+        item: stack.item,
+        count: i32::from(stack.item_count),
+        patch: stack
+            .patch
+            .iter()
+            .map(|(component, value)| (*component, value.as_ref().map(|value| value.clone_dyn())))
+            .collect(),
+    };
+    let mut output = Vec::new();
+    generator.emit(initial, &[Functions::Dynamic(functions)], &mut output);
+    let Some(output) = output.pop().filter(|output| output.count > 0) else {
+        return ItemStack::EMPTY.clone();
+    };
+    stack.item = output.item;
+    stack.item_count = output.count.min(i32::from(u8::MAX)) as u8;
+    stack.patch = output.patch;
+    stack
 }
 
 pub(super) struct Generator<'a, 'b> {

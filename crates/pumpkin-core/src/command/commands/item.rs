@@ -1,4 +1,5 @@
 use pumpkin_data::data_component_impl::EquipmentSlot;
+use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::translation;
 use pumpkin_inventory::Inventory;
 use pumpkin_inventory::screen_handler::InventoryPlayer;
@@ -10,12 +11,13 @@ use pumpkin_util::text::TextComponent;
 use pumpkin_util::text::hover::HoverEvent;
 
 use crate::command::argument_builder::{
-    ArgumentBuilder, RequiredArgumentBuilder, argument, command, literal,
+    ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::ClientParsed;
+use crate::command::argument_types::client_parsed::{ClientParsed, IdStringArgumentType};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
+use crate::command::argument_types::core::string::StringArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::item::ItemStackArgumentType;
 use crate::command::argument_types::slot::SlotArgumentType;
@@ -23,6 +25,10 @@ use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
+use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
+use crate::command::suggestion::suggestions::SuggestionsBuilder;
+use crate::entity::EntityBase;
+use crate::world::loot::{DynamicLootFunction, LootContextParameters};
 
 const DESCRIPTION: &str = "Modifies items in block or entity inventories.";
 const PERMISSION: &str = "minecraft:command.item";
@@ -35,6 +41,21 @@ const ERROR_NOT_CONTAINER: CommandErrorType<3> = CommandErrorType::new(
 const ERROR_NO_SUCH_SLOT: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_ITEM_TARGET_NO_SUCH_SLOT,
     translation::java::COMMANDS_ITEM_TARGET_NO_SUCH_SLOT,
+);
+
+const ERROR_UNKNOWN_MODIFIER: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::ITEM_MODIFIER_UNKNOWN,
+    translation::java::ITEM_MODIFIER_UNKNOWN,
+);
+
+const ERROR_SOURCE_NO_SUCH_SLOT: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_ITEM_SOURCE_NO_SUCH_SLOT,
+    translation::java::COMMANDS_ITEM_SOURCE_NO_SUCH_SLOT,
+);
+
+const ERROR_SOURCE_NOT_CONTAINER: CommandErrorType<3> = CommandErrorType::new(
+    translation::java::COMMANDS_ITEM_SOURCE_NOT_A_CONTAINER,
+    translation::java::COMMANDS_ITEM_SOURCE_NOT_A_CONTAINER,
 );
 
 struct BlockReplaceExecutor {
@@ -270,6 +291,358 @@ impl CommandExecutor for EntityReplaceExecutor {
     }
 }
 
+struct ItemModifierSuggestions;
+
+impl SuggestionProvider for ItemModifierSuggestions {
+    fn suggest(
+        &self,
+        context: &CommandContext,
+        builder: SuggestionsBuilder,
+    ) -> SuggestionProviderResult {
+        builder
+            .filter_and_suggest_iter(context.server().datapack_manager.get_item_modifier_ids())
+            .build()
+    }
+}
+
+#[derive(Clone, Copy)]
+enum InventorySource {
+    Block,
+    Entity,
+}
+
+struct ItemFromExecutor {
+    destination_entity: bool,
+    source_entity: bool,
+}
+
+impl CommandExecutor for ItemFromExecutor {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        let source_kind = if self.source_entity {
+            InventorySource::Entity
+        } else {
+            InventorySource::Block
+        };
+        let source_stack = source_item(context, source_kind)?;
+        let functions = if context.arguments.contains_key("modifier") {
+            let modifier_id = StringArgumentType::get(context, "modifier")?;
+            let modifier = context
+                .server()
+                .datapack_manager
+                .get_item_modifier(modifier_id)
+                .ok_or_else(|| {
+                    ERROR_UNKNOWN_MODIFIER
+                        .create_without_context(TextComponent::text(modifier_id.to_owned()))
+                })?;
+            parse_item_modifier(&modifier, modifier_id)?
+        } else {
+            Vec::new()
+        };
+        let command_entity = context.source.entity.as_deref();
+        let stack = crate::world::loot::apply_dynamic_item_modifier(
+            source_stack,
+            &functions,
+            rand::random::<i64>(),
+            &LootContextParameters {
+                world: Some(context.world()),
+                position: Some(context.source.position),
+                this_entity: command_entity,
+                ..Default::default()
+            },
+        );
+
+        if self.destination_entity {
+            let targets = EntityArgumentType::get_entities(context, "target")?;
+            let destination_slot = SlotArgumentType::get(context, "slots")?;
+            let mut modified = 0;
+            for target in &targets {
+                modified += put_entity_slot(target.as_ref(), destination_slot, stack.clone());
+            }
+            if modified == 0 {
+                return Err(ERROR_NO_SUCH_SLOT
+                    .create_without_context(TextComponent::text(destination_slot.to_string())));
+            }
+            let (translation_key, fallback_key, args) = if targets.len() == 1 {
+                (
+                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_SINGLE,
+                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_SINGLE,
+                    vec![
+                        EntityArgumentType::get_entity(context, "target")?.get_name(),
+                        item_hover_name(&stack),
+                    ],
+                )
+            } else {
+                (
+                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
+                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
+                    vec![
+                        TextComponent::text(modified.to_string()),
+                        item_hover_name(&stack),
+                    ],
+                )
+            };
+            let msg = TextComponent::translate_cross(translation_key, fallback_key, args);
+            context.source.send_feedback(msg, true);
+            Ok(modified)
+        } else {
+            let position = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
+            let destination_slot = SlotArgumentType::get(context, "slots")?;
+            let block_entity = context.world().get_block_entity(&position).ok_or_else(|| {
+                ERROR_NOT_CONTAINER.create_without_context(
+                    TextComponent::text(position.0.x.to_string()),
+                    TextComponent::text(position.0.y.to_string()),
+                    TextComponent::text(position.0.z.to_string()),
+                )
+            })?;
+            let inventory = block_entity.get_inventory().ok_or_else(|| {
+                ERROR_NOT_CONTAINER.create_without_context(
+                    TextComponent::text(position.0.x.to_string()),
+                    TextComponent::text(position.0.y.to_string()),
+                    TextComponent::text(position.0.z.to_string()),
+                )
+            })?;
+            if destination_slot >= inventory.size() {
+                return Err(ERROR_NO_SUCH_SLOT
+                    .create_without_context(TextComponent::text(destination_slot.to_string())));
+            }
+            inventory.set_stack(destination_slot, stack.clone());
+            context.source.send_feedback(
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_ITEM_BLOCK_SET_SUCCESS,
+                    translation::java::COMMANDS_ITEM_BLOCK_SET_SUCCESS,
+                    [
+                        TextComponent::text(position.0.x.to_string()),
+                        TextComponent::text(position.0.y.to_string()),
+                        TextComponent::text(position.0.z.to_string()),
+                        item_hover_name(&stack),
+                    ],
+                ),
+                true,
+            );
+            Ok(1)
+        }
+    }
+}
+
+fn item_hover_name(stack: &ItemStack) -> TextComponent {
+    TextComponent::text("[")
+        .add_child(stack.item.translated_name())
+        .add_child(TextComponent::text("]"))
+        .hover_event(HoverEvent::ShowItem {
+            id: stack.item.registry_key.to_string().into(),
+            count: Some(i32::from(stack.item_count)),
+            components: None,
+        })
+}
+
+fn source_item(
+    context: &CommandContext,
+    source: InventorySource,
+) -> Result<ItemStack, crate::command::errors::command_syntax_error::CommandSyntaxError> {
+    let slot = SlotArgumentType::get(context, "sourceSlots")?;
+    match source {
+        InventorySource::Block => {
+            let position = BlockPosArgumentType::get_loaded_block_pos(context, "source")?;
+            let block_entity = context.world().get_block_entity(&position).ok_or_else(|| {
+                ERROR_SOURCE_NOT_CONTAINER.create_without_context(
+                    TextComponent::text(position.0.x.to_string()),
+                    TextComponent::text(position.0.y.to_string()),
+                    TextComponent::text(position.0.z.to_string()),
+                )
+            })?;
+            let inventory = block_entity.get_inventory().ok_or_else(|| {
+                ERROR_SOURCE_NOT_CONTAINER.create_without_context(
+                    TextComponent::text(position.0.x.to_string()),
+                    TextComponent::text(position.0.y.to_string()),
+                    TextComponent::text(position.0.z.to_string()),
+                )
+            })?;
+            if slot >= inventory.size() {
+                return Err(ERROR_SOURCE_NO_SUCH_SLOT
+                    .create_without_context(TextComponent::text(slot.to_string())));
+            }
+            Ok(inventory.get_stack(slot))
+        }
+        InventorySource::Entity => {
+            let source = EntityArgumentType::get_entity(context, "source")?;
+            if let Some(player) = source.get_player() {
+                if (200..=226).contains(&slot) {
+                    let ender_slot = slot - 200;
+                    if ender_slot < player.ender_chest_inventory.size() {
+                        return Ok(player.ender_chest_inventory.get_stack(ender_slot));
+                    }
+                } else if let Some(mapped) = player_inventory_slot(player, slot) {
+                    if mapped < player.inventory().size() {
+                        return Ok(player.inventory().get_stack(mapped));
+                    }
+                }
+            } else if let Some(living) = source.get_living_entity()
+                && let Some(equipment_slot) = entity_equipment_slot(slot)
+            {
+                return Ok(living
+                    .entity_equipment
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&equipment_slot));
+            }
+            Err(ERROR_SOURCE_NO_SUCH_SLOT
+                .create_without_context(TextComponent::text(slot.to_string())))
+        }
+    }
+}
+
+fn player_inventory_slot(player: &crate::entity::player::Player, slot: usize) -> Option<usize> {
+    match slot {
+        0..=35 => Some(slot),
+        98 => Some(player.inventory().get_selected_slot() as usize),
+        99 => Some(40),
+        100 => Some(36),
+        101 => Some(37),
+        102 => Some(38),
+        103 => Some(39),
+        _ => None,
+    }
+}
+
+fn entity_equipment_slot(slot: usize) -> Option<EquipmentSlot> {
+    match slot {
+        98 => Some(EquipmentSlot::MAIN_HAND),
+        99 => Some(EquipmentSlot::OFF_HAND),
+        100 => Some(EquipmentSlot::FEET),
+        101 => Some(EquipmentSlot::LEGS),
+        102 => Some(EquipmentSlot::CHEST),
+        103 => Some(EquipmentSlot::HEAD),
+        105 => Some(EquipmentSlot::BODY),
+        106 => Some(EquipmentSlot::SADDLE),
+        _ => None,
+    }
+}
+
+fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i32 {
+    if let Some(player) = target.get_player() {
+        if let Some(player_arc) = player.world().get_player_by_uuid(player.gameprofile.id) {
+            if (200..=226).contains(&slot) {
+                let ender_slot = slot - 200;
+                if ender_slot < player.ender_chest_inventory.size() {
+                    player_arc
+                        .ender_chest_inventory
+                        .set_stack(ender_slot, stack);
+                    return 1;
+                }
+            } else if let Some(mapped) = player_inventory_slot(player, slot)
+                && mapped < player.inventory().size()
+            {
+                player_arc.inventory().set_stack(mapped, stack.clone());
+                player_arc.enqueue_slot_packet(
+                    &CSetContainerSlot::new(
+                        0,
+                        0,
+                        mapped as i16,
+                        &ItemStackSerializer::from(stack.clone()),
+                    ),
+                    None,
+                    0,
+                );
+                let equipment_slot = match mapped {
+                    36 => Some(EquipmentSlot::FEET),
+                    37 => Some(EquipmentSlot::LEGS),
+                    38 => Some(EquipmentSlot::CHEST),
+                    39 => Some(EquipmentSlot::HEAD),
+                    40 => Some(EquipmentSlot::OFF_HAND),
+                    value if value == player.inventory().get_selected_slot() as usize => {
+                        Some(EquipmentSlot::MAIN_HAND)
+                    }
+                    _ => None,
+                };
+                if let Some(equipment_slot) = equipment_slot {
+                    player
+                        .living_entity
+                        .send_equipment_changes(&[(equipment_slot, stack)]);
+                }
+                return 1;
+            }
+        }
+    } else if let Some(living) = target.get_living_entity()
+        && let Some(equipment_slot) = entity_equipment_slot(slot)
+    {
+        living
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(&equipment_slot, stack.clone());
+        living.send_equipment_changes(&[(equipment_slot, stack)]);
+        return 1;
+    }
+    0
+}
+
+fn parse_item_modifier(
+    modifier: &serde_json::Value,
+    modifier_id: &str,
+) -> Result<
+    Vec<DynamicLootFunction>,
+    crate::command::errors::command_syntax_error::CommandSyntaxError,
+> {
+    let wrapped = serde_json::json!({
+        "pools": [{
+            "rolls": 1,
+            "entries": [{
+                "type": "minecraft:item",
+                "name": "minecraft:air",
+                "functions": modifier
+            }]
+        }]
+    });
+    let table = crate::data::datapack::loot_table_loader::parse_loot_table(&wrapped.to_string())
+        .ok_or_else(|| {
+            ERROR_UNKNOWN_MODIFIER
+                .create_without_context(TextComponent::text(modifier_id.to_owned()))
+        })?;
+    Ok(table
+        .pools
+        .first()
+        .and_then(|pool| pool.entries.first())
+        .map_or_else(Vec::new, |entry| entry.functions.clone()))
+}
+
+fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgumentBuilder {
+    argument(
+        "sourceSlots",
+        ClientParsed::new(SlotArgumentType, JavaClientArgumentType::SlotSource),
+    )
+    .executes(ItemFromExecutor {
+        destination_entity,
+        source_entity,
+    })
+    .then(
+        argument(
+            "modifier",
+            ClientParsed::new(IdStringArgumentType, JavaClientArgumentType::LootModifier),
+        )
+        .suggests(ItemModifierSuggestions)
+        .executes(ItemFromExecutor {
+            destination_entity,
+            source_entity,
+        }),
+    )
+}
+
+fn item_from_sources(destination_entity: bool) -> LiteralArgumentBuilder {
+    literal("from")
+        .then(
+            literal("block").then(
+                argument("source", BlockPosArgumentType)
+                    .then(item_from_node(destination_entity, false)),
+            ),
+        )
+        .then(
+            literal("entity").then(
+                argument("source", EntityArgumentType::Entity)
+                    .then(item_from_node(destination_entity, true)),
+            ),
+        )
+}
+
 fn block_item_node() -> RequiredArgumentBuilder {
     argument("item", ItemStackArgumentType)
         .executes(BlockReplaceExecutor { has_count: false })
@@ -301,6 +674,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 "slots",
                 ClientParsed::new(SlotArgumentType, JavaClientArgumentType::SlotSource),
             )
+            .then(item_from_sources(false))
             .then(literal("with").then(block_item_node())),
         ),
     );
@@ -311,6 +685,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 "slots",
                 ClientParsed::new(SlotArgumentType, JavaClientArgumentType::SlotSource),
             )
+            .then(item_from_sources(true))
             .then(literal("with").then(entity_item_node())),
         ),
     );
