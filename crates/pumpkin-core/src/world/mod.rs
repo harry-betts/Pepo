@@ -463,28 +463,29 @@ impl World {
     }
 
     fn load_forced_chunks(folder: &std::path::Path) -> FxHashSet<Vector2<i32>> {
-        let path = folder.join("pumpkin_forced_chunks.nbt");
-        let Ok(bytes) = std::fs::read(&path) else {
+        let path = folder.join("data").join("chunk_tickets.dat");
+        let Ok(file) = std::fs::File::open(&path) else {
             return FxHashSet::default();
         };
-        let Ok(nbt) =
-            pumpkin_nbt::Nbt::read_unnamed(&mut pumpkin_nbt::deserializer::NbtReadHelperJava::new(
-                &mut std::io::Cursor::new(bytes),
-            ))
-        else {
+        let Ok(root) = pumpkin_nbt::nbt_compress::read_gzip_compound_tag(file) else {
             warn!("Failed to read forced chunk data from {}", path.display());
             return FxHashSet::default();
         };
-        let Some(pumpkin_nbt::tag::NbtTag::List(chunks)) = nbt.root_tag.get("chunks") else {
+        let data = root.get_compound("data").unwrap_or(&root);
+        let Some(pumpkin_nbt::tag::NbtTag::List(tickets)) = data.get("tickets") else {
             return FxHashSet::default();
         };
-        chunks
+        tickets
             .iter()
             .filter_map(|tag| {
-                let pumpkin_nbt::tag::NbtTag::Compound(chunk) = tag else {
+                let pumpkin_nbt::tag::NbtTag::Compound(ticket) = tag else {
                     return None;
                 };
-                Some(Vector2::new(chunk.get_int("x")?, chunk.get_int("z")?))
+                if ticket.get_string("type")? != "minecraft:forced" {
+                    return None;
+                }
+                let pos = ticket.get_int_array("chunk_pos")?;
+                (pos.len() == 2).then(|| Vector2::new(pos[0], pos[1]))
             })
             .collect()
     }
@@ -494,23 +495,58 @@ impl World {
             .forced_chunks
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut entries = Vec::with_capacity(chunks.len());
+        let data_dir = self.level.level_folder.dim_folder.join("data");
+        let path = data_dir.join("chunk_tickets.dat");
+        // TicketStorage also persists other ticket types (notably portal tickets). Preserve their
+        // codec entries when replacing the forced-ticket set so an edit cannot erase vanilla data.
+        let mut entries: Vec<pumpkin_nbt::tag::NbtTag> = std::fs::File::open(&path)
+            .ok()
+            .and_then(|file| pumpkin_nbt::nbt_compress::read_gzip_compound_tag(file).ok())
+            .and_then(|root| {
+                let data = root.get_compound("data").unwrap_or(&root);
+                match data.get("tickets") {
+                    Some(pumpkin_nbt::tag::NbtTag::List(tickets)) => Some(
+                        tickets
+                            .iter()
+                            .filter(|entry| {
+                                let pumpkin_nbt::tag::NbtTag::Compound(ticket) = entry else {
+                                    return false;
+                                };
+                                ticket.get_string("type") != Some("minecraft:forced")
+                            })
+                            .cloned()
+                            .collect(),
+                    ),
+                    _ => None,
+                }
+            })
+            .unwrap_or_default();
         for pos in chunks.iter() {
-            let mut chunk = NbtCompound::new();
-            chunk.put_int("x", pos.x);
-            chunk.put_int("z", pos.y);
-            entries.push(pumpkin_nbt::tag::NbtTag::Compound(chunk));
+            let mut ticket = NbtCompound::new();
+            ticket.put(
+                "chunk_pos",
+                pumpkin_nbt::tag::NbtTag::IntArray(vec![pos.x, pos.y]),
+            );
+            ticket.put_string("type", "minecraft:forced".to_string());
+            // Vanilla's FORCED_TICKET_LEVEL is ChunkLevel.byStatus(ENTITY_TICKING), 31.
+            ticket.put_int("level", 31);
+            entries.push(pumpkin_nbt::tag::NbtTag::Compound(ticket));
         }
+        let temporary = data_dir.join("chunk_tickets.dat_new");
+        let mut data = NbtCompound::new();
+        data.put_list("tickets", entries);
         let mut root = NbtCompound::new();
-        root.put_list("chunks", entries);
-        let path = self
-            .level
-            .level_folder
-            .dim_folder
-            .join("pumpkin_forced_chunks.nbt");
-        let temporary = path.with_extension("nbt_new");
-        let result = std::fs::write(&temporary, pumpkin_nbt::Nbt::from(root).write())
-            .and_then(|()| std::fs::rename(&temporary, &path));
+        root.put_int(
+            "DataVersion",
+            pumpkin_world::world_info::MAXIMUM_SUPPORTED_WORLD_DATA_VERSION,
+        );
+        root.put_compound("data", data);
+        let result = std::fs::create_dir_all(&data_dir).and_then(|()| {
+            let file = std::fs::File::create(&temporary)?;
+            pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, std::io::BufWriter::new(file))
+                .map_err(|error| std::io::Error::other(error.to_string()))?;
+            std::fs::rename(&temporary, &path)
+        });
         if let Err(err) = result {
             error!(
                 "Failed to save forced chunk data to {}: {err}",
