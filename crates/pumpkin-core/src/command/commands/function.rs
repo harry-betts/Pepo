@@ -10,7 +10,7 @@ use crate::command::argument_types::function::FunctionArgumentType;
 use crate::command::argument_types::identifier::IdentifierArgumentType;
 use crate::command::argument_types::nbt::NbtCompoundArgumentType;
 use crate::command::argument_types::nbt_path::{NbtPath, NbtPathArgumentType};
-use crate::command::commands::data::TargetKind;
+use crate::command::commands::data::{TargetKind, get_single_tag};
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
@@ -26,6 +26,29 @@ static ERROR_UNKNOWN_FUNCTION: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
 );
+static ERROR_ARGUMENT_NOT_COMPOUND: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_FUNCTION_ERROR_ARGUMENT_NOT_COMPOUND,
+    translation::java::COMMANDS_FUNCTION_ERROR_ARGUMENT_NOT_COMPOUND,
+);
+
+fn nbt_tag_type_name(tag: &NbtTag) -> &'static str {
+    match tag.get_type_id() {
+        0 => "TAG_End",
+        1 => "TAG_Byte",
+        2 => "TAG_Short",
+        3 => "TAG_Int",
+        4 => "TAG_Long",
+        5 => "TAG_Float",
+        6 => "TAG_Double",
+        7 => "TAG_Byte_Array",
+        8 => "TAG_String",
+        9 => "TAG_List",
+        10 => "TAG_Compound",
+        11 => "TAG_Int_Array",
+        12 => "TAG_Long_Array",
+        _ => "unknown",
+    }
+}
 
 pub(super) struct FunctionSuggestionProvider;
 
@@ -77,16 +100,15 @@ impl CommandExecutor for FunctionExecutor {
             }
             FunctionArgs::With { kind, has_path } => {
                 let accessor = kind.access(context, "source")?;
-                let data = accessor.get_data()?;
-                let root = NbtTag::Compound(data);
-                let tags = if has_path {
-                    context.get_argument::<NbtPath>("path")?.get(&root)?
+                let tag = if has_path {
+                    let path = context.get_argument::<NbtPath>("path")?;
+                    get_single_tag(path, accessor.as_ref())?
                 } else {
-                    vec![root]
+                    NbtTag::Compound(accessor.get_data()?)
                 };
-                let Some(NbtTag::Compound(args)) = tags.into_iter().next() else {
-                    return Err(ERROR_UNKNOWN_FUNCTION
-                        .create_without_context(TextComponent::text(name_str.to_string())));
+                let NbtTag::Compound(args) = tag else {
+                    return Err(ERROR_ARGUMENT_NOT_COMPOUND
+                        .create_without_context(TextComponent::text(nbt_tag_type_name(&tag))));
                 };
                 server
                     .datapack_manager
