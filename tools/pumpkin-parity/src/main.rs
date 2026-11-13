@@ -12,6 +12,7 @@ mod clock_marker;
 mod combat;
 mod crafting;
 mod command_tree;
+mod function_macro;
 mod damage_data;
 mod effect_data;
 mod effects;
@@ -126,6 +127,7 @@ fn main() {
         "clock_marker" => clock_marker::run(&corpus, &mut out),
         "container_component" => container_component::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),
+        "function_macro" => function_macro::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
         "enchant_data" => enchant_data::run(&corpus, &mut out),
