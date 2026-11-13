@@ -28,6 +28,8 @@ pub struct FurnaceBlockEntity {
     pub cooking_total_time: AtomicU16,
     pub lit_time_remaining: AtomicU16,
     pub lit_total_time: AtomicU16,
+    /// Vanilla `speedMultiplier` (f32 bits): set from the fuel's `cooking_fuel` component when lit.
+    pub speed_multiplier: std::sync::atomic::AtomicU32,
 
     pub items: RwLock<[ItemStack; Self::INVENTORY_SIZE]>,
 
@@ -51,6 +53,7 @@ impl FurnaceBlockEntity {
             cooking_time_spent: AtomicU16::new(0),
             lit_total_time: AtomicU16::new(0),
             lit_time_remaining: AtomicU16::new(0),
+            speed_multiplier: std::sync::atomic::AtomicU32::new(1.0f32.to_bits()),
             recipes_used: StdMutex::new(HashMap::new()),
         }
     }
