@@ -141,6 +141,61 @@ def scenarios():
         def build(ox):
             return walls(ox) + [f"setblock {ox + 5} {Y0} 5 white_concrete_powder", f"setblock {ox + 6} {Y0} 5 water"]
         add("concrete_powder_water", build, t)
+    # --- more redstone components (block states only) ---
+    for t in (0, 1, 2, 4):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 note_block", f"setblock {ox + 3} {y} 3 dropper[facing=up]",
+                    f"setblock {ox + 5} {y} 3 dispenser[facing=up]", f"setblock {ox + 7} {y} 3 hopper",
+                    f"setblock {ox + 9} {y} 3 copper_bulb", f"setblock {ox + 11} {y} 3 bell[attachment=floor]",
+                    f"setblock {ox + 1} {y} 4 redstone_block", f"setblock {ox + 3} {y} 4 redstone_block",
+                    f"setblock {ox + 5} {y} 4 redstone_block", f"setblock {ox + 7} {y} 4 redstone_block",
+                    f"setblock {ox + 9} {y} 4 redstone_block", f"setblock {ox + 11} {y} 4 redstone_block"]
+        add("powered_components", build, t)
+    for t in (1, 3, 5, 8):
+        def build(ox):
+            y = Y0
+            # lamp turning off (4 tick delay) and a torch inverter chain after the power source is removed
+            return [f"setblock {ox + 1} {y} 3 redstone_block", f"setblock {ox + 2} {y} 3 redstone_lamp",
+                    f"setblock {ox + 5} {y} 3 redstone_block", f"setblock {ox + 6} {y} 3 redstone_wire",
+                    f"setblock {ox + 7} {y} 3 stone", f"setblock {ox + 8} {y} 3 redstone_wall_torch[facing=east]",
+                    "tick 6", f"setblock {ox + 1} {y} 3 air", f"setblock {ox + 5} {y} 3 air"]
+        add("power_removed", build, t)
+    for t in (1, 2, 3, 5, 8, 12):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 sticky_piston[facing=east]", f"setblock {ox + 2} {y} 3 slime_block",
+                    f"setblock {ox + 2} {y + 1} 3 gold_block", f"setblock {ox + 3} {y} 3 honey_block",
+                    f"setblock {ox + 3} {y + 1} 3 iron_block", f"setblock {ox + 1} {y + 1} 3 redstone_block",
+                    "tick 6", f"setblock {ox + 1} {y + 1} 3 air"]
+        add("sticky_piston_slime_retract", build, t)
+    for t in (2, 4, 8, 12, 20):
+        def build(ox):
+            y = Y0
+            # observer clock: two observers facing each other
+            return [f"setblock {ox + 3} {y} 3 observer[facing=east]", f"setblock {ox + 4} {y} 3 observer[facing=west]",
+                    f"setblock {ox + 2} {y} 3 redstone_lamp", f"setblock {ox + 5} {y} 3 redstone_lamp"]
+        add("observer_clock", build, t)
+    for t in (1, 2, 4, 8):
+        def build(ox):
+            y = Y0
+            # comparator subtract mode and a repeater lock
+            return [f"setblock {ox + 1} {y} 3 redstone_block", f"setblock {ox + 2} {y} 3 redstone_wire",
+                    f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_wire",
+                    f"setblock {ox + 5} {y} 3 comparator[facing=west,mode=subtract]", f"setblock {ox + 6} {y} 3 redstone_wire",
+                    f"setblock {ox + 5} {y} 5 redstone_block", f"setblock {ox + 5} {y} 4 redstone_wire",
+                    f"setblock {ox + 1} {y} 8 redstone_block", f"setblock {ox + 2} {y} 8 repeater[facing=west]",
+                    f"setblock {ox + 3} {y} 8 redstone_lamp", f"setblock {ox + 2} {y} 9 repeater[facing=north]",
+                    f"setblock {ox + 2} {y} 10 redstone_block"]
+        add("comparator_subtract_repeater_lock", build, t)
+    # Only the priming phase: the explosion itself (fuse 80) breaks blocks along randomly weighted rays from a
+    # randomly hopped entity position, so its block result is not comparable across two servers.
+    for t in (5, 20, 60):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 5} {y} 5 tnt", f"setblock {ox + 5} {y} 6 redstone_block",
+                    f"setblock {ox + 7} {y} 5 gold_block", f"setblock {ox + 5} {y} 3 glass"]
+        add("tnt_primed_explosion", build, t)
     only = os.environ.get("REDSTONE_ONLY")
     if only:
         names = only.split(",")
