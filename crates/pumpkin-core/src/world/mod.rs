@@ -524,16 +524,29 @@ impl World {
             match data.get("tickets") {
                 // The vanilla codec omits its optional field when the ticket list is empty.
                 None => Vec::new(),
-                Some(pumpkin_nbt::tag::NbtTag::List(tickets)) => tickets
-                    .iter()
-                    .filter(|entry| {
+                Some(pumpkin_nbt::tag::NbtTag::List(tickets)) => {
+                    let mut preserved = Vec::with_capacity(tickets.len());
+                    for entry in tickets {
                         let pumpkin_nbt::tag::NbtTag::Compound(ticket) = entry else {
-                            return false;
+                            error!(
+                                "Existing ticket data at {} has a non-compound ticket; refusing to overwrite",
+                                path.display()
+                            );
+                            return;
                         };
-                        ticket.get_string("type") != Some("minecraft:forced")
-                    })
-                    .cloned()
-                    .collect(),
+                        let Some(ticket_type) = ticket.get_string("type") else {
+                            error!(
+                                "Existing ticket data at {} has a ticket without a type; refusing to overwrite",
+                                path.display()
+                            );
+                            return;
+                        };
+                        if ticket_type != "minecraft:forced" {
+                            preserved.push(entry.clone());
+                        }
+                    }
+                    preserved
+                }
                 Some(_) => {
                     error!(
                         "Existing ticket data at {} has an invalid tickets field; refusing to overwrite",
