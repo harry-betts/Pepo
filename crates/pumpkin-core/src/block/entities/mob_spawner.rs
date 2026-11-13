@@ -200,7 +200,13 @@ impl BlockEntity for MobSpawnerBlockEntity {
             let center = self.position.to_centered_f64();
             let max_player_dist_sq = (self.required_player_range as f64).powi(2);
             let player_nearby = world.players.load().iter().any(|p| {
-                p.get_entity().pos.load().squared_distance_to_vec(&center) <= max_player_dist_sq
+                let entity = p.get_entity();
+                player_activates_spawner(
+                    entity.is_alive(),
+                    p.is_spectator(),
+                    entity.pos.load().squared_distance_to_vec(&center),
+                    max_player_dist_sq,
+                )
             });
 
             if !player_nearby {
@@ -529,11 +535,20 @@ fn should_finalize_spawn_data(entity_nbt: &NbtCompound) -> bool {
     entity_nbt.child_tags.len() == 1 && entity_nbt.get_string("id").is_some()
 }
 
+fn player_activates_spawner(
+    alive: bool,
+    spectator: bool,
+    distance_squared: f64,
+    range_squared: f64,
+) -> bool {
+    alive && !spectator && (range_squared < 0.0 || distance_squared < range_squared)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         BlockEntity, MobSpawnerBlockEntity, nbt_light_range_contains, nearby_spawn_bounds,
-        select_spawn_potential, should_finalize_spawn_data,
+        player_activates_spawner, select_spawn_potential, should_finalize_spawn_data,
     };
     use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
     use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
@@ -653,5 +668,13 @@ mod tests {
         let bounds = nearby_spawn_bounds(BlockPos::new(0, 0, 0), 4);
         assert_eq!(bounds.min, Vector3::new(-4.0, -4.0, -4.0));
         assert_eq!(bounds.max, Vector3::new(5.0, 5.0, 5.0));
+    }
+
+    #[test]
+    fn spawner_activation_requires_a_living_non_spectator_inside_strict_range() {
+        assert!(player_activates_spawner(true, false, 15.0, 16.0));
+        assert!(!player_activates_spawner(true, false, 16.0, 16.0));
+        assert!(!player_activates_spawner(false, false, 0.0, 16.0));
+        assert!(!player_activates_spawner(true, true, 0.0, 16.0));
     }
 }
