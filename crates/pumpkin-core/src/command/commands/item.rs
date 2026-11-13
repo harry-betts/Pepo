@@ -325,6 +325,113 @@ struct ItemModifyExecutor {
     target_entity: bool,
 }
 
+#[derive(Clone, Copy)]
+enum ItemSetMode {
+    Fill,
+    Override,
+}
+
+struct ItemSetExecutor {
+    target_entity: bool,
+    mode: ItemSetMode,
+    has_count: bool,
+}
+
+impl CommandExecutor for ItemSetExecutor {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        let slots = SlotsArgumentType::get(context, "slots")?;
+        let mut stack = ItemStackArgumentType::get(context, "item")?;
+        stack.item_count = if self.has_count {
+            IntegerArgumentType::get(context, "count")? as u8
+        } else {
+            1
+        };
+        let mut changed = 0;
+
+        if self.target_entity {
+            let targets = EntityArgumentType::get_entities(context, "target")?;
+            for target in &targets {
+                for (index, &slot) in slots.iter().enumerate() {
+                    let value = item_set_value(self.mode, index, &stack);
+                    changed += put_entity_slot(target.as_ref(), slot, value);
+                }
+            }
+            if changed == 0 {
+                return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
+            }
+            let item_name = item_hover_name(&stack);
+            let (key, args) = if targets.len() == 1 {
+                (
+                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE_KNOWN_ITEM,
+                    vec![
+                        TextComponent::text(changed.to_string()),
+                        EntityArgumentType::get_entity(context, "target")?.get_name(),
+                        item_name,
+                    ],
+                )
+            } else {
+                (
+                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE_KNOWN_ITEM,
+                    vec![TextComponent::text(targets.len().to_string()), item_name],
+                )
+            };
+            context
+                .source
+                .send_feedback(TextComponent::translate_cross(key, key, args), true);
+            Ok(changed)
+        } else {
+            let position = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
+            let block_entity = context.world().get_block_entity(&position).ok_or_else(|| {
+                ERROR_NOT_CONTAINER.create_without_context(
+                    TextComponent::text(position.0.x.to_string()),
+                    TextComponent::text(position.0.y.to_string()),
+                    TextComponent::text(position.0.z.to_string()),
+                )
+            })?;
+            let inventory = block_entity.get_inventory().ok_or_else(|| {
+                ERROR_NOT_CONTAINER.create_without_context(
+                    TextComponent::text(position.0.x.to_string()),
+                    TextComponent::text(position.0.y.to_string()),
+                    TextComponent::text(position.0.z.to_string()),
+                )
+            })?;
+            for (index, &slot) in slots.iter().enumerate() {
+                if slot >= inventory.size() {
+                    continue;
+                }
+                inventory.set_stack(slot, item_set_value(self.mode, index, &stack));
+                changed += 1;
+            }
+            if changed == 0 {
+                return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
+            }
+            context.source.send_feedback(
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
+                    translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
+                    [
+                        TextComponent::text(changed.to_string()),
+                        TextComponent::text(position.0.x.to_string()),
+                        TextComponent::text(position.0.y.to_string()),
+                        TextComponent::text(position.0.z.to_string()),
+                        item_hover_name(&stack),
+                    ],
+                ),
+                true,
+            );
+            Ok(changed)
+        }
+    }
+}
+
+fn item_set_value(mode: ItemSetMode, index: usize, stack: &ItemStack) -> ItemStack {
+    match mode {
+        ItemSetMode::Fill => stack.clone(),
+        ItemSetMode::Override if index == 0 => stack.clone(),
+        ItemSetMode::Override => ItemStack::EMPTY.clone(),
+    }
+}
+
 impl CommandExecutor for ItemModifyExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let modifier_id = StringArgumentType::get(context, "modifier")?;
@@ -507,7 +614,7 @@ impl CommandExecutor for ItemFromExecutor {
                     translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
                     translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
                     vec![
-                        TextComponent::text(modified.to_string()),
+                        TextComponent::text(targets.len().to_string()),
                         item_hover_name(&stack),
                     ],
                 )
@@ -817,6 +924,35 @@ fn item_modify_node(target_entity: bool) -> LiteralArgumentBuilder {
     }
 }
 
+fn item_set_with_node(target_entity: bool, mode: ItemSetMode) -> RequiredArgumentBuilder {
+    argument("item", ItemStackArgumentType)
+        .executes(ItemSetExecutor {
+            target_entity,
+            mode,
+            has_count: false,
+        })
+        .then(
+            argument("count", IntegerArgumentType::new(1, 99)).executes(ItemSetExecutor {
+                target_entity,
+                mode,
+                has_count: true,
+            }),
+        )
+}
+
+fn item_set_target_node(target_entity: bool, mode: ItemSetMode) -> LiteralArgumentBuilder {
+    let slots = argument(
+        "slots",
+        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+    )
+    .then(literal("with").then(item_set_with_node(target_entity, mode)));
+    if target_entity {
+        literal("entity").then(argument("target", EntityArgumentType::Entities).then(slots))
+    } else {
+        literal("block").then(argument("target", BlockPosArgumentType).then(slots))
+    }
+}
+
 fn block_item_node() -> RequiredArgumentBuilder {
     argument("item", ItemStackArgumentType)
         .executes(BlockReplaceExecutor { has_count: false })
@@ -872,6 +1008,16 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 literal("modify")
                     .then(item_modify_node(false))
                     .then(item_modify_node(true)),
+            )
+            .then(
+                literal("fill")
+                    .then(item_set_target_node(false, ItemSetMode::Fill))
+                    .then(item_set_target_node(true, ItemSetMode::Fill)),
+            )
+            .then(
+                literal("override")
+                    .then(item_set_target_node(false, ItemSetMode::Override))
+                    .then(item_set_target_node(true, ItemSetMode::Override)),
             ),
     );
 }
