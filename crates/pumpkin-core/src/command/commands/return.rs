@@ -33,6 +33,11 @@ struct ReturnFailExecutor;
 impl CommandExecutor for ReturnFailExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         context.source.set_function_return(ReturnValue::Failure);
+        // Vanilla reports failure to the command result callback as well as failing the
+        // enclosing function frame. This matters for `/return run return fail` result capture.
+        context
+            .source
+            .set_command_result_override(ReturnValue::Failure);
         Ok(0)
     }
 }
