@@ -86,23 +86,57 @@ impl FunctionExecutionError {
 
     #[must_use]
     pub fn message_component(&self) -> TextComponent {
+        if let Self::UnknownFunction(name) = self {
+            return TextComponent::text(name.clone());
+        }
+        let (key, arguments) = self.translation();
+        TextComponent::translate_cross(
+            key,
+            key,
+            arguments.into_iter().map(TextComponent::text).collect::<Vec<_>>(),
+        )
+    }
+
+    #[must_use]
+    pub fn translation(&self) -> (&'static str, Vec<String>) {
         match self {
-            Self::UnknownFunction(name) => TextComponent::text(name.clone()),
-            Self::MissingMacroArguments { function } => TextComponent::translate_cross(
+            Self::UnknownFunction(name) => ("", vec![name.clone()]),
+            Self::MissingMacroArguments { function } => (
                 pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENTS,
-                pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENTS,
-                [TextComponent::text(function.clone())],
+                vec![function.clone()],
             ),
-            Self::MissingMacroArgument { function, argument } => TextComponent::translate_cross(
+            Self::MissingMacroArgument { function, argument } => (
                 pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENT,
-                pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENT,
-                [
-                    TextComponent::text(function.clone()),
-                    TextComponent::text(argument.clone()),
-                ],
+                vec![function.clone(), argument.clone()],
             ),
         }
     }
+}
+
+pub fn instantiate_function_macro_lines(
+    function: &str,
+    lines: &[String],
+    arguments: Option<&NbtCompound>,
+) -> Result<Vec<String>, FunctionExecutionError> {
+    if lines.iter().any(|line| line.starts_with('$')) && arguments.is_none() {
+        return Err(FunctionExecutionError::MissingMacroArguments {
+            function: function.to_owned(),
+        });
+    }
+    lines
+        .iter()
+        .map(|line| {
+            if let Some(template) = line.strip_prefix('$') {
+                expand_function_macro_line(template, arguments.unwrap_or_else(|| unreachable!()))
+                    .map_err(|argument| FunctionExecutionError::MissingMacroArgument {
+                        function: function.to_owned(),
+                        argument,
+                    })
+            } else {
+                Ok(line.clone())
+            }
+        })
+        .collect()
 }
 
 #[derive(Clone, Debug)]
@@ -1173,30 +1207,15 @@ impl DatapackManager {
             functions
         };
 
-        // Vanilla instantiates every function before scheduling any of them. Validate and
-        // expand all macro lines first so a missing key cannot partially execute a tag.
+        // Vanilla instantiates every function before scheduling any of them. Prepare all
+        // macro lines first so a missing key cannot partially execute a tag.
         let mut instantiated = Vec::with_capacity(functions.len());
         for (function, lines) in functions {
-            let has_macro = lines.iter().any(|line| line.starts_with('$'));
-            if has_macro && macro_arguments.is_none() {
-                return Err(FunctionExecutionError::MissingMacroArguments { function });
-            }
-            let mut expanded_lines = Vec::with_capacity(lines.len());
-            for line in lines.iter() {
-                if let Some(template) = line.strip_prefix('$') {
-                    let args = macro_arguments.unwrap_or_else(|| unreachable!());
-                    let expanded = expand_macro_line(template, args).map_err(|argument| {
-                        FunctionExecutionError::MissingMacroArgument {
-                            function: function.clone(),
-                            argument,
-                        }
-                    })?;
-                    expanded_lines.push(expanded);
-                } else {
-                    expanded_lines.push(line.clone());
-                }
-            }
-            instantiated.push(expanded_lines);
+            instantiated.push(instantiate_function_macro_lines(
+                &function,
+                &lines,
+                macro_arguments,
+            )?);
         }
 
         let mut total_executed = 0;
@@ -2574,7 +2593,7 @@ mod tests {
 
 /// Expands `$(key)` placeholders; returns the missing key or an empty string for
 /// an unterminated placeholder.
-fn expand_macro_line(
+pub fn expand_function_macro_line(
     template: &str,
     arguments: &pumpkin_nbt::compound::NbtCompound,
 ) -> Result<String, String> {
@@ -2594,7 +2613,7 @@ fn expand_macro_line(
             NbtTag::Long(v) => v.to_string(),
             NbtTag::Float(v) => format_macro_decimal(f64::from(*v)),
             NbtTag::Double(v) => format_macro_decimal(*v),
-            other => other.to_string(),
+            other => macro_nbt_to_string(other),
         };
         out.push_str(&text);
         rest = &after[end + 1..];
@@ -2604,6 +2623,9 @@ fn expand_macro_line(
 }
 
 fn format_macro_decimal(value: f64) -> String {
+    if value == 0.0 {
+        return "0".to_owned();
+    }
     if value.is_nan() {
         return "NaN".to_owned();
     }
@@ -2621,5 +2643,114 @@ fn format_macro_decimal(value: f64) -> String {
     if formatted.ends_with('.') {
         formatted.pop();
     }
+    if let Some(stripped) = formatted.strip_prefix("0.") {
+        formatted = format!(".{stripped}");
+    } else if let Some(stripped) = formatted.strip_prefix("-0.") {
+        formatted = format!("-.{stripped}");
+    }
     formatted
+}
+
+fn macro_nbt_to_string(tag: &NbtTag) -> String {
+    match tag {
+        NbtTag::End => "END".to_owned(),
+        NbtTag::Byte(value) => format!("{value}b"),
+        NbtTag::Short(value) => format!("{value}s"),
+        NbtTag::Int(value) => value.to_string(),
+        NbtTag::Long(value) => format!("{value}L"),
+        NbtTag::Float(value) => format!("{value}f"),
+        NbtTag::Double(value) => format!("{value}d"),
+        NbtTag::String(value) => quote_macro_snbt(value),
+        NbtTag::List(values) => format!(
+            "[{}]",
+            values
+                .iter()
+                .map(macro_nbt_to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        NbtTag::Compound(compound) => {
+            let mut entries = compound.child_tags.iter().collect::<Vec<_>>();
+            entries.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+            format!(
+                "{{{}}}",
+                entries
+                    .into_iter()
+                    .map(|(key, value)| format!(
+                        "{}:{}",
+                        quote_macro_snbt_key(key),
+                        macro_nbt_to_string(value)
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+        }
+        NbtTag::ByteArray(values) => format!(
+            "[B;{}]",
+            values
+                .iter()
+                .map(|value| format!("{value}B"))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        NbtTag::IntArray(values) => format!(
+            "[I;{}]",
+            values.iter().map(i32::to_string).collect::<Vec<_>>().join(",")
+        ),
+        NbtTag::LongArray(values) => format!(
+            "[L;{}]",
+            values
+                .iter()
+                .map(|value| format!("{value}L"))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+    }
+}
+
+fn quote_macro_snbt_key(value: &str) -> String {
+    let allowed = !value.is_empty()
+        && !value.eq_ignore_ascii_case("true")
+        && !value.eq_ignore_ascii_case("false")
+        && value
+            .chars()
+            .enumerate()
+            .all(|(index, ch)| {
+                if index == 0 {
+                    ch.is_ascii_alphabetic() || matches!(ch, '.' | '_')
+                } else {
+                    ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '+' | '-')
+                }
+            });
+    if allowed {
+        value.to_owned()
+    } else {
+        quote_macro_snbt(value)
+    }
+}
+
+fn quote_macro_snbt(value: &str) -> String {
+    let mut quote = None;
+    let mut escaped = String::with_capacity(value.len() + 2);
+    for ch in value.chars() {
+        match ch {
+            '\\' => escaped.push_str("\\\\"),
+            '"' | '\'' => {
+                let delimiter = quote.get_or_insert(if ch == '"' { '\'' } else { '"' });
+                if *delimiter == ch {
+                    escaped.push('\\');
+                }
+                escaped.push(ch);
+            }
+            '\u{0008}' => escaped.push_str("\\b"),
+            '\t' => escaped.push_str("\\t"),
+            '\n' => escaped.push_str("\\n"),
+            '\u{000c}' => escaped.push_str("\\f"),
+            '\r' => escaped.push_str("\\r"),
+            ch if ch < ' ' => escaped.push_str(&format!("\\u{:04x}", u32::from(ch))),
+            ch => escaped.push(ch),
+        }
+    }
+    let delimiter = quote.unwrap_or('"');
+    format!("{delimiter}{escaped}{delimiter}")
 }
