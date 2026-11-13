@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use crossbeam::atomic::AtomicCell;
-use pumpkin_data::{entity::EntityType, world::WorldEvent};
+use pumpkin_data::{entity::EntityType, game_event::GameEvent, world::WorldEvent};
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::{
     Difficulty,
@@ -12,8 +12,10 @@ use pumpkin_util::{
 };
 
 use crate::{
-    block::entities::BlockEntity, entity::EntityBase, entity::mob::spawn::finalize_spawn,
-    world::World,
+    block::entities::BlockEntity,
+    entity::EntityBase,
+    entity::mob::spawn::finalize_spawn,
+    world::{World, game_event::GameEventContext},
 };
 
 pub struct MobSpawnerBlockEntity {
@@ -371,8 +373,18 @@ impl BlockEntity for MobSpawnerBlockEntity {
                     living.send_equipment_changes(&changes);
                 }
 
-                world.spawn_entity(entity);
+                if !world.spawn_entity(entity.clone()) {
+                    cancelled_any = true;
+                    continue;
+                }
                 world.sync_world_event(WorldEvent::ParticlesMobblockSpawn, self.position, 0);
+                world.emit_game_event_with_context(
+                    GameEvent::EntityPlace.name(),
+                    spawn_block_pos.to_centered_f64(),
+                    &GameEventContext {
+                        source_entity: Some(entity.as_ref()),
+                    },
+                );
                 spawned_any = true;
             }
             if spawned_any || cancelled_any {
