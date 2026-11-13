@@ -6,7 +6,10 @@ use std::sync::{
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::{entity::EntityType, world::WorldEvent};
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
-use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
+use pumpkin_util::{
+    Difficulty,
+    math::{position::BlockPos, vector3::Vector3},
+};
 
 use crate::{block::entities::BlockEntity, entity::EntityBase, world::World};
 
@@ -233,8 +236,12 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 return;
             }
 
-            let spawn_nbt = self
-                .spawn_data_nbt()
+            let spawn_data = self.spawn_data_nbt();
+            let custom_spawn_rules = spawn_data
+                .as_ref()
+                .and_then(|data| data.get_compound("custom_spawn_rules"))
+                .cloned();
+            let spawn_nbt = spawn_data
                 .and_then(|data| data.get_compound("entity").cloned())
                 .unwrap_or_else(|| {
                     let mut nbt = NbtCompound::new();
@@ -256,17 +263,26 @@ impl BlockEntity for MobSpawnerBlockEntity {
                         + (rand::random::<f64>() - rand::random::<f64>()) * spawn_range as f64
                         + 0.5,
                 );
+                let spawn_block_pos = BlockPos::floored_v(spawn_pos);
+                let spawn_rules_allow = if let Some(rules) = &custom_spawn_rules {
+                    (entity_type.category.is_friendly
+                        || world.level_info.load().difficulty != Difficulty::Peaceful)
+                        && custom_spawn_rules_allow(rules, world, &spawn_block_pos)
+                } else {
+                    crate::entity::r#type::check_spawn_rules(
+                        entity_type,
+                        world,
+                        &spawn_block_pos,
+                        world.is_thundering(),
+                        crate::entity::mob::spawn::EntitySpawnReason::Spawner,
+                    )
+                };
                 if !world.is_space_empty(entity_type.get_spawn_bounding_box(
                     spawn_pos.x,
                     spawn_pos.y,
                     spawn_pos.z,
-                )) || !crate::entity::r#type::check_spawn_rules(
-                    entity_type,
-                    world,
-                    &BlockPos::floored_v(spawn_pos),
-                    world.is_thundering(),
-                    crate::entity::mob::spawn::EntitySpawnReason::Spawner,
-                ) {
+                )) || !spawn_rules_allow
+                {
                     continue;
                 }
                 let Some(entity) =
@@ -423,9 +439,31 @@ impl BlockEntity for MobSpawnerBlockEntity {
     }
 }
 
+fn custom_spawn_rules_allow(rules: &NbtCompound, world: &World, pos: &BlockPos) -> bool {
+    let block_light = i32::from(world.get_block_light_level(pos).unwrap_or(0));
+    let sky_light = world.get_effective_sky_brightness(pos);
+    nbt_light_range_contains(rules.get("block_light_limit"), block_light)
+        && nbt_light_range_contains(rules.get("sky_light_limit"), sky_light)
+}
+
+fn nbt_light_range_contains(range: Option<&NbtTag>, value: i32) -> bool {
+    let (min, max) = match range {
+        None => (0, 15),
+        Some(NbtTag::Int(value)) => (*value, *value),
+        Some(NbtTag::Compound(range)) => (
+            range.get_int("min_inclusive").unwrap_or(0),
+            range.get_int("max_inclusive").unwrap_or(15),
+        ),
+        _ => return false,
+    };
+    (0..=15).contains(&min) && (0..=15).contains(&max) && min <= value && value <= max
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{BlockEntity, MobSpawnerBlockEntity, select_spawn_potential};
+    use super::{
+        BlockEntity, MobSpawnerBlockEntity, nbt_light_range_contains, select_spawn_potential,
+    };
     use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
     use pumpkin_util::math::position::BlockPos;
 
@@ -510,5 +548,21 @@ mod tests {
             Some("minecraft:skeleton")
         );
         assert_eq!(select_spawn_potential(&potentials, 5), None);
+    }
+
+    #[test]
+    fn custom_spawn_light_ranges_match_inclusive_bounds_and_defaults() {
+        let mut range = NbtCompound::new();
+        range.put_int("min_inclusive", 4);
+        range.put_int("max_inclusive", 8);
+        let range = NbtTag::Compound(range);
+
+        assert!(nbt_light_range_contains(None, 0));
+        assert!(nbt_light_range_contains(None, 15));
+        assert!(nbt_light_range_contains(Some(&NbtTag::Int(6)), 6));
+        assert!(!nbt_light_range_contains(Some(&NbtTag::Int(6)), 5));
+        assert!(nbt_light_range_contains(Some(&range), 4));
+        assert!(nbt_light_range_contains(Some(&range), 8));
+        assert!(!nbt_light_range_contains(Some(&range), 9));
     }
 }
