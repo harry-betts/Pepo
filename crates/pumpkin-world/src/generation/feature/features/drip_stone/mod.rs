@@ -2,9 +2,9 @@
 //! `SpeleothemFeature` (the small pointed dripstone), `SpeleothemClusterFeature` and
 //! `LargeDripstoneFeature`.
 //!
-//! The datapack configuration of these features only differs between vanilla's own dripstone
-//! uses by constants, so the cluster / large variants use the vanilla dripstone configuration
-//! directly (see docs/parity/DEVIATIONS.md).
+//! The small and cluster variants take their blocks from the configured feature
+//! ([`SpeleothemBlocks`]): 26.x reuses them for sulfur spikes. `large_dripstone` only exists with
+//! the dripstone configuration and uses [`SpeleothemBlocks::DRIPSTONE`].
 use crate::generation::proto_chunk::GenerationCache;
 use pumpkin_data::block_properties::{
     PointedDripstoneLikeProperties, SpeleothemThickness, VerticalDirection,
@@ -17,14 +17,37 @@ pub mod cluster;
 pub mod large;
 pub mod small;
 
-/// `SpeleothemUtils.isBase` for the dripstone configuration (base block `dripstone_block`,
-/// replaceable `#dripstone_replaceable_blocks`).
-pub(super) fn is_base(id: BlockId) -> bool {
-    id == BlockId::DRIPSTONE_BLOCK || id.has_tag(tag::Block::MINECRAFT_DRIPSTONE_REPLACEABLE_BLOCKS)
+/// The configurable blocks of a speleothem feature (`base_block`, `pointed_block`,
+/// `replaceable_blocks`).
+#[derive(Clone, Copy)]
+pub struct SpeleothemBlocks {
+    pub base: &'static Block,
+    pub pointed: &'static Block,
+    pub replaceable: tag::Tag,
 }
 
-pub(super) fn is_base_at<T: GenerationCache>(chunk: &T, pos: BlockPos) -> bool {
-    is_base(GenerationCache::get_block_state(chunk, &pos.0).to_block_id())
+impl SpeleothemBlocks {
+    pub const DRIPSTONE: Self = Self {
+        base: &Block::DRIPSTONE_BLOCK,
+        pointed: &Block::POINTED_DRIPSTONE,
+        replaceable: tag::Block::MINECRAFT_DRIPSTONE_REPLACEABLE_BLOCKS,
+    };
+}
+
+/// `SpeleothemUtils.isBase`: the base block or anything in the replaceable tag.
+pub(super) fn is_base(id: BlockId, blocks: SpeleothemBlocks) -> bool {
+    id == blocks.base.id || id.has_tag(blocks.replaceable)
+}
+
+pub(super) fn is_base_at<T: GenerationCache>(
+    chunk: &T,
+    pos: BlockPos,
+    blocks: SpeleothemBlocks,
+) -> bool {
+    is_base(
+        GenerationCache::get_block_state(chunk, &pos.0).to_block_id(),
+        blocks,
+    )
 }
 
 /// `SpeleothemUtils.isEmptyOrWater(BlockState)`.
@@ -63,12 +86,16 @@ pub(super) fn is_water_at<T: GenerationCache>(chunk: &T, pos: BlockPos) -> bool 
 }
 
 /// `SpeleothemUtils.placeBaseBlockIfPossible`.
-pub(super) fn place_base_block_if_possible<T: GenerationCache>(chunk: &mut T, pos: BlockPos) -> bool {
+pub(super) fn place_base_block_if_possible<T: GenerationCache>(
+    chunk: &mut T,
+    pos: BlockPos,
+    blocks: SpeleothemBlocks,
+) -> bool {
     if GenerationCache::get_block_state(chunk, &pos.0)
         .to_block_id()
-        .has_tag(tag::Block::MINECRAFT_DRIPSTONE_REPLACEABLE_BLOCKS)
+        .has_tag(blocks.replaceable)
     {
-        chunk.set_block_state(&pos.0, Block::DRIPSTONE_BLOCK.default_state);
+        chunk.set_block_state(&pos.0, blocks.base.default_state);
         return true;
     }
     false
@@ -128,8 +155,13 @@ pub(super) fn grow_speleothem<T: GenerationCache>(
     tip_direction: BlockDirection,
     height: i32,
     merged_tip: bool,
+    blocks: SpeleothemBlocks,
 ) {
-    if !is_base_at(chunk, start_pos.offset(tip_direction.opposite().to_offset())) {
+    if !is_base_at(
+        chunk,
+        start_pos.offset(tip_direction.opposite().to_offset()),
+        blocks,
+    ) {
         return;
     }
 
@@ -158,11 +190,11 @@ pub(super) fn grow_speleothem<T: GenerationCache>(
 
     let mut cur = start_pos;
     for thickness in thicknesses {
-        let mut props = PointedDripstoneLikeProperties::default(&Block::POINTED_DRIPSTONE);
+        let mut props = PointedDripstoneLikeProperties::default(blocks.pointed);
         props.thickness = thickness;
         props.vertical_direction = vert_dir;
         props.waterlogged = is_water_at(chunk, cur);
-        let state_id = props.to_state_id(&Block::POINTED_DRIPSTONE);
+        let state_id = props.to_state_id(blocks.pointed);
         chunk.set_block_state(&cur.0, BlockState::from_id(state_id));
         cur = cur.offset(tip_direction.to_offset());
     }
