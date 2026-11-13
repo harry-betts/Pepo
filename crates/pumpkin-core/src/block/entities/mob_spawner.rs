@@ -11,7 +11,10 @@ use pumpkin_util::{
     math::{position::BlockPos, vector3::Vector3},
 };
 
-use crate::{block::entities::BlockEntity, entity::EntityBase, world::World};
+use crate::{
+    block::entities::BlockEntity, entity::EntityBase, entity::mob::spawn::finalize_spawn,
+    world::World,
+};
 
 pub struct MobSpawnerBlockEntity {
     pub position: BlockPos,
@@ -241,6 +244,11 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 .as_ref()
                 .and_then(|data| data.get_compound("custom_spawn_rules"))
                 .cloned();
+            let equipment_loot_table = spawn_data
+                .as_ref()
+                .and_then(|data| data.get_compound("equipment"))
+                .and_then(|equipment| equipment.get_string("loot_table"))
+                .map(ToOwned::to_owned);
             let spawn_nbt = spawn_data
                 .and_then(|data| data.get_compound("entity").cloned())
                 .unwrap_or_else(|| {
@@ -296,6 +304,16 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 entity.get_entity().set_pos(spawn_pos);
                 let yaw = rand::random::<f32>() * 360.0;
                 entity.get_entity().set_rotation(yaw, 0.0);
+                // Vanilla only runs Mob.finalizeSpawn for the bare `{id}` case.
+                // Custom entity data is treated as fully specified and skips it.
+                if should_finalize_spawn_data(&spawn_nbt) {
+                    finalize_spawn(
+                        &entity,
+                        world,
+                        crate::entity::mob::spawn::EntitySpawnReason::Spawner,
+                        None,
+                    );
+                }
 
                 let mut event =
                     crate::plugin::api::events::entity::spawner_spawn::SpawnerSpawnEvent::new(
@@ -311,6 +329,39 @@ impl BlockEntity for MobSpawnerBlockEntity {
                     // every tick for as long as a plugin keeps cancelling.
                     cancelled_any = true;
                     continue;
+                }
+
+                if let Some(loot_table_id) = &equipment_loot_table
+                    && let Some(loot_table) = world.get_loot_table(loot_table_id)
+                    && let Some(living) = entity.get_living_entity()
+                {
+                    let seed = rand::random::<i64>();
+                    let items = loot_table.generate_loot_with_context(
+                        seed,
+                        &crate::world::loot::LootContextParameters {
+                            world: Some(world),
+                            ..Default::default()
+                        },
+                    );
+                    let mut equipment = living
+                        .entity_equipment
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let mut changes = Vec::new();
+                    for item in items {
+                        let slot = item
+                            .get_data_component::<
+                                pumpkin_data::data_component_impl::EquippableImpl,
+                            >()
+                            .map_or(
+                                pumpkin_data::data_component_impl::EquipmentSlot::MAIN_HAND,
+                                |equippable| equippable.slot.clone(),
+                            );
+                        equipment.put(&slot, item.clone());
+                        changes.push((slot, item));
+                    }
+                    drop(equipment);
+                    living.send_equipment_changes(&changes);
                 }
 
                 world.spawn_entity(entity);
@@ -459,10 +510,15 @@ fn nbt_light_range_contains(range: Option<&NbtTag>, value: i32) -> bool {
     (0..=15).contains(&min) && (0..=15).contains(&max) && min <= value && value <= max
 }
 
+fn should_finalize_spawn_data(entity_nbt: &NbtCompound) -> bool {
+    entity_nbt.child_tags.len() == 1 && entity_nbt.get_string("id").is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         BlockEntity, MobSpawnerBlockEntity, nbt_light_range_contains, select_spawn_potential,
+        should_finalize_spawn_data,
     };
     use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
     use pumpkin_util::math::position::BlockPos;
@@ -564,5 +620,16 @@ mod tests {
         assert!(nbt_light_range_contains(Some(&range), 4));
         assert!(nbt_light_range_contains(Some(&range), 8));
         assert!(!nbt_light_range_contains(Some(&range), 9));
+    }
+
+    #[test]
+    fn only_bare_entity_id_spawn_data_runs_finalize_spawn() {
+        let mut bare = NbtCompound::new();
+        bare.put_string("id", "minecraft:zombie".to_owned());
+        assert!(should_finalize_spawn_data(&bare));
+
+        bare.put_int("Health", 10);
+        assert!(!should_finalize_spawn_data(&bare));
+        assert!(!should_finalize_spawn_data(&NbtCompound::new()));
     }
 }
