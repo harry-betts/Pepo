@@ -48,9 +48,9 @@ const ERROR_UNKNOWN_MODIFIER: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ITEM_MODIFIER_UNKNOWN,
 );
 
-const ERROR_SOURCE_NO_SUCH_SLOT: CommandErrorType<1> = CommandErrorType::new(
-    translation::java::COMMANDS_ITEM_SOURCE_NO_SUCH_SLOT,
-    translation::java::COMMANDS_ITEM_SOURCE_NO_SUCH_SLOT,
+const ERROR_SOURCE_NO_SLOTS: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_ITEM_SOURCE_NO_SUCH_SLOT_UNNAMED,
+    translation::java::COMMANDS_ITEM_SOURCE_NO_SUCH_SLOT_UNNAMED,
 );
 
 const ERROR_SOURCE_NOT_CONTAINER: CommandErrorType<3> = CommandErrorType::new(
@@ -335,45 +335,110 @@ struct ItemSetExecutor {
     target_entity: bool,
     mode: ItemSetMode,
     has_count: bool,
+    source_entity: Option<bool>,
 }
 
 impl CommandExecutor for ItemSetExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let slots = SlotsArgumentType::get(context, "slots")?;
-        let mut stack = ItemStackArgumentType::get(context, "item")?;
-        stack.item_count = if self.has_count {
-            IntegerArgumentType::get(context, "count")? as u8
+        let from_source = self.source_entity.is_some();
+        let stacks = if let Some(source_entity) = self.source_entity {
+            let source_kind = if source_entity {
+                InventorySource::Entity
+            } else {
+                InventorySource::Block
+            };
+            let mut stacks = source_item_stacks(context, source_kind)?;
+            if context.arguments.contains_key("modifier") {
+                let modifier_id = StringArgumentType::get(context, "modifier")?;
+                let modifier = context
+                    .server()
+                    .datapack_manager
+                    .get_item_modifier(modifier_id)
+                    .ok_or_else(|| {
+                        ERROR_UNKNOWN_MODIFIER
+                            .create_without_context(TextComponent::text(modifier_id.to_owned()))
+                    })?;
+                let functions = parse_item_modifier(&modifier, modifier_id)?;
+                let command_entity = context.source.entity.as_deref();
+                let params = LootContextParameters {
+                    world: Some(context.world()),
+                    position: Some(context.source.position),
+                    this_entity: command_entity,
+                    ..Default::default()
+                };
+                stacks = stacks
+                    .into_iter()
+                    .map(|stack| {
+                        crate::world::loot::apply_dynamic_item_modifier(
+                            stack,
+                            &functions,
+                            rand::random::<i64>(),
+                            &params,
+                        )
+                    })
+                    .collect();
+            }
+            stacks
         } else {
-            1
+            let mut stack = ItemStackArgumentType::get(context, "item")?;
+            stack.item_count = if self.has_count {
+                IntegerArgumentType::get(context, "count")? as u8
+            } else {
+                1
+            };
+            vec![stack]
         };
+        if stacks.is_empty() {
+            return Err(ERROR_SOURCE_NO_SLOTS.create_without_context());
+        }
         let mut changed = 0;
 
         if self.target_entity {
             let targets = EntityArgumentType::get_entities(context, "target")?;
             for target in &targets {
                 for (index, &slot) in slots.iter().enumerate() {
-                    let value = item_set_value(self.mode, index, &stack);
+                    let value = item_set_value(self.mode, index, &stacks);
                     changed += put_entity_slot(target.as_ref(), slot, value);
                 }
             }
             if changed == 0 {
                 return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
             }
-            let item_name = item_hover_name(&stack);
             let (key, args) = if targets.len() == 1 {
-                (
-                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE_KNOWN_ITEM,
-                    vec![
-                        TextComponent::text(changed.to_string()),
-                        EntityArgumentType::get_entity(context, "target")?.get_name(),
-                        item_name,
-                    ],
-                )
+                if from_source {
+                    (
+                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE,
+                        vec![
+                            TextComponent::text(changed.to_string()),
+                            EntityArgumentType::get_entity(context, "target")?.get_name(),
+                        ],
+                    )
+                } else {
+                    (
+                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE_KNOWN_ITEM,
+                        vec![
+                            TextComponent::text(changed.to_string()),
+                            EntityArgumentType::get_entity(context, "target")?.get_name(),
+                            item_hover_name(&stacks[0]),
+                        ],
+                    )
+                }
             } else {
-                (
-                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE_KNOWN_ITEM,
-                    vec![TextComponent::text(targets.len().to_string()), item_name],
-                )
+                if from_source {
+                    (
+                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE,
+                        vec![TextComponent::text(targets.len().to_string())],
+                    )
+                } else {
+                    (
+                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE_KNOWN_ITEM,
+                        vec![
+                            TextComponent::text(targets.len().to_string()),
+                            item_hover_name(&stacks[0]),
+                        ],
+                    )
+                }
             };
             context
                 .source
@@ -399,36 +464,50 @@ impl CommandExecutor for ItemSetExecutor {
                 if slot >= inventory.size() {
                     continue;
                 }
-                inventory.set_stack(slot, item_set_value(self.mode, index, &stack));
+                inventory.set_stack(slot, item_set_value(self.mode, index, &stacks));
                 changed += 1;
             }
             if changed == 0 {
                 return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
             }
-            context.source.send_feedback(
+            let coords = [
+                TextComponent::text(changed.to_string()),
+                TextComponent::text(position.0.x.to_string()),
+                TextComponent::text(position.0.y.to_string()),
+                TextComponent::text(position.0.z.to_string()),
+            ];
+            let msg = if from_source {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS,
+                    translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS,
+                    coords,
+                )
+            } else {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
                     translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
                     [
-                        TextComponent::text(changed.to_string()),
-                        TextComponent::text(position.0.x.to_string()),
-                        TextComponent::text(position.0.y.to_string()),
-                        TextComponent::text(position.0.z.to_string()),
-                        item_hover_name(&stack),
+                        coords[0].clone(),
+                        coords[1].clone(),
+                        coords[2].clone(),
+                        coords[3].clone(),
+                        item_hover_name(&stacks[0]),
                     ],
-                ),
-                true,
-            );
+                )
+            };
+            context.source.send_feedback(msg, true);
             Ok(changed)
         }
     }
 }
 
-fn item_set_value(mode: ItemSetMode, index: usize, stack: &ItemStack) -> ItemStack {
+fn item_set_value(mode: ItemSetMode, index: usize, stacks: &[ItemStack]) -> ItemStack {
     match mode {
-        ItemSetMode::Fill => stack.clone(),
-        ItemSetMode::Override if index == 0 => stack.clone(),
-        ItemSetMode::Override => ItemStack::EMPTY.clone(),
+        ItemSetMode::Fill => stacks[index % stacks.len()].clone(),
+        ItemSetMode::Override => stacks
+            .get(index)
+            .cloned()
+            .unwrap_or_else(|| ItemStack::EMPTY.clone()),
     }
 }
 
@@ -561,7 +640,7 @@ impl CommandExecutor for ItemFromExecutor {
         } else {
             InventorySource::Block
         };
-        let source_stack = source_item(context, source_kind)?;
+        let source_stacks = source_item_stacks(context, source_kind)?;
         let functions = if context.arguments.contains_key("modifier") {
             let modifier_id = StringArgumentType::get(context, "modifier")?;
             let modifier = context
@@ -577,17 +656,24 @@ impl CommandExecutor for ItemFromExecutor {
             Vec::new()
         };
         let command_entity = context.source.entity.as_deref();
-        let stack = crate::world::loot::apply_dynamic_item_modifier(
-            source_stack,
-            &functions,
-            rand::random::<i64>(),
-            &LootContextParameters {
-                world: Some(context.world()),
-                position: Some(context.source.position),
-                this_entity: command_entity,
-                ..Default::default()
-            },
-        );
+        let params = LootContextParameters {
+            world: Some(context.world()),
+            position: Some(context.source.position),
+            this_entity: command_entity,
+            ..Default::default()
+        };
+        let stack = source_stacks
+            .into_iter()
+            .map(|stack| {
+                crate::world::loot::apply_dynamic_item_modifier(
+                    stack,
+                    &functions,
+                    rand::random::<i64>(),
+                    &params,
+                )
+            })
+            .find(|stack| !stack.is_empty())
+            .ok_or_else(|| ERROR_SOURCE_NO_SLOTS.create_without_context())?;
 
         if self.destination_entity {
             let targets = EntityArgumentType::get_entities(context, "target")?;
@@ -673,12 +759,12 @@ fn item_hover_name(stack: &ItemStack) -> TextComponent {
         })
 }
 
-fn source_item(
+fn source_item_stacks(
     context: &CommandContext,
     source: InventorySource,
-) -> Result<ItemStack, crate::command::errors::command_syntax_error::CommandSyntaxError> {
-    let slot = SlotArgumentType::get(context, "sourceSlots")?;
-    match source {
+) -> Result<Vec<ItemStack>, crate::command::errors::command_syntax_error::CommandSyntaxError> {
+    let slots = SlotsArgumentType::get(context, "sourceSlots")?;
+    let stacks: Vec<ItemStack> = match source {
         InventorySource::Block => {
             let position = BlockPosArgumentType::get_loaded_block_pos(context, "source")?;
             let block_entity = context.world().get_block_entity(&position).ok_or_else(|| {
@@ -695,38 +781,24 @@ fn source_item(
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
-            if slot >= inventory.size() {
-                return Err(ERROR_SOURCE_NO_SUCH_SLOT
-                    .create_without_context(TextComponent::text(slot.to_string())));
-            }
-            Ok(inventory.get_stack(slot))
+            slots
+                .iter()
+                .filter(|&&slot| slot < inventory.size())
+                .map(|&slot| inventory.get_stack(slot))
+                .collect()
         }
         InventorySource::Entity => {
             let source = EntityArgumentType::get_entity(context, "source")?;
-            if let Some(player) = source.get_player() {
-                if (200..=226).contains(&slot) {
-                    let ender_slot = slot - 200;
-                    if ender_slot < player.ender_chest_inventory.size() {
-                        return Ok(player.ender_chest_inventory.get_stack(ender_slot));
-                    }
-                } else if let Some(mapped) = player_inventory_slot(player, slot) {
-                    if mapped < player.inventory().size() {
-                        return Ok(player.inventory().get_stack(mapped));
-                    }
-                }
-            } else if let Some(living) = source.get_living_entity()
-                && let Some(equipment_slot) = entity_equipment_slot(slot)
-            {
-                return Ok(living
-                    .entity_equipment
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .get(&equipment_slot));
-            }
-            Err(ERROR_SOURCE_NO_SUCH_SLOT
-                .create_without_context(TextComponent::text(slot.to_string())))
+            slots
+                .iter()
+                .filter_map(|&slot| entity_item_slot(source.as_ref(), slot))
+                .collect()
         }
+    };
+    if stacks.is_empty() {
+        return Err(ERROR_SOURCE_NO_SLOTS.create_without_context());
     }
+    Ok(stacks)
 }
 
 fn player_inventory_slot(player: &crate::entity::player::Player, slot: usize) -> Option<usize> {
@@ -867,7 +939,7 @@ fn parse_item_modifier(
 fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgumentBuilder {
     argument(
         "sourceSlots",
-        ClientParsed::new(SlotArgumentType, JavaClientArgumentType::SlotSource),
+        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
     )
     .executes(ItemFromExecutor {
         destination_entity,
@@ -930,14 +1002,64 @@ fn item_set_with_node(target_entity: bool, mode: ItemSetMode) -> RequiredArgumen
             target_entity,
             mode,
             has_count: false,
+            source_entity: None,
         })
         .then(
             argument("count", IntegerArgumentType::new(1, 99)).executes(ItemSetExecutor {
                 target_entity,
                 mode,
                 has_count: true,
+                source_entity: None,
             }),
         )
+}
+
+fn item_set_from_node(
+    target_entity: bool,
+    source_entity: bool,
+    mode: ItemSetMode,
+) -> RequiredArgumentBuilder {
+    argument(
+        "sourceSlots",
+        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+    )
+    .executes(ItemSetExecutor {
+        target_entity,
+        mode,
+        has_count: false,
+        source_entity: Some(source_entity),
+    })
+    .then(
+        argument(
+            "modifier",
+            ClientParsed::new(IdStringArgumentType, JavaClientArgumentType::LootModifier),
+        )
+        .suggests(ItemModifierSuggestions)
+        .executes(ItemSetExecutor {
+            target_entity,
+            mode,
+            has_count: false,
+            source_entity: Some(source_entity),
+        }),
+    )
+}
+
+fn item_set_from_sources(target_entity: bool, mode: ItemSetMode) -> LiteralArgumentBuilder {
+    literal("from")
+        .then(literal("block").then(
+            argument("source", BlockPosArgumentType).then(item_set_from_node(
+                target_entity,
+                false,
+                mode,
+            )),
+        ))
+        .then(literal("entity").then(
+            argument("source", EntityArgumentType::Entity).then(item_set_from_node(
+                target_entity,
+                true,
+                mode,
+            )),
+        ))
 }
 
 fn item_set_target_node(target_entity: bool, mode: ItemSetMode) -> LiteralArgumentBuilder {
@@ -945,6 +1067,7 @@ fn item_set_target_node(target_entity: bool, mode: ItemSetMode) -> LiteralArgume
         "slots",
         ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
     )
+    .then(item_set_from_sources(target_entity, mode))
     .then(literal("with").then(item_set_with_node(target_entity, mode)));
     if target_entity {
         literal("entity").then(argument("target", EntityArgumentType::Entities).then(slots))
