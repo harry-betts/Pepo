@@ -299,18 +299,18 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 // data, then the spawner's processor places the result at this roll's
                 // position and rotation.
                 entity.get_entity().set_pos(spawn_pos);
-                if entity
-                    .get_mob()
-                    .is_some_and(|mob| !mob.check_spawn_obstruction(world))
-                {
-                    continue;
-                }
                 if self.nearby_entity_count(world, entity_type) >= self.max_nearby_entities {
                     self.update_spawns(world);
                     return;
                 }
                 let yaw = rand::random::<f32>() * 360.0;
                 entity.get_entity().set_rotation(yaw, 0.0);
+                if entity
+                    .get_mob()
+                    .is_some_and(|mob| !mob.check_spawn_obstruction(world))
+                {
+                    continue;
+                }
                 // Vanilla only runs Mob.finalizeSpawn for the bare `{id}` case.
                 // Custom entity data is treated as fully specified and skips it.
                 if should_finalize_spawn_data(&spawn_nbt) {
