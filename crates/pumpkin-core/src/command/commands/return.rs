@@ -1,12 +1,17 @@
+use std::sync::Arc;
+
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::context::command_context::CommandContext;
-use crate::command::context::command_source::ReturnValue;
+use crate::command::context::command_source::{CommandSource, ReturnValue};
 use crate::command::node::dispatcher::CommandDispatcher;
-use crate::command::node::{CommandExecutor, CommandExecutorResult, Redirection};
+use crate::command::node::{
+    CommandExecutor, CommandExecutorResult, RedirectModifier, RedirectModifierResult, Redirection,
+};
+use pumpkin_command::source::{ResultValueTaker, ReturnValueCallable};
 
 const DESCRIPTION: &str = "Controls execution flow in functions and sets return values.";
 const PERMISSION: &str = "minecraft:command.return";
@@ -32,6 +37,25 @@ impl CommandExecutor for ReturnFailExecutor {
     }
 }
 
+struct FunctionReturnCallback(CommandSource);
+
+impl ReturnValueCallable for FunctionReturnCallback {
+    fn call(&self, value: ReturnValue) {
+        self.0.set_function_return(value);
+    }
+}
+
+fn capture_nested_result(context: &CommandContext) -> RedirectModifierResult {
+    let callback = Arc::new(FunctionReturnCallback(context.source.as_ref().clone()));
+    let taker = ResultValueTaker(vec![callback]);
+    let source = context
+        .source
+        .as_ref()
+        .clone()
+        .merge_command_result_taker(&taker);
+    Ok(vec![Arc::new(source)])
+}
+
 pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistry) {
     registry.register_permission_or_panic(Permission::new(
         PERMISSION,
@@ -44,6 +68,9 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             .requires(PERMISSION)
             .then(argument("value", IntegerArgumentType::any()).executes(ReturnValueExecutor))
             .then(literal("fail").executes(ReturnFailExecutor))
-            .then(literal("run").redirect(Redirection::Root)),
+            .then(literal("run").redirect_with_modifier(
+                Redirection::Root,
+                RedirectModifier::Custom(Arc::new(capture_nested_result)),
+            )),
     );
 }
