@@ -4,7 +4,11 @@ use std::sync::{
 };
 
 use crossbeam::atomic::AtomicCell;
-use pumpkin_data::{entity::EntityType, game_event::GameEvent, world::WorldEvent};
+use pumpkin_data::{
+    entity::{EntityStatus, EntityType},
+    game_event::GameEvent,
+    world::WorldEvent,
+};
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::{
     Difficulty,
@@ -385,6 +389,13 @@ impl BlockEntity for MobSpawnerBlockEntity {
                         source_entity: Some(entity.as_ref()),
                     },
                 );
+                if entity.get_mob().is_some() {
+                    world.send_entity_status(
+                        entity.get_entity(),
+                        EntityStatus::SilverfishMergeAnim,
+                        pumpkin_protocol::bedrock::server::ActorEventID::None,
+                    );
+                }
                 spawned_any = true;
             }
             if spawned_any || cancelled_any {
