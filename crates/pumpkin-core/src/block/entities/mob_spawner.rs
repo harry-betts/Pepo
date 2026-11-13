@@ -289,7 +289,11 @@ impl BlockEntity for MobSpawnerBlockEntity {
                 let Some(entity) =
                     crate::entity::r#type::load_entity_from_nbt(&spawn_nbt, spawn_pos, world)
                 else {
-                    continue;
+                    // Vanilla resets the delay and exits the whole tick if recursive
+                    // SpawnData loading fails; retrying the remaining attempts every
+                    // tick would leave an invalid spawner permanently hot.
+                    self.update_spawns(world);
+                    return;
                 };
                 // Vanilla's EntityType.loadEntityRecursive loads the saved entity
                 // data, then the spawner's processor places the result at this roll's
