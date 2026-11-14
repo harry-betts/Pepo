@@ -290,6 +290,10 @@ pub struct World {
     /// Block entities indexed by chunk, so ticking only visits the currently
     /// active chunks instead of scanning every loaded block entity each tick.
     pub block_entities: DashMap<Vector2<i32>, FxHashMap<BlockPos, Arc<dyn BlockEntity>>>,
+    /// Order in which block entities were added, like vanilla's `blockEntityTickers` list. Ticking follows it
+    /// because chains such as hopper -> hopper -> chest depend on which entity ticks first in a game tick.
+    block_entity_order: DashMap<BlockPos, u64>,
+    block_entity_seq: std::sync::atomic::AtomicU64,
     pending_block_entity_migrations: crossbeam::queue::SegQueue<Vector2<i32>>,
     /// Persistent custom data for the world (matching Bukkit's `PersistentDataHolder`)
     pub custom_data: std::sync::Mutex<NbtCompound>,
@@ -453,6 +457,8 @@ impl World {
             forced_chunks: std::sync::Mutex::new(forced_chunks.clone()),
             server,
             block_entities: DashMap::new(),
+            block_entity_order: DashMap::new(),
+            block_entity_seq: std::sync::atomic::AtomicU64::new(0),
             pending_block_entity_migrations: crossbeam::queue::SegQueue::new(),
             custom_data: std::sync::Mutex::new(custom_data),
             custom_block_entity_data: DashMap::new(),
@@ -2035,11 +2041,23 @@ impl World {
         let block_entity_count = block_entities.len();
 
         let t_be = std::time::Instant::now();
-        block_entities.par_chunks(16).for_each(|batch| {
-            for be in batch {
+        // Vanilla ticks block entities sequentially in the order they were added to the level.
+        block_entities.sort_by_cached_key(|be| {
+            self.block_entity_order
+                .get(&be.get_position())
+                .map_or(u64::MAX, |order| *order)
+        });
+        if block_entities.len() <= 512 {
+            for be in &block_entities {
                 be.tick(self);
             }
-        });
+        } else {
+            block_entities.par_chunks(16).for_each(|batch| {
+                for be in batch {
+                    be.tick(self);
+                }
+            });
+        }
         // Drained after all ticks, so changes (hopper -> chest) land in the same tick.
         self.flush_comparator_updates(&block_entities);
         let block_entity_elapsed = t_be.elapsed();
@@ -5674,7 +5692,11 @@ impl World {
 
         for chunk_pos in &chunks_set {
             self.save_block_entities(*chunk_pos);
-            self.block_entities.remove(chunk_pos);
+            if let Some((_, removed)) = self.block_entities.remove(chunk_pos) {
+                for pos in removed.keys() {
+                    self.block_entity_order.remove(pos);
+                }
+            }
         }
     }
 
@@ -7101,6 +7123,7 @@ impl World {
                 .insert(*block_pos, custom_data.clone());
         }
         let entity = block_entity_from_nbt(&nbt)?;
+        self.note_block_entity_added(*block_pos);
         self.block_entities
             .entry(chunk_pos)
             .or_default()
@@ -7166,6 +7189,13 @@ impl World {
             .collect()
     }
 
+    fn note_block_entity_added(&self, pos: BlockPos) {
+        let seq = self
+            .block_entity_seq
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.block_entity_order.insert(pos, seq);
+    }
+
     pub fn add_block_entity(&self, block_entity: Arc<dyn BlockEntity>) {
         let block_pos = block_entity.get_position();
         let chunk_pos = block_pos.chunk_position();
@@ -7191,6 +7221,7 @@ impl World {
             self.broadcast_to_chunk_bedrock(chunk_pos, &CBlockActorData::new(block_pos, data));
         }
 
+        self.note_block_entity_added(block_pos);
         self.block_entities
             .entry(chunk_pos)
             .or_default()
@@ -7253,6 +7284,7 @@ impl World {
                     chunk_block_entities.remove(block_pos).is_some()
                 });
         if removed || removed_pending {
+            self.block_entity_order.remove(block_pos);
             self.custom_block_entity_data.remove(block_pos);
             // Drop the chunk's map once its last block entity is gone.
             self.block_entities

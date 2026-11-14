@@ -417,16 +417,18 @@ impl CommandExecutor for ActionExecutor {
 
 macro_rules! build_branches {
     ($builder:expr, $has_clock:expr) => {{
+        // The time argument must come first: a bare number such as `6000` is also a valid identifier, and
+        // the dispatcher takes the first child that parses, so the marker branch would swallow `time set 6000`.
         let set_node = literal("set")
             .then(
-                argument("timemarker", IdentifierArgumentType).executes(ActionExecutor {
-                    action: Action::SetMarker,
+                argument("time", TimeArgumentType::any()).executes(ActionExecutor {
+                    action: Action::Set(None),
                     has_clock: $has_clock,
                 }),
             )
             .then(
-                argument("time", TimeArgumentType::any()).executes(ActionExecutor {
-                    action: Action::Set(None),
+                argument("timemarker", IdentifierArgumentType).executes(ActionExecutor {
+                    action: Action::SetMarker,
                     has_clock: $has_clock,
                 }),
             );

@@ -226,6 +226,167 @@ def scenarios():
                     f"item replace block {ox + 3} {y} 3 container.0 with diamond 4",
                     f"setblock {ox + 3} {y + 1} 3 redstone_block"]
         add("dropper_into_chest", build, t)
+    # --- more redstone components (comparators on containers, piston limits, pulses, climbing, strong/weak power) ---
+    for slots in (0, 1, 5, 14, 27):
+        for t in (1, 3):
+            def build(ox, slots=slots):
+                y = Y0
+                c = [f"setblock {ox + 1} {y} 3 chest", f"setblock {ox + 2} {y} 3 comparator[facing=east,mode=compare]",
+                     f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_lamp"]
+                c += [f"item replace block {ox + 1} {y} 3 container.{i} with stone 64" for i in range(slots)]
+                return c
+            add(f"comparator_chest_{slots}", build, t)
+    for n in (11, 12, 13):
+        for t in (1, 3, 6):
+            def build(ox, n=n):
+                y = Y0
+                c = [f"setblock {ox} {y} 3 piston[facing=east]"]
+                c += [f"setblock {ox + 1 + i} {y} 3 gold_block" for i in range(n)]
+                c += [f"setblock {ox} {y + 1} 3 redstone_block"]
+                return c
+            add(f"piston_chain_{n}", build, t)
+    for t in (0, 1, 2, 3, 5):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 piston[facing=east]", f"setblock {ox + 2} {y} 3 gold_block",
+                    f"setblock {ox + 1} {y + 2} 3 redstone_block"]
+        add("piston_quasi_connectivity", build, t)
+    for delay in (1, 2, 4):
+        for t in (1, 2, 3, 4, 5, 7, 9):
+            def build(ox, delay=delay):
+                y = Y0
+                return [f"setblock {ox + 2} {y} 3 repeater[facing=west,delay={delay}]", f"setblock {ox + 3} {y} 3 redstone_wire",
+                        f"setblock {ox + 4} {y} 3 redstone_lamp", f"setblock {ox + 1} {y} 3 redstone_wire",
+                        f"setblock {ox} {y} 3 redstone_block", "tick 1", f"setblock {ox} {y} 3 air"]
+            add(f"short_pulse_repeater_d{delay}", build, t)
+    for kind in ("stone", "glass", "stone_slab[type=bottom]", "stone_slab[type=top]", "oak_stairs[facing=east]", "hopper", "sticky_piston[facing=up]"):
+        def build(ox, kind=kind):
+            y = Y0
+            return [f"setblock {ox} {y} 3 redstone_block", f"setblock {ox + 1} {y} 3 redstone_wire",
+                    f"setblock {ox + 2} {y} 3 {kind}", f"setblock {ox + 2} {y + 1} 3 redstone_wire",
+                    f"setblock {ox + 3} {y + 1} 3 redstone_lamp"]
+        add("wire_climb_" + kind.split("[")[0] + ("_top" if "top" in kind else ""), build, 2)
+    for t in (0, 1, 2, 4):
+        def build(ox):
+            y = Y0
+            # strong power (repeater) vs weak power (wire) into a solid block, read by lamp/torch/wire neighbours
+            c = [f"setblock {ox} {y} 3 redstone_block", f"setblock {ox + 1} {y} 3 repeater[facing=east,delay=1]",
+                 f"setblock {ox + 2} {y} 3 stone", f"setblock {ox + 2} {y} 4 redstone_wire", f"setblock {ox + 2} {y} 2 redstone_lamp",
+                 f"setblock {ox + 3} {y} 3 redstone_lamp",
+                 f"setblock {ox} {y} 7 redstone_block", f"setblock {ox + 1} {y} 7 redstone_wire", f"setblock {ox + 2} {y} 7 stone",
+                 f"setblock {ox + 3} {y} 7 redstone_lamp", f"setblock {ox + 2} {y} 8 redstone_lamp", f"setblock {ox + 2} {y} 6 redstone_torch[lit=true]"]
+            return c
+        add("strong_weak_power", build, t)
+    for kind in ("stone_button", "oak_button", "lever", "stone_pressure_plate", "oak_pressure_plate", "heavy_weighted_pressure_plate[power=9]", "light_weighted_pressure_plate[power=1]"):
+        for t in (0, 1, 21, 41):
+            def build(ox, kind=kind):
+                y = Y0
+                state = "" if "[" in kind else ("[powered=true]" if ("button" in kind or kind == "lever" or "pressure" in kind) else "")
+                return [f"setblock {ox + 1} {y} 3 {kind}{state}", f"setblock {ox + 2} {y} 3 redstone_wire",
+                        f"setblock {ox + 3} {y} 3 redstone_lamp"]
+            add("powered_input_" + kind.split("[")[0], build, t)
+    for t in (1, 5, 21, 41):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 detector_rail[shape=east_west]", f"setblock {ox} {y} 3 rail[shape=east_west]",
+                    f"setblock {ox + 2} {y} 3 rail[shape=east_west]", f"setblock {ox + 1} {y} 4 redstone_wire",
+                    f"setblock {ox + 3} {y} 3 redstone_lamp", f"setblock {ox + 1} {y - 0} 2 redstone_lamp",
+                    f"summon minecart {ox + 1.5} {y + 0.1} 3.5 {{NoGravity:1b,Motion:[0.0,0.0,0.0]}}"]
+        add("detector_rail_cart", build, t)
+    for t in (1, 5, 21, 41):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 stone_pressure_plate", f"setblock {ox + 2} {y} 3 redstone_wire",
+                    f"setblock {ox + 3} {y} 3 redstone_lamp",
+                    f"summon armor_stand {ox + 1.5} {y} 3.5 {{NoGravity:1b,Marker:0b}}"]
+        add("pressure_plate_entity", build, t)
+    for t in (1, 3, 5, 12):
+        def build(ox):
+            y = Y0
+            c = [f"setblock {ox + 1} {y} 3 tripwire_hook[facing=east,attached=false,powered=false]"]
+            c += [f"setblock {ox + 2 + i} {y} 3 tripwire" for i in range(3)]
+            c += [f"setblock {ox + 5} {y} 3 tripwire_hook[facing=west,attached=false,powered=false]",
+                  f"setblock {ox + 1} {y + 1} 3 redstone_wire", f"setblock {ox + 1} {y + 2} 3 redstone_lamp",
+                  f"summon armor_stand {ox + 3.5} {y} 3.5 {{NoGravity:1b}}"]
+            return c
+        add("tripwire_entity", build, t)
+    for t in (1, 5, 12, 25):
+        def build(ox):
+            y = Y0
+            c = [f"setblock {ox + 1} {y} 3 tripwire_hook[facing=east,attached=false,powered=false]"]
+            c += [f"setblock {ox + 2 + i} {y} 3 tripwire" for i in range(3)]
+            c += [f"setblock {ox + 5} {y} 3 tripwire_hook[facing=west,attached=false,powered=false]",
+                  f"setblock {ox + 1} {y + 1} 3 redstone_wire", f"setblock {ox + 1} {y + 2} 3 redstone_lamp"]
+            return c
+        add("tripwire_idle", build, t)
+    # --- comparator readings of non-container blocks ---
+    readers = {
+        "composter": [f"composter[level={n}]" for n in (0, 1, 4, 7, 8)],
+        "cauldron": ["cauldron", "water_cauldron[level=1]", "water_cauldron[level=2]", "water_cauldron[level=3]", "lava_cauldron", "powder_snow_cauldron[level=2]"],
+        "cake": [f"cake[bites={n}]" for n in (0, 1, 3, 6)],
+        "beehive": [f"beehive[honey_level={n}]" for n in (0, 3, 5)],
+        "respawn_anchor": [f"respawn_anchor[charges={n}]" for n in (0, 2, 4)],
+        "end_portal_frame": ["end_portal_frame[eye=false]", "end_portal_frame[eye=true]"],
+        "lectern": ["lectern[has_book=false]", "lectern[has_book=true]"],
+        "brewing_stand": ["brewing_stand[has_bottle_0=true,has_bottle_2=true]"],
+    }
+    for name, states in readers.items():
+        for st in states:
+            def build(ox, st=st):
+                y = Y0
+                return [f"setblock {ox + 1} {y} 3 {st}", f"setblock {ox + 2} {y} 3 comparator[facing=east,mode=compare]",
+                        f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_lamp"]
+            add("comparator_reads_" + name, build, 3)
+    for kind, items in (("barrel", 14), ("hopper", 3), ("dispenser", 9), ("furnace", 2), ("jukebox", 1)):
+        def build(ox, kind=kind, items=items):
+            y = Y0
+            c = [f"setblock {ox + 1} {y} 3 {kind}", f"setblock {ox + 2} {y} 3 comparator[facing=east,mode=compare]",
+                 f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_lamp"]
+            if kind == "jukebox":
+                c.append(f"item replace block {ox + 1} {y} 3 container.0 with music_disc_13")
+            else:
+                c += [f"item replace block {ox + 1} {y} 3 container.{i} with stone 64" for i in range(min(items, 4 if kind != "barrel" else 27))]
+            return c
+        add("comparator_reads_" + kind, build, 3)
+    # --- daylight detector (time pinned), target block, lightning rod, sculk sensor ---
+    # Daylight detectors read the lighting engine; Pumpkin's sky light decays by 1 in the detector's own cell (non-full
+    # blocks) where vanilla keeps 15, so these stay behind REDSTONE_LIGHTING=1 until WORLD-13 lighting parity is fixed.
+    light_dur = (25, 100, 300) if os.environ.get("REDSTONE_LIGHTING") == "1" else ()
+    for inv, cover, dur in [(i, c, d) for i in ("false", "true") for c in ("none", "stone", "glass") for d in light_dur]:
+        if True:
+            def build(ox, inv=inv, cover=cover):
+                y = Y0
+                c = [f"setblock {ox + 1} {y} 3 daylight_detector[inverted={inv}]", f"setblock {ox + 2} {y} 3 redstone_wire",
+                     f"setblock {ox + 3} {y} 3 redstone_lamp"]
+                if cover != "none":
+                    c.append(f"setblock {ox + 1} {y + 1} 3 {cover}")
+                return c
+            add(f"daylight_{inv}_{cover}", build, dur)
+    for t in (1, 3, 8, 12):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 target", f"setblock {ox + 2} {y} 3 redstone_wire", f"setblock {ox + 3} {y} 3 redstone_lamp",
+                    f"summon arrow {ox + 1.5} {y + 1.5} 3.5 {{Motion:[0.0,-1.5,0.0],NoGravity:1b}}"]
+        add("target_arrow", build, t)
+    for t in (1, 5, 11):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 lightning_rod", f"setblock {ox + 2} {y} 3 redstone_wire", f"setblock {ox + 3} {y} 3 redstone_lamp",
+                    f"summon lightning_bolt {ox + 1.5} {y} 3.5"]
+        add("lightning_rod_strike", build, t)
+    for t in (1, 5, 12, 45):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 sculk_sensor", f"setblock {ox + 2} {y} 3 comparator[facing=east,mode=compare]",
+                    f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_lamp",
+                    "tick 2", f"setblock {ox + 1} {y} 5 stone", f"setblock {ox + 1} {y} 5 air"]
+        add("sculk_sensor_vibration", build, t)
+    mx = os.environ.get("REDSTONE_MAX")
+    if mx:
+        out = out[:int(mx)]
+    tk = os.environ.get("REDSTONE_TICKS")
+    if tk:
+        out = [o for o in out if str(o[2]) in tk.split(",")]
     only = os.environ.get("REDSTONE_ONLY")
     if only:
         names = only.split(",")
@@ -236,7 +397,8 @@ def scenarios():
 def instance_events(idx, name, build, ticks):
     """-> (list of (offset, command), total ticks). Offsets are in server ticks from the instance start."""
     ox = idx * 16 + 2
-    ev = [(0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 + 6} 12 air"),
+    ev = [(0, f"kill @e[x={ox + 6},y={Y0},z=6,distance=..48,type=!player]"),
+          (0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 + 6} 12 air"),
           (0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 - 1} 12 stone")]
     t = 0
     for c in build(ox):
@@ -265,6 +427,8 @@ def full_script(instances):
     now = 0
     # warm-up: let the freshly started servers finish their start-up work before the first instance begins
     lines.append(f"tick {os.environ.get('REDSTONE_WARMUP', '40')}")
+    lines.append("cmd time set 6000")
+    lines.append("cmd weather clear 1000000")
     for time_, _, c in timeline:
         if time_ > now:
             lines.append(f"tick {time_ - now}")
@@ -277,6 +441,12 @@ def full_script(instances):
             lines.append(f"cmd {c}")
     if end > now:
         lines.append(f"tick {end - now}")
+    # Vanilla only rewrites a chunk's block entities when the chunk is marked unsaved, and a furnace's per-tick timers do
+    # not mark it, so a plain `save-all flush` writes stale timers (furnace tick-199 "mismatch"). Touching a block far
+    # above the compared box in every instance chunk (set then clear, no ticks) forces a fresh save on both sides.
+    for i in range(len(instances)):
+        lines.append(f"cmd setblock {i * 16 + 1} 300 1 stone")
+        lines.append(f"cmd setblock {i * 16 + 1} 300 1 air")
     return lines
 
 
@@ -285,7 +455,7 @@ def vanilla_run(root, seed, instances, fresh):
     if marker.exists() and not fresh:
         return root / "world"
     shutil.rmtree(root, ignore_errors=True)
-    srv = vanilla_world.Server(root, seed)
+    srv = vanilla_world.Server(root, seed, extra_props={"pause-when-empty-seconds": "-1"})
     try:
         srv.wait_for("Done (", 300)
         for idx, (_, _, _) in enumerate(instances):
@@ -293,6 +463,13 @@ def vanilla_run(root, seed, instances, fresh):
             srv.wait_for("force loaded", 120)
         srv.cmd("tick freeze")
         time.sleep(1)
+        # Chunk promotion to entity-ticking happens asynchronously in wall-clock time and only progresses on server
+        # ticks; stepping one tick at a time with real pauses lets every forced chunk finish before instances start.
+        for _ in range(int(os.environ.get("REDSTONE_SETTLE", "0"))):
+            srv.cmd("tick step 1")
+            srv.cmd("time query gametime")
+            srv.wait_for("game time is", 30)
+            time.sleep(0.1)
         for line in full_script(instances):
             op, _, rest = line.partition(" ")
             if op == "cmd":
@@ -300,8 +477,9 @@ def vanilla_run(root, seed, instances, fresh):
                 # Wait for the server to execute each command before sending the next one or a `tick step`. Without
                 # this, commands queued right before a step race with it and vanilla runs them a variable number of
                 # ticks late (furnace_cooking ticks=199 lost 10-100 block-entity ticks, differing run to run).
-                srv.cmd("time query gametime")
-                srv.wait_for("game time is", 30)
+                if os.environ.get("REDSTONE_SYNC", "0") == "1":
+                    srv.cmd("time query gametime")
+                    srv.wait_for("game time is", 30)
             elif op == "tick":
                 n = int(rest)
                 srv.cmd("time query gametime")

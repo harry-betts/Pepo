@@ -77,6 +77,10 @@ impl BlockEntity for JukeboxBlockEntity {
         }
     }
 
+    fn on_added_to_world(&self, world: &Arc<World>) {
+        self.world.get_or_init(|| Arc::downgrade(world));
+    }
+
     fn tick(&self, world: &Arc<World>) {
         // Increment ticks if we're playing
         self.world.get_or_init(|| Arc::downgrade(world));
@@ -271,11 +275,29 @@ impl Inventory for JukeboxBlockEntity {
     }
 
     fn set_stack(&self, _slot: usize, stack: ItemStack) {
+        let has_record = !stack.is_empty();
         *self
             .record_stack
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = stack;
         self.mark_dirty();
+        // Vanilla `JukeboxBlockEntity.setTheItem` -> `notifyItemChangedInJukebox` keeps `has_record` in sync when
+        // the item is set through the container (hoppers, `/item replace`, ...), not only when a player uses it.
+        // (Song start/stop on such changes is not modelled here.)
+        if let Some(world) = self.world.get().and_then(Weak::upgrade) {
+            let (block, state) = world.get_block_and_state(&self.position);
+            if block == &pumpkin_data::Block::JUKEBOX {
+                let mut props = pumpkin_data::block_properties::JukeboxLikeProperties::from_state_id(state.id);
+                if props.has_record != has_record {
+                    props.has_record = has_record;
+                    world.set_block_state(
+                        &self.position,
+                        props.to_state_id(block),
+                        pumpkin_world::world::BlockFlags::NOTIFY_ALL,
+                    );
+                }
+            }
+        }
     }
 
     fn mark_dirty(&self) {
