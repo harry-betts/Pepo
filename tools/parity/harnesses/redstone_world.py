@@ -601,6 +601,102 @@ def scenarios():
     fl("fluid_pillar_cascade", (5, 10, 20, 40), lambda ox: [f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 5} 6 stone", f"setblock {ox + 6} {Y + 6} 6 lava"])
     fl("fluid_infinite_pool", (5, 20, 60), lambda ox: [f"fill {ox + 3} {Y - 0} 3 {ox + 9} {Y} 9 stone", f"fill {ox + 4} {Y} 4 {ox + 8} {Y} 8 air",
                                                        f"setblock {ox + 5} {Y} 5 water", f"setblock {ox + 7} {Y} 5 water", "tick 3", f"setblock {ox + 6} {Y} 5 air"])
+    # --- pistons: every block class pushed and pulled, chains, slime/honey, limits ---
+    movers = ["stone", "obsidian", "bedrock", "crying_obsidian", "chest", "furnace", "enchanting_table", "ender_chest", "lectern[facing=north,has_book=false]",
+              "jukebox", "anvil[facing=north]", "end_portal_frame[facing=north]", "spawner", "beacon", "torch", "redstone_torch", "lever[face=floor,facing=north]",
+              "stone_button[face=floor,facing=north]", "flower_pot", "poppy", "short_grass", "tall_grass[half=lower]", "dirt_path", "farmland", "glass", "ice",
+              "slime_block", "honey_block", "tnt", "sand", "cactus", "sugar_cane", "snow[layers=2]", "white_carpet", "oak_door[half=lower,facing=north]",
+              "red_bed[part=foot,facing=east]", "repeater[facing=north]", "comparator[facing=north]", "observer[facing=north]", "piston[facing=north,extended=false]",
+              "sticky_piston[facing=north,extended=false]", "hopper", "dropper", "oak_sign", "white_banner", "cake", "ladder[facing=north]", "lantern",
+              "chain[axis=y]", "bell[facing=north,attachment=floor]", "scaffolding", "vine[north=true]", "lily_pad", "kelp[age=0]", "sea_pickle", "campfire",
+              "candle", "cobweb", "reinforced_deepslate", "barrier", "command_block", "structure_block", "respawn_anchor", "sculk", "sculk_sensor",
+              "sculk_shrieker", "oak_leaves", "oak_log", "iron_block", "gold_block", "netherrack", "magma_block", "soul_sand", "dragon_egg", "gravel",
+              "oak_trapdoor[half=bottom]", "oak_fence_gate[facing=north]", "oak_fence", "cobblestone_wall", "iron_bars", "stonecutter[facing=north]",
+              "grindstone[face=floor,facing=north]", "loom[facing=north]", "composter", "cauldron", "water_cauldron[level=3]", "brewing_stand",
+              "decorated_pot", "shulker_box", "end_rod[facing=up]", "lightning_rod[facing=up]", "pointed_dripstone",
+              "amethyst_cluster[facing=up]", "frogspawn", "turtle_egg", "big_dripleaf", "mangrove_propagule", "oak_sapling", "bamboo", "twisting_vines"]
+    for mv in movers:
+        nm = mv.split("[")[0]
+        def build(ox, mv=mv):
+            y = Y0
+            head = [f"setblock {ox + 3} {y} 3 red_bed[part=head,facing=east]"] if mv.startswith("red_bed") else []
+            return [f"setblock {ox + 1} {y} 3 piston[facing=east]", f"setblock {ox + 2} {y} 3 {mv}", *head, f"setblock {ox + 1} {y + 1} 3 redstone_block"]
+        add(f"piston_pushes_{nm}", build, 6)
+        def build2(ox, mv=mv):
+            y = Y0
+            head = [f"setblock {ox + 3} {y} 3 red_bed[part=head,facing=east]"] if mv.startswith("red_bed") else []
+            return [f"setblock {ox + 1} {y} 3 sticky_piston[facing=east]", f"setblock {ox + 2} {y} 3 {mv}", *head, f"setblock {ox + 1} {y + 1} 3 redstone_block",
+                    "tick 5", f"setblock {ox + 1} {y + 1} 3 air"]
+        add(f"sticky_pulls_{nm}", build2, 8)
+    for n in (11, 12, 13):
+        for kind in ("slime_block", "honey_block"):
+            def build(ox, n=n, kind=kind):
+                y = Y0
+                c = [f"setblock {ox} {y} 3 piston[facing=east]", f"setblock {ox + 1} {y} 3 {kind}"]
+                c += [f"setblock {ox + 2 + i} {y} 3 gold_block" for i in range(n - 1)]
+                c += [f"setblock {ox} {y + 1} 3 redstone_block"]
+                return c
+            add(f"piston_chain_{kind}_{n}", build, 6)
+    for a, b in (("slime_block", "honey_block"), ("slime_block", "stone"), ("honey_block", "stone"), ("slime_block", "slime_block"), ("honey_block", "honey_block")):
+        def build(ox, a=a, b=b):
+            y = Y0
+            # two blocks side by side in front of the piston: sticky pulling/pushing between them
+            return [f"setblock {ox + 1} {y} 3 piston[facing=east]", f"setblock {ox + 2} {y} 3 {a}", f"setblock {ox + 2} {y} 4 {b}",
+                    f"setblock {ox + 2} {y + 1} 3 gold_block", f"setblock {ox + 1} {y + 1} 3 redstone_block"]
+        add(f"piston_attach_{a}_{b}", build, 6)
+    for t in (1, 2, 3, 4, 6, 9):
+        def build(ox):
+            y = Y0
+            # piston retracted and re-extended within a short pulse (0.5 / 1 tick pulses)
+            return [f"setblock {ox + 1} {y} 3 sticky_piston[facing=east]", f"setblock {ox + 2} {y} 3 gold_block", f"setblock {ox + 1} {y + 1} 3 redstone_block",
+                    "tick 1", f"setblock {ox + 1} {y + 1} 3 air", "tick 1", f"setblock {ox + 1} {y + 1} 3 redstone_block", "tick 1", f"setblock {ox + 1} {y + 1} 3 air"]
+        add("piston_short_pulses", build, t)
+    for t in (1, 3, 6, 10):
+        def build(ox):
+            y = Y0
+            # piston pushing into another piston head / two pistons face to face / observer reacting to the move
+            return [f"setblock {ox + 1} {y} 3 piston[facing=east]", f"setblock {ox + 4} {y} 3 piston[facing=west]", f"setblock {ox + 2} {y} 3 gold_block",
+                    f"setblock {ox + 1} {y + 1} 3 redstone_block", f"setblock {ox + 4} {y + 1} 3 redstone_block"]
+        add("piston_face_to_face", build, t)
+    for t in (1, 3, 6, 10):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 piston[facing=east]", f"setblock {ox + 2} {y} 3 gold_block", f"setblock {ox + 3} {y} 3 observer[facing=west]",
+                    f"setblock {ox + 3} {y + 1} 3 redstone_wire", f"setblock {ox + 3} {y + 2} 3 redstone_lamp", f"setblock {ox + 1} {y + 1} 3 redstone_block"]
+        add("piston_observer_reacts", build, t)
+    for t in (2, 6, 12):
+        def build(ox):
+            y = Y0
+            # pushing into water / lava / waterlogged / fluid sources, and a gravity block pushed off an edge
+            return walls(ox) + [f"setblock {ox + 3} {y} 6 piston[facing=east]", f"setblock {ox + 4} {y} 6 stone", f"setblock {ox + 5} {y} 6 water",
+                                f"setblock {ox + 7} {y} 6 lava", f"setblock {ox + 3} {y + 1} 6 redstone_block"]
+        add("piston_into_fluids", build, t)
+    for t in (2, 6, 12):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 3} {y} 3 piston[facing=up]", f"setblock {ox + 3} {y + 1} 3 sand", f"setblock {ox + 3} {y + 2} 3 sand",
+                    f"setblock {ox + 2} {y} 3 redstone_block"]
+        add("piston_pushes_up_gravity", build, t)
+    # --- seeded random piston machines (ordering stress test) ---
+    import random as _random
+    _rng = _random.Random(0xB10C)
+    _kinds = ["piston", "sticky_piston", "slime_block", "honey_block", "observer", "gold_block", "redstone_block", "air", "redstone_lamp", "stone", "redstone_wire"]
+    _dirs = ["north", "south", "east", "west", "up", "down"]
+    for _i in range(30):
+        _cells = []
+        for _x in range(1, 6):
+            for _z in range(1, 6):
+                for _dy in range(0, 3):
+                    if _rng.random() < 0.32:
+                        _k = _rng.choice(_kinds)
+                        if _k in ("piston", "sticky_piston", "observer"):
+                            _k = f"{_k}[facing={_rng.choice(_dirs)}]"
+                        _cells.append((_x, _dy, _z, _k))
+        def build(ox, _cells=_cells):
+            y = Y0
+            return [f"setblock {ox + x} {y + dy} {z} {k}" for x, dy, z, k in _cells]
+        for t in (4, 12, 40):
+            add(f"piston_machine_{_i}", build, t)
     mx = os.environ.get("REDSTONE_MAX")
     if mx:
         out = out[:int(mx)]
