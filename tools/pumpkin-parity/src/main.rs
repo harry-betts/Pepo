@@ -13,6 +13,7 @@ mod combat;
 mod crafting;
 mod command_tree;
 mod function_macro;
+mod game_rules;
 mod damage_data;
 mod effect_data;
 mod effects;
@@ -107,6 +108,7 @@ fn main() {
     let mut out = BufWriter::new(stdout.lock());
     match args[1].as_str() {
         "random" => random::run(&corpus, &mut out),
+        "game_rules" => game_rules::run(&mut out),
         "seeds" => seeds::run(&corpus, &mut out),
         "biome_zoom" => biome_zoom::run(&corpus, &mut out),
         "biome_temperature" => biome_temperature::run(&corpus, &mut out),
