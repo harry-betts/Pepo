@@ -223,7 +223,6 @@ impl HopperBlockEntity {
 
     #[allow(clippy::too_many_lines)]
     fn suck_in_items(&self, world: &Arc<World>) -> bool {
-        // TODO getEntityContainer
         let pos_up = &self.position.up();
         let mut search_event = crate::plugin::api::events::inventory::hopper_inventory_search::HopperInventorySearchEvent::new(
             self.position,
@@ -271,6 +270,21 @@ impl HopperBlockEntity {
                                 ExperienceOrbEntity::spawn(world, pos, xp as u32);
                             }
                         }
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        // Vanilla `getEntityContainer`: no block container above, so a container entity (chest or
+        // hopper minecart) there is the source. Entities are not sided: every slot, no face rules.
+        if let Some(container) = Self::entity_container_at(world, pos_up.to_centered_f64()) {
+            for i in 0..container.size() {
+                let mut item = container.get_stack(i);
+                if !item.is_empty() && container.can_transfer_to(self, i, &item) {
+                    let one_item = item.split(1);
+                    if Self::add_one_item(container.as_ref(), self, &one_item) {
+                        container.set_stack(i, item);
                         return true;
                     }
                 }
@@ -398,16 +412,39 @@ impl HopperBlockEntity {
         Some(extraction.one_item)
     }
 
-    fn eject_items(&self, world: &Arc<World>) -> bool {
-        // TODO getEntityContainer
+    /// Vanilla `getEntityContainer`: a live container entity (chest/hopper minecart) whose box
+    /// overlaps the 1x1x1 box around `centre`. Vanilla picks one at random when several overlap,
+    /// this takes the first so ticks stay deterministic.
+    fn entity_container_at(
+        world: &Arc<World>,
+        centre: pumpkin_util::math::vector3::Vector3<f64>,
+    ) -> Option<Arc<dyn Inventory>> {
+        let search_box = pumpkin_util::math::boundingbox::BoundingBox::new(
+            centre.sub_raw(0.5, 0.5, 0.5),
+            centre.add_raw(0.5, 0.5, 0.5),
+        );
+        world
+            .get_entities_at_box(&search_box)
+            .into_iter()
+            .filter(|entity| entity.get_entity().is_alive())
+            .find_map(|entity| entity.get_container_inventory())
+    }
 
-        if let Some(entity) = world.get_block_entity(&self.position.offset(to_offset(&self.facing)))
-            && {
-                entity.on_added_to_world(world);
-                true
-            }
-            && let Some(container) = entity.get_inventory()
-        {
+    fn eject_items(&self, world: &Arc<World>) -> bool {
+        let target = self.position.offset(to_offset(&self.facing));
+        let block_container = world.get_block_entity(&target).and_then(|entity| {
+            entity.on_added_to_world(world);
+            entity.get_inventory()
+        });
+        let (container, face) = match block_container {
+            Some(container) => (Some(container), Some(Self::opposite_face(&self.facing))),
+            // Vanilla falls back to a container entity; entities are not sided.
+            None => (
+                Self::entity_container_at(world, target.to_centered_f64()),
+                None,
+            ),
+        };
+        if let Some(container) = container {
             // TODO check WorldlyContainer
             let mut is_full = true;
             for i in 0..container.size() {
@@ -453,7 +490,7 @@ impl HopperBlockEntity {
                     self,
                     container.as_ref(),
                     &extraction.one_item,
-                    Some(Self::opposite_face(&self.facing)),
+                    face,
                 ) {
                     return true;
                 }
