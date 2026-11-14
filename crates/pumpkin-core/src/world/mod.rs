@@ -2507,6 +2507,25 @@ impl World {
         self.world_random().random.next_bounded_i32(bound)
     }
 
+    /// Runs `f` with the world stream (vanilla `Level.random`) wrapped as a `RandomGenerator`. The stream is moved out of
+    /// the mutex for the duration of `f` (a nested `random_int` from a callback inside `f` would see a scratch stream
+    /// instead; tree placement does not draw from the world stream).
+    pub fn with_world_random_generator<R>(
+        &self,
+        f: impl FnOnce(&mut pumpkin_util::random::RandomGenerator) -> R,
+    ) -> R {
+        let taken = std::mem::replace(
+            &mut self.world_random().random,
+            pumpkin_util::random::legacy_rand::LegacyRand::from_seed(get_seed()),
+        );
+        let mut generator = pumpkin_util::random::RandomGenerator::Legacy(taken);
+        let result = f(&mut generator);
+        if let pumpkin_util::random::RandomGenerator::Legacy(l) = generator {
+            self.world_random().random = l;
+        }
+        result
+    }
+
     /// vanilla `Direction.Plane.HORIZONTAL.getRandomDirection(level.random)`.
     pub fn random_horizontal(&self) -> pumpkin_data::block_properties::HorizontalFacing {
         let dirs = pumpkin_data::BlockDirection::horizontal_worldgen();
@@ -6559,12 +6578,16 @@ impl World {
         }
 
         let half_height = f64::from(EntityType::ITEM.dimension[1]) / 2.0;
+        // vanilla `Block.popResource`: three `Mth.nextDouble(level.random, -0.25, 0.25)` draws, x then y then z.
         let spawn_pos = {
-            let mut r = rand::rng();
+            let mut wr = self.world_random();
+            let dx = wr.random.next_f64() * 0.5 - 0.25;
+            let dy = wr.random.next_f64() * 0.5 - 0.25;
+            let dz = wr.random.next_f64() * 0.5 - 0.25;
             Vector3::new(
-                f64::from(pos.0.x) + 0.5 + r.random_range(-0.25..0.25),
-                f64::from(pos.0.y) + 0.5 + r.random_range(-0.25..0.25) - half_height,
-                f64::from(pos.0.z) + 0.5 + r.random_range(-0.25..0.25),
+                f64::from(pos.0.x) + 0.5 + dx,
+                f64::from(pos.0.y) + 0.5 + dy - half_height,
+                f64::from(pos.0.z) + 0.5 + dz,
             )
         };
 

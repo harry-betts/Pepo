@@ -37,18 +37,17 @@ FAMILIES = {
         f"fill 16 {Y} 8 31 {Y} 8 carrots[age=0]",
     ],
     "sapling": [
-        f"fill 0 {Y-1} 11 31 {Y-1} 11 dirt",
         f"fill 0 {Y} 11 31 {Y} 11 oak_sapling[stage=0]",
-        f"fill 0 {Y-1} 14 31 {Y-1} 14 dirt",
         f"fill 0 {Y} 14 31 {Y} 14 birch_sapling[stage=0]",
     ],
     "cactus_cane": [
         f"fill 0 {Y-1} 17 31 {Y-1} 17 sand",
-        f"fill 0 {Y} 17 31 {Y} 17 cactus[age=0]",
+        *[f"setblock {x} {Y} 17 cactus[age=0]" for x in range(0, 32, 2)],   # spaced: adjacent cacti break each other in vanilla
         f"fill 0 {Y-1} 20 31 {Y-1} 20 sand",
-        f"fill 0 {Y} 20 31 {Y} 20 sugar_cane[age=0]",
+        f"fill 1 {Y-1} 21 30 {Y-1} 21 water",   # sugar cane needs adjacent water to survive in vanilla
+        f"fill 2 {Y} 20 29 {Y} 20 sugar_cane[age=0]",
     ],
-    "grass": [f"fill 0 {Y-1} 0 31 {Y-1} 1 grass_block", f"fill 0 {Y-1} 2 31 {Y-1} 3 dirt"],
+    "grass": [f"fill 0 {Y-1} 0 31 {Y-1} 1 grass_block"],
     "stems": [
         f"fill 0 {Y-1} 30 31 {Y-1} 30 farmland[moisture=7]",
         f"fill 0 {Y} 30 31 {Y} 30 pumpkin_stem[age=0]",
@@ -66,9 +65,9 @@ FAMILIES = {
     ],
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
-    "bamboo": [f"fill 0 {Y-1} 28 31 {Y-1} 28 dirt", f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
+    "bamboo": [f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
 }
-DEFAULT = ["wheat", "beetroot_carrot", "stems"]
+DEFAULT = ["wheat", "beetroot_carrot", "stems", "cactus_cane", "bamboo"]
 
 
 def families():
@@ -80,7 +79,7 @@ def families():
 
 
 def build_commands():
-    c = [f"fill 0 {Y-1} 0 31 {Y-1} 31 dirt"] if os.environ.get("RT_DIRT", "1") == "1" else []
+    c = [f"fill 0 {Y-3} 0 31 {Y-2} 31 stone", f"fill 0 {Y-1} 0 31 {Y-1} 31 dirt"] if os.environ.get("RT_DIRT", "1") == "1" else []
     for n in families():
         c += FAMILIES[n]
     return c
@@ -121,7 +120,7 @@ def vanilla_run(label, ticks, speed, lab):
         srv.wait_for("is now set to", 30)
         for line in build_commands():
             srv.cmd(f"execute in minecraft:overworld run {line}")
-            srv.wait_for("Successfully filled", 30)
+            srv.wait_for("block", 30)
         settle_wait(srv, ticks)
         srv.cmd("save-all flush")
         srv.wait_for("Saved the game", 300)
