@@ -88,6 +88,7 @@ async fn bot(addr: String, name: String, vd: i8, secs: u64, speed: f64, angle: f
     send(&mut w, &SLoginStart { name: name.as_str().into(), uuid: Uuid::new_v4() }).await?;
     loop {
         let p = timeout(t, r.get_raw_packet()).await.map_err(|_| "login timeout")?.map_err(|e| e.to_string())?;
+        if std::env::var("BOT_DEBUG").is_ok() { eprintln!("login pkt id {} len {} {:?}", p.id, p.payload.len(), String::from_utf8_lossy(&p.payload[..p.payload.len().min(120)])); }
         if p.id == CSetCompression::to_id(CURRENT_MC_VERSION) {
             let c = CSetCompression::read(&mut &p.payload[..], &CURRENT_MC_VERSION).map_err(|e| format!("{e:?}"))?;
             if c.threshold.0 >= 0 {
