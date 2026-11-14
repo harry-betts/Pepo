@@ -71,6 +71,12 @@ impl EntityBase for FallingEntity {
             if current_block != &Block::MOVING_PISTON {
                 let mut state_id = self.block_state_id;
                 let block = Block::from_state_id(state_id);
+                // Vanilla `BrushableBlock.tick` disables the drop, and the landed suspicious sand/gravel
+                // breaks (`onBrokenAfterFall`): nothing is placed and nothing drops.
+                if block == &Block::SUSPICIOUS_SAND || block == &Block::SUSPICIOUS_GRAVEL {
+                    self.entity.remove();
+                    return;
+                }
                 let (below_block, below_state) = world.get_block_and_state(&landing_pos.down());
                 let may_replace = can_replace_with_other_block(current_block, current_state);
                 let would_continue_falling =

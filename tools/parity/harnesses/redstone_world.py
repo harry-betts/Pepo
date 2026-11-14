@@ -524,6 +524,51 @@ def scenarios():
                      f"summon {cart} {ox + 2.5} {y + 0.0625} 3.5 {{NoGravity:1b,Motion:[0.0,0.0,0.0]}}"]
                 return c
             add(f"minecart_{cart}", build, t)
+    # --- gravity blocks: every falling kind over every landing surface ---
+    # anvils are left out: vanilla damages a landing anvil with a random chance
+    fallers = ["sand", "gravel", "red_sand", "white_concrete_powder", "suspicious_sand", "suspicious_gravel",
+               "scaffolding[bottom=false]"]
+    surfaces = ["air", "stone", "oak_slab[type=bottom]", "oak_slab[type=top]", "oak_stairs[facing=east]", "white_carpet", "torch",
+                "oak_trapdoor[open=false,half=bottom]", "oak_trapdoor[open=true,facing=east]", "snow[layers=3]", "ladder[facing=east]",
+                "lava", "glass", "sand", "oak_fence", "flower_pot", "oak_pressure_plate",
+                "lily_pad", "short_grass", "vine[south=true]", "redstone_wire", "cobweb", "piston[facing=up,extended=false]",
+                "sticky_piston[facing=up,extended=true]"]
+    # Left out on purpose (open parity gaps, see KNOWN_ISSUES): water/bubble column (flowing-water recession after the
+    # source is replaced differs by a few levels, REDSTONE_FLUIDS=1) and a lone bed foot (Pumpkin's `placed` hook
+    # creates the head even for /setblock, vanilla only does that for player placement).
+    if os.environ.get("REDSTONE_FLUIDS") == "1":
+        surfaces += ["water", "bubble_column"]
+    for faller in fallers:
+        for surf in surfaces:
+            def build(ox, faller=faller, surf=surf):
+                y = Y0
+                c = [f"setblock {ox + 3} {y} 3 {surf}"] if surf != "air" else []
+                if surf == "bubble_column":
+                    c = [f"setblock {ox + 3} {y} 3 water", f"setblock {ox + 3} {y - 1} 3 soul_sand"]
+                if surf == "sticky_piston[facing=up,extended=true]":
+                    c = [f"setblock {ox + 3} {y} 3 piston_head[facing=up,type=sticky]"]
+                c.append(f"setblock {ox + 3} {y + 3} 3 {faller}")
+                return c
+            add(f"fall_{faller.split('[')[0]}_onto_{surf.split('[')[0]}", build, 25)
+    # stacked towers and hanging columns
+    for t in (1, 3, 6, 12, 30):
+        def build(ox):
+            y = Y0
+            return [f"fill {ox + 3} {y + 3} 3 {ox + 3} {y + 7} 3 sand", f"setblock {ox + 5} {y + 2} 3 gravel", f"setblock {ox + 5} {y + 3} 3 gravel",
+                    f"setblock {ox + 5} {y + 4} 3 sand"]
+        add("fall_tower", build, t)
+    for t in (2, 8, 25):
+        def build(ox):
+            y = Y0
+            # support removed from under a column
+            return [f"setblock {ox + 3} {y} 3 stone", f"fill {ox + 3} {y + 1} 3 {ox + 3} {y + 4} 3 sand", "tick 1", f"setblock {ox + 3} {y} 3 air"]
+        add("fall_support_removed", build, t)
+    for t in (3, 10, 30):
+        def build(ox):
+            y = Y0
+            # sand falling onto a piston that extends under it
+            return [f"setblock {ox + 3} {y} 3 sticky_piston[facing=up]", f"setblock {ox + 3} {y + 3} 3 sand", f"setblock {ox + 2} {y} 3 redstone_block"]
+        add("fall_onto_extending_piston", build, t)
     mx = os.environ.get("REDSTONE_MAX")
     if mx:
         out = out[:int(mx)]
