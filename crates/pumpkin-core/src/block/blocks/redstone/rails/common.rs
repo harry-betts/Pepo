@@ -1,228 +1,391 @@
+//! Port of vanilla `RailState` / `BaseRailBlock` shape logic. The order of operations (which rail connects first,
+//! `removeSoftConnections`, `canConnectTo`, `hasNeighborRail`) is observable and must stay identical to vanilla.
+
 use std::sync::Arc;
 
 use pumpkin_data::{
     Block, BlockDirection, BlockStateId,
-    block_properties::{HorizontalFacing, RailShape, RailShapeStraight},
+    block_properties::{HorizontalFacing, RailShape},
+    tag::{self, Taggable},
 };
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::{BlockAccessor, BlockFlags};
 
 use crate::world::World;
 
-use super::{HorizontalFacingRailExt, Rail, RailElevation, RailProperties, StraightRailShapeExt};
+use super::RailProperties;
 
-pub(super) fn rail_placement_is_valid(world: &World, block: &Block, pos: &BlockPos) -> bool {
-    if !can_place_rail_at(world, pos) {
-        return false;
-    }
+const NORTH: (i32, i32, i32) = (0, 0, -1);
+const SOUTH: (i32, i32, i32) = (0, 0, 1);
+const WEST: (i32, i32, i32) = (-1, 0, 0);
+const EAST: (i32, i32, i32) = (1, 0, 0);
 
-    let state_id = world.get_block_state_id(pos);
-    let rail_props = RailProperties::new(state_id, block);
-    let rail_leaning_direction = match rail_props.shape() {
-        RailShape::AscendingNorth => Some(HorizontalFacing::North),
-        RailShape::AscendingSouth => Some(HorizontalFacing::South),
-        RailShape::AscendingEast => Some(HorizontalFacing::East),
-        RailShape::AscendingWest => Some(HorizontalFacing::West),
-        _ => None,
-    };
-
-    if let Some(direction) = rail_leaning_direction
-        && !can_place_rail_at(world, &pos.offset(direction.to_offset()).up())
-    {
-        return false;
-    }
-
-    true
+fn off(pos: &BlockPos, d: (i32, i32, i32)) -> BlockPos {
+    BlockPos::new(pos.0.x + d.0, pos.0.y + d.1, pos.0.z + d.2)
 }
 
+fn is_rail(world: &World, pos: &BlockPos) -> bool {
+    world.get_block(pos).has_tag(&tag::Block::MINECRAFT_RAILS)
+}
+
+/// Vanilla `BaseRailBlock.canSupportRigidBlock(level, pos.below())` for the rail at `pos`.
 pub(super) fn can_place_rail_at(world: &dyn BlockAccessor, pos: &BlockPos) -> bool {
     let state = world.get_block_state(&pos.down());
     state.is_side_solid(BlockDirection::Up)
 }
 
-pub(super) fn compute_placed_rail_shape(
-    world: &World,
-    block_pos: &BlockPos,
-    player_facing: HorizontalFacing,
-) -> RailShapeStraight {
-    let north = Rail::find_if_unlocked(world, block_pos, HorizontalFacing::North);
-    let south = Rail::find_if_unlocked(world, block_pos, HorizontalFacing::South);
-    let west = Rail::find_if_unlocked(world, block_pos, HorizontalFacing::West);
-    let east = Rail::find_if_unlocked(world, block_pos, HorizontalFacing::East);
-
-    let has_north_or_south = north.is_some() || south.is_some();
-    let has_east_or_west = west.is_some() || east.is_some();
-
-    let mut shape = if has_north_or_south && !has_east_or_west {
-        RailShapeStraight::NorthSouth
-    } else if has_east_or_west && !has_north_or_south {
-        RailShapeStraight::EastWest
-    } else {
-        player_facing.to_rail_shape_flat()
+/// Vanilla `BaseRailBlock.shouldBeRemoved`.
+pub(super) fn should_be_removed(world: &World, pos: &BlockPos, shape: RailShape) -> bool {
+    if !can_place_rail_at(world, pos) {
+        return true;
+    }
+    let toward = match shape {
+        RailShape::AscendingEast => EAST,
+        RailShape::AscendingWest => WEST,
+        RailShape::AscendingNorth => NORTH,
+        RailShape::AscendingSouth => SOUTH,
+        _ => return false,
     };
-
-    if shape == RailShapeStraight::NorthSouth {
-        if north.is_some_and(|r| r.elevation == RailElevation::Up) {
-            shape = RailShapeStraight::AscendingNorth;
-        }
-        if south.is_some_and(|r| r.elevation == RailElevation::Up) {
-            shape = RailShapeStraight::AscendingSouth;
-        }
-    } else if shape == RailShapeStraight::EastWest {
-        if east.is_some_and(|r| r.elevation == RailElevation::Up) {
-            shape = RailShapeStraight::AscendingEast;
-        }
-        if west.is_some_and(|r| r.elevation == RailElevation::Up) {
-            shape = RailShapeStraight::AscendingWest;
-        }
-    }
-
-    shape
+    !can_place_rail_at(world, &off(pos, toward))
 }
 
-/// Vanilla `onPlace` for straight rails reconnects them to neighbouring rails also when the block was set without a
-/// player (commands, pistons): recompute the shape from the neighbours, keeping the current axis when ambiguous.
-pub(super) fn reconnect_placed_rail(
-    world: &Arc<World>,
-    block: &Block,
+pub(super) struct RailState<'a> {
+    world: &'a Arc<World>,
+    pos: BlockPos,
+    block: &'a Block,
     state_id: BlockStateId,
-    block_pos: &BlockPos,
-) -> BlockStateId {
-    let mut props = RailProperties::new(state_id, block);
-    let facing = match props.shape() {
-        RailShape::EastWest | RailShape::AscendingEast | RailShape::AscendingWest => {
-            HorizontalFacing::East
-        }
-        _ => HorizontalFacing::North,
-    };
-    let shape = compute_placed_rail_shape(world, block_pos, facing);
-    if shape.as_shape() == props.shape() {
-        return state_id;
-    }
-    props.set_straight_shape(shape);
-    let new_state = props.to_state_id(block);
-    world.set_block_state(block_pos, new_state, BlockFlags::NOTIFY_ALL);
-    new_state
+    is_straight: bool,
+    connections: Vec<BlockPos>,
 }
 
-pub(super) fn update_flanking_rails_shape(
-    world: &Arc<World>,
-    block: &Block,
-    state_id: BlockStateId,
-    block_pos: &BlockPos,
-) {
-    for direction in RailProperties::new(state_id, block).directions() {
-        let Some(mut flanking_rail) =
-            Rail::find_with_elevation(world, block_pos.offset(direction.to_offset()))
-        else {
-            // Skip non-rail blocks
-            continue;
+impl<'a> RailState<'a> {
+    pub(super) fn new(
+        world: &'a Arc<World>,
+        pos: BlockPos,
+        block: &'a Block,
+        state_id: BlockStateId,
+    ) -> Self {
+        let props = RailProperties::new(state_id, block);
+        let mut state = Self {
+            world,
+            pos,
+            block,
+            state_id,
+            is_straight: !props.can_curve(),
+            connections: Vec::with_capacity(2),
         };
+        state.update_connections(props.shape());
+        state
+    }
 
-        let new_shape =
-            compute_flanking_rail_new_shape(world, &flanking_rail, direction.opposite());
+    pub(super) const fn state_id(&self) -> BlockStateId {
+        self.state_id
+    }
 
-        if new_shape != flanking_rail.properties.shape() {
-            flanking_rail.properties.set_shape(new_shape);
-            world.set_block_state(
-                &flanking_rail.position,
-                flanking_rail.properties.to_state_id(flanking_rail.block),
-                BlockFlags::NOTIFY_ALL,
-            );
+    fn update_connections(&mut self, shape: RailShape) {
+        let p = self.pos;
+        let (a, b) = match shape {
+            RailShape::NorthSouth => (off(&p, NORTH), off(&p, SOUTH)),
+            RailShape::EastWest => (off(&p, WEST), off(&p, EAST)),
+            RailShape::AscendingEast => (off(&p, WEST), off(&p, (1, 1, 0))),
+            RailShape::AscendingWest => (off(&p, (-1, 1, 0)), off(&p, EAST)),
+            RailShape::AscendingNorth => (off(&p, (0, 1, -1)), off(&p, SOUTH)),
+            RailShape::AscendingSouth => (off(&p, NORTH), off(&p, (0, 1, 1))),
+            RailShape::SouthEast => (off(&p, EAST), off(&p, SOUTH)),
+            RailShape::SouthWest => (off(&p, WEST), off(&p, SOUTH)),
+            RailShape::NorthWest => (off(&p, WEST), off(&p, NORTH)),
+            RailShape::NorthEast => (off(&p, EAST), off(&p, NORTH)),
+        };
+        self.connections.clear();
+        self.connections.push(a);
+        self.connections.push(b);
+    }
+
+    fn remove_soft_connections(&mut self) {
+        let mut i = 0;
+        while i < self.connections.len() {
+            match self.get_rail(&self.connections[i]) {
+                Some(rail) if rail.connects_to(self) => {
+                    self.connections[i] = rail.pos;
+                    i += 1;
+                }
+                _ => {
+                    self.connections.remove(i);
+                }
+            }
         }
     }
-}
 
-fn compute_flanking_rail_new_shape(
-    world: &World,
-    rail: &Rail,
-    flanking_from: HorizontalFacing,
-) -> RailShape {
-    let mut connected_towards = Vec::with_capacity(2);
-    let mut is_already_connected_to_elevated_rail = false;
+    fn has_rail(&self, pos: &BlockPos) -> bool {
+        is_rail(self.world, pos)
+            || is_rail(self.world, &pos.up())
+            || is_rail(self.world, &pos.down())
+    }
 
-    for neighbor_direction in rail.properties.directions() {
-        if neighbor_direction == flanking_from {
-            // Rails pointing to where the player placed are not connected
-            continue;
+    fn get_rail(&self, pos: &BlockPos) -> Option<RailState<'a>> {
+        for p in [*pos, pos.up(), pos.down()] {
+            let (block, state_id) = self.world.get_block_and_state_id(&p);
+            if block.has_tag(&tag::Block::MINECRAFT_RAILS) {
+                return Some(RailState::new(self.world, p, block, state_id));
+            }
         }
+        None
+    }
 
-        let Some(maybe_connected_rail) =
-            Rail::find_with_elevation(world, rail.position.offset(neighbor_direction.to_offset()))
-        else {
-            // Rails pointing to non-rail blocks are not connected
-            continue;
-        };
+    fn connects_to(&self, other: &RailState) -> bool {
+        self.has_connection(&other.pos)
+    }
 
-        if maybe_connected_rail
-            .properties
-            .directions()
+    fn has_connection(&self, pos: &BlockPos) -> bool {
+        self.connections
+            .iter()
+            .any(|c| c.0.x == pos.0.x && c.0.z == pos.0.z)
+    }
+
+    pub(super) fn count_potential_connections(&self) -> usize {
+        [NORTH, SOUTH, WEST, EAST]
             .into_iter()
-            .any(|d| d == neighbor_direction.opposite())
-        {
-            // Rails pointing to other rails that are pointing back are connected
-            connected_towards.push(neighbor_direction);
-            is_already_connected_to_elevated_rail =
-                maybe_connected_rail.elevation == RailElevation::Up;
-        }
+            .filter(|d| self.has_rail(&off(&self.pos, *d)))
+            .count()
     }
 
-    let new_neighbor_directions = match connected_towards.len() {
-        2 => {
-            // Do not update rails that are locked (aka fully connected)
-            return rail.properties.shape();
-        }
-        1 => [connected_towards[0], flanking_from],
-        0 => [flanking_from, flanking_from.opposite()],
-        _ => {
-            tracing::error!(
-                "Rails only have two sides, but got {}",
-                connected_towards.len()
-            );
-            return rail.properties.shape();
-        }
-    };
-
-    // Handle rails that want to be straight
-    if new_neighbor_directions
-        .iter()
-        .all(|d| *d == flanking_from || *d == flanking_from.opposite())
-    {
-        if rail.elevation == RailElevation::Down {
-            if is_already_connected_to_elevated_rail {
-                // Prioritize the South/West ascending
-                return match flanking_from {
-                    HorizontalFacing::South | HorizontalFacing::North => RailShape::AscendingSouth,
-                    HorizontalFacing::West | HorizontalFacing::East => RailShape::AscendingWest,
-                };
-            }
-
-            return flanking_from.to_rail_shape_ascending_towards().as_shape();
-        } else if is_already_connected_to_elevated_rail {
-            return connected_towards[0]
-                .to_rail_shape_ascending_towards()
-                .as_shape();
-        }
-
-        // Reset the shape to flat even if the rail already had good directions
-        return rail.get_new_rail_shape(new_neighbor_directions[0], new_neighbor_directions[1]);
+    fn can_connect_to(&self, other: &RailState) -> bool {
+        !self.connects_to(other) || self.connections.len() != 2
     }
 
-    // Handle straight rails that want to curve
-    if !rail.properties.can_curve() {
-        return if new_neighbor_directions[0] == HorizontalFacing::North
-            || new_neighbor_directions[0] == HorizontalFacing::South
-        {
-            if rail.elevation == RailElevation::Down {
-                // The rail is down so it should be ascending
-                flanking_from.to_rail_shape_ascending_towards().as_shape()
-            } else {
-                rail.get_new_rail_shape(new_neighbor_directions[0], new_neighbor_directions[1])
+    fn set_shape(&mut self, shape: RailShape) {
+        let mut props = RailProperties::new(self.state_id, self.block);
+        props.set_shape(shape);
+        self.state_id = props.to_state_id(self.block);
+    }
+
+    fn connect_to(&mut self, other: &RailState) {
+        self.connections.push(other.pos);
+        let p = self.pos;
+        let n = self.has_connection(&off(&p, NORTH));
+        let s = self.has_connection(&off(&p, SOUTH));
+        let w = self.has_connection(&off(&p, WEST));
+        let e = self.has_connection(&off(&p, EAST));
+        let mut shape = None;
+        if n || s {
+            shape = Some(RailShape::NorthSouth);
+        }
+        if w || e {
+            shape = Some(RailShape::EastWest);
+        }
+        if !self.is_straight {
+            if s && e && !n && !w {
+                shape = Some(RailShape::SouthEast);
             }
-        } else {
-            rail.properties.shape()
+            if s && w && !n && !e {
+                shape = Some(RailShape::SouthWest);
+            }
+            if n && w && !s && !e {
+                shape = Some(RailShape::NorthWest);
+            }
+            if n && e && !s && !w {
+                shape = Some(RailShape::NorthEast);
+            }
+        }
+        if shape == Some(RailShape::NorthSouth) {
+            if is_rail(self.world, &off(&p, NORTH).up()) {
+                shape = Some(RailShape::AscendingNorth);
+            }
+            if is_rail(self.world, &off(&p, SOUTH).up()) {
+                shape = Some(RailShape::AscendingSouth);
+            }
+        }
+        if shape == Some(RailShape::EastWest) {
+            if is_rail(self.world, &off(&p, EAST).up()) {
+                shape = Some(RailShape::AscendingEast);
+            }
+            if is_rail(self.world, &off(&p, WEST).up()) {
+                shape = Some(RailShape::AscendingWest);
+            }
+        }
+        self.set_shape(shape.unwrap_or(RailShape::NorthSouth));
+        self.world
+            .set_block_state(&self.pos, self.state_id, BlockFlags::NOTIFY_ALL);
+    }
+
+    fn has_neighbor_rail(&self, pos: &BlockPos) -> bool {
+        let Some(mut rail) = self.get_rail(pos) else {
+            return false;
         };
+        rail.remove_soft_connections();
+        self.can_connect_to(&rail)
     }
 
-    rail.get_new_rail_shape(new_neighbor_directions[0], new_neighbor_directions[1])
+    /// Vanilla `RailState.place`.
+    pub(super) fn place(&mut self, has_signal: bool, first: bool, default_shape: RailShape) {
+        let p = self.pos;
+        let (np, sp, wp, ep) = (
+            off(&p, NORTH),
+            off(&p, SOUTH),
+            off(&p, WEST),
+            off(&p, EAST),
+        );
+        let n = self.has_neighbor_rail(&np);
+        let s = self.has_neighbor_rail(&sp);
+        let w = self.has_neighbor_rail(&wp);
+        let e = self.has_neighbor_rail(&ep);
+        let mut shape = None;
+        let n_or_s = n || s;
+        let w_or_e = w || e;
+        if n_or_s && !w_or_e {
+            shape = Some(RailShape::NorthSouth);
+        }
+        if w_or_e && !n_or_s {
+            shape = Some(RailShape::EastWest);
+        }
+        let se = s && e;
+        let sw = s && w;
+        let ne = n && e;
+        let nw = n && w;
+        if !self.is_straight {
+            if se && !n && !w {
+                shape = Some(RailShape::SouthEast);
+            }
+            if sw && !n && !e {
+                shape = Some(RailShape::SouthWest);
+            }
+            if nw && !s && !e {
+                shape = Some(RailShape::NorthWest);
+            }
+            if ne && !s && !w {
+                shape = Some(RailShape::NorthEast);
+            }
+        }
+        if shape.is_none() {
+            if n_or_s && w_or_e {
+                shape = Some(default_shape);
+            } else if n_or_s {
+                shape = Some(RailShape::NorthSouth);
+            } else if w_or_e {
+                shape = Some(RailShape::EastWest);
+            }
+            if !self.is_straight {
+                if has_signal {
+                    if se {
+                        shape = Some(RailShape::SouthEast);
+                    }
+                    if sw {
+                        shape = Some(RailShape::SouthWest);
+                    }
+                    if ne {
+                        shape = Some(RailShape::NorthEast);
+                    }
+                    if nw {
+                        shape = Some(RailShape::NorthWest);
+                    }
+                } else {
+                    if nw {
+                        shape = Some(RailShape::NorthWest);
+                    }
+                    if ne {
+                        shape = Some(RailShape::NorthEast);
+                    }
+                    if sw {
+                        shape = Some(RailShape::SouthWest);
+                    }
+                    if se {
+                        shape = Some(RailShape::SouthEast);
+                    }
+                }
+            }
+        }
+        if shape == Some(RailShape::NorthSouth) {
+            if is_rail(self.world, &np.up()) {
+                shape = Some(RailShape::AscendingNorth);
+            }
+            if is_rail(self.world, &sp.up()) {
+                shape = Some(RailShape::AscendingSouth);
+            }
+        }
+        if shape == Some(RailShape::EastWest) {
+            if is_rail(self.world, &ep.up()) {
+                shape = Some(RailShape::AscendingEast);
+            }
+            if is_rail(self.world, &wp.up()) {
+                shape = Some(RailShape::AscendingWest);
+            }
+        }
+        let shape = shape.unwrap_or(default_shape);
+        self.update_connections(shape);
+        self.set_shape(shape);
+        if first || self.world.get_block_state_id(&self.pos) != self.state_id {
+            self.world
+                .set_block_state(&self.pos, self.state_id, BlockFlags::NOTIFY_ALL);
+            for i in 0..self.connections.len() {
+                let Some(mut rail) = self.get_rail(&self.connections[i]) else {
+                    continue;
+                };
+                rail.remove_soft_connections();
+                if rail.can_connect_to(self) {
+                    rail.connect_to(self);
+                }
+            }
+        }
+    }
+}
+
+/// Vanilla `BaseRailBlock.updateDir`: returns the resulting state.
+pub(super) fn update_dir(
+    world: &Arc<World>,
+    block: &Block,
+    pos: &BlockPos,
+    state_id: BlockStateId,
+    first: bool,
+) -> BlockStateId {
+    let shape = RailProperties::new(state_id, block).shape();
+    let has_signal = super::super::block_receives_redstone_power(world, pos);
+    let mut rail = RailState::new(world, *pos, block, state_id);
+    rail.place(has_signal, first, shape);
+    rail.state_id()
+}
+
+/// Vanilla `BaseRailBlock.onPlace` front half: `updateDir(first = true)`, then for straight rails
+/// `level.neighborChanged(pos, this)`. Returns the state after `updateDir`.
+pub(super) fn on_place_update(
+    world: &Arc<World>,
+    block: &Block,
+    pos: &BlockPos,
+    state_id: BlockStateId,
+    old_state_id: BlockStateId,
+) -> Option<BlockStateId> {
+    if Block::from_state_id(old_state_id) == block {
+        return None;
+    }
+    Some(update_dir(world, block, pos, state_id, true))
+}
+
+/// Vanilla `BaseRailBlock.getStateForPlacement` shape: east-west when facing east or west.
+pub(super) const fn placement_shape(facing: HorizontalFacing) -> RailShape {
+    match facing {
+        HorizontalFacing::East | HorizontalFacing::West => RailShape::EastWest,
+        _ => RailShape::NorthSouth,
+    }
+}
+
+/// Vanilla `block.defaultBlockState().isSignalSource()`.
+pub(super) fn is_signal_source(world: &World, block: &Block) -> bool {
+    BlockDirection::all().into_iter().any(|dir| {
+        world
+            .block_registry
+            .emits_redstone_power(block, block.default_state, dir)
+    })
+}
+
+/// Vanilla `BaseRailBlock.neighborChanged` removal part. Returns true when the rail was removed.
+pub(super) fn remove_if_needed(world: &Arc<World>, block: &Block, pos: &BlockPos) -> bool {
+    let (current, state_id) = world.get_block_and_state_id(pos);
+    if current != block {
+        return true;
+    }
+    let shape = RailProperties::new(state_id, block).shape();
+    if should_be_removed(world, pos, shape) {
+        world.break_block(pos, None, BlockFlags::NOTIFY_ALL);
+        return true;
+    }
+    false
 }
