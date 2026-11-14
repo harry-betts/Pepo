@@ -54,7 +54,7 @@ fn main() {
         return;
     }
     if args.get(1).map(String::as_str) == Some("structures") {
-        // structures <seed> <dimension> <corpus> <out>
+        // structures <seed> <dimension> <corpus> <out> [piece-trace]
         structures::run(&args[2..]);
         return;
     }

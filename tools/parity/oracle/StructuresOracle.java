@@ -51,6 +51,9 @@ public class StructuresOracle {
         }
         if (server == null || !server.isReady()) throw new IllegalStateException("server not ready");
         final MinecraftServer srv = server;
+        PrintStream pieceTrace = a.length > 2
+            ? new PrintStream(new BufferedOutputStream(new FileOutputStream(a[2]), 1 << 20), false, "UTF-8")
+            : null;
         try (PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(a[1]), 1 << 20), false, "UTF-8")) {
             for (String line : corpus) {
                 if (line.isBlank()) continue;
@@ -71,6 +74,18 @@ public class StructuresOracle {
                         var bb = s.getBoundingBox();
                         String id = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getKey(e.getKey()).getPath();
                         lines.add(id + " " + bb.minX() + " " + bb.minY() + " " + bb.minZ() + " " + bb.maxX() + " " + bb.maxY() + " " + bb.maxZ() + " " + s.getPieces().size());
+                        if (pieceTrace != null) {
+                            int index = 0;
+                            for (var piece : s.getPieces()) {
+                                var pieceBox = piece.getBoundingBox();
+                                String detail = piece instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece jigsaw
+                                    ? jigsaw.getGroundLevelDelta() + " " + jigsaw.getElement().getProjection() + " " + jigsaw.getPosition().getX() + " " + jigsaw.getPosition().getY() + " " + jigsaw.getPosition().getZ() + " " + jigsaw.getRotation() + " " + jigsaw.getElement()
+                                    : "other";
+                                pieceTrace.println("piece " + cx + " " + cz + " " + id + " " + index++ + " "
+                                    + pieceBox.minX() + " " + pieceBox.minY() + " " + pieceBox.minZ() + " "
+                                    + pieceBox.maxX() + " " + pieceBox.maxY() + " " + pieceBox.maxZ() + " " + detail);
+                            }
+                        }
                     }
                     Collections.sort(lines);
                     sb.append("chunk ").append(cx).append(' ').append(cz).append('\n');
@@ -81,6 +96,7 @@ public class StructuresOracle {
                 out.print(sb);
             }
         }
+        if (pieceTrace != null) pieceTrace.close();
         srv.halt(true);
         System.exit(0);
     }
