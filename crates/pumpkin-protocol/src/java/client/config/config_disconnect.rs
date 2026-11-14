@@ -1,5 +1,6 @@
 use pumpkin_data::packet::clientbound::config::DISCONNECT;
 use pumpkin_macros::java_packet;
+use pumpkin_util::text::TextComponent;
 
 use crate::ClientPacket;
 use crate::ser::NetworkWriteExt;
@@ -23,7 +24,7 @@ impl ClientPacket for CConfigDisconnect<'_> {
         mut write: impl std::io::Write,
         version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
-        // 26.3 sends the reason as a Component (network NBT), not a JSON string
-        write.write_component(&pumpkin_util::text::TextComponent::text(self.reason.to_string()), version)
+        // The reason is a text component (NBT since 1.20.3), not a plain string.
+        write.write_component(&TextComponent::text(self.reason.to_string()), version)
     }
 }
