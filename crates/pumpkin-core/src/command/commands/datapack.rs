@@ -522,7 +522,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
 
     let create_builder = literal("create").then(
         // `datapack create <id> <description>`: both required, as vanilla.
-        argument("id", StringArgumentType::SingleWord)
+        argument("id", StringArgumentType::QuotablePhrase)
             .then(argument("description", ComponentArgumentType).executes(DatapackCreateExecutor)),
     );
 

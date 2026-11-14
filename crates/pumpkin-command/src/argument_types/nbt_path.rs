@@ -691,10 +691,6 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for NbtPathArgumentType {
             }
         }
 
-        if nodes.is_empty() {
-            return Err(ERROR_INVALID_NODE.create(reader));
-        }
-
         let original = reader.string()[start..reader.cursor()].to_string();
         Ok(NbtPath::new(original, nodes, node_to_original_position))
     }

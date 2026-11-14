@@ -1,4 +1,4 @@
-use crate::command::argument_types::client_parsed::{ClientParsed, WordArgumentType};
+use crate::command::argument_types::client_parsed::{ClientParsed, EnumNameArgumentType};
 use pumpkin_data::noise_settings::NoiseSettings;
 use pumpkin_data::placed_feature::PlacedFeature as PlacedFeatureKey;
 use pumpkin_data::structures::{Structure, StructureKeys, StructureType};
@@ -717,11 +717,45 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                     argument(
                                         "rotation",
                                         ClientParsed::new(
-                                            WordArgumentType,
+                                            EnumNameArgumentType(&[
+                                                "none",
+                                                "clockwise_90",
+                                                "180",
+                                                "counterclockwise_90",
+                                            ]),
                                             JavaClientArgumentType::TemplateRotation,
                                         ),
                                     )
-                                    .executes(PlaceTemplateExecutor),
+                                    .executes(PlaceTemplateExecutor)
+                                    .then(
+                                        argument(
+                                            "mirror",
+                                            ClientParsed::new(
+                                                EnumNameArgumentType(&[
+                                                    "none",
+                                                    "left_right",
+                                                    "front_back",
+                                                ]),
+                                                JavaClientArgumentType::TemplateMirror,
+                                            ),
+                                        )
+                                        .executes(PlaceTemplateExecutor)
+                                        .then(
+                                            argument(
+                                                "integrity",
+                                                crate::command::argument_types::core::float::FloatArgumentType::new(0.0, 1.0),
+                                            )
+                                            .executes(PlaceTemplateExecutor)
+                                            .then(
+                                                argument("seed", IntegerArgumentType::any())
+                                                    .executes(PlaceTemplateExecutor)
+                                                    .then(
+                                                        literal("strict")
+                                                            .executes(PlaceTemplateExecutor),
+                                                    ),
+                                            ),
+                                        ),
+                                    ),
                                 ),
                         ),
                 ),

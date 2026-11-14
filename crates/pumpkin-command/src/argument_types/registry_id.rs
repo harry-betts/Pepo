@@ -5,8 +5,14 @@ use crate::argument_types::FromStringReader;
 use crate::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
 use crate::context::command_context::CommandContext;
 use crate::errors::command_syntax_error::CommandSyntaxError;
+use crate::errors::error_types::CommandErrorType;
 use crate::string_reader::StringReader;
 use crate::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
+
+static ERROR_UNKNOWN_RESOURCE: CommandErrorType<2> = CommandErrorType::new(
+    pumpkin_data::translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
+    pumpkin_data::translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
+);
 
 /// An [`Identifier`] out of a registry, shown to the client as `client`.
 ///
@@ -17,6 +23,9 @@ pub struct RegistryIdArgumentType {
     client: JavaClientArgumentType,
     names: Option<fn() -> Vec<String>>,
     examples: &'static [&'static str],
+    /// `(registry name, known ids)`: when set, unknown ids fail at parse time with
+    /// vanilla's `argument.resource.not_found` (cursor after the id).
+    known: Option<(&'static str, &'static [&'static str])>,
 }
 
 impl RegistryIdArgumentType {
@@ -26,7 +35,19 @@ impl RegistryIdArgumentType {
             client,
             names: None,
             examples: &["foo", "foo:bar"],
+            known: None,
         }
+    }
+
+    /// Validate parsed ids against `ids` (a vanilla `ResourceArgument` over `registry`).
+    #[must_use]
+    pub const fn known_ids(
+        mut self,
+        registry: &'static str,
+        ids: &'static [&'static str],
+    ) -> Self {
+        self.known = Some((registry, ids));
+        self
     }
 
     /// The ids come from `names`, which the client asks the server for.
@@ -40,6 +61,7 @@ impl RegistryIdArgumentType {
             client,
             names: Some(names),
             examples,
+            known: None,
         }
     }
 
@@ -96,7 +118,17 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for RegistryIdArgumentType
     type Item = Identifier;
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
-        Identifier::from_reader(reader)
+        let id = Identifier::from_reader(reader)?;
+        if let Some((registry, ids)) = self.known
+            && !ids.contains(&id.to_string().as_str())
+        {
+            return Err(ERROR_UNKNOWN_RESOURCE.create(
+                reader,
+                pumpkin_util::text::TextComponent::text(id.to_string()),
+                pumpkin_util::text::TextComponent::text(registry),
+            ));
+        }
+        Ok(id)
     }
 
     fn list_suggestions(

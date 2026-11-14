@@ -1,6 +1,6 @@
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{ClientParsed, WordArgumentType};
+use crate::command::argument_types::client_parsed::{CheckedWordArgumentType, ClientParsed};
 use crate::command::argument_types::component::ComponentArgumentType;
 use crate::command::argument_types::core::bool::BoolArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
@@ -455,6 +455,102 @@ const DISPLAY_SLOTS: [(&str, pumpkin_data::scoreboard::ScoreboardDisplaySlot); 1
         ("sidebar.team.white", S::TeamWhite),
     ]
 };
+
+const ERROR_INVALID_CRITERIA: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::ARGUMENT_CRITERIA_INVALID,
+    translation::java::ARGUMENT_CRITERIA_INVALID,
+);
+const ERROR_INVALID_DISPLAY_SLOT: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::ARGUMENT_SCOREBOARDDISPLAYSLOT_INVALID,
+    translation::java::ARGUMENT_SCOREBOARDDISPLAYSLOT_INVALID,
+);
+
+const TEAM_COLORS: [&str; 16] = [
+    "black",
+    "dark_blue",
+    "dark_green",
+    "dark_aqua",
+    "dark_red",
+    "dark_purple",
+    "gold",
+    "gray",
+    "dark_gray",
+    "blue",
+    "green",
+    "aqua",
+    "red",
+    "light_purple",
+    "yellow",
+    "white",
+];
+
+/// Vanilla custom stat ids (`minecraft:custom_stat` registry).
+const CUSTOM_STATS: [&str; 77] = [
+    "animals_bred", "aviate_one_cm", "bell_ring", "boat_one_cm", "clean_armor", "clean_banner",
+    "clean_shulker_box", "climb_one_cm", "crouch_one_cm", "damage_absorbed",
+    "damage_blocked_by_shield", "damage_dealt", "damage_dealt_absorbed", "damage_dealt_resisted",
+    "damage_resisted", "damage_taken", "deaths", "drop", "eat_cake_slice", "enchant_item",
+    "fall_one_cm", "fill_cauldron", "fish_caught", "fly_one_cm", "happy_ghast_one_cm",
+    "horse_one_cm", "inspect_dispenser", "inspect_dropper", "inspect_hopper",
+    "interact_with_anvil", "interact_with_beacon", "interact_with_blast_furnace",
+    "interact_with_brewingstand", "interact_with_campfire", "interact_with_cartography_table",
+    "interact_with_crafting_table", "interact_with_furnace", "interact_with_grindstone",
+    "interact_with_lectern", "interact_with_loom", "interact_with_smithing_table",
+    "interact_with_smoker", "interact_with_stonecutter", "jump", "leave_game", "minecart_one_cm",
+    "mob_kills", "nautilus_one_cm", "open_barrel", "open_chest", "open_enderchest",
+    "open_shulker_box", "pig_one_cm", "play_noteblock", "play_record", "play_time",
+    "player_kills", "pot_flower", "raid_trigger", "raid_win", "sleep_in_bed", "sneak_time",
+    "sprint_one_cm", "strider_one_cm", "swim_one_cm", "talked_to_villager", "target_hit",
+    "time_since_death", "time_since_rest", "total_world_time", "traded_with_villager",
+    "trigger_trapped_chest", "tune_noteblock", "use_cauldron", "walk_on_water_one_cm",
+    "walk_one_cm", "walk_under_water_one_cm",
+];
+
+/// Vanilla `ObjectiveCriteria.byName`: simple criteria, team kill criteria and stat criteria.
+fn criteria_is_valid(name: &str) -> bool {
+    if matches!(
+        name,
+        "dummy"
+            | "trigger"
+            | "health"
+            | "food"
+            | "air"
+            | "armor"
+            | "level"
+            | "deathCount"
+            | "playerKillCount"
+            | "totalKillCount"
+            | "xp"
+    ) {
+        return true;
+    }
+    if let Some(color) = name
+        .strip_prefix("teamkill.")
+        .or_else(|| name.strip_prefix("killedByTeam."))
+    {
+        return TEAM_COLORS.contains(&color);
+    }
+    let Some((stat_type, value)) = name.split_once(':') else {
+        return false;
+    };
+    let strip = |s: &str| {
+        let s = s.replace('.', ":");
+        s.strip_prefix("minecraft:").map_or(s.clone(), str::to_owned)
+    };
+    let (stat_type, value) = (strip(stat_type), strip(value));
+    if stat_type.contains(':') || value.contains(':') {
+        return false;
+    }
+    match stat_type.as_str() {
+        "broken" | "crafted" | "used" | "picked_up" | "dropped" => {
+            pumpkin_data::item::Item::from_registry_key(&value).is_some()
+        }
+        "mined" => pumpkin_data::Block::from_name(&format!("minecraft:{value}")).is_some(),
+        "killed" | "killed_by" => pumpkin_data::entity::EntityType::from_name(&value).is_some(),
+        "custom" => CUSTOM_STATS.contains(&value.as_str()),
+        _ => false,
+    }
+}
 
 const DISPLAY_ALREADY_EMPTY: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_DISPLAY_ALREADYEMPTY,
@@ -1138,7 +1234,11 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                 argument(
                                     ARG_CRITERION,
                                     ClientParsed::new(
-                                        WordArgumentType,
+                                        CheckedWordArgumentType {
+                                            valid: criteria_is_valid,
+                                            error: &ERROR_INVALID_CRITERIA,
+                                            cursor_at_start: true,
+                                        },
                                         JavaClientArgumentType::ObjectiveCriteria,
                                     ),
                                 )
@@ -1225,7 +1325,13 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             argument(
                                 "slot",
                                 ClientParsed::new(
-                                    WordArgumentType,
+                                    CheckedWordArgumentType {
+                                        valid: |name| {
+                                            DISPLAY_SLOTS.iter().any(|(slot, _)| *slot == name)
+                                        },
+                                        error: &ERROR_INVALID_DISPLAY_SLOT,
+                                        cursor_at_start: false,
+                                    },
                                     JavaClientArgumentType::ScoreboardSlot,
                                 ),
                             )

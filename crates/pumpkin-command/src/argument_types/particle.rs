@@ -15,6 +15,11 @@ pub const ERROR_UNKNOWN_PARTICLE: CommandErrorType<1> = CommandErrorType::new(
     translation::bedrock::COMMANDS_PARTICLE_NOTFOUND,
 );
 
+pub const ERROR_INVALID_OPTIONS: CommandErrorType<1> = CommandErrorType::new(
+    "particle.invalidOptions",
+    "particle.invalidOptions",
+);
+
 pub struct ParticleArgumentType;
 
 impl<S: crate::source::CommandSource> ArgumentType<S> for ParticleArgumentType {
@@ -22,11 +27,38 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ParticleArgumentType {
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
         let identifier = Identifier::from_reader(reader)?;
-        Particle::from_name(identifier.path())
+        let particle = Particle::from_name(identifier.path())
             .or_else(|| Particle::from_name(&identifier.to_string()))
             .ok_or_else(|| {
                 ERROR_UNKNOWN_PARTICLE.create(reader, TextComponent::text(identifier.to_string()))
-            })
+            })?;
+        // Vanilla: optional SNBT options decoded with the particle type's codec. Only the
+        // presence of the options for types with required fields is validated here.
+        if reader.peek() == Some('{') {
+            crate::snbt::SnbtParser::parse_for_commands(reader)?;
+        } else if matches!(
+            identifier.path(),
+            "dust"
+                | "dust_color_transition"
+                | "block"
+                | "block_marker"
+                | "falling_dust"
+                | "dust_pillar"
+                | "item"
+                | "entity_effect"
+                | "effect"
+                | "instant_effect"
+                | "sculk_charge"
+                | "shriek"
+                | "vibration"
+                | "trail"
+                | "tinted_leaves"
+                | "flash"
+        ) {
+            return Err(ERROR_INVALID_OPTIONS
+                .create_without_context(TextComponent::text("Missing required options")));
+        }
+        Ok(particle)
     }
 
     fn client_side_parser(&self) -> JavaClientArgumentType {

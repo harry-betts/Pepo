@@ -39,6 +39,11 @@ pub const ERROR_NOT_SUMMONABLE_ENTITY: CommandErrorType<1> = CommandErrorType::n
 /// if you juste want the [`ResourceKey`] use the [`ResourceKeyArgument::get_registry_key`] function
 pub struct ResourceKeyArgument(pub &'static Identifier);
 
+static ERROR_RESOURCE_NOT_FOUND: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
+    translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
+);
+
 pub static ERROR_INVALID: CommandErrorType<0> = CommandErrorType::new(
     translation::java::ARGUMENT_ID_INVALID,
     translation::java::ARGUMENT_ID_INVALID,
@@ -49,6 +54,17 @@ impl ArgumentType<CommandSource> for ResourceKeyArgument {
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
         let identifier = Identifier::from_reader(reader)?;
+        if self.0 == BIOME_REGISTRY
+            && !(identifier.is_vanilla()
+                && pumpkin_data::biome::Biome::from_name(identifier.path()).is_some())
+        {
+            // Vanilla reads biomes with a `ResourceArgument`: unknown ids fail at parse time.
+            return Err(ERROR_RESOURCE_NOT_FOUND.create(
+                reader,
+                TextComponent::text(identifier.to_string()),
+                TextComponent::text(self.0.to_string()),
+            ));
+        }
         Ok(ResourceKey::new(self.0.clone(), identifier))
     }
 
