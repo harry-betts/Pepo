@@ -12,7 +12,7 @@ pumpkin-util.workspace = true
 pumpkin-world.workspace = true
 pumpkin-config.workspace = true
 pumpkin-command.workspace = true
-pumpkin-data.workspace = true
+pumpkin-data = { workspace = true, features = ["game_rules"] }
 pumpkin-core.workspace = true
 pumpkin-protocol.workspace = true
 pumpkin-inventory.workspace = true
