@@ -112,13 +112,14 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemStackArgumentType 
                 break;
             }
         }
-        let raw_id = &reader.string()[start..reader.cursor()];
-        let item = Item::from_registry_key(raw_id).ok_or_else(|| {
+        let raw_id = reader.string()[start..reader.cursor()].to_string();
+        let item = Item::from_registry_key(&raw_id).ok_or_else(|| {
             let full_name = if raw_id.contains(':') {
                 raw_id.to_string()
             } else {
                 format!("minecraft:{raw_id}")
             };
+            reader.set_cursor(start);
             ERROR_UNKNOWN_ITEM.create(reader, TextComponent::text(full_name))
         })?;
 

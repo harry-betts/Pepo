@@ -16,7 +16,7 @@ use crate::command::argument_types::FromStringReader;
 use crate::command::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
 use crate::command::argument_types::client_parsed::ClientParsed;
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
-use crate::command::argument_types::core::double::DoubleArgumentType;
+use crate::command::argument_types::core::float::FloatArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::context::command_context::CommandContext;
 use crate::command::context::command_source::CommandSource;
@@ -1037,7 +1037,7 @@ impl CommandExecutor for ComputeFloatExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let provider = ProviderArgumentType::get(context, ARG_FLOAT_PROVIDER)?;
         let scale = if self.has_scale {
-            DoubleArgumentType::get(context, ARG_SCALE)?
+            f64::from(FloatArgumentType::get(context, ARG_SCALE)?)
         } else {
             1.0
         };
@@ -1225,17 +1225,7 @@ fn add_provider_nodes<B: ArgumentBuilder>(builder: B, target_type: TargetType) -
                     has_scale: false,
                 })
                 .then(
-                    argument(
-                        ARG_SCALE,
-                        // Vanilla's scale is a float.
-                        ClientParsed::new(
-                            DoubleArgumentType::any(),
-                            JavaClientArgumentType::Float {
-                                min: None,
-                                max: None,
-                            },
-                        ),
-                    )
+                    argument(ARG_SCALE, FloatArgumentType::any())
                     .executes(ComputeFloatExecutor {
                         target_type,
                         has_scale: true,

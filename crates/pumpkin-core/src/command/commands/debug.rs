@@ -6,7 +6,9 @@ use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry
 use pumpkin_util::text::TextComponent;
 
 use crate::command::CommandSender;
-use crate::command::argument_builder::{ArgumentBuilder, command, literal};
+use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
+use crate::command::argument_types::function::FunctionArgumentType;
+use crate::data::datapack::FunctionExecutionError;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
@@ -48,6 +50,60 @@ impl CommandExecutor for DebugStartExecutor {
         );
 
         Ok(1)
+    }
+}
+
+const ERROR_FUNCTION_UNKNOWN: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
+    translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
+);
+
+const ERROR_FUNCTION_TRACE_FAILED: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_DEBUG_FUNCTION_TRACEFAILED,
+    translation::java::COMMANDS_DEBUG_FUNCTION_TRACEFAILED,
+);
+
+/// `debug function <name>`: runs the function(s) and reports the count.
+/// KNOWN GAP: vanilla also writes a per-command trace file; only a header file is written here.
+struct DebugFunctionExecutor;
+
+impl CommandExecutor for DebugFunctionExecutor {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        let name = FunctionArgumentType::get(context, "name")?;
+        let server = context.server();
+        let outcome = server
+            .datapack_manager
+            .execute_function_with_outcome(server, &context.source, name)
+            .map_err(|error| match error {
+                FunctionExecutionError::UnknownFunction(_) => {
+                    ERROR_FUNCTION_UNKNOWN.create_without_context(TextComponent::text(name.to_string()))
+                }
+                _ => ERROR_FUNCTION_TRACE_FAILED.create_without_context(),
+            })?;
+        let count = outcome.executed_count;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let file = format!("debug/functions/debug-trace-{stamp}.txt");
+        if std::fs::create_dir_all("debug/functions").is_err()
+            || std::fs::write(&file, format!("# trace of {name}: {count} command(s)\n")).is_err()
+        {
+            return Err(ERROR_FUNCTION_TRACE_FAILED.create_without_context());
+        }
+        let key = if name.starts_with('#') {
+            translation::java::COMMANDS_DEBUG_FUNCTION_SUCCESS_MULTIPLE
+        } else {
+            translation::java::COMMANDS_DEBUG_FUNCTION_SUCCESS_SINGLE
+        };
+        let mut args = vec![TextComponent::text(count.to_string())];
+        if name.starts_with('#') {
+            args.push(TextComponent::text(name.to_string()));
+        }
+        args.push(TextComponent::text(file));
+        context
+            .source
+            .send_feedback(TextComponent::translate_cross(key, key, args), true);
+        Ok(count as i32)
     }
 }
 
@@ -100,6 +156,13 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         command("debug", DESCRIPTION)
             .requires(PERMISSION)
             .then(literal("start").executes(DebugStartExecutor))
-            .then(literal("stop").executes(DebugStopExecutor)),
+            .then(literal("stop").executes(DebugStopExecutor))
+            .then(
+                literal("function").then(
+                    argument("name", FunctionArgumentType)
+                        .suggests(super::function::FunctionSuggestionProvider)
+                        .executes(DebugFunctionExecutor),
+                ),
+            ),
     );
 }

@@ -462,7 +462,19 @@ macro_rules! build_branches {
                 has_clock: $has_clock,
             }))
             .then(
-                argument("timeline", IdentifierArgumentType)
+                argument(
+                    "timeline",
+                    RegistryIdArgumentType::resource(Identifier::vanilla_static("timeline"))
+                        .known_ids(
+                            "minecraft:timeline",
+                            &[
+                                "minecraft:day",
+                                "minecraft:early_game",
+                                "minecraft:moon",
+                                "minecraft:villager_schedule",
+                            ],
+                        ),
+                )
                     .executes(QueryExecutor {
                         mode: QueryMode::Timeline,
                         has_clock: $has_clock,
@@ -502,7 +514,10 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     let of_clock_node = literal("of").then(build_branches!(
         argument(
             "clock",
-            RegistryIdArgumentType::resource(Identifier::vanilla_static("world_clock"))
+            RegistryIdArgumentType::resource(Identifier::vanilla_static("world_clock")).known_ids(
+                "minecraft:world_clock",
+                &["minecraft:overworld", "minecraft:the_end"]
+            )
         ),
         true
     ));

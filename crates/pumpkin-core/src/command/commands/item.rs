@@ -14,13 +14,15 @@ use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{ClientParsed, IdStringArgumentType};
+use crate::command::argument_types::client_parsed::{
+    ClientParsed, ResourceOrIdStringArgumentType,
+};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::core::string::StringArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::item::ItemStackArgumentType;
-use crate::command::argument_types::slot::{SlotArgumentType, SlotsArgumentType};
+use crate::command::argument_types::slot::SlotsArgumentType;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
@@ -71,7 +73,7 @@ impl CommandExecutor for BlockReplaceExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let world = context.source.world();
         let pos = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
-        let slot = SlotArgumentType::get(context, "slots")?;
+        let slot = SlotsArgumentType::get_single(context, "slots")?;
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
         let item = parsed_stack.item;
         let count = if self.has_count {
@@ -139,7 +141,7 @@ impl CommandExecutor for EntityReplaceExecutor {
     #[expect(clippy::too_many_lines)]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_entities(context, "target")?;
-        let mojang_slot = SlotArgumentType::get(context, "slots")?;
+        let mojang_slot = SlotsArgumentType::get_single(context, "slots")?;
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
         let item = parsed_stack.item;
         let count = if self.has_count {
@@ -680,7 +682,7 @@ impl CommandExecutor for ItemFromExecutor {
 
         if self.destination_entity {
             let targets = EntityArgumentType::get_entities(context, "target")?;
-            let destination_slot = SlotArgumentType::get(context, "slots")?;
+            let destination_slot = SlotsArgumentType::get_single(context, "slots")?;
             let mut modified = 0;
             for target in &targets {
                 modified += put_entity_slot(target.as_ref(), destination_slot, stack.clone());
@@ -713,7 +715,7 @@ impl CommandExecutor for ItemFromExecutor {
             Ok(modified)
         } else {
             let position = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
-            let destination_slot = SlotArgumentType::get(context, "slots")?;
+            let destination_slot = SlotsArgumentType::get_single(context, "slots")?;
             let block_entity = context.world().get_block_entity(&position).ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -953,7 +955,7 @@ fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgu
     .then(
         argument(
             "modifier",
-            ClientParsed::new(IdStringArgumentType, JavaClientArgumentType::LootModifier),
+            ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootModifier),
         )
         .suggests(ItemModifierSuggestions)
         .executes(ItemFromExecutor {
@@ -982,7 +984,7 @@ fn item_from_sources(destination_entity: bool) -> LiteralArgumentBuilder {
 fn item_modifier_argument(target_entity: bool) -> RequiredArgumentBuilder {
     argument(
         "modifier",
-        ClientParsed::new(IdStringArgumentType, JavaClientArgumentType::LootModifier),
+        ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootModifier),
     )
     .suggests(ItemModifierSuggestions)
     .executes(ItemModifyExecutor { target_entity })
@@ -1037,7 +1039,7 @@ fn item_set_from_node(
     .then(
         argument(
             "modifier",
-            ClientParsed::new(IdStringArgumentType, JavaClientArgumentType::LootModifier),
+            ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootModifier),
         )
         .suggests(ItemModifierSuggestions)
         .executes(ItemSetExecutor {
@@ -1110,7 +1112,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         argument("target", BlockPosArgumentType).then(
             argument(
                 "slots",
-                ClientParsed::new(SlotArgumentType, JavaClientArgumentType::SlotSource),
+                ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
             )
             .then(item_from_sources(false))
             .then(literal("with").then(block_item_node())),
@@ -1121,7 +1123,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         argument("target", EntityArgumentType::Entities).then(
             argument(
                 "slots",
-                ClientParsed::new(SlotArgumentType, JavaClientArgumentType::SlotSource),
+                ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
             )
             .then(item_from_sources(true))
             .then(literal("with").then(entity_item_node())),

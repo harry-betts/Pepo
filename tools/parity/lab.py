@@ -100,6 +100,24 @@ def build_oracle(name):
     return out
 
 
+def build_agent(name="ParityAgent"):
+    """Compile oracle/<name>.java and package it as a java agent jar (Premain-Class: name). Returns the jar path."""
+    src = PARITY / "oracle" / f"{name}.java"
+    out = LOCAL / "agents" / f"{name}-{sha(file_sha(src), jar_id())[:16]}"
+    jar_path = out / f"{name}.jar"
+    if not jar_path.exists():
+        shutil.rmtree(out, ignore_errors=True)
+        (out / "classes").mkdir(parents=True)
+        r = subprocess.run(["javac", "-nowarn", "-proc:none", "-d", str(out / "classes"), "-cp", classpath(), str(src)], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f"javac failed for {name}:\n{r.stderr}")
+        (out / "MANIFEST.MF").write_text(f"Premain-Class: {name}\nCan-Retransform-Classes: false\n")
+        r = subprocess.run(["jar", "cfm", str(jar_path), str(out / "MANIFEST.MF"), "-C", str(out / "classes"), "."], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f"jar failed for {name}:\n{r.stderr}")
+    return jar_path
+
+
 def run_oracle(name, corpus_path, *args, cache=True):
     """Run the vanilla oracle on a corpus file; results are cached by (oracle, corpus, jar)."""
     classes = build_oracle(name)
