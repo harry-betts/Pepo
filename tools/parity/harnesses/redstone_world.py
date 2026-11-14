@@ -758,6 +758,15 @@ def scenarios():
             y = Y0
             return [c.format(a=ox + 3, b=ox + 4, c=ox + 2, y=y, y1=y + 1) for c in cmds]
         add(name, build, 2)
+    # scenario plug-ins (tools/parity/scenarios/*.py): one file per area so parallel work does not conflict
+    import importlib.util
+    import types
+    ctx = types.SimpleNamespace(Y0=Y0, walls=walls, os=os, json=json)
+    for plug in sorted((Path(__file__).resolve().parent.parent / "scenarios").glob("*.py")):
+        spec = importlib.util.spec_from_file_location(f"redstone_scenarios_{plug.stem}", plug)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.register(add, ctx)
     mx = os.environ.get("REDSTONE_MAX")
     if mx:
         out = out[:int(mx)]
@@ -1019,6 +1028,13 @@ def run(lab, fresh=False, show=8):
     _PROBE = lab.probe_binary()  # build once up front, workers only run the binary
     t0 = time.time()
     results = {}
+    lockf = None
+    if len(instances) > 400 and os.environ.get("REDSTONE_NOLOCK") != "1":
+        import fcntl
+        lockf = open("/tmp/parity-full.lock", "w")
+        print("  waiting for the machine-wide full-corpus lock (/tmp/parity-full.lock)...", flush=True)
+        fcntl.flock(lockf, fcntl.LOCK_EX)
+        t0 = time.time()
     if len(_SHARDS) == 1:
         si, n, bad_list, perr = _shard_job(0)
         results[si] = (n, bad_list, perr)
@@ -1026,6 +1042,8 @@ def run(lab, fresh=False, show=8):
         with cf.ProcessPoolExecutor(max_workers=len(_SHARDS), mp_context=mp.get_context("fork")) as pool:
             for si, n, bad_list, perr in pool.map(_shard_job, range(len(_SHARDS))):
                 results[si] = (n, bad_list, perr)
+    if lockf:
+        lockf.close()
     bad = 0
     by_name = collections.Counter()
     errs = []
