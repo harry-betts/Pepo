@@ -697,6 +697,67 @@ def scenarios():
             return [f"setblock {ox + x} {y + dy} {z} {k}" for x, dy, z, k in _cells]
         for t in (4, 12, 40):
             add(f"piston_machine_{_i}", build, t)
+    # --- note block instruments by the block below / above, and powered states ---
+    nb_below = ["stone", "oak_planks", "sand", "glass", "white_wool", "clay", "gold_block", "packed_ice", "bone_block", "iron_block", "soul_sand",
+                "pumpkin", "emerald_block", "hay_block", "glowstone", "copper_block", "air", "water", "oak_trapdoor", "dirt", "netherrack"]
+    for b in nb_below:
+        def build(ox, b=b):
+            y = Y0
+            c = [f"setblock {ox + 3} {y} 3 {b}"] if b != "air" else []
+            return c + [f"setblock {ox + 3} {y + 1} 3 note_block", f"setblock {ox + 4} {y + 1} 3 redstone_block"]
+        add("noteblock_below_" + b, build, 3)
+    for sk in ("skeleton_skull", "zombie_head", "creeper_head", "piglin_head", "dragon_head", "player_head", "wither_skeleton_skull"):
+        def build(ox, sk=sk):
+            y = Y0
+            return [f"setblock {ox + 3} {y} 3 note_block", f"setblock {ox + 3} {y + 1} 3 {sk}", f"setblock {ox + 4} {y} 3 redstone_block"]
+        add("noteblock_head_" + sk, build, 3)
+    # --- torch burnout and fast toggling ---
+    for cycles in (4, 8, 12):
+        for t in (2, 20, 80):
+            def build(ox, cycles=cycles):
+                y = Y0
+                c = [f"setblock {ox + 3} {y} 3 stone", f"setblock {ox + 3} {y + 1} 3 redstone_torch", f"setblock {ox + 4} {y + 1} 3 redstone_wire",
+                     f"setblock {ox + 5} {y + 1} 3 redstone_lamp"]
+                for _ in range(cycles):
+                    c += [f"setblock {ox + 2} {y} 3 redstone_block", "tick 1", f"setblock {ox + 2} {y} 3 air", "tick 1"]
+                return c
+            add(f"torch_burnout_{cycles}", build, t)
+    # --- crafter crafting (pulse) ---
+    for orient in ("east_up", "down_north", "north_up"):
+        for t in (1, 3, 6, 12):
+            def build(ox, orient=orient):
+                y = Y0
+                c = [f"setblock {ox + 3} {y} 3 crafter[orientation={orient}]"]
+                c += [f"item replace block {ox + 3} {y} 3 container.{i} with oak_planks" for i in (0, 1, 2, 3, 5, 6, 7, 8)]
+                tgt = {"east_up": (ox + 4, y, 3), "down_north": (ox + 3, y - 1, 3), "north_up": (ox + 3, y, 2)}[orient]
+                c += [f"setblock {tgt[0]} {tgt[1]} {tgt[2]} chest", f"setblock {ox + 3} {y + 1} 3 redstone_block"]
+                return c
+            add(f"crafter_pulse_{orient}", build, t)
+    # --- more rails and slopes ---
+    for t in (0, 1, 2, 4):
+        def build(ox):
+            y = Y0
+            c = [f"setblock {ox} {y} 3 redstone_block"]
+            c += [f"setblock {ox + 1 + i} {y} 3 activator_rail" for i in range(5)]
+            c += [f"setblock {ox + 6} {y} 3 powered_rail[shape=east_west]", f"setblock {ox + 7} {y + 1} 3 powered_rail[shape=ascending_east]",
+                  f"setblock {ox + 8} {y + 1} 3 rail[shape=east_west]", f"setblock {ox + 7} {y} 3 stone"]
+            return c
+        add("rail_chain_slopes", build, t)
+    for t in (1, 3, 6, 25, 45):
+        def build(ox):
+            y = Y0
+            return [f"setblock {ox + 1} {y} 3 comparator[facing=east,mode=compare]", f"setblock {ox + 2} {y} 3 redstone_wire", f"setblock {ox + 3} {y} 3 redstone_lamp",
+                    f"setblock {ox} {y} 3 item_frame[facing=up]"] if False else [f"setblock {ox + 1} {y} 3 comparator[facing=east,mode=compare]", f"setblock {ox + 2} {y} 3 redstone_wire",
+                                                                           f"setblock {ox + 3} {y} 3 redstone_lamp", f"summon item_frame {ox + 0.5} {y + 0.5} 3.5 {{Facing:5b,Item:{{id:\"minecraft:stone\",count:1}},ItemRotation:3b}}"]
+        add("comparator_reads_item_frame", build, t)
+    for name, cmds in (("rail_lone_supported", ["setblock {a} {y} 3 powered_rail[shape=east_west]"]),
+                       ("rail_lone_unsupported", ["setblock {a} {y1} 3 rail[shape=east_west]"]),
+                       ("rail_next_to_slope", ["setblock {a} {y} 3 stone", "setblock {a} {y1} 3 powered_rail[shape=ascending_east]", "setblock {b} {y1} 3 rail[shape=east_west]"]),
+                       ("rail_slope_with_neighbor", ["setblock {a} {y} 3 stone", "setblock {a} {y1} 3 powered_rail[shape=ascending_east]", "setblock {c} {y} 3 powered_rail[shape=east_west]"])):
+        def build(ox, cmds=cmds):
+            y = Y0
+            return [c.format(a=ox + 3, b=ox + 4, c=ox + 2, y=y, y1=y + 1) for c in cmds]
+        add(name, build, 2)
     mx = os.environ.get("REDSTONE_MAX")
     if mx:
         out = out[:int(mx)]
