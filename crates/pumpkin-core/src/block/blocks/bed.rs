@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::block::entities::bed::BedBlockEntity;
 use pumpkin_data::block_properties::BedPart;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::tag::{Block as BlockTag, Taggable};
@@ -92,9 +91,7 @@ impl BlockBehaviour for BedBlock {
 
     fn placed(&self, args: PlacedArgs<'_>) {
         {
-            let bed_entity = BedBlockEntity::new(*args.position);
-            args.world.add_block_entity(Arc::new(bed_entity));
-
+            // Vanilla 26.3 beds have no block entity (the colour lives in the block), so none is created.
             let mut bed_head_props = BedProperties::default(args.block);
             bed_head_props.facing = BedProperties::from_state_id(args.state_id).facing;
             bed_head_props.part = BedPart::Head;
@@ -105,9 +102,6 @@ impl BlockBehaviour for BedBlock {
                 bed_head_props.to_state_id(args.block),
                 BlockFlags::NOTIFY_ALL | BlockFlags::SKIP_BLOCK_ADDED_CALLBACK,
             );
-
-            let bed_head_entity = BedBlockEntity::new(bed_head_pos);
-            args.world.add_block_entity(Arc::new(bed_head_entity));
         }
     }
 

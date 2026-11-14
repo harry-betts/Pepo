@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::block::entities::{has_block_block_entity, piston::PistonBlockEntity};
+use crate::block::entities::piston::PistonBlockEntity;
 use crate::entity::EntityBase;
 use pumpkin_data::BlockId;
 use pumpkin_data::{
@@ -70,7 +70,8 @@ impl PistonBlock {
             pumpkin_data::block_state::PistonBehavior::PushOnly => return dir == piston_dir,
             _ => {}
         }
-        !has_block_block_entity(block)
+        // Vanilla `PistonBaseBlock.isPushable` ends with `!state.hasBlockEntity()`.
+        state.block_entity_type == u16::MAX
     }
 }
 
