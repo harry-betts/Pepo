@@ -11,7 +11,7 @@ use crate::{
 use pumpkin_data::{
     Block, BlockDirection, BlockState, BlockStateId,
     damage::DamageType,
-    fluid::{Falling, Fluid, FluidProperties, Level},
+    fluid::Fluid,
     tag::{self, Taggable},
     world::WorldEvent,
 };
@@ -19,7 +19,6 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::{vector2::Vector2, vector3::Vector3};
 use pumpkin_world::{tick::TickPriority, world::BlockFlags};
 use std::sync::Arc;
-type FlowingFluidProperties = pumpkin_data::fluid::FlowingWaterLikeFluidProperties;
 
 pub struct FlowingLava;
 
@@ -273,26 +272,55 @@ impl FlowingFluid for FlowingLava {
         world.level_info.load().game_rules.lava_source_conversion
     }
 
-    fn spread_to(&self, world: &Arc<World>, fluid: &Fluid, pos: &BlockPos, state_id: BlockStateId) {
-        let new_props = FlowingFluidProperties::from_state_id(state_id, fluid);
-        let current_state_id = world.get_block_state_id(pos);
-        let block = Block::from_state_id(current_state_id);
-
-        if new_props.level == Level::L8 && new_props.falling == Falling::True {
-            // Stone creation when lava meets water
-            if block == &Block::WATER {
-                world.set_block_state(pos, Block::STONE.default_state.id, BlockFlags::NOTIFY_ALL);
+    /// Vanilla `LavaFluid.spreadTo`: lava falling into water turns it to stone.
+    fn spread_to(
+        &self,
+        world: &Arc<World>,
+        fluid: &Fluid,
+        pos: &BlockPos,
+        state_id: BlockStateId,
+        down: bool,
+    ) {
+        if down {
+            let target = super::flowing_trait::fl_at(world, pos);
+            if target.fluid.matches_type(&Fluid::WATER) {
+                let current_state_id = world.get_block_state_id(pos);
+                if Block::from_state_id(current_state_id) == &Block::WATER {
+                    world.set_block_state(
+                        pos,
+                        Block::STONE.default_state.id,
+                        BlockFlags::NOTIFY_ALL,
+                    );
+                }
                 world.sync_world_event(WorldEvent::LavaFizz, *pos, 0);
                 return;
             }
         }
-
-        // Don't flow into waterlogged blocks
-        if block.is_waterlogged(current_state_id) {
+        // Default `FlowingFluid.spreadTo`
+        let mut event = crate::plugin::api::events::block::block_from_to::BlockFromToEvent::new(
+            *pos,
+            *pos,
+            &pumpkin_data::Block::LAVA,
+        );
+        if let Some(server) = world.server.upgrade() {
+            server.plugin_manager.fire_blocking(&server, &mut event);
+        }
+        if event.cancelled {
             return;
         }
+        let current = world.get_block_state_id(pos);
+        if !current.to_state().is_air() {
+            self.before_destroying_block(world, pos);
+            let block = Block::from_state_id(current);
+            if block.id != Block::WATER.id && block.id != Block::LAVA.id {
+                world.break_block(pos, None, BlockFlags::NOTIFY_ALL);
+            }
+        }
+        world.set_block_state(pos, state_id, BlockFlags::NOTIFY_ALL);
+        let _ = fluid;
+    }
 
-        // Delegate quiescence, replacement and scheduling to the shared helper
-        self.apply_spread(world, fluid, pos, state_id, new_props);
+    fn before_destroying_block(&self, world: &Arc<World>, pos: &BlockPos) {
+        world.sync_world_event(WorldEvent::LavaFizz, *pos, 0);
     }
 }
