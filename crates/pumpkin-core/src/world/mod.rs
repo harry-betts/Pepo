@@ -2507,6 +2507,12 @@ impl World {
         self.world_random().random.next_bounded_i32(bound)
     }
 
+    /// vanilla `Direction.Plane.HORIZONTAL.getRandomDirection(level.random)`.
+    pub fn random_horizontal(&self) -> pumpkin_data::block_properties::HorizontalFacing {
+        let dirs = pumpkin_data::BlockDirection::horizontal_worldgen();
+        dirs[self.random_int(dirs.len() as i32) as usize]
+    }
+
     /// vanilla `Level.random.nextFloat()`.
     pub fn random_float(&self) -> f32 {
         self.world_random().random.next_f32()

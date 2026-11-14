@@ -68,7 +68,7 @@ FAMILIES = {
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
     "bamboo": [f"fill 0 {Y-1} 28 31 {Y-1} 28 dirt", f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
 }
-DEFAULT = ["wheat"]
+DEFAULT = ["wheat", "beetroot_carrot", "stems"]
 
 
 def families():
