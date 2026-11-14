@@ -97,11 +97,14 @@ pub trait FlowingFluid: Send + Sync {
                 let new_state_id = new_state.to_state_id(fluid);
 
                 if new_state_id != current_block_state_id {
-                    world.set_block_state(block_pos, new_state_id, BlockFlags::NOTIFY_ALL);
+                    // Vanilla `FlowingFluid.tick`: `setBlock(pos, state, 2)`, then the tick for this cell is
+                    // scheduled, and only then `updateNeighborsAt`. The order decides the sub-tick order of the
+                    // neighbours' fluid ticks, which changes how recession and spreading diffuse.
+                    world.set_block_state(block_pos, new_state_id, BlockFlags::NOTIFY_LISTENERS);
 
-                    // Schedule next tick for this position
                     let tick_delay = self.get_flow_speed(world);
                     world.schedule_fluid_tick(fluid, *block_pos, tick_delay, TickPriority::Normal);
+                    world.update_neighbors(block_pos, None);
                 }
 
                 // Use the new state for spreading

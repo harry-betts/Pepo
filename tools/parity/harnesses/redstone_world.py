@@ -569,6 +569,39 @@ def scenarios():
             # sand falling onto a piston that extends under it
             return [f"setblock {ox + 3} {y} 3 sticky_piston[facing=up]", f"setblock {ox + 3} {y + 3} 3 sand", f"setblock {ox + 2} {y} 3 redstone_block"]
         add("fall_onto_extending_piston", build, t)
+    # --- fluids: spread, holes, source conversion, recession, waterlogging, interactions ---
+    def fl(name, ts, extra):
+        for t in ts:
+            def build(ox, extra=extra):
+                return walls(ox) + extra(ox)
+            add(name, build, t)
+    Y = Y0
+    fl("fluid_hole_search", (5, 10, 20, 40), lambda ox: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 9} {Y - 0} 6 stone", f"fill {ox + 8} {Y} 5 {ox + 8} {Y} 7 stone"])
+    fl("fluid_waterfall_edge", (5, 10, 20, 40), lambda ox: [f"fill {ox + 2} {Y - 0} 2 {ox + 5} {Y} 10 stone", f"fill {ox + 2} {Y + 1} 2 {ox + 5} {Y + 1} 10 air",
+                                                          f"setblock {ox + 3} {Y + 1} 6 water"])
+    fl("fluid_source_conversion", (5, 10, 20, 40), lambda ox: [f"setblock {ox + 5} {Y} 6 water", f"setblock {ox + 7} {Y} 6 water",
+                                                              f"fill {ox + 5} {Y - 0} 5 {ox + 7} {Y} 5 stone", f"fill {ox + 5} {Y} 7 {ox + 7} {Y} 7 stone"])
+    fl("fluid_no_conversion_lava", (10, 40, 90), lambda ox: [f"setblock {ox + 5} {Y} 6 lava", f"setblock {ox + 7} {Y} 6 lava",
+                                                             f"fill {ox + 5} {Y} 5 {ox + 7} {Y} 5 stone", f"fill {ox + 5} {Y} 7 {ox + 7} {Y} 7 stone"])
+    fl("fluid_recession", (5, 10, 20, 40, 60), lambda ox: [f"setblock {ox + 6} {Y} 6 water", "tick 12", f"setblock {ox + 6} {Y} 6 air"])
+    fl("fluid_recession_lava", (10, 40, 90, 150), lambda ox: [f"setblock {ox + 6} {Y} 6 lava", "tick 40", f"setblock {ox + 6} {Y} 6 air"])
+    fl("fluid_water_over_lava", (5, 20, 40), lambda ox: [f"setblock {ox + 6} {Y} 6 lava", f"setblock {ox + 6} {Y + 1} 6 water"])
+    fl("fluid_lava_over_water", (5, 20, 40), lambda ox: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 6} {Y + 1} 6 lava"])
+    fl("fluid_lava_hits_water_side", (5, 20, 40, 90), lambda ox: [f"setblock {ox + 4} {Y} 6 lava", f"setblock {ox + 8} {Y} 6 water"])
+    for blk in ("oak_slab[type=bottom]", "oak_slab[type=top]", "oak_stairs[facing=east]", "oak_fence", "oak_trapdoor[open=false,half=bottom]", "chain[axis=y]", "lantern", "oak_sign", "ladder[facing=east]"):
+        fl("fluid_waterlogged_" + blk.split("[")[0], (5, 20), lambda ox, blk=blk: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 7} {Y} 6 {blk}"])
+    fl("fluid_waterlogged_toggle", (3, 10), lambda ox: [f"setblock {ox + 6} {Y} 6 oak_slab[type=bottom,waterlogged=true]", f"setblock {ox + 5} {Y} 6 stone"])
+    fl("fluid_sponge", (3, 10, 25), lambda ox: [f"setblock {ox + 5} {Y} 6 water", f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 7} {Y} 6 water", f"setblock {ox + 6} {Y + 1} 6 water",
+                                                f"setblock {ox + 6} {Y} 7 sponge"])
+    fl("fluid_plants", (3, 10), lambda ox: [f"setblock {ox + 5} {Y} 6 kelp[age=0]", f"setblock {ox + 7} {Y} 6 seagrass", f"setblock {ox + 8} {Y} 6 tall_seagrass[half=lower]", f"setblock {ox + 8} {Y + 1} 6 tall_seagrass[half=upper]",
+                                           f"setblock {ox + 5} {Y - 1} 6 sand", f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 5} {Y + 1} 6 water"])
+    fl("fluid_door_trapdoor", (5, 20), lambda ox: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 7} {Y} 6 oak_door[half=lower,facing=east]", f"setblock {ox + 7} {Y + 1} 6 oak_door[half=upper,facing=east]",
+                                                  f"setblock {ox + 5} {Y} 6 oak_trapdoor[open=true,facing=east]"])
+    fl("fluid_piston_push", (3, 10, 25), lambda ox: [f"setblock {ox + 5} {Y} 6 piston[facing=east]", f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 5} {Y + 1} 6 redstone_block"])
+    fl("fluid_falling_block_into", (5, 20), lambda ox: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 6} {Y + 3} 6 sand"])
+    fl("fluid_pillar_cascade", (5, 10, 20, 40), lambda ox: [f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 5} 6 stone", f"setblock {ox + 6} {Y + 6} 6 lava"])
+    fl("fluid_infinite_pool", (5, 20, 60), lambda ox: [f"fill {ox + 3} {Y - 0} 3 {ox + 9} {Y} 9 stone", f"fill {ox + 4} {Y} 4 {ox + 8} {Y} 8 air",
+                                                       f"setblock {ox + 5} {Y} 5 water", f"setblock {ox + 7} {Y} 5 water", "tick 3", f"setblock {ox + 6} {Y} 5 air"])
     mx = os.environ.get("REDSTONE_MAX")
     if mx:
         out = out[:int(mx)]
