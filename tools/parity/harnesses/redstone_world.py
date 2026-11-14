@@ -1000,13 +1000,42 @@ def _compare(vc, pc, instances, show):
     return out
 
 
+def _region(vroot):
+    return anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
+
+
+def _vanilla_verified(lab, root, instances, fresh):
+    """Vanilla occasionally loses a start-up race (an instance comes out empty). A freshly generated vanilla shard is
+    therefore generated twice and only cached when both runs agree on every instance; otherwise it is re-run (up to 4
+    runs) and the two agreeing runs win. A cached shard is trusted as is."""
+    marker = root / ".redstone_done"
+    if marker.exists() and not fresh:
+        return root / "world"
+    other = root.with_name(root.name + "-b")
+    first = vanilla_run(root, SEED, instances, True)
+    runs = [first]
+    for attempt in range(3):
+        second = vanilla_run(other, SEED, instances, True)
+        if not _compare(_region(first), _region(second), instances, 1):
+            shutil.rmtree(other, ignore_errors=True)
+            return first
+        print(f"  note: vanilla shard {root.name} differed between two runs ({attempt + 1}); re-running", flush=True)
+        shutil.rmtree(root, ignore_errors=True)
+        root.mkdir(parents=True)
+        shutil.copytree(other, root, dirs_exist_ok=True)
+        first = root / "world"
+        shutil.rmtree(other, ignore_errors=True)
+        marker.write_text("ok")
+    raise RuntimeError(f"vanilla shard {root.name} is not reproducible after several runs")
+
+
 def _shard_job(si):
     import importlib
     lab = importlib.import_module("lab")
     instances = _SHARDS[si]
     time.sleep(si * 4)  # stagger server starts so lab.free_port() cannot hand the same port to two servers
     key = _shard_key(lab, instances)
-    vroot = vanilla_run(lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", SEED, instances, _FRESH)
+    vroot = _vanilla_verified(lab, lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", instances, _FRESH)
     proot, perr = pumpkin_run(lab, vroot, instances, tag=f"-s{si}", probe=_PROBE)
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
     pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
