@@ -1987,6 +1987,12 @@ impl World {
                 base.velocity.store(Vector3::default());
             }
             entity.tick(entity.as_ref(), server_ref);
+            // Vanilla runs `applyEffectsFromBlocks` (entityInside) every tick for these types; Pumpkin's own tick only
+            // does so for items, orbs, TNT, falling blocks and living entities.
+            if base.is_alive() && crate::entity::applies_block_effects_after_tick(base.entity_type)
+            {
+                base.tick_block_collisions(entity.as_ref());
+            }
         };
         if let Some(islands) = islands {
             islands

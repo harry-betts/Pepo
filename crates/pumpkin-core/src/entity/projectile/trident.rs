@@ -161,7 +161,7 @@ impl EntityBase for TridentEntity {
         Some(&self.owner)
     }
 
-    fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+    fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
         self.owner.check_left_owner(entity);
@@ -179,6 +179,9 @@ impl EntityBase for TridentEntity {
             // Despawn after enough time
             if life >= Self::DESPAWN_TIME {
                 entity.remove();
+            }
+            if entity.is_alive() {
+                Entity::check_block_collision(caller, server);
             }
             return;
         }

@@ -6185,6 +6185,34 @@ impl Entity {
     }
 }
 
+/// Entity types whose vanilla `tick` ends in `applyEffectsFromBlocks()` but whose Pumpkin tick does not run block collisions itself.
+#[must_use]
+pub fn applies_block_effects_after_tick(entity_type: &EntityType) -> bool {
+    use pumpkin_data::tag::EntityType as Tag;
+    entity_type == &EntityType::EGG
+        || entity_type == &EntityType::SNOWBALL
+        || entity_type == &EntityType::ENDER_PEARL
+        || entity_type == &EntityType::EXPERIENCE_BOTTLE
+        || entity_type == &EntityType::SPLASH_POTION
+        || entity_type == &EntityType::LINGERING_POTION
+        || entity_type == &EntityType::FIREBALL
+        || entity_type == &EntityType::SMALL_FIREBALL
+        || entity_type == &EntityType::WITHER_SKULL
+        || entity_type == &EntityType::WIND_CHARGE
+        || entity_type == &EntityType::SHULKER_BULLET
+        || entity_type == &EntityType::FIREWORK_ROCKET
+        || entity_type == &EntityType::FISHING_BOBBER
+        || entity_type == &EntityType::END_CRYSTAL
+        || entity_type.has_tag(&Tag::MINECRAFT_BOAT)
+        || entity_type == &EntityType::MINECART
+        || entity_type == &EntityType::CHEST_MINECART
+        || entity_type == &EntityType::COMMAND_BLOCK_MINECART
+        || entity_type == &EntityType::FURNACE_MINECART
+        || entity_type == &EntityType::HOPPER_MINECART
+        || entity_type == &EntityType::SPAWNER_MINECART
+        || entity_type == &EntityType::TNT_MINECART
+}
+
 impl EntityBase for Entity {
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         // Recomputed during movement/block-collision handling in the same tick.

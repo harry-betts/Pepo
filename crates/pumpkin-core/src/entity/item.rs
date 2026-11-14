@@ -495,6 +495,17 @@ impl ItemEntity {
         entity.move_entity(caller, move_velo);
         entity.tick_block_collisions(caller);
 
+        // Vanilla `stepOn`: an item resting on a block triggers it too (redstone ore lights up).
+        if entity.is_affected_by_blocks()
+            && let Some(supporting) = entity.get_supporting_block_pos()
+        {
+            let world = entity.world.load_full();
+            let (block, state) = world.get_block_and_state(&supporting);
+            world
+                .block_registry
+                .on_entity_step(block, &world, caller, &supporting, state, false);
+        }
+
         // air drag
         let air_drag = 0.98;
         let mut friction = air_drag;
