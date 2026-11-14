@@ -364,11 +364,7 @@ impl<P: LightProvider> LightPropagator<P> {
                         } else {
                             last_id = state_id;
                             let s = state_id.to_state();
-                            last_op = if s.can_occlude() {
-                                s.opacity.max(1)
-                            } else {
-                                s.opacity
-                            };
+                            last_op = s.opacity;
                             last_op
                         };
                         (op, light)
@@ -389,11 +385,7 @@ impl<P: LightProvider> LightPropagator<P> {
                         } else {
                             last_id = state_id;
                             let s = state_id.to_state();
-                            last_op = if s.can_occlude() {
-                                s.opacity.max(1)
-                            } else {
-                                s.opacity
-                            };
+                            last_op = s.opacity;
                             last_op
                         };
                         (op, light)
@@ -453,11 +445,7 @@ impl<P: LightProvider> LightPropagator<P> {
                 }
 
                 let state = cache.get_block_state(&neighbor_pos.0).to_state();
-                let opacity = if state.can_occlude() {
-                    state.opacity.max(1)
-                } else {
-                    state.opacity
-                };
+                let opacity = state.opacity;
 
                 let predicted = P::propagate_level(old_val, opacity, dir);
 
@@ -708,11 +696,7 @@ impl SkyLightPropagator {
                             } else {
                                 last_id = state_id;
                                 let s = state_id.to_state();
-                                last_opacity = if s.can_occlude() {
-                                    s.opacity.max(1) as i32
-                                } else {
-                                    s.opacity as i32
-                                };
+                                last_opacity = s.opacity as i32;
                                 last_opacity
                             };
 
@@ -759,11 +743,7 @@ impl SkyLightPropagator {
                                 0
                             } else {
                                 let s = state_id.to_state();
-                                if s.can_occlude() {
-                                    s.opacity.max(1) as i32
-                                } else {
-                                    s.opacity as i32
-                                }
+                                s.opacity as i32
                             };
 
                             light = light.saturating_sub(opacity);
