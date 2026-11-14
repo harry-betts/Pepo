@@ -21,7 +21,7 @@ DIMS = {"overworld": "minecraft:overworld", "the_nether": "minecraft:the_nether"
 
 
 class Server:
-    def __init__(self, workdir, seed, extra_props=None, only_features=""):
+    def __init__(self, workdir, seed, extra_props=None, only_features="", seeded_random=None):
         self.dir = Path(workdir)
         self.dir.mkdir(parents=True, exist_ok=True)
         if only_features:
@@ -37,7 +37,12 @@ class Server:
         (self.dir / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in props.items()))
         self.q = queue.Queue()
         self.log = []
-        self.p = subprocess.Popen(["java", "-Xmx3g", "-XX:+UseG1GC", "-cp", lab.classpath(), "net.minecraft.server.Main", "--nogui"],
+        # ENB-01: seeded_random=<int> runs the server under oracle/ParityAgent (unseeded RandomSource seeds replaced by
+        # a stream derived from this value). Default (None) leaves vanilla untouched.
+        jvm = ["-Xmx3g", "-XX:+UseG1GC"]
+        if seeded_random is not None:
+            jvm += [f"-javaagent:{lab.build_agent()}", f"-Dparity.seed={int(seeded_random)}", "-Dparity.seed.trace=1"]
+        self.p = subprocess.Popen(["java", *jvm, "-cp", lab.classpath(), "net.minecraft.server.Main", "--nogui"],
                                   cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=self._pump, daemon=True).start()
 
