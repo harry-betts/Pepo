@@ -26,7 +26,7 @@ use std::sync::atomic::Ordering::{AcqRel, Relaxed};
 use std::sync::{
     Arc, Mutex,
     atomic::{
-        AtomicBool, AtomicU8, AtomicU32,
+        AtomicBool, AtomicI32,
         Ordering::{self},
     },
 };
@@ -37,12 +37,13 @@ use crate::world::entity_islands::{self, AuditedReach};
 
 pub struct ItemEntity {
     entity: Entity,
-    item_age: AtomicU32,
+    item_age: AtomicI32,
     thrower: crossbeam::atomic::AtomicCell<Option<uuid::Uuid>>,
     // These cannot be atomic values because we mutate their state based on what they are; we run
     // into the ABA problem
     item_stack: Mutex<ItemStack>,
-    pickup_delay: AtomicU8,
+    /// Vanilla `pickupDelay` (a short in NBT; 32767 means never pickable)
+    pickup_delay: AtomicI32,
     health: AtomicF32,
     never_despawn: AtomicBool,
     never_pickup: AtomicBool,
@@ -89,7 +90,11 @@ impl Drop for ItemMergeReservation<'_> {
 }
 
 /// Vanilla `ItemEntity.LIFETIME`.
-const LIFETIME: u32 = 6000; // 5 minutes in ticks
+/// `Age` value that stops an item from ageing (vanilla `ItemEntity.NEVER_DESPAWN_AGE`).
+const NEVER_DESPAWN_AGE: i32 = -32768;
+/// `PickupDelay` value meaning the item can never be picked up or merged.
+const NEVER_PICKUP_DELAY: i32 = 32767;
+const LIFETIME: i32 = 6000; // 5 minutes in ticks
 /// Vanilla `ItemEntity.merge(to, from, 64)`: cap on top of `getMaxStackSize`.
 const MERGE_MAX_COUNT: u8 = 64;
 
@@ -111,9 +116,9 @@ impl ItemEntity {
         Self {
             entity,
             item_stack: Mutex::new(item_stack),
-            item_age: AtomicU32::new(0),
+            item_age: AtomicI32::new(0),
             thrower: crossbeam::atomic::AtomicCell::new(None),
-            pickup_delay: AtomicU8::new(Self::DEFAULT_PICKUP_DELAY),
+            pickup_delay: AtomicI32::new(i32::from(Self::DEFAULT_PICKUP_DELAY)),
             health: AtomicF32::new(5.0),
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
@@ -134,9 +139,9 @@ impl ItemEntity {
         Self {
             entity,
             item_stack: Mutex::new(item_stack),
-            item_age: AtomicU32::new(0),
+            item_age: AtomicI32::new(0),
             thrower: crossbeam::atomic::AtomicCell::new(None),
-            pickup_delay: AtomicU8::new(pickup_delay), // Vanilla pickup delay is 10 ticks
+            pickup_delay: AtomicI32::new(i32::from(pickup_delay)), // Vanilla pickup delay is 10 ticks
             health: AtomicF32::new(5.0),
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
@@ -150,9 +155,9 @@ impl ItemEntity {
         Self {
             entity,
             item_stack: Mutex::new(ItemStack::new(1, &pumpkin_data::item::Item::AIR)),
-            item_age: AtomicU32::new(0),
+            item_age: AtomicI32::new(0),
             thrower: crossbeam::atomic::AtomicCell::new(None),
-            pickup_delay: AtomicU8::new(0),
+            pickup_delay: AtomicI32::new(0),
             health: AtomicF32::new(5.0),
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
@@ -173,11 +178,12 @@ impl ItemEntity {
     }
 
     pub fn get_pickup_delay(&self) -> u8 {
-        self.pickup_delay.load(Ordering::Relaxed)
+        self.pickup_delay.load(Ordering::Relaxed).clamp(0, 255) as u8
     }
 
     pub fn set_pickup_delay(&self, pickup_delay: u8) {
-        self.pickup_delay.store(pickup_delay, Ordering::Relaxed);
+        self.pickup_delay
+            .store(i32::from(pickup_delay), Ordering::Relaxed);
     }
 
     pub const fn get_entity(&self) -> &Entity {
@@ -204,7 +210,9 @@ impl ItemEntity {
     fn is_mergeable(&self) -> bool {
         if self.entity.removed.load(Ordering::SeqCst)
             || self.never_pickup.load(Ordering::Relaxed)
+            || self.pickup_delay.load(Ordering::Relaxed) == NEVER_PICKUP_DELAY
             || self.never_despawn.load(Ordering::Relaxed)
+            || self.item_age.load(Ordering::Relaxed) == NEVER_DESPAWN_AGE
             || self.item_age.load(Ordering::Relaxed) >= LIFETIME
         {
             return false;
@@ -427,7 +435,8 @@ impl ItemEntity {
     fn decrement_pickup_delay(&self) {
         self.pickup_delay
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |val| {
-                Some(val.saturating_sub(1))
+                // vanilla: `if (pickupDelay > 0 && pickupDelay != 32767) --pickupDelay`
+                Some(if val > 0 && val != NEVER_PICKUP_DELAY { val - 1 } else { val })
             })
             .ok();
     }
@@ -507,17 +516,22 @@ impl ItemEntity {
         }
 
         // air drag
-        let air_drag = 0.98;
+        // vanilla `getAirDrag()` is a float and the product with the block friction is a float multiply
+        let air_drag: f32 = 0.98;
         let mut friction = air_drag;
         let on_ground = entity.on_ground.load(Ordering::SeqCst);
 
         let mut velo = entity.velocity.load();
         if on_ground {
             let block_affecting_velo = entity.get_block_with_y_offset(0.999_999).1;
-            friction *= f64::from(block_affecting_velo.slipperiness);
+            friction *= block_affecting_velo.slipperiness;
         }
 
-        velo = velo.multiply(friction, air_drag, friction);
+        velo = velo.multiply(
+            f64::from(friction),
+            f64::from(air_drag),
+            f64::from(friction),
+        );
 
         // a landing item bounces back up with half its speed
         if on_ground && velo.y < 0.0 {
@@ -528,14 +542,21 @@ impl ItemEntity {
     }
 
     fn process_age_and_merge(&self) -> bool {
-        if self.never_despawn.load(Ordering::Relaxed) {
-            return true;
+        let entity = &self.entity;
+
+        // Vanilla order: merge (rate 2 while the item changes block cell, else 40, on `tickCount`), then age++
+        // unless the age is -32768 (never despawns), then discard at age >= 6000.
+        let moved =
+            BlockPos::floored_v(entity.last_pos.load()) != BlockPos::floored_v(entity.pos.load());
+        let rate = if moved { 2 } else { 40 };
+        if entity.tick_count.load(Ordering::Relaxed) % rate == 0 {
+            self.merge_with_neighbours();
         }
 
-        let entity = &self.entity;
-        let age = self.item_age.fetch_add(1, Ordering::Relaxed) + 1;
-
-        if age >= LIFETIME {
+        if self.item_age.load(Ordering::Relaxed) != NEVER_DESPAWN_AGE {
+            self.item_age.fetch_add(1, Ordering::Relaxed);
+        }
+        if self.item_age.load(Ordering::Relaxed) >= LIFETIME {
             let entity_id = entity.entity_id;
             let world = entity.world.load_full();
             let mut despawn_event =
@@ -551,14 +572,6 @@ impl ItemEntity {
                 e.get_entity().remove();
             }
             return false;
-        }
-
-        // merge rate on `tickCount`: 2 while the item changes block cell, else 40.
-        let moved =
-            BlockPos::floored_v(entity.last_pos.load()) != BlockPos::floored_v(entity.pos.load());
-        let rate = if moved { 2 } else { 40 };
-        if entity.tick_count.load(Ordering::Relaxed) % rate == 0 {
-            self.merge_with_neighbours();
         }
 
         true
@@ -880,11 +893,12 @@ impl EntityBase for ItemEntity {
 
         // Vanilla stores Age as a short
         self.item_age
-            .store(nbt.get_short("Age").unwrap_or(0) as u32, Ordering::Relaxed);
+            .store(i32::from(nbt.get_short("Age").unwrap_or(0)), Ordering::Relaxed);
 
         // Vanilla stores PickupDelay as a short
         if let Some(delay) = nbt.get_short("PickupDelay") {
-            self.pickup_delay.store(delay as u8, Ordering::Relaxed);
+            self.pickup_delay
+                .store(i32::from(delay), Ordering::Relaxed);
         }
 
         // Vanilla stores Health as a short

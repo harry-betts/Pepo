@@ -74,8 +74,9 @@ pub struct ArrowEntity {
 
 impl ArrowEntity {
     const ARROW_BASE_DAMAGE: f64 = 2.0;
-    const WATER_INERTIA: f64 = 0.6;
-    const AIR_INERTIA: f64 = 0.99;
+    // vanilla float constants (`getWaterInertia()`, `getAirDrag()`)
+    const WATER_INERTIA: f32 = 0.6;
+    const AIR_INERTIA: f32 = 0.99;
     const GRAVITY: f64 = 0.05;
     const DESPAWN_TIME: u32 = 1200;
 
@@ -414,7 +415,7 @@ impl EntityBase for ArrowEntity {
         nbt.put_bool("crit", self.is_critical.load(Ordering::Relaxed));
         nbt.put_double("damage", self.get_base_damage());
         nbt.put_bool("inGround", self.in_ground.load(Ordering::Relaxed));
-        nbt.put_int("life", self.life.load(Ordering::Relaxed) as i32);
+        nbt.put_short("life", self.life.load(Ordering::Relaxed) as i16);
         nbt.put_byte("shake", self.shake_time.load(Ordering::Relaxed) as i8);
         nbt.put_byte(
             "PierceLevel",
@@ -637,11 +638,11 @@ impl EntityBase for ArrowEntity {
         velocity.y -= Self::GRAVITY;
 
         // Apply inertia (air resistance or water drag)
-        let inertia = if in_water {
+        let inertia = f64::from(if in_water {
             Self::WATER_INERTIA
         } else {
             Self::AIR_INERTIA
-        };
+        });
         velocity = velocity.multiply(inertia, inertia, inertia);
 
         entity.velocity.store(velocity);
