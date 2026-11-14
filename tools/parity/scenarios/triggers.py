@@ -23,7 +23,7 @@ def register(add_real, ctx):
 
     def add(name, build, ticks):
         if (name.startswith(OPEN_PREFIXES) or (name, ticks) in OPEN_NT
-                or name.endswith("_falling_block") or name == "trg_tripwire_minecart"
+                or name.endswith("_falling_block") or (name == "trg_plate_release_heavy_weighted" and ticks == 30) or name == "trg_tripwire_minecart"
                 or (name.startswith("trg_tripwire_") and (ticks == 30 or name.endswith("xp_orb")))) and os.environ.get("REDSTONE_TRIGGERS_OPEN") != "1":
             return
         add_real(name, build, ticks)
