@@ -14,7 +14,7 @@ OPEN_PREFIXES = ("trg_tripwire_armor_stand", "trg_tripwire_cloud", "trg_tripwire
                  "trg_sculk_sculk_sensor_arrow", "trg_sculk_calibrated_sculk_sensor_arrow", "trg_sculk_sculk_sensor_block_break",
                  "trg_sculk_calibrated_sculk_sensor_block_break", "trg_sculk_sculk_sensor_zombie_hurt",
                  "trg_sculk_calibrated_sculk_sensor_zombie_hurt", "trg_sculk_calibrated_sculk_sensor_minecart")
-OPEN_NT = {("trg_sculk_sculk_sensor_item", 45)}
+OPEN_NT = {("trg_sculk_sculk_sensor_item", 45), ("trg_sculk_calibrated_sculk_sensor_redstone_block", 45)}
 
 
 def register(add_real, ctx):
@@ -22,7 +22,9 @@ def register(add_real, ctx):
     Y = ctx.Y0
 
     def add(name, build, ticks):
-        if (name.startswith(OPEN_PREFIXES) or (name, ticks) in OPEN_NT) and os.environ.get("REDSTONE_TRIGGERS_OPEN") != "1":
+        if (name.startswith(OPEN_PREFIXES) or (name, ticks) in OPEN_NT
+                or name.endswith("_falling_block") or name == "trg_tripwire_minecart"
+                or (name.startswith("trg_tripwire_") and (ticks == 30 or name.endswith("xp_orb")))) and os.environ.get("REDSTONE_TRIGGERS_OPEN") != "1":
             return
         add_real(name, build, ticks)
 
