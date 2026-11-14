@@ -78,7 +78,12 @@ impl EntityBase for FallingEntity {
                     return;
                 }
                 let (below_block, below_state) = world.get_block_and_state(&landing_pos.down());
-                let may_replace = can_replace_with_other_block(current_block, current_state);
+                // Vanilla bubble columns are `replaceable` and hold water.
+                let landing_in_water = world
+                    .get_fluid(&landing_pos)
+                    .matches_type(&pumpkin_data::fluid::Fluid::WATER);
+                let may_replace = can_replace_with_other_block(current_block, current_state)
+                    || current_block == &Block::BUBBLE_COLUMN;
                 let would_continue_falling =
                     FallingBlock::can_fall_through(below_state, below_block);
                 let would_survive = world.block_registry.can_place_at(
@@ -94,11 +99,18 @@ impl EntityBase for FallingEntity {
                 ) && !would_continue_falling;
                 if may_replace && would_survive {
                     if block.has_tag(&tag::Block::MINECRAFT_CONCRETE_POWDERS)
-                        && FallingBlock::should_solidify(&**world, &landing_pos)
+                        && (landing_in_water
+                            || FallingBlock::should_solidify(&**world, &landing_pos))
                         && let Some(name) = block.name.strip_suffix("_powder")
                         && let Some(concrete) = Block::from_name(name)
                     {
                         state_id = concrete.default_state.id;
+                    }
+                    // Vanilla keeps a waterloggable block waterlogged when it lands in water.
+                    if landing_in_water
+                        && let Some(waterlogged) = state_id.to_state().set_waterlogged(true)
+                    {
+                        state_id = waterlogged.id;
                     }
                     world.set_block_state(&landing_pos, state_id, BlockFlags::NOTIFY_ALL);
                     // block updates to watchers before the despawn, else a invisible block gap until the tick flush.

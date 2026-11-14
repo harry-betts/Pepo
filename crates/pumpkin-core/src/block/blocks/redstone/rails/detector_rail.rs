@@ -30,10 +30,7 @@ use crate::world::World;
 
 use super::RailProperties;
 use super::StraightRailShapeExt;
-use super::common::{
-    can_place_rail_at, compute_placed_rail_shape, rail_placement_is_valid,
-    update_flanking_rails_shape,
-};
+use super::common::can_place_rail_at;
 use pumpkin_data::block_properties::DetectorRailProperties;
 
 #[pumpkin_block("minecraft:detector_rail")]
@@ -120,24 +117,28 @@ impl BlockBehaviour for DetectorRailBlock {
         let player_facing = args.player.get_entity().get_horizontal_facing();
 
         rail_props.set_waterlogged(args.replacing.water_source());
-        rail_props.set_straight_shape(compute_placed_rail_shape(
-            args.world,
-            args.position,
-            player_facing,
-        ));
+        rail_props.set_shape(super::common::placement_shape(player_facing));
 
         rail_props.to_state_id(args.block)
     }
 
     fn placed(&self, args: PlacedArgs<'_>) {
-        let state_id = super::common::reconnect_placed_rail(
+        if super::common::on_place_update(
             args.world,
             args.block,
-            args.state_id,
             args.position,
-        );
-        update_flanking_rails_shape(args.world, args.block, state_id, args.position);
-        self.check_pressed(args.world, args.position, args.block, args.state_id);
+            args.state_id,
+            args.old_state_id,
+        )
+        .is_none()
+        {
+            return;
+        }
+        if super::common::remove_if_needed(args.world, args.block, args.position) {
+            return;
+        }
+        let state_id = args.world.get_block_state_id(args.position);
+        self.check_pressed(args.world, args.position, args.block, state_id);
     }
 
     fn get_state_for_neighbor_update(
@@ -156,10 +157,7 @@ impl BlockBehaviour for DetectorRailBlock {
     }
 
     fn on_neighbor_update(&self, args: OnNeighborUpdateArgs<'_>) {
-        if !rail_placement_is_valid(args.world, args.block, args.position) {
-            args.world
-                .break_block(args.position, None, BlockFlags::NOTIFY_ALL);
-        }
+        super::common::remove_if_needed(args.world, args.block, args.position);
     }
 
     fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
