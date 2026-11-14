@@ -264,7 +264,7 @@ pub struct World {
     /// Block Behaviour
     pub block_registry: Arc<BlockRegistry>,
     pub server: Weak<Server>,
-    synced_block_event_queue: std::sync::Mutex<Vec<BlockEvent>>,
+    synced_block_event_queue: std::sync::Mutex<std::collections::VecDeque<BlockEvent>>,
     /// A map of unsent block changes, keyed by block position.
     unsent_block_changes: std::sync::Mutex<HashMap<BlockPos, BlockStateId>>,
     /// Persisted vanilla POI storage for portal and villager lookups.
@@ -293,6 +293,9 @@ pub struct World {
     /// Order in which block entities were added, like vanilla's `blockEntityTickers` list. Ticking follows it
     /// because chains such as hopper -> hopper -> chest depend on which entity ticks first in a game tick.
     block_entity_order: DashMap<BlockPos, u64>,
+    /// Vanilla `ServerLevel.handlingTick`: true from the start of the level tick until the block
+    /// events are done (before entities and block entities tick).
+    handling_tick: std::sync::atomic::AtomicBool,
     block_entity_seq: std::sync::atomic::AtomicU64,
     pending_block_entity_migrations: crossbeam::queue::SegQueue<Vector2<i32>>,
     /// Persistent custom data for the world (matching Bukkit's `PersistentDataHolder`)
@@ -438,7 +441,7 @@ impl World {
             block_registry,
             sea_level: generation_settings.sea_level,
             min_y: i32::from(generation_settings.shape.min_y),
-            synced_block_event_queue: std::sync::Mutex::new(Vec::new()),
+            synced_block_event_queue: std::sync::Mutex::new(std::collections::VecDeque::new()),
             unsent_block_changes: std::sync::Mutex::new(HashMap::new()),
             portal_poi: std::sync::Mutex::new(portal_poi),
             poi_chunk_receiver: std::sync::Mutex::new(poi_chunk_receiver),
@@ -458,6 +461,7 @@ impl World {
             server,
             block_entities: DashMap::new(),
             block_entity_order: DashMap::new(),
+            handling_tick: std::sync::atomic::AtomicBool::new(false),
             block_entity_seq: std::sync::atomic::AtomicU64::new(0),
             pending_block_entity_migrations: crossbeam::queue::SegQueue::new(),
             custom_data: std::sync::Mutex::new(custom_data),
@@ -1144,26 +1148,38 @@ impl World {
         }
     }
 
+    /// Vanilla `ServerLevel.isHandlingTick`.
+    pub fn is_handling_tick(&self) -> bool {
+        self.handling_tick.load(Ordering::Acquire)
+    }
+
     pub fn add_synced_block_event(&self, pos: BlockPos, r#type: u8, data: u8) {
         let mut queue = self
             .synced_block_event_queue
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        queue.push(BlockEvent { pos, r#type, data });
+        // Vanilla keeps an ordered set: an identical pending event is ignored
+        if queue
+            .iter()
+            .any(|e| e.pos == pos && e.r#type == r#type && e.data == data)
+        {
+            return;
+        }
+        queue.push_back(BlockEvent { pos, r#type, data });
     }
 
     pub fn flush_synced_block_events(self: &Arc<Self>) {
-        // THIS IS IMPORTANT
-        // it prevents deadlocks and also removes the need to wait for a lock when adding a new synced block
-        let events = {
-            let mut queue = self
-                .synced_block_event_queue
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            std::mem::take(&mut *queue)
-        };
-
-        for event in events {
+        // Vanilla `runBlockEvents`: pop from the front until empty, so events queued while
+        // processing run in this same call. The lock is not held while handling an event.
+        loop {
+            let event = {
+                let mut queue = self
+                    .synced_block_event_queue
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                queue.pop_front()
+            };
+            let Some(event) = event else { break };
             let block = self.get_block(&event.pos);
             if !self.block_registry.on_synced_block_event(
                 block,
@@ -1836,8 +1852,8 @@ impl World {
     pub fn tick(self: &Arc<Self>, server: &Arc<Server>) {
         let start = std::time::Instant::now();
 
+        self.handling_tick.store(true, Ordering::Release);
         self.flush_block_updates();
-        self.flush_synced_block_events();
         self.update_active_chunks();
         self.process_poi_chunks();
         self.tick_environment();
@@ -1864,6 +1880,9 @@ impl World {
         let t_chunks = std::time::Instant::now();
         self.tick_chunks();
         let chunk_elapsed = t_chunks.elapsed();
+        // Vanilla `runBlockEvents`: after scheduled and random ticks, before entities
+        self.flush_synced_block_events();
+        self.handling_tick.store(false, Ordering::Release);
 
         let players = self.players.load();
         let player_count = players.len();
@@ -2395,25 +2414,20 @@ impl World {
             .clone();
         let tick_data = self.level.get_tick_data(&active_chunks, random_tick_speed);
 
-        // 1. Parallel Block Ticks via Rayon
-        let world = self.clone();
-        tick_data
-            .block_ticks
-            .par_chunks(BATCH_SIZE)
-            .for_each(|batch| {
-                let world = world.clone();
-                for scheduled_tick in batch {
-                    let pos = scheduled_tick.position;
-                    let block = world.get_block(&pos);
-                    if let Some(pumpkin_block) = world.block_registry.get_pumpkin_block(block.id) {
-                        pumpkin_block.on_scheduled_tick(OnScheduledTickArgs {
-                            world: &world,
-                            block,
-                            position: &pos,
-                        });
-                    }
-                }
-            });
+        // 1. Scheduled block ticks run sequentially in (priority, sub-tick order), like vanilla
+        // `LevelTicks`: a tick reads and writes its neighbours and schedules follow-up ticks, so
+        // running batches of the sorted list concurrently made redstone timing depend on threads.
+        for scheduled_tick in &tick_data.block_ticks {
+            let pos = scheduled_tick.position;
+            let block = self.get_block(&pos);
+            if let Some(pumpkin_block) = self.block_registry.get_pumpkin_block(block.id) {
+                pumpkin_block.on_scheduled_tick(OnScheduledTickArgs {
+                    world: self,
+                    block,
+                    position: &pos,
+                });
+            }
+        }
 
         // 2. Fluid ticks run sequentially in (priority, sub-tick order), like vanilla `LevelTicks`: a fluid tick
         // reads and writes its neighbours and schedules follow-up ticks, so running batches of the sorted list
