@@ -786,7 +786,9 @@ def scenarios():
 def instance_events(idx, name, build, ticks):
     """-> (list of (offset, command), total ticks). Offsets are in server ticks from the instance start."""
     ox = idx * 16 + 2
-    ev = [(0, f"kill @e[x={ox + 6},y={Y0},z=6,distance=..48,type=!player]"),
+    # Only this instance's own box: a radius selector also killed entities of neighbouring instances that had started earlier
+    # (vanilla keeps a killed mob for its 20-tick death animation, Pumpkin removes it at once, so mobs on plates diverged).
+    ev = [(0, f"kill @e[x={ox - 2},y={Y0 - 1},z=0,dx=15,dy=8,dz=12,type=!player]"),
           (0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 + 6} 12 air"),
           (0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 - 1} 12 stone")]
     t = 0
@@ -976,7 +978,7 @@ def _make_shards(lab, instances, count):
 
 
 def _shard_key(lab, instances):
-    return lab.sha(lab.jar_id(), SEED, "v5", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
+    return lab.sha(lab.jar_id(), SEED, "v6", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
 
 
 def _compare(vc, pc, instances, show):
