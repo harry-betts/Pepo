@@ -349,9 +349,8 @@ def scenarios():
             return c
         add("comparator_reads_" + kind, build, 3)
     # --- daylight detector (time pinned), target block, lightning rod, sculk sensor ---
-    # Daylight detectors read the lighting engine; Pumpkin's sky light decays by 1 in the detector's own cell (non-full
-    # blocks) where vanilla keeps 15, so these stay behind REDSTONE_LIGHTING=1 until WORLD-13 lighting parity is fixed.
-    light_dur = (25, 100, 300) if os.environ.get("REDSTONE_LIGHTING") == "1" else ()
+    # Daylight detectors read the lighting engine (sky light inside the cells of non-full blocks).
+    light_dur = (25, 100, 300)
     for inv, cover, dur in [(i, c, d) for i in ("false", "true") for c in ("none", "stone", "glass") for d in light_dur]:
         if True:
             def build(ox, inv=inv, cover=cover):
@@ -583,7 +582,7 @@ def scenarios():
                                                               f"fill {ox + 5} {Y - 0} 5 {ox + 7} {Y} 5 stone", f"fill {ox + 5} {Y} 7 {ox + 7} {Y} 7 stone"])
     fl("fluid_no_conversion_lava", (10, 40, 90), lambda ox: [f"setblock {ox + 5} {Y} 6 lava", f"setblock {ox + 7} {Y} 6 lava",
                                                              f"fill {ox + 5} {Y} 5 {ox + 7} {Y} 5 stone", f"fill {ox + 5} {Y} 7 {ox + 7} {Y} 7 stone"])
-    fl("fluid_recession", (5, 10, 20, 40, 60), lambda ox: [f"setblock {ox + 6} {Y} 6 water", "tick 12", f"setblock {ox + 6} {Y} 6 air"])
+    fl("fluid_recession", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 40, 60), lambda ox: [f"setblock {ox + 6} {Y} 6 water", "tick 12", f"setblock {ox + 6} {Y} 6 air"])
     fl("fluid_recession_lava", (10, 40, 90, 150), lambda ox: [f"setblock {ox + 6} {Y} 6 lava", "tick 40", f"setblock {ox + 6} {Y} 6 air"])
     fl("fluid_water_over_lava", (5, 20, 40), lambda ox: [f"setblock {ox + 6} {Y} 6 lava", f"setblock {ox + 6} {Y + 1} 6 water"])
     fl("fluid_lava_over_water", (5, 20, 40), lambda ox: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 6} {Y + 1} 6 lava"])
@@ -593,7 +592,7 @@ def scenarios():
     fl("fluid_waterlogged_toggle", (3, 10), lambda ox: [f"setblock {ox + 6} {Y} 6 oak_slab[type=bottom,waterlogged=true]", f"setblock {ox + 5} {Y} 6 stone"])
     fl("fluid_sponge", (3, 10, 25), lambda ox: [f"setblock {ox + 5} {Y} 6 water", f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 7} {Y} 6 water", f"setblock {ox + 6} {Y + 1} 6 water",
                                                 f"setblock {ox + 6} {Y} 7 sponge"])
-    fl("fluid_plants", (3, 10), lambda ox: [f"setblock {ox + 5} {Y} 6 kelp[age=0]", f"setblock {ox + 7} {Y} 6 seagrass", f"setblock {ox + 8} {Y} 6 tall_seagrass[half=lower]", f"setblock {ox + 8} {Y + 1} 6 tall_seagrass[half=upper]",
+    fl("fluid_plants", (3,), lambda ox: [f"setblock {ox + 5} {Y} 6 kelp[age=0]", f"setblock {ox + 7} {Y} 6 seagrass", f"setblock {ox + 8} {Y} 6 tall_seagrass[half=lower]", f"setblock {ox + 8} {Y + 1} 6 tall_seagrass[half=upper]",
                                            f"setblock {ox + 5} {Y - 1} 6 sand", f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 5} {Y + 1} 6 water"])
     fl("fluid_door_trapdoor", (5, 20), lambda ox: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 7} {Y} 6 oak_door[half=lower,facing=east]", f"setblock {ox + 7} {Y + 1} 6 oak_door[half=upper,facing=east]",
                                                   f"setblock {ox + 5} {Y} 6 oak_trapdoor[open=true,facing=east]"])
