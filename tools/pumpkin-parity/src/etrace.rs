@@ -90,6 +90,11 @@ pub fn run(args: &[String]) {
                         tokio::time::sleep(std::time::Duration::from_millis(8)).await;
                     }
                 }
+                "ids" => {
+                    // `ids <n>`: make the next created entity id equal n (vanilla's counter starts at 1 and the
+                    // id feeds e.g. the resting-item move phase `(tickCount + id) % 4`).
+                    pumpkin_core::entity::Entity::set_next_entity_id(rest.parse().unwrap());
+                }
                 "dump" => {
                     for e in world.entities.load().iter() {
                         let mut nbt = NbtCompound::new();
@@ -98,6 +103,7 @@ pub fn run(args: &[String]) {
                         compound("", &nbt, &mut fields);
                         fields.sort();
                         let id = format!("{:032x}", e.get_entity().entity_uuid.as_u128());
+                        fields.push(("__id".into(), format!("i:{}", e.get_entity().entity_id)));
                         for (p, v) in fields {
                             out.push_str(&format!("F\t{rest}\t{id}\t{p}\t{v}\n"));
                         }

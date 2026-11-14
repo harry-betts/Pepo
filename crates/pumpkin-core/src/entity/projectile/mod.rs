@@ -150,11 +150,12 @@ impl ThrownItemEntity {
         let mut velocity = entity.velocity.load();
         velocity.y -= self.get_gravity();
 
-        let inertia = if entity.touching_water.load(Ordering::Relaxed) {
-            0.8
+        // vanilla `ThrowableProjectile.applyInertia`: float 0.8F in water, `getAirDrag()` float 0.99F otherwise
+        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) {
+            0.8_f32
         } else {
-            0.99
-        };
+            0.99_f32
+        });
         velocity = velocity.multiply(inertia, inertia, inertia);
 
         // Store velocity

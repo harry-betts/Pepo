@@ -12,6 +12,9 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::BlockFlags;
 use std::sync::{Arc, atomic::Ordering};
 
+/// Vanilla `Entity.getAirDrag()` (a float).
+const AIR_DRAG: f64 = 0.98_f32 as f64;
+
 use crate::{
     block::{blocks::falling::FallingBlock, registry::can_replace_with_other_block},
     entity::{Entity, EntityBase, living::LivingEntity},
@@ -129,7 +132,7 @@ impl EntityBase for FallingEntity {
             }
         }
 
-        entity.velocity.store(velo.multiply(0.98, 0.98, 0.98));
+        entity.velocity.store(velo.multiply(AIR_DRAG, AIR_DRAG, AIR_DRAG));
     }
 
     fn init_data_tracker(&self) {
