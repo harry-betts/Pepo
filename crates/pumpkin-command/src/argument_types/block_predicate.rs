@@ -105,54 +105,126 @@ impl BlockPredicate {
     }
 }
 
+pub const ERROR_UNKNOWN_PROPERTY: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENT_BLOCK_PROPERTY_UNKNOWN,
+    translation::java::ARGUMENT_BLOCK_PROPERTY_UNKNOWN,
+);
+
+pub const ERROR_DUPLICATE_PROPERTY: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENT_BLOCK_PROPERTY_DUPLICATE,
+    translation::java::ARGUMENT_BLOCK_PROPERTY_DUPLICATE,
+);
+
+pub const ERROR_INVALID_VALUE: CommandErrorType<3> = CommandErrorType::new(
+    translation::java::ARGUMENT_BLOCK_PROPERTY_INVALID,
+    translation::java::ARGUMENT_BLOCK_PROPERTY_INVALID,
+);
+
+pub const ERROR_NO_VALUE_2: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENT_BLOCK_PROPERTY_NOVALUE,
+    translation::java::ARGUMENT_BLOCK_PROPERTY_NOVALUE,
+);
+
+/// Every property of `block` with the values its states can take.
+fn block_property_values(block: &'static Block) -> Vec<(String, Vec<String>)> {
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for state in block.states {
+        let Some(props) = block.properties(state.id) else {
+            continue;
+        };
+        for p in props.to_props() {
+            let key = p.key().to_str().to_string();
+            let value = p.value_str().to_string();
+            match out.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, values)) => {
+                    if !values.contains(&value) {
+                        values.push(value);
+                    }
+                }
+                None => out.push((key, vec![value])),
+            }
+        }
+    }
+    out
+}
+
+/// Vanilla `BlockStateParser.readProperties` (validated against `block`) when `block` is given,
+/// else `readVagueProperties` (tags: names and values are not validated).
 pub(crate) fn parse_properties(
     reader: &mut StringReader,
+    block: Option<&'static Block>,
 ) -> Result<HashMap<String, String>, CommandSyntaxError> {
-    let mut properties = HashMap::new();
-    if reader.peek() == Some('[') {
+    let mut properties: HashMap<String, String> = HashMap::new();
+    if reader.peek() != Some('[') {
+        return Ok(properties);
+    }
+    let known = block.map(block_property_values);
+    let block_name = block.map(|b| format!("minecraft:{}", b.name)).unwrap_or_default();
+    reader.skip();
+    reader.skip_whitespace();
+    while reader.can_read_char() && reader.peek() != Some(']') {
+        reader.skip_whitespace();
+        let start_key = reader.cursor();
+        let key = reader.read_string()?;
+        let values = if let Some(known) = &known {
+            if let Some((_, values)) = known.iter().find(|(k, _)| *k == key) {
+                Some(values)
+            } else {
+                reader.set_cursor(start_key);
+                return Err(ERROR_UNKNOWN_PROPERTY.create(
+                    reader,
+                    TextComponent::text(block_name.clone()),
+                    TextComponent::text(key),
+                ));
+            }
+        } else {
+            None
+        };
+        if properties.contains_key(&key) {
+            reader.set_cursor(start_key);
+            return Err(ERROR_DUPLICATE_PROPERTY.create(
+                reader,
+                TextComponent::text(key),
+                TextComponent::text(block_name.clone()),
+            ));
+        }
+        reader.skip_whitespace();
+        if !reader.can_read_char() || reader.peek() != Some('=') {
+            return Err(ERROR_NO_VALUE_2.create(
+                reader,
+                TextComponent::text(block_name.clone()),
+                TextComponent::text(key),
+            ));
+        }
         reader.skip();
         reader.skip_whitespace();
-        while reader.can_read_char() && reader.peek() != Some(']') {
-            let start_key = reader.cursor();
-            while let Some(c) = reader.peek() {
-                if c.is_alphanumeric() || c == '_' || c == '-' {
-                    reader.skip();
-                } else {
-                    break;
-                }
-            }
-            let key = reader.string()[start_key..reader.cursor()].to_string();
-            reader.skip_whitespace();
-            if reader.peek() != Some('=') {
-                return Err(ERROR_NO_VALUE.create(reader, TextComponent::text(key)));
-            }
-            reader.skip();
-            reader.skip_whitespace();
-            let start_val = reader.cursor();
-            while let Some(c) = reader.peek() {
-                if c.is_alphanumeric() || c == '_' || c == '-' {
-                    reader.skip();
-                } else {
-                    break;
-                }
-            }
-            let val = reader.string()[start_val..reader.cursor()].to_string();
-            properties.insert(key, val);
-            reader.skip_whitespace();
+        let start_val = reader.cursor();
+        let value = reader.read_string()?;
+        if let Some(values) = values
+            && !values.contains(&value)
+        {
+            reader.set_cursor(start_val);
+            return Err(ERROR_INVALID_VALUE.create(
+                reader,
+                TextComponent::text(block_name.clone()),
+                TextComponent::text(value),
+                TextComponent::text(key),
+            ));
+        }
+        properties.insert(key, value);
+        reader.skip_whitespace();
+        if reader.can_read_char() {
             if reader.peek() == Some(',') {
                 reader.skip();
-                reader.skip_whitespace();
-            } else if reader.peek() == Some(']') {
-                break;
-            } else {
-                return Err(ERROR_UNCLOSED_PROPERTIES.create_without_context());
+            } else if reader.peek() != Some(']') {
+                return Err(ERROR_UNCLOSED_PROPERTIES.create(reader));
             }
         }
-        if reader.peek() == Some(']') {
-            reader.skip();
-        } else {
-            return Err(ERROR_UNCLOSED_PROPERTIES.create_without_context());
-        }
+    }
+    if reader.can_read_char() {
+        reader.skip();
+    } else {
+        return Err(ERROR_UNCLOSED_PROPERTIES.create(reader));
     }
     Ok(properties)
 }
@@ -194,14 +266,10 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockPredicateArgument
             let tag_ids = get_tag_ids(RegistryKey::Block, &normalized)
                 .or_else(|| get_tag_ids(RegistryKey::Block, stripped));
 
-            let block_ids = match tag_ids {
-                Some(ids) => ids.to_vec(),
-                None => {
-                    return Err(ERROR_UNKNOWN_TAG.create(reader, TextComponent::text(normalized)));
-                }
-            };
+            // Vanilla resolves block tags lazily: an unknown tag parses and simply matches nothing.
+            let block_ids = tag_ids.map(<[u16]>::to_vec).unwrap_or_default();
 
-            let properties = parse_properties(reader)?;
+            let properties = parse_properties(reader, None)?;
             let nbt = parse_nbt(reader)?;
 
             Ok(BlockPredicate::Tag {
@@ -226,11 +294,12 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockPredicateArgument
                 format!("minecraft:{block_str}")
             };
 
-            let block = Block::from_name(&normalized).ok_or_else(|| {
-                INVALID_BLOCK_ERROR_TYPE.create(reader, TextComponent::text(normalized))
-            })?;
+            let Some(block) = Block::from_name(&normalized) else {
+                reader.set_cursor(start);
+                return Err(INVALID_BLOCK_ERROR_TYPE.create(reader, TextComponent::text(normalized)));
+            };
 
-            let properties = parse_properties(reader)?;
+            let properties = parse_properties(reader, Some(block))?;
             let nbt = parse_nbt(reader)?;
 
             Ok(BlockPredicate::Block {

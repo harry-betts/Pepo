@@ -16,6 +16,31 @@ pub static BIOME_REGISTRY: Identifier = Identifier::vanilla_static("worldgen/bio
 pub static STRUCTURE_REGISTRY: Identifier = Identifier::vanilla_static("worldgen/structure");
 pub static POI_REGISTRY: Identifier = Identifier::vanilla_static("point_of_interest_type");
 
+/// Vanilla point of interest types (`minecraft:point_of_interest_type`).
+pub const POI_TYPES: [&str; 21] = [
+    "minecraft:armorer",
+    "minecraft:butcher",
+    "minecraft:cartographer",
+    "minecraft:cleric",
+    "minecraft:farmer",
+    "minecraft:fisherman",
+    "minecraft:fletcher",
+    "minecraft:leatherworker",
+    "minecraft:librarian",
+    "minecraft:mason",
+    "minecraft:shepherd",
+    "minecraft:toolsmith",
+    "minecraft:weaponsmith",
+    "minecraft:home",
+    "minecraft:meeting",
+    "minecraft:beehive",
+    "minecraft:bee_nest",
+    "minecraft:nether_portal",
+    "minecraft:lodestone",
+    "minecraft:lightning_rod",
+    "minecraft:test_instance",
+];
+
 pub static ERROR_UNKNOWN_RESOURCE: CommandErrorType<2> = CommandErrorType::new(
     translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
     translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
@@ -181,11 +206,19 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagArgument 
 
         match &value {
             ResourceOrTag::Resource(id) => {
+                if self.0 == POI_REGISTRY && !POI_TYPES.contains(&id.to_string().as_str()) {
+                    return Err(ERROR_UNKNOWN_RESOURCE.create(
+                        reader,
+                        TextComponent::text(id.to_string()),
+                        TextComponent::text(self.0.to_string()),
+                    ));
+                }
                 if self.0 == BIOME_REGISTRY
                     && !(id.is_vanilla()
                         && pumpkin_data::biome::Biome::from_name(id.path()).is_some())
                 {
-                    return Err(ERROR_UNKNOWN_RESOURCE.create_without_context(
+                    return Err(ERROR_UNKNOWN_RESOURCE.create(
+                        reader,
                         TextComponent::text(id.to_string()),
                         TextComponent::text(self.0.to_string()),
                     ));
@@ -194,8 +227,6 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagArgument 
             ResourceOrTag::Tag(id) => {
                 let registry_key = if self.0 == BIOME_REGISTRY {
                     Some(RegistryKey::WorldgenBiome)
-                } else if self.0 == POI_REGISTRY {
-                    Some(RegistryKey::PointOfInterestType)
                 } else {
                     None
                 };
@@ -203,7 +234,8 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagArgument 
                 if let Some(key) = registry_key
                     && tag::get_tag_values(key, &id.to_string()).is_none()
                 {
-                    return Err(ERROR_UNKNOWN_TAG.create_without_context(
+                    return Err(ERROR_UNKNOWN_TAG.create(
+                        reader,
                         TextComponent::text(id.to_string()),
                         TextComponent::text(self.0.to_string()),
                     ));

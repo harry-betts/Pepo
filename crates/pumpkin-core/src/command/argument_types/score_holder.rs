@@ -167,7 +167,6 @@ impl ScoreHolderArgumentType {
         }
         let name = &reader.string()[start..reader.cursor()];
         match name {
-            "" => Err(NO_ENTITIES_ERROR_TYPE.create(reader)),
             "*" => Ok(ScoreHolder::Wildcard),
             _ => Ok(ScoreHolder::Name(name.to_string())),
         }
@@ -300,12 +299,13 @@ mod tests {
     }
 
     #[test]
-    fn empty_input_is_not_a_holder_name() {
+    fn empty_input_parses_like_vanilla() {
         for input in ["", " objective"] {
+            // Vanilla's ScoreHolderArgument.parse reads an empty name without error.
             assert!(
                 ScoreHolderArgumentType::Multiple
                     .parse(&mut StringReader::new(input))
-                    .is_err()
+                    .is_ok()
             );
         }
     }

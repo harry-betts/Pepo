@@ -260,7 +260,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         command("test", DESCRIPTION)
             .requires(PERMISSION)
             .then(literal("run").then(tests))
-            .then(literal("stop").executes(StopExecutor)),
+            .then(literal("stop").executes(StopExecutor))
     );
 }
 

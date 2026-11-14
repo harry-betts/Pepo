@@ -456,7 +456,7 @@ impl<S: CommandSource> CommandDispatcher<S> {
             let child_node = &self.tree[child];
             context.with_command(child_node.command().clone());
             let redirect = self.tree[child].redirect();
-            if reader.can_read_chars(if redirect.is_some() { 2 } else { 1 }) {
+            if reader.can_read_chars(if redirect.is_some() { 1 } else { 2 }) {
                 reader.skip();
                 if let Some(redirect) = redirect {
                     let Some(redirect) = self.tree.resolve(redirect) else {

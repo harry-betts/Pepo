@@ -691,10 +691,6 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for NbtPathArgumentType {
             }
         }
 
-        if nodes.is_empty() {
-            return Err(ERROR_INVALID_NODE.create(reader));
-        }
-
         let original = reader.string()[start..reader.cursor()].to_string();
         Ok(NbtPath::new(original, nodes, node_to_original_position))
     }
@@ -734,7 +730,13 @@ fn parse_node(
             reader.skip();
             let next = match reader.peek() {
                 Some(c) => c,
-                None => return Err(ERROR_INVALID_NODE.create(reader)),
+                // Vanilla's `peek` throws past the end; Brigadier wraps it as a generic command error.
+                None => {
+                    return Err(crate::errors::error_types::DISPATCHER_PARSE_EXCEPTION.create(
+                        reader,
+                        TextComponent::text("Index out of bounds"),
+                    ));
+                }
             };
             if next == '{' {
                 let pattern = parse_compound_pattern(reader)?;

@@ -14,6 +14,11 @@ pub const INVALID_BLOCK_ERROR_TYPE: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENT_BLOCK_ID_INVALID,
 );
 
+pub const ERROR_TAG_DISALLOWED: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::ARGUMENT_BLOCK_TAG_DISALLOWED,
+    translation::java::ARGUMENT_BLOCK_TAG_DISALLOWED,
+);
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct BlockArgumentType;
 
@@ -36,8 +41,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockArgumentType {
             format!("minecraft:{block_name}")
         };
 
-        Block::from_name(&normalized)
-            .ok_or_else(|| INVALID_BLOCK_ERROR_TYPE.create(reader, TextComponent::text(normalized)))
+        let Some(block) = Block::from_name(&normalized) else {
+            reader.set_cursor(start);
+            return Err(INVALID_BLOCK_ERROR_TYPE.create(reader, TextComponent::text(normalized)));
+        };
+        Ok(block)
     }
 
     fn client_side_parser(&'_ self) -> JavaClientArgumentType {
@@ -76,8 +84,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
     type Item = BlockInput;
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
+        if reader.peek() == Some('#') {
+            return Err(ERROR_TAG_DISALLOWED.create(reader));
+        }
         let block = <BlockArgumentType as ArgumentType<S>>::parse(&BlockArgumentType, reader)?;
-        let properties = super::block_predicate::parse_properties(reader)?;
+        let properties = super::block_predicate::parse_properties(reader, Some(block))?;
         let mut state_id = block.default_state.id;
         if !properties.is_empty() {
             let Some(default_props) = block.properties(state_id) else {
@@ -101,6 +112,13 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
                 }
             }
             state_id = block.from_properties(&props).to_state_id(block);
+        }
+        // Vanilla also accepts block entity NBT here; it is validated but not applied yet.
+        if reader.peek() == Some('{') {
+            ArgumentType::<crate::source::DummySource>::parse(
+                &crate::argument_types::nbt::NbtCompoundArgumentType,
+                reader,
+            )?;
         }
         Ok(BlockInput { block, state_id })
     }
