@@ -94,6 +94,31 @@ pub trait Inventory: Send + Sync + Clearable {
         true
     }
 
+    /// Vanilla `WorldlyContainer.getSlotsForFace`: the slots reachable from `face`, in order. `None` means every slot.
+    fn slots_for_face(&self, _face: pumpkin_data::BlockDirection) -> Option<Vec<usize>> {
+        None
+    }
+
+    /// Vanilla `WorldlyContainer.canPlaceItemThroughFace` (defaults to the plain slot validity).
+    fn can_place_through_face(
+        &self,
+        slot: usize,
+        stack: &ItemStack,
+        _face: pumpkin_data::BlockDirection,
+    ) -> bool {
+        self.is_valid_slot_for(slot, stack)
+    }
+
+    /// Vanilla `WorldlyContainer.canTakeItemThroughFace`.
+    fn can_take_through_face(
+        &self,
+        _slot: usize,
+        _stack: &ItemStack,
+        _face: pumpkin_data::BlockDirection,
+    ) -> bool {
+        true
+    }
+
     fn as_any(&self) -> &dyn Any;
 }
 

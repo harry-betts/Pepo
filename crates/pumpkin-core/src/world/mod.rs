@@ -2047,7 +2047,7 @@ impl World {
                 .get(&be.get_position())
                 .map_or(u64::MAX, |order| *order)
         });
-        if block_entities.len() <= 512 {
+        if block_entities.len() <= 8192 {
             for be in &block_entities {
                 be.tick(self);
             }

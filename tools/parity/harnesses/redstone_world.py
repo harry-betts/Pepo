@@ -381,6 +381,149 @@ def scenarios():
                     f"setblock {ox + 3} {y} 3 redstone_wire", f"setblock {ox + 4} {y} 3 redstone_lamp",
                     "tick 2", f"setblock {ox + 1} {y} 5 stone", f"setblock {ox + 1} {y} 5 air"]
         add("sculk_sensor_vibration", build, t)
+    # --- containers: sided inventories, locking, stack limits, chains, pulling from above ---
+    def box(name, ts, build):
+        for t in ts:
+            add(name, build, t)
+    ts = (1, 8, 9, 17, 40)
+    for kind in ("furnace", "blast_furnace", "smoker"):
+        def build(ox, kind=kind):
+            y = Y0
+            ing = "beef" if kind == "smoker" else "raw_iron"
+            return [f"setblock {ox + 2} {y} 3 {kind}",
+                    # top hopper -> input slot, side hopper -> fuel slot, bottom hopper pulls the output
+                    f"setblock {ox + 2} {y + 1} 3 hopper[facing=down]", f"item replace block {ox + 2} {y + 1} 3 container.0 with {ing} 8",
+                    f"setblock {ox + 1} {y} 3 hopper[facing=east]", f"item replace block {ox + 1} {y} 3 container.0 with coal 8",
+                    f"setblock {ox + 2} {y - 0} 4 hopper[facing=north]"]
+        box(f"hopper_sided_{kind}", ts, build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y + 1} 3 furnace", f"item replace block {ox + 2} {y + 1} 3 container.2 with iron_ingot 6",
+                f"setblock {ox + 2} {y} 3 hopper[facing=down]", f"setblock {ox + 2} {y - 0} 4 chest"]
+    box("hopper_pulls_furnace_output", ts, build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y} 3 brewing_stand", f"setblock {ox + 2} {y + 1} 3 hopper[facing=down]",
+                f"item replace block {ox + 2} {y + 1} 3 container.0 with nether_wart 4",
+                f"setblock {ox + 1} {y} 3 hopper[facing=east]", f"item replace block {ox + 1} {y} 3 container.0 with blaze_powder 4"]
+    box("hopper_brewing_stand", ts, build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y} 3 jukebox", f"setblock {ox + 1} {y} 3 hopper[facing=east]",
+                f"item replace block {ox + 1} {y} 3 container.0 with music_disc_13 1",
+                f"item replace block {ox + 1} {y} 3 container.1 with music_disc_cat 1"]
+    box("hopper_into_jukebox", ts, build)
+    for kind in ("barrel", "trapped_chest", "dropper", "dispenser", "hopper[facing=east]", "shulker_box", "ender_chest", "crafter", "decorated_pot", "chiseled_bookshelf[facing=south]"):
+        def build(ox, kind=kind):
+            y = Y0
+            return [f"setblock {ox + 2} {y} 3 {kind}", f"setblock {ox + 1} {y} 3 hopper[facing=east]",
+                    f"item replace block {ox + 1} {y} 3 container.0 with stone 5", f"item replace block {ox + 1} {y} 3 container.1 with oak_planks 3",
+                    f"item replace block {ox + 1} {y} 3 container.2 with book 2"]
+        box("hopper_into_" + kind.split("[")[0], (1, 9, 25), build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y} 3 chest[type=left,facing=south]", f"setblock {ox + 3} {y} 3 chest[type=right,facing=south]",
+                f"setblock {ox + 2} {y + 1} 3 hopper[facing=down]", f"item replace block {ox + 2} {y + 1} 3 container.0 with stone 20",
+                f"setblock {ox + 3} {y + 1} 3 hopper[facing=down]", f"item replace block {ox + 3} {y + 1} 3 container.0 with iron_ingot 20"]
+    box("hopper_double_chest", (1, 9, 17, 33, 60), build)
+    def build(ox):
+        y = Y0
+        c = [f"setblock {ox + 2} {y} 3 hopper[facing=east]", f"setblock {ox + 3} {y} 3 chest",
+             f"setblock {ox + 2} {y + 1} 3 redstone_block", f"item replace block {ox + 2} {y} 3 container.0 with stone 7"]
+        return c
+    box("hopper_locked", (1, 9, 17), build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y} 3 hopper[facing=east]", f"setblock {ox + 3} {y} 3 chest",
+                f"setblock {ox + 2} {y + 1} 3 chest", f"item replace block {ox + 2} {y + 1} 3 container.0 with stone 9",
+                f"item replace block {ox + 2} {y + 1} 3 container.1 with iron_ingot 3"]
+    box("hopper_pulls_from_above", (1, 9, 17, 33), build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y} 3 hopper[facing=east]", f"setblock {ox + 3} {y} 3 chest",
+                f"summon item {ox + 2.5} {y + 1.2} 3.5 {{Item:{{id:\"minecraft:stone\",count:3}},Motion:[0.0,0.0,0.0]}}"]
+    box("hopper_collects_item_entity", (1, 5, 9, 17), build)
+    for n in (3, 5):
+        def build(ox, n=n):
+            y = Y0
+            c = [f"setblock {ox + 1 + i} {y} 3 hopper[facing=east]" for i in range(n)]
+            c += [f"setblock {ox + 1 + n} {y} 3 chest", f"item replace block {ox + 1} {y} 3 container.0 with stone 40",
+                  f"item replace block {ox + 1} {y} 3 container.1 with iron_ingot 24"]
+            return c
+        box(f"hopper_chain_{n}", (1, 8, 17, 40, 80), build)
+    def build(ox):
+        y = Y0
+        c = [f"setblock {ox + 2} {y} 3 hopper[facing=east]", f"setblock {ox + 3} {y} 3 chest"]
+        c += [f"item replace block {ox + 3} {y} 3 container.{i} with dirt 64" for i in range(26)]
+        c += [f"item replace block {ox + 3} {y} 3 container.26 with stone 60",
+              f"item replace block {ox + 2} {y} 3 container.0 with stone 10", f"item replace block {ox + 2} {y} 3 container.1 with iron_ingot 3"]
+        return c
+    box("hopper_into_nearly_full_chest", (1, 9, 17, 33), build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y} 3 hopper[facing=east]", f"setblock {ox + 3} {y} 3 chest",
+                f"item replace block {ox + 2} {y} 3 container.0 with egg 16", f"item replace block {ox + 2} {y} 3 container.1 with ender_pearl 15",
+                f"item replace block {ox + 2} {y} 3 container.2 with diamond_sword 1", f"item replace block {ox + 2} {y} 3 container.3 with shulker_box 1",
+                f"item replace block {ox + 3} {y} 3 container.0 with egg 10"]
+    box("hopper_stack_limits", (1, 9, 17, 25, 33), build)
+    def build(ox):
+        y = Y0
+        return [f"setblock {ox + 2} {y} 3 shulker_box", f"setblock {ox + 1} {y} 3 hopper[facing=east]",
+                f"item replace block {ox + 1} {y} 3 container.0 with shulker_box 1", f"item replace block {ox + 1} {y} 3 container.1 with stone 4"]
+    box("hopper_shulker_into_shulker", (1, 9, 17), build)
+    for facing in ("east", "north"):
+        for kind in ("dropper", "dispenser"):
+            def build(ox, facing=facing, kind=kind):
+                y = Y0
+                c = [f"setblock {ox + 2} {y} 3 {kind}[facing={facing}]", f"setblock {ox + 3} {y} 3 chest",
+                     f"setblock {ox + 2} {y} 2 chest", f"setblock {ox + 2} {y} 4 hopper[facing=down]",
+                     # one occupied slot only: vanilla picks a random non-empty slot, which cannot be compared bit for bit
+                     f"item replace block {ox + 2} {y} 3 container.0 with stone 3",
+                     f"setblock {ox + 2} {y + 1} 3 redstone_block", "tick 1", f"setblock {ox + 2} {y + 1} 3 air", "tick 2", f"setblock {ox + 2} {y + 1} 3 redstone_block"]
+                return c
+            box(f"{kind}_facing_{facing}", (1, 3, 5, 9), build)
+    # --- extraction: hopper under a container pulls items out (sided rules, slot order, stack handling) ---
+    sources = {
+        "barrel": "barrel", "trapped_chest": "trapped_chest", "dropper": "dropper", "dispenser": "dispenser",
+        "shulker_box": "shulker_box", "crafter": "crafter", "decorated_pot": "decorated_pot",
+        "brewing_stand": "brewing_stand", "furnace": "furnace", "blast_furnace": "blast_furnace", "smoker": "smoker",
+        "hopper": "hopper[facing=down]", "chiseled_bookshelf": "chiseled_bookshelf[facing=south]", "jukebox": "jukebox",
+        "ender_chest": "ender_chest",
+    }
+    for name, block in sources.items():
+        def build(ox, block=block, name=name):
+            y = Y0
+            c = [f"setblock {ox + 2} {y + 1} 3 {block}", f"setblock {ox + 2} {y} 3 hopper[facing=down]", f"setblock {ox + 2} {y - 0} 4 chest"]
+            if name == "jukebox":
+                c.append(f"item replace block {ox + 2} {y + 1} 3 container.0 with music_disc_13")
+            elif name == "decorated_pot":
+                c.append(f"item replace block {ox + 2} {y + 1} 3 container.0 with stone 5")
+            elif name == "chiseled_bookshelf":
+                c += [f"item replace block {ox + 2} {y + 1} 3 container.{i} with book" for i in (0, 2, 5)]
+            elif name == "brewing_stand":
+                c += [f"item replace block {ox + 2} {y + 1} 3 container.0 with glass_bottle", f"item replace block {ox + 2} {y + 1} 3 container.1 with glass_bottle",
+                      f"item replace block {ox + 2} {y + 1} 3 container.3 with nether_wart 3", f"item replace block {ox + 2} {y + 1} 3 container.4 with blaze_powder 2"]
+            elif name in ("furnace", "blast_furnace", "smoker"):
+                c += [f"item replace block {ox + 2} {y + 1} 3 container.0 with raw_iron 3", f"item replace block {ox + 2} {y + 1} 3 container.1 with coal 3",
+                      f"item replace block {ox + 2} {y + 1} 3 container.2 with iron_ingot 4"]
+            elif name == "ender_chest":
+                pass
+            else:
+                c += [f"item replace block {ox + 2} {y + 1} 3 container.0 with stone 5", f"item replace block {ox + 2} {y + 1} 3 container.2 with iron_ingot 9"]
+            return c
+        for t in (1, 9, 17, 41):
+            add(f"hopper_pulls_{name}", build, t)
+    # --- minecart containers ---
+    for cart in ("hopper_minecart", "chest_minecart"):
+        for t in (1, 9, 17, 41):
+            def build(ox, cart=cart):
+                y = Y0
+                c = [f"setblock {ox + 2} {y} 3 rail[shape=east_west]", f"setblock {ox + 2} {y + 1} 3 hopper[facing=down]",
+                     f"item replace block {ox + 2} {y + 1} 3 container.0 with stone 6", f"setblock {ox + 5} {y} 3 hopper[facing=west]",
+                     f"item replace block {ox + 5} {y} 3 container.0 with iron_ingot 4",
+                     f"summon {cart} {ox + 2.5} {y + 0.0625} 3.5 {{NoGravity:1b,Motion:[0.0,0.0,0.0]}}"]
+                return c
+            add(f"minecart_{cart}", build, t)
     mx = os.environ.get("REDSTONE_MAX")
     if mx:
         out = out[:int(mx)]
@@ -391,6 +534,9 @@ def scenarios():
     if only:
         names = only.split(",")
         out = [o for o in out if any(o[0].startswith(n) for n in names)]
+    pad = int(os.environ.get("REDSTONE_PAD", "0"))
+    if pad:
+        out = [("pad", (lambda ox: []), 1)] * pad + out
     return out
 
 

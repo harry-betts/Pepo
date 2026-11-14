@@ -343,8 +343,32 @@ impl Inventory for CrafterBlockEntity {
         self.mark_dirty();
     }
 
+    /// Vanilla `CrafterBlockEntity.canPlaceItem`: items are spread evenly, a slot only accepts an item while no
+    /// later enabled slot is empty or holds a smaller stack of the same item.
     fn is_valid_slot_for(&self, slot: usize, _stack: &ItemStack) -> bool {
-        !self.is_slot_disabled(slot)
+        if self.is_slot_disabled(slot) {
+            return false;
+        }
+        let current = self.get_stack(slot);
+        let count = current.item_count;
+        if !current.is_empty() && count >= current.get_max_stack_size() {
+            return false;
+        }
+        if current.is_empty() {
+            return true;
+        }
+        for other in slot + 1..Self::INVENTORY_SIZE {
+            if self.is_slot_disabled(other) {
+                continue;
+            }
+            let stack = self.get_stack(other);
+            if stack.is_empty()
+                || (stack.item_count < count && stack.are_items_and_components_equal(&current))
+            {
+                return false;
+            }
+        }
+        true
     }
 
     fn mark_dirty(&self) {

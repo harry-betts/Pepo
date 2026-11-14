@@ -239,13 +239,22 @@ impl HopperBlockEntity {
         }
 
         if let Some(entity) = world.get_block_entity(pos_up)
+            && {
+                entity.on_added_to_world(world);
+                true
+            }
             && let Some(container) = entity.clone().get_inventory()
         {
-            // TODO check WorldlyContainer
-            for i in 0..container.size() {
+            // Vanilla `getSlots(container, Direction.DOWN)` / `canTakeItemThroughFace` for sided containers.
+            let pull_slots = container
+                .slots_for_face(pumpkin_data::BlockDirection::Down)
+                .unwrap_or_else(|| (0..container.size()).collect());
+            for i in pull_slots {
                 let mut item = container.get_stack(i);
-                if !item.is_empty() && container.can_transfer_to(self, i, &item) {
-                    //TODO WorldlyContainer
+                if !item.is_empty()
+                    && container.can_transfer_to(self, i, &item)
+                    && container.can_take_through_face(i, &item, pumpkin_data::BlockDirection::Down)
+                {
                     let _backup = item.clone();
                     let one_item = item.split(1);
                     if Self::add_one_item(container.as_ref(), self, &one_item) {
@@ -300,30 +309,38 @@ impl HopperBlockEntity {
                         if pickup_event.cancelled {
                             continue;
                         }
-                        let (backup, one_item, is_empty) = {
-                            let mut stack = item_entity
-                                .get_item_stack()
-                                .lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner);
-                            if stack.is_empty() {
-                                continue;
+                        // Vanilla `HopperBlockEntity.addItem(Container, ItemEntity)`: move as much of the
+                        // entity's stack as fits; the entity is only discarded once it is fully absorbed.
+                        let mut fully_absorbed = false;
+                        loop {
+                            let one_item = {
+                                let mut stack = item_entity
+                                    .get_item_stack()
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                                if stack.is_empty() {
+                                    fully_absorbed = true;
+                                    break;
+                                }
+                                stack.split(1)
+                            };
+                            if !Self::add_one_item(self, self, &one_item) {
+                                let mut stack = item_entity
+                                    .get_item_stack()
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                                if stack.is_empty() {
+                                    *stack = one_item;
+                                } else {
+                                    stack.item_count += 1;
+                                }
+                                break;
                             }
-                            let backup = stack.clone();
-                            let one_item = stack.split(1);
-                            let is_empty = stack.is_empty();
-                            (backup, one_item, is_empty)
-                        };
-                        if Self::add_one_item(self, self, &one_item) {
-                            if is_empty {
-                                item_entity.get_entity().remove();
-                            }
+                        }
+                        if fully_absorbed {
+                            item_entity.get_entity().remove();
                             return true;
                         }
-                        let mut stack = item_entity
-                            .get_item_stack()
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        *stack = backup;
                     }
                 }
             }
@@ -385,6 +402,10 @@ impl HopperBlockEntity {
         // TODO getEntityContainer
 
         if let Some(entity) = world.get_block_entity(&self.position.offset(to_offset(&self.facing)))
+            && {
+                entity.on_added_to_world(world);
+                true
+            }
             && let Some(container) = entity.get_inventory()
         {
             // TODO check WorldlyContainer
@@ -428,7 +449,12 @@ impl HopperBlockEntity {
                     // `dst.is_empty()` branch and reports a transfer that never happened.
                     continue;
                 };
-                if Self::add_one_item(self, container.as_ref(), &extraction.one_item) {
+                if Self::add_one_item_through_face(
+                    self,
+                    container.as_ref(),
+                    &extraction.one_item,
+                    Some(Self::opposite_face(&self.facing)),
+                ) {
                     return true;
                 }
                 if let Some(leftover) = self.put_back(slot, extraction) {
@@ -440,11 +466,39 @@ impl HopperBlockEntity {
         }
         false
     }
+    /// The face of the target container a hopper facing `facing` pushes into.
+    fn opposite_face(facing: &FacingHopper) -> pumpkin_data::BlockDirection {
+        use pumpkin_data::BlockDirection;
+        match facing {
+            FacingHopper::Down => BlockDirection::Up,
+            FacingHopper::North => BlockDirection::South,
+            FacingHopper::South => BlockDirection::North,
+            FacingHopper::West => BlockDirection::East,
+            FacingHopper::East => BlockDirection::West,
+        }
+    }
+
     pub fn add_one_item(from: &dyn Inventory, to: &dyn Inventory, item: &ItemStack) -> bool {
+        Self::add_one_item_through_face(from, to, item, None)
+    }
+
+    pub fn add_one_item_through_face(
+        from: &dyn Inventory,
+        to: &dyn Inventory,
+        item: &ItemStack,
+        face: Option<pumpkin_data::BlockDirection>,
+    ) -> bool {
         let mut success = false;
         let to_empty = to.is_empty();
-        for j in 0..to.size() {
-            if to.is_valid_slot_for(j, item) {
+        let slots = face
+            .and_then(|face| to.slots_for_face(face))
+            .unwrap_or_else(|| (0..to.size()).collect());
+        for j in slots {
+            let valid = face.map_or_else(
+                || to.is_valid_slot_for(j, item),
+                |face| to.can_place_through_face(j, item, face),
+            );
+            if valid {
                 let mut dst = to.get_stack(j);
                 if dst.is_empty() {
                     dst = item.clone();
