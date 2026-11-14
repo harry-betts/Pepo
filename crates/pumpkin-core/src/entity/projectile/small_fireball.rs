@@ -84,6 +84,10 @@ impl EntityBase for SmallFireballEntity {
                     pumpkin_data::BlockDirection::East => pos.east(),
                 };
                 let world = self.get_entity().world.load();
+                // Vanilla `SmallFireball.onHitBlock` only places fire into an empty block.
+                if !world.get_block_state(&block_to_place).is_air() {
+                    return;
+                }
                 let fire_state = pumpkin_data::Block::FIRE.default_state.id;
                 world.set_block_state(
                     &block_to_place,

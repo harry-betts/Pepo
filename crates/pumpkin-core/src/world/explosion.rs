@@ -581,7 +581,7 @@ impl Explosion {
                 for (pos, (block, _state)) in &blocks {
                     let pumpkin_block = world.block_registry.get_pumpkin_block(block.id);
                     if let Some(pumpkin_block) = pumpkin_block {
-                        pumpkin_block.explode(ExplodeArgs {
+                        pumpkin_block.on_trigger_explosion_hit(ExplodeArgs {
                             world,
                             block,
                             position: pos,

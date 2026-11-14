@@ -71,6 +71,10 @@ impl BlockBehaviour for ButtonBlock {
         }
     }
 
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        Self::press(args.world, args.position);
+    }
+
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
         let state = args.world.get_block_state(args.position);
         let mut props = ButtonLikeProperties::from_state_id(state.id);

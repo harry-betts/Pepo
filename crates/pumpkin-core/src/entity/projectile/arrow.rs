@@ -542,7 +542,7 @@ impl EntityBase for ArrowEntity {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+    fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
         self.owner.check_left_owner(entity);
@@ -621,6 +621,10 @@ impl EntityBase for ArrowEntity {
             // Vanilla either starts falling or ticks the despawn timer, never both.
             if !started_falling && self.life.fetch_add(1, Ordering::Relaxed) >= Self::DESPAWN_TIME {
                 entity.remove();
+            }
+            // Vanilla `AbstractArrow.tick` runs `applyEffectsFromBlocks` (entityInside) for a stuck arrow too.
+            if entity.is_alive() {
+                Entity::check_block_collision(caller, server);
             }
             return;
         }
@@ -794,6 +798,11 @@ impl EntityBase for ArrowEntity {
                     caller.on_hit(h);
                 }
             }
+        }
+
+        // Vanilla `move` ends with `applyEffectsFromBlocks`: buttons, pressure plates and tripwires see the arrow.
+        if entity.is_alive() {
+            Entity::check_block_collision(caller, server);
         }
     }
 
