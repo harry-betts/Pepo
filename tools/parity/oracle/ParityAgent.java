@@ -38,12 +38,16 @@ public class ParityAgent {
                         return rewriteEntityTicking(b);
                     }
                     if (RTRACE && "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase".equals(name)) {
-                        return prologue(b, "randomTick", 0, 2, "rt");
+                        return prologue(b, "randomTick", 1, 2, "rt", "ServerLevel");
                     }
                     if (RTRACE && "net/minecraft/world/level/block/FireBlock".equals(name)) {
                         byte[] t = prologue(b, "tick", 2, 3, "fire");
                         t = prologue(t, "checkBurnOut", 1, 2, "fireburn");
+                        t = prologue(t, "onPlace", 2, 3, "fireplace");
                         return prologue(t, "getIgniteOdds", 1, 2, "fireodds", "LevelReader");
+                    }
+                    if (RTRACE && FOCUS_POS != null && "net/minecraft/world/level/levelgen/LegacyRandomSource".equals(name)) {
+                        return prologueThis(b, "next", "draw");
                     }
                     if (RTRACE && "net/minecraft/world/level/material/LavaFluid".equals(name)) {
                         return prologue(b, "randomTick", 1, 2, "fireburn_lava", "ServerLevel");
@@ -68,6 +72,27 @@ public class ParityAgent {
     }
 
     /** Opt-in -Dparity.rtrace=1: log every block randomTick (state + pos) and every ServerLevel.tickChunk (chunk). */
+    /** -Dparity.rtrace.at=x,y,z: print every Level.random draw (with callers) made while that random-tick position runs. */
+    static final String FOCUS_POS = System.getProperty("parity.rtrace.at");
+
+    static byte[] prologueThis(byte[] bytes, String method, String hook) {
+        ClassFile cf = ClassFile.of();
+        ClassModel cm = cf.parse(bytes);
+        ClassDesc seed = ClassDesc.of("ParityAgent$Seed");
+        ClassDesc obj = ClassDesc.of("java.lang.Object");
+        return cf.transformClass(cm, ClassTransform.transformingMethodBodies(mm -> mm.methodName().equalsString(method),
+                java.lang.classfile.CodeTransform.ofStateful(() -> {
+                    boolean[] done = {false};
+                    return (cb, ce) -> {
+                        if (!done[0] && ce instanceof java.lang.classfile.Instruction) {
+                            done[0] = true;
+                            cb.aload(0).invokestatic(seed, hook, MethodTypeDesc.of(CD_void, obj));
+                        }
+                        cb.with(ce);
+                    };
+                })));
+    }
+
     static final boolean RTRACE = System.getProperty("parity.rtrace") != null;
 
     /** Insert `Seed.<hook>(this, local<arg>)` at the start of method `method`. */
@@ -178,8 +203,22 @@ public class ParityAgent {
             }
         }
 
-        public static void rt(Object state, Object pos) {
-            System.err.println("[parity-rt] " + pos + " " + state);
+        static volatile boolean focus;
+
+        public static void draw(Object src) {
+            if (focus) {
+                StringBuilder sb = new StringBuilder("[parity-focusdraw]");
+                StackWalker.getInstance().walk(fr -> fr.skip(1).limit(7).map(f -> f.getClassName().replaceAll(".*\\.", "") + "." + f.getMethodName())
+                        .collect(java.util.stream.Collectors.toList())).forEach(x -> sb.append(' ').append(x));
+                System.err.println(sb);
+            }
+        }
+
+        public static void rt(Object level, Object pos) {
+            net.minecraft.core.BlockPos bp = (net.minecraft.core.BlockPos) pos;
+            focus = FOCUS_POS != null && (bp.getX() + "," + bp.getY() + "," + bp.getZ()).equals(FOCUS_POS);
+            System.err.println("[parity-rt] " + pos + " " + ((net.minecraft.world.level.Level) level).getBlockState((net.minecraft.core.BlockPos) pos)
+                    + " random=" + randomState(level));
         }
 
         /** 48-bit LCG seed of `Level.random` (a LegacyRandomSource: `RandomSource.create()`), hex. */
@@ -206,11 +245,16 @@ public class ParityAgent {
             System.err.println("[parity-firelava] " + pos + " random=" + randomState(level));
         }
 
+        public static void fireplace(Object level, Object pos) {
+            System.err.println("[parity-fireplace] " + pos + " random=" + randomState(level));
+        }
+
         public static void fireodds(Object level, Object pos) {
             System.err.println("[parity-fireodds] " + pos + " random=" + randomState(level));
         }
 
         public static void chunk(Object level, Object chunk) {
+            focus = false;
             System.err.println("[parity-chunk] " + ((net.minecraft.world.level.chunk.LevelChunk) chunk).getPos() + " random=" + randomState(level));
         }
 

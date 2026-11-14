@@ -60,10 +60,10 @@ FAMILIES = {
         f"fill 0 {Y} 24 31 {Y+2} 24 oak_planks",
     ],
     "lava": [
-        # x 2..29: vanilla lava returns when the sampled neighbour chunk is not loaded (chunk 2 is not forced in vanilla,
+        # x 4..27: vanilla lava returns when the sampled neighbour chunk is not loaded (chunk 2 is not forced in vanilla,
         # Pumpkin's `chunk` script op loads it), so keep the row away from the chunk border
-        f"fill 2 {Y+3} 26 29 {Y+3} 26 lava",
-        f"fill 2 {Y} 26 29 {Y+2} 26 oak_planks",
+        f"fill 4 {Y+3} 26 27 {Y+3} 26 lava",
+        f"fill 4 {Y} 26 27 {Y+2} 26 oak_planks",
     ],
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
@@ -131,7 +131,7 @@ def vanilla_run(label, ticks, speed, lab):
     finally:
         srv.stop()
     if os.environ.get("PARITY_RTRACE"):
-        (root / "rtrace.txt").write_text("".join(l[l.index("[parity-"):] for l in srv.log if "[parity-rt]" in l or "[parity-chunk]" in l or "[parity-fire" in l))
+        (root / "rtrace.txt").write_text("".join(l[l.index("[parity-"):] for l in srv.log if "[parity-rt]" in l or "[parity-chunk]" in l or "[parity-fire" in l or "[parity-focus" in l))
     return root / "world"
 
 
@@ -184,9 +184,9 @@ def trace_diff(vroot, perr, show=6):
     import re
     v = []
     for l in (vroot.parent / "rtrace.txt").read_text().splitlines():
-        m = re.match(r"\[parity-rt\] BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} Block\{([^}]*)\}", l)
+        m = re.match(r"\[parity-rt\] BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} Block\{([^}]*)\}.* random=(\S+)", l)
         if m:
-            v.append(("rt",) + tuple(m.groups()[:3]) + (m.group(4),))
+            v.append(("rt",) + tuple(m.groups()[:3]) + (m.group(4), m.group(5)))
         elif l.startswith("[parity-fire"):
             m = re.match(r"\[parity-(fire\w*)\] (?:Mutable)?BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} random=(\S+)", l)
             v.append(m.groups())
@@ -197,7 +197,7 @@ def trace_diff(vroot, perr, show=6):
     for l in perr.splitlines():
         t = l.split()
         if l.startswith("[parity-rt]"):
-            p.append(("rt", t[1], t[2], t[3], "minecraft:" + t[4]))
+            p.append(("rt", t[1], t[2], t[3], "minecraft:" + t[4], t[5].removeprefix("random=")))
         elif l.startswith("[parity-fire"):
             p.append((t[0][len("[parity-"):-1], t[1], t[2], t[3], t[4].removeprefix("random=")))
         elif l.startswith("[parity-chunk]"):

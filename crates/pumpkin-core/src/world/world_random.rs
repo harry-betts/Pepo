@@ -105,3 +105,30 @@ impl WorldRandom {
         (x + (r & 15), y + ((r >> 16) & mask), z + ((r >> 8) & 15))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Values printed by the vanilla agent (`-Dparity.seed=123456789 -Dparity.draw.log=200`, Server thread draws #1..#3).
+    #[test]
+    fn matches_vanilla_agent_draws() {
+        assert_eq!(parity_server_draw(123_456_789, 1) as i64, 4_846_476_556_905_900_975);
+        assert_eq!(parity_server_draw(123_456_789, 2) as i64, -1_236_795_673_449_517_235);
+        assert_eq!(parity_server_draw(123_456_789, 3) as i64, -453_612_064_847_621_035);
+    }
+
+    #[test]
+    fn block_random_pos_matches_level_get_block_random_pos() {
+        let mut wr = WorldRandom {
+            random: LegacyRand::from_seed(0),
+            rand_value: 0,
+        };
+        // randValue = 0*3+1013904223; r = randValue >> 2
+        let r = 1_013_904_223_i32 >> 2;
+        assert_eq!(
+            wr.block_random_pos(0, 0, 0, 15),
+            (r & 15, (r >> 16) & 15, (r >> 8) & 15)
+        );
+    }
+}
