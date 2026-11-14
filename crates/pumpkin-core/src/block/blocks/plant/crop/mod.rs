@@ -128,7 +128,7 @@ trait CropBlockBase: PlantBlockBase {
         let age = self.get_age(state, block);
         if age < self.max_age() {
             let f = get_available_moisture(world, pos, block);
-            if rand::rng().random_range(0..=(25.0 / f).floor() as i64) == 0 {
+            if world.random_int((25.0 / f) as i32 + 1) == 0 {
                 let new_state_id = self.state_with_age(block, state, age + 1);
                 if let Some(server) = world.server.upgrade() {
                     let mut event =

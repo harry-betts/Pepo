@@ -43,6 +43,12 @@ impl Xoroshiro {
         Self::new(lo, hi)
     }
 
+    /// The raw `(lo, hi)` state words (diagnostics, parity traces).
+    #[must_use]
+    pub const fn state(&self) -> (u64, u64) {
+        (self.lo, self.hi)
+    }
+
     /// Creates a new Xoroshiro generator with the given state words.
     ///
     /// If both state words are zero, they are replaced with default values
