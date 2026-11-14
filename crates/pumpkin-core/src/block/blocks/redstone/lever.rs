@@ -41,6 +41,10 @@ impl BlockBehaviour for LeverBlock {
         BlockActionResult::Success
     }
 
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        Self::pull(args.world, args.position);
+    }
+
     fn emits_redstone_power(&self, _args: EmitsRedstonePowerArgs<'_>) -> bool {
         true
     }

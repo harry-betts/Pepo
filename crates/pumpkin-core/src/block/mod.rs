@@ -109,6 +109,9 @@ pub trait BlockBehaviour: Send + Sync {
 
     fn explode(&self, _args: ExplodeArgs<'_>) {}
 
+    /// Vanilla `onExplosionHit` for explosions that only trigger blocks (wind charges): buttons, levers, bells.
+    fn on_trigger_explosion_hit(&self, _args: ExplodeArgs<'_>) {}
+
     /// Handles the block event, which is an event specific to a block with an integer ID and data.
     ///
     /// returns whether the event was handled successfully

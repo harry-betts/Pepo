@@ -284,6 +284,10 @@ impl BlockBehaviour for BellBlock {
         }
     }
 
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        ring_bell(*args.position, args.world, None, None);
+    }
+
     fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
         let player = args
             .projectile
