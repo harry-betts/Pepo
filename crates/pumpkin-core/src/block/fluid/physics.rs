@@ -51,10 +51,7 @@ pub fn can_be_replaced(block_state: &BlockState, block: &Block, fluid: &Fluid) -
         return false;
     }
 
-    // Only replace air, explicitly replaceable blocks, or carpets
-    block_state.replaceable()
-        || id == Block::AIR.id
-        || block.has_tag(&tag::Block::MINECRAFT_WOOL_CARPETS)
-        // Only use PistonBehavior::Destroy if it didn't pass the checks above
-        || block_state.piston_behavior == pumpkin_data::block_state::PistonBehavior::Destroy
+    // Vanilla 26.3 `FlowingFluid.canHoldFluid`: a block can only be entered by flowing fluid when it is in
+    // `#minecraft:washed_away_by_fluids` (liquid containers such as waterloggable blocks refuse flowing water).
+    block.has_tag(&tag::Block::MINECRAFT_WASHED_AWAY_BY_FLUIDS)
 }
