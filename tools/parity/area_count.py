@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "docs" / "parity" / "AREA_CATALOG.md"
-ROW = re.compile(r"^\| ([A-Z]+-\d+) \|.*?\| (Complete|Partial|Untested) \|", re.M)
+ROW = re.compile(r"^\| ([A-Z][A-Z0-9]*-\d+) \|.*?\| (Complete|Partial|Untested) \|", re.M)
 
 
 def main():
