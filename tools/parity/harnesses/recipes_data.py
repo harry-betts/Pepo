@@ -27,6 +27,16 @@ def res(r):
     return f"{r.get('id', '?')}x{r.get('count', 1)}"
 
 
+def shrink(rows):
+    """Vanilla `ShapedRecipePattern.shrink`: drop blank outer rows/columns (matching never depends on that padding)."""
+    rows = list(rows)
+    used = [i for i, r in enumerate(rows) if r.strip(" ")]
+    rows = rows[used[0]:used[-1] + 1]
+    cols = [c for r in rows for c, ch in enumerate(r) if ch != " "]
+    lo, hi = min(cols), max(cols)
+    return [r[lo:hi + 1] for r in rows]
+
+
 def f32bits(x):
     return f"{struct.unpack('>I', struct.pack('>f', x))[0]:08x}"
 
@@ -40,7 +50,7 @@ def run(lab, fresh, show):
         rid = "minecraft:" + f[len(str(base)) + 1:-5]
         if t == "crafting_shaped":
             k = sorted(f"{c}={ing(v)}" for c, v in d["key"].items())
-            want[f"shaped|{d.get('group', '')}|{d.get('category', 'misc')}|{str(d.get('show_notification', True)).lower()}|{'/'.join(d['pattern'])}|{';'.join(k)}|{res(d['result'])}"] += 1
+            want[f"shaped|{d.get('group', '')}|{d.get('category', 'misc')}|{str(d.get('show_notification', True)).lower()}|{'/'.join(shrink(d['pattern']))}|{';'.join(k)}|{res(d['result'])}"] += 1
         elif t == "crafting_shapeless":
             want[f"shapeless|{d.get('group', '')}|{d.get('category', 'misc')}|{';'.join(sorted(ing(i) for i in d['ingredients']))}|{res(d['result'])}"] += 1
         elif t == "crafting_transmute" and not f.endswith("/map_cloning.json"):

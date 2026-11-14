@@ -598,6 +598,10 @@ interface java-packets {
   record config-c-feature-flags {
     features: list<string>,
   }
+  /// Keep-alive sent while the client is in the configuration state (answered by `SKeepAlive` config).
+  record config-c-config-keep-alive {
+    keep-alive-id: s64,
+  }
   record config-c-known-packs {
     /// WARNING: Could not fully translate type `& 'a [KnownPack < 'a >]` to WIT
     known-packs: list<inexpressible-host-type>,
@@ -746,6 +750,12 @@ interface java-packets {
     hash: string,
     forced: bool,
     prompt-message: option<string>,
+  }
+  /// Adds a client-side only ("transient") block at a position; used by debug/preview visuals.
+  /// Same layout as `CBlockUpdate`: block position and block state id.
+  record c-add-transient-block {
+    location: tuple<s32, s32, s32>,
+    state-id: s32,
   }
   record c-award-stats {
     stats: list<statistic>,
@@ -1257,6 +1267,10 @@ interface java-packets {
   record c-swing-arm {
     entity-id: s32,
     off-hand: bool,
+    /// Serialized 26.3 `SwingAnimationType` id (none=0, whack=1, stab=2).
+    animation: s32,
+    /// Swing duration, in ticks.
+    duration: s32,
   }
   enum animation {
     swing-main-arm,
@@ -2460,6 +2474,8 @@ interface java-packets {
     config-c-config-custom-report-details(config-c-config-custom-report-details),
     config-c-feature-flags(config-c-feature-flags),
     config-c-finish-config,
+    /// Keep-alive sent while the client is in the configuration state (answered by `SKeepAlive` config).
+    config-c-config-keep-alive(config-c-config-keep-alive),
     config-c-known-packs(config-c-known-packs),
     config-c-config-ping(config-c-config-ping),
     config-c-plugin-message(config-c-plugin-message),
@@ -2507,6 +2523,9 @@ interface java-packets {
     /// mana/stamina counters.
     c-action-bar(c-action-bar),
     c-add-resource-pack(c-add-resource-pack),
+    /// Adds a client-side only ("transient") block at a position; used by debug/preview visuals.
+    /// Same layout as `CBlockUpdate`: block position and block state id.
+    c-add-transient-block(c-add-transient-block),
     c-award-stats(c-award-stats),
     /// Updates the visual "breaking" progress of a block for all clients.
     /// 
