@@ -30,8 +30,9 @@ pub struct FireBlock;
 
 impl FireBlock {
     #[must_use]
-    pub fn get_fire_tick_delay() -> i32 {
-        30 + rand::rng().random_range(0..10)
+    pub fn get_fire_tick_delay(world: &World) -> i32 {
+        // vanilla `FireBlock.getFireTickDelay(level.random)`
+        30 + world.random_int(10)
     }
 
     fn is_flammable(id: BlockStateId) -> bool {
@@ -125,13 +126,24 @@ impl FireBlock {
     }
 
     fn try_spreading_fire(&self, world: &Arc<World>, pos: &BlockPos, chance: i32, age: u8) {
+        if crate::world::world_random::parity_trace() {
+            eprintln!(
+                "[parity-fireburn] {} {} {} random={:x}",
+                pos.0.x,
+                pos.0.y,
+                pos.0.z,
+                world.world_random().random.state()
+            );
+        }
         let state_id = world.get_block_state_id(pos);
         let block = state_id.to_block();
-        if block.is_waterlogged(state_id) {
-            return;
-        }
-        let odds = Self::get_burn_odds(block);
-        if rand::rng().random_range(0..chance) < odds {
+        // vanilla `getBurnOdds` is 0 for waterlogged blocks but `nextInt(chance)` is still drawn
+        let odds = if block.is_waterlogged(state_id) {
+            0
+        } else {
+            Self::get_burn_odds(block)
+        };
+        if world.random_int(chance) < odds {
             if let Some(server) = world.server.upgrade() {
                 let mut event = crate::plugin::api::events::block::block_burn::BlockBurnEvent {
                     world: world.clone(),
@@ -146,10 +158,10 @@ impl FireBlock {
                 }
             }
             let old_block = block;
-            if rand::rng().random_range(0..(age + 10) as i32) < 5
+            if world.random_int(i32::from(age) + 10) < 5
                 && !Self::is_near_rain(world.as_ref(), pos)
             {
-                let new_age = (age + (rand::rng().random_range(0..5) / 4)).min(15) as u8;
+                let new_age = (age + (world.random_int(5) as u8 / 4)).min(15);
                 let state_id = self.get_state_for_position(world.as_ref(), &Block::FIRE, pos);
                 let mut fire_props = FireProperties::from_state_id(state_id);
                 fire_props.age = new_age;
@@ -187,7 +199,7 @@ impl BlockBehaviour for FireBlock {
         args.world.schedule_block_tick(
             args.block,
             *args.position,
-            Self::get_fire_tick_delay() as u8,
+            Self::get_fire_tick_delay(args.world.as_ref()) as u8,
             TickPriority::Normal,
         );
     }
@@ -233,13 +245,28 @@ impl BlockBehaviour for FireBlock {
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
         let (world, block, pos) = (args.world, args.block, args.position);
 
+        if crate::world::world_random::parity_trace() {
+            eprintln!(
+                "[parity-fire] {} {} {} random={:x}",
+                pos.0.x,
+                pos.0.y,
+                pos.0.z,
+                world.world_random().random.state()
+            );
+        }
         // Schedule next tick first
         world.schedule_block_tick(
             block,
             *pos,
-            Self::get_fire_tick_delay() as u8,
+            Self::get_fire_tick_delay(world.as_ref()) as u8,
             TickPriority::Normal,
         );
+
+        // vanilla `FireBlock.tick`: nothing else happens unless a player is within
+        // `fire_spread_radius_around_player` (or the radius is -1)
+        if !crate::block::fluid::lava::FlowingLava::can_spread_fire_around(world, pos) {
+            return;
+        }
 
         // Check if fire can survive
         if !self.can_place_at(CanPlaceAtArgs {
@@ -284,7 +311,7 @@ impl BlockBehaviour for FireBlock {
         // Check if rain should extinguish the fire
         if !infiniburn && Self::is_near_rain(world.as_ref(), pos) {
             let rain_chance = 0.2 + (age as f32) * 0.03;
-            if rand::random::<f32>() < rain_chance {
+            if world.random_float() < rain_chance {
                 world.set_block_state(
                     pos,
                     Block::AIR.default_state.id,
@@ -295,27 +322,30 @@ impl BlockBehaviour for FireBlock {
         }
 
         // Increment age
-        let random = (rand::rng().random_range(0..3) / 2) as u8;
+        let random = (world.random_int(3) / 2) as u8;
         let new_age = (age + random).min(15);
         if new_age != age {
             fire_props.age = new_age;
             let new_state_id = fire_props.to_state_id(&Block::FIRE);
             world.set_block_state(pos, new_state_id, BlockFlags::NOTIFY_ALL);
+            // vanilla `FireBlock.onPlace` runs for this same-block state change too and unconditionally draws
+            // `getFireTickDelay(level.random)` for its (deduplicated) scheduleTick; the tick is already scheduled above.
+            let _ = Self::get_fire_tick_delay(world.as_ref());
         }
 
         if !infiniburn {
             // Check if fire should extinguish due to lack of fuel
             if !Self::are_blocks_around_flammable(world.as_ref(), pos) {
                 let block_below_state = world.get_block_state(&pos.down());
-                if !block_below_state.is_side_solid(BlockDirection::Up) || new_age > 3 {
+                if !block_below_state.is_side_solid(BlockDirection::Up) || age > 3 {
                     world.set_block_state(pos, Block::AIR.default_state.id, BlockFlags::NOTIFY_ALL);
                     return;
                 }
             }
 
             // At max age, fire has a chance to extinguish if not on flammable block
-            if new_age == 15
-                && rand::rng().random_range(0..4) == 0
+            if age == 15
+                && world.random_int(4) == 0
                 && !Self::is_flammable(world.get_block_state_id(&pos.down()))
             {
                 world.set_block_state(pos, Block::AIR.default_state.id, BlockFlags::NOTIFY_ALL);
@@ -334,46 +364,38 @@ impl BlockBehaviour for FireBlock {
             world,
             &pos.offset(BlockDirection::East.to_offset()),
             300 + extra,
-            new_age,
+            age,
         );
         self.try_spreading_fire(
             world,
             &pos.offset(BlockDirection::West.to_offset()),
             300 + extra,
-            new_age,
+            age,
         );
         self.try_spreading_fire(
             world,
             &pos.offset(BlockDirection::Down.to_offset()),
             250 + extra,
-            new_age,
+            age,
         );
         self.try_spreading_fire(
             world,
             &pos.offset(BlockDirection::Up.to_offset()),
             250 + extra,
-            new_age,
+            age,
         );
         self.try_spreading_fire(
             world,
             &pos.offset(BlockDirection::North.to_offset()),
             300 + extra,
-            new_age,
+            age,
         );
         self.try_spreading_fire(
             world,
             &pos.offset(BlockDirection::South.to_offset()),
             300 + extra,
-            new_age,
+            age,
         );
-
-        // Respect the `fire_spread_radius_around_player` gamerule.
-        // -1 = disabled (allow unlimited spread), 0 = disabled (no spread), >0 = radius in blocks
-        let spread_radius = world
-            .level_info
-            .load()
-            .game_rules
-            .fire_spread_radius_around_player;
 
         // Try to spread fire to nearby air blocks
         let difficulty = world.level_info.load().difficulty as i32;
@@ -382,29 +404,24 @@ impl BlockBehaviour for FireBlock {
                 for yy in -1..=4 {
                     if xx != 0 || yy != 0 || zz != 0 {
                         let offset_pos = pos.offset(Vector3::new(xx, yy, zz));
+                        if crate::world::world_random::parity_trace() {
+                            eprintln!(
+                                "[parity-fireodds] {} {} {} random={:x}",
+                                offset_pos.0.x,
+                                offset_pos.0.y,
+                                offset_pos.0.z,
+                                world.world_random().random.state()
+                            );
+                        }
                         let ignite_odds = self.get_burn_chance(world, &offset_pos);
 
                         if ignite_odds > 0 {
-                            // Skip if spreding is disabled or if there are no players nearby
-                            if spread_radius == 0 {
-                                continue;
-                            }
-                            if spread_radius != -1 {
-                                let center = offset_pos.to_centered_f64();
-                                if world
-                                    .get_closest_player(center, spread_radius as f64)
-                                    .is_none()
-                                {
-                                    continue;
-                                }
-                            }
-
                             // Calculate spread rate based on height
                             let rate = if yy > 1 { 100 + (yy - 1) * 100 } else { 100 };
 
                             // Calculate odds of spreading
                             let mut odds =
-                                (ignite_odds + 40 + difficulty * 7) / (new_age as i32 + 30);
+                                (ignite_odds + 40 + difficulty * 7) / (age as i32 + 30);
 
                             // Reduce spread odds in certain biomes
                             if Self::is_increased_burnout_biome(world, &offset_pos) {
@@ -412,11 +429,11 @@ impl BlockBehaviour for FireBlock {
                             }
 
                             if odds > 0
-                                && rand::rng().random_range(0..rate) <= odds
+                                && world.random_int(rate) <= odds
                                 && !Self::is_near_rain(world.as_ref(), &offset_pos)
                             {
                                 let spread_age =
-                                    (new_age + rand::rng().random_range(0..5) / 4).min(15) as u8;
+                                    (age + world.random_int(5) as u8 / 4).min(15);
                                 let fire_state_id =
                                     self.get_state_for_position(world.as_ref(), block, &offset_pos);
                                 let mut new_fire_props =

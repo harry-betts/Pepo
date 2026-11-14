@@ -2566,6 +2566,14 @@ impl World {
                 position: pos,
             });
         }
+        // vanilla `LiquidBlock.randomTick` forwards to `FluidState.randomTick` (so a sampled lava block runs the fluid
+        // callback twice: once as the block's randomTick and once from `ServerLevel.tickChunk`'s fluid step).
+        if (block == &Block::LAVA || block == &Block::WATER)
+            && pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
+            && let Some(pumpkin_fluid) = self.block_registry.get_pumpkin_fluid(fluid.id)
+        {
+            pumpkin_fluid.random_tick(fluid, self, pos);
+        }
         // vanilla re-reads the fluid state of the state it sampled before the block callback; a callback that changed
         // the block is not visible to the fluid check.
         if pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
