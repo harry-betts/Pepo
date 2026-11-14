@@ -16,7 +16,7 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::random::RandomImpl;
 use serde_json::Value;
 
-use super::{EntityBase, LootContextParameters, LootEntityTarget, Taggable, World, LegacyRand};
+use super::{EntityBase, LegacyRand, LootContextParameters, LootEntityTarget, Taggable, World};
 
 pub(super) fn matches_entity(
     target: LootEntityTarget,

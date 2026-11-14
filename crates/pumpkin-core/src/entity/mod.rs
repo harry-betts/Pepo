@@ -2866,7 +2866,11 @@ impl Entity {
                 if block == &Block::POWDER_SNOW {
                     self.is_in_powder_snow.store(true, Relaxed);
                 }
-                if let Some(server_arc) = world.server.upgrade() {
+                // Vanilla armor stands never run `move`, which is where `applyEffectsFromBlocks` happens, so
+                // they cannot press pressure plates, trip wires or trigger other inside-block effects.
+                if self.entity_type != &EntityType::ARMOR_STAND
+                    && let Some(server_arc) = world.server.upgrade()
+                {
                     world.block_registry.on_entity_collision(
                         block,
                         &world,

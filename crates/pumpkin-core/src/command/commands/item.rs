@@ -87,6 +87,7 @@ impl CommandExecutor for BlockReplaceExecutor {
                 TextComponent::text(pos.0.z.to_string()),
             )
         })?;
+        block_entity.on_added_to_world(&world);
 
         let inventory = block_entity.get_inventory().ok_or_else(|| {
             ERROR_NOT_CONTAINER.create_without_context(
@@ -453,6 +454,7 @@ impl CommandExecutor for ItemSetExecutor {
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
+            block_entity.on_added_to_world(&context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -585,6 +587,7 @@ impl CommandExecutor for ItemModifyExecutor {
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
+            block_entity.on_added_to_world(&context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -718,6 +721,7 @@ impl CommandExecutor for ItemFromExecutor {
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
+            block_entity.on_added_to_world(&context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -774,6 +778,7 @@ fn source_item_stacks(
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
+            block_entity.on_added_to_world(&context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_SOURCE_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),

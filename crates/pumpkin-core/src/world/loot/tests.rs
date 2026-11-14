@@ -995,27 +995,47 @@ async fn block_drops_filter_components_before_spawning_items() {
     let folder = tempfile::tempdir().unwrap();
     let world = world(&folder);
     let position = BlockPos::new(8, 64, 8);
-    world.level.loaded_chunks.insert(Vector2::new(0, 0), ChunkData::empty_sync(0, 0));
+    world
+        .level
+        .loaded_chunks
+        .insert(Vector2::new(0, 0), ChunkData::empty_sync(0, 0));
     let sherds = vec![NbtTag::String("minecraft:angler_pottery_sherd".into()); 4];
     let pot = Arc::new(DecoratedPotBlockEntity {
         position,
         sherds: Mutex::new(Some(sherds)),
         item: Mutex::new(Some(ItemStack::new(3, &Item::DIAMOND))),
     });
-    world.block_entities.entry(position.chunk_position()).or_default().insert(position, pot);
-    crate::block::drop_loot(&world, &Block::DECORATED_POT, &position, false, &LootContextParameters {
-        block_state: Some(Block::DECORATED_POT.default_state),
-        ..Default::default()
-    });
+    world
+        .block_entities
+        .entry(position.chunk_position())
+        .or_default()
+        .insert(position, pot);
+    crate::block::drop_loot(
+        &world,
+        &Block::DECORATED_POT,
+        &position,
+        false,
+        &LootContextParameters {
+            block_state: Some(Block::DECORATED_POT.default_state),
+            ..Default::default()
+        },
+    );
     let entities = world.entities.load();
-    let drops: Vec<_> = entities.iter().filter_map(|e| e.get_item_entity()).collect();
+    let drops: Vec<_> = entities
+        .iter()
+        .filter_map(|e| e.get_item_entity())
+        .collect();
     assert_eq!(drops.len(), 1);
     let stack = drops[0].get_item_stack().lock().unwrap();
     assert_eq!(stack.item, &Item::DECORATED_POT);
     assert!(stack.get_data_component::<PotDecorationsImpl>().is_some());
     // The table includes only decorations. Copying after evaluation used to also
     // retain contents, duplicating the diamonds spilled by the pot's break hook.
-    assert!(stack.get_data_component::<ContainerImpl>().is_none_or(|c| c.items.is_empty()));
+    assert!(
+        stack
+            .get_data_component::<ContainerImpl>()
+            .is_none_or(|c| c.items.is_empty())
+    );
     drop(stack);
     drop(entities);
     world.level.shutdown().await;
