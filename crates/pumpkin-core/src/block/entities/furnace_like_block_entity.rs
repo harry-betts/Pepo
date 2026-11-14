@@ -411,7 +411,8 @@ macro_rules! impl_inventory_for_cooking {
                     ) {
                         self.set_cooking_total_time(self.total_cook_time(recipe.cookingtime));
                     } else {
-                        self.set_cooking_total_time(0);
+                        // Vanilla `getTotalCookTime` falls back to `DEFAULT_COOKING_TIME` (200) without a recipe.
+                        self.set_cooking_total_time(200);
                     }
                     self.set_cooking_time_spent(0);
                 }
