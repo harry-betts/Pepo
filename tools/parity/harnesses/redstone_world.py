@@ -882,19 +882,19 @@ def vanilla_run(root, seed, instances, fresh):
     return root / "world"
 
 
-def pumpkin_run(lab, vroot, instances):
-    root = lab.LOCAL / "worlds" / "pumpkin-redstone"
+def pumpkin_run(lab, vroot, instances, tag="", probe=None):
+    root = lab.LOCAL / "worlds" / f"pumpkin-redstone{tag}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
     shutil.copytree(vroot / "data", root / "data")
     lines = full_script(instances)
-    sp = lab.LOCAL / "corpus" / "redstone_script.txt"
+    sp = lab.LOCAL / "corpus" / f"redstone_script{tag}.txt"
     sp.parent.mkdir(parents=True, exist_ok=True)
     sp.write_text("\n".join(lines) + "\n")
-    r = subprocess.run([str(lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True)
+    r = subprocess.run([str(probe or lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True)
     if r.returncode:
-        sys.exit(f"pumpkin redstone failed:\n{r.stderr[-3000:]}")
+        raise RuntimeError(f"pumpkin redstone failed (shard {tag}):\n{r.stderr[-3000:]}")
     return root, r.stderr
 
 
@@ -946,19 +946,33 @@ def read_block_entities(chunks, ox):
     return out
 
 
-def run(lab, fresh=False, show=8):
-    empty = lab.LOCAL / "empty.txt"
-    empty.parent.mkdir(parents=True, exist_ok=True)
-    empty.write_text("\n")
-    anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
-    instances = scenarios()
-    key = lab.sha(lab.jar_id(), SEED, "v4", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
-    vroot = vanilla_run(lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", SEED, instances, fresh)
-    proot, perr = pumpkin_run(lab, vroot, instances)
-    vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
-    pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
-    bad = 0
-    by_name = collections.Counter()
+# ---------------------------------------------------------------- sharded execution
+# The corpus is split into stable shards (membership = hash of the scenario, so adding scenarios only changes the shards
+# they land in); every shard is a complete independent run (own vanilla server + own in-process Pumpkin server) and shards
+# run in parallel processes. Vanilla results are cached per shard, so a changed shard is the only thing re-run on vanilla.
+# REDSTONE_SHARDS (default 6) sets the shard count; 1 gives the old single-run behaviour.
+_SHARDS = []
+_FRESH = False
+_PROBE = None
+
+
+def _make_shards(lab, instances, count):
+    shards = [[] for _ in range(count)]
+    for name, build, ticks in instances:
+        h = int(lab.sha(name, ticks, build(0))[:8], 16) % count
+        shards[h].append((name, build, ticks))
+    for sh in shards:
+        sh.sort(key=lambda i: (i[0], i[2], str(i[1](0))))
+    return [sh for sh in shards if sh]
+
+
+def _shard_key(lab, instances):
+    return lab.sha(lab.jar_id(), SEED, "v5", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
+
+
+def _compare(vc, pc, instances, show):
+    """-> list of (name, ticks, [(key, vanilla, pumpkin)]) for failing instances."""
+    out = []
     for idx, (name, build, ticks) in enumerate(instances):
         ox = idx * 16 + 2
         v, p = read_box(vc, ox), read_box(pc, ox)
@@ -973,13 +987,61 @@ def run(lab, fresh=False, show=8):
                     print(f"      {k}: vanilla={v.get(k, 'air')} pumpkin={p.get(k, 'air')}")
         diffs = [(k, v.get(k, "air"), p.get(k, "air")) for k in sorted(set(v) | set(p)) if v.get(k) != p.get(k)]
         if diffs:
+            out.append((name, ticks, diffs))
+    return out
+
+
+def _shard_job(si):
+    import importlib
+    lab = importlib.import_module("lab")
+    instances = _SHARDS[si]
+    time.sleep(si * 4)  # stagger server starts so lab.free_port() cannot hand the same port to two servers
+    key = _shard_key(lab, instances)
+    vroot = vanilla_run(lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", SEED, instances, _FRESH)
+    proot, perr = pumpkin_run(lab, vroot, instances, tag=f"-s{si}", probe=_PROBE)
+    vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
+    pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
+    return si, len(instances), _compare(vc, pc, instances, 8), perr
+
+
+def run(lab, fresh=False, show=8):
+    global _SHARDS, _FRESH, _PROBE
+    import concurrent.futures as cf
+    import multiprocessing as mp
+    empty = lab.LOCAL / "empty.txt"
+    empty.parent.mkdir(parents=True, exist_ok=True)
+    empty.write_text("\n")
+    anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
+    instances = scenarios()
+    count = max(1, int(os.environ.get("REDSTONE_SHARDS", "6")))
+    _SHARDS = _make_shards(lab, instances, count)
+    _FRESH = fresh
+    _PROBE = lab.probe_binary()  # build once up front, workers only run the binary
+    t0 = time.time()
+    results = {}
+    if len(_SHARDS) == 1:
+        si, n, bad_list, perr = _shard_job(0)
+        results[si] = (n, bad_list, perr)
+    else:
+        with cf.ProcessPoolExecutor(max_workers=len(_SHARDS), mp_context=mp.get_context("fork")) as pool:
+            for si, n, bad_list, perr in pool.map(_shard_job, range(len(_SHARDS))):
+                results[si] = (n, bad_list, perr)
+    bad = 0
+    by_name = collections.Counter()
+    errs = []
+    for si in sorted(results):
+        n, bad_list, perr = results[si]
+        if perr.strip():
+            errs.append(perr.strip())
+        for name, ticks, diffs in bad_list:
             bad += 1
             by_name[name] += 1
             if by_name[name] <= 2:
                 print(f"  {name} ticks={ticks}: {len(diffs)} block diffs")
                 for k, a, b in diffs[:show]:
                     print(f"      {k}: vanilla={a} pumpkin={b}")
-    if perr.strip():
-        print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in perr.strip().splitlines()[:6]))
+    if errs:
+        print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in errs[0].splitlines()[:6]))
     print(f"  failing instances by circuit: {dict(by_name)}")
+    print(f"  ({len(instances)} scenarios in {len(_SHARDS)} shards, {time.time() - t0:.0f}s)")
     return {"cases": len(instances), "mismatches": bad}
