@@ -2553,8 +2553,12 @@ impl World {
         let state = self.get_block_state_id(pos);
         if world_random::parity_trace() {
             eprintln!(
-                "[parity-rt] {} {} {} {}",
-                pos.0.x, pos.0.y, pos.0.z, block.name
+                "[parity-rt] {} {} {} {} random={:x}",
+                pos.0.x,
+                pos.0.y,
+                pos.0.z,
+                block.name,
+                self.world_random().random.state()
             );
         }
         if pumpkin_data::block_properties::has_random_ticks(state)
@@ -6023,6 +6027,18 @@ impl World {
         }
 
         if !flags.contains(BlockFlags::SKIP_BLOCK_ADDED_CALLBACK) && is_new_block {
+            self.on_block_placed(
+                position,
+                new_block,
+                block_state_id,
+                replaced_block_state_id,
+                block_moved,
+            );
+        } else if !flags.contains(BlockFlags::SKIP_BLOCK_ADDED_CALLBACK)
+            && new_block.id == Block::FIRE.id
+        {
+            // vanilla `FireBlock.onPlace` also runs for age/shape changes of an existing fire and draws
+            // `getFireTickDelay(level.random)` for its scheduleTick (deduplicated).
             self.on_block_placed(
                 position,
                 new_block,

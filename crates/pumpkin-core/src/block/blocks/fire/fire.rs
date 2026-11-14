@@ -181,14 +181,25 @@ impl FireBlock {
 
 impl BlockBehaviour for FireBlock {
     fn placed(&self, args: PlacedArgs<'_>) {
+        if crate::world::world_random::parity_trace() {
+            eprintln!(
+                "[parity-fireplace] {} {} {} random={:x}",
+                args.position.0.x,
+                args.position.0.y,
+                args.position.0.z,
+                args.world.world_random().random.state()
+            );
+        }
         if args.old_state_id == args.state_id {
-            // Already a fire
             return;
         }
-
+        // vanilla `BaseFireBlock.onPlace` (portal creation) only runs when the old state is not already fire;
+        // `FireBlock.onPlace` then always draws the tick delay and schedules the tick.
+        let was_fire = Block::from_state_id(args.old_state_id) == &Block::FIRE;
         let dimension = &args.world.dimension;
         // First lets check if we are in OverWorld or Nether, its not possible to place an Nether portal in other dimensions in Vanilla
-        if (dimension == &Dimension::OVERWORLD || dimension == &Dimension::THE_NETHER)
+        if !was_fire
+            && (dimension == &Dimension::OVERWORLD || dimension == &Dimension::THE_NETHER)
             && let Some(portal) =
                 NetherPortal::get_new_portal(args.world, args.position, HorizontalAxis::X)
         {
@@ -328,9 +339,6 @@ impl BlockBehaviour for FireBlock {
             fire_props.age = new_age;
             let new_state_id = fire_props.to_state_id(&Block::FIRE);
             world.set_block_state(pos, new_state_id, BlockFlags::NOTIFY_ALL);
-            // vanilla `FireBlock.onPlace` runs for this same-block state change too and unconditionally draws
-            // `getFireTickDelay(level.random)` for its (deduplicated) scheduleTick; the tick is already scheduled above.
-            let _ = Self::get_fire_tick_delay(world.as_ref());
         }
 
         if !infiniburn {
