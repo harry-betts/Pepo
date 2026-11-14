@@ -1748,6 +1748,12 @@ impl Entity {
         Self::from_uuid(Uuid::new_v4(), world, position, entity_type)
     }
 
+    /// Parity harness hook: the next entity created gets `next` (vanilla's counter starts at 1 and some behaviour
+    /// depends on the id, e.g. the resting-item move phase `(tickCount + id) % 4`).
+    pub fn set_next_entity_id(next: i32) {
+        CURRENT_ID.store(next, Relaxed);
+    }
+
     pub fn reserve_ids(count: i32) -> i32 {
         CURRENT_ID.fetch_add(count, Relaxed)
     }

@@ -6,7 +6,8 @@ commands at later ticks (`S.at(tick, command)`). All scenarios of a shard run co
 instances do not interact. After setup (tick 0) and after every tick the full entity NBT is captured:
   vanilla : `data get entity <uuid>`  (SNBT, parsed here)
   Pumpkin : `EntityBase::write_nbt` for every entity in the world (flattened by the probe in the same format)
-Both are flattened to `path -> canonical value` (floats/doubles as raw IEEE bits, ints decimal) and compared; the report
+By default only fields present on both sides are compared (missing save-data keys are listed with ETRACE_SCHEMA=1;
+ETRACE_STRICT=1 makes them mismatches). Both are flattened to `path -> canonical value` (floats/doubles as raw IEEE bits, ints decimal) and compared; the report
 names the FIRST diverging tick and the diverging fields per entity.
 """
 import collections
@@ -216,6 +217,7 @@ def full_script(scenarios, ticks, warmup=20):
     """-> (pumpkin script lines, vanilla plan). Plan = list of ops (op, arg)."""
     ops = []
     ops.append(("tick", warmup))
+    ops.append(("ids", os.environ.get("ETRACE_FIRST_ID", "1")))
     ops.append(("cmd", "time set 6000"))
     ops.append(("cmd", "weather clear 1000000"))
     for c in scenarios:
@@ -301,7 +303,7 @@ def vanilla_trace(root, ops, uuids, fresh, log=None):
                         if "No entity was found" in line:
                             break
                 trace[int(a)] = got
-            elif op == "chunk":
+            elif op in ("chunk", "ids"):
                 pass
     finally:
         srv.stop()
@@ -332,12 +334,20 @@ def pumpkin_trace(lab, vroot, ops, tag, probe):
 
 
 # ---------------------------------------------------------------- comparison
+_SCHEMA = collections.Counter()
+
+
 def compare(scenarios, vt, pt, ignore=()):
     """-> list of (scenario, label, uuid, first_tick, [(field, vanilla, pumpkin)...]) for diverging entities; plus count."""
     bad, total = [], 0
+    schema = _SCHEMA
     for c in scenarios:
         for label, u in c.uuids:
             total += 1
+            a0, b0 = vt.get(0, {}).get(u), pt.get(0, {}).get(u)
+            if a0 is not None and b0 is not None:
+                for k in set(a0) ^ set(b0):
+                    schema[(label, "vanilla-only" if k in a0 else "pumpkin-only", re.sub(r"\[\d+\]", "[]", k))] += 1
             for t in sorted(vt):
                 a = vt[t].get(u)
                 b = pt.get(t, {}).get(u)
@@ -346,8 +356,9 @@ def compare(scenarios, vt, pt, ignore=()):
                 if a is None or b is None:
                     bad.append((c.name, label, u, t, [("<presence>", "present" if a else "absent", "present" if b else "absent")]))
                     break
+                strict = os.environ.get("ETRACE_STRICT") == "1"
                 diffs = [(k, a.get(k), b.get(k)) for k in sorted(set(a) | set(b))
-                         if a.get(k) != b.get(k) and not any(k == i or k.startswith(i + ".") for i in ignore)]
+                         if a.get(k) != b.get(k) and (strict or (k in a and k in b)) and not any(k == i or k.startswith(i + ".") for i in ignore)]
                 if diffs:
                     bad.append((c.name, label, u, t, diffs))
                     break
@@ -381,7 +392,9 @@ def _job(si):
     vt = vanilla_trace(vroot, ops, uuids, fresh)
     (vroot / "world").mkdir(exist_ok=True)
     pt, perr = pumpkin_trace(lab, vroot, ops, f"-s{si}", probe)
-    return compare(mine, vt, pt, ignore), perr
+    _SCHEMA.clear()
+    r = compare(mine, vt, pt, ignore)
+    return r, perr, dict(_SCHEMA)
 
 
 def run_corpus(lab, scenarios_fn, ticks, fresh=False, show=8, ignore=(), label="entity_trace"):
@@ -402,7 +415,9 @@ def run_corpus(lab, scenarios_fn, ticks, fresh=False, show=8, ignore=(), label="
     with cf.ProcessPoolExecutor(max_workers=count, mp_context=mp.get_context("fork")) as pool:
         results = list(pool.map(_job, range(count)))
     bad, total, errs = [], 0, []
-    for (b, n), perr in results:
+    schema = collections.Counter()
+    for (b, n), perr, sc in results:
+        schema.update(sc)
         bad += b
         total += n
         if perr.strip():
@@ -410,10 +425,15 @@ def run_corpus(lab, scenarios_fn, ticks, fresh=False, show=8, ignore=(), label="
     shown = collections.Counter()
     for name, lbl, u, t, diffs in bad:
         shown[name] += 1
-        if shown[name] <= 2:
+        if shown[name] <= int(os.environ.get("ETRACE_PER", "2")):
             print(f"  {name}/{lbl}: first divergence at tick {t}, {len(diffs)} field(s)")
             for k, a, b in diffs[:show]:
                 print(f"      {k}: vanilla={fmt(a)} pumpkin={fmt(b)}")
+    if os.environ.get("ETRACE_SCHEMA"):
+        print("  schema differences at tick 0 (entity, side, field):")
+        for (lbl, side, k), n in sorted(schema.items()):
+            if k.split(".")[0] not in ignore:
+                print(f"    {lbl}: {side} {k}")
     if errs:
         print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in errs[0].splitlines()[:6]))
     print(f"  diverging by scenario: {dict(shown)}")

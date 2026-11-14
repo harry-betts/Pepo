@@ -34,8 +34,9 @@ pub struct TridentEntity {
 
 impl TridentEntity {
     const BASE_DAMAGE: f64 = 8.0;
-    const AIR_INERTIA: f64 = 0.99;
-    const WATER_INERTIA: f64 = 0.9;
+    const AIR_INERTIA: f32 = 0.99;
+    // vanilla `ThrownTrident.getWaterInertia()` is 0.99F
+    const WATER_INERTIA: f32 = 0.99;
     const GRAVITY: f64 = 0.05;
     const DESPAWN_TIME: u32 = 1200;
 
@@ -191,11 +192,11 @@ impl EntityBase for TridentEntity {
         velocity.y -= Self::GRAVITY;
 
         // Apply inertia (air resistance or water drag)
-        let inertia = if entity.touching_water.load(Ordering::Relaxed) {
+        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) {
             Self::WATER_INERTIA
         } else {
             Self::AIR_INERTIA
-        };
+        });
         velocity = velocity.multiply(inertia, inertia, inertia);
 
         entity.velocity.store(velocity);

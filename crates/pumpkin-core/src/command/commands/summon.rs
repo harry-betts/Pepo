@@ -70,6 +70,11 @@ impl CommandExecutor for SummonExecutor {
             |nbt| {
                 let entity = load_entity(entity_type, pos, nbt, world);
                 entity.get_entity().set_pos(pos);
+                // Vanilla `Entity.load` resets the rotation to (0, 0) when the tag has no `Rotation`
+                // (e.g. an experience orb is constructed with a random yaw).
+                if !nbt.has("Rotation") {
+                    entity.get_entity().set_rotation(0.0, 0.0);
+                }
                 entity
             },
         );

@@ -89,7 +89,7 @@ def scenarios():
                 S.spawn("falling_block", 5, h, 2, f'BlockState:{{Name:"minecraft:{blk}"}},Time:1,' + motion(0.2, 0.1, 0))
             add(f"falling_{blk}_{h}", b)
     # ---- projectiles
-    for kind in ("arrow", "spectral_arrow", "trident", "snowball", "ender_pearl", "potion", "experience_bottle"):
+    for kind in ("arrow", "spectral_arrow", "trident", "snowball", "ender_pearl", "splash_potion", "experience_bottle"):
         for name, mot, y in (("up", motion(0.3, 0.8, 0.1), 1), ("flat", motion(1.5, 0.0, 0.2), 2), ("down", motion(0.2, -0.5, 0), 6)):
             def b(S, kind=kind, mot=mot, y=y):
                 extra = ""
@@ -97,7 +97,7 @@ def scenarios():
                     extra = ',item:{id:"minecraft:trident",count:1}'
                 if kind in ("arrow", "spectral_arrow"):
                     extra = ",pickup:0b"
-                if kind == "potion":
+                if kind == "splash_potion":
                     extra = ',item:{id:"minecraft:splash_potion",count:1}'
                 if kind == "experience_bottle":
                     extra = ""
@@ -154,4 +154,4 @@ def scenarios():
 
 
 def run(lab, fresh=False, show=8):
-    return et.run_corpus(lab, scenarios, TICKS, fresh, show, ignore=("id",))  # `data get entity` omits the type id
+    return et.run_corpus(lab, scenarios, TICKS, fresh, show, ignore=("id", "__id"))  # `data get entity` omits the type id
