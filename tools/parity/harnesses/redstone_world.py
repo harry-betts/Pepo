@@ -695,7 +695,7 @@ def scenarios():
         def build(ox, _cells=_cells):
             y = Y0
             return [f"setblock {ox + x} {y + dy} {z} {k}" for x, dy, z, k in _cells]
-        for t in (4, 12, 40):
+        for t in ((tuple(int(x) for x in os.environ["REDSTONE_MTICKS"].split(",")) if os.environ.get("REDSTONE_MTICKS") else (4, 12, 40))):
             add(f"piston_machine_{_i}", build, t)
     # --- note block instruments by the block below / above, and powered states ---
     nb_below = ["stone", "oak_planks", "sand", "glass", "white_wool", "clay", "gold_block", "packed_ice", "bone_block", "iron_block", "soul_sand",
@@ -776,7 +776,7 @@ def scenarios():
     only = os.environ.get("REDSTONE_ONLY")
     if only:
         names = only.split(",")
-        out = [o for o in out if any(o[0].startswith(n) for n in names)]
+        out = [o for o in out if any((o[0] == n[:-1]) if n.endswith("$") else o[0].startswith(n) for n in names)]
     pad = int(os.environ.get("REDSTONE_PAD", "0"))
     if pad:
         out = [("pad", (lambda ox: []), 1)] * pad + out
