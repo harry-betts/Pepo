@@ -1,0 +1,3 @@
+def register(add, ctx):
+    Y = ctx.Y0
+    add("example_lamp", lambda ox: [f"setblock {ox + 1} {Y} 3 redstone_lamp", f"setblock {ox + 2} {Y} 3 redstone_block"], 3)
