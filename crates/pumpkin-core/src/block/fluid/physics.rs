@@ -55,3 +55,21 @@ pub fn can_be_replaced(block_state: &BlockState, block: &Block, fluid: &Fluid) -
     // `#minecraft:washed_away_by_fluids` (liquid containers such as waterloggable blocks refuse flowing water).
     block.has_tag(&tag::Block::MINECRAFT_WASHED_AWAY_BY_FLUIDS)
 }
+
+/// Vanilla `FlowingFluid.canHoldAnyFluid` as Pumpkin models it: `#minecraft:washed_away_by_fluids`, without the
+/// liquid containers (waterlogged blocks, kelp, seagrass) which refuse flowing fluid.
+#[must_use]
+pub fn can_hold_any_fluid(state_id: pumpkin_data::BlockStateId) -> bool {
+    if state_id.is_waterlogged() {
+        return false;
+    }
+    let block = state_id.to_block();
+    if block.id == Block::KELP.id
+        || block.id == Block::KELP_PLANT.id
+        || block.id == Block::SEAGRASS.id
+        || block.id == Block::TALL_SEAGRASS.id
+    {
+        return false;
+    }
+    block.has_tag(&tag::Block::MINECRAFT_WASHED_AWAY_BY_FLUIDS)
+}
