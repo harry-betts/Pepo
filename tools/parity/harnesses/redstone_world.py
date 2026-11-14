@@ -592,7 +592,7 @@ def scenarios():
     fl("fluid_waterlogged_toggle", (3, 10), lambda ox: [f"setblock {ox + 6} {Y} 6 oak_slab[type=bottom,waterlogged=true]", f"setblock {ox + 5} {Y} 6 stone"])
     fl("fluid_sponge", (3, 10, 25), lambda ox: [f"setblock {ox + 5} {Y} 6 water", f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 7} {Y} 6 water", f"setblock {ox + 6} {Y + 1} 6 water",
                                                 f"setblock {ox + 6} {Y} 7 sponge"])
-    fl("fluid_plants", (3,), lambda ox: [f"setblock {ox + 5} {Y} 6 kelp[age=0]", f"setblock {ox + 7} {Y} 6 seagrass", f"setblock {ox + 8} {Y} 6 tall_seagrass[half=lower]", f"setblock {ox + 8} {Y + 1} 6 tall_seagrass[half=upper]",
+    fl("fluid_plants", (3, 10), lambda ox: [f"setblock {ox + 5} {Y} 6 kelp[age=0]", f"setblock {ox + 7} {Y} 6 seagrass", f"setblock {ox + 8} {Y} 6 tall_seagrass[half=lower]", f"setblock {ox + 8} {Y + 1} 6 tall_seagrass[half=upper]",
                                            f"setblock {ox + 5} {Y - 1} 6 sand", f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 5} {Y + 1} 6 water"])
     fl("fluid_door_trapdoor", (5, 20), lambda ox: [f"setblock {ox + 6} {Y} 6 water", f"setblock {ox + 7} {Y} 6 oak_door[half=lower,facing=east]", f"setblock {ox + 7} {Y + 1} 6 oak_door[half=upper,facing=east]",
                                                   f"setblock {ox + 5} {Y} 6 oak_trapdoor[open=true,facing=east]"])
