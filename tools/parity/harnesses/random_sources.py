@@ -53,3 +53,9 @@ def corpus():
         seed = rng.randrange(-2**63, 2**63)
         pos = " ".join(f"pat:{rng.randrange(-30000000, 30000000)}:{rng.randrange(-64, 320)}:{rng.randrange(-30000000, 30000000)}" for _ in range(8))
         yield f"{kind} {seed} pf {pos}"
+    # Stress Gaussian pair caching and rejection across deterministic seeds.
+    # Keep these separate from the random mixes above so the repeated 128-draw
+    # streams make any platform-specific Math.log rounding drift easy to localize.
+    for kind in ["legacy", "xoro", "worldgen"]:
+        for seed in range(-256, 256):
+            yield f"{kind} {seed} " + " ".join(["g"] * 128)
