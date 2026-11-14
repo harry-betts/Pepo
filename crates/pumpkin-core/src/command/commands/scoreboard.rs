@@ -100,6 +100,37 @@ fn nbt_to_json(tag: &NbtTag) -> Option<Value> {
     })
 }
 
+/// Vanilla `StyleArgument`: SNBT decoded with the style codec at parse time.
+struct StyleArgumentType;
+
+impl crate::command::argument_types::argument_type::ArgumentType<crate::command::CommandSource>
+    for StyleArgumentType
+{
+    type Item = pumpkin_nbt::compound::NbtCompound;
+
+    fn parse(
+        &self,
+        reader: &mut crate::command::string_reader::StringReader,
+    ) -> Result<Self::Item, CommandSyntaxError> {
+        let start = reader.cursor();
+        let tag = crate::command::snbt::SnbtParser::parse_for_commands(reader)?;
+        let valid = match &tag {
+            NbtTag::Compound(compound) => nbt_to_json(&tag)
+                .is_some_and(|json| serde_json::from_value::<Style>(json).is_ok())
+                .then(|| compound.clone()),
+            _ => None,
+        };
+        valid.ok_or_else(|| {
+            reader.set_cursor(start);
+            INVALID_STYLE_ERROR.create(reader, TextComponent::text("invalid style"))
+        })
+    }
+
+    fn client_side_parser(&self) -> JavaClientArgumentType {
+        JavaClientArgumentType::Style
+    }
+}
+
 fn style_argument(context: &CommandContext) -> Result<Style, CommandSyntaxError> {
     let compound = NbtCompoundArgumentType::get(context, "style")?;
     serde_json::from_value(nbt_to_json(&NbtTag::Compound(compound.clone())).unwrap_or_default())
@@ -1307,10 +1338,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                             literal("styled").then(
                                                 argument(
                                                     "style",
-                                                    ClientParsed::new(
-                                                        NbtCompoundArgumentType,
-                                                        JavaClientArgumentType::Style,
-                                                    ),
+                                                    StyleArgumentType,
                                                 )
                                                 .executes(ObjectivesModifyExecutor(
                                                     ModifyKind::NumberFormatStyled,
@@ -1389,10 +1417,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                                 literal("styled").then(
                                                     argument(
                                                         "style",
-                                                        ClientParsed::new(
-                                                            NbtCompoundArgumentType,
-                                                            JavaClientArgumentType::Style,
-                                                        ),
+                                                        StyleArgumentType,
                                                     )
                                                     .executes(PlayersDisplayExecutor(
                                                         DisplayKind::FormatStyled,

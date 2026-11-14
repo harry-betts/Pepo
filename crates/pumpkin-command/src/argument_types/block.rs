@@ -14,6 +14,11 @@ pub const INVALID_BLOCK_ERROR_TYPE: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENT_BLOCK_ID_INVALID,
 );
 
+pub const ERROR_TAG_DISALLOWED: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::ARGUMENT_BLOCK_TAG_DISALLOWED,
+    translation::java::ARGUMENT_BLOCK_TAG_DISALLOWED,
+);
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct BlockArgumentType;
 
@@ -79,6 +84,9 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
     type Item = BlockInput;
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
+        if reader.peek() == Some('#') {
+            return Err(ERROR_TAG_DISALLOWED.create(reader));
+        }
         let block = <BlockArgumentType as ArgumentType<S>>::parse(&BlockArgumentType, reader)?;
         let properties = super::block_predicate::parse_properties(reader, Some(block))?;
         let mut state_id = block.default_state.id;

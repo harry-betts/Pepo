@@ -145,47 +145,7 @@ impl CommandExecutor for DebugStopExecutor {
     }
 }
 
-/// Placeholder execution for the `jfr` / `perf` commands (Java Flight Recorder and the JVM
-/// performance profiler have no counterpart here). Parse-only parity; documented stub.
-struct ProfilerStubExecutor(&'static str);
-
-impl CommandExecutor for ProfilerStubExecutor {
-    fn execute(&self, _context: &CommandContext) -> CommandExecutorResult {
-        Err(
-            crate::command::errors::error_types::DISPATCHER_PARSE_EXCEPTION.create_without_context(
-                TextComponent::text(format!("/{} is not yet implemented", self.0)),
-            ),
-        )
-    }
-}
-
-const JFR_PERMISSION: &str = "minecraft:command.jfr";
-const PERF_PERMISSION: &str = "minecraft:command.perf";
-
 pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistry) {
-    for (perm, description) in [
-        (JFR_PERMISSION, "Starts or stops a Java Flight Recorder profiling session."),
-        (PERF_PERMISSION, "Starts or stops a performance profiling session."),
-    ] {
-        registry.register_permission_or_panic(Permission::new(
-            perm,
-            description,
-            PermissionDefault::Op(PermissionLvl::Four),
-        ));
-    }
-    dispatcher.register(
-        command("jfr", "Starts or stops a Java Flight Recorder profiling session.")
-            .requires(JFR_PERMISSION)
-            .then(literal("start").executes(ProfilerStubExecutor("jfr start")))
-            .then(literal("stop").executes(ProfilerStubExecutor("jfr stop"))),
-    );
-    dispatcher.register(
-        command("perf", "Starts or stops a performance profiling session.")
-            .requires(PERF_PERMISSION)
-            .then(literal("start").executes(ProfilerStubExecutor("perf start")))
-            .then(literal("stop").executes(ProfilerStubExecutor("perf stop"))),
-    );
-
     registry.register_permission_or_panic(Permission::new(
         PERMISSION,
         DESCRIPTION,

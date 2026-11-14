@@ -15,8 +15,6 @@ use crate::command::argument_builder::{ArgumentBuilder, argument, command, liter
 use crate::command::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
 use crate::command::argument_types::core::bool::BoolArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
-use crate::command::argument_types::core::string::StringArgumentType;
-use crate::command::argument_types::identifier::IdentifierArgumentType;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::errors::error_types::CommandErrorType;
@@ -258,105 +256,12 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         .executes(RunExecutor)
         .then(number_of_times);
 
-    // The remaining vanilla `test` subcommands are registered with vanilla's exact syntax so they
-    // parse identically; their execution is a documented stub (docs/parity/KNOWN_ISSUES.md).
-    let stub = |name: &'static str| StubExecutor(name);
-    let retry = |name: &'static str| {
-        argument(ARG_NUMBER_OF_TIMES, IntegerArgumentType::with_min(0))
-            .executes(stub(name))
-            .then(argument(ARG_UNTIL_FAILED, BoolArgumentType).executes(stub(name)))
-    };
-    let retry_full = |name: &'static str| {
-        argument(ARG_NUMBER_OF_TIMES, IntegerArgumentType::with_min(0))
-            .executes(stub(name))
-            .then(
-                argument(ARG_UNTIL_FAILED, BoolArgumentType)
-                    .executes(stub(name))
-                    .then(
-                        argument(ARG_ROTATION_STEPS, IntegerArgumentType::any())
-                            .executes(stub(name))
-                            .then(
-                                argument(ARG_TESTS_PER_ROW, IntegerArgumentType::any())
-                                    .executes(stub(name)),
-                            ),
-                    ),
-            )
-    };
-    let selector = || argument(ARG_TESTS, TestInstanceArgumentType);
-
     dispatcher.register(
         command("test", DESCRIPTION)
             .requires(PERMISSION)
             .then(literal("run").then(tests))
             .then(literal("stop").executes(StopExecutor))
-            .then(
-                literal("runmultiple").then(
-                    selector().executes(stub("runmultiple")).then(
-                        argument("amount", IntegerArgumentType::any()).executes(stub("runmultiple")),
-                    ),
-                ),
-            )
-            .then(literal("runthese").executes(stub("runthese")).then(retry("runthese")))
-            .then(literal("runclosest").executes(stub("runclosest")).then(retry("runclosest")))
-            .then(literal("runthat").executes(stub("runthat")).then(retry("runthat")))
-            .then(
-                literal("runfailed")
-                    .executes(stub("runfailed"))
-                    .then(
-                        argument("onlyRequiredTests", BoolArgumentType)
-                            .executes(stub("runfailed"))
-                            .then(retry_full("runfailed")),
-                    )
-                    .then(retry_full("runfailed")),
-            )
-            .then(literal("verify").then(selector().executes(stub("verify"))))
-            .then(literal("locate").then(selector().executes(stub("locate"))))
-            .then(literal("resetclosest").executes(stub("resetclosest")))
-            .then(literal("resetthese").executes(stub("resetthese")))
-            .then(literal("resetthat").executes(stub("resetthat")))
-            .then(literal("clearthat").executes(stub("clearthat")))
-            .then(literal("clearthese").executes(stub("clearthese")))
-            .then(
-                literal("clearall").executes(stub("clearall")).then(
-                    argument("radius", IntegerArgumentType::any()).executes(stub("clearall")),
-                ),
-            )
-            .then(
-                literal("pos").executes(stub("pos")).then(
-                    argument("var", StringArgumentType::SingleWord).executes(stub("pos")),
-                ),
-            )
-            .then(
-                literal("create").then(
-                    argument("id", IdentifierArgumentType)
-                        .executes(stub("create"))
-                        .then(
-                            argument("width", IntegerArgumentType::any())
-                                .executes(stub("create"))
-                                .then(
-                                    argument("height", IntegerArgumentType::any()).then(
-                                        argument("depth", IntegerArgumentType::any())
-                                            .executes(stub("create")),
-                                    ),
-                                ),
-                        ),
-                ),
-            ),
     );
-}
-
-/// Placeholder execution for the vanilla `test` subcommands that need GameTest machinery that does
-/// not exist yet (structure block test instances, batches, export). Not an implementation.
-struct StubExecutor(&'static str);
-
-impl CommandExecutor for StubExecutor {
-    fn execute(&self, _context: &CommandContext) -> CommandExecutorResult {
-        Err(
-            crate::command::errors::error_types::DISPATCHER_PARSE_EXCEPTION.create_without_context(
-                TextComponent::text(format!("/test {} is not yet implemented", self.0)),
-            ),
-        )
-    }
 }
 
 const fn is_allowed_in_test_selector(character: char) -> bool {

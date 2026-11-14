@@ -730,7 +730,13 @@ fn parse_node(
             reader.skip();
             let next = match reader.peek() {
                 Some(c) => c,
-                None => return Err(ERROR_INVALID_NODE.create(reader)),
+                // Vanilla's `peek` throws past the end; Brigadier wraps it as a generic command error.
+                None => {
+                    return Err(crate::errors::error_types::DISPATCHER_PARSE_EXCEPTION.create(
+                        reader,
+                        TextComponent::text("Index out of bounds"),
+                    ));
+                }
             };
             if next == '{' {
                 let pattern = parse_compound_pattern(reader)?;
