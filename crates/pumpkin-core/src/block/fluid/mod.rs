@@ -1,13 +1,11 @@
 pub mod flowing_trait;
 pub mod lava;
-pub mod pathfinder;
 pub mod physics;
 pub mod water;
 
 // Re-export for backward compatibility
 pub mod flowing {
     pub use super::flowing_trait::*;
-    pub use super::pathfinder::*;
     pub use super::physics::*;
 }
 

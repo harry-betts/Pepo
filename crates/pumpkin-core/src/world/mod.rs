@@ -2429,21 +2429,16 @@ impl World {
             }
         }
 
-        // 2. Parallel Fluid Ticks via Rayon
-        let world = self.clone();
-        tick_data
-            .fluid_ticks
-            .par_chunks(BATCH_SIZE)
-            .for_each(|batch| {
-                let world = world.clone();
-                for scheduled_tick in batch {
-                    let pos = scheduled_tick.position;
-                    let fluid = world.get_fluid(&pos);
-                    if let Some(pumpkin_fluid) = world.block_registry.get_pumpkin_fluid(fluid.id) {
-                        pumpkin_fluid.on_scheduled_tick(&world, fluid, &pos);
-                    }
-                }
-            });
+        // 2. Fluid ticks run sequentially in (priority, sub-tick order), like vanilla `LevelTicks`: a fluid tick
+        // reads and writes its neighbours and schedules follow-up ticks, so running batches of the sorted list
+        // concurrently made the outcome depend on thread timing.
+        for scheduled_tick in &tick_data.fluid_ticks {
+            let pos = scheduled_tick.position;
+            let fluid = self.get_fluid(&pos);
+            if let Some(pumpkin_fluid) = self.block_registry.get_pumpkin_fluid(fluid.id) {
+                pumpkin_fluid.on_scheduled_tick(self, fluid, &pos);
+            }
+        }
 
         // 3. Parallel Random Ticks via Rayon
         let world = self.clone();
@@ -5898,6 +5893,20 @@ impl World {
                 position,
                 new_block,
                 block_state_id,
+                replaced_block_state_id,
+                block_moved,
+            );
+        } else if !flags.contains(BlockFlags::SKIP_BLOCK_ADDED_CALLBACK)
+            && (new_block.id == Block::WATER.id || new_block.id == Block::LAVA.id)
+        {
+            // Vanilla `LevelChunk.setBlockState` runs `onPlace` for every state change, so a liquid whose level
+            // changes (same block) still schedules its own fluid tick before the neighbour updates run.
+            let new_fluid = self.get_fluid(position);
+            self.block_registry.on_placed_fluid(
+                self,
+                new_fluid,
+                block_state_id,
+                position,
                 replaced_block_state_id,
                 block_moved,
             );
