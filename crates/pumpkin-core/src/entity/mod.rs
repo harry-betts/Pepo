@@ -246,6 +246,12 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         None
     }
 
+    /// The entity's own container when it is a vanilla `Container` entity (chest and hopper
+    /// minecarts), which hoppers push into and pull from. Not mounts' saddle bags.
+    fn get_container_inventory(&self) -> Option<std::sync::Arc<dyn pumpkin_inventory::Inventory>> {
+        None
+    }
+
     fn write_nbt(&self, nbt: &mut NbtCompound) {
         self.get_entity().write_nbt(nbt);
         if let Some(living) = self.get_living_entity() {
