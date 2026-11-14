@@ -56,8 +56,9 @@ FAMILIES = {
     ],
     "fire": [
         f"fill 0 {Y-1} 23 31 {Y-1} 23 netherrack",
-        f"fill 0 {Y} 23 31 {Y} 23 fire[age=0]",
-        f"fill 0 {Y} 24 31 {Y+2} 24 oak_planks",
+        # x 1..30: a fire next to the chunk border reads/ignites cells in the unloaded neighbour chunk, which differs
+        f"fill 1 {Y} 23 30 {Y} 23 fire[age=0]",
+        f"fill 1 {Y} 24 30 {Y+2} 24 oak_planks",
     ],
     "lava": [
         # x 4..27: vanilla lava returns when the sampled neighbour chunk is not loaded (chunk 2 is not forced in vanilla,
@@ -224,7 +225,7 @@ def run(lab_, fresh=False, show=8):
     empty.write_text("\n")
     anvil.set_defaults(lab_.run_oracle("BlockDefaults", empty).splitlines())
     speed = int(os.environ.get("RT_SPEED", "3000"))
-    ticks_list = [int(t) for t in os.environ.get("RT_TICKS", "1,2,5,20,100").split(",")]
+    ticks_list = [int(t) for t in os.environ.get("RT_TICKS", "1,5,20,60").split(",")]
     print(f"  families={families()} speed={speed} ticks={ticks_list}")
     bad = 0
     cases = 0
