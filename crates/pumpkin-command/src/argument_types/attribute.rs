@@ -12,9 +12,9 @@ use pumpkin_data::translation;
 use pumpkin_util::identifier::Identifier;
 use pumpkin_util::text::TextComponent;
 
-pub const INVALID_ATTRIBUTE_ERROR_TYPE: CommandErrorType<1> = CommandErrorType::new(
-    translation::java::ARGUMENT_ID_INVALID,
-    translation::java::ARGUMENT_ID_INVALID,
+pub const INVALID_ATTRIBUTE_ERROR_TYPE: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
+    translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
 );
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -32,7 +32,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for AttributeArgumentType 
             .find(|a| a.name == ident_str)
             .cloned()
             .ok_or_else(|| {
-                INVALID_ATTRIBUTE_ERROR_TYPE.create(reader, TextComponent::text(ident_str))
+                INVALID_ATTRIBUTE_ERROR_TYPE.create(
+                    reader,
+                    TextComponent::text(ident_str),
+                    TextComponent::text("minecraft:attribute"),
+                )
             })?;
 
         Ok(attr)

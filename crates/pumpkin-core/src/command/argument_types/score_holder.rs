@@ -167,7 +167,6 @@ impl ScoreHolderArgumentType {
         }
         let name = &reader.string()[start..reader.cursor()];
         match name {
-            "" => Err(NO_ENTITIES_ERROR_TYPE.create(reader)),
             "*" => Ok(ScoreHolder::Wildcard),
             _ => Ok(ScoreHolder::Name(name.to_string())),
         }

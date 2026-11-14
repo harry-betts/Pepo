@@ -42,7 +42,7 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                     let n = &tree[*id];
                     let nm = n.name();
                     let nm = if matches!(n, AttachedNode::Argument(_)) { format!("<{nm}>") } else { nm };
-                    let cursor = e.context.as_ref().map_or(0, |c| c.cursor);
+                    let cursor = e.context.as_ref().map_or(-1, |c| c.cursor as i64);
                     format!("{nm}@{cursor}:{}", key(e))
                 })
                 .collect();

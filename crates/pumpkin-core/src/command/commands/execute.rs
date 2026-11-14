@@ -18,7 +18,9 @@ use crate::command::argument_builder::{
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
 use crate::command::argument_types::block_predicate::BlockPredicateArgumentType;
-use crate::command::argument_types::client_parsed::ClientParsed;
+use crate::command::argument_types::client_parsed::{
+    ClientParsed, EnumNameArgumentType, IdStringArgumentType, ResourceOrIdStringArgumentType,
+};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::coordinates::rotation::RotationArgumentType;
 use crate::command::argument_types::coordinates::swizzle::SwizzleArgumentType;
@@ -228,7 +230,7 @@ fn execute_if_entity_modifier(
 }
 
 fn execute_if_predicate_modifier(context: &CommandContext) -> RedirectModifierResult {
-    let predicate = IdentifierArgumentType::get(context, "predicate")?.to_string();
+    let predicate = IdStringArgumentType::get(context, "predicate")?.to_string();
     let world = context.source.world.as_deref();
     let params = LootContextParameters {
         world,
@@ -1488,7 +1490,12 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         argument(
                             "heightmap",
                             ClientParsed::new(
-                                StringArgumentType::SingleWord,
+                                EnumNameArgumentType(&[
+                                    "world_surface",
+                                    "ocean_floor",
+                                    "motion_blocking",
+                                    "motion_blocking_no_leaves",
+                                ]),
                                 JavaClientArgumentType::Heightmap,
                             ),
                         )
@@ -1604,7 +1611,13 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 )
                 .then(
                     literal("predicate").then(
-                        argument("predicate", IdentifierArgumentType)
+                        argument(
+                            "predicate",
+                            ClientParsed::new(
+                                ResourceOrIdStringArgumentType,
+                                JavaClientArgumentType::LootPredicate,
+                            ),
+                        )
                             .suggests(ExecutePredicateSuggestionProvider)
                             .fork(
                                 Redirection::Root,
@@ -1916,7 +1929,13 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 )
                 .then(
                     literal("predicate").then(
-                        argument("predicate", IdentifierArgumentType)
+                        argument(
+                            "predicate",
+                            ClientParsed::new(
+                                ResourceOrIdStringArgumentType,
+                                JavaClientArgumentType::LootPredicate,
+                            ),
+                        )
                             .suggests(ExecutePredicateSuggestionProvider)
                             .fork(
                                 Redirection::Root,

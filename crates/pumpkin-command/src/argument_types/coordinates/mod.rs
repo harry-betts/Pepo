@@ -1,5 +1,16 @@
 use crate::errors::command_syntax_error::CommandSyntaxError;
-use crate::errors::error_types::{CommandErrorType, READER_EXPECTED_DOUBLE, READER_EXPECTED_INT};
+use crate::errors::error_types::CommandErrorType;
+
+/// Vanilla `WorldCoordinate.ERROR_EXPECTED_DOUBLE`.
+pub const READER_EXPECTED_DOUBLE: CommandErrorType<0> = CommandErrorType::new(
+    pumpkin_data::translation::java::ARGUMENT_POS_MISSING_DOUBLE,
+    pumpkin_data::translation::java::ARGUMENT_POS_MISSING_DOUBLE,
+);
+/// Vanilla `WorldCoordinate.ERROR_EXPECTED_INT`.
+pub const READER_EXPECTED_INT: CommandErrorType<0> = CommandErrorType::new(
+    pumpkin_data::translation::java::ARGUMENT_POS_MISSING_INT,
+    pumpkin_data::translation::java::ARGUMENT_POS_MISSING_INT,
+);
 use crate::source::CommandSource;
 use crate::string_reader::StringReader;
 use pumpkin_data::translation;

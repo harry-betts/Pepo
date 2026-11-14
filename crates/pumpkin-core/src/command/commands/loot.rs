@@ -16,7 +16,9 @@ use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{ClientParsed, IdStringArgumentType};
+use crate::command::argument_types::client_parsed::{
+    ClientParsed, IdStringArgumentType, ResourceOrIdStringArgumentType,
+};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::coordinates::vec3::Vec3ArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
@@ -651,7 +653,7 @@ fn add_sources(target: Target) -> Vec<LiteralArgumentBuilder> {
         literal("fish").then(
             argument(
                 "loot_table",
-                ClientParsed::new(IdStringArgumentType, JavaClientArgumentType::LootTable),
+                ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootTable),
             )
             .suggests(LootTableSuggestionProvider)
             .then(
@@ -687,7 +689,7 @@ fn add_sources(target: Target) -> Vec<LiteralArgumentBuilder> {
         literal("loot").then(
             argument(
                 "loot_table",
-                ClientParsed::new(IdStringArgumentType, JavaClientArgumentType::LootTable),
+                ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootTable),
             )
             .suggests(LootTableSuggestionProvider)
             .executes(LootExecutor {

@@ -93,6 +93,104 @@ impl IdStringArgumentType {
     }
 }
 
+/// Vanilla's `ResourceOrIdArgument` grammar: an identifier, or else an inline SNBT value.
+/// Yields the identifier as `namespace:path`, or the raw SNBT text for an inline definition
+/// (which no registry lookup resolves yet). Empty or non-identifier, non-SNBT input fails with the
+/// SNBT parser's error, like vanilla.
+pub struct ResourceOrIdStringArgumentType;
+
+impl<S: CommandSource> ArgumentType<S> for ResourceOrIdStringArgumentType {
+    type Item = String;
+
+    fn parse(&self, reader: &mut StringReader) -> Result<String, CommandSyntaxError> {
+        let start = reader.cursor();
+        let is_id_char = |c: char| matches!(c, '0'..='9' | 'a'..='z' | '_' | ':' | '/' | '.' | '-');
+        if reader.peek().is_some_and(is_id_char) {
+            return Ok(Identifier::from_reader(reader)?.to_string());
+        }
+        crate::snbt::SnbtParser::parse_for_commands(reader)?;
+        Ok(reader.string()[start..reader.cursor()].to_owned())
+    }
+
+    fn client_side_parser(&self) -> JavaClientArgumentType {
+        JavaClientArgumentType::ResourceLocation
+    }
+
+    fn examples(&self) -> Vec<String> {
+        examples!("foo", "foo:bar", "{}")
+    }
+}
+
+static ERROR_INVALID_ENUM: crate::errors::error_types::CommandErrorType<1> =
+    crate::errors::error_types::CommandErrorType::new(
+        pumpkin_data::translation::java::ARGUMENT_ENUM_INVALID,
+        pumpkin_data::translation::java::ARGUMENT_ENUM_INVALID,
+    );
+
+/// Vanilla's `StringRepresentableArgument`: one of a fixed set of names; anything else fails with
+/// `argument.enum.invalid` after the word was read.
+pub struct EnumNameArgumentType(pub &'static [&'static str]);
+
+impl<S: CommandSource> ArgumentType<S> for EnumNameArgumentType {
+    type Item = String;
+
+    fn parse(&self, reader: &mut StringReader) -> Result<String, CommandSyntaxError> {
+        let name = reader.read_unquoted_string();
+        if self.0.contains(&name.as_str()) {
+            Ok(name)
+        } else {
+            Err(ERROR_INVALID_ENUM.create(reader, pumpkin_util::text::TextComponent::text(name)))
+        }
+    }
+
+    fn client_side_parser(&self) -> JavaClientArgumentType {
+        JavaClientArgumentType::String(
+            pumpkin_protocol::java::client::play::StringProtoArgBehavior::SingleWord,
+        )
+    }
+
+    fn list_suggestions(
+        &self,
+        _context: &CommandContext<S>,
+        builder: SuggestionsBuilder,
+    ) -> Suggestions {
+        builder.filter_and_suggest_iter(self.0.iter().map(|s| (*s).to_owned())).build()
+    }
+}
+
+/// A word (up to the next space) checked by `valid`; invalid words fail with `error` carrying the
+/// word, with the cursor at the word's start or end (as the vanilla argument does).
+pub struct CheckedWordArgumentType {
+    pub valid: fn(&str) -> bool,
+    pub error: &'static crate::errors::error_types::CommandErrorType<1>,
+    pub cursor_at_start: bool,
+}
+
+impl<S: CommandSource> ArgumentType<S> for CheckedWordArgumentType {
+    type Item = String;
+
+    fn parse(&self, reader: &mut StringReader) -> Result<String, CommandSyntaxError> {
+        let start = reader.cursor();
+        while reader.peek().is_some_and(|c| c != ' ') {
+            reader.skip();
+        }
+        let word = reader.string()[start..reader.cursor()].to_owned();
+        if (self.valid)(&word) {
+            return Ok(word);
+        }
+        if self.cursor_at_start {
+            reader.set_cursor(start);
+        }
+        Err(self.error.create(reader, pumpkin_util::text::TextComponent::text(word)))
+    }
+
+    fn client_side_parser(&self) -> JavaClientArgumentType {
+        JavaClientArgumentType::String(
+            pumpkin_protocol::java::client::play::StringProtoArgBehavior::SingleWord,
+        )
+    }
+}
+
 /// Everything up to the next space: what vanilla's criteria and similar
 /// arguments read (`ObjectiveCriteriaArgument` reads up to whitespace).
 pub struct WordArgumentType;
