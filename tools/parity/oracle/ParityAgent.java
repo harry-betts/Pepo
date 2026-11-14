@@ -38,10 +38,18 @@ public class ParityAgent {
                         return rewriteEntityTicking(b);
                     }
                     if (RTRACE && "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase".equals(name)) {
-                        return prologue(b, "randomTick", 2, "rt");
+                        return prologue(b, "randomTick", 0, 2, "rt");
+                    }
+                    if (RTRACE && "net/minecraft/world/level/block/FireBlock".equals(name)) {
+                        byte[] t = prologue(b, "tick", 2, 3, "fire");
+                        t = prologue(t, "checkBurnOut", 1, 2, "fireburn");
+                        return prologue(t, "getIgniteOdds", 1, 2, "fireodds", "LevelReader");
+                    }
+                    if (RTRACE && "net/minecraft/world/level/material/LavaFluid".equals(name)) {
+                        return prologue(b, "randomTick", 1, 2, "fireburn_lava", "ServerLevel");
                     }
                     if (RTRACE && "net/minecraft/server/level/ServerLevel".equals(name)) {
-                        return prologue(b, "tickChunk", 1, "chunk");
+                        return prologue(b, "tickChunk", 0, 1, "chunk");
                     }
                     if ("net/minecraft/util/RandomSource".equals(name)) {
                         return rewrite(b, "createThreadLocalInstance", "net.minecraft.world.level.levelgen.SingleThreadedRandomSource");
@@ -63,18 +71,22 @@ public class ParityAgent {
     static final boolean RTRACE = System.getProperty("parity.rtrace") != null;
 
     /** Insert `Seed.<hook>(this, local<arg>)` at the start of method `method`. */
-    static byte[] prologue(byte[] bytes, String method, int arg, String hook) {
+    static byte[] prologue(byte[] bytes, String method, int argA, int arg, String hook) {
+        return prologue(bytes, method, argA, arg, hook, "");
+    }
+
+    static byte[] prologue(byte[] bytes, String method, int argA, int arg, String hook, String desc) {
         ClassFile cf = ClassFile.of();
         ClassModel cm = cf.parse(bytes);
         ClassDesc seed = ClassDesc.of("ParityAgent$Seed");
         ClassDesc obj = ClassDesc.of("java.lang.Object");
-        return cf.transformClass(cm, ClassTransform.transformingMethodBodies(mm -> mm.methodName().equalsString(method),
+        return cf.transformClass(cm, ClassTransform.transformingMethodBodies(mm -> mm.methodName().equalsString(method) && mm.methodType().stringValue().contains(desc),
                 java.lang.classfile.CodeTransform.ofStateful(() -> {
                     boolean[] done = {false};
                     return (cb, ce) -> {
                         if (!done[0] && ce instanceof java.lang.classfile.Instruction) {
                             done[0] = true;
-                            cb.aload(0).aload(arg).invokestatic(seed, hook, MethodTypeDesc.of(CD_void, obj, obj));
+                            cb.aload(argA).aload(arg).invokestatic(seed, hook, MethodTypeDesc.of(CD_void, obj, obj));
                         }
                         cb.with(ce);
                     };
@@ -180,6 +192,22 @@ public class ParityAgent {
             } catch (Throwable t) {
                 return "?" + t;
             }
+        }
+
+        public static void fire(Object level, Object pos) {
+            System.err.println("[parity-fire] " + pos + " random=" + randomState(level));
+        }
+
+        public static void fireburn(Object level, Object pos) {
+            System.err.println("[parity-fireburn] " + pos + " random=" + randomState(level));
+        }
+
+        public static void fireburn_lava(Object level, Object pos) {
+            System.err.println("[parity-firelava] " + pos + " random=" + randomState(level));
+        }
+
+        public static void fireodds(Object level, Object pos) {
+            System.err.println("[parity-fireodds] " + pos + " random=" + randomState(level));
         }
 
         public static void chunk(Object level, Object chunk) {

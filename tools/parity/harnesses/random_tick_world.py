@@ -60,14 +60,16 @@ FAMILIES = {
         f"fill 0 {Y} 24 31 {Y+2} 24 oak_planks",
     ],
     "lava": [
-        f"fill 0 {Y+3} 26 31 {Y+3} 26 lava",
-        f"fill 0 {Y} 26 31 {Y+2} 26 oak_planks",
+        # x 2..29: vanilla lava returns when the sampled neighbour chunk is not loaded (chunk 2 is not forced in vanilla,
+        # Pumpkin's `chunk` script op loads it), so keep the row away from the chunk border
+        f"fill 2 {Y+3} 26 29 {Y+3} 26 lava",
+        f"fill 2 {Y} 26 29 {Y+2} 26 oak_planks",
     ],
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
     "bamboo": [f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
 }
-DEFAULT = ["wheat", "beetroot_carrot", "stems", "cactus_cane", "bamboo"]
+DEFAULT = ["wheat", "beetroot_carrot", "stems", "cactus_cane", "bamboo", "grass", "copper", "fire", "lava"]
 
 
 def families():
@@ -118,6 +120,8 @@ def vanilla_run(label, ticks, speed, lab):
             time.sleep(float(os.environ.get("RT_PAUSE", "0.15")))
         srv.cmd(f"gamerule random_tick_speed {speed}")
         srv.wait_for("is now set to", 30)
+        srv.cmd("gamerule fire_spread_radius_around_player -1")     # fire/lava only act near a player otherwise
+        srv.wait_for("is now set to", 30)
         for line in build_commands():
             srv.cmd(f"execute in minecraft:overworld run {line}")
             srv.wait_for("block", 30)
@@ -127,7 +131,7 @@ def vanilla_run(label, ticks, speed, lab):
     finally:
         srv.stop()
     if os.environ.get("PARITY_RTRACE"):
-        (root / "rtrace.txt").write_text("".join(l[l.index("[parity-"):] for l in srv.log if "[parity-rt]" in l or "[parity-chunk]" in l))
+        (root / "rtrace.txt").write_text("".join(l[l.index("[parity-"):] for l in srv.log if "[parity-rt]" in l or "[parity-chunk]" in l or "[parity-fire" in l))
     return root / "world"
 
 
@@ -139,7 +143,8 @@ def pumpkin_run(label, vroot, ticks, speed, lab):
     if (vroot / "data").exists():
         shutil.copytree(vroot / "data", root / "data")
     lines = ["chunk 0 0", "cmd gamerule random_tick_speed 0", "cmd forceload add 0 0 31 31",
-             f"tick {os.environ.get('RT_SETTLE', '40')}", f"cmd gamerule random_tick_speed {speed}"]
+             f"tick {os.environ.get('RT_SETTLE', '40')}", f"cmd gamerule random_tick_speed {speed}",
+             "cmd gamerule fire_spread_radius_around_player -1"]
     lines += [f"cmd {c}" for c in build_commands()]
     lines.append(f"tick {ticks}")
     sp = Path(lab.LOCAL) / "random_tick_world" / f"script-{label}.txt"
@@ -182,6 +187,9 @@ def trace_diff(vroot, perr, show=6):
         m = re.match(r"\[parity-rt\] BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} Block\{([^}]*)\}", l)
         if m:
             v.append(("rt",) + tuple(m.groups()[:3]) + (m.group(4),))
+        elif l.startswith("[parity-fire"):
+            m = re.match(r"\[parity-(fire\w*)\] (?:Mutable)?BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} random=(\S+)", l)
+            v.append(m.groups())
         elif l.startswith("[parity-chunk]"):
             m = re.search(r"\[(-?\d+), (-?\d+)\] random=(\S+)", l)
             v.append(("chunk",) + tuple(m.groups()))
@@ -190,10 +198,12 @@ def trace_diff(vroot, perr, show=6):
         t = l.split()
         if l.startswith("[parity-rt]"):
             p.append(("rt", t[1], t[2], t[3], "minecraft:" + t[4]))
+        elif l.startswith("[parity-fire"):
+            p.append((t[0][len("[parity-"):-1], t[1], t[2], t[3], t[4].removeprefix("random=")))
         elif l.startswith("[parity-chunk]"):
             p.append(("chunk", t[1], t[2], t[3].removeprefix("random=")))
     def trim(ev):
-        while len(ev) > 1 and ev[0][0] == "chunk" and ev[1][0] == "chunk":
+        while len(ev) > 1 and ev[0][0] == "chunk" and ev[1][0] != "rt":
             ev = ev[1:]
         return ev
     v, p = trim(v), trim(p)
