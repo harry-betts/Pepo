@@ -264,7 +264,7 @@ def full_script(instances):
     lines = []
     now = 0
     # warm-up: let the freshly started servers finish their start-up work before the first instance begins
-    lines.append("tick 40")
+    lines.append(f"tick {os.environ.get('REDSTONE_WARMUP', '40')}")
     for time_, _, c in timeline:
         if time_ > now:
             lines.append(f"tick {time_ - now}")
@@ -297,6 +297,11 @@ def vanilla_run(root, seed, instances, fresh):
             op, _, rest = line.partition(" ")
             if op == "cmd":
                 srv.cmd(rest)
+                # Wait for the server to execute each command before sending the next one or a `tick step`. Without
+                # this, commands queued right before a step race with it and vanilla runs them a variable number of
+                # ticks late (furnace_cooking ticks=199 lost 10-100 block-entity ticks, differing run to run).
+                srv.cmd("time query gametime")
+                srv.wait_for("game time is", 30)
             elif op == "tick":
                 n = int(rest)
                 srv.cmd("time query gametime")
