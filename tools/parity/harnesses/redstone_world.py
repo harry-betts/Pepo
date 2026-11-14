@@ -695,7 +695,7 @@ def scenarios():
         def build(ox, _cells=_cells):
             y = Y0
             return [f"setblock {ox + x} {y + dy} {z} {k}" for x, dy, z, k in _cells]
-        for t in (4, 12, 40):
+        for t in ((tuple(int(x) for x in os.environ["REDSTONE_MTICKS"].split(",")) if os.environ.get("REDSTONE_MTICKS") else (4, 12, 40))):
             add(f"piston_machine_{_i}", build, t)
     mx = os.environ.get("REDSTONE_MAX")
     if mx:
@@ -706,7 +706,7 @@ def scenarios():
     only = os.environ.get("REDSTONE_ONLY")
     if only:
         names = only.split(",")
-        out = [o for o in out if any(o[0].startswith(n) for n in names)]
+        out = [o for o in out if any((o[0] == n[:-1]) if n.endswith("$") else o[0].startswith(n) for n in names)]
     pad = int(os.environ.get("REDSTONE_PAD", "0"))
     if pad:
         out = [("pad", (lambda ox: []), 1)] * pad + out
@@ -919,6 +919,6 @@ def run(lab, fresh=False, show=8):
                 for k, a, b in diffs[:show]:
                     print(f"      {k}: vanilla={a} pumpkin={b}")
     if perr.strip():
-        print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in perr.strip().splitlines()[:6]))
+        print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in perr.strip().splitlines()[:int(os.environ.get("REDSTONE_ERRLINES","6"))]))
     print(f"  failing instances by circuit: {dict(by_name)}")
     return {"cases": len(instances), "mismatches": bad}
