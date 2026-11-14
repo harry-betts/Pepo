@@ -420,6 +420,48 @@ impl pumpkin_inventory::Inventory for BrewingStandBlockEntity {
         self
     }
 
+    /// Vanilla `BrewingStandBlockEntity`: up -> ingredient, down -> bottles + ingredient, sides -> bottles + fuel.
+    fn slots_for_face(&self, face: pumpkin_data::BlockDirection) -> Option<Vec<usize>> {
+        Some(match face {
+            pumpkin_data::BlockDirection::Up => vec![3],
+            pumpkin_data::BlockDirection::Down => vec![0, 1, 2, 3],
+            _ => vec![0, 1, 2, 4],
+        })
+    }
+
+    /// Vanilla `canPlaceItem`: fuel in slot 4, a brewing reagent in slot 3, a potion or bottle in an empty bottle slot.
+    fn can_place_through_face(
+        &self,
+        slot: usize,
+        stack: &ItemStack,
+        _face: pumpkin_data::BlockDirection,
+    ) -> bool {
+        match slot {
+            4 => stack.get_data_component::<BrewingFuelImpl>().is_some(),
+            3 => BREWING_RECIPES
+                .iter()
+                .any(|recipe| recipe.ingredient().id == stack.item.id),
+            0..=2 => {
+                (stack.item == &pumpkin_data::item::Item::GLASS_BOTTLE
+                    || stack
+                        .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
+                        .is_some())
+                    && self.get_stack(slot).is_empty()
+            }
+            _ => false,
+        }
+    }
+
+    /// Only a glass bottle may be taken out of the ingredient slot from below.
+    fn can_take_through_face(
+        &self,
+        slot: usize,
+        stack: &ItemStack,
+        _face: pumpkin_data::BlockDirection,
+    ) -> bool {
+        slot != 3 || stack.item == &pumpkin_data::item::Item::GLASS_BOTTLE
+    }
+
     fn is_valid_slot_for(&self, slot: usize, stack: &ItemStack) -> bool {
         if stack.is_empty() {
             return true;

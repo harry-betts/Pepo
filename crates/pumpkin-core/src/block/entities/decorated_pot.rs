@@ -131,6 +131,80 @@ impl BlockEntity for DecoratedPotBlockEntity {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
+
+    fn get_inventory(
+        self: std::sync::Arc<Self>,
+    ) -> Option<std::sync::Arc<dyn pumpkin_inventory::Inventory>> {
+        Some(self)
+    }
+}
+
+/// Vanilla `ContainerSingleItem`: one slot holding a single (stackable) item, so hoppers can fill it.
+impl pumpkin_inventory::Inventory for DecoratedPotBlockEntity {
+    fn size(&self) -> usize {
+        1
+    }
+
+    fn is_empty(&self) -> bool {
+        self.item
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .is_none_or(ItemStack::is_empty)
+    }
+
+    fn get_stack(&self, _slot: usize) -> ItemStack {
+        self.item
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .unwrap_or_else(|| ItemStack::EMPTY.clone())
+    }
+
+    fn remove_stack(&self, _slot: usize) -> ItemStack {
+        self.item
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .unwrap_or_else(|| ItemStack::EMPTY.clone())
+    }
+
+    fn remove_stack_specific(&self, _slot: usize, amount: u8) -> ItemStack {
+        let mut guard = self
+            .item
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let taken = guard
+            .as_mut()
+            .map_or_else(|| ItemStack::EMPTY.clone(), |stack| stack.split(amount));
+        if guard.as_ref().is_some_and(ItemStack::is_empty) {
+            *guard = None;
+        }
+        taken
+    }
+
+    fn set_stack(&self, _slot: usize, stack: ItemStack) {
+        *self
+            .item
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            if stack.is_empty() { None } else { Some(stack) };
+    }
+
+    fn mark_dirty(&self) {}
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl pumpkin_inventory::Clearable for DecoratedPotBlockEntity {
+    fn clear(&self) {
+        *self
+            .item
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
 }
 
 impl DecoratedPotBlockEntity {

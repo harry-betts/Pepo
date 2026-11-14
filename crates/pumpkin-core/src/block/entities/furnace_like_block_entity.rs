@@ -309,6 +309,51 @@ macro_rules! impl_inventory_for_cooking {
                 Self::INVENTORY_SIZE
             }
 
+            /// Vanilla `AbstractFurnaceBlockEntity`: up -> input, down -> output then fuel, sides -> fuel.
+            fn slots_for_face(&self, face: pumpkin_data::BlockDirection) -> Option<Vec<usize>> {
+                Some(match face {
+                    pumpkin_data::BlockDirection::Down => vec![2, 1],
+                    pumpkin_data::BlockDirection::Up => vec![0],
+                    _ => vec![1],
+                })
+            }
+
+            /// Vanilla `AbstractFurnaceBlockEntity.canPlaceItem`.
+            fn can_place_through_face(
+                &self,
+                slot: usize,
+                stack: &ItemStack,
+                _face: pumpkin_data::BlockDirection,
+            ) -> bool {
+                match slot {
+                    2 => false,
+                    1 => {
+                        stack
+                            .get_data_component::<pumpkin_data::data_component_impl::CookingFuelImpl>()
+                            .is_some()
+                            || (stack.item == &pumpkin_data::item::Item::BUCKET
+                                && self.get_stack(1).item != &pumpkin_data::item::Item::BUCKET)
+                    }
+                    _ => true,
+                }
+            }
+
+            /// Only buckets may leave the fuel slot through the bottom face.
+            fn can_take_through_face(
+                &self,
+                slot: usize,
+                stack: &ItemStack,
+                face: pumpkin_data::BlockDirection,
+            ) -> bool {
+                if face == pumpkin_data::BlockDirection::Down && slot == 1 {
+                    return pumpkin_data::tag::Taggable::has_tag(
+                        stack.item,
+                        &pumpkin_data::tag::Item::MINECRAFT_FURNACE_FUEL_BOTTOM_TAKEABLE,
+                    );
+                }
+                true
+            }
+
             fn is_empty(&self) -> bool {
                 let items = self
                     .items

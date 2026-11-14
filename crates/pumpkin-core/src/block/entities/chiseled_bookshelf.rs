@@ -1,3 +1,4 @@
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::Block;
 use pumpkin_data::block_properties::ChiseledBookshelfLikeProperties;
 use pumpkin_data::item_stack::ItemStack;
@@ -24,6 +25,7 @@ pub struct ChiseledBookshelfBlockEntity {
     pub position: BlockPos,
     pub items: RwLock<[ItemStack; Self::INVENTORY_SIZE]>,
     pub last_interacted_slot: AtomicI8,
+    world: std::sync::OnceLock<std::sync::Weak<World>>,
     pub dirty: AtomicBool,
     pub comparator_dirty: AtomicBool,
 }
@@ -33,6 +35,10 @@ const LAST_INTERACTED_SLOT: &str = "last_interacted_slot";
 impl BlockEntity for ChiseledBookshelfBlockEntity {
     fn resource_location(&self) -> &'static str {
         Self::ID
+    }
+
+    fn on_added_to_world(&self, world: &Arc<World>) {
+        self.world.get_or_init(|| Arc::downgrade(world));
     }
 
     fn get_position(&self) -> BlockPos {
@@ -47,6 +53,7 @@ impl BlockEntity for ChiseledBookshelfBlockEntity {
             position,
             items: RwLock::new(from_fn(|_| ItemStack::EMPTY.clone())),
             last_interacted_slot: AtomicI8::new(-1),
+            world: std::sync::OnceLock::new(),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
         };
@@ -132,6 +139,7 @@ impl ChiseledBookshelfBlockEntity {
             position,
             items: RwLock::new(from_fn(|_| ItemStack::EMPTY.clone())),
             last_interacted_slot: AtomicI8::new(-1),
+            world: std::sync::OnceLock::new(),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
         }
@@ -249,12 +257,30 @@ impl Inventory for ChiseledBookshelfBlockEntity {
     }
 
     fn set_stack(&self, slot: usize, stack: ItemStack) {
-        let mut items = self
-            .items
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        items[slot] = stack;
+        {
+            let mut items = self
+                .items
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            items[slot] = stack;
+        }
         self.mark_dirty();
+        // Vanilla `setItem` -> `updateState(slot)` keeps the `slot_N_occupied` properties in sync.
+        if let Some(world) = self.world.get().and_then(std::sync::Weak::upgrade) {
+            let state = world.get_block_state(&self.position);
+            if Block::from_state_id(state.id) == &Block::CHISELED_BOOKSHELF {
+                let props = ChiseledBookshelfLikeProperties::from_state_id(state.id);
+                self.update_state(props, &world, slot);
+            }
+        }
+    }
+
+    /// Vanilla `ListBackedContainer.canPlaceItem` with `acceptsItemType` = `#bookshelf_books`, max stack 1.
+    fn is_valid_slot_for(&self, slot: usize, stack: &ItemStack) -> bool {
+        stack
+            .item
+            .has_tag(&pumpkin_data::tag::Item::MINECRAFT_BOOKSHELF_BOOKS)
+            && self.get_stack(slot).is_empty()
     }
 
     fn mark_dirty(&self) {

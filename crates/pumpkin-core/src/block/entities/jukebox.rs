@@ -276,6 +276,19 @@ impl Inventory for JukeboxBlockEntity {
 
     fn set_stack(&self, _slot: usize, stack: ItemStack) {
         let has_record = !stack.is_empty();
+        // Vanilla `setTheItem` starts the song of a playable record; a playing jukebox emits redstone power.
+        let song_length = stack
+            .get_data_component::<pumpkin_data::data_component_impl::JukeboxPlayableImpl>()
+            .and_then(|playable| {
+                let name = playable.song.split(':').nth(1)?;
+                pumpkin_data::jukebox_song::JukeboxSong::from_name(name)
+            })
+            .map(|song| song.length_in_ticks());
+        if let Some(length) = song_length {
+            self.start_playing(length);
+        } else if !has_record {
+            self.stop_playing();
+        }
         *self
             .record_stack
             .lock()
