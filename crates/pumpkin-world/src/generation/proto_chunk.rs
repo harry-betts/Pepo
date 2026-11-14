@@ -1699,6 +1699,70 @@ impl ProtoChunk {
             .collect()
     }
 
+    /// Per-piece diagnostics for focused structure parity traces.
+    #[must_use]
+    pub fn structure_start_piece_summaries(
+        &self,
+    ) -> Vec<(String, usize, [i32; 6], String, i32, String, String)> {
+        fn element_name(kind: &crate::generation::structure::structures::jigsaw::PoolElementKind) -> String {
+            use crate::generation::structure::structures::jigsaw::PoolElementKind;
+            match kind {
+                PoolElementKind::Empty => "empty".to_string(),
+                PoolElementKind::Single { template, .. } => template.clone(),
+                PoolElementKind::List(elements) => elements
+                    .iter()
+                    .map(element_name)
+                    .collect::<Vec<_>>()
+                    .join(","),
+                PoolElementKind::Feature(feature) => format!("feature:{feature:?}"),
+            }
+        }
+
+        let mut output = Vec::new();
+        for (key, instance) in &self.structure_starts {
+            let StructureInstance::Start(start) = instance else {
+                continue;
+            };
+            let collector = start
+                .collector
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for (index, piece) in collector.pieces.iter().enumerate() {
+                let bbox = piece.bounding_box();
+                let mut position = String::new();
+                let mut ground_level_delta = 0;
+                let mut projection = String::new();
+                let mut element = String::new();
+                if let Some(jigsaw_piece) = piece
+                    .as_any()
+                    .downcast_ref::<crate::generation::structure::structures::jigsaw::PoolElementStructurePiece>()
+                {
+                    position = format!(
+                        "{} {} {} {:?} {:?}",
+                        jigsaw_piece.pos.0.x,
+                        jigsaw_piece.pos.0.y,
+                        jigsaw_piece.pos.0.z,
+                        jigsaw_piece.rotation,
+                        jigsaw_piece.mirror
+                    );
+                    ground_level_delta = jigsaw_piece.ground_level_delta;
+                    projection = format!("{:?}", jigsaw_piece.projection);
+                    element = element_name(&jigsaw_piece.element.kind);
+                }
+                output.push((
+                    format!("{key:?}"),
+                    index,
+                    [bbox.min.x, bbox.min.y, bbox.min.z, bbox.max.x, bbox.max.y, bbox.max.z],
+                    position,
+                    ground_level_delta,
+                    projection,
+                    element,
+                ));
+            }
+        }
+        output
+    }
+
     /// Attempts to create and store the selected structure start in this chunk.
     fn try_set_structure_start<'a>(
         &mut self,
