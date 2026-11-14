@@ -266,12 +266,8 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockPredicateArgument
             let tag_ids = get_tag_ids(RegistryKey::Block, &normalized)
                 .or_else(|| get_tag_ids(RegistryKey::Block, stripped));
 
-            let block_ids = match tag_ids {
-                Some(ids) => ids.to_vec(),
-                None => {
-                    return Err(ERROR_UNKNOWN_TAG.create(reader, TextComponent::text(normalized)));
-                }
-            };
+            // Vanilla resolves block tags lazily: an unknown tag parses and simply matches nothing.
+            let block_ids = tag_ids.map(<[u16]>::to_vec).unwrap_or_default();
 
             let properties = parse_properties(reader, None)?;
             let nbt = parse_nbt(reader)?;

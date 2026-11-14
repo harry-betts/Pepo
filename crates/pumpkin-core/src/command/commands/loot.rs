@@ -17,7 +17,7 @@ use crate::command::argument_builder::{
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
 use crate::command::argument_types::client_parsed::{
-    ClientParsed, IdStringArgumentType, ResourceOrIdStringArgumentType,
+    ClientParsed, ResourceOrIdStringArgumentType,
 };
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::coordinates::vec3::Vec3ArgumentType;

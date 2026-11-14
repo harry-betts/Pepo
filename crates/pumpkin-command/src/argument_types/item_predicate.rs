@@ -135,7 +135,6 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
             let item = Item::from_registry_key(&normalized)
                 .or_else(|| Item::from_registry_key(stripped))
                 .ok_or_else(|| {
-                    reader.set_cursor(start);
                     ERROR_UNKNOWN_ITEM.create(reader, TextComponent::text(normalized))
                 })?;
 
