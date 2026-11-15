@@ -5,3 +5,4 @@
 
 pub mod enchanting_screen_handler;
 pub mod offers;
+pub mod power;

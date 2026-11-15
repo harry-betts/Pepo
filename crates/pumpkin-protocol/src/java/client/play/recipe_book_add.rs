@@ -688,7 +688,9 @@ impl ClientPacket for CRecipeBookAdd<'_> {
                 | DynamicRecipe::Stonecutting(_)
                 | DynamicRecipe::SmithingTransform(_)
                 | DynamicRecipe::SmithingTrim(_)
-                | DynamicRecipe::SpecialCrafting(_) => {
+                | DynamicRecipe::SpecialCrafting(_)
+                | DynamicRecipe::Transmute(_)
+                | DynamicRecipe::DecoratedPot(_) => {
                     // Non-crafting/cooking recipes are not displayed in the recipe book
                     continue;
                 }

@@ -316,6 +316,8 @@ mod tests {
                 result: OwnedRecipeResult {
                     item_id: "minecraft:iron_ingot".to_owned(),
                     count: 1,
+                    components: None,
+                patch: Default::default(),
                 },
             })),
             DynamicRecipe::Crafting(OwnedCraftingRecipe::Shapeless {
@@ -326,6 +328,8 @@ mod tests {
                 result: OwnedRecipeResult {
                     item_id: "minecraft:stone".to_owned(),
                     count: 1,
+                    components: None,
+                patch: Default::default(),
                 },
             }),
         ];

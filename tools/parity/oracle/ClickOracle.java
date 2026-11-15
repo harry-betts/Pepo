@@ -46,6 +46,79 @@ public class ClickOracle {
         return o;
     }
 
+    /** Level.getRandom() stand-in: LegacyRandomSource(12345) that records bound+draw of every nextInt(bound) (= grindstone orb amount). */
+    static final class RecRandom extends net.minecraft.world.level.levelgen.LegacyRandomSource {
+        final java.util.List<Integer> rec;
+        RecRandom(java.util.List<Integer> rec) { super(12345L); this.rec = rec; }
+        @Override public int nextInt(int bound) {
+            int v = super.nextInt(bound);
+            if (System.getenv("CLICK_TRACE") != null) System.err.println("DRAW " + bound + " -> " + v);
+            // only the draw made by GrindstoneMenu$4.getExperienceAmount; ExperienceOrb.award's own draws (tryMergeToExisting
+            // nextInt(40), orb motion) belong to the orb entity and are excluded
+            if (StackWalker.getInstance().walk(f -> f.anyMatch(x -> x.getMethodName().equals("getExperienceAmount")))) rec.add(bound + v);
+            return v;
+        }
+    }
+
+    /** ContainerLevelAccess on the fake ServerLevel; the xp orb spawn itself cannot run (no real level), its amount is recorded by RecRandom. */
+    static final class OrbAccess implements net.minecraft.world.inventory.ContainerLevelAccess {
+        final ClickPlayer p;
+        OrbAccess(ClickPlayer p) { this.p = p; }
+        @Override public <T> java.util.Optional<T> evaluate(java.util.function.BiFunction<net.minecraft.world.level.Level, net.minecraft.core.BlockPos, T> f) {
+            try { return java.util.Optional.ofNullable(f.apply(p.level(), net.minecraft.core.BlockPos.ZERO)); }
+            catch (Throwable t) { if (System.getenv("CLICK_TRACE") != null) t.printStackTrace(); return java.util.Optional.empty(); }
+        }
+    }
+
+    /** Merchant stand-in: records notifyTrade (AbstractVillager.notifyTrade + Villager.rewardTradeXp minus the random orb amount and
+     *  the world side effects), notifyTradeUpdated and overrideXp. playTradeSound casts the merchant to Entity, so isClientSide
+     *  answers true for that one caller (the sound itself is not part of the comparison). */
+    static final class StubMerchant implements net.minecraft.world.item.trading.Merchant {
+        net.minecraft.world.entity.player.Player trading;
+        net.minecraft.world.item.trading.MerchantOffers offers = new net.minecraft.world.item.trading.MerchantOffers();
+        int xp, level = 1;
+        final JsonArray trades = new JsonArray();
+        final java.util.List<Boolean> updated = new java.util.ArrayList<>();
+        @Override public void setTradingPlayer(net.minecraft.world.entity.player.Player p) { trading = p; }
+        @Override public net.minecraft.world.entity.player.Player getTradingPlayer() { return trading; }
+        @Override public net.minecraft.world.item.trading.MerchantOffers getOffers() { return offers; }
+        @Override public void overrideOffers(net.minecraft.world.item.trading.MerchantOffers o) { offers = o; }
+        @Override public void notifyTrade(net.minecraft.world.item.trading.MerchantOffer o) {
+            o.increaseUses();
+            xp += o.getXp();
+            boolean up = net.minecraft.world.entity.npc.villager.VillagerData.canLevelUp(level) && xp >= net.minecraft.world.entity.npc.villager.VillagerData.getMaxXpPerLevel(level);
+            JsonArray t = new JsonArray();
+            t.add(offers.indexOf(o)); t.add(o.shouldRewardExp() ? 1 : 0); t.add(up ? 1 : 0);
+            trades.add(t);
+        }
+        @Override public void notifyTradeUpdated(ItemStack s) { updated.add(!s.isEmpty()); }
+        @Override public int getVillagerXp() { return xp; }
+        @Override public void overrideXp(int x) { }
+        @Override public boolean showProgressBar() { return true; }
+        @Override public net.minecraft.sounds.SoundEvent getNotifyTradeSound() { return null; }
+        @Override public boolean isClientSide() { return StackWalker.getInstance().walk(f -> f.anyMatch(x -> x.getMethodName().equals("playTradeSound"))); }
+        @Override public boolean stillValid(net.minecraft.world.entity.player.Player p) { return true; }
+    }
+
+    /** ItemCost as the trade data loads it: the "components" object decodes to the exact predicate (explicit values are kept
+     *  even when equal to the item default, unlike an ItemStack patch). */
+    static net.minecraft.world.item.trading.ItemCost cost(JsonElement j) {
+        ItemStack s = StationFixtures.stack(j);
+        JsonObject o = j.getAsJsonObject();
+        var pred = o.has("components")
+            ? net.minecraft.core.component.DataComponentExactPredicate.CODEC.parse(StationFixtures.ops, o.get("components")).getOrThrow()
+            : net.minecraft.core.component.DataComponentExactPredicate.EMPTY;
+        return new net.minecraft.world.item.trading.ItemCost(s.typeHolder(), s.getCount(), pred);
+    }
+
+    static net.minecraft.world.item.trading.MerchantOffer offer(JsonObject o) throws Exception {
+        var ctor = net.minecraft.world.item.trading.MerchantOffer.class.getDeclaredConstructor(net.minecraft.world.item.trading.ItemCost.class, java.util.Optional.class, ItemStack.class,
+            int.class, int.class, boolean.class, int.class, int.class, float.class, int.class);
+        ctor.setAccessible(true);
+        return ctor.newInstance(cost(o.get("a")), o.has("b") && !o.get("b").isJsonNull() ? java.util.Optional.of(cost(o.get("b"))) : java.util.Optional.empty(), StationFixtures.stack(o.get("r")),
+            o.get("uses").getAsInt(), o.get("max").getAsInt(), o.get("rew").getAsBoolean(), o.get("sp").getAsInt(), o.get("dem").getAsInt(), o.get("pm").getAsFloat(), o.get("xp").getAsInt());
+    }
+
     static final ThreadLocal<ClickPlayer[]> PLAYERS = ThreadLocal.withInitial(() -> new ClickPlayer[2]);
 
     static String run(String line) {
@@ -55,12 +128,47 @@ public class ClickOracle {
             if (cache[0] == null) cache[0] = ClickPlayer.create(false);
             ClickPlayer p = cache[0];
             p.reset(creative);
+            p.orbs.clear();
+            GameFixtures.set(p.level(), net.minecraft.world.level.Level.class, "random", new RecRandom(p.orbs));
             Inventory inv = p.getInventory();
             AbstractContainerMenu menu;
+            StubMerchant merchant = null;
+            ((ClickPlayer.FakeLevel) p.level()).custom = c.has("custom") ? c.get("custom").getAsInt() : 0;
+            if (c.has("pack")) ((ClickPlayer.FakeLevel) p.level()).pack = c.get("pack").toString();
             switch (c.get("menu").getAsString()) {
                 case "player" -> menu = new PlayerMenu(inv, p);
                 case "table" -> menu = new TableMenu(inv);
+                // real recipe lookup (RecipeManager with every jar recipe): result slot recompute, onTake, remainders, quick craft
+                case "craft2" -> { ((ClickPlayer.FakeLevel) p.level()).custom = 100; menu = new net.minecraft.world.inventory.InventoryMenu(inv, true, p); }
+                case "craft3" -> { ((ClickPlayer.FakeLevel) p.level()).custom = 100; menu = new net.minecraft.world.inventory.CraftingMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO)); }
+                case "stonecutter" -> menu = new net.minecraft.world.inventory.StonecutterMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
+                case "loom" -> menu = new net.minecraft.world.inventory.LoomMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
+                case "smithing" -> menu = new net.minecraft.world.inventory.SmithingMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
+                case "grindstone" -> menu = new net.minecraft.world.inventory.GrindstoneMenu(1, inv, new OrbAccess(p));
+                case "enchant" -> {
+                    GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "random", new net.minecraft.world.level.levelgen.LegacyRandomSource(777L));
+                    GameFixtures.set(p, net.minecraft.world.entity.player.Player.class, "enchantmentSeed", c.has("seed") ? c.get("seed").getAsInt() : 0);
+                    GameFixtures.set(p, net.minecraft.world.entity.player.Player.class, "experienceLevel", c.has("xp") ? c.get("xp").getAsInt() : 0);
+                    for (JsonElement be : c.getAsJsonArray("blocks")) {
+                        JsonArray b = be.getAsJsonArray();
+                        ((ClickPlayer.FakeLevel) p.level()).blocks.put(new net.minecraft.core.BlockPos(b.get(0).getAsInt(), b.get(1).getAsInt(), b.get(2).getAsInt()),
+                            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse("minecraft:" + b.get(3).getAsString())).defaultBlockState());
+                    }
+                    menu = new net.minecraft.world.inventory.EnchantmentMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
+                }
+                case "merchant" -> {
+                    merchant = new StubMerchant();
+                    merchant.trading = p;
+                    merchant.level = c.has("level") ? c.get("level").getAsInt() : 1;
+                    merchant.xp = c.has("vxp") ? c.get("vxp").getAsInt() : 0;
+                    try { for (JsonElement oe : c.getAsJsonArray("offers")) merchant.offers.add(offer(oe.getAsJsonObject())); } catch (Exception ex) { throw new RuntimeException(ex); }
+                    menu = new net.minecraft.world.inventory.MerchantMenu(1, inv, merchant);
+                }
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
+                case "ender" -> menu = ChestMenu.threeRows(1, inv, new net.minecraft.world.inventory.PlayerEnderChestContainer());
+                case "shulker" -> menu = new net.minecraft.world.inventory.ShulkerBoxMenu(1, inv, new net.minecraft.world.SimpleContainer(27));
+                case "hopper" -> menu = new net.minecraft.world.inventory.HopperMenu(1, inv, new net.minecraft.world.SimpleContainer(5));
+                case "dispenser" -> menu = new net.minecraft.world.inventory.DispenserMenu(1, inv, new net.minecraft.world.SimpleContainer(9));
                 default -> menu = ChestMenu.sixRows(1, inv);
             }
             for (JsonElement e : c.getAsJsonArray("setup")) {
@@ -74,7 +182,12 @@ public class ClickOracle {
             try {
                 for (JsonElement e : c.getAsJsonArray("clicks")) {
                     JsonArray k = e.getAsJsonArray();
-                    if (k.get(2).getAsString().equals("SELECT")) { menu.setSelectedBundleItemIndex(k.get(0).getAsInt(), k.get(1).getAsInt()); continue; }
+                    String kind = k.get(2).getAsString();
+                    if (kind.equals("BUTTON")) { menu.clickMenuButton(p, k.get(0).getAsInt()); continue; }
+                    if (kind.equals("CLOSE")) { menu.removed(p); continue; }
+                    if (kind.equals("TRADE")) { var mm = (net.minecraft.world.inventory.MerchantMenu) menu; mm.setSelectionHint(k.get(0).getAsInt()); mm.tryMoveItems(k.get(0).getAsInt()); continue; }
+                    if (kind.equals("TICK")) { ((ClickPlayer.FakeLevel) p.level()).time += k.get(0).getAsInt(); continue; }
+                    if (kind.equals("SELECT")) { menu.setSelectedBundleItemIndex(k.get(0).getAsInt(), k.get(1).getAsInt()); continue; }
                     menu.clicked(k.get(0).getAsInt(), k.get(1).getAsInt(), ContainerInput.valueOf(k.get(2).getAsString()), p);
                 }
             } catch (Throwable t) {
@@ -92,6 +205,55 @@ public class ClickOracle {
             r.add("i", iv);
             r.add("c", enc(menu.getCarried()));
             r.add("d", d);
+            // station menus: extra observable state (selection, offered list, sounds/level events, crafted stats)
+            JsonObject x = new JsonObject();
+            if (menu instanceof net.minecraft.world.inventory.StonecutterMenu sc) {
+                x.addProperty("sel", sc.getSelectedRecipeIndex());
+                JsonArray vis = new JsonArray();
+                for (var en : sc.getVisibleRecipes().entries())
+                    en.recipe().recipe().ifPresent(h -> { var rs = h.value().assemble(new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("minecraft:stone"))))); vis.add(StationFixtures.itemId(rs) + "*" + rs.getCount()); });
+                x.add("vis", vis);
+            } else if (menu instanceof net.minecraft.world.inventory.LoomMenu lm) {
+                x.addProperty("sel", lm.getSelectedBannerPatternIndex());
+                JsonArray pat = new JsonArray();
+                for (var h : lm.getSelectablePatterns()) pat.add(h.getRegisteredName());
+                x.add("pat", pat);
+            } else if (menu instanceof net.minecraft.world.inventory.EnchantmentMenu em) {
+                JsonArray co = new JsonArray(), cl = new JsonArray(), lv = new JsonArray();
+                // costs / enchantClue / levelClue are private; read through the shared DataSlots
+                int[] ca = (int[]) GameFixtures.get(em, net.minecraft.world.inventory.EnchantmentMenu.class, "costs"), cc = (int[]) GameFixtures.get(em, net.minecraft.world.inventory.EnchantmentMenu.class, "enchantClue"), cv = (int[]) GameFixtures.get(em, net.minecraft.world.inventory.EnchantmentMenu.class, "levelClue");
+                for (int i = 0; i < 3; i++) { co.add(ca[i]); cl.add(cc[i] < 0 ? "none" : StationFixtures.enchantOrder.get(cc[i]).unwrapKey().get().identifier().getPath()); lv.add(cv[i]); }
+                x.add("costs", co); x.add("clue", cl); x.add("lvl", lv);
+                x.addProperty("seed", em.getEnchantmentSeed());
+                x.addProperty("xp", p.experienceLevel);
+                x.addProperty("pseed", p.getEnchantmentSeed());
+            } else if (menu instanceof net.minecraft.world.inventory.SmithingMenu sm) {
+                x.addProperty("err", sm.hasRecipeError());
+            }
+            if (merchant != null) {
+                x.add("trades", merchant.trades);
+                x.addProperty("vxp", merchant.xp);
+                JsonArray us = new JsonArray();
+                for (var of : merchant.offers) us.add(of.getUses());
+                x.add("uses", us);
+                x.addProperty("tp", merchant.trading == null);
+                x.addProperty("tu", merchant.updated.isEmpty() ? "none" : String.valueOf(merchant.updated.get(merchant.updated.size() - 1)));
+            }
+            if (c.get("menu").getAsString().startsWith("craft")) x.addProperty("craft", true);
+            if (x.size() > 0) { // station menus only (sounds of other menus, e.g. armor equip, are not compared here)
+                JsonArray ev = new JsonArray();
+                for (String e : ((ClickPlayer.FakeLevel) p.level()).events) ev.add(e);
+                x.add("ev", ev);
+                JsonArray st = new JsonArray();
+                for (String e : p.stats) st.add(e);
+                x.add("st", st);
+                r.add("x", x);
+            }
+            if (c.get("menu").getAsString().equals("grindstone")) {
+                JsonArray o = new JsonArray();
+                for (int ov : p.orbs) o.add(ov);
+                r.add("orbs", o);
+            }
             return StationFixtures.canon(r).toString();
         
     }

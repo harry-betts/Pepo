@@ -9,6 +9,7 @@ mod block_flags;
 mod container_component;
 mod clientbound;
 mod clicks;
+mod villager;
 mod clock_marker;
 mod combat;
 mod crafting;
@@ -29,6 +30,7 @@ mod loot;
 mod mth;
 mod packet_readers;
 mod packets;
+mod recipe_parse;
 mod recipes;
 mod registry_sync;
 mod tags;
@@ -135,6 +137,7 @@ fn main() {
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
         "crafting" => crafting::run(&corpus, &mut out),
+        "recipe_parse" => recipe_parse::run(&corpus, &mut out),
         "clock_marker" => clock_marker::run(&corpus, &mut out),
         "container_component" => container_component::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),
@@ -144,6 +147,7 @@ fn main() {
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
         "clicks" => clicks::run(&corpus, &mut out),
+        "villager" => villager::run(&corpus, &mut out),
         "bundle" => clicks::bundle(&corpus, &mut out),
         "grindstone" => stations::grindstone(&corpus, &mut out),
         "stonecutter" => stations::stonecutter(&corpus, &mut out),
