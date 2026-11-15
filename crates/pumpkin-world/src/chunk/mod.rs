@@ -355,10 +355,11 @@ impl ChunkSections {
 
     #[must_use]
     pub(crate) fn from_palettes(
-        block_sections: Box<[BlockPalette]>,
+        mut block_sections: Box<[BlockPalette]>,
         biome_sections: Box<[BiomePalette]>,
         min_y: i32,
     ) -> Self {
+        block_sections.iter_mut().for_each(BlockPalette::compact);
         assert_eq!(
             block_sections.len(),
             biome_sections.len(),
