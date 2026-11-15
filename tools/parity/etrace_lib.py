@@ -35,6 +35,9 @@ class Ctx:
         self.cmds = []                  # tick-0 commands
         self.events = collections.defaultdict(list)
         self.uuids = []                 # (label, uuid32hex)
+        # entity-id probe: a resting item summoned right before the scenario's first entity; its Motion y sawtooth
+        # shows `id mod 4` (the resting-item move phase), see calibrate_ids
+        self.probe_hex = "".join(f"{i & 0xffffffff:08x}" for i in (0x6000 + idx, 0, 0x1234, 0x5678))
 
     def uuid(self, label=None):
         n = len(self.uuids)
@@ -217,17 +220,19 @@ def full_script(scenarios, ticks, warmup=20):
     """-> (pumpkin script lines, vanilla plan). Plan = list of ops (op, arg)."""
     ops = []
     ops.append(("tick", warmup))
-    ops.append(("ids", os.environ.get("ETRACE_FIRST_ID", "1")))
     ops.append(("cmd", "time set 6000"))
     ops.append(("cmd", "weather clear 1000000"))
     for c in scenarios:
         ops.append(("chunk", f"{c.idx} 0"))
-        ops.append(("cmd", f"forceload add {c.idx * 16} 0 {c.idx * 16 + 15} 15"))
+        ops.append(("cmd", f"forceload add {c.idx * 16 - 16} -16 {c.idx * 16 + 31} 31"))   # as on the vanilla side: neighbours tick too
     ops.append(("tick", 2))
     for c in scenarios:
         ops.append(("cmd", f"fill {c.ox - 2} {Y0 - 1} 0 {c.ox + 13} {Y0 + 12} 12 air"))
         ops.append(("cmd", f"fill {c.ox - 2} {Y0 - 1} 0 {c.ox + 13} {Y0 - 1} 12 stone"))
     for c in scenarios:
+        ops.append(("cmd", f"fill {c.ox} {Y0 - 1} 14 {c.ox} {Y0 - 1} 14 stone"))
+        ops.append(("cmd", f"summon item {c.ox}.5 {Y0} 14.5 {{UUID:[I;{0x6000 + c.idx},0,4660,22136],Item:{{id:\"minecraft:stick\",count:1}},PickupDelay:32767s}}"))
+        ops.append(("ids", f"@{c.idx}"))
         for cmd in c.cmds:
             ops.append(("cmd", cmd))
     ops.append(("dump", 0))
@@ -251,6 +256,43 @@ def pumpkin_script(ops):
 ENT_LINE = "has the following entity data: "
 
 
+IDPROBE_UUID = (0x7fff, 0x1)
+IDPROBE_HEX = "".join(f"{i:08x}" for i in (0x7fff, 0x1, 0, 0))
+IDPROBE_TICKS = 10
+
+
+def idprobe_ops(first):
+    """Pumpkin side of the entity-id probe: four resting items whose ids are first..first+3 (mod 4 phases)."""
+    ops = [("chunk", "-1 0"), ("cmd", "forceload add -16 0 -1 15"), ("tick", 2), ("cmd", f"fill -15 {Y0 - 1} 7 -3 {Y0 + 6} 9 air"), ("cmd", f"fill -15 {Y0 - 1} 7 -3 {Y0 - 1} 9 stone")]
+    for k in range(4):
+        ops.append(("ids", str(first + k)))
+        ops.append(("cmd", f"summon item {-14 + 3 * k} {Y0} 8 {{UUID:[I;{0x7ffe},{k},0,0],Item:{{id:\"minecraft:stick\",count:1}},PickupDelay:32767s}}"))
+    ops.append(("dump", 0))
+    for t in range(1, IDPROBE_TICKS + 1):
+        ops.append(("tick", 1))
+        ops.append(("dump", t))
+    return ops
+
+
+def calibrate_ids(lab, vroot, probe, tag, scenarios, vt, ops):
+    """Vanilla entity ids at a scenario's first summon are not predictable (world generation spawns mobs, other
+    scenarios may create entities). Detect `id mod 4` of the probe item that precedes each scenario from the
+    resting-item move phase (Motion y sawtooth) by comparing with Pumpkin probes of known ids, and give Pumpkin's
+    first scenario entity the next residue. -> ops with the `ids @idx` markers resolved."""
+    pt, _ = pumpkin_trace(lab, vroot, idprobe_ops(100), tag + "-idp", probe)
+    table = {}
+    for k in range(4):
+        u = "".join(f"{i & 0xffffffff:08x}" for i in (0x7ffe, k, 0, 0))
+        table[tuple(pt[t][u]["Motion[1]"] for t in range(1, IDPROBE_TICKS + 1))] = k
+    first = {}
+    for c in scenarios:
+        sig = tuple(vt[t][c.probe_hex]["Motion[1]"] for t in range(1, IDPROBE_TICKS + 1))
+        if sig not in table:
+            raise RuntimeError(f"entity id probe of {c.name}: vanilla signature matches no Pumpkin phase")
+        first[f"@{c.idx}"] = 1000 + 8 * c.idx + (table[sig] + 1) % 4
+    return [(o, first.get(a, a)) if o == "ids" else (o, a) for o, a in ops]
+
+
 def vanilla_trace(root, ops, uuids, fresh, log=None):
     """-> {tick: {uuid32hex: flat dict}}. Cached as JSON next to the world."""
     cache = root / "trace.json"
@@ -262,7 +304,7 @@ def vanilla_trace(root, ops, uuids, fresh, log=None):
     trace = {}
     try:
         srv.wait_for("Done (", 300)
-        chunks = sorted({int(a.split()[0]) for op, a in ops if op == "chunk"})
+        chunks = sorted({int(a.split()[0]) for op, a in ops if op == "chunk"} | {0})   # 0 also covers the id probe at x<0
         for idx in chunks:
             srv.cmd(f"forceload add {idx * 16 - 16} -16 {idx * 16 + 31} 31")
             srv.wait_for("force loaded", 120)
@@ -385,12 +427,13 @@ def _job(si):
     scen, ticks, fresh, probe, ignore = _STATE["args"]
     mine = scen[si]
     time.sleep(si * 4)
-    key = lab.sha(lab.jar_id(), json.dumps([(c.name, c.cmds, sorted(c.events.items())) for c in mine]), ticks)[:16]
+    key = lab.sha(lab.jar_id(), json.dumps([(c.name, c.cmds, sorted(c.events.items())) for c in mine]), ticks, 'idprobe3')[:16]
     vroot = lab.LOCAL / "worlds" / f"vanilla-etrace-{key}"
     ops = full_script(mine, ticks)
-    uuids = [u for c in mine for _, u in c.uuids]
+    uuids = [u for c in mine for _, u in c.uuids] + [c.probe_hex for c in mine]
     vt = vanilla_trace(vroot, ops, uuids, fresh)
     (vroot / "world").mkdir(exist_ok=True)
+    ops = calibrate_ids(lab, vroot, probe, f"-s{si}", mine, vt, ops)
     pt, perr = pumpkin_trace(lab, vroot, ops, f"-s{si}", probe)
     _SCHEMA.clear()
     r = compare(mine, vt, pt, ignore)

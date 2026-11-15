@@ -32,6 +32,32 @@ pub mod wither_skull;
 use pumpkin_data::item_stack::ItemStack;
 
 #[must_use]
+/// Vanilla `Projectile.lerpRotation`: 20 percent of the way to `new`, taking the short way round.
+#[must_use]
+pub fn lerp_rotation(mut old: f32, new: f32) -> f32 {
+    while new - old < -180.0 {
+        old -= 360.0;
+    }
+    while new - old >= 180.0 {
+        old += 360.0;
+    }
+    old + 0.2_f32 * (new - old)
+}
+
+/// Vanilla `Projectile.updateRotation` / the rotation part of `AbstractArrow.tick`: turn 20 percent towards the
+/// direction of `delta` (yaw from x/z, pitch from y over the horizontal length).
+pub fn update_rotation_towards_motion(entity: &Entity, delta: Vector3<f64>) {
+    let pitch = lerp_rotation(
+        entity.pitch.load(),
+        (pumpkin_util::math::atan2(delta.y, delta.horizontal_length()) * 57.295_776_367_187_5) as f32,
+    );
+    let yaw = lerp_rotation(
+        entity.yaw.load(),
+        (pumpkin_util::math::atan2(delta.x, delta.z) * 57.295_776_367_187_5) as f32,
+    );
+    entity.set_rotation(yaw, pitch);
+}
+
 pub fn is_projectile(entity_type: &EntityType) -> bool {
     *entity_type == EntityType::ARROW
         || *entity_type == EntityType::TRIDENT
@@ -160,6 +186,8 @@ impl ThrownItemEntity {
 
         // Store velocity
         entity.velocity.store(velocity);
+        // vanilla `ThrowableProjectile.tick`: `setPos` then `updateRotation`, both from the slowed delta
+        update_rotation_towards_motion(entity, velocity);
 
         let start_pos = entity.pos.load();
         let delta = velocity;

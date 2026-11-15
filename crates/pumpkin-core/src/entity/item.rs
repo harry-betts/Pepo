@@ -444,18 +444,18 @@ impl ItemEntity {
     fn apply_fluid_drag_or_gravity(&self, mut velo: Vector3<f64>) -> Vector3<f64> {
         let entity = &self.entity;
 
-        if entity.touching_water.load(Ordering::SeqCst) && entity.water_height.load() > 0.1 {
-            velo.x *= 0.99;
-            velo.z *= 0.99;
-            if velo.y < 0.06 {
-                velo.y += 5.0e-4;
+        // Vanilla `setFluidMovement`: the factors, the 0.06 bound and the 5.0E-4 lift are float constants widened to double.
+        let fluid = |velo: &mut Vector3<f64>, factor: f32| {
+            velo.x *= f64::from(factor);
+            velo.z *= f64::from(factor);
+            if velo.y < f64::from(0.06_f32) {
+                velo.y += f64::from(5.0e-4_f32);
             }
-        } else if entity.touching_lava.load(Ordering::SeqCst) && entity.lava_height.load() > 0.1 {
-            velo.x *= 0.95;
-            velo.z *= 0.95;
-            if velo.y < 0.06 {
-                velo.y += 5.0e-4;
-            }
+        };
+        if entity.touching_water.load(Ordering::SeqCst) && entity.water_height.load() > f64::from(0.1_f32) {
+            fluid(&mut velo, 0.99);
+        } else if entity.touching_lava.load(Ordering::SeqCst) && entity.lava_height.load() > f64::from(0.1_f32) {
+            fluid(&mut velo, 0.95);
         } else {
             velo.y -= <Self as EntityBase>::get_gravity(self);
         }

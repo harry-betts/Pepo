@@ -74,7 +74,7 @@ def scenarios():
     # ---- bounce / shapes
     for shape in ("oak_slab[type=bottom]", "oak_slab[type=top]", "oak_stairs[facing=east,half=bottom]", "oak_fence",
                   "cobblestone_wall", "ladder[facing=east]", "cactus", "snow[layers=3]", "oak_trapdoor[open=false,half=bottom]",
-                  "iron_bars", "hopper", "cauldron", "oak_fence_gate[facing=east]", "chain[axis=y]"):
+                  "iron_bars", "hopper", "cauldron", "oak_fence_gate[facing=east]", "iron_chain[axis=y]"):
         def b(S, shape=shape):
             S.block(2, 0, 2, shape)
             S.block(5, 0, 2, shape)
