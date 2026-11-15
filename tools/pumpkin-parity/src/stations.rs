@@ -236,22 +236,64 @@ pub fn anvil(corpus: &str, out: &mut impl Write) {
             }
             continue;
         }
-        let anvil_inv = Arc::new(SimpleInventory::new(3));
-        let mut handler = AnvilScreenHandler::new(1, &inv, anvil_inv.clone());
-        anvil_inv.set_stack(0, stack_from_json(&c["in"]));
-        anvil_inv.set_stack(1, stack_from_json(&c["add"]));
-        if let Some(n) = c["name"].as_str() {
-            handler.item_name = Some(n.to_owned());
+        if c.get("perm").is_some() {
+            // every iteration order of the addition's enchantments (vanilla's Holder-map order is identity-hash
+            // dependent): the set of distinct outcomes must equal the oracle's.
+            let base = stack_from_json(&c["add"]);
+            let n = anvil_enchantments(&base).len();
+            let mut outcomes = std::collections::BTreeSet::new();
+            let mut idx: Vec<usize> = (0..n).collect();
+            anvil_permute(&mut idx, 0, &mut |perm| {
+                let mut add = base.clone();
+                anvil_reorder(&mut add, perm);
+                outcomes.insert(anvil_single(&inv, &c, add).to_string());
+            });
+            let arr: Vec<Value> = outcomes.iter().map(|s| serde_json::from_str(s).unwrap()).collect();
+            writeln!(out, "{}", Value::Array(arr)).unwrap();
+            continue;
         }
-        handler.create_result(c["creative"].as_bool().unwrap());
-        let r = json!({
-            "r": view(&anvil_inv.get_stack(2)),
-            "cost": handler.get_cost(),
-            "rep": handler.repair_item_count_cost.load(Ordering::Relaxed),
-            "ren": handler.only_renaming.load(Ordering::Relaxed),
-        });
+        let r = anvil_single(&inv, &c, stack_from_json(&c["add"]));
         writeln!(out, "{r}").unwrap();
     }
+}
+
+fn anvil_enchantments(stack: &ItemStack) -> Vec<(&'static pumpkin_data::Enchantment, i32)> {
+    pumpkin_inventory::anvil::anvil_screen_handler::get_enchantments_for_crafting(stack)
+}
+
+fn anvil_reorder(stack: &mut ItemStack, perm: &[usize]) {
+    let cur = anvil_enchantments(stack);
+    let ordered: Vec<_> = perm.iter().map(|i| cur[*i]).collect();
+    pumpkin_inventory::anvil::anvil_screen_handler::set_enchantments(stack, ordered);
+}
+
+fn anvil_permute(a: &mut Vec<usize>, k: usize, f: &mut impl FnMut(&[usize])) {
+    if k == a.len() {
+        f(a);
+        return;
+    }
+    for i in k..a.len() {
+        a.swap(k, i);
+        anvil_permute(a, k + 1, f);
+        a.swap(k, i);
+    }
+}
+
+fn anvil_single(inv: &Arc<PlayerInventory>, c: &Value, add: ItemStack) -> Value {
+    let anvil_inv = Arc::new(SimpleInventory::new(3));
+    let mut handler = AnvilScreenHandler::new(1, inv, anvil_inv.clone());
+    anvil_inv.set_stack(0, stack_from_json(&c["in"]));
+    anvil_inv.set_stack(1, add);
+    if let Some(n) = c["name"].as_str() {
+        handler.item_name = Some(n.to_owned());
+    }
+    handler.create_result(c["creative"].as_bool().unwrap());
+    json!({
+        "r": view(&anvil_inv.get_stack(2)),
+        "cost": handler.get_cost(),
+        "rep": handler.repair_item_count_cost.load(Ordering::Relaxed),
+        "ren": handler.only_renaming.load(Ordering::Relaxed),
+    })
 }
 
 pub fn grindstone(corpus: &str, out: &mut impl Write) {
