@@ -1857,6 +1857,7 @@ impl World {
         let start = std::time::Instant::now();
 
         self.handling_tick.store(true, Ordering::Release);
+        self.level.light_engine.flush_pending(&self.level);
         self.flush_block_updates();
         self.update_active_chunks();
         self.process_poi_chunks();
@@ -1885,7 +1886,10 @@ impl World {
         self.tick_chunks();
         let chunk_elapsed = t_chunks.elapsed();
         // Vanilla `runBlockEvents`: after scheduled and random ticks, before entities
+        let t_ev = std::time::Instant::now();
         self.flush_synced_block_events();
+        let ev_elapsed = t_ev.elapsed();
+        self.level.light_engine.flush_pending(&self.level);
         self.handling_tick.store(false, Ordering::Release);
 
         let players = self.players.load();
@@ -2101,6 +2105,7 @@ impl World {
             dragon_fight::DragonFight::tick(fight_mutex, self);
         }
 
+        self.level.light_engine.flush_pending(&self.level);
         let total_elapsed = start.elapsed();
         if total_elapsed.as_millis() > 50 {
             debug!(
@@ -6103,7 +6108,7 @@ impl World {
         ) {
             self.level
                 .light_engine
-                .update_lighting_at(&self.level, *position);
+                .defer_lighting_at(*position, old_state, new_state);
         }
 
         replaced_block_state_id

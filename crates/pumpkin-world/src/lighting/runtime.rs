@@ -14,6 +14,9 @@ pub struct DynamicLightEngine {
     block_increase: SegQueue<(BlockPos, u8)>,
     sky_decrease: SegQueue<(BlockPos, u8)>,
     sky_increase: SegQueue<(BlockPos, u8)>,
+    /// Block changes whose light has not been recomputed yet (position, sky light affected). Drained in one batch
+    /// per tick: lamps toggled by redstone overlap heavily, and one combined flood is far cheaper than one per block.
+    pending: SegQueue<(BlockPos, bool)>,
 }
 
 impl DynamicLightEngine {
@@ -26,6 +29,7 @@ impl DynamicLightEngine {
             block_increase: SegQueue::new(),
             sky_decrease: SegQueue::new(),
             sky_increase: SegQueue::new(),
+            pending: SegQueue::new(),
         }
     }
 }
@@ -49,15 +53,41 @@ impl DynamicLightEngine {
         true // Reached sky without hitting opaque blocks
     }
 
-    /// Handles all lighting updates triggered by a block change (placement/break).
-    /// This updates Block Light, Sky Light, and ensures the source block is valid.
-    pub fn update_lighting_at(&self, level: &Arc<Level>, pos: BlockPos) {
-        // Block Light
-        self.check_block_light_updates(level, pos);
-        self.perform_block_light_updates(level);
+    /// Records a block change for the next [`flush_pending`](Self::flush_pending).
+    ///
+    /// Sky light depends on opacity / occlusion only: a pure luminance change (redstone lamp, torch) cannot change it,
+    /// and the open-sky scan walks the whole column.
+    pub fn defer_lighting_at(
+        &self,
+        pos: BlockPos,
+        old_state: &pumpkin_data::BlockState,
+        new_state: &pumpkin_data::BlockState,
+    ) {
+        let sky = old_state.opacity != new_state.opacity
+            || old_state.can_occlude() != new_state.can_occlude()
+            || old_state.is_solid_render() != new_state.is_solid_render();
+        self.pending.push((pos, sky));
+    }
 
-        // Sky Light
-        self.check_sky_light_updates(level, pos);
+    /// Recomputes the light of every deferred block change in one combined flood (block light, then sky light).
+    pub fn flush_pending(&self, level: &Arc<Level>) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let mut seen = rustc_hash::FxHashSet::default();
+        let mut sky = Vec::new();
+        while let Some((pos, sky_affected)) = self.pending.pop() {
+            if seen.insert(pos) {
+                self.check_block_light_updates(level, pos);
+            }
+            if sky_affected {
+                sky.push(pos);
+            }
+        }
+        self.perform_block_light_updates(level);
+        for pos in sky {
+            self.check_sky_light_updates(level, pos);
+        }
         self.perform_sky_light_updates(level);
     }
 
@@ -79,12 +109,21 @@ impl DynamicLightEngine {
 
     pub fn perform_block_light_updates(&self, level: &Arc<Level>) -> i32 {
         let mut updates = 0;
+        let mut ctx = ChunkCache::new(level);
 
         // Keep processing until both queues are empty
         // Light propagation queues new updates, so we need to process until convergence
         loop {
-            let decrease_updates = self.perform_block_light_decrease_updates(level);
-            let increase_updates = self.perform_block_light_increase_updates(level);
+            let mut decrease_updates = 0;
+            while let Some((pos, expected_light)) = self.block_decrease.pop() {
+                self.propagate_block_light_decrease(&mut ctx, &pos, expected_light);
+                decrease_updates += 1;
+            }
+            let mut increase_updates = 0;
+            while let Some((pos, expected_light)) = self.block_increase.pop() {
+                self.propagate_block_light_increase(&mut ctx, &pos, expected_light);
+                increase_updates += 1;
+            }
 
             updates += decrease_updates + increase_updates;
 
@@ -97,29 +136,7 @@ impl DynamicLightEngine {
         updates
     }
 
-    fn perform_block_light_decrease_updates(&self, level: &Arc<Level>) -> i32 {
-        let mut updates = 0;
-
-        while let Some((pos, expected_light)) = self.block_decrease.pop() {
-            self.propagate_block_light_decrease(level, &pos, expected_light);
-            updates += 1;
-        }
-
-        updates
-    }
-
-    fn perform_block_light_increase_updates(&self, level: &Arc<Level>) -> i32 {
-        let mut updates = 0;
-
-        while let Some((pos, expected_light)) = self.block_increase.pop() {
-            self.propagate_block_light_increase(level, &pos, expected_light);
-            updates += 1;
-        }
-
-        updates
-    }
-
-    fn propagate_block_light_increase(&self, level: &Arc<Level>, pos: &BlockPos, light_level: u8) {
+    fn propagate_block_light_increase(&self, ctx: &mut ChunkCache, pos: &BlockPos, light_level: u8) {
         for dir in BlockDirection::all() {
             let neighbor_pos = pos.offset(dir.to_offset());
 
@@ -127,19 +144,20 @@ impl DynamicLightEngine {
                 continue;
             }
 
-            if let Some(neighbor_light) = self.get_block_light_level(level, &neighbor_pos) {
-                let neighbor_state = level.get_block_state(&neighbor_pos).to_state();
-                let opacity = neighbor_state.opacity.max(1);
+            if let Some(neighbor_light) = ctx.block_light(&neighbor_pos) {
+                // Cheap reject before reading the block state: opacity is at least 1.
+                if light_level <= neighbor_light + 1 {
+                    continue;
+                }
+                let opacity = ctx.opacity(&neighbor_pos).max(1);
                 let new_light = light_level.saturating_sub(opacity);
 
                 // Only propagate if new light is brighter than current light
-                if new_light > neighbor_light
-                    && self
-                        .set_block_light_level(level, &neighbor_pos, new_light)
-                        .is_ok()
-                    && new_light > 1
-                {
-                    self.queue_block_light_increase(neighbor_pos, new_light);
+                if new_light > neighbor_light {
+                    ctx.set_block_light(&neighbor_pos, new_light);
+                    if new_light > 1 {
+                        self.queue_block_light_increase(neighbor_pos, new_light);
+                    }
                 }
             }
         }
@@ -147,12 +165,12 @@ impl DynamicLightEngine {
 
     fn propagate_block_light_decrease(
         &self,
-        level: &Arc<Level>,
+        ctx: &mut ChunkCache,
         pos: &BlockPos,
         removed_light_level: u8,
     ) {
         // Check what the current light level actually is at this position
-        let current_level = self.get_block_light_level(level, pos).unwrap_or(0);
+        let current_level = ctx.block_light(pos).unwrap_or(0);
 
         // Only propagate decrease if this position hasn't already been reset to 0
         // This prevents positions that were intentionally set to 0 from propagating light
@@ -165,27 +183,24 @@ impl DynamicLightEngine {
                     continue;
                 }
 
-                if let Some(neighbor_light) = self.get_block_light_level(level, &neighbor_pos) {
+                if let Some(neighbor_light) = ctx.block_light(&neighbor_pos) {
                     if neighbor_light == 0 {
                         continue; // Skip if already 0
                     }
 
-                    let neighbor_state = level.get_block_state(&neighbor_pos).to_state();
-                    let opacity = neighbor_state.opacity.max(1);
+                    let (opacity, neighbor_luminance) = ctx.opacity_luminance(&neighbor_pos);
+                    let opacity = opacity.max(1);
 
                     let expected_from_removed_source = removed_light_level.saturating_sub(opacity);
 
                     if neighbor_light <= expected_from_removed_source {
-                        let neighbor_luminance = neighbor_state.luminance;
-
                         if neighbor_luminance == 0 {
                             // No self-emission, darken it completely and continue propagation
-                            self.set_block_light_level(level, &neighbor_pos, 0).ok();
+                            ctx.set_block_light(&neighbor_pos, 0);
                             self.queue_block_light_decrease(neighbor_pos, neighbor_light);
                         } else {
                             // Has self-emission, set to its own light and re-propagate from it
-                            self.set_block_light_level(level, &neighbor_pos, neighbor_luminance)
-                                .ok();
+                            ctx.set_block_light(&neighbor_pos, neighbor_luminance);
                             self.queue_block_light_increase(neighbor_pos, neighbor_luminance);
                         }
                     } else {
@@ -622,5 +637,90 @@ impl DynamicLightEngine {
             Ok(())
         });
         Ok(())
+    }
+}
+
+/// Per-propagation cache of the chunks a light flood touches (a flood stays inside a few chunks), so each
+/// neighbour read is a short linear scan instead of a concurrent-map lookup.
+struct ChunkCache<'a> {
+    level: &'a Arc<Level>,
+    chunks: Vec<(i32, i32, Option<crate::level::SyncChunk>)>,
+}
+
+impl<'a> ChunkCache<'a> {
+    const fn new(level: &'a Arc<Level>) -> Self {
+        Self {
+            level,
+            chunks: Vec::new(),
+        }
+    }
+
+    fn chunk(&mut self, cx: i32, cz: i32) -> Option<&crate::level::SyncChunk> {
+        let idx = match self.chunks.iter().position(|(x, z, _)| *x == cx && *z == cz) {
+            Some(i) => i,
+            None => {
+                let c = self
+                    .level
+                    .loaded_chunks
+                    .get(&pumpkin_util::math::vector2::Vector2::new(cx, cz))
+                    .map(|c| c.value().clone());
+                self.chunks.push((cx, cz, c));
+                self.chunks.len() - 1
+            }
+        };
+        self.chunks[idx].2.as_ref()
+    }
+
+    fn block_light(&mut self, pos: &BlockPos) -> Option<u8> {
+        let (cx, cz) = (pos.0.x >> 4, pos.0.z >> 4);
+        let chunk = self.chunk(cx, cz)?;
+        let rel_y = (pos.0.y - chunk.section.min_y) as usize;
+        let engine = chunk.light_engine.lock().ok()?;
+        engine.block_light.get(rel_y / 16).map(|section| {
+            section.get((pos.0.x & 15) as usize, rel_y % 16, (pos.0.z & 15) as usize)
+        })
+    }
+
+    fn set_block_light(&mut self, pos: &BlockPos, light: u8) {
+        let (cx, cz) = (pos.0.x >> 4, pos.0.z >> 4);
+        let Some(chunk) = self.chunk(cx, cz) else {
+            return;
+        };
+        let rel_y = (pos.0.y - chunk.section.min_y) as usize;
+        {
+            let mut engine = chunk
+                .light_engine
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(section) = engine.block_light.get_mut(rel_y / 16) else {
+                return;
+            };
+            section.set((pos.0.x & 15) as usize, rel_y % 16, (pos.0.z & 15) as usize, light);
+        }
+        if !chunk.is_dirty() {
+            chunk.mark_dirty(true);
+        }
+    }
+
+    fn state(&mut self, pos: &BlockPos) -> &'static pumpkin_data::BlockState {
+        let (cx, cz) = (pos.0.x >> 4, pos.0.z >> 4);
+        let id = self.chunk(cx, cz).and_then(|chunk| {
+            chunk.section.get_block_absolute_y(
+                (pos.0.x & 15) as usize,
+                pos.0.y,
+                (pos.0.z & 15) as usize,
+            )
+        });
+        id.unwrap_or(pumpkin_data::Block::VOID_AIR.default_state.id)
+            .to_state()
+    }
+
+    fn opacity(&mut self, pos: &BlockPos) -> u8 {
+        self.state(pos).opacity
+    }
+
+    fn opacity_luminance(&mut self, pos: &BlockPos) -> (u8, u8) {
+        let st = self.state(pos);
+        (st.opacity, st.luminance)
     }
 }
