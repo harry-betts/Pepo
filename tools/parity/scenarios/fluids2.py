@@ -369,3 +369,16 @@ def register(add, ctx):
         b2.top = Y + 10
         for t in ts:
             add(f"fluidx_border_y_shaft_{src}", b2, t)
+
+    # ------------------------------------------------------------------ plant feeding (reduced variants of fluid_plants)
+    base = [put(ox, 5, Y - 1, 6, "sand") for ox in (0,)]
+    feeds = {
+        "all": lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 7, Y, 6, "seagrass"), put(ox, 8, Y, 6, "tall_seagrass[half=lower]"), put(ox, 8, Y + 1, 6, "tall_seagrass[half=upper]"),
+                           put(ox, 5, Y - 1, 6, "sand"), put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
+        "kelp_only": lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 5, Y - 1, 6, "sand"), put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
+        "seagrass_only": lambda ox: [put(ox, 7, Y, 6, "seagrass"), put(ox, 6, Y, 6, "water")],
+        "tall_only": lambda ox: [put(ox, 8, Y, 6, "tall_seagrass[half=lower]"), put(ox, 8, Y + 1, 6, "tall_seagrass[half=upper]"), put(ox, 6, Y, 6, "water")],
+        "src_only": lambda ox: [put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
+    }
+    for nm, f in feeds.items():
+        fl(f"fluidx_feed_{nm}", tuple(range(3, 16)), f)
