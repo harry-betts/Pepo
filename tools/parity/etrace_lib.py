@@ -35,6 +35,9 @@ class Ctx:
         self.cmds = []                  # tick-0 commands
         self.events = collections.defaultdict(list)
         self.uuids = []                 # (label, uuid32hex)
+        # entity-id probe: a resting item summoned right before the scenario's first entity; its Motion y sawtooth
+        # shows `id mod 4` (the resting-item move phase), see calibrate_ids
+        self.probe_hex = "".join(f"{i & 0xffffffff:08x}" for i in (0x6000 + idx, 0, 0x1234, 0x5678))
 
     def uuid(self, label=None):
         n = len(self.uuids)
@@ -217,17 +220,19 @@ def full_script(scenarios, ticks, warmup=20):
     """-> (pumpkin script lines, vanilla plan). Plan = list of ops (op, arg)."""
     ops = []
     ops.append(("tick", warmup))
-    ops.append(("ids", os.environ.get("ETRACE_FIRST_ID", "1")))
     ops.append(("cmd", "time set 6000"))
     ops.append(("cmd", "weather clear 1000000"))
     for c in scenarios:
         ops.append(("chunk", f"{c.idx} 0"))
-        ops.append(("cmd", f"forceload add {c.idx * 16} 0 {c.idx * 16 + 15} 15"))
+        ops.append(("cmd", f"forceload add {c.idx * 16 - 16} -16 {c.idx * 16 + 31} 31"))   # as on the vanilla side: neighbours tick too
     ops.append(("tick", 2))
     for c in scenarios:
         ops.append(("cmd", f"fill {c.ox - 2} {Y0 - 1} 0 {c.ox + 13} {Y0 + 12} 12 air"))
         ops.append(("cmd", f"fill {c.ox - 2} {Y0 - 1} 0 {c.ox + 13} {Y0 - 1} 12 stone"))
     for c in scenarios:
+        ops.append(("cmd", f"fill {c.ox} {Y0 - 1} 14 {c.ox} {Y0 - 1} 14 stone"))
+        ops.append(("cmd", f"summon item {c.ox}.5 {Y0} 14.5 {{UUID:[I;{0x6000 + c.idx},0,4660,22136],Item:{{id:\"minecraft:stick\",count:1}},PickupDelay:32767s}}"))
+        ops.append(("ids", f"@{c.idx}"))
         for cmd in c.cmds:
             ops.append(("cmd", cmd))
     ops.append(("dump", 0))
@@ -269,18 +274,23 @@ def idprobe_ops(first):
     return ops
 
 
-def calibrate_first_id(lab, vroot, probe, tag):
-    """Vanilla's entity counter is not 1 at the first summon (chunk generation spawns mobs). Detect the phase
-    `(summoned id) mod 4` from how a resting item's Motion y evolves, by comparing with Pumpkin probes of known ids.
-    -> the id Pumpkin must give its first scenario entity (same residue as vanilla's)."""
-    vsig = json.loads((vroot / "idprobe.json").read_text())
+def calibrate_ids(lab, vroot, probe, tag, scenarios, vt, ops):
+    """Vanilla entity ids at a scenario's first summon are not predictable (world generation spawns mobs, other
+    scenarios may create entities). Detect `id mod 4` of the probe item that precedes each scenario from the
+    resting-item move phase (Motion y sawtooth) by comparing with Pumpkin probes of known ids, and give Pumpkin's
+    first scenario entity the next residue. -> ops with the `ids @idx` markers resolved."""
     pt, _ = pumpkin_trace(lab, vroot, idprobe_ops(100), tag + "-idp", probe)
+    table = {}
     for k in range(4):
         u = "".join(f"{i & 0xffffffff:08x}" for i in (0x7ffe, k, 0, 0))
-        sig = [pt[t][u]["Motion[1]"] for t in range(1, IDPROBE_TICKS + 1)]
-        if sig == vsig:
-            return 100 + ((k + 1) % 4)   # vanilla's probe had id = 100 + k (mod 4); the next entity follows it
-    return None
+        table[tuple(pt[t][u]["Motion[1]"] for t in range(1, IDPROBE_TICKS + 1))] = k
+    first = {}
+    for c in scenarios:
+        sig = tuple(vt[t][c.probe_hex]["Motion[1]"] for t in range(1, IDPROBE_TICKS + 1))
+        if sig not in table:
+            raise RuntimeError(f"entity id probe of {c.name}: vanilla signature matches no Pumpkin phase")
+        first[f"@{c.idx}"] = 1000 + 8 * c.idx + (table[sig] + 1) % 4
+    return [(o, first.get(a, a)) if o == "ids" else (o, a) for o, a in ops]
 
 
 def vanilla_trace(root, ops, uuids, fresh, log=None):
@@ -309,30 +319,6 @@ def vanilla_trace(root, ops, uuids, fresh, log=None):
             srv.cmd("tick step 1")
             gametime()
             time.sleep(0.1)
-        probe_sig = []
-        for _ in range(3):
-            srv.cmd("tick step 1")
-            gametime()
-        srv.cmd(f"fill -9 {Y0 - 1} 7 -7 {Y0 + 6} 9 air")
-        srv.cmd(f"setblock -8 {Y0 - 1} 8 stone")
-        gametime()
-        srv.cmd(f"summon item -8 {Y0} 8 {{UUID:[I;{IDPROBE_UUID[0]},{IDPROBE_UUID[1]},0,0],Item:{{id:\"minecraft:stick\",count:1}},PickupDelay:32767s}}")
-        gametime()
-        for _ in range(IDPROBE_TICKS):
-            start = gametime()
-            srv.cmd("tick step 1")
-            while gametime() < start + 1:
-                time.sleep(0.01)
-            srv.cmd(f"data get entity {hyphen(IDPROBE_HEX)}")
-            while True:
-                line = srv.q.get(timeout=60)
-                if ENT_LINE in line:
-                    flat = flatten(parse_snbt(line.split(ENT_LINE, 1)[1].strip()))
-                    probe_sig.append(flat["Motion[1]"])
-                    break
-        srv.cmd(f"kill {hyphen(IDPROBE_HEX)}")
-        gametime()
-        (root / "idprobe.json").write_text(json.dumps(probe_sig))
         for op, a in ops:
             if op == "cmd":
                 srv.cmd(a)
@@ -441,18 +427,13 @@ def _job(si):
     scen, ticks, fresh, probe, ignore = _STATE["args"]
     mine = scen[si]
     time.sleep(si * 4)
-    key = lab.sha(lab.jar_id(), json.dumps([(c.name, c.cmds, sorted(c.events.items())) for c in mine]), ticks, 'idprobe2')[:16]
+    key = lab.sha(lab.jar_id(), json.dumps([(c.name, c.cmds, sorted(c.events.items())) for c in mine]), ticks, 'idprobe3')[:16]
     vroot = lab.LOCAL / "worlds" / f"vanilla-etrace-{key}"
     ops = full_script(mine, ticks)
-    uuids = [u for c in mine for _, u in c.uuids]
+    uuids = [u for c in mine for _, u in c.uuids] + [c.probe_hex for c in mine]
     vt = vanilla_trace(vroot, ops, uuids, fresh)
     (vroot / "world").mkdir(exist_ok=True)
-    if "ETRACE_FIRST_ID" not in os.environ:
-        fid = calibrate_first_id(lab, vroot, probe, f"-s{si}")
-        if fid is None:
-            raise RuntimeError("entity id probe: vanilla signature matches no Pumpkin phase")
-        ops = [("ids", str(fid)) if o == "ids" else (o, a) for o, a in ops]
-        vt = vt
+    ops = calibrate_ids(lab, vroot, probe, f"-s{si}", mine, vt, ops)
     pt, perr = pumpkin_trace(lab, vroot, ops, f"-s{si}", probe)
     _SCHEMA.clear()
     r = compare(mine, vt, pt, ignore)

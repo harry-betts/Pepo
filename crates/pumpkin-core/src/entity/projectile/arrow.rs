@@ -798,6 +798,10 @@ impl EntityBase for ArrowEntity {
             v.y -= Self::GRAVITY;
             entity.velocity.store(v);
         }
+        // vanilla `Projectile.tick` -> `Entity.tick` ends the flight tick (water/lava state, fire, portals)
+        if entity.is_alive() {
+            entity.tick(caller, server);
+        }
 
         // Vanilla `move` ends with `applyEffectsFromBlocks`: buttons, pressure plates and tripwires see the arrow.
         if entity.is_alive() {
@@ -860,13 +864,12 @@ impl EntityBase for ArrowEntity {
                 }
 
                 // Stop the arrow with slight position offset backwards
-                let velocity = entity.velocity.load();
-                let norm_dir = Vector3::new(
-                    velocity.x.signum(),
-                    velocity.y.signum(),
-                    velocity.z.signum(),
+                // vanilla: `hit location - delta.normalize() * 0.05000000074505806`
+                let offset = entity.velocity.load().normalize().multiply(
+                    0.050_000_000_745_058_06,
+                    0.050_000_000_745_058_06,
+                    0.050_000_000_745_058_06,
                 );
-                let offset = norm_dir.multiply(0.05, 0.05, 0.05);
                 entity.set_pos(hit_pos.sub(&offset));
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
 
