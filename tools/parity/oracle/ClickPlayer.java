@@ -56,6 +56,7 @@ public class ClickPlayer extends ServerPlayer {
         l.events.clear();
         l.time = 1;
         l.custom = 0;
+        l.pack = null;
         this.creative = creative;
         net.minecraft.world.entity.player.Abilities ab = getAbilities();
         ab.instabuild = creative;
@@ -94,10 +95,11 @@ public class ClickPlayer extends ServerPlayer {
         public List<String> events;
         public long time = 1;
         public int custom;
+        public String pack;
         @Override public long getGameTime() { return time; }
         @Override public net.minecraft.core.RegistryAccess registryAccess() { return StationFixtures.access; }
         @Override public net.minecraft.world.item.crafting.RecipeManager recipeAccess() {
-            try { return StationFixtures.recipeManager(custom); } catch (Exception e) { throw new RuntimeException(e); }
+            try { return pack != null ? StationFixtures.packManager(pack) : StationFixtures.recipeManager(custom); } catch (Exception e) { throw new RuntimeException(e); }
         }
         @Override public void levelEvent(net.minecraft.world.entity.Entity e, int id, net.minecraft.core.BlockPos pos, int data) { events.add("ev:" + id); }
         @Override public boolean noCollision(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.AABB b) { return true; }

@@ -24,6 +24,8 @@ use pumpkin_protocol::java::server::play::SlotActionType;
 pub struct StonecutterRecipeChoice {
     pub result_id: String,
     pub count: u8,
+    /// Component patch of the result template (data pack recipes).
+    pub patch: pumpkin_protocol::codec::recipe::StaticComponents,
 }
 
 /// State shared between the menu and its result slot (`StonecutterMenu` fields `selectedRecipeIndex`,
@@ -56,6 +58,7 @@ impl StonecutterCore {
                 .map(|r| StonecutterRecipeChoice {
                     result_id: r.result.id.to_string(),
                     count: r.result.count,
+                    patch: pumpkin_protocol::codec::recipe::StaticComponents(r.result.components),
                 })
                 .collect();
         }
@@ -68,6 +71,7 @@ impl StonecutterCore {
                     StonecutterRecipeChoice {
                         result_id: r.result.id.to_string(),
                         count: r.result.count,
+                        patch: pumpkin_protocol::codec::recipe::StaticComponents(r.result.components),
                     },
                 ));
             }
@@ -81,6 +85,7 @@ impl StonecutterCore {
                     StonecutterRecipeChoice {
                         result_id: r.result.item_id.clone(),
                         count: r.result.count,
+                        patch: r.result.patch,
                     },
                 ));
             }
@@ -132,7 +137,14 @@ impl StonecutterCore {
                     .result_id
                     .strip_prefix("minecraft:")
                     .unwrap_or(&recipe.result_id);
-                Item::from_registry_key(id).map(|item| ItemStack::new(recipe.count, item))
+                Item::from_registry_key(id).map(|item| {
+                    let mut stack = ItemStack::new(recipe.count, item);
+                    for (component, value) in recipe.patch.0 {
+                        stack.patch.retain(|(id, _)| id != component);
+                        stack.patch.push((*component, Some(value.clone_dyn())));
+                    }
+                    stack
+                })
             } else {
                 None
             }

@@ -4,12 +4,15 @@ use pumpkin_data::item::Item;
 use pumpkin_data::potion::Potion;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_nbt::compound::NbtCompound;
-use pumpkin_data::recipes::RecipeCategoryTypes;
+use pumpkin_data::recipes::{
+    RecipeCategoryTypes, RecipeIngredientTypes, RecipeResultStruct, SpecialRecipe, SpecialRecipeKind,
+};
 use pumpkin_data::tag::{RegistryKey, get_tag_values};
 use pumpkin_protocol::codec::recipe::{
     DynamicRecipe, OwnedBrewingRecipe, OwnedCookingRecipe, OwnedCookingRecipeType,
     OwnedCraftingRecipe, OwnedRecipeIngredient, OwnedRecipeResult, OwnedSmithingTransformRecipe,
     OwnedSmithingTrimRecipe, OwnedSpecialCraftingRecipe, OwnedStonecutterRecipe, OwnedTransmuteRecipe,
+    OwnedDecoratedPotRecipe, StaticComponents,
 };
 use serde_json::Value;
 
@@ -56,6 +59,56 @@ fn json_int(v: &Value) -> Option<i32> {
     }
 }
 
+fn leak_str(s: &str) -> &'static str {
+    Box::leak(s.to_owned().into_boxed_str())
+}
+
+/// Recipes are compiled into `&'static` data once per load (leaked: a few hundred bytes per data pack recipe)
+/// so the crafting handler can run them through the same assembly code as the built-in tables.
+fn leak_ingredient(i: &OwnedRecipeIngredient) -> RecipeIngredientTypes {
+    match i {
+        OwnedRecipeIngredient::Simple(s) => RecipeIngredientTypes::Simple(leak_str(s)),
+        OwnedRecipeIngredient::Tagged(s) => RecipeIngredientTypes::Tagged(leak_str(s)),
+        OwnedRecipeIngredient::OneOf(l) => RecipeIngredientTypes::OneOf(Box::leak(
+            l.iter().map(|x| leak_str(x)).collect::<Vec<_>>().into_boxed_slice(),
+        )),
+    }
+}
+
+fn leak_result(r: &OwnedRecipeResult) -> RecipeResultStruct {
+    RecipeResultStruct {
+        id: leak_str(&r.item_id),
+        count: r.count,
+        components: r.patch.0,
+    }
+}
+
+fn compile_special(
+    recipe_id: &str,
+    kind: SpecialRecipeKind,
+    ingredients: Vec<(String, &OwnedRecipeIngredient)>,
+    result: Option<&OwnedRecipeResult>,
+    material_count: Option<(i32, i32)>,
+    add_material_count_to_result: bool,
+) -> &'static SpecialRecipe {
+    let ingredients: Vec<(&'static str, RecipeIngredientTypes)> = ingredients
+        .into_iter()
+        .map(|(role, i)| (leak_str(&role), leak_ingredient(i)))
+        .collect();
+    Box::leak(Box::new(SpecialRecipe {
+        recipe_id: leak_str(recipe_id),
+        kind,
+        group: None,
+        ingredients: Box::leak(ingredients.into_boxed_slice()),
+        // an id-less result (transmute keeps the input item) still carries its components
+        result: result
+            .filter(|r| !r.item_id.is_empty() || !r.patch.0.is_empty())
+            .map(leak_result),
+        material_count,
+        add_material_count_to_result,
+    }))
+}
+
 /// An optional field: absent or JSON `null` is `None`.
 fn optional<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value.get(key).filter(|v| !v.is_null())
@@ -79,19 +132,24 @@ fn parse_typed(recipe_type: &str, recipe_id: String, value: &Value) -> Option<Dy
         "crafting_shaped" => parse_shaped(recipe_id, value).map(DynamicRecipe::Crafting),
         "crafting_shapeless" => parse_shapeless(recipe_id, value).map(DynamicRecipe::Crafting),
         "crafting_transmute" => parse_transmute(recipe_id, value).map(DynamicRecipe::Transmute),
-        "crafting_dye" => parse_dye(recipe_id, value).map(DynamicRecipe::Crafting),
-        "crafting_decorated_pot" => parse_decorated_pot(recipe_id, value).map(DynamicRecipe::Crafting),
-        "crafting_imbue" => parse_imbue(recipe_id, value).map(DynamicRecipe::Crafting),
+        "crafting_dye" => parse_dye(recipe_id, value).map(DynamicRecipe::SpecialCrafting),
+        "crafting_decorated_pot" => {
+            parse_decorated_pot(recipe_id, value).map(DynamicRecipe::DecoratedPot)
+        }
+        "crafting_imbue" => parse_imbue(recipe_id, value).map(DynamicRecipe::SpecialCrafting),
         "stonecutting" => parse_stonecutting(recipe_id, value).map(DynamicRecipe::Stonecutting),
         "smithing_transform" => {
             parse_smithing_transform(recipe_id, value).map(DynamicRecipe::SmithingTransform)
         }
         "smithing_trim" => parse_smithing_trim(recipe_id, value).map(DynamicRecipe::SmithingTrim),
         s if SPECIAL_TYPES.contains(&s) => {
-            parse_special(s, value)?;
+            let compiled = parse_special(&recipe_id, s, value)?;
             Some(DynamicRecipe::SpecialCrafting(OwnedSpecialCraftingRecipe {
                 recipe_id,
                 category: RecipeCategoryTypes::Misc,
+                group: None,
+                result: None,
+                compiled,
             }))
         }
         "smelting" => parse_cooking(recipe_id, value)
@@ -120,42 +178,55 @@ const SPECIAL_TYPES: &[&str] = &[
     "crafting_special_shielddecoration",
 ];
 
-/// Validates the data fields of a special recipe (they are required even though the behaviour is fixed).
-fn parse_special(kind: &str, value: &Value) -> Option<()> {
-    let ings: &[&str] = match kind {
-        "crafting_special_bannerduplicate" => &["banner"],
-        "crafting_special_bookcloning" => &["source", "material"],
-        "crafting_special_firework_rocket" => &["shell", "fuel", "star"],
-        "crafting_special_firework_star" => &["trail", "twinkle", "fuel", "dye"],
-        "crafting_special_firework_star_fade" => &["target", "dye"],
-        "crafting_special_mapextending" => &["map", "material"],
-        "crafting_special_shielddecoration" => &["banner", "target"],
-        _ => &[],
+/// Parses a special recipe (fixed behaviour, the file supplies the ingredients) into the built-in table shape.
+fn parse_special(recipe_id: &str, type_name: &str, value: &Value) -> Option<&'static SpecialRecipe> {
+    let (kind, roles): (SpecialRecipeKind, &[&str]) = match type_name {
+        "crafting_special_bannerduplicate" => (SpecialRecipeKind::BannerDuplicate, &["banner"]),
+        "crafting_special_bookcloning" => (SpecialRecipeKind::BookCloning, &["source", "material"]),
+        "crafting_special_firework_rocket" => {
+            (SpecialRecipeKind::FireworkRocket, &["shell", "fuel", "star"])
+        }
+        "crafting_special_firework_star" => {
+            (SpecialRecipeKind::FireworkStar, &["trail", "twinkle", "fuel", "dye"])
+        }
+        "crafting_special_firework_star_fade" => {
+            (SpecialRecipeKind::FireworkStarFade, &["target", "dye"])
+        }
+        "crafting_special_mapextending" => (SpecialRecipeKind::MapExtending, &["map", "material"]),
+        "crafting_special_repairitem" => (SpecialRecipeKind::RepairItem, &[]),
+        "crafting_special_shielddecoration" => {
+            (SpecialRecipeKind::ShieldDecoration, &["banner", "target"])
+        }
+        _ => return None,
     };
-    for key in ings {
-        parse_ingredient(value.get(*key)?)?;
+    let mut parsed: Vec<(String, OwnedRecipeIngredient)> = Vec::new();
+    for key in roles {
+        parsed.push(((*key).to_string(), parse_ingredient(value.get(*key)?)?));
     }
-    if kind == "crafting_special_firework_star" {
+    if kind == SpecialRecipeKind::FireworkStar {
         let shapes = value.get("shapes")?.as_object()?;
         for (shape, ingredient) in shapes {
             // `FireworkExplosion.Shape` names
             if !["small_ball", "large_ball", "star", "creeper", "burst"].contains(&shape.as_str()) {
                 return None;
             }
-            parse_ingredient(ingredient)?;
+            parsed.push((format!("shapes/{shape}"), parse_ingredient(ingredient)?));
         }
     }
-    match kind {
-        "crafting_special_repairitem" => {}
+    let result = match kind {
+        SpecialRecipeKind::RepairItem => None,
         // the map extension result is a required optional-id template
-        "crafting_special_mapextending" => {
-            parse_transmute_result(value.get("result")?)?;
-        }
-        _ => {
-            parse_result(value.get("result")?)?;
-        }
-    }
-    Some(())
+        SpecialRecipeKind::MapExtending => Some(parse_transmute_result(value.get("result")?)?),
+        _ => Some(parse_result(value.get("result")?)?),
+    };
+    Some(compile_special(
+        recipe_id,
+        kind,
+        parsed.iter().map(|(r, i)| (r.clone(), i)).collect(),
+        result.as_ref(),
+        None,
+        false,
+    ))
 }
 
 fn normalize_id(id: &str) -> String {
@@ -202,6 +273,7 @@ fn parse_result(value: &Value) -> Option<OwnedRecipeResult> {
             item_id: normalize_id(id),
             count: 1,
             components: None,
+            patch: StaticComponents::default(),
         });
     }
     let map = value.as_object()?;
@@ -226,6 +298,7 @@ fn parse_result_rest(
             n as u8
         }
     };
+    let mut patch_out = StaticComponents::default();
     let components = match map.get("components").filter(|c| !c.is_null()) {
         None => None,
         Some(Value::Object(obj)) => {
@@ -236,7 +309,8 @@ fn parse_result_rest(
             }
             // the component values must decode (the same reader the item stack loader uses)
             let mut compound = NbtCompound::new();
-            compound.put_string("id", item_id.clone());
+            // (a transmute result without an id keeps the input item: validate the components against any item)
+            compound.put_string("id", if item_id.is_empty() { "minecraft:stone".to_owned() } else { item_id.clone() });
             compound.put_int("count", 1);
             let mut tags = NbtCompound::new();
             for (k, v) in obj {
@@ -251,7 +325,17 @@ fn parse_result_rest(
                 tags.put(k, json_value_to_nbt(&v));
             }
             compound.put_compound("components", tags);
-            ItemStack::read_item_stack(&compound)?;
+            let decoded = ItemStack::read_item_stack(&compound)?;
+            let patch: Vec<_> = decoded
+                .patch
+                .iter()
+                .filter_map(|(id, v)| {
+                    let v: &'static dyn pumpkin_data::data_component_impl::DataComponentImpl =
+                        Box::leak(v.as_ref()?.clone_dyn());
+                    Some((*id, v))
+                })
+                .collect();
+            patch_out = StaticComponents(Box::leak(patch.into_boxed_slice()));
             Some(Value::Object(obj.clone()))
         }
         Some(_) => return None,
@@ -260,6 +344,7 @@ fn parse_result_rest(
         item_id,
         count,
         components,
+        patch: patch_out,
     })
 }
 
@@ -569,6 +654,14 @@ fn parse_transmute(recipe_id: String, value: &Value) -> Option<OwnedTransmuteRec
         None => None,
         Some(v) => Some(v.as_bool()?),
     };
+    let compiled = compile_special(
+        &recipe_id,
+        SpecialRecipeKind::MapCloning,
+        vec![("input".into(), &input), ("material".into(), &material)],
+        Some(&result),
+        Some(material_count.unwrap_or((1, 1))),
+        add_material_count_to_result.unwrap_or(false),
+    );
     Some(OwnedTransmuteRecipe {
         recipe_id,
         category,
@@ -578,58 +671,70 @@ fn parse_transmute(recipe_id: String, value: &Value) -> Option<OwnedTransmuteRec
         material_count,
         add_material_count_to_result,
         result,
+        compiled,
     })
 }
 
-fn parse_dye(recipe_id: String, value: &Value) -> Option<OwnedCraftingRecipe> {
+fn parse_dye(recipe_id: String, value: &Value) -> Option<OwnedSpecialCraftingRecipe> {
     let category = parse_crafting_category(value)?;
     let group = parse_group(value)?;
     let target = parse_ingredient(value.get("target")?)?;
     let dye = parse_ingredient(value.get("dye")?)?;
     let result = parse_result(value.get("result")?)?;
-    Some(OwnedCraftingRecipe::Shapeless {
-        recipe_id: Some(recipe_id),
+    let compiled = compile_special(
+        &recipe_id,
+        SpecialRecipeKind::Dye,
+        vec![("target".into(), &target), ("dye".into(), &dye)],
+        Some(&result),
+        None,
+        false,
+    );
+    Some(OwnedSpecialCraftingRecipe {
+        recipe_id,
         category,
         group,
-        ingredients: vec![target, dye],
-        result,
+        result: Some(result),
+        compiled,
     })
 }
 
-fn parse_decorated_pot(recipe_id: String, value: &Value) -> Option<OwnedCraftingRecipe> {
+fn parse_decorated_pot(recipe_id: String, value: &Value) -> Option<OwnedDecoratedPotRecipe> {
     // category and group are not part of this recipe's codec
-    let category = RecipeCategoryTypes::Misc;
-    let group = None;
     let back = parse_ingredient(value.get("back")?)?;
     let left = parse_ingredient(value.get("left")?)?;
     let right = parse_ingredient(value.get("right")?)?;
     let front = parse_ingredient(value.get("front")?)?;
     let result = parse_result(value.get("result")?)?;
-    Some(OwnedCraftingRecipe::Shaped {
-        recipe_id: Some(recipe_id),
-        category,
-        group,
-        show_notification: true,
-        key: vec![('B', back), ('L', left), ('R', right), ('F', front)],
-        pattern: vec![" B ".to_string(), "L R".to_string(), " F ".to_string()],
+    Some(OwnedDecoratedPotRecipe {
+        recipe_id,
+        back,
+        left,
+        right,
+        front,
         result,
     })
 }
 
-fn parse_imbue(recipe_id: String, value: &Value) -> Option<OwnedCraftingRecipe> {
+fn parse_imbue(recipe_id: String, value: &Value) -> Option<OwnedSpecialCraftingRecipe> {
     let category = parse_crafting_category(value)?;
     let group = parse_group(value)?;
     let material = parse_ingredient(value.get("material")?)?;
     let source = parse_ingredient(value.get("source")?)?;
     let result = parse_result(value.get("result")?)?;
-    Some(OwnedCraftingRecipe::Shaped {
-        recipe_id: Some(recipe_id),
+    let compiled = compile_special(
+        &recipe_id,
+        SpecialRecipeKind::Imbue,
+        vec![("source".into(), &source), ("material".into(), &material)],
+        Some(&result),
+        None,
+        false,
+    );
+    Some(OwnedSpecialCraftingRecipe {
+        recipe_id,
         category,
         group,
-        show_notification: true,
-        key: vec![('#', material), ('X', source)],
-        pattern: vec!["###".to_string(), "#X#".to_string(), "###".to_string()],
-        result,
+        result: Some(result),
+        compiled,
     })
 }
 

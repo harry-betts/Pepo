@@ -97,6 +97,15 @@ impl InventoryPlayer for ClickPlayer {
     }
 }
 
+/// Recipes of a corpus line's `pack` ([[id, file text], ..]) parsed by the real data pack loader.
+struct PackRecipes(Vec<pumpkin_protocol::codec::recipe::DynamicRecipe>);
+
+impl pumpkin_inventory::crafting::recipe_provider::RecipeProvider for PackRecipes {
+    fn get_dynamic_recipes(&self) -> Vec<pumpkin_protocol::codec::recipe::DynamicRecipe> {
+        self.0.clone()
+    }
+}
+
 /// The data pack style recipes of StationFixtures.customRecipes(level), as the server hands them to the menus.
 struct CustomRecipes(u64);
 
@@ -109,7 +118,7 @@ impl pumpkin_inventory::crafting::recipe_provider::RecipeProvider for CustomReci
         use pumpkin_data::recipes::RecipeCategoryTypes;
         let s = |id: &str| I::Simple(format!("minecraft:{id}"));
         let t = |id: &str| I::Tagged(id.to_owned());
-        let r = |id: &str, count: u8| R { item_id: format!("minecraft:{id}"), count, components: None };
+        let r = |id: &str, count: u8| R { item_id: format!("minecraft:{id}"), count, components: None, patch: Default::default() };
         let sc = |n: &str, ingredient: I, result: R| {
             DynamicRecipe::Stonecutting(OwnedStonecutterRecipe { recipe_id: n.to_owned(), group: None, ingredient, result })
         };
@@ -138,6 +147,11 @@ impl pumpkin_inventory::crafting::recipe_provider::RecipeProvider for CustomReci
                 tf("minecraft:netherite_axe_smithing", s("netherite_upgrade_smithing_template"), s("diamond_axe"), s("netherite_ingot"), r("stick", 2)),
                 tf("acme:coast_armor_trim_smithing_template_smithing_trim", s("coast_armor_trim_smithing_template"), s("diamond_helmet"), t("#minecraft:trim_materials"), r("iron_helmet", 1)),
                 tr("minecraft:a_trim_first", s("netherite_upgrade_smithing_template"), s("diamond_chestplate"), s("netherite_ingot"), "wild"),
+                pumpkin_core::data::datapack::recipe_loader::parse_recipe("acme", "r_notemplate", r#"{"type":"minecraft:smithing_transform","base":"minecraft:iron_pickaxe","addition":"minecraft:gold_ingot","result":{"id":"minecraft:golden_pickaxe"}}"#).unwrap(),
+                pumpkin_core::data::datapack::recipe_loader::parse_recipe("acme", "r_noadd", r#"{"type":"minecraft:smithing_transform","template":"minecraft:paper","base":"minecraft:iron_axe","result":{"id":"minecraft:golden_axe"}}"#).unwrap(),
+                pumpkin_core::data::datapack::recipe_loader::parse_recipe("acme", "r_onlybase", r#"{"type":"minecraft:smithing_transform","base":"minecraft:iron_shovel","result":{"id":"minecraft:golden_shovel"}}"#).unwrap(),
+                pumpkin_core::data::datapack::recipe_loader::parse_recipe("acme", "q_comp", r#"{"type":"minecraft:stonecutting","ingredient":"minecraft:granite","result":{"id":"minecraft:diamond_sword","count":1,"components":{"minecraft:custom_name":"Cut","minecraft:damage":7,"minecraft:enchantments":{"minecraft:sharpness":2}}}}"#).unwrap(),
+                pumpkin_core::data::datapack::recipe_loader::parse_recipe("acme", "q_tf", r#"{"type":"minecraft:smithing_transform","template":"minecraft:paper","base":"minecraft:diamond_boots","addition":"minecraft:gold_ingot","result":{"id":"minecraft:golden_boots","components":{"minecraft:custom_name":"Smithed","minecraft:repair_cost":4}}}"#).unwrap(),
                 tr("acme:zz_late_trim", s("netherite_upgrade_smithing_template"), s("diamond_leggings"), s("netherite_ingot"), "wild"),
             ];
         }
@@ -228,7 +242,9 @@ pub fn bundle(corpus: &str, out: &mut impl Write) {
 }
 
 pub fn run(corpus: &str, out: &mut impl Write) {
-    std::panic::set_hook(Box::new(|_| {}));
+    if std::env::var_os("PARITY_PANIC").is_none() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
     for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
         let line = line.to_owned();
         let r = std::panic::catch_unwind(|| one(&line));
@@ -256,14 +272,30 @@ fn one(line: &str) -> Value {
             orbs: Mutex::new(Vec::new()),
             rng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(12345)),
         };
+        let pack: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> = c.get("pack").map(|p| {
+            let recipes = p
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| {
+                    let id = e[0].as_str().unwrap();
+                    let (ns, name) = id.split_once(':').unwrap();
+                    pumpkin_core::data::datapack::recipe_loader::parse_recipe(ns, name, e[1].as_str().unwrap())
+                        .unwrap_or_else(|| panic!("pack recipe {id} rejected"))
+                })
+                .collect();
+            Arc::new(PackRecipes(recipes)) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>
+        });
         let custom: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> =
             c.get("custom").map(|v| Arc::new(CustomRecipes(v.as_u64().unwrap_or(1))) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>);
         let mut handler: Box<dyn ScreenHandler> = match c["menu"].as_str().unwrap() {
-            "player" | "craft2" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
+            "player" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
+            "craft2" => Box::new(PlayerScreenHandler::new(&inv, None, 1, pack.clone())),
             "stonecutter" => Box::new(pumpkin_inventory::stonecutter_screen_handler::StonecutterScreenHandler::new(1, &inv, custom.clone())),
             "loom" => Box::new(pumpkin_inventory::loom_screen_handler::LoomScreenHandler::new(1, &inv)),
             "smithing" => Box::new(pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler::new(1, &inv, custom.clone())),
-            "table" | "craft3" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
+            "table" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
+            "craft3" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, pack.clone())),
             "grindstone" => Box::new(pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler::new(1, &inv, Arc::new(SimpleInventory::new(3)))),
             "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
             _ => Box::new(create_generic_9x6(1, &inv, Arc::new(SimpleInventory::new(54)), &player)),

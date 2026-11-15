@@ -84,6 +84,7 @@ public class ClickOracle {
             Inventory inv = p.getInventory();
             AbstractContainerMenu menu;
             ((ClickPlayer.FakeLevel) p.level()).custom = c.has("custom") ? c.get("custom").getAsInt() : 0;
+            if (c.has("pack")) ((ClickPlayer.FakeLevel) p.level()).pack = c.get("pack").toString();
             switch (c.get("menu").getAsString()) {
                 case "player" -> menu = new PlayerMenu(inv, p);
                 case "table" -> menu = new TableMenu(inv);
