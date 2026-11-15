@@ -3,6 +3,10 @@ public class SuggestServer extends net.minecraft.server.MinecraftServer {
     public net.minecraft.world.item.crafting.RecipeManager recipes;
     public net.minecraft.core.RegistryAccess.Frozen registryAccess;
     public net.minecraft.server.players.PlayerList playerList;
+    public net.minecraft.server.ReloadableServerRegistries.Holder reloadable;
+    public net.minecraft.server.ServerAdvancementManager advancements;
+    public net.minecraft.server.packs.repository.PackRepository packs;
+    public net.minecraft.world.level.storage.CommandStorage commandStorage;
     public net.minecraft.world.Stopwatches stopwatches;
     public net.minecraft.world.RandomSequences randomSequences;
     public net.minecraft.world.level.timers.TimerQueue<net.minecraft.server.MinecraftServer> scheduled;
@@ -13,6 +17,10 @@ public class SuggestServer extends net.minecraft.server.MinecraftServer {
     private SuggestServer() { super(null, null, null, null, null, null, null, null, null, false, null); }
     @Override public net.minecraft.world.item.crafting.RecipeManager getRecipeManager() { return recipes; }
     @Override public net.minecraft.core.RegistryAccess.Frozen registryAccess() { return registryAccess; }
+    @Override public net.minecraft.server.ReloadableServerRegistries.Holder reloadableRegistries() { return reloadable; }
+    @Override public net.minecraft.server.packs.repository.PackRepository getPackRepository() { return packs; }
+    @Override public net.minecraft.server.ServerAdvancementManager getAdvancements() { return advancements; }
+    @Override public net.minecraft.world.level.storage.CommandStorage getCommandStorage() { return commandStorage; }
     @Override public net.minecraft.server.players.PlayerList getPlayerList() { return playerList; }
     @Override public net.minecraft.world.Stopwatches getStopwatches() { return stopwatches; }
     @Override public net.minecraft.world.RandomSequences getRandomSequences() { return randomSequences; }

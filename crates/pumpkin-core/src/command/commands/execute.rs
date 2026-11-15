@@ -310,11 +310,18 @@ impl SuggestionProvider for ExecutePredicateSuggestionProvider {
         context: &CommandContext,
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
+        let mut names: Vec<String> = pumpkin_data::loot_table::LOOT_PREDICATE_IDS
+            .iter()
+            .map(|id| (*id).to_owned())
+            .collect();
         if let Some(server) = &context.source.server {
             for predicate in server.datapack_manager.get_predicate_ids() {
-                builder = builder.suggest(predicate);
+                if !names.contains(&predicate) {
+                    names.push(predicate);
+                }
             }
         }
+        builder = builder.filter_and_suggest_iter(names);
         builder.build()
     }
 }

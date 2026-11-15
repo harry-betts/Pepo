@@ -34,6 +34,7 @@ public class CommandSuggestOracle {
     public static void main(String[] a) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        if (System.getenv("CS_TRACE") == null) org.apache.logging.log4j.core.config.Configurator.setRootLevel(org.apache.logging.log4j.Level.OFF);   // server loaders log to stdout, which carries the results
         var lookup = GameFixtures.bindComponents();
         SuggestServer server = GameFixtures.alloc(SuggestServer.class);
         {   // registry access of a vanilla server: static + world + dimension registries from the jar data pack
@@ -48,8 +49,14 @@ public class CommandSuggestOracle {
             var l2 = net.minecraft.tags.TagLoader.buildUpdatedLookups(layers.getAccessForLoading(net.minecraft.server.RegistryLayer.DIMENSIONS), pending);
             var dims = net.minecraft.resources.RegistryDataLoader.load(rm, l2, net.minecraft.resources.RegistryDataLoader.DIMENSION_REGISTRIES, ex).join();
             layers = layers.replaceFrom(net.minecraft.server.RegistryLayer.DIMENSIONS, dims);
+            var loaded = net.minecraft.server.ReloadableServerRegistries.reload(layers, pending, rm, ex).join();   // loot tables, predicates, item modifiers
+            layers = loaded.layers();
             for (var pt : pending) pt.apply();
             server.registryAccess = layers.compositeAccess();
+            server.reloadable = new net.minecraft.server.ReloadableServerRegistries.Holder(loaded.lookupWithUpdatedTags());
+            server.advancements = new net.minecraft.server.ServerAdvancementManager(loaded.lookupWithUpdatedTags());
+            server.commandStorage = new net.minecraft.world.level.storage.CommandStorage(new net.minecraft.world.level.storage.SavedDataStorage(
+                Files.createTempDirectory("suggest-data"), net.minecraft.util.datafix.DataFixers.getDataFixer(), loaded.lookupWithUpdatedTags()));
         }
         // the data pack registries (with their tags) of a running server back the argument types, as in the dedicated server
         var ctx = CommandBuildContext.simple(server.registryAccess, FeatureFlags.REGISTRY.allFlags());
@@ -64,6 +71,9 @@ public class CommandSuggestOracle {
             set(pl, "ops", new net.minecraft.server.players.ServerOpList(new java.io.File(dir, "ops.json"), null));
             set(pl, "whitelist", new net.minecraft.server.players.UserWhiteList(new java.io.File(dir, "whitelist.json"), null));
             server.playerList = pl;
+            server.packs = net.minecraft.server.packs.repository.ServerPacksSource.createPackRepository(Files.createTempDirectory("suggest-packs"), new net.minecraft.world.level.validation.DirectoryValidator(p -> false));
+            server.packs.reload();
+            server.packs.setSelected(List.of("vanilla"));
             server.stopwatches = GameFixtures.alloc(net.minecraft.world.Stopwatches.class);
             set(server.stopwatches, "stopwatches", new HashMap<>());
             server.randomSequences = new net.minecraft.world.RandomSequences();
@@ -74,7 +84,9 @@ public class CommandSuggestOracle {
         }
         server.scoreboard = new net.minecraft.server.ServerScoreboard(server);
         server.bossEvents = new net.minecraft.server.bossevents.CustomBossEvents();
-        var src = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, PermissionSet.ALL_PERMISSIONS,
+        SuggestLevel level = GameFixtures.alloc(SuggestLevel.class);
+        level.dimensionType = server.registryAccess.lookupOrThrow(net.minecraft.core.registries.Registries.DIMENSION_TYPE).getOrThrow(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD);
+        var src = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, level, PermissionSet.ALL_PERMISSIONS,
             Component.literal("Server"), server);
         PrintStream out = new PrintStream(new BufferedOutputStream(System.out, 1 << 16), false, "UTF-8");
         for (String line : Files.readAllLines(Path.of(a[0]))) {

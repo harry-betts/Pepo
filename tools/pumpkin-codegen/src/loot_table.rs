@@ -373,6 +373,7 @@ pub fn build() -> TokenStream {
     let count = rows.len();
     let predicate_base = Path::new("../../assets/datapack/data/minecraft/predicate");
     let mut predicate_rows = Vec::new();
+    let mut predicate_ids: Vec<String> = Vec::new();
     let mut predicate_files = Vec::new();
     collect_json_files(predicate_base, &mut predicate_files);
     predicate_files.sort();
@@ -384,6 +385,7 @@ pub fn build() -> TokenStream {
             .to_string_lossy()
             .replace('\\', "/");
         let key = format!("minecraft:{key}");
+        predicate_ids.push(key.clone());
         let value: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
         let value = json_tokens(&value);
         let name = format_ident!("LOOT_NAMED_PREDICATE_{}", predicate_rows.len());
@@ -406,5 +408,11 @@ pub fn build() -> TokenStream {
         }
         #[must_use]
         pub fn get_chest_loot_table(key: &str) -> Option<&'static LootTable> { get_loot_table(key) }
+        /// Namespaced ids (`minecraft:blocks/stone`) of every built-in loot table.
+        pub fn loot_table_ids() -> impl Iterator<Item = &'static str> {
+            LOOT_TABLES_BY_KEY.iter().map(|&(key, _)| key).filter(|key| key.starts_with("minecraft:"))
+        }
+        /// Namespaced ids of the built-in named loot predicates.
+        pub const LOOT_PREDICATE_IDS: &[&str] = &[#(#predicate_ids),*];
     }
 }
