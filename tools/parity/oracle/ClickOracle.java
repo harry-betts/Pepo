@@ -116,7 +116,7 @@ public class ClickOracle {
             } else if (menu instanceof net.minecraft.world.inventory.SmithingMenu sm) {
                 x.addProperty("err", sm.hasRecipeError());
             }
-            if (x.size() > 0 || !((ClickPlayer.FakeLevel) p.level()).events.isEmpty() || !p.stats.isEmpty()) {
+            if (x.size() > 0) { // station menus only (sounds of other menus, e.g. armor equip, are not compared here)
                 JsonArray ev = new JsonArray();
                 for (String e : ((ClickPlayer.FakeLevel) p.level()).events) ev.add(e);
                 x.add("ev", ev);
