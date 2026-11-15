@@ -83,7 +83,7 @@ public class CommandSuggestOracle {
                 Suggestions s = d.getCompletionSuggestions(pr).get();
                 List<String> t = new ArrayList<>();
                 for (Suggestion x : s.getList()) t.add(x.getText().replace("\t", "\\t").replace("\n", "\\n"));
-                String head = String.join("\t", t.subList(0, Math.min(12, t.size())));
+                String head = String.join("\t", t.subList(0, System.getenv("CS_FULL") != null ? t.size() : Math.min(12, t.size())));
                 out.println(s.getRange().getStart() + "-" + s.getRange().getEnd() + "|" + t.size() + "|" + sha1(String.join("\n", t)) + "|" + head);
             } catch (Throwable t) {
                 Throwable c = t; while (c.getCause() != null) c = c.getCause();

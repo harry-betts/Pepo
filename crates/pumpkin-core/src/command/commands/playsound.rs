@@ -23,6 +23,8 @@ use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
+use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
+use crate::command::suggestion::suggestions::SuggestionsBuilder;
 use crate::entity::player::Player;
 
 const DESCRIPTION: &str = "Plays a sound at a position.";
@@ -315,6 +317,22 @@ fn build_source_branch(name: &'static str, source: SoundCategory) -> LiteralArgu
         )
 }
 
+/// Vanilla `SuggestionProviders.AVAILABLE_SOUNDS`: the sound event registry.
+pub struct SoundSuggestions;
+
+impl SuggestionProvider for SoundSuggestions {
+    fn suggest(
+        &self,
+        _context: &CommandContext,
+        builder: SuggestionsBuilder,
+    ) -> SuggestionProviderResult {
+        let names = Sound::slice()
+            .iter()
+            .map(|sound| format!("minecraft:{}", sound.to_name()));
+        builder.filter_and_suggest_iter(names).build()
+    }
+}
+
 pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistry) {
     registry.register_permission_or_panic(Permission::new(
         PERMISSION,
@@ -322,9 +340,11 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         PermissionDefault::Op(PermissionLvl::Two),
     ));
 
-    let mut sound_arg = argument("sound", IdentifierArgumentType).executes(PlaySoundExecutor {
-        step: PlaySoundStep::SoundOnly,
-    });
+    let mut sound_arg = argument("sound", IdentifierArgumentType)
+        .suggests(SoundSuggestions)
+        .executes(PlaySoundExecutor {
+            step: PlaySoundStep::SoundOnly,
+        });
 
     for (name, source) in SOUND_SOURCES {
         sound_arg = sound_arg.then(build_source_branch(name, source));
