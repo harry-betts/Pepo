@@ -736,34 +736,38 @@ impl ItemStack {
         if self.item != other.item {
             return false;
         }
-
-        if self.patch.len() != other.patch.len() {
-            return false;
+        // Common case: neither stack has a component patch.
+        if self.patch.is_empty() && other.patch.is_empty() {
+            return true;
         }
+        // Vanilla `isSameItemSameComponents` compares the effective components (prototype + patch), so an explicit
+        // value equal to the item default (`max_stack_size: 16` on a snowball) equals no patch entry at all.
+        self.patch
+            .iter()
+            .chain(other.patch.iter())
+            .all(|(id, _)| self.effective_component_equals(other, *id))
+    }
 
-        for (id, data) in &self.patch {
-            let mut not_found = true;
-            'out: for (other_id, other_data) in &other.patch {
-                if id == other_id {
-                    if let (Some(data), Some(other_data)) = (data, other_data) {
-                        if !data.equal(other_data.as_ref()) {
-                            return false;
-                        }
-                        not_found = false;
-                        break 'out;
-                    } else if data.is_none() && other_data.is_none() {
-                        not_found = false;
-                        break 'out;
-                    }
-                    return false;
-                }
-            }
-            if not_found {
-                return false;
+    /// Effective value of component `id` (patch entry, else item prototype): `None` when removed/absent.
+    fn effective_component(&self, id: DataComponent) -> Option<&dyn DataComponentImpl> {
+        for (patch_id, value) in &self.patch {
+            if *patch_id == id {
+                return value.as_deref();
             }
         }
+        self.item
+            .components
+            .iter()
+            .find(|(proto_id, _)| *proto_id == id)
+            .map(|(_, proto)| *proto)
+    }
 
-        true
+    fn effective_component_equals(&self, other: &Self, id: DataComponent) -> bool {
+        match (self.effective_component(id), other.effective_component(id)) {
+            (Some(a), Some(b)) => a.equal(b),
+            (None, None) => true,
+            _ => false,
+        }
     }
 
     #[must_use]
