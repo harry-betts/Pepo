@@ -162,9 +162,16 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for RegistryIdArgumentType
         _context: &CommandContext<S>,
         builder: SuggestionsBuilder,
     ) -> Suggestions {
-        self.names.map_or_else(Suggestions::empty, |names| {
-            builder.filter_and_suggest_iter(names()).build()
-        })
+        if let Some(names) = self.names {
+            return builder.filter_and_suggest_iter(names()).build();
+        }
+        // a `ResourceArgument` over a small known registry (world clocks, timelines, ...) offers its entries
+        if let Some((_, ids)) = self.known {
+            return builder
+                .filter_and_suggest_iter(ids.iter().map(|id| (*id).to_owned()))
+                .build();
+        }
+        Suggestions::empty()
     }
 
     fn client_side_parser(&'_ self) -> JavaClientArgumentType {

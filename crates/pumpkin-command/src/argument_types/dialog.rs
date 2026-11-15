@@ -11,6 +11,7 @@ use crate::{
     context::command_context::CommandContext,
     errors::command_syntax_error::CommandSyntaxError,
     string_reader::StringReader,
+    suggestion::suggestions::{Suggestions, SuggestionsBuilder},
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -154,6 +155,17 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for DialogArgumentType {
 
     fn client_side_parser(&'_ self) -> JavaClientArgumentType {
         JavaClientArgumentType::Dialog
+    }
+
+    fn list_suggestions(
+        &self,
+        _context: &CommandContext<S>,
+        builder: SuggestionsBuilder,
+    ) -> Suggestions {
+        // vanilla `ResourceOrIdArgument.listSuggestions`: the dialog registry (the built-in dialogs here)
+        builder
+            .filter_and_suggest_iter(BUILTIN_DIALOGS.iter().map(|d| (*d).to_owned()))
+            .build()
     }
 
     fn examples(&self) -> Vec<String> {

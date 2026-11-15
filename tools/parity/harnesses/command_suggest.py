@@ -29,8 +29,18 @@ def oracle_unavailable(vanilla_line):
     return vanilla_line.startswith("<throw")
 
 
+ROOT_LIST_NOTE = ("completion lists of the root command names (a bare partial first token, `execute ... run <cmd>`, `return run <cmd>`) differ "
+                  "by the documented command set deviation: Pumpkin-only plugin/plugins/pumpkin/raid, missing jfr/perf and /test subcommands")
+
+
+def root_list(case):
+    import re
+    line = case.lstrip("/")
+    return " " not in line or re.search(r"(^| )run [^ ]*$", line) is not None
+
+
 def excluded(case):
-    return command_parse.excluded(case)
+    return command_parse.excluded(case) or root_list(case) or case.startswith("test ")
 
 
 BLOCK_PREFIXES = ["setblock ~ ~ ~ ", "execute if block ~ ~ ~ ", "fill ~ ~ ~ ~ ~ ~ ", "fill ~ ~ ~ ~ ~ ~ stone replace ",
