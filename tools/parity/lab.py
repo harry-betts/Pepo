@@ -143,7 +143,12 @@ def probe_binary(release=True):
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     exe = target / prof / "pumpkin-parity"
     if not _probe_built:
-        cmd = ["cargo", "build", "-q", "-p", "pumpkin-parity"] + (["--release"] if release else [])
+        # Build through the machine-wide serialising wrapper, and in its OWN transient scope: a caller that capped this
+        # process's memory (systemd-run -p MemoryMax=6G for the harness run) must not also cap the compile, which needs
+        # 7-8 GB and would be OOM-killed in a loop. `systemd-run --scope` creates a sibling scope, not a child.
+        cmd = [str(ROOT / "tools/parity/cargo_locked.sh"), "build", "-q", "-p", "pumpkin-parity"] + (["--release"] if release else [])
+        if shutil.which("systemd-run"):
+            cmd = ["systemd-run", "--user", "--scope", "-q", "--collect"] + cmd
         r = subprocess.run(cmd, cwd=ROOT)
         if r.returncode:
             sys.exit("cargo build of pumpkin-parity failed")
