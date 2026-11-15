@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::block::{BlockBehaviour, OnNeighborUpdateArgs, PlacedArgs};
 use pumpkin_data::particle::Particle;
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::{Block, BlockStateId};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::BlockFlags;
@@ -13,88 +14,124 @@ use pumpkin_world::world::BlockFlags;
 #[pumpkin_block("minecraft:sponge")]
 pub struct SpongeBlock;
 
+/// What the vanilla breadth-first visitor does to a visited cell (`SpongeBlock.removeWaterBreadthFirstSearch`).
+#[derive(Clone, Copy)]
+enum Absorb {
+    /// water `LiquidBlock` / bubble column: replaced by air
+    ToAir,
+    /// waterlogged block: loses the water
+    Unwaterlog,
+    /// kelp / seagrass: drops, replaced by air
+    DropToAir,
+}
+
 impl SpongeBlock {
+    /// Vanilla `BlockPos.breadthFirstTraversal(pos, 6, 65, ALL_DIRECTIONS order, visitor)` with the sponge visitor.
     pub fn absorb_water(world: &Arc<crate::world::World>, position: &BlockPos) -> bool {
-        let mut water_blocks = Vec::new();
-        let mut visited = HashSet::new();
+        // `Direction.values()`: DOWN, UP, NORTH, SOUTH, WEST, EAST
+        const DIRECTIONS: [(i32, i32, i32); 6] = [
+            (0, -1, 0),
+            (0, 1, 0),
+            (0, 0, -1),
+            (0, 0, 1),
+            (-1, 0, 0),
+            (1, 0, 0),
+        ];
         let mut queue = VecDeque::new();
-
-        // Start from the sponge position
-        queue.push_back(*position);
-        visited.insert(*position);
-
-        while let Some(current_pos) = queue.pop_front() {
-            for direction in &[
-                (1, 0, 0),
-                (-1, 0, 0),
-                (0, 1, 0),
-                (0, -1, 0),
-                (0, 0, 1),
-                (0, 0, -1),
-            ] {
-                let next_pos = BlockPos::new(
-                    current_pos.0.x + direction.0,
-                    current_pos.0.y + direction.1,
-                    current_pos.0.z + direction.2,
-                );
-
-                if visited.contains(&next_pos) {
+        queue.push_back((*position, 0_i32));
+        let mut visited = HashSet::new();
+        let mut plan: Vec<(BlockPos, Absorb)> = Vec::new();
+        let mut count = 0;
+        while let Some((pos, depth)) = queue.pop_front() {
+            if !visited.insert(pos) {
+                continue;
+            }
+            if pos != *position {
+                if !world
+                    .get_fluid(&pos)
+                    .has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_WATER)
+                {
                     continue;
                 }
-
-                let taxicab_dist = (next_pos.0.x - position.0.x).abs()
-                    + (next_pos.0.y - position.0.y).abs()
-                    + (next_pos.0.z - position.0.z).abs();
-
-                // Vanilla SpongeBlock: MAX_DEPTH = 6, MAX_COUNT = 64
-                if taxicab_dist > 6 || water_blocks.len() >= 64 {
+                let (block, state_id) = {
+                    let (b, s) = world.get_block_and_state(&pos);
+                    (b, s.id)
+                };
+                let action = if block == &Block::WATER || block == &Block::BUBBLE_COLUMN {
+                    Absorb::ToAir
+                } else if state_id.is_waterlogged() {
+                    Absorb::Unwaterlog
+                } else if block == &Block::KELP
+                    || block == &Block::KELP_PLANT
+                    || block == &Block::SEAGRASS
+                    || block == &Block::TALL_SEAGRASS
+                {
+                    Absorb::DropToAir
+                } else {
                     continue;
-                }
-
-                visited.insert(next_pos);
-                let (block, _state) = world.get_block_and_state(&next_pos);
-
-                // Only add to queue if it's water.
-                // This prevents "jumping" through air or solid blocks.
-                if block.id == Block::WATER.id {
-                    water_blocks.push(next_pos);
-                    queue.push_back(next_pos);
+                };
+                plan.push((pos, action));
+            }
+            count += 1;
+            if count >= 65 {
+                break;
+            }
+            if depth < 6 {
+                for (dx, dy, dz) in DIRECTIONS {
+                    queue.push_back((
+                        BlockPos::new(pos.0.x + dx, pos.0.y + dy, pos.0.z + dz),
+                        depth + 1,
+                    ));
                 }
             }
         }
 
-        if water_blocks.is_empty() {
-            false
-        } else {
-            let mut event =
-                crate::plugin::api::events::block::sponge_absorb::SpongeAbsorbEvent::new(*position);
-            if let Some(server) = world.server.upgrade() {
-                server.plugin_manager.fire_blocking(&server, &mut event);
-            }
-            if event.cancelled {
-                return false;
-            }
-
-            for water_pos in &water_blocks {
-                world.set_block_state(water_pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
-            }
-            world.set_block_state(
-                position,
-                Block::WET_SPONGE.default_state.id,
-                BlockFlags::NOTIFY_ALL,
-            );
-
-            world.play_block_sound(Sound::BlockSpongeAbsorb, SoundCategory::Blocks, *position);
-
-            true
+        if count <= 1 {
+            return false;
         }
+        let mut event =
+            crate::plugin::api::events::block::sponge_absorb::SpongeAbsorbEvent::new(*position);
+        if let Some(server) = world.server.upgrade() {
+            server.plugin_manager.fire_blocking(&server, &mut event);
+        }
+        if event.cancelled {
+            return false;
+        }
+
+        for (pos, action) in plan {
+            match action {
+                Absorb::ToAir => {
+                    world.set_block_state(&pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
+                }
+                Absorb::Unwaterlog => {
+                    let state = world.get_block_state(&pos);
+                    if let Some(dry) = state.set_waterlogged(false) {
+                        world.set_block_state(&pos, dry.id, BlockFlags::NOTIFY_ALL);
+                    }
+                }
+                Absorb::DropToAir => {
+                    world.break_block(&pos, None, BlockFlags::NOTIFY_ALL);
+                    world.set_block_state(&pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
+                }
+            }
+        }
+        // vanilla `setBlock(pos, WET_SPONGE, 2)`: no neighbour updates
+        world.set_block_state(
+            position,
+            Block::WET_SPONGE.default_state.id,
+            BlockFlags::NOTIFY_LISTENERS,
+        );
+        world.play_block_sound(Sound::BlockSpongeAbsorb, SoundCategory::Blocks, *position);
+        true
     }
 }
 
 impl BlockBehaviour for SpongeBlock {
     fn placed(&self, args: PlacedArgs<'_>) {
-        // Attempt to absorb water on placement
-        Self::absorb_water(args.world, args.position);
+        // vanilla `SpongeBlock.onPlace`: not when only the state changed
+        if Block::from_state_id(args.old_state_id) != &Block::SPONGE {
+            Self::absorb_water(args.world, args.position);
+        }
     }
 
     fn on_neighbor_update(&self, args: OnNeighborUpdateArgs<'_>) {

@@ -46,7 +46,14 @@ impl FallingBlock {
 
     #[must_use]
     pub fn can_solidify(state: &BlockState) -> bool {
+        // vanilla `state.getFluidState().is(FluidTags.WATER)`: also blocks whose fluid is always water
+        let block = state.id.to_block();
         state.is_waterlogged()
+            || block.id == Block::BUBBLE_COLUMN.id
+            || block.id == Block::KELP.id
+            || block.id == Block::KELP_PLANT.id
+            || block.id == Block::SEAGRASS.id
+            || block.id == Block::TALL_SEAGRASS.id
             || Fluid::from_state_id(state.id)
                 .is_some_and(|f| f.has_tag(&tag::Fluid::MINECRAFT_WATER))
     }
