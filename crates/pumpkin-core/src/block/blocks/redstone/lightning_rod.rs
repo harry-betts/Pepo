@@ -78,18 +78,15 @@ impl LightningRodBlock {
 impl BlockBehaviour for LightningRodBlock {
     fn placed(&self, args: PlacedArgs<'_>) {
         if args.block != Block::from_state_id(args.old_state_id) {
-            let mut props = LightningRodLikeProperties::from_state_id(args.state_id);
+            let props = LightningRodLikeProperties::from_state_id(args.state_id);
+            // 26.3 `LightningRodBlock.onPlace`: a powered rod placed without a pending tick schedules its unpower tick (8).
             if props.powered
                 && !args
                     .world
                     .is_block_tick_scheduled(args.position, args.block)
             {
-                props.powered = false;
-                args.world.set_block_state(
-                    args.position,
-                    props.to_state_id(args.block),
-                    BlockFlags::NOTIFY_LISTENERS | BlockFlags::FORCE_STATE,
-                );
+                args.world
+                    .schedule_block_tick(args.block, *args.position, 8, TickPriority::Normal);
             }
         }
     }

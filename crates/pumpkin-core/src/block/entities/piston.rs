@@ -202,10 +202,31 @@ impl PistonBlockEntity {
                 } else {
                     world.update_from_neighbor_shapes(self.pushed_block_state.id, &pos)
                 };
+                let state = Self::without_waterlogging(state);
                 world.set_block_state(&pos, state, BlockFlags::NOTIFY_ALL);
                 world.update_neighbors(&pos, None);
+                Self::notify_self(world, &pos);
             }
         }
+    }
+
+    /// Vanilla `PistonMovingBlockEntity.tick`/`finalTick`: the arriving block loses its waterlogging.
+    fn without_waterlogging(state: pumpkin_data::BlockStateId) -> pumpkin_data::BlockStateId {
+        let s = state.to_state();
+        if s.is_waterlogged() {
+            s.set_waterlogged(false).map_or(state, |n| n.id)
+        } else {
+            state
+        }
+    }
+
+    /// Vanilla `level.neighborChanged(pos, block, orientation)` after the block arrived: the block itself re-checks
+    /// its neighbours (lamps, doors, dispensers, ...).
+    fn notify_self(world: &Arc<World>, pos: &BlockPos) {
+        let block = world.get_block(pos);
+        world
+            .block_registry
+            .on_neighbor_update(world, block, pos, block, false);
     }
 }
 
@@ -238,14 +259,16 @@ impl BlockEntity for PistonBlockEntity {
                         BlockFlags::FORCE_STATE | BlockFlags::MOVED,
                     );
                 } else {
-                    let updated_state =
-                        world.update_from_neighbor_shapes(self.pushed_block_state.id, &pos);
+                    let updated_state = Self::without_waterlogging(
+                        world.update_from_neighbor_shapes(self.pushed_block_state.id, &pos),
+                    );
                     world.set_block_state(
                         &pos,
                         updated_state,
                         BlockFlags::NOTIFY_ALL | BlockFlags::MOVED,
                     );
                     world.update_neighbors(&pos, None);
+                    Self::notify_self(world, &pos);
                 }
             }
             return;
