@@ -164,11 +164,7 @@ pub fn set_enchantments(result: &mut ItemStack, enchantments: Vec<(&'static Ench
     if result.is_empty() {
         return;
     }
-    if result.item == &Item::ENCHANTED_BOOK
-        || result
-            .get_data_component::<StoredEnchantmentsImpl>()
-            .is_some()
-    {
+    if result.item == &Item::ENCHANTED_BOOK {
         let stored = StoredEnchantmentsImpl {
             enchantment: Cow::Owned(enchantments),
         };

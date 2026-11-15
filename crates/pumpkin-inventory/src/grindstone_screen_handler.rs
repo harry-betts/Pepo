@@ -142,33 +142,37 @@ pub fn get_enchantments_for_crafting(stack: &ItemStack) -> Vec<(&'static Enchant
 
 #[must_use]
 pub fn has_any_enchantments(stack: &ItemStack) -> bool {
-    !get_enchantments_for_crafting(stack).is_empty()
+    // Vanilla `EnchantmentHelper.hasAnyEnchantments`: either component, whatever the item.
+    stack
+        .get_data_component::<EnchantmentsImpl>()
+        .is_some_and(|e| !e.enchantment.is_empty())
+        || stack
+            .get_data_component::<StoredEnchantmentsImpl>()
+            .is_some_and(|e| !e.enchantment.is_empty())
 }
 
 pub fn set_enchantments(result: &mut ItemStack, enchantments: Vec<(&'static Enchantment, i32)>) {
     if result.is_empty() {
         return;
     }
+    // Vanilla picks the component purely by item type (stored enchantments for enchanted books).
+    let component = if result.item == &Item::ENCHANTED_BOOK {
+        DataComponent::StoredEnchantments
+    } else {
+        DataComponent::Enchantments
+    };
     if enchantments.is_empty() {
-        result.patch.retain(|(id, _)| {
-            *id != DataComponent::Enchantments && *id != DataComponent::StoredEnchantments
-        });
+        result.patch.retain(|(id, _)| *id != component);
         return;
     }
-    if result.item == &Item::ENCHANTED_BOOK
-        || result
-            .get_data_component::<StoredEnchantmentsImpl>()
-            .is_some()
-    {
-        let stored = StoredEnchantmentsImpl {
+    if component == DataComponent::StoredEnchantments {
+        result.set_data_component(StoredEnchantmentsImpl {
             enchantment: Cow::Owned(enchantments),
-        };
-        result.set_data_component(stored);
+        });
     } else {
-        let ench = EnchantmentsImpl {
+        result.set_data_component(EnchantmentsImpl {
             enchantment: Cow::Owned(enchantments),
-        };
-        result.set_data_component(ench);
+        });
     }
 }
 
@@ -312,11 +316,12 @@ impl GrindstoneScreenHandler {
 
         let curses_count = curses.len();
 
+        // Vanilla rewrites the (type-appropriate) component first, then transmutes an emptied book.
+        set_enchantments(&mut item, curses);
+
         if item.item == &Item::ENCHANTED_BOOK && curses_count == 0 {
             item.item = &Item::BOOK;
         }
-
-        set_enchantments(&mut item, curses);
 
         let mut repair_cost = 0;
         for _ in 0..curses_count {
