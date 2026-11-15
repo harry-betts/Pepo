@@ -1,5 +1,6 @@
 use std::any::Any;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::inventory::Inventory;
 use pumpkin_data::data_component_impl::{EnchantableImpl, EnchantmentsImpl, StoredEnchantmentsImpl};
@@ -17,7 +18,7 @@ use crate::{
 };
 
 /// `EnchantmentMenu$2`: the item slot holds a single item.
-struct ItemSlot(NormalSlot);
+struct ItemSlot(NormalSlot, Arc<AtomicBool>);
 
 impl Slot for ItemSlot {
     fn get_inventory(&self) -> Arc<dyn Inventory> {
@@ -37,19 +38,21 @@ impl Slot for ItemSlot {
     }
 
     fn mark_dirty(&self) {
+        // `Slot.setChanged` -> `Container.setChanged` -> `EnchantmentMenu.slotsChanged`
+        self.1.store(true, Ordering::Relaxed);
         self.0.mark_dirty();
     }
 }
 
-struct LapisSlot(NormalSlot);
+struct LapisSlot(NormalSlot, Arc<AtomicBool>);
 
 fn is_lapis(stack: &ItemStack) -> bool {
     stack.item == &Item::LAPIS_LAZULI
 }
 
 impl LapisSlot {
-    fn new(inventory: Arc<dyn Inventory>) -> Self {
-        Self(NormalSlot::new(inventory, 1))
+    fn new(inventory: Arc<dyn Inventory>, dirty: Arc<AtomicBool>) -> Self {
+        Self(NormalSlot::new(inventory, 1), dirty)
     }
 }
 
@@ -71,6 +74,8 @@ impl Slot for LapisSlot {
     }
 
     fn mark_dirty(&self) {
+        // `Slot.setChanged` -> `Container.setChanged` -> `EnchantmentMenu.slotsChanged`
+        self.1.store(true, Ordering::Relaxed);
         self.0.mark_dirty();
     }
 }
@@ -85,6 +90,8 @@ pub struct EnchantingTableScreenHandler {
     /// Bookshelf count of the last `slotsChanged` (vanilla recounts the shelves on every recompute).
     pub bookshelf_count: i32,
     power: Arc<dyn Fn() -> i32 + Send + Sync>,
+    /// set by the enchant slots' `mark_dirty` (vanilla `Slot.setChanged`), consumed by the click handler
+    dirty: Arc<AtomicBool>,
 }
 
 impl EnchantingTableScreenHandler {
@@ -104,11 +111,12 @@ impl EnchantingTableScreenHandler {
             enchantment_seed,
             bookshelf_count: 0,
             power,
+            dirty: Arc::new(AtomicBool::new(false)),
         };
 
         // Enchanting slots: 0 is item, 1 is lapis
-        handler.add_slot(Arc::new(ItemSlot(NormalSlot::new(inventory.clone(), 0))));
-        handler.add_slot(Arc::new(LapisSlot::new(inventory.clone())));
+        handler.add_slot(Arc::new(ItemSlot(NormalSlot::new(inventory.clone(), 0), handler.dirty.clone())));
+        handler.add_slot(Arc::new(LapisSlot::new(inventory.clone(), handler.dirty.clone())));
 
         let player_inventory: Arc<dyn Inventory> = player_inventory.clone();
         handler.add_player_slots(&player_inventory);
@@ -126,6 +134,7 @@ impl EnchantingTableScreenHandler {
 
     /// `EnchantmentMenu.slotsChanged` for the enchant container.
     pub fn update_enchantments(&mut self, player: &dyn InventoryPlayer) {
+        self.dirty.store(false, Ordering::Relaxed);
         let item = self.inventory.get_stack(0);
 
         if item.is_empty() || !Self::is_enchantable(&item) {
@@ -381,19 +390,11 @@ impl ScreenHandler for EnchantingTableScreenHandler {
         action_type: pumpkin_protocol::java::server::play::SlotActionType,
         player: &dyn InventoryPlayer,
     ) {
-        let before = [self.inventory.get_stack(0), self.inventory.get_stack(1)];
-        let is_pickup = matches!(action_type, pumpkin_protocol::java::server::play::SlotActionType::Pickup);
         self.internal_on_slot_click(slot_index, button, action_type, player);
-        // vanilla recomputes through `slotsChanged` whenever the enchant container is written (drags, swaps, quick
-        // moves too) and only then; the offers are a pure function of item, seed and shelves
-        let changed = (0..2).any(|i| {
-            let now = self.inventory.get_stack(i);
-            now.item_count != before[i].item_count || !now.are_items_and_components_equal(&before[i])
-        });
-        // a PICKUP on an enchant slot ends in `Slot.setChanged` even when nothing moved
-        let pickup = is_pickup
-            && (slot_index == 0 || slot_index == 1);
-        if changed || pickup {
+        // vanilla recomputes through `slotsChanged` whenever the enchant container is written (`Slot.setChanged`:
+        // drags, swaps, quick moves, empty pickups too) and only then; the offers are a pure function of item,
+        // seed and shelves
+        if self.dirty.swap(false, Ordering::Relaxed) {
             self.update_enchantments(player);
         }
     }
