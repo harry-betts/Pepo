@@ -40,7 +40,7 @@ public class ClickOracle {
         boolean alive = true, baby, tamed;
         private StubHorse() { super(null, null); }
         @Override public boolean isAlive() { return alive; }
-        @Override public boolean isBaby() { return baby; }
+        @Override public int getAge() { return baby ? -1 : 0; }
         @Override public boolean isTamed() { return tamed; }
         @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
         @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
@@ -50,7 +50,7 @@ public class ClickOracle {
         boolean alive = true, baby, tamed;
         private StubDonkey() { super(null, null); }
         @Override public boolean isAlive() { return alive; }
-        @Override public boolean isBaby() { return baby; }
+        @Override public int getAge() { return baby ? -1 : 0; }
         @Override public boolean isTamed() { return tamed; }
         @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
         @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
@@ -60,7 +60,7 @@ public class ClickOracle {
         boolean alive = true, baby, tamed;
         private StubLlama() { super(null, null); }
         @Override public boolean isAlive() { return alive; }
-        @Override public boolean isBaby() { return baby; }
+        @Override public int getAge() { return baby ? -1 : 0; }
         @Override public boolean isTamed() { return tamed; }
         @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
         @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
@@ -70,7 +70,7 @@ public class ClickOracle {
         boolean alive = true, baby, tamed;
         private StubNautilus() { super(null, null); }
         @Override public boolean isAlive() { return alive; }
-        @Override public boolean isBaby() { return baby; }
+        @Override public int getAge() { return baby ? -1 : 0; }
         @Override public boolean isTame() { return tamed; }
         @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
         @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
@@ -92,7 +92,7 @@ public class ClickOracle {
         }
         GameFixtures.set(m, net.minecraft.world.entity.Entity.class, "type", type);
         GameFixtures.set(m, net.minecraft.world.entity.LivingEntity.class, "equipment", new net.minecraft.world.entity.EntityEquipment());
-        if (kind.equals("nautilus")) return new net.minecraft.world.inventory.NautilusInventoryMenu(1, inv, cont, (net.minecraft.world.entity.animal.nautilus.AbstractNautilus) m);
+        if (kind.equals("nautilus")) return new net.minecraft.world.inventory.NautilusInventoryMenu(1, inv, cont, (net.minecraft.world.entity.animal.nautilus.AbstractNautilus) m, 0);
         return new net.minecraft.world.inventory.HorseInventoryMenu(1, inv, cont, (net.minecraft.world.entity.animal.equine.AbstractHorse) m, cols);
     }
 

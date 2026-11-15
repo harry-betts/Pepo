@@ -210,6 +210,17 @@ pub(crate) fn apply_stew_effect(
     }
 }
 
+/// The stack a trade asks for. Vanilla trade data constrains the cost by exact components; the only such cost in the built-in trades
+/// is the water bottle (`minecraft:potion_contents` = water), so a plain potion cost is the water bottle, never any potion.
+#[must_use]
+pub fn trade_cost_stack(item: &'static Item, count: i32) -> ItemStack {
+    let mut stack = ItemStack::new(count as u8, item);
+    if item == &Item::POTION {
+        apply_potion(&mut stack, "minecraft:water");
+    }
+    stack
+}
+
 pub(crate) fn apply_potion(stack: &mut ItemStack, potion_name: &str) {
     use pumpkin_data::data_component::DataComponent;
     use pumpkin_data::data_component_impl::{DataComponentImpl, PotionContentsImpl};
@@ -657,7 +668,7 @@ impl VillagerEntity {
                 {
                     continue;
                 }
-                let mut base_cost_a = ItemStack::new(trade.wants.count as u8, trade.wants.item);
+                let mut base_cost_a = trade_cost_stack(trade.wants.item, trade.wants.count);
                 let mut output = ItemStack::new(trade.gives.count as u8, trade.gives.item);
                 let mut cost_b = trade
                     .wants_b

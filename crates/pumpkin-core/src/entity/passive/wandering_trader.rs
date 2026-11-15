@@ -82,7 +82,7 @@ fn add_offers_from_dynamic_trades(
         let index = rng.random_range(0..remaining.len());
         let trade = remaining.remove(index);
 
-        let base_cost_a = ItemStack::new(trade.wants.count as u8, trade.wants.item);
+        let base_cost_a = super::villager::trade_cost_stack(trade.wants.item, trade.wants.count);
         let mut output = ItemStack::new(trade.gives.count as u8, trade.gives.item);
         let cost_b = trade
             .wants_b
