@@ -372,13 +372,15 @@ impl ChunkData {
         }
 
         // Assemble the LightEngine
-        let light_engine = ChunkLight {
+        let mut light_engine = ChunkLight {
             block_light: block_lights.into_boxed_slice(),
             sky_light: sky_lights.into_boxed_slice(),
         };
+        light_engine.compact();
 
         // Assemble the ChunkSections
         let min_y = section_coords::section_to_block(i32::from(min_y_section));
+        block_palettes.iter_mut().for_each(BlockPalette::compact);
         let (random_tick_sections, randomly_ticking_mask) =
             ChunkSections::build_random_tick_sections_cache(&block_palettes);
         let section = ChunkSections {
@@ -495,11 +497,10 @@ impl ChunkData {
     pub fn internal_to_bytes(&self) -> Bytes {
         use pumpkin_nbt::tag::NbtTag;
 
-        fn extract_light_ref(light: Option<&LightContainer>) -> Option<&[u8]> {
-            match light {
-                Some(LightContainer::Full(data)) => Some(data.as_ref()),
-                _ => None,
-            }
+        fn extract_light_ref(
+            light: Option<&LightContainer>,
+        ) -> Option<std::borrow::Cow<'_, [u8]>> {
+            light.and_then(LightContainer::to_array)
         }
 
         let is_light_correct = self
@@ -795,18 +796,16 @@ impl ChunkData {
             block_lock[i].write_pump_binary(&mut out);
             biome_lock[i].write_pump_binary(&mut out);
 
-            let bl = match light_lock.block_light.get(i) {
-                Some(LightContainer::Full(data)) if data.len() == LightContainer::ARRAY_SIZE => {
-                    Some(data.as_ref())
-                }
-                _ => None,
-            };
-            let sl = match light_lock.sky_light.get(i) {
-                Some(LightContainer::Full(data)) if data.len() == LightContainer::ARRAY_SIZE => {
-                    Some(data.as_ref())
-                }
-                _ => None,
-            };
+            let bl = light_lock
+                .block_light
+                .get(i)
+                .and_then(LightContainer::to_array)
+                .filter(|data| data.len() == LightContainer::ARRAY_SIZE);
+            let sl = light_lock
+                .sky_light
+                .get(i)
+                .and_then(LightContainer::to_array)
+                .filter(|data| data.len() == LightContainer::ARRAY_SIZE);
             let mut light_flags = 0u8;
             if bl.is_some() {
                 light_flags |= 1;
@@ -816,10 +815,10 @@ impl ChunkData {
             }
             out.put_u8(light_flags);
             if let Some(data) = bl {
-                out.extend_from_slice(data);
+                out.extend_from_slice(&data);
             }
             if let Some(data) = sl {
-                out.extend_from_slice(data);
+                out.extend_from_slice(&data);
             }
         }
 
@@ -992,6 +991,7 @@ impl ChunkData {
             sky_lights.push(sky_light);
         }
 
+        block_palettes.iter_mut().for_each(BlockPalette::compact);
         let (random_tick_sections, randomly_ticking_mask) =
             ChunkSections::build_random_tick_sections_cache(&block_palettes);
         let section = ChunkSections {
@@ -1002,10 +1002,11 @@ impl ChunkData {
             biome_sections: RwLock::new(biome_palettes.into_boxed_slice()),
             min_y,
         };
-        let light_engine = ChunkLight {
+        let mut light_engine = ChunkLight {
             block_light: block_lights.into_boxed_slice(),
             sky_light: sky_lights.into_boxed_slice(),
         };
+        light_engine.compact();
 
         if buf.remaining() < 4 {
             return Err(ChunkParsingError::ErrorDeserializingChunk(
@@ -1449,6 +1450,35 @@ impl LightContainer {
     #[inline]
     pub fn fill(&mut self, value: u8) {
         *self = Self::new_filled(value);
+    }
+
+    /// Collapses a uniform array (every nibble equal) into `Empty(value)`, freeing its 2 KiB.
+    pub fn compact(&mut self) {
+        if let Self::Full(data) = self {
+            let first = data[0];
+            if (first & 0x0F) == (first >> 4) && data.iter().all(|b| *b == first) {
+                *self = Self::Empty(first & 0x0F);
+            }
+        }
+    }
+
+    /// The packed nibble array as stored on disk / sent to clients; `None` when the whole section is 0.
+    #[must_use]
+    pub fn to_array(&self) -> Option<std::borrow::Cow<'_, [u8]>> {
+        match self {
+            Self::Full(data) => Some(std::borrow::Cow::Borrowed(data)),
+            Self::Empty(0) => None,
+            Self::Empty(v) => Some(std::borrow::Cow::Owned(vec![v << 4 | v; Self::ARRAY_SIZE])),
+        }
+    }
+}
+
+impl ChunkLight {
+    /// Collapses uniform sections so a loaded chunk does not hold a 2 KiB array for every section of open sky.
+    pub fn compact(&mut self) {
+        for c in self.sky_light.iter_mut().chain(self.block_light.iter_mut()) {
+            c.compact();
+        }
     }
 }
 
