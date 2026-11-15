@@ -81,7 +81,7 @@ def jar_id():
 
 def helpers_sha():
     """Hash of the shared oracle helper sources (oracle/*Fixtures.java), part of every oracle's cache key."""
-    return sha(*[file_sha(p) for p in sorted((PARITY / "oracle").glob("*Fixtures.java"))])
+    return sha(*[file_sha(p) for p in sorted(list((PARITY / "oracle").glob("*Fixtures.java")) + list((PARITY / "oracle").glob("*Player.java")))])
 
 
 def build_oracle(name):

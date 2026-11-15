@@ -1023,8 +1023,8 @@ mod tests {
         reordered.items[0].1.set_custom_name("different ledger".to_owned());
         assert_ne!(container, reordered);
 
-        let bundle = BundleContentsImpl { items: vec![diamond.clone(), book.clone()] };
-        let mut other = BundleContentsImpl { items: vec![diamond, book] };
+        let bundle = BundleContentsImpl::new(vec![diamond.clone(), book.clone()]);
+        let mut other = BundleContentsImpl::new(vec![diamond, book]);
         assert_eq!(bundle, other);
         other.items.swap(0, 1);
         assert_ne!(bundle, other);

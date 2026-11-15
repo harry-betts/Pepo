@@ -456,15 +456,57 @@ impl DataComponentImpl for ChargedProjectilesImpl {
     default_impl!(ChargedProjectiles);
 }
 
+/// Exact rational (`org.apache.commons.lang3.math.Fraction` subset) used for bundle weights.
+/// Always reduced with a positive denominator, like the vanilla class.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BundleWeight {
+    pub num: i64,
+    pub den: i64,
+}
+impl BundleWeight {
+    pub const ZERO: Self = Self { num: 0, den: 1 };
+    pub const ONE: Self = Self { num: 1, den: 1 };
+    fn new(num: i64, den: i64) -> Self {
+        let (mut a, mut b) = (num.abs(), den.abs());
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        let g = a.max(1);
+        let sign = if den < 0 { -1 } else { 1 };
+        Self { num: sign * num / g, den: sign * den / g }
+    }
+    #[must_use]
+    pub fn add(self, o: Self) -> Self {
+        Self::new(self.num * o.den + o.num * self.den, self.den * o.den)
+    }
+    #[must_use]
+    pub fn sub(self, o: Self) -> Self {
+        Self::new(self.num * o.den - o.num * self.den, self.den * o.den)
+    }
+    #[must_use]
+    pub fn times(self, n: i64) -> Self {
+        Self::new(self.num * n, self.den)
+    }
+    /// `Fraction.divideBy(..).intValue()` (truncating).
+    fn div_int(self, o: Self) -> i64 {
+        let r = Self::new(self.num * o.den, self.den * o.num);
+        r.num / r.den
+    }
+}
+
+/// Vanilla `BundleContents` (items newest first, weight 1/maxStackSize per item, capacity 1) with the
+/// selected item index of `BundleContents.Mutable`.
 #[derive(Clone)]
 pub struct BundleContentsImpl {
     pub items: Vec<crate::item_stack::ItemStack>,
+    pub selected: i32,
 }
 impl PartialEq for BundleContentsImpl {
     fn eq(&self, other: &Self) -> bool {
         // Vanilla compares the ordered list of item templates, including counts
         // and component patches; stack network IDs are not part of the value.
         self.items.len() == other.items.len()
+            && self.selected == other.selected
             && self.items.iter().zip(&other.items).all(|(a, b)| a.are_equal(b))
     }
 }
@@ -475,6 +517,16 @@ impl std::fmt::Debug for BundleContentsImpl {
     }
 }
 impl BundleContentsImpl {
+    pub const NO_SELECTED_ITEM: i32 = -1;
+
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self { items: Vec::new(), selected: Self::NO_SELECTED_ITEM }
+    }
+    #[must_use]
+    pub const fn new(items: Vec<crate::item_stack::ItemStack>) -> Self {
+        Self { items, selected: Self::NO_SELECTED_ITEM }
+    }
     pub fn read_data(tag: &NbtTag) -> Option<Self> {
         let mut items = Vec::new();
         if let NbtTag::List(l) = tag {
@@ -486,42 +538,100 @@ impl BundleContentsImpl {
                 }
             }
         }
-        Some(Self { items })
+        Some(Self::new(items))
     }
+    /// `BundleContents.canItemBeInBundle`: shulker boxes (`Item.canFitInsideContainerItems`) are refused.
+    #[must_use]
+    pub fn can_item_be_in_bundle(stack: &crate::item_stack::ItemStack) -> bool {
+        !stack.is_empty() && !stack.item.registry_key.ends_with("shulker_box")
+    }
+    /// `BundleContents.getWeight` of one item: a bundle weighs 1/16 plus its contents, a beehive with bees
+    /// cannot be stored (`None`), everything else weighs 1/maxStackSize.
+    #[must_use]
+    pub fn item_weight(stack: &crate::item_stack::ItemStack) -> Option<BundleWeight> {
+        if let Some(b) = stack.get_data_component::<Self>() {
+            return Some(b.weight().add(BundleWeight { num: 1, den: 16 }));
+        }
+        if stack
+            .get_data_component::<crate::data_component_impl::BeesImpl>()
+            .is_some_and(|b| !b.bees.is_empty())
+        {
+            return None;
+        }
+        Some(BundleWeight::new(1, i64::from(stack.get_max_stack_size().max(1))))
+    }
+    /// Total weight of the contents (`BundleContents.weight`).
+    #[must_use]
+    pub fn weight(&self) -> BundleWeight {
+        self.items.iter().fold(BundleWeight::ZERO, |w, s| {
+            w.add(Self::item_weight(s).unwrap_or(BundleWeight::ZERO).times(i64::from(s.item_count)))
+        })
+    }
+    /// Kept for callers that only need a coarse capacity check (1/64 units, rounded up).
+    #[must_use]
     pub fn get_weight(&self) -> u32 {
+        let w = self.weight();
+        ((w.num * 64 + w.den - 1) / w.den).max(0) as u32
+    }
+    pub fn max_amount_to_add(&self, w: BundleWeight) -> i64 {
+        BundleWeight::ONE.sub(self.weight()).div_int(w).max(0)
+    }
+    fn find_stack_index(&self, stack: &crate::item_stack::ItemStack) -> Option<usize> {
+        if stack.get_max_stack_size() <= 1 {
+            return None;
+        }
         self.items
             .iter()
-            .map(|item| item.item_count as u32 * (64 / item.get_max_stack_size() as u32).max(1))
-            .sum()
+            .position(|s| crate::item_stack::ItemStack::are_items_and_components_equal(s, stack))
     }
-    pub fn try_insert(&mut self, stack: &mut crate::item_stack::ItemStack) -> bool {
-        if stack.is_empty() || stack.get_data_component::<BundleContentsImpl>().is_some() {
-            return false;
+    /// `BundleContents.Mutable.tryInsert`: moves as many items as fit out of `stack`, returns the amount moved.
+    pub fn try_insert(&mut self, stack: &mut crate::item_stack::ItemStack) -> u8 {
+        if !Self::can_item_be_in_bundle(stack) {
+            return 0;
         }
-        let weight_per_item = (64 / stack.get_max_stack_size() as u32).max(1);
-        let mut inserted_anything = false;
-        while stack.item_count > 0 && self.get_weight() + weight_per_item <= 64 {
-            if let Some(top) = self.items.first_mut()
-                && crate::item_stack::ItemStack::are_items_and_components_equal(top, stack)
-                && top.item_count < top.get_max_stack_size()
-            {
-                top.item_count += 1;
-                stack.item_count -= 1;
-                inserted_anything = true;
-                continue;
-            }
-            self.items.insert(0, stack.copy_with_count(1));
-            stack.item_count -= 1;
-            inserted_anything = true;
+        let Some(w) = Self::item_weight(stack) else {
+            return 0;
+        };
+        let n = i64::from(stack.item_count).min(self.max_amount_to_add(w)) as u8;
+        if n == 0 {
+            return 0;
         }
-        inserted_anything
-    }
-    pub fn try_extract(&mut self) -> Option<crate::item_stack::ItemStack> {
-        if self.items.is_empty() {
-            None
+        if let Some(i) = self.find_stack_index(stack) {
+            let old = self.items.remove(i);
+            let merged = old.copy_with_count(old.item_count + n);
+            stack.item_count -= n;
+            self.items.insert(0, merged);
         } else {
-            Some(self.items.remove(0))
+            let part = stack.split(n);
+            self.items.insert(0, part);
         }
+        n
+    }
+    /// `BundleContents.Mutable.toggleSelectedItem`.
+    pub fn toggle_selected_item(&mut self, index: i32) {
+        self.selected = if index == self.selected || index < 0 || index as usize >= self.items.len() {
+            Self::NO_SELECTED_ITEM
+        } else {
+            index
+        };
+    }
+    /// `BundleContents.Mutable.removeOne`: removes the selected stack (else the newest) and clears the selection.
+    pub fn remove_one(&mut self) -> Option<crate::item_stack::ItemStack> {
+        if self.items.is_empty() {
+            return None;
+        }
+        let i = if self.selected < 0 || self.selected as usize >= self.items.len() {
+            0
+        } else {
+            self.selected as usize
+        };
+        let s = self.items.remove(i);
+        self.toggle_selected_item(Self::NO_SELECTED_ITEM);
+        Some(s)
+    }
+    /// Alias used by the bundle item use animation.
+    pub fn try_extract(&mut self) -> Option<crate::item_stack::ItemStack> {
+        self.remove_one()
     }
 }
 impl DataComponentImpl for BundleContentsImpl {

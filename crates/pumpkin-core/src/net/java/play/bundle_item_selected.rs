@@ -14,6 +14,16 @@ impl JavaClient {
             return;
         }
 
+        let handler = player
+            .current_screen_handler
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        handler
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .set_selected_bundle_item_index(packet.slot_id.0, selected_item_index);
+
         debug!(
             "Bundle item selected: Slot ID {}, Selected Item Index {}",
             packet.slot_id.0, selected_item_index

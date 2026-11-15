@@ -1,0 +1,189 @@
+//! Inventory click probe: AbstractContainerMenu.doClick on the player inventory menu and chest menus
+//! (see tools/parity/oracle/ClickOracle.java and tools/parity/harnesses/clicks.py).
+use crate::crafting::stack_from_json;
+use crate::stations::view;
+use pumpkin_data::data_component_impl::{BundleContentsImpl, EquipmentSlot};
+use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::screen::WindowType;
+use pumpkin_inventory::entity_equipment::EntityEquipment;
+use pumpkin_inventory::generic_container_screen_handler::{create_generic_9x3, create_generic_9x6};
+use pumpkin_inventory::inventory::{Inventory, SimpleInventory};
+use pumpkin_inventory::player::player_inventory::PlayerInventory;
+use pumpkin_inventory::player::player_screen_handler::PlayerScreenHandler;
+use pumpkin_inventory::screen_handler::{InventoryPlayer, ScreenHandler};
+use pumpkin_protocol::java::client::play::{
+    CSetContainerContent, CSetContainerProperty, CSetContainerSlot, CSetCursorItem,
+    CSetPlayerInventory, CSetSelectedSlot,
+};
+use pumpkin_protocol::java::server::play::SlotActionType;
+use serde_json::{Value, json};
+use std::any::Any;
+use std::io::Write;
+use std::sync::{Arc, Mutex};
+
+struct ClickPlayer {
+    creative: bool,
+    inventory: Arc<PlayerInventory>,
+    dropped: Mutex<Vec<ItemStack>>,
+}
+
+impl InventoryPlayer for ClickPlayer {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn drop_item(&self, item: ItemStack, _retain_ownership: bool) {
+        if !item.is_empty() {
+            self.dropped.lock().unwrap().push(item);
+        }
+    }
+    fn is_creative(&self) -> bool {
+        self.creative
+    }
+    fn has_infinite_materials(&self) -> bool {
+        self.creative
+    }
+    fn experience_level(&self) -> i32 {
+        0
+    }
+    fn add_experience_levels(&self, _levels: i32) {}
+    fn enchantment_seed(&self) -> i32 {
+        0
+    }
+    fn set_enchantment_seed(&self, _seed: i32) {}
+    fn get_inventory(&self) -> Arc<PlayerInventory> {
+        self.inventory.clone()
+    }
+    fn enqueue_inventory_packet(&self, _p: &CSetContainerContent, _w: Option<WindowType>) {}
+    fn enqueue_slot_packet(&self, _p: &CSetContainerSlot, _w: Option<WindowType>, _t: usize) {}
+    fn enqueue_cursor_packet(&self, _p: &CSetCursorItem) {}
+    fn enqueue_property_packet(&self, _p: &CSetContainerProperty, _w: Option<WindowType>) {}
+    fn enqueue_slot_set_packet(&self, _p: &CSetPlayerInventory) {}
+    fn enqueue_set_held_item_packet(&self, _p: &CSetSelectedSlot) {}
+    fn enqueue_equipment_change(&self, _slot: &EquipmentSlot, _stack: &ItemStack) {}
+    fn award_experience(&self, _amount: i32) {}
+    fn increment_stat(&self, _c: pumpkin_data::statistic::StatisticCategory, _id: i32, _a: i32) {}
+    fn play_block_sound(&self, _s: pumpkin_data::sound::Sound, _p: f32) {}
+}
+
+/// `view` plus the maximum stack size and recursive bundle contents (same shape as ClickOracle.cview).
+fn cview(s: &ItemStack) -> Value {
+    let mut v = view(s);
+    if let Value::Object(o) = &mut v {
+        o.insert("max".into(), json!(s.get_max_stack_size()));
+        if let Some(b) = s.get_data_component::<BundleContentsImpl>() {
+            o.insert("sel".into(), json!(b.selected));
+            o.insert("bundle".into(), Value::Array(b.items.iter().map(cview).collect()));
+        }
+    }
+    v
+}
+
+fn action(t: &str) -> SlotActionType {
+    match t {
+        "PICKUP" => SlotActionType::Pickup,
+        "QUICK_MOVE" => SlotActionType::QuickMove,
+        "SWAP" => SlotActionType::Swap,
+        "CLONE" => SlotActionType::Clone,
+        "THROW" => SlotActionType::Throw,
+        "QUICK_CRAFT" => SlotActionType::QuickCraft,
+        "PICKUP_ALL" => SlotActionType::PickupAll,
+        other => panic!("click type {other}"),
+    }
+}
+
+pub fn bundle(corpus: &str, out: &mut impl Write) {
+    for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
+        let c: Value = serde_json::from_str(line).unwrap();
+        let mut b = BundleContentsImpl::new(
+            c["start"].as_array().unwrap().iter().map(stack_from_json).collect(),
+        );
+        b.selected = c["sel"].as_i64().unwrap_or(-1) as i32;
+        let mut rs = Vec::new();
+        for op in c["ops"].as_array().unwrap() {
+            match op[0].as_str().unwrap() {
+                "ins" => {
+                    let mut s = stack_from_json(&op[1]);
+                    let n = b.try_insert(&mut s);
+                    rs.push(json!({"n": n, "rest": cview(&s)}));
+                }
+                "rem" => rs.push(json!({"out": cview(&b.remove_one().unwrap_or_else(|| ItemStack::EMPTY.clone()))})),
+                "tog" => {
+                    b.toggle_selected_item(op[1].as_i64().unwrap() as i32);
+                    rs.push(json!({}));
+                }
+                other => panic!("op {other}"),
+            }
+        }
+        let w = b.weight();
+        let full = (w.num as f32) / (w.den as f32);
+        let bar = (1 + (w.num * 12 / w.den)).min(13);
+        let r = json!({
+            "r": rs,
+            "items": b.items.iter().map(cview).collect::<Vec<_>>(),
+            "sel": b.selected,
+            "w": format!("{}/{}", w.num, w.den),
+            "bar": bar,
+            "full": format!("0x{:08x}", full.to_bits()),
+        });
+        writeln!(out, "{r}").unwrap();
+    }
+}
+
+pub fn run(corpus: &str, out: &mut impl Write) {
+    std::panic::set_hook(Box::new(|_| {}));
+    for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
+        let line = line.to_owned();
+        let r = std::panic::catch_unwind(|| one(&line));
+        match r {
+            Ok(v) => writeln!(out, "{v}").unwrap(),
+            Err(_) => writeln!(out, "{{\"panic\":true}}").unwrap(),
+        }
+    }
+}
+
+fn one(line: &str) -> Value {
+    {
+        let c: Value = serde_json::from_str(line).unwrap();
+        let inv = Arc::new(PlayerInventory::new(
+            Arc::new(Mutex::new(EntityEquipment::new())),
+            Arc::new(pumpkin_inventory::build_equipment_slots()),
+        ));
+        let player = ClickPlayer {
+            creative: c["creative"].as_bool().unwrap(),
+            inventory: inv.clone(),
+            dropped: Mutex::new(Vec::new()),
+        };
+        let mut handler: Box<dyn ScreenHandler> = match c["menu"].as_str().unwrap() {
+            "player" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
+            "table" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
+            "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
+            _ => Box::new(create_generic_9x6(1, &inv, Arc::new(SimpleInventory::new(54)), &player)),
+        };
+        for e in c["setup"].as_array().unwrap() {
+            let s = stack_from_json(&e["s"]);
+            if let Some(m) = e.get("m") {
+                handler.get_behaviour().slots[m.as_u64().unwrap() as usize].set_stack(s);
+            } else {
+                inv.set_stack(e["i"].as_u64().unwrap() as usize, s);
+            }
+        }
+        *handler.get_behaviour().cursor_stack.lock().unwrap() = stack_from_json(&c["cursor"]);
+        for k in c["clicks"].as_array().unwrap() {
+            if k[2].as_str() == Some("SELECT") {
+                handler.set_selected_bundle_item_index(k[0].as_i64().unwrap() as i32, k[1].as_i64().unwrap() as i32);
+                continue;
+            }
+            handler.on_slot_click(
+                k[0].as_i64().unwrap() as i32,
+                k[1].as_i64().unwrap() as i32,
+                action(k[2].as_str().unwrap()),
+                &player,
+            );
+        }
+        let m: serde_json::Map<String, Value> = handler.get_behaviour().slots.iter().enumerate().filter(|(_, s)| !s.get_cloned_stack().is_empty()).map(|(n, s)| (n.to_string(), cview(&s.get_cloned_stack()))).collect();
+        let i: serde_json::Map<String, Value> = (0..=40usize).filter(|n| !inv.get_stack(*n).is_empty()).map(|n| (n.to_string(), cview(&inv.get_stack(n)))).collect();
+        let cur = cview(&handler.get_behaviour().cursor_stack.lock().unwrap());
+        let d: Vec<Value> = player.dropped.lock().unwrap().iter().map(cview).collect();
+        json!({"m": m, "i": i, "c": cur, "d": d})
+    }
+}
