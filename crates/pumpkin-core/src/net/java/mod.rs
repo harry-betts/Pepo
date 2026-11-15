@@ -374,6 +374,7 @@ impl JavaClient {
                     serialized.push((pos, None));
                     continue;
                 }
+                buf.shrink_to_fit();
                 serialized.push((pos, Some(Bytes::from(buf))));
             }
             let _ = tx.send(serialized);
