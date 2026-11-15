@@ -53,9 +53,15 @@ def run(name, fresh=False, show=8):
     if hasattr(h, "excluded"):     # explicit, documented exclusion set (DEVIATIONS.md): counted and listed, never silent
         excluded = [b for b in bad if h.excluded(b[1])]
         bad = [b for b in bad if not h.excluded(b[1])]
+    unavailable = []
+    if hasattr(h, "oracle_unavailable"):   # oracle could not answer (needs a live vanilla server): counted and reported
+        unavailable = [b for b in bad if h.oracle_unavailable(b[2])]
+        bad = [b for b in bad if not h.oracle_unavailable(b[2])]
     print(f"[{name}] {n} cases, {len(bad)} mismatches (vanilla {tv:.1f}s, pumpkin {tp:.1f}s)")
     if excluded:
         print(f"[{name}] {len(excluded)} further mismatching cases are in the documented exclusion set: {h.EXCLUSION_NOTE}")
+    if unavailable:
+        print(f"[{name}] {len(unavailable)} cases NOT comparable: the vanilla oracle throws without a live server ({h.UNAVAILABLE_NOTE})")
     for i, case, a, b in bad[:show]:
         print(f"  case {i}: {case[:200]}\n    vanilla: {a[:300]}\n    pumpkin: {b[:300]}")
     if len(bad) > show:

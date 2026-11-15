@@ -31,12 +31,15 @@ public class CommandSuggestOracle {
         var ctx = CommandBuildContext.simple(lookup, FeatureFlags.REGISTRY.allFlags());
         var cmds = new Commands(Commands.CommandSelection.DEDICATED, ctx);
         CommandDispatcher<CommandSourceStack> d = cmds.getDispatcher();
+        SuggestServer server = GameFixtures.alloc(SuggestServer.class);
+        server.scoreboard = new net.minecraft.server.ServerScoreboard(server);
+        server.bossEvents = new net.minecraft.server.bossevents.CustomBossEvents();
         var src = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, PermissionSet.ALL_PERMISSIONS,
-            Component.literal("Server"), null);
+            Component.literal("Server"), server);
         PrintStream out = new PrintStream(new BufferedOutputStream(System.out, 1 << 16), false, "UTF-8");
         for (String line : Files.readAllLines(Path.of(a[0]))) {
             try {
-                ParseResults<CommandSourceStack> pr = d.parse(new StringReader(line), src);
+                ParseResults<CommandSourceStack> pr = d.parse(new com.mojang.brigadier.StringReader(line), src);
                 Suggestions s = d.getCompletionSuggestions(pr).get();
                 List<String> t = new ArrayList<>();
                 for (Suggestion x : s.getList()) t.add(x.getText().replace("\t", "\\t").replace("\n", "\\n"));
