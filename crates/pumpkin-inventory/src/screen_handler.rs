@@ -212,6 +212,14 @@ pub trait InventoryPlayer: Send + Sync {
     /// Plays a block sound at the open container position.
     fn play_block_sound(&self, sound: Sound, pitch: f32);
 
+    /// `Level.getGameTime()` of the player's world (vanilla menus throttle their take sound per game tick).
+    fn game_time(&self) -> i64 {
+        0
+    }
+
+    /// `Level.levelEvent(id, pos, 0)` at the open container block (smithing table take uses event 1044).
+    fn play_world_event(&self, _event: pumpkin_data::world::WorldEvent) {}
+
     /// Fires a prepare item enchant event. Returns true if cancelled.
     fn fire_prepare_item_enchant_event(
         &self,
@@ -672,6 +680,10 @@ pub trait ScreenHandler: Send + Sync {
     /// Must be implemented by concrete screen handlers to define
     /// where items go when shift-clicked from specific slots.
     fn quick_move(&mut self, player: &dyn InventoryPlayer, slot_index: i32) -> ItemStack;
+
+    /// `AbstractContainerMenu.slotsChanged`: re-derive menu state (result slots, selection) from the slot contents.
+    /// Called after every click, quick move and by tests after they fill slots directly.
+    fn on_slots_changed(&mut self) {}
 
     /// Handles a button click event (e.g., enchantment selection, beacon effects).
     fn on_button_click(&mut self, _player: &dyn InventoryPlayer, _button_id: i32) -> bool {

@@ -9174,6 +9174,19 @@ impl InventoryPlayer for Player {
         }
     }
 
+    fn game_time(&self) -> i64 {
+        self.world()
+            .level_time
+            .try_lock()
+            .map_or(0, |t| t.world_age)
+    }
+
+    fn play_world_event(&self, event: pumpkin_data::world::WorldEvent) {
+        if let Some(pos) = self.open_container_pos.load() {
+            self.world().sync_world_event(event, pos, 0);
+        }
+    }
+
     fn use_grindstone(&self, xp_amount: i32) {
         if let Some(pos) = self.open_container_pos.load() {
             let world = self.world();
