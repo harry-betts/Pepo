@@ -206,6 +206,11 @@ pub trait InventoryPlayer: Send + Sync {
     /// Awards experience points to the player (used for furnace smelting, etc.)
     fn award_experience(&self, amount: i32);
 
+    /// One draw of the world random stream (vanilla `level.random.nextFloat()`), e.g. for fractional furnace XP.
+    fn random_float(&self) -> f32 {
+        rand::random::<f32>()
+    }
+
     /// Increments a statistic for the player.
     fn increment_stat(&self, category: StatisticCategory, stat_id: i32, amount: i32);
 
