@@ -10,7 +10,10 @@ use pumpkin_protocol::bedrock::client::CUpdateBlock;
 use pumpkin_protocol::java::client::play::CBlockUpdate;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::BlockFlags;
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicI32, Ordering},
+};
 
 /// Vanilla `Entity.getAirDrag()` (a float).
 const AIR_DRAG: f64 = 0.98_f32 as f64;
@@ -24,26 +27,49 @@ use crate::{
 
 pub struct FallingEntity {
     entity: Entity,
-    block_state_id: BlockStateId,
+    /// Vanilla `blockState`: an anvil can become chipped/damaged on landing.
+    block_state_id: std::sync::atomic::AtomicU16,
+    /// Vanilla `time` (ticks alive), used for the 100/600 tick drop timeout.
+    time: AtomicI32,
+    /// Y at which the entity started falling (vanilla `fallDistance` is accumulated downward movement).
+    start_y: AtomicF64Bits,
+    /// Vanilla `cancelDrop` (a destroyed anvil does not drop).
+    cancel_drop: AtomicBool,
+}
+
+/// `f64` stored as bits for lock free access.
+struct AtomicF64Bits(std::sync::atomic::AtomicU64);
+impl AtomicF64Bits {
+    const fn new(v: f64) -> Self {
+        Self(std::sync::atomic::AtomicU64::new(v.to_bits()))
+    }
+    fn load(&self) -> f64 {
+        f64::from_bits(self.0.load(Ordering::Relaxed))
+    }
 }
 
 impl FallingEntity {
-    pub const fn new(mut entity: Entity, block_state_id: BlockStateId) -> Self {
+    pub fn new(mut entity: Entity, block_state_id: BlockStateId) -> Self {
         entity.blocks_building = true;
+        let start_y = entity.pos.load().y;
         Self {
             entity,
-            block_state_id,
+            block_state_id: std::sync::atomic::AtomicU16::new(block_state_id.as_u16()),
+            time: AtomicI32::new(0),
+            start_y: AtomicF64Bits::new(start_y),
+            cancel_drop: AtomicBool::new(false),
         }
     }
 
     /// Replaced the current Block and Spawns a new Falling one (synchronous)
     pub fn replace_spawn(world: &Arc<World>, position: BlockPos, block_state: BlockStateId) {
-        // Replace the original block, TODO: use fluid state
-        world.set_block_state(
-            &position,
-            Block::AIR.default_state.id,
-            BlockFlags::NOTIFY_ALL,
-        );
+        // Vanilla `level.setBlock(pos, state.getFluidState().createLegacyBlock(), 3)`: a waterlogged block leaves its water.
+        let replacement = if world.get_block_state(&position).is_waterlogged() {
+            Block::WATER.default_state.id
+        } else {
+            Block::AIR.default_state.id
+        };
+        world.set_block_state(&position, replacement, BlockFlags::NOTIFY_ALL);
 
         let position = position.0.to_f64().add_raw(0.5, 0.0, 0.5);
         let entity = Entity::new(world.clone(), position, &EntityType::FALLING_BLOCK);
@@ -55,9 +81,35 @@ impl FallingEntity {
     }
 }
 
+impl FallingEntity {
+    /// Vanilla `FallingBlockEntity.causeFallDamage` (block part): a landing anvil is damaged with probability
+    /// `0.05 + fallDistance * 0.05`; a damaged anvil that is damaged again is destroyed without dropping.
+    fn damage_anvil_on_landing(&self, state_id: &mut BlockStateId) {
+        let block = Block::from_state_id(*state_id);
+        if !block.has_tag(&tag::Block::MINECRAFT_ANVIL) {
+            return;
+        }
+        let fall_distance = (self.start_y.load() - self.entity.pos.load().y).max(0.0);
+        if fall_distance > 0.0
+            && f64::from(rand::random::<f32>()) < 0.05 + fall_distance * 0.05
+        {
+            if let Some(damaged) = crate::block::blocks::anvil::AnvilBlock::damage(*state_id) {
+                *state_id = damaged;
+                self.block_state_id.store(damaged.as_u16(), Ordering::Relaxed);
+            } else {
+                self.cancel_drop.store(true, Ordering::Relaxed);
+                *state_id = Block::AIR.default_state.id;
+                self.block_state_id
+                    .store(Block::AIR.default_state.id.as_u16(), Ordering::Relaxed);
+            }
+        }
+    }
+}
+
 impl EntityBase for FallingEntity {
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         let entity = &self.entity;
+        self.time.fetch_add(1, Ordering::Relaxed);
         let mut velo = entity.velocity.load();
         velo.y -= self.get_gravity();
 
@@ -65,7 +117,14 @@ impl EntityBase for FallingEntity {
 
         entity.move_entity(caller, velo);
         entity.tick_block_collisions(caller);
-        if entity.on_ground.load(Ordering::Relaxed) {
+        // Vanilla: concrete powder inside water lands at once (even when not on the ground).
+        let block_now = Block::from_state_id(BlockStateId::new_or_air(self.block_state_id.load(Ordering::Relaxed)));
+        let powder_in_water = block_now.has_tag(&tag::Block::MINECRAFT_CONCRETE_POWDERS)
+            && entity
+                .world
+                .load()
+                .fluid_state_has_tag(&entity.block_pos.load(), &tag::Fluid::MINECRAFT_WATER);
+        if entity.on_ground.load(Ordering::Relaxed) || powder_in_water {
             entity
                 .velocity
                 .store(entity.velocity.load().multiply(0.7, -0.5, 0.7));
@@ -74,7 +133,8 @@ impl EntityBase for FallingEntity {
             let (current_block, current_state) = world.get_block_and_state(&landing_pos);
             // Vanilla waits until a piston has finished moving a block through the landing cell.
             if current_block != &Block::MOVING_PISTON {
-                let mut state_id = self.block_state_id;
+                let mut state_id = BlockStateId::new_or_air(self.block_state_id.load(Ordering::Relaxed));
+                self.damage_anvil_on_landing(&mut state_id);
                 let block = Block::from_state_id(state_id);
                 // Vanilla `BrushableBlock.tick` disables the drop, and the landed suspicious sand/gravel
                 // breaks (`onBrokenAfterFall`): nothing is placed and nothing drops.
@@ -84,9 +144,16 @@ impl EntityBase for FallingEntity {
                 }
                 let (below_block, below_state) = world.get_block_and_state(&landing_pos.down());
                 // Vanilla bubble columns are `replaceable` and hold water.
-                let landing_in_water = world
-                    .get_fluid(&landing_pos)
-                    .matches_type(&pumpkin_data::fluid::Fluid::WATER);
+                let landing_in_water = world.fluid_state_has_tag(
+                    &landing_pos,
+                    &tag::Fluid::MINECRAFT_WATER,
+                );
+                // Vanilla waterlogs with `getFluidState().is(Fluids.WATER)`: only the source fluid, not flowing water.
+                let landing_in_water_source = world
+                    .get_fluid_and_fluid_state(&landing_pos)
+                    .1
+                    .is_source
+                    && landing_in_water;
                 let may_replace = can_replace_with_other_block(current_block, current_state)
                     || current_block == &Block::BUBBLE_COLUMN;
                 let would_continue_falling =
@@ -112,7 +179,7 @@ impl EntityBase for FallingEntity {
                         state_id = concrete.default_state.id;
                     }
                     // Vanilla keeps a waterloggable block waterlogged when it lands in water.
-                    if landing_in_water
+                    if landing_in_water_source
                         && let Some(waterlogged) = state_id.to_state().set_waterlogged(true)
                     {
                         state_id = waterlogged.id;
@@ -126,11 +193,29 @@ impl EntityBase for FallingEntity {
                         &CUpdateBlock::new(landing_pos, BlockState::to_be_network_id(placed)),
                     );
                 } else if world.level_info.load().game_rules.entity_drops
+                    && !self.cancel_drop.load(Ordering::Relaxed)
                     && let Some(item) = Item::from_id(block.item_id)
                 {
                     entity.spawn_at_location(ItemStack::new(1, item));
                 }
                 self.entity.remove();
+            }
+        } else {
+            // Vanilla: a block falling for more than 100 ticks outside the world, or 600 ticks anywhere, drops as an item.
+            let time = self.time.load(Ordering::Relaxed);
+            let world = entity.world.load();
+            let y = entity.block_pos.load().0.y;
+            if (time > 100 && (y <= world.min_y || y > world.get_top_y())) || time > 600
+            {
+                let block = Block::from_state_id(BlockStateId::new_or_air(
+                    self.block_state_id.load(Ordering::Relaxed),
+                ));
+                if world.level_info.load().game_rules.entity_drops
+                    && let Some(item) = Item::from_id(block.item_id)
+                {
+                    entity.spawn_at_location(ItemStack::new(1, item));
+                }
+                entity.remove();
             }
         }
 
@@ -166,7 +251,9 @@ impl EntityBase for FallingEntity {
     ) -> Option<pumpkin_protocol::bedrock::client::set_actor_data::SyncedActorDataList> {
         let mut meta =
             pumpkin_protocol::bedrock::client::set_actor_data::SyncedActorDataList::new();
-        let runtime_id = BlockState::to_be_network_id(self.block_state_id);
+        let runtime_id = BlockState::to_be_network_id(BlockStateId::new_or_air(
+            self.block_state_id.load(Ordering::Relaxed),
+        ));
         meta.set(
             pumpkin_protocol::bedrock::client::set_actor_data::entity_data_key::VARIANT,
             pumpkin_protocol::bedrock::client::set_actor_data::MetadataValue::Int(

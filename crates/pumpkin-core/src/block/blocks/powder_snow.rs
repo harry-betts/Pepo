@@ -60,7 +60,10 @@ pub(crate) fn collision_shape_for_entity(
 
     let base = entity.get_entity();
     if base.entity_type == &EntityType::FALLING_BLOCK {
-        return Some(BoundingBox::full_block());
+        // Vanilla: a falling block uses the block's own collision shape, which is empty for powder snow
+        // (an entity with fallDistance > 2.5 uses FALLING_COLLISION_SHAPE; both end with the powder snow
+        // cell non replaceable, so the block drops). Use the falling shape.
+        return Some(FALLING_COLLISION_SHAPE);
     }
 
     if can_entity_walk_on_powder_snow(entity)
