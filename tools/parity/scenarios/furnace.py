@@ -141,7 +141,7 @@ def register(add, ctx):
             for n in range(0, len(sel), 7):
                 grp = sel[n:n + 7]
                 if kind == "campfire":
-                    def build(ox, grp=grp):
+                    def build(ox, grp=grp, ct=ct):
                         return [f"setblock {fx(ox, i)} {Y} 3 campfire[lit=true]{{Items:[{{Slot:0b,id:\"minecraft:{r[1][0]}\",count:1}}],CookingTimes:[I;0,0,0,0],CookingTotalTimes:[I;{ct},0,0,0]}}"
                                 for i, r in enumerate(grp)]
                     ticks = (ct - 1, ct, ct + 1)
@@ -293,7 +293,7 @@ def register(add, ctx):
         """Turn the presence of item entities into blocks: gold_block at (ox+1+k, Y+3, 8) for the k-th kind in `ent`."""
         out = []
         for k, it in enumerate(ent):
-            out.append(f"execute if entity @e[type=item,x={ox},y={y0 - 1},z=1,dx=15,dy=4,dz=6,nbt={{Item:{{id:\"minecraft:{it}\"}}}}] "
+            out.append(f"execute if entity @e[type=item,x={ox},y={y0 - 1},z=1,dx=13,dy=4,dz=6,nbt={{Item:{{id:\"minecraft:{it}\"}}}}] "
                        f"run setblock {ox + 1 + k} {Y + 3} 8 gold_block")
         return out
 
@@ -317,8 +317,11 @@ def register(add, ctx):
                     continue
                 st = f"[lit={lit},waterlogged={wl}]"
                 # four different foods, staggered progress so each slot finishes on a different tick
-                def build(ox, kind=kind, st=st):
-                    c = camp(kind, fx(ox, 0), [("beef", 1), ("porkchop", 1), ("chicken", 1), ("potato", 1)],
+                def build(ox, kind=kind, st=st, wl=wl):
+                    # a waterlogged campfire would flow into the gaps (fluid parity is a separate row): wall it in
+                    c = [f"fill {ox} {Y} 3 {ox + 13} {Y} 3 stone", f"fill {ox} {Y} 2 {ox + 13} {Y + 1} 2 stone",
+                         f"fill {ox} {Y} 4 {ox + 13} {Y + 1} 4 stone", f"fill {ox} {Y + 1} 3 {ox + 13} {Y + 1} 3 stone"] if wl == "true" else []
+                    c += camp(kind, fx(ox, 0), [("beef", 1), ("porkchop", 1), ("chicken", 1), ("potato", 1)],
                              [0, 100, 300, 590], [600, 600, 600, 600], st)
                     c += camp(kind, fx(ox, 1), [("beef", 1), ("cod", 1), ("kelp", 1), ("mutton", 1)],
                               [596, 597, 598, 599], [600, 600, 600, 600], st)
@@ -455,7 +458,7 @@ def register(add, ctx):
     def orb_marks(ox):
         out = []
         for k, v in enumerate(ORB):
-            out.append(f"execute if entity @e[type=experience_orb,x={ox},y={Y - 1},z=1,dx=15,dy=4,dz=6,nbt={{Value:{v}s}}] "
+            out.append(f"execute if entity @e[type=experience_orb,x={ox},y={Y - 1},z=1,dx=13,dy=4,dz=6,nbt={{Value:{v}s}}] "
                        f"run setblock {ox + 1 + k} {Y + 3} 8 gold_block")
         return out
     good = [u for u in used if u[2] is not None]

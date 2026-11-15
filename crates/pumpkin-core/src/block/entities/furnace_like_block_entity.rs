@@ -217,7 +217,7 @@ macro_rules! impl_cooking_block_entity_base {
                             return false;
                         };
 
-                        if items[2].are_equal(ItemStack::EMPTY) {
+                        if items[2].is_empty() {
                             items[2] = recipe_output;
                         } else {
                             items[2].increment(recipe_output.item_count);
@@ -593,7 +593,9 @@ macro_rules! impl_block_entity_for_cooking {
                                 }
                             }
                         }
-                    } else {
+                    } else if is_top_items_empty || furnace_recipe.is_some() {
+                        // vanilla: an empty input or a recipe that cannot output resets the progress; an input
+                        // without any recipe leaves it untouched
                         self.set_cooking_time_spent(0);
                     }
                 } else if !self.is_burning() && self.get_cooking_time_spent() > 0 {
@@ -684,6 +686,7 @@ macro_rules! impl_block_entity_for_cooking {
                         nbt.get_float("speed_multiplier").unwrap_or(1.0).to_bits(),
                     ),
                     recipes_used: std::sync::Mutex::new(recipes_used_map),
+                    custom_name: std::sync::Mutex::new(nbt.get("CustomName").cloned()),
                 };
                 pumpkin_inventory::sync_read_items_from_nbt(nbt, furnace.items.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner));
 
@@ -720,6 +723,9 @@ macro_rules! impl_block_entity_for_cooking {
                     );
                 }
 
+                if let Some(name) = self.custom_name.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
+                    nbt.put("CustomName", name);
+                }
                 self.write_inventory_nbt(nbt, true);
             }
 
