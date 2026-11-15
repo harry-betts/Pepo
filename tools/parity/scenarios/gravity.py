@@ -137,3 +137,10 @@ def register(add, ctx):
             y = Y
             return [f"setblock {ox + 3} {y + 5} 3 sand", "tick 3", f"setblock {ox + 3} {y + 1} 3 torch"]
         add("grav_land_on_torch_late", build, t)
+    # pointed dripstone: a hanging tip with nothing above falls (Speleothem tick); a stalagmite without support breaks
+    for t in (0, 1, 2, 3, 4, 6, 10, 20):
+        def build(ox):
+            y = Y
+            return [f"setblock {ox + 3} {y + 4} 3 pointed_dripstone[vertical_direction=down,thickness=tip]",
+                    f"setblock {ox + 6} {y + 4} 3 pointed_dripstone[vertical_direction=up,thickness=tip]"]
+        add("grav_dripstone_unsupported", build, t)
