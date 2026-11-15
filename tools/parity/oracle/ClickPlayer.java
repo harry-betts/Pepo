@@ -33,6 +33,7 @@ public class ClickPlayer extends ServerPlayer {
         p.orbs = new ArrayList<>();
         FakeLevel lvl = GameFixtures.alloc(FakeLevel.class);
         lvl.events = new ArrayList<>();
+        lvl.blocks = new java.util.HashMap<>();
         GameFixtures.set(lvl, net.minecraft.world.level.Level.class, "random", net.minecraft.util.RandomSource.create(1));
         GameFixtures.set(lvl, net.minecraft.world.level.Level.class, "soundSeedGenerator", net.minecraft.util.RandomSource.create(1));
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "position", net.minecraft.world.phys.Vec3.ZERO);
@@ -56,6 +57,7 @@ public class ClickPlayer extends ServerPlayer {
         l.events.clear();
         l.time = 1;
         l.custom = false;
+        l.blocks.clear();
         this.creative = creative;
         net.minecraft.world.entity.player.Abilities ab = getAbilities();
         ab.instabuild = creative;
@@ -64,7 +66,11 @@ public class ClickPlayer extends ServerPlayer {
 
     /** Crafted-stat style records ("item*count"), in call order. */
     public List<String> stats;
-    @Override public void awardStat(net.minecraft.stats.Stat<?> stat, int n) { stats.add((stat.getType() == net.minecraft.stats.Stats.ITEM_CRAFTED ? "crafted:" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey((net.minecraft.world.item.Item) stat.getValue()) : stat.getName()) + "*" + n); }
+    @Override public void awardStat(net.minecraft.stats.Stat<?> stat, int n) { stats.add((stat.getType() == net.minecraft.stats.Stats.ITEM_CRAFTED ? "crafted:" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey((net.minecraft.world.item.Item) stat.getValue()) : stat.getType() == net.minecraft.stats.Stats.CUSTOM ? "custom:" + stat.getValue() : stat.getName()) + "*" + n); }
+    @Override public net.minecraft.server.PlayerAdvancements getAdvancements() { return ADV; }
+    private static final net.minecraft.server.PlayerAdvancements ADV = GameFixtures.alloc(net.minecraft.server.PlayerAdvancements.class);
+    static { GameFixtures.set(ADV, net.minecraft.server.PlayerAdvancements.class, "activeTriggers", new java.util.HashMap<>()); }
+    @Override public String getPlainTextName() { return "Player"; }
     @Override public int awardRecipes(java.util.Collection<net.minecraft.world.item.crafting.RecipeHolder<?>> r) { return 0; }
     @Override public void triggerRecipeCrafted(net.minecraft.world.item.crafting.RecipeHolder<?> r, java.util.List<ItemStack> items) { }
 
@@ -92,6 +98,12 @@ public class ClickPlayer extends ServerPlayer {
         @Override public void playSeededSound(net.minecraft.world.entity.Entity a, net.minecraft.world.entity.Entity b, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { }
         @Override public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> e, net.minecraft.world.phys.Vec3 p, net.minecraft.world.level.gameevent.GameEvent.Context c) { }
         public List<String> events;
+        /** enchanting table surroundings: offset from the table at BlockPos.ZERO -> block state (default air) */
+        public java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> blocks = new java.util.HashMap<>();
+        @Override public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos pos) {
+            var b = blocks.get(pos.immutable());
+            return b != null ? b : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        }
         public long time = 1;
         public boolean custom;
         @Override public long getGameTime() { return time; }
