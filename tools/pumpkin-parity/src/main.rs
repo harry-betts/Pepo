@@ -146,6 +146,7 @@ fn main() {
         "mem_chunks" => mem_chunks::run(&corpus, &mut out),
         "function_macro" => function_macro::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
+        "mending" => durability::mending(&corpus, &mut out),
         "durability" => durability::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
         "clicks" => clicks::run(&corpus, &mut out),

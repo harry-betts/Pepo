@@ -3869,7 +3869,8 @@ impl LivingEntity {
                     };
 
                     let mut blocking_item_key = None;
-                    let durability_damage = (amount / 1.0).floor().max(1.0) as i32;
+                    let durability_damage =
+                        pumpkin_data::data_component_impl::BlocksAttacksImpl::item_damage(amount);
                     if let Some(player) = caller.get_player() {
                         let hand_slot = if slot == EquipmentSlot::OFF_HAND {
                             Hand::Left
@@ -3885,36 +3886,8 @@ impl LivingEntity {
                         if broke && empty {
                             self.clear_active_hand();
                         }
-                    } else {
-                        let mut equipment_guard = self
-                            .entity_equipment
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        if let Some(stack) = equipment_guard.equipment.get_mut(&slot) {
-                            let break_sound = stack
-                                .get_data_component::<pumpkin_data::data_component_impl::BreakSoundImpl>()
-                                .and_then(|bs| match bs.sound {
-                                    pumpkin_data::data_component_impl::IdOr::Id(s) => Some(s),
-                                    pumpkin_data::data_component_impl::IdOr::Value(_) => None,
-                                });
-                            if stack.damage_item(durability_damage) == DamageResult::Broken {
-                                if let Some(sound) = break_sound {
-                                    world.play_sound(sound, SoundCategory::Neutral, &player_pos);
-                                }
-                                world.send_entity_status(
-                                    &self.entity,
-                                    crate::entity::equipment_break_status(&slot),
-                                    ActorEventID::None,
-                                );
-                                *stack = ItemStack::EMPTY.clone();
-                                let broken_stack = stack.clone();
-                                drop(equipment_guard);
-
-                                self.send_equipment_changes(&[(slot, broken_stack)]);
-                                self.clear_active_hand();
-                            }
-                        }
                     }
+                    // vanilla `BlocksAttacks.hurtBlockingItem` only damages the item of a Player; mobs' shields never lose durability
 
                     let disable_seconds = cause.or(source).map_or(0.0, |attacker| {
                         if attacker.get_entity().entity_type == &EntityType::WARDEN {

@@ -825,6 +825,10 @@ fn decode_skin_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
 /// Outgoing bytes a Java client may have queued before no further chunk batch is encoded for it.
 const CHUNK_SEND_PENDING_LIMIT: usize = 8 * 1024 * 1024;
 
+fn slots_name(stack: &ItemStack) -> String {
+    stack.item.registry_key.to_string()
+}
+
 impl Player {
     pub const FULL_SLEEP_TICKS: u8 = 100;
     pub const SLEEP_TIMER_RESET_TICKS: u8 = 110;
@@ -6392,77 +6396,63 @@ impl Player {
         }
     }
 
-    pub fn apply_mending_from_xp(&self, mut xp: i32) -> i32 {
+    /// Vanilla `ExperienceOrb.repairPlayerItems`: Mending repair of one random damaged item (main hand, off hand, armor)
+    /// per pass, see [`crate::enchantment::EnchantmentHelper::repair_player_items`]. Returns the xp left for the player.
+    pub fn apply_mending_from_xp(&self, xp: i32) -> i32 {
         if xp <= 0 {
             return xp;
         }
-
-        let mut candidates: Vec<(usize, EquipmentSlot, ItemStack)> = Vec::new();
-
-        let selected_slot = self.inventory.get_selected_slot() as usize;
-        let mut slot_pairs: Vec<(usize, EquipmentSlot)> = vec![
-            (selected_slot, EquipmentSlot::MAIN_HAND),
+        // EquipmentSlot.VALUES order: main hand, off hand, feet, legs, chest, head
+        let layout: [(usize, EquipmentSlot); 6] = [
+            (self.inventory.get_selected_slot() as usize, EquipmentSlot::MAIN_HAND),
             (PlayerInventory::OFF_HAND_SLOT, EquipmentSlot::OFF_HAND),
+            (36, EquipmentSlot::FEET),
+            (37, EquipmentSlot::LEGS),
+            (38, EquipmentSlot::CHEST),
+            (39, EquipmentSlot::HEAD),
         ];
-        for (slot_index, slot) in self.inventory.equipment_slots.iter() {
-            if slot.is_armor_slot() {
-                slot_pairs.push((*slot_index, slot.clone()));
+        let before: Vec<ItemStack> = layout.iter().map(|(i, _)| self.inventory.get_slot(*i)).collect();
+        let mut slots = before.clone();
+        let player_arc = self.world().get_player_by_uuid(self.gameprofile.id);
+        let server = self.world().server.upgrade();
+        let mut random = pumpkin_util::random::legacy_rand::LegacyRand::from_seed(
+            pumpkin_util::random::get_seed(),
+        );
+        let left = crate::enchantment::EnchantmentHelper::repair_player_items(
+            &mut slots,
+            xp,
+            &mut random,
+            |slot, repaired, xp_used| {
+                if let (Some(player), Some(server)) = (&player_arc, &server) {
+                    let mut event =
+                        crate::plugin::api::events::player::player_item_mend::PlayerItemMendEvent {
+                            player: player.clone(),
+                            item_name: slots_name(&before[slot]),
+                            repair_amount: repaired,
+                            exp_consumed: xp_used,
+                            cancelled: false,
+                        };
+                    server.plugin_manager.fire_blocking(server, &mut event);
+                    return !event.cancelled;
+                }
+                true
+            },
+        );
+        for (n, (slot_index, equipment_slot)) in layout.into_iter().enumerate() {
+            if slots[n].get_damage() == before[n].get_damage() {
+                continue;
             }
+            let updated_stack = slots[n].clone();
+            self.inventory.set_slot(slot_index, updated_stack.clone());
+            self.try_send_slot_set_packet(&CSetPlayerInventory::new(
+                (slot_index as i32).into(),
+                &ItemStackSerializer::from(updated_stack.clone()),
+            ));
+            self.sync_inventory_to_client();
+            self.living_entity
+                .send_equipment_changes(&[(equipment_slot, updated_stack)]);
         }
-
-        for (slot_index, equipment_slot) in slot_pairs {
-            let stack = self.inventory.get_slot(slot_index);
-            if stack.get_enchantment_level(&Enchantment::MENDING) > 0 && stack.get_damage() > 0 {
-                candidates.push((slot_index, equipment_slot, stack));
-            }
-        }
-
-        if candidates.is_empty() {
-            return xp;
-        }
-
-        let idx = rand::random::<u32>() as usize % candidates.len();
-        let (slot_index, equipment_slot, mut stack) = candidates.swap_remove(idx);
-
-        let repaired = stack.repair_item(xp.saturating_mul(2));
-        if repaired <= 0 {
-            return xp;
-        }
-
-        let xp_used = (repaired + 1) / 2;
-
-        if let Some(player_arc) = self.world().get_player_by_uuid(self.gameprofile.id)
-            && let Some(server) = self.world().server.upgrade()
-        {
-            let mut event =
-                crate::plugin::api::events::player::player_item_mend::PlayerItemMendEvent {
-                    player: player_arc,
-                    item_name: stack.item.registry_key.to_string(),
-                    repair_amount: repaired,
-                    exp_consumed: xp_used,
-                    cancelled: false,
-                };
-            server.plugin_manager.fire_blocking(&server, &mut event);
-            if event.cancelled {
-                return xp;
-            }
-        }
-
-        let updated_stack = stack.clone();
-        self.inventory.set_slot(slot_index, updated_stack.clone());
-
-        xp = xp.saturating_sub(xp_used);
-
-        self.try_send_slot_set_packet(&CSetPlayerInventory::new(
-            (slot_index as i32).into(),
-            &ItemStackSerializer::from(updated_stack.clone()),
-        ));
-        self.sync_inventory_to_client();
-
-        self.living_entity
-            .send_equipment_changes(&[(equipment_slot, updated_stack)]);
-
-        xp
+        left
     }
 
     pub fn increment_screen_handler_sync_id(&self) {

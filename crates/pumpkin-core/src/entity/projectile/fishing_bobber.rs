@@ -145,7 +145,8 @@ impl FishingBobberEntity {
         }
 
         if self.in_ground.load(Ordering::Relaxed) {
-            dmg = dmg.max(2);
+            // vanilla `FishingHook.retrieve`: `if (this.onGround()) i = 2` overwrites the hooked (3/5) and catch (1) values
+            dmg = 2;
         }
 
         dmg

@@ -821,6 +821,17 @@ impl DataComponentImpl for DeathProtectionImpl {
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct BlocksAttacksImpl;
 impl BlocksAttacksImpl {
+    /// `BlocksAttacks.ItemDamageFunction.apply` with the shield's values (threshold 3, base 1, factor 1; the only
+    /// vanilla `blocks_attacks` item, the component's own fields are not parsed): damage below the threshold costs no
+    /// durability, otherwise `floor(base + factor * damage)`.
+    #[must_use]
+    pub fn item_damage(blocked_damage: f32) -> i32 {
+        if blocked_damage < 3.0 {
+            return 0;
+        }
+        (1.0f32 + 1.0f32 * blocked_damage).floor() as i32
+    }
+
     pub const fn read_data(_data: &NbtTag) -> Option<Self> {
         Some(Self)
     }
