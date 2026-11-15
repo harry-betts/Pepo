@@ -11,7 +11,7 @@ use pumpkin_data::BlockId;
 use pumpkin_data::Block;
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::item::Item;
-use pumpkin_data::tag::{RegistryKey, get_latest_map};
+use pumpkin_data::tag::{RegistryKey, get_latest_map, get_tag_values};
 
 use crate::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
 
@@ -82,19 +82,34 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
             return builder.build();
         }
         let id_len = tag.find(|c: char| !is_id_char(c)).unwrap_or(tag.len());
+        let name = &tag[..id_len];
+        let normalized = if name.contains(':') {
+            name.to_owned()
+        } else {
+            format!("minecraft:{name}")
+        };
+        let members = get_tag_values(RegistryKey::Block, &normalized);
         if id_len == tag.len() {
-            let names = tag_ids(RegistryKey::Block)
-                .into_iter()
-                .map(|t| format!("#{t}"));
-            return builder.filter_and_suggest_iter(names).build();
+            if let Some(members) = members.filter(|_| !name.is_empty()) {
+                // an existing tag: vanilla offers `[` / `{` when some member has properties / a block entity
+                let blocks = tag_blocks(members);
+                let mut b = builder.create_offset(builder.start + text.len());
+                if blocks.iter().any(|blk| !block_property_names(blk).is_empty()) {
+                    b = b.suggest("[");
+                }
+                if blocks.iter().any(|blk| blk.default_state.block_entity_type != u16::MAX) {
+                    b = b.suggest("{");
+                }
+                return b.build();
+            }
+            return suggest_ids_or_tags(builder, Vec::new(), tag_ids(RegistryKey::Block));
         }
-        // `#tag[` : tag properties are unknown until the tag is resolved
-        let rest = &tag[id_len..];
-        if rest == "[" {
-            let offset = builder.start + text.len();
-            return builder.create_offset(offset).suggest("]").build();
-        }
-        return builder.build();
+        let Some(members) = members else {
+            return builder.build();
+        };
+        let blocks = tag_blocks(members);
+        let rest_at = builder.start + 1 + id_len;
+        return suggest_vague_properties(builder, &tag[id_len..], rest_at, &blocks);
     }
     let id_len = text.find(|c: char| !is_id_char(c)).unwrap_or(text.len());
     let id = &text[..id_len];
@@ -106,11 +121,8 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
     let block = Block::from_name(&normalized).filter(|_| !id.is_empty());
     if id_len == text.len() {
         let Some(block) = block else {
-            let mut ids: Vec<String> = block_ids().to_vec();
-            if tags && text.is_empty() {
-                ids.extend(tag_ids(RegistryKey::Block).into_iter().map(|t| format!("#{t}")));
-            }
-            return builder.filter_and_suggest_iter(ids).build();
+            let tag_list = if tags { tag_ids(RegistryKey::Block) } else { Vec::new() };
+            return suggest_ids_or_tags(builder, block_ids().to_vec(), tag_list);
         };
         let mut b = builder.create_offset(builder.start + text.len());
         if !block_property_names(block).is_empty() {
@@ -181,15 +193,12 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
         let values = block_property_values(block, key);
         let after_val = &after_eq[val_len..];
         if !values.iter().any(|v| v == value) {
-            if after_val.is_empty() {
-                let b = builder.create_offset(val_at);
-                let mut b = b;
-                for v in &values {
-                    b = b.suggest(v.clone());
-                }
-                return b.build();
+            // vanilla re-offers every value of the property (unfiltered) over whatever was typed
+            let mut b = builder.create_offset(val_at);
+            for v in &values {
+                b = b.suggest(v.clone());
             }
-            return builder.build();
+            return b.build();
         }
         used.push(key);
         let rem = props.iter().filter(|p| !used.contains(&p.as_str())).count();
@@ -342,7 +351,7 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
             } else {
                 format!("minecraft:{name}")
             };
-            let known = !name.is_empty() && names.iter().any(|c| *c == normalized);
+            let known = !name.is_empty() && (names.iter().any(|c| *c == normalized) || (predicate && normalized == "minecraft:count"));
             if known && !removal {
                 let b = builder.create_offset(builder.start + text.len());
                 return if predicate {
@@ -364,7 +373,9 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
                 list.sort();
             }
             if !removal {
-                b = builder.create_offset(nat).suggest("!");
+                if !predicate || name.is_empty() {
+                    b = builder.create_offset(nat).suggest("!");
+                }
                 if predicate && first && name.is_empty() {
                     b = b.suggest("]");
                 }
@@ -423,4 +434,100 @@ fn find_top_level_comma(s: &str) -> Option<usize> {
         }
     }
     None
+}
+
+/// The blocks a block tag names (entries that are not blocks are ignored).
+fn tag_blocks(members: &[&str]) -> Vec<&'static Block> {
+    members.iter().filter_map(|name| Block::from_name(name)).collect()
+}
+
+/// Vanilla `suggestIdsOrTags`: nothing typed offers ids and `#tags`, `#` offers only tags (matched on the text after
+/// the `#`), anything else offers only ids. Tags are given without the `#`.
+pub fn suggest_ids_or_tags(builder: SuggestionsBuilder, ids: Vec<String>, tags: Vec<String>) -> Suggestions {
+    let rem = builder.remaining().to_owned();
+    if rem.is_empty() {
+        let all = ids.into_iter().chain(tags.into_iter().map(|t| format!("#{t}")));
+        return builder.filter_and_suggest_iter(all).build();
+    }
+    if let Some(pattern) = rem.strip_prefix('#') {
+        let pattern = pattern.to_lowercase();
+        let mut b = builder;
+        for t in tags {
+            if SuggestionsBuilder::matches_substr(&pattern, &t.to_lowercase()) {
+                b = b.suggest(format!("#{t}"));
+            }
+        }
+        return b.build();
+    }
+    builder.filter_and_suggest_iter(ids).build()
+}
+
+/// `[key=value,...]` of a block tag: the keys are the union of its members' properties, values are free text.
+fn suggest_vague_properties(
+    builder: SuggestionsBuilder,
+    rest: &str,
+    rest_at: usize,
+    blocks: &[&'static Block],
+) -> Suggestions {
+    let has_be = blocks.iter().any(|b| b.default_state.block_entity_type != u16::MAX);
+    let mut names: Vec<String> = Vec::new();
+    for blk in blocks {
+        for n in block_property_names(blk) {
+            if !names.contains(&n) {
+                names.push(n);
+            }
+        }
+    }
+    let Some(body) = rest.strip_prefix('[') else {
+        return builder.build();
+    };
+    let body_start = rest_at + 1;
+    let end = body_start + body.len();
+    let mut used: Vec<String> = Vec::new();
+    let mut pos = 0usize;
+    loop {
+        pos += body[pos..].len() - body[pos..].trim_start().len();
+        let tail = &body[pos..];
+        let key_len = tail
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(tail.len());
+        let key = &tail[..key_len];
+        let after_key = &tail[key_len..];
+        let at = body_start + pos;
+        if after_key.is_empty() {
+            let b = builder.create_offset(at);
+            if names.iter().any(|n| n == key) && !used.iter().any(|u| u == key) {
+                return b.suggest("=").build();
+            }
+            let mut b = b;
+            if pos == 0 && key.is_empty() {
+                b = b.suggest("]");
+            }
+            let list = names.iter().filter(|n| !used.contains(n)).map(|n| format!("{n}="));
+            return b.filter_and_suggest_iter(list).build();
+        }
+        if key.is_empty() {
+            if let Some(next) = after_key.strip_prefix(']') {
+                return after_close(builder, at + 1, next, has_be);
+            }
+            return builder.build();
+        }
+        used.push(key.to_owned());
+        let Some(after_eq) = after_key.strip_prefix('=') else {
+            return builder.build();
+        };
+        let val_len = after_eq.find([',', ']']).unwrap_or(after_eq.len());
+        let after_val = &after_eq[val_len..];
+        if after_val.is_empty() {
+            return builder.create_offset(end).suggest(",").suggest("]").build();
+        }
+        if let Some(next) = after_val.strip_prefix(',') {
+            pos = body.len() - next.len();
+            continue;
+        }
+        if let Some(next) = after_val.strip_prefix(']') {
+            return after_close(builder, body_start + body.len() - next.len(), next, has_be);
+        }
+        return builder.build();
+    }
 }

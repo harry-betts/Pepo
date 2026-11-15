@@ -102,22 +102,30 @@ impl ResourceOrTag {
 /// Registry-aware suggestions shared by both argument types: the known entry
 /// ids plus, when tag data exists for the registry, its `#`-prefixed tags.
 fn suggest_for_registry(registry: &Identifier, builder: SuggestionsBuilder) -> Suggestions {
-    let tag_names = |key: RegistryKey| tag::get_latest_map(key).keys().map(|tag| format!("#{tag}"));
+    // only the vanilla (`minecraft:`) tags exist in vanilla; the `c:` convention tags of the generated data do not
+    let tag_names = |key: RegistryKey| -> Vec<String> {
+        tag::get_latest_map(key)
+            .keys()
+            .filter(|tag| tag.starts_with("minecraft:"))
+            .map(|tag| (*tag).to_owned())
+            .collect()
+    };
+    let suggest = |builder: SuggestionsBuilder, ids: Vec<String>, tags: Vec<String>| {
+        crate::argument_types::registry_suggest::suggest_ids_or_tags(builder, ids, tags)
+    };
 
     if *registry == STRUCTURE_REGISTRY {
         let structures = StructureKeys::all_names()
             .iter()
-            .map(|&name| name.to_string());
-        builder
-            .filter_and_suggest_iter(structures.chain(tag_names(RegistryKey::WorldgenStructure)))
-            .build()
+            .map(|&name| name.to_string())
+            .collect();
+        suggest(builder, structures, tag_names(RegistryKey::WorldgenStructure))
     } else if *registry == BIOME_REGISTRY {
         let biomes = pumpkin_data::biome::Biome::ALL
             .iter()
-            .map(|biome| format!("minecraft:{}", biome.registry_id));
-        builder
-            .filter_and_suggest_iter(biomes.chain(tag_names(RegistryKey::WorldgenBiome)))
-            .build()
+            .map(|biome| format!("minecraft:{}", biome.registry_id))
+            .collect();
+        suggest(builder, biomes, tag_names(RegistryKey::WorldgenBiome))
     } else if *registry == POI_REGISTRY {
         // There is no generated POI type registry (yet), so offer the types
         // known from tag data plus the ones the server actually creates.
@@ -142,15 +150,12 @@ fn suggest_for_registry(registry: &Identifier, builder: SuggestionsBuilder) -> S
             "minecraft:nether_portal",
             "minecraft:lodestone",
             "minecraft:lightning_rod",
-        ];
-        builder
-            .filter_and_suggest_iter(
-                poi_types
-                    .iter()
-                    .map(|&s| s.to_string())
-                    .chain(tag_names(RegistryKey::PointOfInterestType)),
-            )
-            .build()
+            "minecraft:test_instance",
+        ]
+        .iter()
+        .map(|&s| s.to_string())
+        .collect();
+        suggest(builder, poi_types, tag_names(RegistryKey::PointOfInterestType))
     } else {
         builder.build()
     }
