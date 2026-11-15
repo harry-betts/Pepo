@@ -3266,8 +3266,20 @@ impl Entity {
         self.move_pos(final_move);
 
         let velocity_multiplier = f64::from(caller.get_block_speed_factor());
+        let is_living = caller.get_living_entity().is_some();
 
-        self.velocity.store(final_move * velocity_multiplier);
+        if is_living {
+            // Living entities keep the movement-as-velocity model their travel code is written around.
+            self.velocity.store(final_move * velocity_multiplier);
+        } else {
+            // Vanilla `Entity.move`: the delta keeps its value, collided axes are restituted, then the
+            // block speed factor scales x/z (`restituteMovementAfterCollisions`, `getBlockSpeedFactor`).
+            let (_, restitution_block, _) = self.get_block_with_y_offset(0.2);
+            let mut delta = self.restitute_after_collisions(caller, restitution_block, motion, final_move);
+            delta.x *= velocity_multiplier;
+            delta.z *= velocity_multiplier;
+            self.velocity.store(delta);
+        }
 
         if let Some(living) = caller.get_living_entity() {
             let on_ground = self.on_ground.load(Ordering::SeqCst);
@@ -3275,7 +3287,7 @@ impl Entity {
         }
 
         let (effect_pos, effect_block, effect_state) = self.get_block_with_y_offset(0.2);
-        if motion.y != final_move.y {
+        if is_living && motion.y != final_move.y {
             let world = self.world.load();
             world
                 .block_registry
@@ -3286,6 +3298,60 @@ impl Entity {
             return;
         }
         self.emit_movement(caller, final_move, &effect_pos, effect_state);
+    }
+
+    /// Vanilla `Entity.restituteMovementAfterCollisions` for entities that are not living: collided axes lose
+    /// their speed (`-v * bounciness`, so `-0.0` when nothing bounces) and bouncy blocks reflect the fall.
+    fn restitute_after_collisions(
+        &self,
+        caller: &dyn EntityBase,
+        block: &Block,
+        motion: Vector3<f64>,
+        final_move: Vector3<f64>,
+    ) -> Vector3<f64> {
+        const EQ: f64 = 1.0E-5;
+        let x_collision = (motion.x - final_move.x).abs() >= EQ;
+        let z_collision = (motion.z - final_move.z).abs() >= EQ;
+        let horizontal = x_collision || z_collision;
+        self.horizontal_collision.store(horizontal, Ordering::Relaxed);
+        let vertical = motion.y != final_move.y;
+        self.vertical_collision.store(vertical, Ordering::Relaxed);
+
+        let mut delta = self.velocity.load();
+        if !horizontal && !vertical {
+            return delta;
+        }
+        let mut bounciness = 0.0_f64; // `getEntityBounciness` is 0 for everything that is not a bouncy mob
+        let original = delta;
+        if x_collision {
+            delta.x = -original.x * bounciness;
+        }
+        if z_collision {
+            delta.z = -original.z * bounciness;
+        }
+        if vertical {
+            let gravity = caller.get_gravity();
+            if motion.y < 0.0 {
+                bounciness = if -original.y <= gravity
+                    || block.has_tag(&tag::Block::MINECRAFT_SUPPRESSES_BOUNCE)
+                {
+                    0.0
+                } else {
+                    bounciness.max(f64::from(block.bounce_restitution * 0.8_f32))
+                };
+            }
+            let (target, drag) = if bounciness > 0.0 {
+                let ratio = final_move.y / original.y;
+                (
+                    ratio * gravity,
+                    1.0 + ratio * (f64::from(0.98_f32) - 1.0),
+                )
+            } else {
+                (0.0, 1.0)
+            };
+            delta.y = (target - original.y) * drag * bounciness;
+        }
+        delta
     }
 
     /// The emission part of vanilla `Entity.move` for movement the client already resolved,
