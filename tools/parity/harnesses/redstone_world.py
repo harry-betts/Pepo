@@ -1097,7 +1097,7 @@ def run(lab, fresh=False, show=8):
     _PROBE = lab.probe_binary()  # build once up front, workers only run the binary
     # memory guard: each vanilla shard is a JVM (-Xmx 1.5 GB by default) plus an in-process Pumpkin server; do not start the
     # shards while the machine is short of memory (other agents compile pumpkin_core at ~8 GB per rustc)
-    need = 2 + 2 * len(_SHARDS)
+    need = 2 + 3 * max(1, min(len(_SHARDS), int(os.environ.get("REDSTONE_WORKERS", str(len(_SHARDS))))))
     while int(open("/proc/meminfo").read().split("MemAvailable:")[1].split()[0]) / 1048576 < need:
         print(f"  waiting for {need} GB of free memory...", flush=True)
         time.sleep(15)
