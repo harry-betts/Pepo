@@ -2433,6 +2433,10 @@ impl World {
         for scheduled_tick in &tick_data.block_ticks {
             let pos = scheduled_tick.position;
             let block = self.get_block(&pos);
+            // vanilla `ServerLevel.tickBlock`: a tick only runs if the block is still the scheduled one
+            if block.id != scheduled_tick.value.id {
+                continue;
+            }
             if let Some(pumpkin_block) = self.block_registry.get_pumpkin_block(block.id) {
                 pumpkin_block.on_scheduled_tick(OnScheduledTickArgs {
                     world: self,
@@ -2448,6 +2452,10 @@ impl World {
         for scheduled_tick in &tick_data.fluid_ticks {
             let pos = scheduled_tick.position;
             let fluid = self.get_fluid(&pos);
+            // vanilla `ServerLevel.tickFluid`: a tick only runs if the cell still holds the scheduled fluid
+            if !fluid.matches_type(scheduled_tick.value) {
+                continue;
+            }
             if let Some(pumpkin_fluid) = self.block_registry.get_pumpkin_fluid(fluid.id) {
                 pumpkin_fluid.on_scheduled_tick(self, fluid, &pos);
             }

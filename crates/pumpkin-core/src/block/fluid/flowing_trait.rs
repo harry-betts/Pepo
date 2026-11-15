@@ -79,9 +79,13 @@ pub trait FlowingFluid: Send + Sync {
         self.spread(world, fluid, block_pos, &cur);
     }
 
-    /// Vanilla `FlowingFluid.canHoldSpecificFluid` (always true for non-container blocks).
-    fn can_hold_specific(&self, _state_id: BlockStateId) -> bool {
-        true
+    /// Whether this fluid is water (`LiquidBlockContainer.canPlaceLiquid` only accepts water).
+    fn is_water(&self) -> bool;
+
+    /// Vanilla `FlowingFluid.canHoldSpecificFluid`: non-container blocks accept any fluid, a `LiquidBlockContainer`
+    /// (waterloggable blocks, kelp, seagrass) defers to `canPlaceLiquid`.
+    fn can_hold_specific(&self, state_id: BlockStateId) -> bool {
+        physics::can_place_liquid(state_id, self.is_water())
     }
 
     /// Vanilla `FlowingFluid.canMaybePassThrough` (the collision-shape wall test is not ported).
@@ -205,7 +209,7 @@ pub trait FlowingFluid: Send + Sync {
         if source_neighbors >= 2 && self.can_convert_to_source(world) {
             let below_pos = block_pos.down();
             let below_state = world.get_block_state(&below_pos);
-            if below_state.is_solid_block() || fl_at(world, &below_pos).is_source_of(fluid) {
+            if below_state.is_solid() || fl_at(world, &below_pos).is_source_of(fluid) {
                 return Some(self.get_source(fluid, false));
             }
         }
@@ -332,6 +336,19 @@ pub trait FlowingFluid: Send + Sync {
             return;
         }
         let current = world.get_block_state_id(pos);
+        if physics::is_liquid_container(current) {
+            // vanilla `LiquidBlockContainer.placeLiquid` (water into a waterloggable block)
+            if let Some(waterlogged) = current.to_state().set_waterlogged(true) {
+                world.set_block_state(pos, waterlogged.id, BlockFlags::NOTIFY_ALL);
+                world.schedule_fluid_tick(
+                    &Fluid::WATER,
+                    *pos,
+                    self.get_flow_speed(world),
+                    TickPriority::Normal,
+                );
+            }
+            return;
+        }
         if !current.to_state().is_air() {
             self.before_destroying_block(world, pos);
             let block = Block::from_state_id(current);
