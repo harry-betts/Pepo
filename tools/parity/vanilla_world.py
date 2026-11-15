@@ -39,7 +39,7 @@ class Server:
         self.log = []
         # ENB-01: seeded_random=<int> runs the server under oracle/ParityAgent (unseeded RandomSource seeds replaced by
         # a stream derived from this value). Default (None) leaves vanilla untouched.
-        jvm = list(jvm_args) if jvm_args is not None else ["-Xmx3g", "-XX:+UseG1GC"]
+        jvm = list(jvm_args) if jvm_args is not None else [f"-Xmx{os.environ.get('PARITY_XMX', '1536m')}", "-XX:+UseG1GC"]
         if seeded_random is not None:
             jvm += [f"-javaagent:{lab.build_agent()}", f"-Dparity.seed={int(seeded_random)}", "-Dparity.seed.trace=1"]
             if os.environ.get("PARITY_RTRACE"):
