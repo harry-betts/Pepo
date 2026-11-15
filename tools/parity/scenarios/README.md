@@ -12,3 +12,6 @@ def register(add, ctx):
 own clock). Put each agent's/area's scenario families in their own file (`portals.py`, `buttons.py`, ...): this avoids
 merge conflicts in `redstone_world.py`. Run just your scenarios with `REDSTONE_ONLY=<name prefix>`; limit parallelism of
 your local runs with `REDSTONE_SHARDS=2`. Full-corpus runs take a machine-wide lock (`/tmp/parity-full.lock`).
+
+Current plug-ins: `portals.py` (BLOCK-13), `triggers.py`, `fluids2.py` (BLOCK-06 fluids: `REDSTONE_ONLY=fluidx_`; keep one run under 400 instances
+(prefixes such as `fluidx_slope,fluidx_level`) or it waits for the machine-wide lock).
