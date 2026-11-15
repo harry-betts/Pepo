@@ -26,7 +26,14 @@ pub struct RegistryIdArgumentType {
     /// `(registry name, known ids)`: when set, unknown ids fail at parse time with
     /// vanilla's `argument.resource.not_found` (cursor after the id).
     known: Option<(&'static str, &'static [&'static str])>,
+    /// Validate against `names()` with `argument.resource_or_id.no_such_element` (vanilla `ResourceOrIdArgument`).
+    strict_names: Option<&'static str>,
 }
+
+static ERROR_NO_SUCH_ELEMENT: CommandErrorType<2> = CommandErrorType::new(
+    pumpkin_data::translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+    pumpkin_data::translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+);
 
 impl RegistryIdArgumentType {
     #[must_use]
@@ -36,6 +43,7 @@ impl RegistryIdArgumentType {
             names: None,
             examples: &["foo", "foo:bar"],
             known: None,
+            strict_names: None,
         }
     }
 
@@ -47,6 +55,13 @@ impl RegistryIdArgumentType {
         ids: &'static [&'static str],
     ) -> Self {
         self.known = Some((registry, ids));
+        self
+    }
+
+    /// Reject ids missing from `names()` at parse time (`ResourceOrIdArgument` over `registry`).
+    #[must_use]
+    pub const fn strict(mut self, registry: &'static str) -> Self {
+        self.strict_names = Some(registry);
         self
     }
 
@@ -62,6 +77,7 @@ impl RegistryIdArgumentType {
             names: Some(names),
             examples,
             known: None,
+            strict_names: None,
         }
     }
 
@@ -98,19 +114,20 @@ impl RegistryIdArgumentType {
         )
     }
 
-    /// Placed features, as `/place feature` takes them.
+    /// Configured features, as `/place feature` takes them.
     #[must_use]
     pub const fn placed_feature() -> Self {
         Self::with_names(
             JavaClientArgumentType::Feature,
             || {
-                pumpkin_data::placed_feature::PlacedFeature::all_names()
+                pumpkin_data::configured_feature::ConfiguredFeature::all_names()
                     .iter()
                     .map(|name| (*name).to_owned())
                     .collect()
             },
             &["minecraft:acacia", "minecraft:amethyst_geode"],
         )
+        .strict("minecraft:worldgen/configured_feature")
     }
 }
 
@@ -123,6 +140,15 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for RegistryIdArgumentType
             && !ids.contains(&id.to_string().as_str())
         {
             return Err(ERROR_UNKNOWN_RESOURCE.create(
+                reader,
+                pumpkin_util::text::TextComponent::text(id.to_string()),
+                pumpkin_util::text::TextComponent::text(registry),
+            ));
+        }
+        if let (Some(registry), Some(names)) = (self.strict_names, self.names)
+            && !names().contains(&id.to_string())
+        {
+            return Err(ERROR_NO_SUCH_ELEMENT.create(
                 reader,
                 pumpkin_util::text::TextComponent::text(id.to_string()),
                 pumpkin_util::text::TextComponent::text(registry),

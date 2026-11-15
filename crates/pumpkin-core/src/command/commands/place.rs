@@ -26,7 +26,6 @@ use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::world::block_placer::WorldBlockPlacer;
 use pumpkin_world::generation::feature::configured_features::CONFIGURED_FEATURES;
-use pumpkin_world::generation::feature::placed_features::{Feature, PLACED_FEATURES};
 use pumpkin_world::generation::structure::structures::StructureGeneratorContext;
 use pumpkin_world::generation::structure::structures::jigsaw::{
     PoolElementStructurePiece, place_pool_element_templates,
@@ -549,20 +548,22 @@ impl CommandExecutor for PlaceFeatureExecutor {
         let feature_id = context.get_argument::<Identifier>("feature")?;
         let feature_name = feature_id.to_string();
 
-        let key = PlacedFeatureKey::from_name(&feature_name).ok_or_else(|| {
+        let configured_key = pumpkin_data::configured_feature::ConfiguredFeature::from_name(
+            &feature_name,
+        )
+        .ok_or_else(|| {
             FEATURE_INVALID.create_without_context(TextComponent::text(feature_name.clone()))
         })?;
-
-        let placed = PLACED_FEATURES.get(&key).ok_or_else(|| {
+        let configured = CONFIGURED_FEATURES.get(&configured_key).ok_or_else(|| {
             FEATURE_INVALID.create_without_context(TextComponent::text(feature_name.clone()))
         })?;
-
-        let configured = match &placed.feature {
-            Feature::Named(name) => CONFIGURED_FEATURES.get(name).ok_or_else(|| {
+        // The placed-feature key only seeds position-dependent decorators; use the same-named
+        // placed feature when there is one.
+        let key = PlacedFeatureKey::from_name(&feature_name)
+            .or_else(|| PlacedFeatureKey::from_name("acacia"))
+            .ok_or_else(|| {
                 FEATURE_INVALID.create_without_context(TextComponent::text(feature_name.clone()))
-            })?,
-            Feature::Inlined(f) => f.as_ref(),
-        };
+            })?;
 
         let block_pos = BlockPosArgumentType::get_block_pos(context, "pos").unwrap_or_else(|_| {
             let p = context.source.position;

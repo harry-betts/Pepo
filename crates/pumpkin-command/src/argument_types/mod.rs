@@ -88,7 +88,7 @@ const SWAPPED_BOUNDS_ERROR_TYPE: CommandErrorType<0> = CommandErrorType::new(
     translation::java::ARGUMENT_RANGE_SWAPPED,
     translation::java::ARGUMENT_RANGE_SWAPPED,
 );
-const INVALID_IDENTIFIER_ERROR_TYPE: CommandErrorType<0> = CommandErrorType::new(
+pub(crate) const INVALID_IDENTIFIER_ERROR_TYPE: CommandErrorType<0> = CommandErrorType::new(
     translation::java::ARGUMENT_ID_INVALID,
     translation::java::ARGUMENT_ID_INVALID,
 );

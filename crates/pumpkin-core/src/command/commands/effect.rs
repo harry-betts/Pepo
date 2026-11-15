@@ -14,6 +14,7 @@ use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::entity::EntityBase;
+use std::sync::Arc;
 
 const DESCRIPTION: &str = "Adds or removes the status effects of players and other entities.";
 const PERMISSION: &str = "minecraft:command.effect";
@@ -53,7 +54,7 @@ struct GiveExecutor {
 
 impl CommandExecutor for GiveExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let targets = EntityArgumentType::get_players(context, "targets")?;
+        let targets = EntityArgumentType::get_entities(context, "targets")?;
         let effect = ResourceArgument::get_mob_effect(context, "effect")?;
 
         let duration_ticks = match self.duration {
@@ -77,13 +78,15 @@ impl CommandExecutor for GiveExecutor {
         let mut successes = 0;
 
         for target in &targets {
-            let should_skip = target
-                .living_entity
+            let Some(living) = target.get_living_entity() else {
+                continue;
+            };
+            let should_skip = living
                 .get_effect(effect)
                 .is_some_and(|existing| existing.amplifier >= amplifier);
 
             if !should_skip {
-                target.add_effect(Effect {
+                let new_effect = Effect {
                     effect_type: effect,
                     duration: duration_ticks,
                     amplifier,
@@ -91,7 +94,12 @@ impl CommandExecutor for GiveExecutor {
                     show_particles: !hide_particles,
                     show_icon: true,
                     blend: false,
-                });
+                };
+                if let Some(player) = target.get_player() {
+                    player.add_effect(new_effect);
+                } else {
+                    living.add_effect(new_effect);
+                }
                 successes += 1;
             }
         }
@@ -111,7 +119,7 @@ impl CommandExecutor for GiveExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
-                    [translation_name, targets[0].as_ref().get_display_name()],
+                    [translation_name, targets[0].get_display_name()],
                 ),
                 true,
             );
@@ -150,10 +158,10 @@ impl CommandExecutor for ClearExecutor {
                     .output
                     .as_player()
                     .ok_or_else(|| ERROR_NOT_PLAYER.create_without_context())?;
-                vec![player]
+                vec![player as Arc<dyn EntityBase>]
             }
             ClearMode::TargetsAll | ClearMode::TargetsSpecific => {
-                EntityArgumentType::get_players(context, "targets")?
+                EntityArgumentType::get_entities(context, "targets")?
             }
         };
 
@@ -161,14 +169,29 @@ impl CommandExecutor for ClearExecutor {
             ClearMode::SelfAll | ClearMode::TargetsAll => {
                 let mut succeeded_clears = 0;
                 for target in &targets {
-                    let has_effects = !target
-                        .living_entity
+                    let Some(living) = target.get_living_entity() else {
+                        continue;
+                    };
+                    let has_effects = !living
                         .active_effects
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .is_empty();
                     if has_effects {
-                        target.remove_all_effects();
+                        if let Some(player) = target.get_player() {
+                            player.remove_all_effects();
+                        } else {
+                            let all: Vec<_> = living
+                                .active_effects
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .keys()
+                                .copied()
+                                .collect();
+                            for e in all {
+                                living.remove_effect(e);
+                            }
+                        }
                         succeeded_clears += 1;
                     }
                 }
@@ -182,7 +205,7 @@ impl CommandExecutor for ClearExecutor {
                         TextComponent::translate_cross(
                             translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_SUCCESS_SINGLE,
                             translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_SUCCESS_SINGLE,
-                            [targets[0].as_ref().get_display_name()],
+                            [targets[0].get_display_name()],
                         ),
                         true,
                     );
@@ -202,8 +225,15 @@ impl CommandExecutor for ClearExecutor {
                 let effect = ResourceArgument::get_mob_effect(context, "effect")?;
                 let mut succeeded_clears = 0;
                 for target in &targets {
-                    if target.living_entity.has_effect(effect) {
-                        target.remove_effect(effect);
+                    let Some(living) = target.get_living_entity() else {
+                        continue;
+                    };
+                    if living.has_effect(effect) {
+                        if let Some(player) = target.get_player() {
+                            player.remove_effect(effect);
+                        } else {
+                            living.remove_effect(effect);
+                        }
                         succeeded_clears += 1;
                     }
                 }
@@ -223,7 +253,7 @@ impl CommandExecutor for ClearExecutor {
                                     effect.translation_key,
                                     [],
                                 ),
-                                targets[0].as_ref().get_display_name(),
+                                targets[0].get_display_name(),
                             ],
                         ),
                         true,
@@ -303,7 +333,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         );
 
     let give_node = literal("give").then(
-        argument("targets", EntityArgumentType::Players).then(
+        argument("targets", EntityArgumentType::Entities).then(
             argument("effect", MOB_EFFECT_ARGUMENT.clone())
                 .executes(GiveExecutor {
                     duration: Duration::Default,
@@ -318,7 +348,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     let clear_node = literal("clear")
         .executes(ClearExecutor(ClearMode::SelfAll))
         .then(
-            argument("targets", EntityArgumentType::Players)
+            argument("targets", EntityArgumentType::Entities)
                 .executes(ClearExecutor(ClearMode::TargetsAll))
                 .then(
                     argument("effect", MOB_EFFECT_ARGUMENT.clone())

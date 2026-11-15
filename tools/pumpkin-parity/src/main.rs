@@ -14,6 +14,7 @@ mod clock_marker;
 mod combat;
 mod crafting;
 mod command_parse;
+mod command_suggest;
 mod mem_chunks;
 mod command_tree;
 mod function_macro;
@@ -143,6 +144,7 @@ fn main() {
         "container_component" => container_component::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),
         "command_parse" => command_parse::run(&corpus, &mut out),
+        "command_suggest" => command_suggest::run(&corpus, &mut out),
         "mem_chunks" => mem_chunks::run(&corpus, &mut out),
         "function_macro" => function_macro::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
