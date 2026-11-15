@@ -3,6 +3,7 @@ public class FakeServer extends net.minecraft.server.MinecraftServer {
     public net.minecraft.world.item.crafting.RecipeManager recipes;
     private FakeServer() { super(null, null, null, null, null, null, null, null, null, false, null); }
     @Override public net.minecraft.world.item.crafting.RecipeManager getRecipeManager() { return recipes; }
+    @Override public net.minecraft.server.ReloadableServerRegistries.Holder reloadableRegistries() { return new net.minecraft.server.ReloadableServerRegistries.Holder(StationFixtures.provider); }
     @Override public int getMaxPlayers() { return 0; }
     @Override protected boolean initServer() { return false; }
     @Override public net.minecraft.server.permissions.LevelBasedPermissionSet operatorUserPermissions() { return null; }
