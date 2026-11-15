@@ -6,11 +6,7 @@ use crate::block::registry::BlockActionResult;
 use crate::block::{
     BlockBehaviour, GetScreenHandlerFactoryArgs, NormalUseArgs, PathComputationType, PlacedArgs,
 };
-use pumpkin_data::{
-    BlockState,
-    tag::{self, Taggable},
-    translation,
-};
+use pumpkin_data::{BlockState, translation};
 use pumpkin_inventory::enchanting::enchanting_screen_handler::EnchantingTableScreenHandler;
 use pumpkin_inventory::player::player_inventory::PlayerInventory;
 use pumpkin_inventory::screen_handler::{
@@ -48,47 +44,18 @@ impl BlockBehaviour for EnchantingTableBlock {
         &self,
         args: GetScreenHandlerFactoryArgs<'_>,
     ) -> Option<Box<dyn ScreenHandlerFactory>> {
-        let mut bookshelf_count = 0;
-
-        for off_z in -1..=1 {
-            for off_x in -1..=1 {
-                if off_z != 0 || off_x != 0 {
-                    for off_y in 0..=1 {
-                        if !Self::is_power_transmitter(
-                            args.world,
-                            &args.position.add(off_x, off_y, off_z),
-                        ) {
-                            continue;
-                        }
-                        if Self::is_bookshelf(
-                            args.world,
-                            &args.position.add(off_x * 2, off_y, off_z * 2),
-                        ) {
-                            bookshelf_count += 1;
-                        }
-                        if off_x != 0 && off_z != 0 {
-                            if Self::is_bookshelf(
-                                args.world,
-                                &args.position.add(off_x * 2, off_y, off_z),
-                            ) {
-                                bookshelf_count += 1;
-                            }
-                            if Self::is_bookshelf(
-                                args.world,
-                                &args.position.add(off_x, off_y, off_z * 2),
-                            ) {
-                                bookshelf_count += 1;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        let bookshelf_count = bookshelf_count.min(15);
+        // vanilla recounts the shelves on every `slotsChanged`, so the menu gets a counter instead of a number
+        let world = args.world.clone();
+        let table = *args.position;
+        let power: Arc<dyn Fn() -> i32 + Send + Sync> = Arc::new(move || {
+            pumpkin_inventory::enchanting::power::count_bookshelves(&|x, y, z| {
+                world.get_block(&table.add(x, y, z))
+            })
+        });
 
         let seed = args.player.enchantment_seed();
         Some(Box::new(EnchantingTableScreenFactory {
-            bookshelf_count,
+            power,
             seed,
         }))
     }
@@ -98,22 +65,8 @@ impl BlockBehaviour for EnchantingTableBlock {
     }
 }
 
-impl EnchantingTableBlock {
-    fn is_bookshelf(world: &Arc<crate::world::World>, pos: &BlockPos) -> bool {
-        world
-            .get_block(pos)
-            .has_tag(&tag::Block::MINECRAFT_ENCHANTMENT_POWER_PROVIDER)
-    }
-
-    fn is_power_transmitter(world: &Arc<crate::world::World>, pos: &BlockPos) -> bool {
-        let (block, state) = world.get_block_and_state(pos);
-        block.has_tag(&tag::Block::MINECRAFT_ENCHANTMENT_POWER_TRANSMITTER)
-            && state.get_block_collision_shapes().next().is_none()
-    }
-}
-
 struct EnchantingTableScreenFactory {
-    bookshelf_count: i32,
+    power: Arc<dyn Fn() -> i32 + Send + Sync>,
     seed: i32,
 }
 
@@ -130,7 +83,7 @@ impl ScreenHandlerFactory for EnchantingTableScreenFactory {
             player_inventory,
             &inventory,
             self.seed,
-            self.bookshelf_count,
+            self.power.clone(),
         );
         let screen_handler_arc = Arc::new(Mutex::new(handler));
         Some(screen_handler_arc as SharedScreenHandler)

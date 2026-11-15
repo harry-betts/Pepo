@@ -254,6 +254,13 @@ pub trait InventoryPlayer: Send + Sync {
     /// `GrindstoneScreenHandler::experience_amount_from_sum` using the world random stream.
     fn use_grindstone(&self, _xp_sum: i32) {}
 
+    /// `Player.onEnchantmentPerformed`: takes `levels` experience levels (clamped at 0, also in creative) and rerolls
+    /// the enchantment seed.
+    fn on_enchantment_performed(&self, levels: i32) {
+        self.add_experience_levels(-levels);
+        self.set_enchantment_seed(rand::random());
+    }
+
     /// Called when the player successfully enchants an item in an enchanting table.
     fn on_enchanted_item(&self, _levels: i32) {}
 
