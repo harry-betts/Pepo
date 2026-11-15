@@ -1,4 +1,5 @@
 use pumpkin_data::translation;
+use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
@@ -39,7 +40,8 @@ struct SetBlockExecutor(Mode);
 
 impl CommandExecutor for SetBlockExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let input_state_id = BlockStateArgumentType::get(context, "block")?.state_id;
+        let input = BlockStateArgumentType::get(context, "block")?;
+        let input_state_id = input.state_id;
         let mode = self.0;
         let world = context.source.world();
         let pos = BlockPosArgumentType::get_loaded_block_pos(context, "pos")?;
@@ -108,6 +110,21 @@ impl CommandExecutor for SetBlockExecutor {
         };
 
         if success {
+            // vanilla `BlockInput.place`: the NBT of the argument is loaded into the block entity that placing created
+            if let Some(tag) = &input.nbt
+                && let Some(block_entity) = world.get_block_entity(&pos)
+            {
+                let mut full = NbtCompound::new();
+                block_entity.write_internal(&mut full);
+                for (key, value) in &tag.child_tags {
+                    if !matches!(&**key, "id" | "x" | "y" | "z") {
+                        full.put(&**key, value.clone());
+                    }
+                }
+                if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
+                    world.add_block_entity(new_entity);
+                }
+            }
             world.flush_block_updates();
             context.source.send_feedback(
                 TextComponent::translate_cross(

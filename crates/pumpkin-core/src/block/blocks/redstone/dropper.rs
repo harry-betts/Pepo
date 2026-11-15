@@ -170,7 +170,15 @@ impl BlockBehaviour for DropperBlock {
                     let backup = item.clone();
                     let one_item = item.split(1);
 
-                    if HopperBlockEntity::add_one_item(dropper, container.as_ref(), &one_item) {
+                    // vanilla `DropperBlock.dispenseFrom`: `addItem(.., facing.getOpposite())`, so a sided container
+                    // (furnace, brewing stand, ...) is entered through the face the dropper points at
+                    let face = props.facing.to_block_direction().opposite();
+                    if HopperBlockEntity::add_one_item_through_face(
+                        dropper,
+                        container.as_ref(),
+                        &one_item,
+                        Some(face),
+                    ) {
                         dropper.set_stack(slot_index, item);
                         return;
                     }
