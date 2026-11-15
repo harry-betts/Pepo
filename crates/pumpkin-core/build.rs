@@ -37,6 +37,8 @@ fn main() {
     if std::path::Path::new("../../.git/HEAD").exists() {
         println!("cargo::rerun-if-changed=../../.git/HEAD");
         println!("cargo::rerun-if-changed=../../.git/refs/heads/");
+    } else {
+        println!("cargo::rerun-if-changed=build.rs");
     }
     println!("cargo::rustc-env=GIT_HASH={git_hash_short}");
     println!("cargo::rustc-env=GIT_HASH_FULL={git_hash_full}");
