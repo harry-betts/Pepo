@@ -29,13 +29,14 @@ public class TradeSetOracle {
         n.add(w.get("id").getAsString()); n.add(cnt(w)); n.add(w.has("components") ? w.get("components").toString() : "");
         if (t.has("additional_wants")) { var b = t.getAsJsonObject("additional_wants"); n.add(b.get("id").getAsString()); n.add(cnt(b)); } else { n.add(""); n.add(0); }
         n.add(g.get("id").getAsString()); n.add(cnt(g));
-        n.add(t.get("max_uses").getAsInt());
+        n.add(t.has("max_uses") ? t.get("max_uses").getAsInt() : 4); // codec defaults: max_uses 4, xp 1, reputation_discount 0
         n.add(t.has("xp") ? t.get("xp").getAsInt() : 1);
-        n.add("0x" + Integer.toHexString(Float.floatToIntBits(t.get("reputation_discount").getAsFloat())));
+        n.add("0x" + Integer.toHexString(Float.floatToIntBits(t.has("reputation_discount") ? t.get("reputation_discount").getAsFloat() : 0f)));
         StringBuilder sig = new StringBuilder();
         if (t.has("given_item_modifier")) {
             var gm = t.get("given_item_modifier");
-            for (JsonElement me : gm.isJsonArray() ? gm.getAsJsonArray() : new JsonArray()) {
+            JsonArray gl = new JsonArray(); if (gm.isJsonArray()) gl = gm.getAsJsonArray(); else gl.add(gm);
+            for (JsonElement me : gl) {
                 JsonObject m = me.getAsJsonObject();
                 String ty = m.get("type").getAsString();
                 if (ty.equals("minecraft:filtered")) continue; // post-condition that discards a failed result
@@ -58,8 +59,9 @@ public class TradeSetOracle {
         n.add(sig.toString());
         java.util.TreeSet<String> types = new java.util.TreeSet<>();
         if (t.has("merchant_predicate")) {
-            var p = t.getAsJsonObject("merchant_predicate").getAsJsonObject("predicate").getAsJsonObject("minecraft:predicates").getAsJsonArray("minecraft:villager/variant");
-            for (JsonElement e : p) types.add(e.getAsString().replace("minecraft:", ""));
+            var p = t.getAsJsonObject("merchant_predicate").getAsJsonObject("predicate").getAsJsonObject("minecraft:predicates").get("minecraft:villager/variant");
+            if (p.isJsonArray()) for (JsonElement e : p.getAsJsonArray()) types.add(e.getAsString().replace("minecraft:", ""));
+            else types.add(p.getAsString().replace("minecraft:", ""));
         }
         n.add(String.join(",", types));
         return n;
@@ -80,7 +82,7 @@ public class TradeSetOracle {
         var vt = StationFixtures.provider.lookupOrThrow(Registries.VILLAGER_TRADE);
         for (var t : GameFixtures.tagContents(vt, "villager_trade", named.key().location().getPath())) {
             try { a.add(norm(enc(net.minecraft.world.item.trading.VillagerTrade.CODEC, ((net.minecraft.core.Holder) t).value()).getAsJsonObject())); }
-            catch (Throwable e) { a.add("ERR " + e); }
+            catch (Throwable e) { a.add("ERR " + e + " " + java.util.Arrays.toString(java.util.Arrays.copyOf(e.getStackTrace(), 2))); }
         }
         r.add("trades", a);
         return StationFixtures.canon(r).toString();

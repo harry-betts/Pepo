@@ -31,6 +31,19 @@ fn modifier(m: &VillagerTradeModifier) -> String {
     }
 }
 
+/// Exact component constraint of the cost stack the villager asks for (vanilla `wants.components`), in the data-pack JSON form.
+fn wants_components(t: &VillagerTrade) -> String {
+    use pumpkin_data::data_component_impl::PotionContentsImpl;
+    let stack = pumpkin_core::entity::passive::villager::trade_cost_stack(t.wants.item, t.wants.count);
+    match stack.get_data_component::<PotionContentsImpl>() {
+        Some(p) => {
+            let name = p.potion_id.and_then(|id| pumpkin_data::potion::Potion::from_id(id as u8)).map_or("?", |p| p.name);
+            format!("{{\"minecraft:potion_contents\":{{\"potion\":\"minecraft:{name}\"}}}}")
+        }
+        None => String::new(),
+    }
+}
+
 fn trade(t: &VillagerTrade) -> Value {
     let (bid, bcount) = t.wants_b.as_ref().map_or((String::new(), 0), |b| (item_id(b.item), b.count));
     let mut types: Vec<&str> = t.allowed_types.iter().map(|v| v.to_name()).collect();
@@ -38,7 +51,7 @@ fn trade(t: &VillagerTrade) -> Value {
     json!([
         item_id(t.wants.item),
         t.wants.count,
-        "",
+        wants_components(t),
         bid,
         bcount,
         item_id(t.gives.item),
