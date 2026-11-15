@@ -1078,27 +1078,31 @@ pub trait ScreenHandler: Send + Sync {
                 let rest = self.safe_insert(idx, carried, n);
                 self.set_carried(rest);
             }
-        } else if self.may_pickup(idx, player) {
+        } else if slot.can_take_items(player) {
+            // a screen that forbids grabbing (deposit-only plugin GUI) still merges matching stacks into the slot
+            let grab = self.get_behaviour().can_grab_from_slot(idx);
             if carried.is_empty() {
-                let n = if secondary {
-                    clicked.item_count.div_ceil(2)
-                } else {
-                    clicked.item_count
-                };
-                if let Some(taken) = slot.try_take_stack_range(n, u8::MAX, player) {
-                    self.set_carried(taken.clone());
-                    slot.on_take_item(player, &taken);
+                if grab {
+                    let n = if secondary {
+                        clicked.item_count.div_ceil(2)
+                    } else {
+                        clicked.item_count
+                    };
+                    if let Some(taken) = slot.try_take_stack_range(n, u8::MAX, player) {
+                        self.set_carried(taken.clone());
+                        slot.on_take_item(player, &taken);
+                    }
                 }
             } else if self.may_place(idx, &carried) {
                 if clicked.are_items_and_components_equal(&carried) {
                     let n = if secondary { 1 } else { carried.item_count };
                     let rest = self.safe_insert(idx, carried, n);
                     self.set_carried(rest);
-                } else if carried.item_count <= slot.get_max_item_count_for_stack(&carried) {
+                } else if grab && carried.item_count <= slot.get_max_item_count_for_stack(&carried) {
                     self.set_carried(clicked);
                     slot.set_stack(carried);
                 }
-            } else if clicked.are_items_and_components_equal(&carried) {
+            } else if grab && clicked.are_items_and_components_equal(&carried) {
                 let room = carried.get_max_stack_size().saturating_sub(carried.item_count);
                 if let Some(taken) = slot.try_take_stack_range(clicked.item_count, room, player) {
                     let mut carried = carried;
