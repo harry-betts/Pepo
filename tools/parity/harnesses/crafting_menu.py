@@ -242,6 +242,72 @@ def special_cases():
     return out
 
 
+PACK = [
+    ["acme:t_blaze", {"type": "minecraft:crafting_transmute", "input": "minecraft:stick", "material": "minecraft:dirt",
+                      "result": {"id": "minecraft:blaze_rod", "count": 2, "components": {"minecraft:custom_name": "B"}},
+                      "material_count": {"min": 1, "max": 3}, "add_material_count_to_result": True}],
+    ["acme:t_keep", {"type": "minecraft:crafting_transmute", "input": "minecraft:diamond_helmet", "material": "minecraft:gold_nugget",
+                     "result": {}, "material_count": 2}],
+    ["acme:t_keep_name", {"type": "minecraft:crafting_transmute", "input": "minecraft:diamond_boots", "material": "minecraft:gold_nugget",
+                          "result": {"components": {"minecraft:custom_name": "Kept"}}}],
+    ["acme:d_helmet", {"type": "minecraft:crafting_dye", "target": "minecraft:diamond_chestplate", "dye": "#minecraft:dyes",
+                       "result": {"id": "minecraft:diamond_chestplate"}}],
+    ["acme:i_bone", {"type": "minecraft:crafting_imbue", "material": "minecraft:bone", "source": "minecraft:lingering_potion",
+                     "result": {"id": "minecraft:tipped_arrow", "count": 4}}],
+    ["acme:p", {"type": "minecraft:crafting_decorated_pot", "back": "minecraft:diamond", "left": "minecraft:emerald", "right": "minecraft:gold_ingot",
+                "front": "minecraft:iron_ingot", "result": {"id": "minecraft:decorated_pot", "components": {"minecraft:custom_name": "Pot"}}}],
+    ["acme:s_sword", {"type": "minecraft:crafting_shaped", "pattern": ["##", "##"], "key": {"#": "minecraft:dirt"},
+                      "result": {"id": "minecraft:diamond_sword", "components": {"minecraft:custom_name": "S", "minecraft:damage": 5,
+                                                                              "minecraft:enchantments": {"minecraft:sharpness": 2}}}}],
+    ["acme:sl", {"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:stone", "minecraft:dirt"],
+                 "result": {"id": "minecraft:diamond_axe", "count": 1, "components": {"minecraft:custom_name": "Axe", "minecraft:repair_cost": 3}}}],
+    ["acme:sd", {"type": "minecraft:crafting_special_shielddecoration", "banner": "minecraft:red_banner", "target": "minecraft:iron_ingot",
+                 "result": {"id": "minecraft:iron_ingot"}}],
+    ["acme:bc", {"type": "minecraft:crafting_special_bookcloning", "source": "minecraft:written_book", "material": "minecraft:book",
+                 "result": {"id": "minecraft:written_book"}}],
+]
+
+
+def pack_cases(rng):
+    pack = [[i, json.dumps(r)] for i, r in PACK]
+    grids = []
+    for n in (1, 2, 3):
+        grids.append([(1, stk("stick")), (2, stk("dirt", n))])
+        grids.append([(5, stk("stick", 3)), (9, stk("dirt", 3)), (3, stk("dirt", 2)), (7, stk("dirt", 4))])
+    grids.append([(1, stk("diamond_helmet")), (2, stk("gold_nugget")), (3, stk("gold_nugget"))])
+    grids.append([(1, stk("diamond_helmet", 1, damage=4, custom_name={"text": "H"})), (2, stk("gold_nugget", 2)), (3, stk("gold_nugget"))])
+    grids.append([(1, stk("diamond_helmet")), (2, stk("gold_nugget"))])
+    grids.append([(1, stk("diamond_boots", 1, damage=4, custom_name={"text": "Old"})), (2, stk("gold_nugget"))])
+    grids.append([(1, stk("diamond_boots")), (2, stk("gold_nugget", 5))])
+    for combo in (["red"], ["red", "blue"], ["white", "black", "green"]):
+        grids.append([(1, stk("diamond_chestplate"))] + [(2 + i, stk(d + "_dye")) for i, d in enumerate(combo)])
+        grids.append([(1, stk("diamond_chestplate", 1, dyed_color=0x336699))] + [(2 + i, stk(d + "_dye")) for i, d in enumerate(combo)])
+    for n in (1, 3):
+        grids.append([(i + 1, stk("bone", n) if i != 4 else stk("lingering_potion", 1, potion_contents={"potion": "minecraft:strength"})) for i in range(9)])
+    grids.append([(2, stk("diamond")), (4, stk("emerald")), (6, stk("gold_ingot")), (8, stk("iron_ingot"))])
+    grids.append([(2, stk("diamond", 2)), (4, stk("emerald", 3)), (6, stk("gold_ingot")), (8, stk("iron_ingot", 5))])
+    grids.append([(2, stk("diamond")), (4, stk("emerald")), (6, stk("gold_ingot")), (8, stk("iron_ingot")), (1, stk("dirt"))])
+    grids.append([(1, stk("dirt", 3)), (2, stk("dirt", 3)), (4, stk("dirt", 2)), (5, stk("dirt", 5))])
+    grids.append([(1, stk("dirt", 3)), (2, stk("dirt", 3)), (4, stk("dirt", 2))])
+    grids.append([(5, stk("stone", 2)), (6, stk("dirt", 3))])
+    grids.append([(1, stk("stone")), (2, stk("dirt")), (3, stk("dirt"))])
+    for layers in (0, 2):
+        grids.append([(1, stk("iron_ingot")), (2, sm.banner("red", layers))])
+        grids.append([(1, stk("iron_ingot", 2)), (2, sm.banner("red", layers))])
+    for gen in (0, 1, 2):
+        wb = stk("written_book", 1, written_book_content={"title": {"raw": "T"}, "author": "A", "generation": gen, "pages": [{"raw": "p1"}]})
+        grids.append([(1, wb), (2, stk("book")), (3, stk("book"))])
+        grids.append([(1, wb), (2, stk("book")), (3, stk("writable_book"))])
+    for cells in grids:
+        for sname in ("state", "take", "quick", "quick2", "take_put", "take_right"):
+            c = json.loads(case("craft3", cells, None, SCRIPTS[sname](10, 37)))
+            c["pack"] = pack
+            yield json.dumps(c, separators=(",", ":"), sort_keys=True)
+        c = json.loads(case("craft2", [(s_, st) for s_, st in cells if s_ <= 4], None, SCRIPTS["take"](9, 36)))
+        c["pack"] = pack
+        yield json.dumps(c, separators=(",", ":"), sort_keys=True)
+
+
 def corpus():
     rng = random.Random(0xC4A1)
     recipes, tags = jar()
@@ -288,6 +354,7 @@ def corpus():
                 for i, st in inv:
                     c["setup"].append({"m": i, "s": st})
                 yield json.dumps(c, separators=(",", ":"), sort_keys=True)
+    yield from pack_cases(rng)
     # random junk grids (mostly no recipe) and random recipe mixtures
     pool = [i.removeprefix("minecraft:") for i in items]
     for _ in range(1500):

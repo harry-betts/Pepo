@@ -176,7 +176,9 @@ fn transmute_result(
     let count =
         i32::from(result.map_or(1, |r| r.count)) + if add_material_count { materials } else { 0 };
     let output = RecipeResult {
-        item_id: result.map_or_else(|| source.item.registry_key.to_owned(), |r| r.id.to_owned()),
+        item_id: result
+            .filter(|r| !r.id.is_empty())
+            .map_or_else(|| source.item.registry_key.to_owned(), |r| r.id.to_owned()),
         count: u8::try_from(count).ok()?,
         pot_decorations: None,
         components: result.map_or(&[], |r| r.components),
@@ -188,6 +190,34 @@ fn transmute_result(
         return None;
     }
     Some(output)
+}
+
+/// Data pack `crafting_decorated_pot`: back/left/right/front ingredients on the plus-shaped slots.
+fn dynamic_pot_result(
+    inventory: &dyn RecipeInputInventory,
+    count: usize,
+    pot: &pumpkin_protocol::codec::recipe::OwnedDecoratedPotRecipe,
+) -> Option<RecipeResult> {
+    if count != 4 || inventory.get_width() != 3 || inventory.get_height() != 3 {
+        return None;
+    }
+    let ingredients = [&pot.back, &pot.left, &pot.right, &pot.front];
+    let mut sherds = [0u16; 4];
+    for (idx, position) in (1..=7).step_by(2).enumerate() {
+        let slot = inventory.get_stack(position);
+        if slot.is_empty() || !ingredients[idx].match_item(slot.item) {
+            return None;
+        }
+        sherds[idx] = slot.item.id;
+    }
+    Some(RecipeResult {
+        item_id: pot.result.item_id.clone(),
+        count: pot.result.count,
+        pot_decorations: Some(sherds),
+        source: None,
+        components: pot.result.patch.0,
+        remaining_items: Vec::new(),
+    })
 }
 
 /// Checks if a recipe pattern is symmetrical horizontally.
@@ -428,7 +458,7 @@ fn recipe_matches(
                 count: result.count,
                 pot_decorations: None,
                 source: None,
-                components: &[],
+                components: result.patch.0,
                 remaining_items: Vec::new(),
             })
         }
@@ -457,7 +487,7 @@ fn recipe_matches(
                 count: result.count,
                 pot_decorations: None,
                 source: None,
-                components: &[],
+                components: result.patch.0,
                 remaining_items: Vec::new(),
             })
         }
@@ -510,7 +540,17 @@ pub fn match_crafting_recipe(
 
     // Map cloning is the transmute form whose empty result keeps the input
     // item and whose material range allows more than one occupied map slot.
-    for recipe in RECIPES_SPECIAL {
+    // data pack special / dye / imbue / transmute recipes, compiled to the built-in table shape at load time
+    let dyn_recipes = provider.map(RecipeProvider::get_dynamic_recipes).unwrap_or_default();
+    let dyn_specials: Vec<&'static pumpkin_data::recipes::SpecialRecipe> = dyn_recipes
+        .iter()
+        .filter_map(|d| match d {
+            DynamicRecipe::SpecialCrafting(r) => Some(r.compiled),
+            DynamicRecipe::Transmute(r) => Some(r.compiled),
+            _ => None,
+        })
+        .collect();
+    for recipe in RECIPES_SPECIAL.iter().chain(dyn_specials.iter().copied()) {
         if recipe.kind == SpecialRecipeKind::BookCloning {
             let Some(source_ingredient) = recipe
                 .ingredients
@@ -1228,9 +1268,13 @@ pub fn match_crafting_recipe(
         }
     }
 
-    if let Some(provider) = provider {
-        let dynamic = provider.get_dynamic_recipes();
-        for recipe in &dynamic {
+    {
+        for recipe in &dyn_recipes {
+            if let DynamicRecipe::DecoratedPot(pot) = recipe
+                && let Some(result) = dynamic_pot_result(inventory, count, pot)
+            {
+                return Some(result);
+            }
             if let DynamicRecipe::Crafting(crafting) = recipe
                 && let Some(result) = recipe_matches(
                     GenericRecipe::Dynamic(crafting),

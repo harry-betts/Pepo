@@ -35,7 +35,7 @@ pub struct SmithingTableScreenHandler {
 /// A smithing recipe that matched the three inputs.
 enum SmithingMatch {
     /// Result item identifier and count.
-    Transform(String, u8),
+    Transform(String, u8, pumpkin_protocol::codec::recipe::StaticComponents),
     /// Trim pattern identifier.
     Trim(String),
 }
@@ -207,7 +207,11 @@ impl SmithingTableScreenHandler {
         if let Some(r) = builtin_transform {
             offer(
                 ("minecraft", r.id),
-                SmithingMatch::Transform(r.result.id.to_string(), r.result.count),
+                SmithingMatch::Transform(
+                    r.result.id.to_string(),
+                    r.result.count,
+                    pumpkin_protocol::codec::recipe::StaticComponents(r.result.components),
+                ),
             );
         }
         if let Some(r) = builtin_trim {
@@ -223,7 +227,7 @@ impl SmithingTableScreenHandler {
                 {
                     offer(
                         split_recipe_id(&r.recipe_id),
-                        SmithingMatch::Transform(r.result.item_id.clone(), r.result.count),
+                        SmithingMatch::Transform(r.result.item_id.clone(), r.result.count, r.result.patch),
                     );
                 }
                 DynamicRecipe::SmithingTrim(r)
@@ -282,12 +286,17 @@ impl SmithingTableScreenHandler {
             return;
         };
         let pattern = match found {
-            SmithingMatch::Transform(id, count) => {
+            SmithingMatch::Transform(id, count, patch) => {
                 let key = id.strip_prefix("minecraft:").unwrap_or(&id);
                 if let Some(target_item) = Item::from_registry_key(key) {
                     let mut result = base_stack;
                     result.item = target_item;
                     result.item_count = count;
+                    // `ItemStackTemplate.apply(count, base patch)`: the template's components override the base's
+                    for (component, value) in patch.0 {
+                        result.patch.retain(|(id, _)| id != component);
+                        result.patch.push((*component, Some(value.clone_dyn())));
+                    }
                     self.output_inventory.set_stack(0, result);
                 } else {
                     empty();

@@ -454,6 +454,9 @@ def order_corpus(rng):
                 yield case(menu, src, None, [button(b)], custom=2)
                 yield case(menu, src, None, [button(b), pick(1)], custom=2)
                 yield case(menu, src, None, [button(b), quick(1)], custom=2)
+    for b in (-1, 0, 1, 2):
+        for cl in ([button(b)], [button(b), pick(1)], [button(b), quick(1)]):
+            yield case(menu, S([(0, stk("granite", 2))]), None, cl, custom=2)
     for _ in range(1500):
         pool = [stk(i, rng.choice([1, 2, 64])) for i in ins] + [None]
         setup = S([(0, rng.choice(pool))] + [(m, rng.choice(pool)) for m in range(2, 8)])
@@ -471,6 +474,23 @@ def order_corpus(rng):
                 yield case(menu, setup, None, [pick(3)], custom=2)
                 if t.startswith("coast") or t.startswith("netherite"):
                     yield case(menu, setup, None, [quick(3)], custom=2)
+    # data pack transforms with absent template / addition (the slot must stay empty)
+    for base_ in ("iron_pickaxe", "iron_axe", "iron_shovel", "iron_hoe"):
+        for t_ in (None, "paper", "book"):
+            for a_ in (None, "gold_ingot", "diamond"):
+                setup = S([(0, stk(t_) if t_ else None), (1, stk(base_)), (2, stk(a_) if a_ else None)])
+                for cl in ([], [pick(3)], [quick(3)], [pick(3), pick(3)]):
+                    yield case(menu, setup, None, cl, custom=2)
+        for slot in (0, 1, 2):
+            for it_ in ("paper", "gold_ingot", base_, "dirt"):
+                yield case(menu, [], stk(it_), [pick(slot)], custom=2)
+                yield case(menu, S([(1, stk(base_))]), None, [quick(31)] if False else [], custom=2)
+    # data pack transform whose result components override / join the base's components
+    for t in ("paper",):
+        for bc in ({}, {"custom_name": {"text": "Mine"}}, {"damage": 3, "repair_cost": 1}, {"custom_name": {"text": "Mine"}, "damage": 9, "enchantments": {"minecraft:unbreaking": 1}}):
+            setup = S([(0, stk(t)), (1, stk("diamond_boots", 1, **bc)), (2, stk("gold_ingot"))])
+            for cl in ([], [pick(3)], [quick(3)]):
+                yield case(menu, setup, None, cl, custom=2)
     for _ in range(1500):
         pool0 = [stk(i) for i in tpl] + [None]
         pool1 = [stk(i) for i in bases] + [None]

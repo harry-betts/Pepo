@@ -3,7 +3,7 @@
 use pumpkin_core::data::datapack::recipe_loader::parse_recipe;
 use pumpkin_data::recipes::RecipeCategoryTypes;
 use pumpkin_protocol::codec::recipe::{
-    DynamicRecipe, OwnedCookingRecipe, OwnedCookingRecipeType, OwnedCraftingRecipe, OwnedTransmuteRecipe, OwnedRecipeIngredient, OwnedRecipeResult,
+    DynamicRecipe, OwnedCookingRecipe, OwnedCookingRecipeType, OwnedCraftingRecipe, OwnedDecoratedPotRecipe, OwnedTransmuteRecipe, OwnedRecipeIngredient, OwnedRecipeResult,
 };
 use serde_json::{Map, Value, json};
 use std::io::Write;
@@ -18,6 +18,14 @@ fn ing(i: &OwnedRecipeIngredient) -> Value {
                 json!(l)
             }
         }
+    }
+}
+
+fn compiled_ing(i: &pumpkin_data::recipes::RecipeIngredientTypes) -> Value {
+    use pumpkin_data::recipes::RecipeIngredientTypes as T;
+    match i {
+        T::Simple(s) | T::Tagged(s) => json!(s),
+        T::OneOf(l) => if l.len() == 1 { json!(l[0]) } else { json!(l) },
     }
 }
 
@@ -139,8 +147,30 @@ fn canon(type_name: &str, recipe: &DynamicRecipe) -> Value {
             }
             o.insert("pattern".into(), json!(r.pattern));
         }
-        DynamicRecipe::SpecialCrafting(_) => {
+        DynamicRecipe::SpecialCrafting(r) => {
+            use pumpkin_data::recipes::SpecialRecipeKind;
+            let role = |name: &str| r.compiled.ingredients.iter().find(|(n, _)| *n == name).map(|(_, i)| compiled_ing(i));
+            match r.compiled.kind {
+                SpecialRecipeKind::Dye | SpecialRecipeKind::Imbue => {
+                    common(&mut o, &r.category, &r.group);
+                    o.insert("res".into(), res(r.result.as_ref().unwrap()));
+                    let names: &[&str] = if r.compiled.kind == SpecialRecipeKind::Dye { &["target", "dye"] } else { &["material", "source"] };
+                    for n in names {
+                        o.insert((*n).into(), role(n).unwrap());
+                    }
+                }
+                _ => {
+                    o.insert("cat".into(), json!("misc"));
+                }
+            }
+        }
+        DynamicRecipe::DecoratedPot(OwnedDecoratedPotRecipe { back, left, right, front, result, .. }) => {
             o.insert("cat".into(), json!("misc"));
+            o.insert("grp".into(), json!(""));
+            for (n, i) in [("back", back), ("left", left), ("right", right), ("front", front)] {
+                o.insert(n.into(), ing(i));
+            }
+            o.insert("res".into(), res(result));
         }
         DynamicRecipe::Transmute(OwnedTransmuteRecipe { category, group, input, material, material_count, add_material_count_to_result, result, .. }) => {
             common(&mut o, category, group);

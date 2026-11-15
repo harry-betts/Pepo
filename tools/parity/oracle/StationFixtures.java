@@ -81,6 +81,11 @@ public final class StationFixtures {
             {"minecraft", "netherite_axe_smithing", tf(q("netherite_upgrade_smithing_template"), q("diamond_axe"), q("netherite_ingot"), "stick", 2)},
             {"acme", "coast_armor_trim_smithing_template_smithing_trim", tf(q("coast_armor_trim_smithing_template"), q("diamond_helmet"), "\"#minecraft:trim_materials\"", "iron_helmet", 1)},
             {"minecraft", "a_trim_first", tr(q("netherite_upgrade_smithing_template"), q("diamond_chestplate"), q("netherite_ingot"), "wild")},
+            {"acme", "r_notemplate", "{\"type\":\"minecraft:smithing_transform\",\"base\":\"minecraft:iron_pickaxe\",\"addition\":\"minecraft:gold_ingot\",\"result\":{\"id\":\"minecraft:golden_pickaxe\"}}"},
+            {"acme", "r_noadd", "{\"type\":\"minecraft:smithing_transform\",\"template\":\"minecraft:paper\",\"base\":\"minecraft:iron_axe\",\"result\":{\"id\":\"minecraft:golden_axe\"}}"},
+            {"acme", "r_onlybase", "{\"type\":\"minecraft:smithing_transform\",\"base\":\"minecraft:iron_shovel\",\"result\":{\"id\":\"minecraft:golden_shovel\"}}"},
+            {"acme", "q_comp", "{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"minecraft:granite\",\"result\":{\"id\":\"minecraft:diamond_sword\",\"count\":1,\"components\":{\"minecraft:custom_name\":\"Cut\",\"minecraft:damage\":7,\"minecraft:enchantments\":{\"minecraft:sharpness\":2}}}}"},
+            {"acme", "q_tf", "{\"type\":\"minecraft:smithing_transform\",\"template\":\"minecraft:paper\",\"base\":\"minecraft:diamond_boots\",\"addition\":\"minecraft:gold_ingot\",\"result\":{\"id\":\"minecraft:golden_boots\",\"components\":{\"minecraft:custom_name\":\"Smithed\",\"minecraft:repair_cost\":4}}}"},
             {"acme", "zz_late_trim", tr(q("netherite_upgrade_smithing_template"), q("diamond_leggings"), q("netherite_ingot"), "wild")},
         };
         return new String[][] {
@@ -98,8 +103,23 @@ public final class StationFixtures {
     /** A real RecipeManager holding the station recipes (stonecutting, smithing) of the jar in registry (path, namespace) order. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static synchronized net.minecraft.world.item.crafting.RecipeManager recipeManager(int custom) throws Exception {
-        if (custom == 0 && recipeManager != null) return recipeManager;
-        if (custom != 0 && customManagers.containsKey(custom)) return customManagers.get(custom);
+        return build(custom, null);
+    }
+
+    private static final java.util.Map<String, net.minecraft.world.item.crafting.RecipeManager> packManagers = new java.util.HashMap<>();
+
+    /** Every jar recipe plus the data pack recipes of `pack` (JSON array of [id, file text]); a pack id replaces a jar recipe of the same id. */
+    public static synchronized net.minecraft.world.item.crafting.RecipeManager packManager(String pack) throws Exception {
+        var cached = packManagers.get(pack);
+        if (cached != null) return cached;
+        var rm = build(100, com.google.gson.JsonParser.parseString(pack).getAsJsonArray());
+        packManagers.put(pack, rm);
+        return rm;
+    }
+
+    private static synchronized net.minecraft.world.item.crafting.RecipeManager build(int custom, JsonArray pack) throws Exception {
+        if (pack == null && custom == 0 && recipeManager != null) return recipeManager;
+        if (pack == null && custom != 0 && customManagers.containsKey(custom)) return customManagers.get(custom);
         var loc = SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
         TreeMap<String, net.minecraft.world.item.crafting.RecipeHolder<?>> out = new TreeMap<>();
         java.util.List<String[]> sources = new ArrayList<>();
@@ -111,6 +131,11 @@ public final class StationFixtures {
                     sources.add(new String[] {"minecraft", n.substring("data/minecraft/recipe/".length(), n.length() - 5), com.google.gson.JsonParser.parseReader(r).toString()});
                 }
             }
+        }
+        if (pack != null) for (JsonElement pe : pack) {
+            String id = pe.getAsJsonArray().get(0).getAsString();
+            int colon = id.indexOf(':');
+            sources.add(new String[] {id.substring(0, colon), id.substring(colon + 1), pe.getAsJsonArray().get(1).getAsString()});
         }
         if (custom != 0 && custom != 100) for (String[] c : customRecipes(custom)) sources.add(new String[] {c[0], c[1], c[2]});
         for (String[] src : sources) {
@@ -133,6 +158,7 @@ public final class StationFixtures {
         lookups.add(reg);
         var rm = new net.minecraft.world.item.crafting.RecipeManager(net.minecraft.core.HolderLookup.Provider.create(lookups.stream()));
         rm.finalizeRecipeLoading(net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
+        if (pack != null) return rm;
         if (custom != 0) { customManagers.put(custom, rm); return rm; }
         return recipeManager = rm;
     }

@@ -43,6 +43,7 @@ impl HostRecipeManager for PluginHostState {
                 item_id: result_stack.item.registry_key.to_string(),
                 count: result_stack.item_count,
                 components: None,
+                patch: Default::default(),
             },
         };
 
@@ -82,6 +83,7 @@ impl HostRecipeManager for PluginHostState {
                 item_id: result_stack.item.registry_key.to_string(),
                 count: result_stack.item_count,
                 components: None,
+                patch: Default::default(),
             },
         };
 
@@ -120,6 +122,7 @@ impl HostRecipeManager for PluginHostState {
                 item_id: result_stack.item.registry_key.to_string(),
                 count: result_stack.item_count,
                 components: None,
+                patch: Default::default(),
             },
         };
 

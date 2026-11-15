@@ -52,6 +52,7 @@ impl HostRecipeManagerWithStore<PluginHostState> for HasSelf<PluginHostState> {
                 item_id: result_stack.item.registry_key.to_string(),
                 count: result_stack.item_count,
                 components: None,
+                patch: Default::default(),
             },
         };
 
@@ -88,6 +89,7 @@ impl HostRecipeManagerWithStore<PluginHostState> for HasSelf<PluginHostState> {
                 item_id: result_stack.item.registry_key.to_string(),
                 count: result_stack.item_count,
                 components: None,
+                patch: Default::default(),
             },
         };
 
@@ -123,6 +125,7 @@ impl HostRecipeManagerWithStore<PluginHostState> for HasSelf<PluginHostState> {
                 item_id: result_stack.item.registry_key.to_string(),
                 count: result_stack.item_count,
                 components: None,
+                patch: Default::default(),
             },
         };
 
