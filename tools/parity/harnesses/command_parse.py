@@ -13,6 +13,22 @@ AREA = "pumpkin-command parsing, argument types and error keys (default dispatch
 ORACLE = "CommandParseOracle"
 PROBE = "command_parse"
 
+# Intentionally NOT registered in Pumpkin (DEVIATIONS.md, KNOWN_ISSUES #19): vanilla development/profiling commands.
+# A mismatching case of these is reported under "documented exclusion set", never silently dropped.
+EXCLUDED_COMMANDS = {"jfr", "perf"}
+EXCLUDED_TEST_SUBCOMMANDS = {"create", "pos", "clearall", "clearthat", "clearthese", "resetclosest", "resetthat", "resetthese",
+                             "runclosest", "runthat", "runthese", "runfailed", "runmultiple", "verify", "locate", "export",
+                             "exportclosest", "exportthat", "exportthese", "stop-unregistered"}
+EXCLUSION_NOTE = "/jfr, /perf and the /test subcommands " + ", ".join(sorted(EXCLUDED_TEST_SUBCOMMANDS - {"stop-unregistered"})) + " (not registered)"
+
+
+def excluded(case):
+    t = case.lstrip("/").split()
+    if not t:
+        return False
+    return t[0] in EXCLUDED_COMMANDS or (t[0] == "test" and len(t) > 1 and t[1] in EXCLUDED_TEST_SUBCOMMANDS)
+
+
 # value pools per argument type class: GOOD values first (the first one is used to fill paths), then edge/bad values
 SEL = ["@a[distance=..5]", "@e[type=zombie,limit=1]", "@e[type=!player,sort=nearest]", "@a[x=1,y=2,z=3,dx=4]", "@e[scores={a=1..5}]",
        "@e[nbt={a:1b}]", "@e[tag=a,tag=!b]", "@e[team=red]", "@a[gamemode=creative]", "@a[level=3..]", "@e[predicate=foo:bar]",

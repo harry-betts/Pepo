@@ -15,6 +15,7 @@ pub mod entity;
 pub mod entity_anchor;
 pub mod entity_selector;
 pub mod function;
+pub mod message;
 pub mod game_profile;
 pub mod objective;
 pub mod operation;
