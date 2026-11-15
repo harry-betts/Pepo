@@ -7136,7 +7136,10 @@ impl World {
             });
         }
 
+        // Vanilla only `LiquidBlock.neighborChanged` schedules a fluid tick from a neighbour update; blocks that merely
+        // hold a fluid (waterlogged blocks, kelp, seagrass) schedule it in their own `updateShape`.
         if let Some(fluid) = fluid
+            && (block.id == Block::WATER.id || block.id == Block::LAVA.id)
             && let Some(pumpkin_fluid) = self.block_registry.get_pumpkin_fluid(fluid.id)
         {
             pumpkin_fluid.on_neighbor_update(self, fluid, position, false);
