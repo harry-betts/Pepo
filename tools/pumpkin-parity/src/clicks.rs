@@ -294,6 +294,82 @@ pub fn bundle(corpus: &str, out: &mut impl Write) {
     }
 }
 
+/// One mount equipment slot (saddle / body armor) as a single-slot container, backed by a plain stack. The accepted items are
+/// Pumpkin's own `Mob::is_equippable_in_slot` rule (Equippable slot + allowed entities) plus the mount's `can_use_slot` rule.
+struct MountEquip {
+    stack: Mutex<ItemStack>,
+    slot: EquipmentSlot,
+    entity: &'static pumpkin_data::entity::EntityType,
+    /// `can_use_slot` of the slot: `true` when the mount may use it right now.
+    usable: bool,
+}
+
+impl pumpkin_inventory::Clearable for MountEquip {
+    fn clear(&self) {
+        *self.stack.lock().unwrap() = ItemStack::EMPTY.clone();
+    }
+}
+
+impl Inventory for MountEquip {
+    fn size(&self) -> usize {
+        1
+    }
+    fn is_empty(&self) -> bool {
+        self.stack.lock().unwrap().is_empty()
+    }
+    fn get_stack(&self, _slot: usize) -> ItemStack {
+        self.stack.lock().unwrap().clone()
+    }
+    fn remove_stack(&self, _slot: usize) -> ItemStack {
+        std::mem::replace(&mut *self.stack.lock().unwrap(), ItemStack::EMPTY.clone())
+    }
+    fn remove_stack_specific(&self, _slot: usize, amount: u8) -> ItemStack {
+        let mut s = self.stack.lock().unwrap();
+        if s.is_empty() || amount == 0 {
+            return ItemStack::EMPTY.clone();
+        }
+        s.split(amount)
+    }
+    fn set_stack(&self, _slot: usize, stack: ItemStack) {
+        *self.stack.lock().unwrap() = stack;
+    }
+    fn get_max_count_per_stack(&self) -> u8 {
+        1
+    }
+    fn is_valid_slot_for(&self, _slot: usize, stack: &ItemStack) -> bool {
+        pumpkin_core::entity::mob::equipment::is_equippable_in_slot(self.entity, stack, &self.slot) && self.usable
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+/// Mount menu (HorseInventoryMenu / NautilusInventoryMenu). `kind` picks the entity type and its `can_use_slot` rule
+/// (horse/llama: always; donkey/camel: saddle needs alive, adult, tamed; nautilus: saddle and body armor need it).
+fn mount_handler(c: &Value, inv: &Arc<PlayerInventory>) -> Box<dyn ScreenHandler> {
+    use pumpkin_data::entity::EntityType;
+    let kind = c["kind"].as_str().unwrap();
+    let cols = c["cols"].as_u64().unwrap_or(0) as usize;
+    let ok = c.get("alive").is_none_or(|v| v.as_bool().unwrap()) && !c["baby"].as_bool().unwrap_or(false) && c["tamed"].as_bool().unwrap_or(false);
+    let (entity, saddle_gate, body_gate) = match kind {
+        "horse" => (&EntityType::HORSE, false, false),
+        "llama" => (&EntityType::LLAMA, false, false),
+        "donkey" => (&EntityType::DONKEY, true, false),
+        _ => (&EntityType::NAUTILUS, true, true),
+    };
+    let mk = |slot: EquipmentSlot, gate: bool| -> Arc<dyn Inventory> {
+        Arc::new(MountEquip { stack: Mutex::new(ItemStack::EMPTY.clone()), slot, entity, usable: !gate || ok })
+    };
+    let saddle = mk(EquipmentSlot::SADDLE, saddle_gate);
+    let body = mk(EquipmentSlot::BODY, body_gate);
+    let cont: Arc<dyn Inventory> = Arc::new(SimpleInventory::new(pumpkin_inventory::mount_screen_handler::MountScreenHandler::get_inventory_size(cols)));
+    if kind == "nautilus" {
+        Box::new(pumpkin_inventory::mount_screen_handler::NautilusInventoryScreenHandler::new(1, inv, cont, saddle, body, cols))
+    } else {
+        Box::new(pumpkin_inventory::mount_screen_handler::MountScreenHandler::new(1, inv, cont, saddle, body, cols))
+    }
+}
+
 pub fn run(corpus: &str, out: &mut impl Write) {
     if std::env::var_os("PARITY_PANIC").is_none() {
         std::panic::set_hook(Box::new(|_| {}));
@@ -372,6 +448,7 @@ fn one(line: &str) -> Value {
                 h.on_close = Some(Box::new(move || r.lock().unwrap().closed = true));
                 Box::new(h)
             }
+            "mount" => mount_handler(&c, &inv),
             "player" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
             "craft2" => Box::new(PlayerScreenHandler::new(&inv, None, 1, pack.clone())),
             "stonecutter" => Box::new(pumpkin_inventory::stonecutter_screen_handler::StonecutterScreenHandler::new(1, &inv, custom.clone())),

@@ -9,6 +9,7 @@ mod block_flags;
 mod container_component;
 mod clientbound;
 mod clicks;
+mod trade_sets;
 mod villager;
 mod clock_marker;
 mod combat;
@@ -153,6 +154,7 @@ fn main() {
         "xp" => xp::run(&corpus, &mut out),
         "clicks" => clicks::run(&corpus, &mut out),
         "villager" => villager::run(&corpus, &mut out),
+        "trade_sets" => trade_sets::run(&corpus, &mut out),
         "bundle" => clicks::bundle(&corpus, &mut out),
         "grindstone" => stations::grindstone(&corpus, &mut out),
         "stonecutter" => stations::stonecutter(&corpus, &mut out),

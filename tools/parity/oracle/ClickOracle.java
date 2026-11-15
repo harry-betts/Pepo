@@ -31,6 +31,71 @@ public class ClickOracle {
         @Override public void slotsChanged(net.minecraft.world.Container c) { }
     }
 
+
+    /** Mount stand-ins (real Horse/Donkey/Llama/Nautilus classes allocated without a constructor, as ClickPlayer): alive/baby/tamed come
+     *  from the case instead of synched entity data, equipment sounds are dropped. canUseSlot, isEquippableInSlot (Equippable
+     *  component slot + allowed entities), createEquipmentSlotContainer and the menus are the unmodified vanilla code. */
+    interface MountFlags { }
+    static final class StubHorse extends net.minecraft.world.entity.animal.equine.Horse implements MountFlags {
+        boolean alive = true, baby, tamed;
+        private StubHorse() { super(null, null); }
+        @Override public boolean isAlive() { return alive; }
+        @Override public int getAge() { return baby ? -1 : 0; }
+        @Override public boolean isTamed() { return tamed; }
+        @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
+        @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
+        @Override public void setPersistenceRequired() { }
+    }
+    static final class StubDonkey extends net.minecraft.world.entity.animal.equine.Donkey implements MountFlags {
+        boolean alive = true, baby, tamed;
+        private StubDonkey() { super(null, null); }
+        @Override public boolean isAlive() { return alive; }
+        @Override public int getAge() { return baby ? -1 : 0; }
+        @Override public boolean isTamed() { return tamed; }
+        @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
+        @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
+        @Override public void setPersistenceRequired() { }
+    }
+    static final class StubLlama extends net.minecraft.world.entity.animal.equine.Llama implements MountFlags {
+        boolean alive = true, baby, tamed;
+        private StubLlama() { super(null, null); }
+        @Override public boolean isAlive() { return alive; }
+        @Override public int getAge() { return baby ? -1 : 0; }
+        @Override public boolean isTamed() { return tamed; }
+        @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
+        @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
+        @Override public void setPersistenceRequired() { }
+    }
+    static final class StubNautilus extends net.minecraft.world.entity.animal.nautilus.Nautilus implements MountFlags {
+        boolean alive = true, baby, tamed;
+        private StubNautilus() { super(null, null); }
+        @Override public boolean isAlive() { return alive; }
+        @Override public int getAge() { return baby ? -1 : 0; }
+        @Override public boolean isTame() { return tamed; }
+        @Override public void onEquipItem(net.minecraft.world.entity.EquipmentSlot s, ItemStack a, ItemStack b) { }
+        @Override public void setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot s) { }
+        @Override public void setPersistenceRequired() { }
+    }
+
+    static net.minecraft.world.inventory.AbstractContainerMenu mountMenu(JsonObject c, Inventory inv) {
+        String kind = c.get("kind").getAsString();
+        int cols = c.has("cols") ? c.get("cols").getAsInt() : 0;
+        boolean alive = !c.has("alive") || c.get("alive").getAsBoolean(), baby = c.has("baby") && c.get("baby").getAsBoolean(), tamed = c.has("tamed") && c.get("tamed").getAsBoolean();
+        net.minecraft.world.SimpleContainer cont = new net.minecraft.world.SimpleContainer(net.minecraft.world.inventory.AbstractMountInventoryMenu.getInventorySize(cols));
+        net.minecraft.world.entity.LivingEntity m;
+        net.minecraft.world.entity.EntityType<?> type;
+        switch (kind) {
+            case "horse" -> { var h = GameFixtures.alloc(StubHorse.class); h.alive = alive; h.baby = baby; h.tamed = tamed; m = h; type = net.minecraft.world.entity.EntityTypes.HORSE; }
+            case "donkey" -> { var h = GameFixtures.alloc(StubDonkey.class); h.alive = alive; h.baby = baby; h.tamed = tamed; m = h; type = net.minecraft.world.entity.EntityTypes.DONKEY; }
+            case "llama" -> { var h = GameFixtures.alloc(StubLlama.class); h.alive = alive; h.baby = baby; h.tamed = tamed; m = h; type = net.minecraft.world.entity.EntityTypes.LLAMA; }
+            default -> { var h = GameFixtures.alloc(StubNautilus.class); h.alive = alive; h.baby = baby; h.tamed = tamed; m = h; type = net.minecraft.world.entity.EntityTypes.NAUTILUS; }
+        }
+        GameFixtures.set(m, net.minecraft.world.entity.Entity.class, "type", type);
+        GameFixtures.set(m, net.minecraft.world.entity.LivingEntity.class, "equipment", new net.minecraft.world.entity.EntityEquipment());
+        if (kind.equals("nautilus")) return new net.minecraft.world.inventory.NautilusInventoryMenu(1, inv, cont, (net.minecraft.world.entity.animal.nautilus.AbstractNautilus) m, 0);
+        return new net.minecraft.world.inventory.HorseInventoryMenu(1, inv, cont, (net.minecraft.world.entity.animal.equine.AbstractHorse) m, cols);
+    }
+
     static JsonElement enc(ItemStack s) {
         JsonElement v = StationFixtures.view(s);
         if (!v.isJsonObject()) return v;
@@ -164,6 +229,7 @@ public class ClickOracle {
                     try { for (JsonElement oe : c.getAsJsonArray("offers")) merchant.offers.add(offer(oe.getAsJsonObject())); } catch (Exception ex) { throw new RuntimeException(ex); }
                     menu = new net.minecraft.world.inventory.MerchantMenu(1, inv, merchant);
                 }
+                case "mount" -> menu = mountMenu(c, inv);
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
                 case "ender" -> menu = ChestMenu.threeRows(1, inv, new net.minecraft.world.inventory.PlayerEnderChestContainer());
                 case "shulker" -> menu = new net.minecraft.world.inventory.ShulkerBoxMenu(1, inv, new net.minecraft.world.SimpleContainer(27));
@@ -262,6 +328,7 @@ public class ClickOracle {
         PrintStream realOut = System.out;
         System.setOut(System.err);
         StationFixtures.init();
+        GameFixtures.bindTags(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE, "entity_type"); // Equippable.allowed_entities tags (mount slots)
         PrintStream out = new PrintStream(new BufferedOutputStream(realOut, 1 << 16), false, "UTF-8");
         java.util.List<String> lines = StationFixtures.lines(args[0]);
         String[] res = new String[lines.size()];
