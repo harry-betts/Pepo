@@ -158,7 +158,7 @@ def register(add, ctx):
         fl(f"fluidx_onto_lava_double_{nm}", (100,), lambda ox, lo=lo, up=up, nm=nm: [put(ox, 3, Y, 6, "lava"), put(ox, 4, Y, 6, lo), put(ox, 5 if nm == "red_bed" else 4, Y if nm == "red_bed" else Y + 1, 6, up)])
 
     # ------------------------------------------------------------------ waterlogging
-    wl = ["oak_slab[type=bottom]", "oak_slab[type=top]", "oak_slab[type=double]", "oak_stairs[facing=east,half=bottom]", "oak_stairs[facing=west,half=top,shape=inner_left]",
+    wl = ["oak_slab[type=bottom]", "oak_slab[type=top]", "oak_slab[type=double]", "oak_stairs[facing=east,half=bottom]", "oak_stairs[facing=west,half=top]",
           "oak_fence", "glass_pane", "iron_bars", "chain[axis=x]", "lantern", "soul_lantern[hanging=true]", "campfire", "oak_sign", "oak_wall_sign[facing=east]", "ladder[facing=north]",
           "scaffolding", "sea_pickle[pickles=3]", "candle[candles=2]", "conduit", "lightning_rod[facing=up]", "chest", "ender_chest", "barrier", "tube_coral_fan", "tube_coral_wall_fan[facing=east]",
           "big_dripleaf", "pointed_dripstone[vertical_direction=up]", "oak_trapdoor[open=false,half=bottom]", "oak_trapdoor[open=true,half=top,facing=east]", "cobblestone_wall",
