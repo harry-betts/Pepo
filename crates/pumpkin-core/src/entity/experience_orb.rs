@@ -120,6 +120,9 @@ impl ExperienceOrbEntity {
         while amount > 0 {
             let i = Self::round_to_orb_size(amount);
             amount -= i;
+            // vanilla `tryMergeToExisting` draws `level.random.nextInt(40)` for every orb chunk (orb merging itself
+            // is not implemented); keeps the shared world stream in vanilla order
+            world.random_int(ORB_MERGE_DRAW_BOUND);
             let orb = Arc::new(Self::new_with_direction(world, position, direction, i));
             world.spawn_entity(orb);
         }
@@ -160,6 +163,15 @@ impl ExperienceOrbEntity {
         entity.velocity_dirty.store(true, Ordering::SeqCst);
     }
 
+    /// The `Level.random` draws `ExperienceOrb.award` makes for `amount` points (one `nextInt(40)` per orb chunk), for
+    /// the parity probes; `spawn_with_direction` makes the same draws on the world stream.
+    pub fn award_level_draws(mut amount: u32, mut next_int: impl FnMut(i32) -> i32) {
+        while amount > 0 {
+            amount -= Self::round_to_orb_size(amount);
+            next_int(ORB_MERGE_DRAW_BOUND);
+        }
+    }
+
     const fn round_to_orb_size(value: u32) -> u32 {
         if value >= 2477 {
             2477
@@ -186,6 +198,8 @@ impl ExperienceOrbEntity {
         }
     }
 }
+
+const ORB_MERGE_DRAW_BOUND: i32 = 40;
 
 fn closest_free_center(
     allowed_centers: BoundingBox,

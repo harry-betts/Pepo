@@ -147,6 +147,29 @@ public final class GameFixtures {
         } catch (Exception e) { throw new RuntimeException(e); }
     }
 
+    /** Holders of one data pack tag (nested tags flattened), in listed order. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static java.util.List<net.minecraft.core.Holder> tagContents(net.minecraft.core.HolderLookup.RegistryLookup lookup, String dir, String tag) {
+        try {
+            var loc = net.minecraft.SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
+            java.util.Map<String, com.google.gson.JsonObject> raw = new java.util.HashMap<>();
+            try (var zip = new java.util.zip.ZipFile(new java.io.File(loc.toURI()))) {
+                String prefix = "data/minecraft/tags/" + dir + "/";
+                for (var e : java.util.Collections.list(zip.entries())) {
+                    String n = e.getName();
+                    if (n.startsWith(prefix) && n.endsWith(".json")) {
+                        try (var r = new java.io.InputStreamReader(zip.getInputStream(e))) {
+                            raw.put(n.substring(prefix.length(), n.length() - 5), com.google.gson.JsonParser.parseReader(r).getAsJsonObject());
+                        }
+                    }
+                }
+            }
+            java.util.LinkedHashSet<net.minecraft.core.Holder> acc = new java.util.LinkedHashSet<>();
+            resolveLookup(lookup, raw, tag, acc, new java.util.HashSet<>());
+            return new java.util.ArrayList<>(acc);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void resolveLookup(net.minecraft.core.HolderLookup.RegistryLookup reg, java.util.Map<String, com.google.gson.JsonObject> raw, String tag,
                                       java.util.Set<net.minecraft.core.Holder> acc, java.util.Set<String> seen) {

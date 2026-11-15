@@ -435,7 +435,7 @@ impl BedrockClient {
                                 break;
                             };
                                 let trade = recipe_id.0.saturating_sub(1) as usize;
-                                if trade >= handler.offers.len() {
+                                if trade >= handler.offer_count() {
                                     result = 1;
                                     break;
                                 }

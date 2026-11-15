@@ -77,8 +77,9 @@ pub struct SmithingTransformRecipeStruct {
     result: RecipeResultStruct,
 }
 
-impl ToTokens for SmithingTransformRecipeStruct {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
+impl SmithingTransformRecipeStruct {
+    fn tokens_with_id(&self, id: &str) -> TokenStream {
+        let mut tokens = TokenStream::new();
         let template = self.template.to_token_stream();
         let base = self.base.to_token_stream();
         let addition = self.addition.to_token_stream();
@@ -86,12 +87,14 @@ impl ToTokens for SmithingTransformRecipeStruct {
 
         tokens.extend(quote! {
             SmithingTransformRecipe {
+                id: #id,
                 template: #template,
                 base: #base,
                 addition: #addition,
                 result: #result,
             }
         });
+        tokens
     }
 }
 
@@ -104,8 +107,9 @@ pub struct SmithingTrimRecipeStruct {
     pattern: String,
 }
 
-impl ToTokens for SmithingTrimRecipeStruct {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
+impl SmithingTrimRecipeStruct {
+    fn tokens_with_id(&self, id: &str) -> TokenStream {
+        let mut tokens = TokenStream::new();
         let template = self.template.to_token_stream();
         let base = self.base.to_token_stream();
         let addition = self.addition.to_token_stream();
@@ -113,12 +117,14 @@ impl ToTokens for SmithingTrimRecipeStruct {
 
         tokens.extend(quote! {
             SmithingTrimRecipe {
+                id: #id,
                 template: #template,
                 base: #base,
                 addition: #addition,
                 pattern: #pattern,
             }
         });
+        tokens
     }
 }
 
@@ -133,8 +139,9 @@ pub struct StonecuttingRecipeStruct {
     result: RecipeResultStruct,
 }
 
-impl ToTokens for StonecuttingRecipeStruct {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
+impl StonecuttingRecipeStruct {
+    fn tokens_with_id(&self, id: &str) -> TokenStream {
+        let mut tokens = TokenStream::new();
         let group = if let Some(group) = &self.group {
             quote! { Some(#group) }
         } else {
@@ -145,11 +152,13 @@ impl ToTokens for StonecuttingRecipeStruct {
 
         tokens.extend(quote! {
             StonecutterRecipe {
+                id: #id,
                 group: #group,
                 ingredient: #ingredient,
                 result: #result,
             }
         });
+        tokens
     }
 }
 
@@ -766,10 +775,10 @@ pub fn build() -> TokenStream {
                 cooking_recipes.push(smelting_token);
             }
             RecipeTypes::SmithingTransform(recipe) => {
-                smithing_transform_recipes.push(recipe.to_token_stream());
+                smithing_transform_recipes.push(recipe.tokens_with_id(recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id)));
             }
             RecipeTypes::SmithingTrim(recipe) => {
-                smithing_trim_recipes.push(recipe.to_token_stream());
+                smithing_trim_recipes.push(recipe.tokens_with_id(recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id)));
             }
             RecipeTypes::Smoking(recipe) => {
                 let mut common_cooking_token = TokenStream::new();
@@ -782,7 +791,7 @@ pub fn build() -> TokenStream {
                 cooking_recipes.push(smoking_token);
             }
             RecipeTypes::Stonecutting(recipe) => {
-                stonecutting_recipes.push(recipe.to_token_stream());
+                stonecutting_recipes.push(recipe.tokens_with_id(recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id)));
             }
             RecipeTypes::CraftingSpecial
             | RecipeTypes::CraftingSpecialBannerDuplicate
@@ -896,6 +905,8 @@ pub fn build() -> TokenStream {
 
         #[derive(Clone, Debug, Serialize)]
         pub struct StonecutterRecipe {
+            /// Path of the vanilla recipe identifier (namespace `minecraft`); data pack merging sorts by it.
+            pub id: &'static str,
             pub group: Option<&'static str>,
             pub ingredient: RecipeIngredientTypes,
             pub result: RecipeResultStruct,
@@ -1009,6 +1020,8 @@ pub fn build() -> TokenStream {
 
         #[derive(Clone, Debug, Serialize)]
         pub struct SmithingTrimRecipe {
+            /// Path of the vanilla recipe identifier (namespace `minecraft`); data pack merging sorts by it.
+            pub id: &'static str,
             pub template: RecipeIngredientTypes,
             pub base: RecipeIngredientTypes,
             pub addition: RecipeIngredientTypes,
@@ -1037,6 +1050,8 @@ pub fn build() -> TokenStream {
 
         #[derive(Clone, Debug, Serialize)]
         pub struct SmithingTransformRecipe {
+            /// Path of the vanilla recipe identifier (namespace `minecraft`); data pack merging sorts by it.
+            pub id: &'static str,
             pub template: RecipeIngredientTypes,
             pub base: RecipeIngredientTypes,
             pub addition: RecipeIngredientTypes,

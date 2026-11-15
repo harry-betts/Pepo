@@ -12,13 +12,62 @@
 use std::{any::Any, sync::Arc};
 
 use crate::inventory::Inventory;
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::{item_stack::ItemStack, screen::WindowType};
 
 use crate::{
+    slot::Slot,
     player::player_inventory::PlayerInventory,
     screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour},
     slot::NormalSlot,
 };
+
+/// `ShulkerBoxSlot`: `mayPlace` is `Item.canFitInsideContainerItems`, false for shulker boxes (a `BlockItem` of a
+/// `ShulkerBoxBlock`).
+pub struct ShulkerBoxSlot(NormalSlot);
+
+impl Slot for ShulkerBoxSlot {
+    fn get_inventory(&self) -> Arc<dyn Inventory> {
+        self.0.get_inventory()
+    }
+
+    fn get_index(&self) -> usize {
+        self.0.get_index()
+    }
+
+    fn set_id(&self, id: usize) {
+        self.0.set_id(id);
+    }
+
+    fn can_insert(&self, stack: &ItemStack) -> bool {
+        !stack
+            .item
+            .has_tag(&pumpkin_data::tag::Item::MINECRAFT_SHULKER_BOXES)
+    }
+
+    fn mark_dirty(&self) {
+        self.0.mark_dirty();
+    }
+}
+
+/// Creates a shulker box container (`ShulkerBoxMenu`: 27 slots that refuse shulker boxes).
+pub fn create_shulker_box(
+    sync_id: u8,
+    player_inventory: &Arc<PlayerInventory>,
+    inventory: Arc<dyn Inventory>,
+    player: &dyn InventoryPlayer,
+) -> GenericContainerScreenHandler {
+    GenericContainerScreenHandler::new(
+        WindowType::ShulkerBox,
+        sync_id,
+        player_inventory,
+        inventory,
+        3,
+        9,
+        player.is_spectator(),
+        true,
+    )
+}
 
 /// Creates a generic 9x3 container (single chest).
 ///
@@ -37,6 +86,7 @@ pub fn create_generic_9x3(
         3,
         9,
         player.is_spectator(),
+        false,
     )
 }
 
@@ -57,6 +107,7 @@ pub fn create_generic_9x6(
         6,
         9,
         player.is_spectator(),
+        false,
     )
 }
 
@@ -77,6 +128,7 @@ pub fn create_generic_3x3(
         3,
         3,
         player.is_spectator(),
+        false,
     )
 }
 
@@ -95,6 +147,7 @@ pub fn create_crafter_3x3(
         3,
         3,
         player.is_spectator(),
+        false,
     )
 }
 
@@ -115,6 +168,7 @@ pub fn create_hopper(
         1,
         5,
         player.is_spectator(),
+        false,
     )
 }
 
@@ -131,6 +185,8 @@ pub struct GenericContainerScreenHandler {
     pub columns: u8,
     /// Whether the opener is in spectator mode.
     pub is_spectator: bool,
+    /// Shulker box menu: slots refuse shulker boxes.
+    shulker: bool,
     /// Core screen handler behavior (slots, sync ID, listeners).
     behaviour: ScreenHandlerBehaviour,
 }
@@ -154,12 +210,14 @@ impl GenericContainerScreenHandler {
         rows: u8,
         columns: u8,
         is_spectator: bool,
+        shulker: bool,
     ) -> Self {
         let mut handler = Self {
             inventory,
             rows,
             columns,
             is_spectator,
+            shulker,
             behaviour: ScreenHandlerBehaviour::new(sync_id, Some(screen_type)),
         };
 
@@ -178,10 +236,12 @@ impl GenericContainerScreenHandler {
     fn add_inventory_slots(&mut self) {
         for i in 0..self.rows {
             for j in 0..self.columns {
-                self.add_slot(Arc::new(NormalSlot::new(
-                    self.inventory.clone(),
-                    (j + i * self.columns) as usize,
-                )));
+                let slot = NormalSlot::new(self.inventory.clone(), (j + i * self.columns) as usize);
+                if self.shulker {
+                    self.add_slot(Arc::new(ShulkerBoxSlot(slot)));
+                } else {
+                    self.add_slot(Arc::new(slot));
+                }
             }
         }
     }
@@ -224,17 +284,19 @@ impl ScreenHandler for GenericContainerScreenHandler {
             let mut slot_stack = slot.get_stack();
             stack_left = slot_stack.clone();
 
-            if slot_index < i32::from(self.rows * 9) {
+            // the container part is rows x columns slots (chest rows * 9, hopper 5, dispenser 9, shulker 27)
+            let size = i32::from(self.rows) * i32::from(self.columns);
+            if slot_index < size {
                 // Move from inventory to player area (end)
                 if !self.insert_item(
                     &mut slot_stack,
-                    (self.rows * 9).into(),
+                    size,
                     self.get_behaviour().slots.len() as i32,
                     true,
                 ) {
                     return ItemStack::EMPTY.clone();
                 }
-            } else if !self.insert_item(&mut slot_stack, 0, (self.rows * 9).into(), false) {
+            } else if !self.insert_item(&mut slot_stack, 0, size, false) {
                 // Move from player area to inventory (start)
                 return ItemStack::EMPTY.clone();
             }

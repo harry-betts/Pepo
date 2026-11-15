@@ -574,7 +574,7 @@ impl ScreenHandlerFactory for WanderingTraderEntity {
         }));
 
         let update_weak = self_weak.clone();
-        handler.on_trade_updated = Some(Box::new(move |has_result| {
+        handler.set_on_trade_updated(move |has_result| {
             let Some(trader) = update_weak.upgrade() else {
                 return;
             };
@@ -588,7 +588,7 @@ impl ScreenHandlerFactory for WanderingTraderEntity {
                     Sound::EntityWanderingTraderNo
                 });
             }
-        }));
+        });
 
         let close_weak = self_weak.clone();
         handler.on_close = Some(Box::new(move || {
@@ -602,13 +602,13 @@ impl ScreenHandlerFactory for WanderingTraderEntity {
         }));
 
         let trade_weak = self_weak;
-        handler.on_trade = Some(Box::new(move |offer_index| {
+        handler.set_on_trade(move |offer_index| {
             let trade_weak = trade_weak.clone();
             let world = world.clone();
             if let Some(trader) = trade_weak.upgrade() {
                 trader.complete_trade(offer_index, &world, player_uuid);
             }
-        }));
+        });
 
         Some(Arc::new(std::sync::Mutex::new(handler)) as SharedScreenHandler)
     }

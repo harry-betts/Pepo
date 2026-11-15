@@ -515,3 +515,29 @@ fn center_chunk_pyramid_prioritized_ahead_of_outer_rings() {
         "Inner ring Full chunks must not be preempted by outer-ring Empty tasks"
     );
 }
+
+#[test]
+fn dag_reset_only_when_quiescent_and_frees_slots() {
+    let mut graph = DAG::default();
+    let keys: Vec<NodeKey> = (0..4000)
+        .map(|i| graph.nodes.insert(Node::new(ChunkPos::new(i, 0), StagedChunkEnum::Empty)))
+        .collect();
+    for pair in keys.windows(2) {
+        graph.add_edge(pair[0], pair[1]);
+    }
+    assert!(graph.slot_capacity() >= 4000);
+    // live nodes: refuse
+    assert!(!graph.reset_if_quiescent());
+    assert!(graph.nodes.contains_key(keys[0]));
+    for &k in &keys {
+        graph.fast_drop_node(k);
+    }
+    assert!(graph.is_quiescent());
+    assert!(graph.reset_if_quiescent());
+    assert_eq!(graph.slot_capacity(), 0);
+    // stale keys must be nulled by the caller; a fresh insert reuses version 1, which is why.
+    let fresh = graph
+        .nodes
+        .insert(Node::new(ChunkPos::new(1, 1), StagedChunkEnum::Empty));
+    assert!(graph.nodes.contains_key(fresh));
+}

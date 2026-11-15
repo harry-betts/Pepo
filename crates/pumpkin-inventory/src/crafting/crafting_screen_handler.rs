@@ -63,6 +63,8 @@ pub struct ResultSlot {
     pub result: Arc<Mutex<ItemStack>>,
     /// Provider for dynamic recipes.
     pub recipe_provider: Option<Arc<dyn RecipeProvider>>,
+    /// Vanilla `ResultSlot.removeCount`: amount requested by `remove(amount)` since the last take (crafted stat).
+    pub remove_count: std::sync::atomic::AtomicI32,
 }
 
 pub struct RecipeResult {
@@ -174,7 +176,9 @@ fn transmute_result(
     let count =
         i32::from(result.map_or(1, |r| r.count)) + if add_material_count { materials } else { 0 };
     let output = RecipeResult {
-        item_id: result.map_or_else(|| source.item.registry_key.to_owned(), |r| r.id.to_owned()),
+        item_id: result
+            .filter(|r| !r.id.is_empty())
+            .map_or_else(|| source.item.registry_key.to_owned(), |r| r.id.to_owned()),
         count: u8::try_from(count).ok()?,
         pot_decorations: None,
         components: result.map_or(&[], |r| r.components),
@@ -186,6 +190,34 @@ fn transmute_result(
         return None;
     }
     Some(output)
+}
+
+/// Data pack `crafting_decorated_pot`: back/left/right/front ingredients on the plus-shaped slots.
+fn dynamic_pot_result(
+    inventory: &dyn RecipeInputInventory,
+    count: usize,
+    pot: &pumpkin_protocol::codec::recipe::OwnedDecoratedPotRecipe,
+) -> Option<RecipeResult> {
+    if count != 4 || inventory.get_width() != 3 || inventory.get_height() != 3 {
+        return None;
+    }
+    let ingredients = [&pot.back, &pot.left, &pot.right, &pot.front];
+    let mut sherds = [0u16; 4];
+    for (idx, position) in (1..=7).step_by(2).enumerate() {
+        let slot = inventory.get_stack(position);
+        if slot.is_empty() || !ingredients[idx].match_item(slot.item) {
+            return None;
+        }
+        sherds[idx] = slot.item.id;
+    }
+    Some(RecipeResult {
+        item_id: pot.result.item_id.clone(),
+        count: pot.result.count,
+        pot_decorations: Some(sherds),
+        source: None,
+        components: pot.result.patch.0,
+        remaining_items: Vec::new(),
+    })
 }
 
 /// Checks if a recipe pattern is symmetrical horizontally.
@@ -426,7 +458,7 @@ fn recipe_matches(
                 count: result.count,
                 pot_decorations: None,
                 source: None,
-                components: &[],
+                components: result.patch.0,
                 remaining_items: Vec::new(),
             })
         }
@@ -455,7 +487,7 @@ fn recipe_matches(
                 count: result.count,
                 pot_decorations: None,
                 source: None,
-                components: &[],
+                components: result.patch.0,
                 remaining_items: Vec::new(),
             })
         }
@@ -508,7 +540,17 @@ pub fn match_crafting_recipe(
 
     // Map cloning is the transmute form whose empty result keeps the input
     // item and whose material range allows more than one occupied map slot.
-    for recipe in RECIPES_SPECIAL {
+    // data pack special / dye / imbue / transmute recipes, compiled to the built-in table shape at load time
+    let dyn_recipes = provider.map(RecipeProvider::get_dynamic_recipes).unwrap_or_default();
+    let dyn_specials: Vec<&'static pumpkin_data::recipes::SpecialRecipe> = dyn_recipes
+        .iter()
+        .filter_map(|d| match d {
+            DynamicRecipe::SpecialCrafting(r) => Some(r.compiled),
+            DynamicRecipe::Transmute(r) => Some(r.compiled),
+            _ => None,
+        })
+        .collect();
+    for recipe in RECIPES_SPECIAL.iter().chain(dyn_specials.iter().copied()) {
         if recipe.kind == SpecialRecipeKind::BookCloning {
             let Some(source_ingredient) = recipe
                 .ingredients
@@ -528,6 +570,7 @@ pub fn match_crafting_recipe(
             };
 
             let mut source = None;
+            let mut source_slot = 0usize;
             let mut materials = 0usize;
             let mut valid = true;
             for slot in 0..inventory.size() {
@@ -541,6 +584,7 @@ pub fn match_crafting_recipe(
                         break;
                     }
                     source = Some(stack);
+                    source_slot = slot;
                 } else if material_ingredient.match_item(stack.item) {
                     materials += 1;
                 } else {
@@ -565,6 +609,9 @@ pub fn match_crafting_recipe(
             let Some(count) = u8::try_from(materials).ok() else {
                 continue;
             };
+            // `BookCloningRecipe.getRemainingItems`: the source book stays in its slot unchanged
+            let mut kept = source.clone();
+            kept.set_count(1);
             source.set_data_component(WrittenBookContentImpl {
                 generation: content.generation + 1,
                 ..content
@@ -575,7 +622,7 @@ pub fn match_crafting_recipe(
                 pot_decorations: None,
                 source: Some(source),
                 components: &[],
-                remaining_items: Vec::new(),
+                remaining_items: vec![(source_slot, kept)],
             });
         }
 
@@ -1221,9 +1268,13 @@ pub fn match_crafting_recipe(
         }
     }
 
-    if let Some(provider) = provider {
-        let dynamic = provider.get_dynamic_recipes();
-        for recipe in &dynamic {
+    {
+        for recipe in &dyn_recipes {
+            if let DynamicRecipe::DecoratedPot(pot) = recipe
+                && let Some(result) = dynamic_pot_result(inventory, count, pot)
+            {
+                return Some(result);
+            }
             if let DynamicRecipe::Crafting(crafting) = recipe
                 && let Some(result) = recipe_matches(
                     GenericRecipe::Dynamic(crafting),
@@ -1292,6 +1343,7 @@ impl ResultSlot {
             id: AtomicU8::new(0),
             result: Arc::new(Mutex::new(ItemStack::EMPTY.clone())),
             recipe_provider: provider,
+            remove_count: std::sync::atomic::AtomicI32::new(0),
         }
     }
 
@@ -1326,13 +1378,33 @@ impl Slot for ResultSlot {
         self.refill_output();
     }
     fn on_take_item(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
-        let remaining_items = self
+        let recipe_remaining = self
             .match_recipe()
             .map_or_else(Vec::new, |recipe| recipe.remaining_items);
+        // `CraftingRecipe.defaultCraftingReminder`: every ingredient's own crafting remainder (bucket, bottle ...);
+        // recipes with their own remainder (banner duplication) replace the entry of that slot
+        let mut remaining_items: Vec<(usize, ItemStack)> = Vec::new();
+        for i in 0..self.inventory.size() {
+            let ingredient = self.inventory.get_stack(i);
+            if ingredient.is_empty() {
+                continue;
+            }
+            if let Some((_, own)) = recipe_remaining.iter().find(|(slot, _)| *slot == i) {
+                remaining_items.push((i, own.clone()));
+            } else if let Some(rem) = ingredient.item.crafting_remainder {
+                remaining_items.push((i, ItemStack::new(1, rem)));
+            }
+        }
+        for (slot, own) in &recipe_remaining {
+            if !remaining_items.iter().any(|(s, _)| s == slot) {
+                remaining_items.push((*slot, own.clone()));
+            }
+        }
+        let requested = self.remove_count.swap(0, Ordering::Relaxed);
         player.increment_stat(
             StatisticCategory::Crafted,
             stack.item.id as i32,
-            stack.item_count as i32,
+            if requested > 0 { requested } else { stack.item_count as i32 },
         );
         player.on_recipe_crafted(stack);
         for i in 0..self.inventory.size() {
@@ -1369,6 +1441,8 @@ impl Slot for ResultSlot {
             }
         }
         self.mark_dirty();
+        // vanilla recomputes the result synchronously on every grid change (repeat-craft loops depend on it)
+        self.refill_output();
     }
     fn can_insert(&self, _stack: &ItemStack) -> bool {
         false
@@ -1411,8 +1485,11 @@ impl Slot for ResultSlot {
         }
         count
     }
-    fn take_stack(&self, _amount: u8) -> ItemStack {
+    fn take_stack(&self, amount: u8) -> ItemStack {
         if self.has_stack() {
+            let have = self.get_stack().item_count as i32;
+            self.remove_count
+                .fetch_add(i32::from(amount).min(have), Ordering::Relaxed);
             self.result
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
