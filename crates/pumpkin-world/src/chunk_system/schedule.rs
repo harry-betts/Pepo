@@ -86,6 +86,7 @@ pub struct GenerationSchedule {
     listener: Arc<ChunkListener>,
     lighting_config: LightingEngineConfig,
     last_unload: std::time::Instant,
+    last_memstat: std::time::Instant,
     generation_pool: Arc<rayon::ThreadPool>,
 }
 
@@ -181,6 +182,7 @@ impl GenerationSchedule {
                     chunk_map: HashMap::default(),
                     lighting_config,
                     last_unload: std::time::Instant::now(),
+                    last_memstat: std::time::Instant::now(),
                     generation_pool,
                 };
                 scheduler.work(&level_sched);
@@ -1357,6 +1359,45 @@ impl GenerationSchedule {
                 self.process_unload_queue();
                 self.check_waiting_tasks();
                 self.last_unload = std::time::Instant::now();
+            }
+
+            if std::env::var_os("PUMPKIN_MEMSTAT").is_some()
+                && self.last_memstat.elapsed() >= std::time::Duration::from_secs(5)
+            {
+                self.last_memstat = std::time::Instant::now();
+                let (mut lvl, mut proto, mut none, mut pb) = (0usize, 0usize, 0usize, 0usize);
+                let (mut aq, mut hc, mut st, mut sr, mut lt) = (0usize, 0usize, 0usize, 0usize, 0usize);
+                let mut stages = std::collections::BTreeMap::new();
+                for h in self.chunk_map.values() {
+                    match &h.chunk {
+                        Some(Chunk::Level(_)) => lvl += 1,
+                        Some(Chunk::Proto(p)) => {
+                            proto += 1;
+                            pb += p.flat_block_map.capacity() * 2 + p.flat_biome_map.len();
+                            aq += p.aquifer_sampler.as_ref().map_or(0, |a| a.heap_bytes());
+                            hc += p.surface_height_cache.capacity() * 16;
+                            st += p.structure_starts.capacity() * 200;
+                            sr += p.structure_references.capacity() * 40;
+                            lt += 0;
+                            *stages.entry(p.stage_id()).or_insert(0usize) += 1;
+                        }
+                        None => none += 1,
+                    }
+                }
+                eprintln!(
+                    "MEMSTAT-DAG nodes={}/{} edges={}/{} waiting={} queue={}",
+                    self.graph.nodes.len(), self.graph.nodes.capacity(), self.graph.edges.len(), self.graph.edges.capacity(), self.waiting_for_chunks.len(), self.queue.len()
+                );
+                eprintln!(
+                    "MEMSTAT-PROTO per-proto: aquifer={} hcache={} starts={} refs={} stages={stages:?}",
+                    aq / proto.max(1), hc / proto.max(1), st / proto.max(1), sr / proto.max(1)
+                );
+                eprintln!(
+                    "MEMSTAT-HOLDERS holders={} level={lvl} proto={proto} (proto block bytes avg {}) empty={none} public={}",
+                    self.chunk_map.len(),
+                    pb / proto.max(1),
+                    self.public_chunk_map.len()
+                );
             }
 
             // 2. Process all pending chunk results from workers

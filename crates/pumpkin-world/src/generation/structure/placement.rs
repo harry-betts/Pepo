@@ -24,6 +24,9 @@ use pumpkin_data::structures::StructureKeys;
 use super::structures::StructurePosition;
 
 type StrongholdChunks = Option<Vec<(i32, i32)>>;
+/// Memoized structure starts kept before the placed ones are dropped.
+const STRUCTURE_START_MEMO_LIMIT: usize = 1024;
+
 type CachedStructureStart = Arc<OnceLock<Option<StructurePosition>>>;
 
 /// stronghold lookup.
@@ -208,7 +211,15 @@ impl GlobalStructureCache {
         let cache = self.structure_starts.get_or_init(DashMap::new);
         let cache_key = (key, chunk_x, chunk_z);
         let start = cache.get(&cache_key).map_or_else(
-            || cache.entry(cache_key).or_default().value().clone(),
+            || {
+                // The memo only has to outlive the neighbouring chunks that are generating at the
+                // same time. Without a bound every structure ever placed (pieces, templates and all)
+                // stayed in memory for the life of the server; dropped starts are recomputed on demand.
+                if cache.len() > STRUCTURE_START_MEMO_LIMIT {
+                    cache.retain(|_, v| v.get().is_none_or(Option::is_none));
+                }
+                cache.entry(cache_key).or_default().value().clone()
+            },
             |cached| cached.value().clone(),
         );
         start.get_or_init(compute).clone()

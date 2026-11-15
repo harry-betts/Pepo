@@ -235,6 +235,12 @@ pub struct WorldAquiferSampler {
 }
 
 impl WorldAquiferSampler {
+    /// Heap bytes (diagnostics).
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        self.levels.len() * std::mem::size_of::<Option<FluidLevel>>() + self.packed_positions.len() * 8
+    }
+
     const CHUNK_POS_OFFSETS: [(i8, i8); 13] = [
         (0, 0),
         (-2, -1),
