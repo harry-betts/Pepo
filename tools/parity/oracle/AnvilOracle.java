@@ -130,6 +130,75 @@ public class AnvilOracle {
         return StationFixtures.canon(out).toString();
     }
 
+    /** Object2IntOpenHashMap whose iteration order is forced (vanilla's is identity-hash dependent). */
+    static class OrderedMap extends it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>> {
+        final java.util.List<it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>> order = new java.util.ArrayList<>();
+        @Override public it.unimi.dsi.fastutil.objects.Object2IntMap.FastEntrySet<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>> object2IntEntrySet() {
+            var list = order;
+            class FES extends it.unimi.dsi.fastutil.objects.AbstractObjectSet<it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>> implements it.unimi.dsi.fastutil.objects.Object2IntMap.FastEntrySet<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>> {
+                @Override public it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>> iterator() {
+                    return it.unimi.dsi.fastutil.objects.ObjectIterators.asObjectIterator(list.iterator());
+                }
+                @Override public it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.objects.Object2IntMap.Entry<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>> fastIterator() { return iterator(); }
+                @Override public int size() { return list.size(); }
+            }
+            return new FES();
+        }
+    }
+
+    static JsonObject single(JsonObject c, int[] perm) {
+        var p = GameFixtures.playerWithInventory();
+        Abilities ab = new Abilities();
+        ab.instabuild = c.get("creative").getAsBoolean();
+        GameFixtures.set(p, Player.class, "abilities", ab);
+        AnvilMenu menu = new AnvilMenu(1, p.getInventory(), ContainerLevelAccess.NULL);
+        var inputs = (net.minecraft.world.Container) GameFixtures.get(menu, net.minecraft.world.inventory.ItemCombinerMenu.class, "inputSlots");
+        var results = (net.minecraft.world.Container) GameFixtures.get(menu, net.minecraft.world.inventory.ItemCombinerMenu.class, "resultSlots");
+        inputs.setItem(0, StationFixtures.stack(c.get("in")));
+        var addStack = StationFixtures.stack(c.get("add"));
+        inputs.setItem(1, addStack);
+        if (perm != null) {
+            var ie = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentsForCrafting(addStack);
+            var entries = new java.util.ArrayList<>(ie.entrySet());
+            var om = new OrderedMap();
+            for (var e : entries) om.put(e.getKey(), e.getIntValue());
+            for (int idx : perm) { var e = entries.get(idx); om.order.add(new it.unimi.dsi.fastutil.objects.AbstractObject2IntMap.BasicEntry<>(e.getKey(), e.getIntValue())); }
+            GameFixtures.set(ie, net.minecraft.world.item.enchantment.ItemEnchantments.class, "enchantments", om);
+        }
+        if (!c.get("name").isJsonNull()) GameFixtures.set(menu, AnvilMenu.class, "itemName", c.get("name").getAsString());
+        menu.createResult();
+        JsonObject r = new JsonObject();
+        r.add("r", StationFixtures.view(results.getItem(0)));
+        r.addProperty("cost", menu.getCost());
+        r.addProperty("rep", (Integer) GameFixtures.get(menu, AnvilMenu.class, "repairItemCountCost"));
+        r.addProperty("ren", (Boolean) GameFixtures.get(menu, AnvilMenu.class, "onlyRenaming"));
+        return r;
+    }
+
+    static void permute(int[] a, int k, java.util.List<int[]> out) {
+        if (k == a.length) { out.add(a.clone()); return; }
+        for (int i = k; i < a.length; i++) {
+            int t = a[k]; a[k] = a[i]; a[i] = t;
+            permute(a, k + 1, out);
+            t = a[k]; a[k] = a[i]; a[i] = t;
+        }
+    }
+
+    /** "perm" line: every iteration order of the addition's enchantment map; prints the sorted set of distinct outcomes. */
+    static String permOutcomes(JsonObject c) {
+        var addStack = StationFixtures.stack(c.get("add"));
+        int n = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentsForCrafting(addStack).size();
+        java.util.List<int[]> perms = new java.util.ArrayList<>();
+        int[] id = new int[n];
+        for (int i = 0; i < n; i++) id[i] = i;
+        permute(id, 0, perms);
+        java.util.TreeSet<String> set = new java.util.TreeSet<>();
+        for (int[] pm : perms) set.add(StationFixtures.canon(single(c, pm)).toString());
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        for (String s : set) arr.add(JsonParser.parseString(s));
+        return StationFixtures.canon(arr).toString();
+    }
+
     public static void main(String[] args) throws Exception {
         PrintStream realOut = System.out;
         System.setOut(System.err);
@@ -139,23 +208,8 @@ public class AnvilOracle {
             JsonObject c = JsonParser.parseString(line).getAsJsonObject();
             if (c.has("ops")) { out.println(take(c)); continue; }
             if (c.has("list")) { out.println(StationFixtures.canon(listing())); continue; }
-            var p = GameFixtures.playerWithInventory();
-            Abilities ab = new Abilities();
-            ab.instabuild = c.get("creative").getAsBoolean();
-            GameFixtures.set(p, Player.class, "abilities", ab);
-            AnvilMenu menu = new AnvilMenu(1, p.getInventory(), ContainerLevelAccess.NULL);
-            var inputs = (net.minecraft.world.Container) GameFixtures.get(menu, net.minecraft.world.inventory.ItemCombinerMenu.class, "inputSlots");
-            var results = (net.minecraft.world.Container) GameFixtures.get(menu, net.minecraft.world.inventory.ItemCombinerMenu.class, "resultSlots");
-            inputs.setItem(0, StationFixtures.stack(c.get("in")));
-            inputs.setItem(1, StationFixtures.stack(c.get("add")));
-            if (!c.get("name").isJsonNull()) GameFixtures.set(menu, AnvilMenu.class, "itemName", c.get("name").getAsString());
-            menu.createResult();
-            JsonObject r = new JsonObject();
-            r.add("r", StationFixtures.view(results.getItem(0)));
-            r.addProperty("cost", menu.getCost());
-            r.addProperty("rep", (Integer) GameFixtures.get(menu, AnvilMenu.class, "repairItemCountCost"));
-            r.addProperty("ren", (Boolean) GameFixtures.get(menu, AnvilMenu.class, "onlyRenaming"));
-            out.println(StationFixtures.canon(r));
+            if (c.has("perm")) { out.println(permOutcomes(c)); continue; }
+            out.println(StationFixtures.canon(single(c, null)));
         }
         out.flush();
     }

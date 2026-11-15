@@ -40,15 +40,18 @@ def stk(item, count=1, dmg=None, rc=None, ench=None, stored=None, name=None):
     return o
 
 
-def case(a, b=None, name=None, creative=False):
-    return json.dumps({"in": a, "add": b, "name": name, "creative": creative},
-                      separators=(",", ":"), sort_keys=True)
+def case(a, b=None, name=None, creative=False, perm=False):
+    o = {"in": a, "add": b, "name": name, "creative": creative}
+    if perm:
+        o["perm"] = 1
+    return json.dumps(o, separators=(",", ":"), sort_keys=True)
 
 
 def corpus():
     u = universe()
     yield from corpus_main(u)
     yield from corpus_take(u)
+    yield from corpus_perm(u)
 
 
 def corpus_main(u):
@@ -315,3 +318,77 @@ def corpus_take(u):
                 ops.append(("click", rng.randint(0, 38), 0, "QUICK_MOVE"))
         inv = {str(rng.randrange(36)): rstack() for _ in range(rng.choice([0, 0, 2, 36]))}
         yield take_case(a, b, rng.choice([0, 1, 2, 5, 10, 20, 30, 39, 40, 100]), rng.random() < .25, ops, inv)
+
+
+def corpus_perm(u):
+    """Order-dependent cases (KNOWN_ISSUES #20): vanilla iterates the addition's Holder map in identity-hash order.
+    A `perm` case makes the oracle run vanilla's createResult under EVERY iteration order of the addition (forced
+    through a substituted fastutil map) and print the sorted set of distinct outcomes; the probe does the same with
+    every stored order of Pumpkin's addition. Equal sets prove the per-order logic matches vanilla for all orders,
+    so Pumpkin's single (stored-order) result is always one of the outcomes a vanilla JVM can produce. Which one
+    vanilla produces on a given JVM run is identity-hash luck (documented exclusion)."""
+    rng = random.Random(0x0DE7)
+    items, maxd, info, ench = u["items"], u["max_damage"], u["info"], u["ench"]
+    book = "minecraft:enchanted_book"
+    dam = sorted(maxd)
+    pairs = [(e, x) for e in ench for x in info[e]["excl"] if e < x]
+
+    def lvl(e):
+        return rng.randint(1, info[e]["max"])
+
+    def mk_add(kind, es, rc):
+        if kind == 0:
+            return stk(book, rc=rc, stored=es)
+        return stk(rng.choice(items) if kind == 2 else base_item, rc=rc, ench=es)
+
+    # 1. every mutually exclusive pair in one addition, with and without a third compatible enchantment, against
+    # an empty / compatible / conflicting input, stacked and single, creative and not.
+    for e, x in pairs:
+        can = info[e]["can"] or items
+        for it in rng.sample(can, min(3, len(can))) + [book]:
+            third = [c for c in rng.sample(ench, len(ench))
+                     if c not in (e, x) and c not in info[e]["excl"] and c not in info[x]["excl"]][:1]
+            for ae in ([(e, lvl(e)), (x, lvl(x))], [(e, lvl(e)), (x, lvl(x))] + [(t, lvl(t)) for t in third]):
+                for cnt in (1, 2):
+                    if cnt > 1 and (it == book or u["stack"][it] == 1):
+                        continue
+                    for inp in ([], [(e, lvl(e))], [(x, lvl(x))], [(third[0], lvl(third[0]))] if third else []):
+                        if it == book:
+                            a = stk(book, stored=inp)
+                        else:
+                            a = stk(it, cnt, ench=inp)
+                        for creative in (False, True):
+                            yield case(a, stk(book, stored=ae), creative=creative, perm=True)
+    # 2. stacked input whose addition mixes compatible and conflicting enchantments (the price reset to 40 inside
+    # the loop makes the +1 conflict penalty order dependent).
+    n = 0
+    while n < 3000:
+        it = rng.choice([i for i in u["storable"] if u["stack"][i] > 1] or items)
+        e1 = [(e, lvl(e)) for e in rng.sample(ench, rng.randint(1, 3))]
+        e1 = [x for i, x in enumerate(e1) if all(x[0] not in info[y[0]]["excl"] for y in e1[:i])]
+        e2 = [(e, lvl(e)) for e in rng.sample(ench, rng.randint(2, 4))]
+        if len({x[0] for x in e2}) != len(e2):
+            continue
+        a = stk(it, rng.choice([2, 2, 3, 64 if u["stack"][it] >= 64 else 2]), ench=e1,
+                rc=rng.choice([0, 0, 1, 3, 7]))
+        kind = rng.randrange(3)
+        b = stk(book, rc=rng.choice([0, 1, 3]), stored=e2) if kind != 1 else stk(it, rc=rng.choice([0, 1]), ench=e2)
+        yield case(a, b, name=rng.choice([None, None, "N"]), creative=rng.random() < .25, perm=True)
+        n += 1
+    # 3. random additions of 2-5 arbitrary (possibly exclusive) enchantments on arbitrary inputs.
+    n = 0
+    while n < 4000:
+        k = rng.randint(2, 5)
+        e2 = [(e, lvl(e)) for e in rng.sample(ench, k)]
+        base_item = rng.choice(dam + [book, "minecraft:book"])
+        cnt = 2 if base_item not in (book,) and u["stack"][base_item] > 1 and rng.random() < .3 else 1
+        e1 = [(e, lvl(e)) for e in rng.sample(ench, rng.randint(0, 3))]
+        if base_item == book:
+            a = stk(book, stored=e1, rc=rng.choice([0, 1, 7]))
+        else:
+            a = stk(base_item, cnt, ench=e1, rc=rng.choice([0, 0, 1, 3, 7, 15]),
+                    dmg=rng.randint(0, maxd[base_item]) if base_item in maxd and rng.random() < .5 else None)
+        kind = rng.randrange(3)
+        b = mk_add(kind, e2, rng.choice([0, 0, 1, 3]))
+        yield case(a, b, name=rng.choice([None, None, "N"]), creative=rng.random() < .25, perm=True)
+        n += 1
