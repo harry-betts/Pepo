@@ -29,7 +29,7 @@ impl FluidMetadata for FlowingLava {
 }
 
 impl FlowingLava {
-    fn can_spread_fire_around(world: &Arc<World>, pos: &BlockPos) -> bool {
+    pub(crate) fn can_spread_fire_around(world: &Arc<World>, pos: &BlockPos) -> bool {
         let spread_radius = world
             .level_info
             .load()
@@ -194,19 +194,28 @@ impl FluidBehaviour for FlowingLava {
     }
 
     fn random_tick(&self, _fluid: &Fluid, world: &Arc<World>, block_pos: &BlockPos) {
+        if crate::world::world_random::parity_trace() {
+            eprintln!(
+                "[parity-firelava] {} {} {} random={:x}",
+                block_pos.0.x,
+                block_pos.0.y,
+                block_pos.0.z,
+                world.world_random().random.state()
+            );
+        }
         if !Self::can_spread_fire_around(world, block_pos) {
             return;
         }
 
-        let passes = rand::random_range(0..3);
+        let passes = world.random_int(3);
         if passes > 0 {
             let mut test_pos = *block_pos;
 
             for _ in 0..passes {
                 test_pos = test_pos.offset(Vector3::new(
-                    rand::random_range(-1..=1),
+                    world.random_int(3) - 1,
                     1,
-                    rand::random_range(-1..=1),
+                    world.random_int(3) - 1,
                 ));
 
                 let Some(state_id) = world.get_block_state_id_if_loaded(&test_pos) else {
@@ -226,9 +235,9 @@ impl FluidBehaviour for FlowingLava {
         } else {
             for _ in 0..3 {
                 let test_pos = block_pos.offset(Vector3::new(
-                    rand::random_range(-1..=1),
+                    world.random_int(3) - 1,
                     0,
-                    rand::random_range(-1..=1),
+                    world.random_int(3) - 1,
                 ));
 
                 let Some(test_state) = world.get_block_state_if_loaded(&test_pos) else {

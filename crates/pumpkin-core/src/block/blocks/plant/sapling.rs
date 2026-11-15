@@ -65,8 +65,10 @@ impl SaplingBlock {
         let Some(grower) = TreeGrower::for_block(block) else {
             return;
         };
-        let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(rand::random::<u64>()));
-        grower.grow_tree(world, pos, block, state_id, &mut random);
+        // vanilla `growTree(level, generator, pos, state, level.random)`: the tree draws from the world stream.
+        world.with_world_random_generator(|random| {
+            grower.grow_tree(world, pos, block, state_id, random);
+        });
     }
 }
 
@@ -89,7 +91,7 @@ impl BlockBehaviour for SaplingBlock {
 
     fn random_tick(&self, args: RandomTickArgs<'_>) {
         if args.world.get_max_local_raw_brightness(&args.position.up()) >= 9
-            && rand::random_range(0..7) == 0
+            && args.world.random_int(7) == 0
         {
             let state_id = args.world.get_block_state_id(args.position);
             Self::advance_tree(args.world, args.position, args.block, state_id, false);
