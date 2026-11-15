@@ -10,6 +10,7 @@ import java.util.List;
 public class ClickPlayer extends ServerPlayer {
     public List<ItemStack> dropped;
     public boolean creative;
+    public List<Integer> orbs = new ArrayList<>();
 
     private ClickPlayer() { super(null, null, null, null); }
 
@@ -29,6 +30,7 @@ public class ClickPlayer extends ServerPlayer {
         p.dropped = new ArrayList<>();
         p.connection = GameFixtures.alloc(StubConnection.class);
         p.stats = new ArrayList<>();
+        p.orbs = new ArrayList<>();
         FakeLevel lvl = GameFixtures.alloc(FakeLevel.class);
         lvl.events = new ArrayList<>();
         GameFixtures.set(lvl, net.minecraft.world.level.Level.class, "random", net.minecraft.util.RandomSource.create(1));
@@ -37,6 +39,7 @@ public class ClickPlayer extends ServerPlayer {
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "type", net.minecraft.world.entity.EntityTypes.PLAYER);
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "level", lvl);
         p.creative = creative;
+        p.connection = GameFixtures.alloc(StubConnection.class);
         net.minecraft.world.entity.player.Abilities ab = new net.minecraft.world.entity.player.Abilities();
         ab.instabuild = creative;
         GameFixtures.set(p, net.minecraft.world.entity.player.Player.class, "abilities", ab);
@@ -70,12 +73,13 @@ public class ClickPlayer extends ServerPlayer {
         return null;
     }
     @Override public void playSound(net.minecraft.sounds.SoundEvent e, float v, float p) { }
+    @Override public net.minecraft.server.network.TextFilter getTextFilter() { return net.minecraft.server.network.TextFilter.DUMMY; }
     @Override public boolean isSpectator() { return false; }
     @Override public boolean isCreative() { return creative; }
     @Override public boolean canDropItems() { return true; }
     @Override public void handleCreativeModeItemDrop(ItemStack stack) { }
 
-    /** Swallows packets (Inventory.placeItemBackInInventory sends a slot update to the player). */
+    /** Swallows the slot-update packets Inventory.placeItemBackInInventory sends. */
     public static class StubConnection extends net.minecraft.server.network.ServerGamePacketListenerImpl {
         private StubConnection() { super(null, null, null, null); }
         @Override public void send(net.minecraft.network.protocol.Packet<?> packet) { }
@@ -96,6 +100,11 @@ public class ClickPlayer extends ServerPlayer {
             try { return StationFixtures.recipeManager(custom); } catch (Exception e) { throw new RuntimeException(e); }
         }
         @Override public void levelEvent(net.minecraft.world.entity.Entity e, int id, net.minecraft.core.BlockPos pos, int data) { events.add("ev:" + id); }
+        @Override public boolean noCollision(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.AABB b) { return true; }
+        private int nextId = 1000;
+        @Override public int getNextEntityId() { return nextId++; }
+        @Override public boolean addFreshEntity(net.minecraft.world.entity.Entity e) { return true; }
+        @Override public <T extends net.minecraft.world.entity.Entity> java.util.List<T> getEntities(net.minecraft.world.level.entity.EntityTypeTest<net.minecraft.world.entity.Entity, T> t, net.minecraft.world.phys.AABB b, java.util.function.Predicate<? super T> f) { return new java.util.ArrayList<>(); }
         @Override public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return net.minecraft.world.flag.FeatureFlags.VANILLA_SET; }
     }
 }

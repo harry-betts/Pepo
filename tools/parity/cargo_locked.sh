@@ -5,4 +5,4 @@
 exec 9>/tmp/parity-build.lock
 flock 9
 while [ "$(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo)" -lt 6 ]; do sleep 5; done
-exec cargo "$1" -j "${CARGO_JOBS:-6}" "${@:2}"
+exec nice -n 19 ionice -c3 cargo "$1" -j "${CARGO_JOBS:-4}" "${@:2}"

@@ -9187,9 +9187,14 @@ impl InventoryPlayer for Player {
         }
     }
 
-    fn use_grindstone(&self, xp_amount: i32) {
+    fn use_grindstone(&self, xp_sum: i32) {
         if let Some(pos) = self.open_container_pos.load() {
             let world = self.world();
+            let xp_amount =
+                pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler::experience_amount_from_sum(
+                    xp_sum,
+                    |bound| world.random_int(bound),
+                );
             if xp_amount > 0 {
                 crate::entity::experience_orb::ExperienceOrbEntity::spawn(
                     &world,
