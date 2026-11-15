@@ -632,27 +632,11 @@ impl EntityBase for ArrowEntity {
 
         // Arrow is flying
         let start_pos = entity.pos.load();
-        let mut velocity = entity.velocity.load();
+        let velocity = entity.velocity.load();
 
-        // Apply gravity
-        velocity.y -= Self::GRAVITY;
-
-        // Apply inertia (air resistance or water drag)
-        let inertia = f64::from(if in_water {
-            Self::WATER_INERTIA
-        } else {
-            Self::AIR_INERTIA
-        });
-        velocity = velocity.multiply(inertia, inertia, inertia);
-
-        entity.velocity.store(velocity);
-
-        // Update rotation based on velocity
-        let len = velocity.horizontal_length();
-        entity.set_rotation(
-            velocity.x.atan2(velocity.z) as f32 * 57.295_776,
-            velocity.y.atan2(len) as f32 * 57.295_776,
-        );
+        // Vanilla `AbstractArrow.tick`: the arrow turns towards and then moves by its current motion; drag and gravity
+        // are applied afterwards, so the first tick of a fresh arrow does not feel them yet.
+        super::update_rotation_towards_motion(entity, velocity);
 
         // Move arrow
         let new_pos = start_pos.add(&velocity);
@@ -799,6 +783,20 @@ impl EntityBase for ArrowEntity {
                     caller.on_hit(h);
                 }
             }
+        }
+
+        // Vanilla `AbstractArrow.tick` tail: inertia (water 0.6F, air 0.99F), then gravity unless stuck.
+        let inertia = f64::from(if in_water {
+            Self::WATER_INERTIA
+        } else {
+            Self::AIR_INERTIA
+        });
+        let slowed = entity.velocity.load().multiply(inertia, inertia, inertia);
+        entity.velocity.store(slowed);
+        if !self.in_ground.load(Ordering::Relaxed) {
+            let mut v = entity.velocity.load();
+            v.y -= Self::GRAVITY;
+            entity.velocity.store(v);
         }
 
         // Vanilla `move` ends with `applyEffectsFromBlocks`: buttons, pressure plates and tripwires see the arrow.
