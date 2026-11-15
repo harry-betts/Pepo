@@ -189,27 +189,10 @@ impl EntityBase for TridentEntity {
 
         // Trident is flying
         let start_pos = entity.pos.load();
-        let mut velocity = entity.velocity.load();
+        let velocity = entity.velocity.load();
 
-        // Apply gravity
-        velocity.y -= Self::GRAVITY;
-
-        // Apply inertia (air resistance or water drag)
-        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) {
-            Self::WATER_INERTIA
-        } else {
-            Self::AIR_INERTIA
-        });
-        velocity = velocity.multiply(inertia, inertia, inertia);
-
-        entity.velocity.store(velocity);
-
-        // Update rotation based on velocity
-        let len = velocity.horizontal_length();
-        entity.set_rotation(
-            velocity.x.atan2(velocity.z) as f32 * 57.295_776,
-            velocity.y.atan2(len) as f32 * 57.295_776,
-        );
+        // Vanilla `AbstractArrow.tick`: turn towards and move by the current motion; drag and gravity come after.
+        super::update_rotation_towards_motion(entity, velocity);
 
         // Move trident
         let new_pos = start_pos.add(&velocity);
@@ -290,6 +273,21 @@ impl EntityBase for TridentEntity {
         {
             caller.on_hit(h);
         }
+
+        // Vanilla `AbstractArrow.tick` tail: inertia (0.99F both in water and air), then gravity unless stuck.
+        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) {
+            Self::WATER_INERTIA
+        } else {
+            Self::AIR_INERTIA
+        });
+        let mut v = entity.velocity.load().multiply(inertia, inertia, inertia);
+        if !self.in_ground.load(Ordering::Relaxed) {
+            v.y -= Self::GRAVITY;
+        }
+        entity.velocity.store(v);
+        if entity.is_alive() {
+            entity.tick(caller, server);
+        }
     }
 
     fn get_entity(&self) -> &Entity {
@@ -325,8 +323,16 @@ impl EntityBase for TridentEntity {
                 }
 
                 // Stop the trident
+                // vanilla `AbstractArrow.onHitBlock`: step back 0.05F along `Math.signum` of the motion
+                let velocity = entity.velocity.load();
+                let sign = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
+                let back = 0.050_000_000_745_058_06;
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
-                entity.set_pos(hit_pos);
+                entity.set_pos(Vector3::new(
+                    hit_pos.x - sign(velocity.x) * back,
+                    hit_pos.y - sign(velocity.y) * back,
+                    hit_pos.z - sign(velocity.z) * back,
+                ));
 
                 // Play sound
                 let sound_packet = CSoundEffect::new(

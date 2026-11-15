@@ -401,6 +401,9 @@ impl ArrowEntity {
     }
 }
 
+/// Vanilla `0.05F` widened to double: how far a stuck projectile sits back from the hit point.
+const STUCK_OFFSET: f64 = 0.050_000_000_745_058_06;
+
 impl EntityBase for ArrowEntity {
     fn get_projectile_owner(&self) -> Option<&ProjectileOwner> {
         Some(&self.owner)
@@ -632,27 +635,11 @@ impl EntityBase for ArrowEntity {
 
         // Arrow is flying
         let start_pos = entity.pos.load();
-        let mut velocity = entity.velocity.load();
+        let velocity = entity.velocity.load();
 
-        // Apply gravity
-        velocity.y -= Self::GRAVITY;
-
-        // Apply inertia (air resistance or water drag)
-        let inertia = f64::from(if in_water {
-            Self::WATER_INERTIA
-        } else {
-            Self::AIR_INERTIA
-        });
-        velocity = velocity.multiply(inertia, inertia, inertia);
-
-        entity.velocity.store(velocity);
-
-        // Update rotation based on velocity
-        let len = velocity.horizontal_length();
-        entity.set_rotation(
-            velocity.x.atan2(velocity.z) as f32 * 57.295_776,
-            velocity.y.atan2(len) as f32 * 57.295_776,
-        );
+        // Vanilla `AbstractArrow.tick`: the arrow turns towards and then moves by its current motion; drag and gravity
+        // are applied afterwards, so the first tick of a fresh arrow does not feel them yet.
+        super::update_rotation_towards_motion(entity, velocity);
 
         // Move arrow
         let new_pos = start_pos.add(&velocity);
@@ -801,6 +788,24 @@ impl EntityBase for ArrowEntity {
             }
         }
 
+        // Vanilla `AbstractArrow.tick` tail: inertia (water 0.6F, air 0.99F), then gravity unless stuck.
+        let inertia = f64::from(if in_water {
+            Self::WATER_INERTIA
+        } else {
+            Self::AIR_INERTIA
+        });
+        let slowed = entity.velocity.load().multiply(inertia, inertia, inertia);
+        entity.velocity.store(slowed);
+        if !self.in_ground.load(Ordering::Relaxed) {
+            let mut v = entity.velocity.load();
+            v.y -= Self::GRAVITY;
+            entity.velocity.store(v);
+        }
+        // vanilla `Projectile.tick` -> `Entity.tick` ends the flight tick (water/lava state, fire, portals)
+        if entity.is_alive() {
+            entity.tick(caller, server);
+        }
+
         // Vanilla `move` ends with `applyEffectsFromBlocks`: buttons, pressure plates and tripwires see the arrow.
         if entity.is_alive() {
             Entity::check_block_collision(caller, server);
@@ -862,13 +867,11 @@ impl EntityBase for ArrowEntity {
                 }
 
                 // Stop the arrow with slight position offset backwards
+                // vanilla steps back by `Math.signum` of the motion on every axis (`signum(0.0)` is 0.0 in Java)
                 let velocity = entity.velocity.load();
-                let norm_dir = Vector3::new(
-                    velocity.x.signum(),
-                    velocity.y.signum(),
-                    velocity.z.signum(),
-                );
-                let offset = norm_dir.multiply(0.05, 0.05, 0.05);
+                let sign = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
+                let offset = Vector3::new(sign(velocity.x), sign(velocity.y), sign(velocity.z))
+                    .multiply(STUCK_OFFSET, STUCK_OFFSET, STUCK_OFFSET);
                 entity.set_pos(hit_pos.sub(&offset));
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
 
