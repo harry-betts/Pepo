@@ -1527,7 +1527,7 @@ mod tests {
     // ── stacked item breaking ────────────────────────────────────────
 
     #[test]
-    fn damage_stacked_item_breaks_one_and_resets_durability() {
+    fn damage_stacked_item_breaks_one_and_keeps_max_damage() {
         // Two Iron Swords (max_damage 250) at damage 249 — one hit away from breaking.
         // Without Unbreaking the damage roll is always applied, so this is deterministic.
         let mut stack = ItemStack::new(2, &Item::IRON_SWORD);
@@ -1543,8 +1543,8 @@ mod tests {
         assert_eq!(stack.item_count, 1, "stack count should drop from 2 to 1");
         assert_eq!(
             stack.get_damage(),
-            0,
-            "remaining sword's durability should reset to 0 after breaking"
+            250,
+            "vanilla hurtAndBreak shrinks the stack and leaves the damage value at max_damage"
         );
         assert!(
             !stack.is_empty(),
