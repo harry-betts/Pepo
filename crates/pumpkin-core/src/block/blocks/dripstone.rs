@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::{
     block::{
         BlockBehaviour, BrokenArgs, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
-        OnLandedUponArgs, OnPlaceArgs, PathComputationType, PlacedArgs,
+        OnLandedUponArgs, OnPlaceArgs, OnScheduledTickArgs, PathComputationType, PlacedArgs,
     },
     entity::player::Player,
     world::World,
@@ -25,6 +25,10 @@ pub struct DripstoneBlock;
 
 impl BlockBehaviour for DripstoneBlock {
     fn can_place_at(&self, args: CanPlaceAtArgs<'_>) -> bool {
+        // No placing player/direction (a falling stalactite landing, `BlockState.canSurvive`): use the state's tip.
+        if args.player.is_none() && args.direction.is_none() {
+            return can_survive_state(args.block_accessor, args.block, args.position, args.state.id);
+        }
         can_place_at_pos(
             args.block_accessor,
             args.block,
@@ -104,8 +108,33 @@ impl BlockBehaviour for DripstoneBlock {
                 TickPriority::Normal,
             );
         }
-        if !can_place_at_pos(args.world, args.block, args.position, None, None) {
-            return Block::AIR.default_state.id;
+        // Vanilla `SpeleothemBlock.updateShape`: only vertical neighbours matter; losing the support schedules a tick
+        // (2 for a stalactite, 1 for a stalagmite) instead of breaking at once.
+        let support_direction = match dripstone_props.vertical_direction {
+            VerticalDirection::Down => BlockDirection::Up,
+            VerticalDirection::Up => BlockDirection::Down,
+        };
+        if !matches!(args.direction, BlockDirection::Up | BlockDirection::Down) {
+            return args.state_id;
+        }
+        if dripstone_props.vertical_direction == VerticalDirection::Down
+            && args
+                .world
+                .is_block_tick_scheduled(args.position, args.block)
+        {
+            return args.state_id;
+        }
+        if args.direction == support_direction
+            && !can_survive_state(args.world, args.block, args.position, args.state_id)
+        {
+            let delay = if dripstone_props.vertical_direction == VerticalDirection::Down {
+                2
+            } else {
+                1
+            };
+            args.world
+                .schedule_block_tick(args.block, *args.position, delay, TickPriority::Normal);
+            return args.state_id;
         }
         if dripstone_props.thickness != SpeleothemThickness::TipMerge {
             return args.state_id;
@@ -127,6 +156,35 @@ impl BlockBehaviour for DripstoneBlock {
             }
         }
         args.state_id
+    }
+
+    fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
+        // Vanilla `SpeleothemBlock.tick`: an unsupported stalagmite breaks (with drops), a stalactite column falls.
+        let state_id = args.world.get_block_state_id(args.position);
+        let props = PointedDripstoneLikeProperties::from_state_id(state_id);
+        if props.vertical_direction == VerticalDirection::Up {
+            if !can_survive_state(&**args.world, args.block, args.position, state_id) {
+                args.world
+                    .break_block(args.position, None, BlockFlags::NOTIFY_ALL);
+            }
+            return;
+        }
+        let mut pos = *args.position;
+        loop {
+            let (block, state_id) = args.world.get_block_and_state_id(&pos);
+            if block != args.block {
+                break;
+            }
+            let p = PointedDripstoneLikeProperties::from_state_id(state_id);
+            if p.vertical_direction != VerticalDirection::Down {
+                break;
+            }
+            crate::entity::falling::FallingEntity::replace_spawn(args.world, pos, state_id);
+            if matches!(p.thickness, SpeleothemThickness::Tip | SpeleothemThickness::TipMerge) {
+                break;
+            }
+            pos = pos.down();
+        }
     }
 
     fn on_landed_upon(&self, args: OnLandedUponArgs<'_>) {
@@ -344,6 +402,21 @@ fn get_stalagmite_or_stalactite_len_and_dir_from_tip_pos(
         dripstone_len += 1;
     }
     (dripstone_len, props.vertical_direction)
+}
+
+/// Vanilla `SpeleothemBlock.canSurvive`: the support behind the tip is sturdy or continues the same speleothem.
+fn can_survive_state(
+    block_accessor: &dyn BlockAccessor,
+    speleothem: &Block,
+    position: &BlockPos,
+    state_id: BlockStateId,
+) -> bool {
+    let tip = PointedDripstoneLikeProperties::from_state_id(state_id).vertical_direction;
+    let support_pos = match tip {
+        VerticalDirection::Down => position.up(),
+        VerticalDirection::Up => position.down(),
+    };
+    can_support_dripstone(block_accessor, speleothem, &support_pos, flip_dir(tip))
 }
 
 fn can_place_at_pos(

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use crate::block::entities::BlockEntity;
 use crate::block::entities::chest::ChestBlockEntity;
 use pumpkin_data::BlockStateId;
+use pumpkin_data::HorizontalFacingExt;
 use pumpkin_data::block_properties::{ChestLikeProperties, ChestType, HorizontalFacing};
 use pumpkin_data::entity::EntityPose;
 use pumpkin_data::loot_table::get_loot_table;
@@ -25,7 +26,7 @@ use std::sync::Mutex;
 
 use crate::block::{
     BlockBehaviour, BrokenArgs, EmitsRedstonePowerArgs, GetComparatorOutputArgs,
-    GetRedstonePowerArgs, GetScreenHandlerFactoryArgs, NormalUseArgs, OnPlaceArgs,
+    GetRedstonePowerArgs, GetScreenHandlerFactoryArgs, GetStateForNeighborUpdateArgs, NormalUseArgs, OnPlaceArgs,
     OnSyncedBlockEventArgs, PathComputationType, PlacedArgs, RandomTickArgs,
     registry::BlockActionResult,
 };
@@ -339,10 +340,50 @@ fn broken_chest_impl(args: &BrokenArgs<'_>) {
     }
 }
 
+/// Vanilla `ChestBlock.updateShape`: a half pairs with / unpairs from an adjacent chest of the same block.
+fn chest_update_shape(args: &GetStateForNeighborUpdateArgs<'_>) -> BlockStateId {
+    let mut props = ChestLikeProperties::from_state_id(args.state_id);
+    if props.waterlogged {
+        args.world.schedule_fluid_tick(
+            &pumpkin_data::fluid::Fluid::WATER,
+            *args.position,
+            pumpkin_data::fluid::Fluid::WATER.flow_speed as u8,
+            pumpkin_world::tick::TickPriority::Normal,
+        );
+    }
+    let connected_of = |p: &ChestLikeProperties| match p.r#type {
+        ChestType::Left => p.facing.rotate_clockwise().to_block_direction(),
+        _ => p.facing.rotate_counter_clockwise().to_block_direction(),
+    };
+    let horizontal = !matches!(args.direction, BlockDirection::Up | BlockDirection::Down);
+    if args.neighbor_state_id.to_block() == args.block && horizontal {
+        let neighbor = ChestLikeProperties::from_state_id(args.neighbor_state_id);
+        if props.r#type == ChestType::Single
+            && neighbor.r#type != ChestType::Single
+            && props.facing == neighbor.facing
+            && connected_of(&neighbor) == args.direction.opposite()
+        {
+            props.r#type = neighbor.r#type.opposite();
+            return props.to_state_id(args.block);
+        }
+    } else if connected_of(&props) == args.direction {
+        props.r#type = ChestType::Single;
+        return props.to_state_id(args.block);
+    }
+    args.state_id
+}
+
 #[pumpkin_block_from_tag("c:chests/wooden")]
 pub struct ChestBlock;
 
 impl BlockBehaviour for ChestBlock {
+    fn get_state_for_neighbor_update(
+        &self,
+        args: GetStateForNeighborUpdateArgs<'_>,
+    ) -> BlockStateId {
+        chest_update_shape(&args)
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         on_place_chest_impl(&args)
     }
@@ -442,6 +483,13 @@ impl
 impl crate::block::blocks::weathering_copper::WeatheringCopper for CopperChestBlock {}
 
 impl BlockBehaviour for CopperChestBlock {
+    fn get_state_for_neighbor_update(
+        &self,
+        args: GetStateForNeighborUpdateArgs<'_>,
+    ) -> BlockStateId {
+        chest_update_shape(&args)
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         on_place_chest_impl(&args)
     }
@@ -507,6 +555,13 @@ impl BlockBehaviour for CopperChestBlock {
 pub struct TrappedChestBlock;
 
 impl BlockBehaviour for TrappedChestBlock {
+    fn get_state_for_neighbor_update(
+        &self,
+        args: GetStateForNeighborUpdateArgs<'_>,
+    ) -> BlockStateId {
+        chest_update_shape(&args)
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         on_place_chest_impl(&args)
     }
