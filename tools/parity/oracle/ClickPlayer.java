@@ -33,6 +33,7 @@ public class ClickPlayer extends ServerPlayer {
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "type", net.minecraft.world.entity.EntityTypes.PLAYER);
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "level", lvl);
         p.creative = creative;
+        p.connection = GameFixtures.alloc(StubConnection.class);
         net.minecraft.world.entity.player.Abilities ab = new net.minecraft.world.entity.player.Abilities();
         ab.instabuild = creative;
         GameFixtures.set(p, net.minecraft.world.entity.player.Player.class, "abilities", ab);
@@ -55,10 +56,17 @@ public class ClickPlayer extends ServerPlayer {
         return null;
     }
     @Override public void playSound(net.minecraft.sounds.SoundEvent e, float v, float p) { }
+    @Override public net.minecraft.server.network.TextFilter getTextFilter() { return net.minecraft.server.network.TextFilter.DUMMY; }
     @Override public boolean isSpectator() { return false; }
     @Override public boolean isCreative() { return creative; }
     @Override public boolean canDropItems() { return true; }
     @Override public void handleCreativeModeItemDrop(ItemStack stack) { }
+
+    /** Swallows the slot-update packets Inventory.placeItemBackInInventory sends. */
+    public static class StubConnection extends net.minecraft.server.network.ServerGamePacketListenerImpl {
+        private StubConnection() { super(null, null, null, null); }
+        @Override public void send(net.minecraft.network.protocol.Packet<?> packet) { }
+    }
 
     /** Only enabledFeatures() is answered (item enabled checks in the click code). */
     public static class FakeLevel extends net.minecraft.server.level.ServerLevel {
