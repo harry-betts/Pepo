@@ -64,6 +64,11 @@ impl Slot for AnvilResultSlot {
         false
     }
 
+    /// `ResultContainer.removeItem` ignores the amount and takes the whole result stack.
+    fn take_stack(&self, _amount: u8) -> ItemStack {
+        self.inventory.remove_stack(self.index)
+    }
+
     fn can_take_items(&self, player: &dyn InventoryPlayer) -> bool {
         let cost = self.cost.load(Ordering::Relaxed);
         (player.has_infinite_materials() || player.experience_level() >= cost) && cost > 0
@@ -288,7 +293,11 @@ impl AnvilScreenHandler {
 
         if !input.is_empty() && can_store_enchantments(&input) {
             let mut result = input.clone();
-            let addition = self.inventory.get_stack(1);
+            let mut addition = self.inventory.get_stack(1);
+            if addition.is_empty() {
+                // an emptied stack may keep its components; vanilla's EMPTY has none
+                addition = ItemStack::EMPTY.clone();
+            }
             let mut enchantments = get_enchantments_for_crafting(&result);
             tax += input.get_repair_cost() as i64 + addition.get_repair_cost() as i64;
             self.repair_item_count_cost.store(0, Ordering::Relaxed);
