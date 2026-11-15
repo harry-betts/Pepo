@@ -97,37 +97,66 @@ impl InventoryPlayer for ClickPlayer {
     }
 }
 
-/// The data pack style recipes of StationFixtures.CUSTOM_RECIPES (acme:zz_*), as the server hands them to the menus.
-struct CustomRecipes;
+/// The data pack style recipes of StationFixtures.customRecipes(level), as the server hands them to the menus.
+struct CustomRecipes(u64);
 
 impl pumpkin_inventory::crafting::recipe_provider::RecipeProvider for CustomRecipes {
     fn get_dynamic_recipes(&self) -> Vec<pumpkin_protocol::codec::recipe::DynamicRecipe> {
         use pumpkin_protocol::codec::recipe::{
-            DynamicRecipe, OwnedRecipeIngredient as I, OwnedRecipeResult as R, OwnedSmithingTransformRecipe,
+            DynamicRecipe, OwnedCraftingRecipe, OwnedRecipeIngredient as I, OwnedRecipeResult as R, OwnedSmithingTransformRecipe,
             OwnedSmithingTrimRecipe, OwnedStonecutterRecipe,
         };
+        use pumpkin_data::recipes::RecipeCategoryTypes;
         let s = |id: &str| I::Simple(format!("minecraft:{id}"));
         let t = |id: &str| I::Tagged(id.to_owned());
-        let r = |id: &str, count: u8| R { item_id: format!("minecraft:{id}"), count };
+        let r = |id: &str, count: u8| R { item_id: format!("minecraft:{id}"), count, components: None };
         let sc = |n: &str, ingredient: I, result: R| {
-            DynamicRecipe::Stonecutting(OwnedStonecutterRecipe { recipe_id: format!("acme:{n}"), group: None, ingredient, result })
+            DynamicRecipe::Stonecutting(OwnedStonecutterRecipe { recipe_id: n.to_owned(), group: None, ingredient, result })
         };
+        let tf = |n: &str, template: I, base: I, addition: I, result: R| {
+            DynamicRecipe::SmithingTransform(OwnedSmithingTransformRecipe { recipe_id: n.to_owned(), template: Some(template), base, addition: Some(addition), result })
+        };
+        let tr = |n: &str, template: I, base: I, addition: I, pattern: &str| {
+            DynamicRecipe::SmithingTrim(OwnedSmithingTrimRecipe { recipe_id: n.to_owned(), template: Some(template), base, addition: Some(addition), pattern: format!("minecraft:{pattern}") })
+        };
+        if self.0 == 2 {
+            return vec![
+                sc("acme:andesite_slab_from_andesite_stonecutting", s("andesite"), r("emerald", 5)),
+                sc("zzz:andesite_slab_from_andesite_stonecutting", s("andesite"), r("diamond", 1)),
+                sc("minecraft:stone_slab_from_stone_stonecutting", s("stone"), r("gold_ingot", 7)),
+                sc("minecraft:a_first", s("cobblestone"), r("stick", 1)),
+                sc("acme:m_middle", t("#minecraft:planks"), r("bone", 2)),
+                DynamicRecipe::Crafting(OwnedCraftingRecipe::Shapeless {
+                    recipe_id: Some("minecraft:polished_andesite_from_andesite_stonecutting".into()),
+                    category: RecipeCategoryTypes::Misc,
+                    group: None,
+                    ingredients: vec![s("dirt")],
+                    result: r("stick", 1),
+                }),
+                tf("acme:netherite_sword_smithing", s("netherite_upgrade_smithing_template"), s("diamond_sword"), t("#minecraft:netherite_tool_materials"), r("golden_sword", 1)),
+                tf("zzz:netherite_pickaxe_smithing", s("netherite_upgrade_smithing_template"), s("diamond_pickaxe"), s("netherite_ingot"), r("stick", 2)),
+                tf("minecraft:netherite_axe_smithing", s("netherite_upgrade_smithing_template"), s("diamond_axe"), s("netherite_ingot"), r("stick", 2)),
+                tf("acme:coast_armor_trim_smithing_template_smithing_trim", s("coast_armor_trim_smithing_template"), s("diamond_helmet"), t("#minecraft:trim_materials"), r("iron_helmet", 1)),
+                tr("minecraft:a_trim_first", s("netherite_upgrade_smithing_template"), s("diamond_chestplate"), s("netherite_ingot"), "wild"),
+                tr("acme:zz_late_trim", s("netherite_upgrade_smithing_template"), s("diamond_leggings"), s("netherite_ingot"), "wild"),
+            ];
+        }
         vec![
-            sc("zz_s1", s("dirt"), r("diamond", 3)),
-            sc("zz_s2", t("#minecraft:logs"), r("stick", 4)),
-            sc("zz_s3", s("stone"), r("emerald", 2)),
+            sc("acme:zz_s1", s("dirt"), r("diamond", 3)),
+            sc("acme:zz_s2", t("#minecraft:logs"), r("stick", 4)),
+            sc("acme:zz_s3", s("stone"), r("emerald", 2)),
             DynamicRecipe::SmithingTransform(OwnedSmithingTransformRecipe {
                 recipe_id: "acme:zz_m1".into(),
-                template: s("paper"),
+                template: Some(s("paper")),
                 base: s("dirt"),
-                addition: s("gold_nugget"),
+                addition: Some(s("gold_nugget")),
                 result: r("grass_block", 2),
             }),
             DynamicRecipe::SmithingTrim(OwnedSmithingTrimRecipe {
                 recipe_id: "acme:zz_m2".into(),
-                template: s("book"),
+                template: Some(s("book")),
                 base: t("#minecraft:trimmable_armor"),
-                addition: t("#minecraft:trim_materials"),
+                addition: Some(t("#minecraft:trim_materials")),
                 pattern: "minecraft:sentry".into(),
             }),
         ]
@@ -228,13 +257,13 @@ fn one(line: &str) -> Value {
             rng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(12345)),
         };
         let custom: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> =
-            c.get("custom").map(|_| Arc::new(CustomRecipes) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>);
+            c.get("custom").map(|v| Arc::new(CustomRecipes(v.as_u64().unwrap_or(1))) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>);
         let mut handler: Box<dyn ScreenHandler> = match c["menu"].as_str().unwrap() {
-            "player" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
+            "player" | "craft2" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
             "stonecutter" => Box::new(pumpkin_inventory::stonecutter_screen_handler::StonecutterScreenHandler::new(1, &inv, custom.clone())),
             "loom" => Box::new(pumpkin_inventory::loom_screen_handler::LoomScreenHandler::new(1, &inv)),
             "smithing" => Box::new(pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler::new(1, &inv, custom.clone())),
-            "table" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
+            "table" | "craft3" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
             "grindstone" => Box::new(pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler::new(1, &inv, Arc::new(SimpleInventory::new(3)))),
             "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
             _ => Box::new(create_generic_9x6(1, &inv, Arc::new(SimpleInventory::new(54)), &player)),
@@ -259,6 +288,12 @@ fn one(line: &str) -> Value {
         // vanilla: Slot.set -> setChanged -> slotsChanged recomputes the result slot
         if let Some(g) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler>() {
             g.create_result();
+        }
+        let craft = matches!(c["menu"].as_str(), Some("craft2" | "craft3"));
+        // the server calls send_content_updates after every click packet; it recomputes the crafting result slot
+        // (vanilla recomputes it synchronously on every grid change)
+        if craft {
+            handler.send_content_updates();
         }
         *handler.get_behaviour().cursor_stack.lock().unwrap() = stack_from_json(&c["cursor"]);
         for k in c["clicks"].as_array().unwrap() {
@@ -287,6 +322,9 @@ fn one(line: &str) -> Value {
                 action(k[2].as_str().unwrap()),
                 &player,
             );
+            if craft {
+                handler.send_content_updates();
+            }
         }
         let m: serde_json::Map<String, Value> = handler.get_behaviour().slots.iter().enumerate().filter(|(_, s)| !s.get_cloned_stack().is_empty()).map(|(n, s)| (n.to_string(), cview(&s.get_cloned_stack()))).collect();
         let i: serde_json::Map<String, Value> = (0..=40usize).filter(|n| !inv.get_stack(*n).is_empty()).map(|n| (n.to_string(), cview(&inv.get_stack(n)))).collect();
@@ -304,6 +342,9 @@ fn one(line: &str) -> Value {
             x.insert("pat".into(), json!(lm.selectable_patterns));
         } else if let Some(sm) = any.downcast_ref::<pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler>() {
             x.insert("err".into(), json!(sm.has_recipe_error.load(std::sync::atomic::Ordering::Relaxed)));
+        }
+        if craft {
+            x.insert("craft".into(), json!(true));
         }
         let ev = player.events.lock().unwrap().clone();
         let st = player.stats.lock().unwrap().clone();

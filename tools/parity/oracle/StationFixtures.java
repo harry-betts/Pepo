@@ -58,23 +58,48 @@ public final class StationFixtures {
         };
     }
 
-    /** Data pack style recipes added on top of the jar recipes for `custom` cases (ids acme:zz_*, sorted after every jar recipe path). */
-    public static final String[][] CUSTOM_RECIPES = {
-        {"zz_s1", "{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"minecraft:dirt\",\"result\":{\"id\":\"minecraft:diamond\",\"count\":3}}"},
-        {"zz_s2", "{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"#minecraft:logs\",\"result\":{\"id\":\"minecraft:stick\",\"count\":4}}"},
-        {"zz_s3", "{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"minecraft:stone\",\"result\":{\"id\":\"minecraft:emerald\",\"count\":2}}"},
-        {"zz_m1", "{\"type\":\"minecraft:smithing_transform\",\"template\":\"minecraft:paper\",\"base\":\"minecraft:dirt\",\"addition\":\"minecraft:gold_nugget\",\"result\":{\"id\":\"minecraft:grass_block\",\"count\":2}}"},
-        {"zz_m2", "{\"type\":\"minecraft:smithing_trim\",\"template\":\"minecraft:book\",\"base\":\"#minecraft:trimmable_armor\",\"addition\":\"#minecraft:trim_materials\",\"pattern\":\"minecraft:sentry\"}"},
-    };
+    private static String st(String ing, String res, int n) { return "{\"type\":\"minecraft:stonecutting\",\"ingredient\":" + ing + ",\"result\":{\"id\":\"minecraft:" + res + "\",\"count\":" + n + "}}"; }
+    private static String tf(String t, String b, String a, String res, int n) { return "{\"type\":\"minecraft:smithing_transform\",\"template\":" + t + ",\"base\":" + b + ",\"addition\":" + a + ",\"result\":{\"id\":\"minecraft:" + res + "\",\"count\":" + n + "}}"; }
+    private static String tr(String t, String b, String a, String pat) { return "{\"type\":\"minecraft:smithing_trim\",\"template\":" + t + ",\"base\":" + b + ",\"addition\":" + a + ",\"pattern\":\"minecraft:" + pat + "\"}"; }
+    private static String q(String id) { return "\"minecraft:" + id + "\""; }
 
-    public static net.minecraft.world.item.crafting.RecipeManager recipeManager() throws Exception { return recipeManager(false); }
-    private static net.minecraft.world.item.crafting.RecipeManager customRecipeManager;
+    /**
+     * Data pack style recipes {namespace, path, json} added on top of the jar recipes for `custom` cases. Level 1 uses ids acme:zz_*
+     * (sorted after every jar recipe path); level 2 interleaves with the jar recipes (same path other namespace, paths that sort
+     * between/before built-ins, `minecraft:` ids replacing built-ins of the same or another recipe type).
+     */
+    public static String[][] customRecipes(int level) {
+        if (level == 2) return new String[][] {
+            {"acme", "andesite_slab_from_andesite_stonecutting", st(q("andesite"), "emerald", 5)},
+            {"zzz", "andesite_slab_from_andesite_stonecutting", st(q("andesite"), "diamond", 1)},
+            {"minecraft", "stone_slab_from_stone_stonecutting", st(q("stone"), "gold_ingot", 7)},
+            {"minecraft", "a_first", st(q("cobblestone"), "stick", 1)},
+            {"acme", "m_middle", st("\"#minecraft:planks\"", "bone", 2)},
+            {"minecraft", "polished_andesite_from_andesite_stonecutting", "{\"type\":\"minecraft:crafting_shapeless\",\"ingredients\":[\"minecraft:dirt\"],\"result\":{\"id\":\"minecraft:stick\",\"count\":1}}"},
+            {"acme", "netherite_sword_smithing", tf(q("netherite_upgrade_smithing_template"), q("diamond_sword"), "\"#minecraft:netherite_tool_materials\"", "golden_sword", 1)},
+            {"zzz", "netherite_pickaxe_smithing", tf(q("netherite_upgrade_smithing_template"), q("diamond_pickaxe"), q("netherite_ingot"), "stick", 2)},
+            {"minecraft", "netherite_axe_smithing", tf(q("netherite_upgrade_smithing_template"), q("diamond_axe"), q("netherite_ingot"), "stick", 2)},
+            {"acme", "coast_armor_trim_smithing_template_smithing_trim", tf(q("coast_armor_trim_smithing_template"), q("diamond_helmet"), "\"#minecraft:trim_materials\"", "iron_helmet", 1)},
+            {"minecraft", "a_trim_first", tr(q("netherite_upgrade_smithing_template"), q("diamond_chestplate"), q("netherite_ingot"), "wild")},
+            {"acme", "zz_late_trim", tr(q("netherite_upgrade_smithing_template"), q("diamond_leggings"), q("netherite_ingot"), "wild")},
+        };
+        return new String[][] {
+            {"acme", "zz_s1", st(q("dirt"), "diamond", 3)},
+            {"acme", "zz_s2", st("\"#minecraft:logs\"", "stick", 4)},
+            {"acme", "zz_s3", st(q("stone"), "emerald", 2)},
+            {"acme", "zz_m1", tf(q("paper"), q("dirt"), q("gold_nugget"), "grass_block", 2)},
+            {"acme", "zz_m2", tr(q("book"), "\"#minecraft:trimmable_armor\"", "\"#minecraft:trim_materials\"", "sentry")},
+        };
+    }
+
+    public static net.minecraft.world.item.crafting.RecipeManager recipeManager() throws Exception { return recipeManager(0); }
+    private static final java.util.Map<Integer, net.minecraft.world.item.crafting.RecipeManager> customManagers = new java.util.HashMap<>();
 
     /** A real RecipeManager holding the station recipes (stonecutting, smithing) of the jar in registry (path, namespace) order. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public static synchronized net.minecraft.world.item.crafting.RecipeManager recipeManager(boolean custom) throws Exception {
-        if (!custom && recipeManager != null) return recipeManager;
-        if (custom && customRecipeManager != null) return customRecipeManager;
+    public static synchronized net.minecraft.world.item.crafting.RecipeManager recipeManager(int custom) throws Exception {
+        if (custom == 0 && recipeManager != null) return recipeManager;
+        if (custom != 0 && customManagers.containsKey(custom)) return customManagers.get(custom);
         var loc = SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
         TreeMap<String, net.minecraft.world.item.crafting.RecipeHolder<?>> out = new TreeMap<>();
         java.util.List<String[]> sources = new ArrayList<>();
@@ -87,12 +112,14 @@ public final class StationFixtures {
                 }
             }
         }
-        if (custom) for (String[] c : CUSTOM_RECIPES) sources.add(new String[] {"acme", c[0], c[1]});
+        if (custom != 0 && custom != 100) for (String[] c : customRecipes(custom)) sources.add(new String[] {c[0], c[1], c[2]});
         for (String[] src : sources) {
             JsonElement json = com.google.gson.JsonParser.parseString(src[2]);
             String type = json.getAsJsonObject().get("type").getAsString();
             // only the station recipe types (crafting recipes are not needed by these menus)
-            if (!type.equals("minecraft:stonecutting") && !type.equals("minecraft:smithing_transform") && !type.equals("minecraft:smithing_trim")) continue;
+            boolean station = custom == 100 || type.equals("minecraft:stonecutting") || type.equals("minecraft:smithing_transform") || type.equals("minecraft:smithing_trim");
+            // a data pack file replaces a jar recipe with the same identifier whatever its type
+            if (!station) { out.remove(src[1] + "\u0000" + src[0]); continue; }
             var recipe = net.minecraft.world.item.crafting.Recipe.DIRECT_CODEC.parse(ops, json).getOrThrow();
             var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(src[0], src[1]));
             // Identifier.compareTo: path first, then namespace
@@ -106,7 +133,7 @@ public final class StationFixtures {
         lookups.add(reg);
         var rm = new net.minecraft.world.item.crafting.RecipeManager(net.minecraft.core.HolderLookup.Provider.create(lookups.stream()));
         rm.finalizeRecipeLoading(net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
-        if (custom) return customRecipeManager = rm;
+        if (custom != 0) { customManagers.put(custom, rm); return rm; }
         return recipeManager = rm;
     }
 

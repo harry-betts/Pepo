@@ -52,10 +52,10 @@ LAYOUT = {
 
 
 def case(menu, setup, cursor, clicks_, creative=False, custom=False):
-    """`custom`: the level also holds the data pack style recipes acme:zz_* (StationFixtures.CUSTOM_RECIPES / clicks.rs CustomRecipes)."""
+    """`custom`: the level also holds data pack style recipes (StationFixtures.customRecipes / clicks.rs CustomRecipes): 1 = acme:zz_* (after every built-in), 2 = ids interleaved with / replacing built-ins."""
     c = {"menu": menu, "creative": creative, "setup": setup, "cursor": cursor, "clicks": clicks_}
     if custom:
-        c["custom"] = 1
+        c["custom"] = 2 if custom == 2 else 1
     return json.dumps(c, separators=(",", ":"), sort_keys=True)
 
 
@@ -436,9 +436,53 @@ def custom_corpus(rng):
                    [pick(rng.choice([0, 1, 2, 3])), pick(3), quick(rng.choice([3, 4, 31]))], custom=True)
 
 
+def order_corpus(rng):
+    """Data pack recipes whose identifiers sort before/between/after built-ins, share a path with one in another namespace, or replace a built-in
+    (same type or another type): vanilla orders the registry by (path, namespace)."""
+    items = items_universe()
+    for menu in ("stonecutter", "smithing"):
+        for c in generic_sweeps(menu, items):
+            d = json.loads(c)
+            d["custom"] = 2
+            yield json.dumps(d, separators=(",", ":"), sort_keys=True)
+    menu = "stonecutter"
+    ins = ("andesite", "stone", "cobblestone", "oak_planks", "birch_planks", "polished_andesite", "granite", "stone_bricks", "dirt")
+    for it in ins:
+        for cnt in (1, 3):
+            for b in (-1, 0, 1, 2, 3, 4, 5, 6, 8, 12):
+                src = S([(0, stk(it, cnt))])
+                yield case(menu, src, None, [button(b)], custom=2)
+                yield case(menu, src, None, [button(b), pick(1)], custom=2)
+                yield case(menu, src, None, [button(b), quick(1)], custom=2)
+    for _ in range(1500):
+        pool = [stk(i, rng.choice([1, 2, 64])) for i in ins] + [None]
+        setup = S([(0, rng.choice(pool))] + [(m, rng.choice(pool)) for m in range(2, 8)])
+        yield case(menu, setup, rng.choice(pool), [button(rng.randint(-1, 8)), pick(1, rng.choice([0, 1])), quick(rng.choice([1, 2, 3, 29])),
+                                                  button(rng.randint(-1, 8)), pick(0, rng.choice([0, 1])), pick(1)], custom=2)
+    menu = "smithing"
+    tpl = ("netherite_upgrade_smithing_template", "coast_armor_trim_smithing_template", "sentry_armor_trim_smithing_template", "paper")
+    bases = ("diamond_sword", "diamond_pickaxe", "diamond_axe", "diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots", "iron_helmet")
+    adds = ("netherite_ingot", "gold_ingot", "copper_ingot", "diamond", "amethyst_shard", "netherite_scrap")
+    for t in tpl:
+        for b in bases:
+            for a in adds:
+                setup = S([(0, stk(t)), (1, stk(b)), (2, stk(a))])
+                yield case(menu, setup, None, [], custom=2)
+                yield case(menu, setup, None, [pick(3)], custom=2)
+                if t.startswith("coast") or t.startswith("netherite"):
+                    yield case(menu, setup, None, [quick(3)], custom=2)
+    for _ in range(1500):
+        pool0 = [stk(i) for i in tpl] + [None]
+        pool1 = [stk(i) for i in bases] + [None]
+        pool2 = [stk(i, rng.choice([1, 2])) for i in adds] + [None]
+        yield case(menu, S([(0, rng.choice(pool0)), (1, rng.choice(pool1)), (2, rng.choice(pool2))]), rng.choice(pool0 + pool1 + pool2),
+                   [pick(rng.choice([0, 1, 2, 3])), pick(3), quick(rng.choice([3, 4, 31]))], custom=2)
+
+
 def corpus():
     rng = random.Random(0x57A7)
     yield from stonecutter_corpus(rng)
     yield from loom_corpus(rng)
     yield from smithing_corpus(rng)
     yield from custom_corpus(rng)
+    yield from order_corpus(rng)
