@@ -272,22 +272,22 @@ def register(add, ctx):
                     c.append(put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]"))
                 return c
             fl(f"fluidx_plant_{pn}_on_{sn}", (3, 12), b)
-        fl(f"fluidx_plant_{pn}_dry", (3, 12), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "sand"), put(ox, 6, Y, 6, pl)] + ([put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]")] if pl.startswith("tall_seagrass") else []))
-        fl(f"fluidx_plant_{pn}_drain", (3, 12, 40), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, pl)]
+        fl(f"fluidx_plant_{pn}_dry", (3, 12), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, pl)] + ([put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]")] if pl.startswith("tall_seagrass") else []))
+        fl(f"fluidx_plant_{pn}_drain", (3, 12, 40), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, pl)]
               + ([put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]")] if pl.startswith("tall_seagrass") else []) + ["tick 4", f"fill {ox + 5} {Y + 1} 5 {ox + 7} {Y + 3} 7 air"])
-        fl(f"fluidx_plant_{pn}_remove_support", (3, 12, 40), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, pl)]
+        fl(f"fluidx_plant_{pn}_remove_support", (3, 12, 40), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, pl)]
               + ([put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]")] if pl.startswith("tall_seagrass") else []) + ["tick 3", put(ox, 6, Y - 1, 6, "air")])
-        fl(f"fluidx_plant_{pn}_flow_in", (3, 12, 40), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "sand"), put(ox, 6, Y, 6, pl), put(ox, 3, Y, 6, "water")]
+        fl(f"fluidx_plant_{pn}_flow_in", (3, 12, 40), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, pl), put(ox, 3, Y, 6, "water")]
               + ([put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]")] if pl.startswith("tall_seagrass") else []))
-    fl("fluidx_kelp_column", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]")])
-    fl("fluidx_kelp_column_cut", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]"),
+    fl("fluidx_kelp_column", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]")])
+    fl("fluidx_kelp_column_cut", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]"),
                                                            "tick 2", put(ox, 6, Y + 1, 6, "air")])
-    fl("fluidx_kelp_column_base", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]"),
+    fl("fluidx_kelp_column_base", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]"),
                                                            "tick 2", put(ox, 6, Y - 1, 6, "air")])
-    fl("fluidx_kelp_top_air", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "sand"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y + 1, 6, "kelp[age=2]"), put(ox, 6, Y + 2, 6, "air")])
-    fl("fluidx_kelp_on_kelp", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", put(ox, 6, Y, 6, "kelp_plant"), put(ox, 6, Y + 1, 6, "kelp[age=4]"), put(ox, 6, Y + 2, 6, "kelp[age=1]")])
-    fl("fluidx_tall_seagrass_half_removed", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, "tall_seagrass[half=lower]"), put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]"), "tick 3", put(ox, 6, Y + 1, 6, "water")])
-    fl("fluidx_tall_seagrass_lower_removed", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "sand"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, "tall_seagrass[half=lower]"), put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]"), "tick 3", put(ox, 6, Y, 6, "water")])
+    fl("fluidx_kelp_top_air", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y + 1, 6, "kelp[age=2]"), put(ox, 6, Y + 2, 6, "air")])
+    fl("fluidx_kelp_on_kelp", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", put(ox, 6, Y, 6, "kelp_plant"), put(ox, 6, Y + 1, 6, "kelp[age=4]"), put(ox, 6, Y + 2, 6, "kelp[age=1]")])
+    fl("fluidx_tall_seagrass_half_removed", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, "tall_seagrass[half=lower]"), put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]"), "tick 3", put(ox, 6, Y + 1, 6, "water")])
+    fl("fluidx_tall_seagrass_lower_removed", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, "tall_seagrass[half=lower]"), put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]"), "tick 3", put(ox, 6, Y, 6, "water")])
     # coral: dies when no water (scheduled tick 60..99 ticks later); compared at 25 (alive) and 110 (dead)
     corals = ["tube_coral", "brain_coral", "bubble_coral", "fire_coral", "horn_coral", "tube_coral_block", "tube_coral_fan", "tube_coral_wall_fan[facing=east]", "brain_coral_fan",
               "horn_coral_wall_fan[facing=north]", "dead_tube_coral", "dead_tube_coral_fan"]
@@ -371,14 +371,26 @@ def register(add, ctx):
             add(f"fluidx_border_y_shaft_{src}", b2, t)
 
     # ------------------------------------------------------------------ plant feeding (reduced variants of fluid_plants)
-    base = [put(ox, 5, Y - 1, 6, "sand") for ox in (0,)]
+    base = [put(ox, 5, Y - 1, 6, "dirt") for ox in (0,)]
     feeds = {
         "all": lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 7, Y, 6, "seagrass"), put(ox, 8, Y, 6, "tall_seagrass[half=lower]"), put(ox, 8, Y + 1, 6, "tall_seagrass[half=upper]"),
-                           put(ox, 5, Y - 1, 6, "sand"), put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
-        "kelp_only": lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 5, Y - 1, 6, "sand"), put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
+                           put(ox, 5, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
+        "kelp_only": lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 5, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
         "seagrass_only": lambda ox: [put(ox, 7, Y, 6, "seagrass"), put(ox, 6, Y, 6, "water")],
         "tall_only": lambda ox: [put(ox, 8, Y, 6, "tall_seagrass[half=lower]"), put(ox, 8, Y + 1, 6, "tall_seagrass[half=upper]"), put(ox, 6, Y, 6, "water")],
         "src_only": lambda ox: [put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water")],
     }
+    feeds["kelp_air"] = lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 5, Y - 1, 6, "dirt")]
+    feeds["kelp_side"] = lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 5, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, "water")]
+    feeds["kelp_top"] = lambda ox: [put(ox, 5, Y, 6, "kelp[age=0]"), put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y + 1, 6, "water")]
+    feeds["kelp_after_water"] = lambda ox: [put(ox, 6, Y, 6, "water"), put(ox, 5, Y + 1, 6, "water"), put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y, 6, "kelp[age=0]")]
+    feeds["seagrass_air"] = lambda ox: [put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y, 6, "seagrass")]
+    feeds["tall_air"] = lambda ox: [put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y, 6, "tall_seagrass[half=lower]")]
+    feeds["pickle_air"] = lambda ox: [put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y, 6, "sea_pickle[waterlogged=true]")]
+    feeds["slab_air"] = lambda ox: [put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y, 6, "oak_slab[waterlogged=true]")]
+    feeds["kelp_plant_air"] = lambda ox: [put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y, 6, "kelp_plant"), put(ox, 5, Y + 1, 6, "kelp[age=3]")]
     for nm, f in feeds.items():
-        fl(f"fluidx_feed_{nm}", tuple(range(3, 16)), f)
+        fl(f"fluidx_feed_{nm}", tuple(range(1, 17)) if nm.endswith("_air") else (1, 3, 7, 12) if nm.startswith("kelp_") else tuple(range(3, 16)), f)
+    for t in range(1, 9):
+        add("fluidx_dbg_sandvoid", lambda ox: walls(ox) + [put(ox, 5, Y - 1, 6, "dirt")], t)
+        add("fluidx_dbg_sandvoid_kelp", lambda ox: walls(ox) + [put(ox, 5, Y, 6, "kelp"), put(ox, 5, Y - 1, 6, "dirt")], t)
