@@ -55,7 +55,7 @@ public class ClickPlayer extends ServerPlayer {
         FakeLevel l = (FakeLevel) level();
         l.events.clear();
         l.time = 1;
-        l.custom = false;
+        l.custom = 0;
         this.creative = creative;
         net.minecraft.world.entity.player.Abilities ab = getAbilities();
         ab.instabuild = creative;
@@ -93,7 +93,7 @@ public class ClickPlayer extends ServerPlayer {
         @Override public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> e, net.minecraft.world.phys.Vec3 p, net.minecraft.world.level.gameevent.GameEvent.Context c) { }
         public List<String> events;
         public long time = 1;
-        public boolean custom;
+        public int custom;
         @Override public long getGameTime() { return time; }
         @Override public net.minecraft.core.RegistryAccess registryAccess() { return StationFixtures.access; }
         @Override public net.minecraft.world.item.crafting.RecipeManager recipeAccess() {
@@ -105,6 +105,19 @@ public class ClickPlayer extends ServerPlayer {
         @Override public int getNextEntityId() { return nextId++; }
         @Override public boolean addFreshEntity(net.minecraft.world.entity.Entity e) { return true; }
         @Override public <T extends net.minecraft.world.entity.Entity> java.util.List<T> getEntities(net.minecraft.world.level.entity.EntityTypeTest<net.minecraft.world.entity.Entity, T> t, net.minecraft.world.phys.AABB b, java.util.function.Predicate<? super T> f) { return new java.util.ArrayList<>(); }
+        private net.minecraft.world.level.gamerules.GameRules rules;
+        /** Default game rules (doLimitedCrafting = false: RecipeCraftingHolder.setRecipeUsed). */
+        @Override public net.minecraft.world.level.gamerules.GameRules getGameRules() {
+            if (rules == null) rules = new net.minecraft.world.level.gamerules.GameRules(net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
+            return rules;
+        }
+        private FakeServer server;
+        /** CraftingMenu.slotChangedCraftingGrid asks the server for the recipe manager. */
+        @Override public net.minecraft.server.MinecraftServer getServer() {
+            if (server == null) server = GameFixtures.alloc(FakeServer.class);
+            server.recipes = recipeAccess();
+            return server;
+        }
         @Override public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return net.minecraft.world.flag.FeatureFlags.VANILLA_SET; }
     }
 }

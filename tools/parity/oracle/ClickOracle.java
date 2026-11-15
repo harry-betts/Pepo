@@ -83,10 +83,13 @@ public class ClickOracle {
             GameFixtures.set(p.level(), net.minecraft.world.level.Level.class, "random", new RecRandom(p.orbs));
             Inventory inv = p.getInventory();
             AbstractContainerMenu menu;
-            ((ClickPlayer.FakeLevel) p.level()).custom = c.has("custom");
+            ((ClickPlayer.FakeLevel) p.level()).custom = c.has("custom") ? c.get("custom").getAsInt() : 0;
             switch (c.get("menu").getAsString()) {
                 case "player" -> menu = new PlayerMenu(inv, p);
                 case "table" -> menu = new TableMenu(inv);
+                // real recipe lookup (RecipeManager with every jar recipe): result slot recompute, onTake, remainders, quick craft
+                case "craft2" -> { ((ClickPlayer.FakeLevel) p.level()).custom = 100; menu = new net.minecraft.world.inventory.InventoryMenu(inv, true, p); }
+                case "craft3" -> { ((ClickPlayer.FakeLevel) p.level()).custom = 100; menu = new net.minecraft.world.inventory.CraftingMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO)); }
                 case "stonecutter" -> menu = new net.minecraft.world.inventory.StonecutterMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
                 case "loom" -> menu = new net.minecraft.world.inventory.LoomMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
                 case "smithing" -> menu = new net.minecraft.world.inventory.SmithingMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
@@ -143,6 +146,7 @@ public class ClickOracle {
             } else if (menu instanceof net.minecraft.world.inventory.SmithingMenu sm) {
                 x.addProperty("err", sm.hasRecipeError());
             }
+            if (c.get("menu").getAsString().startsWith("craft")) x.addProperty("craft", true);
             if (x.size() > 0) { // station menus only (sounds of other menus, e.g. armor equip, are not compared here)
                 JsonArray ev = new JsonArray();
                 for (String e : ((ClickPlayer.FakeLevel) p.level()).events) ev.add(e);

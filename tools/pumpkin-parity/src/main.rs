@@ -29,6 +29,7 @@ mod loot;
 mod mth;
 mod packet_readers;
 mod packets;
+mod recipe_parse;
 mod recipes;
 mod registry_sync;
 mod tags;
@@ -135,6 +136,7 @@ fn main() {
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
         "crafting" => crafting::run(&corpus, &mut out),
+        "recipe_parse" => recipe_parse::run(&corpus, &mut out),
         "clock_marker" => clock_marker::run(&corpus, &mut out),
         "container_component" => container_component::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),

@@ -31,7 +31,8 @@ impl OwnedRecipeIngredient {
 pub struct OwnedRecipeResult {
     pub item_id: String,
     pub count: u8,
-    // TODO: Add components/enchantments if needed for the display result
+    /// The result's `components` object as written in the recipe file (component name -> value), when present.
+    pub components: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Debug)]
@@ -94,18 +95,20 @@ pub struct OwnedStonecutterRecipe {
 #[derive(Clone, Debug)]
 pub struct OwnedSmithingTransformRecipe {
     pub recipe_id: String,
-    pub template: OwnedRecipeIngredient,
+    /// `None` = the recipe has no template slot ingredient (vanilla: optional, the slot must be empty).
+    pub template: Option<OwnedRecipeIngredient>,
     pub base: OwnedRecipeIngredient,
-    pub addition: OwnedRecipeIngredient,
+    /// `None` = the recipe has no addition slot ingredient (vanilla: optional, the slot must be empty).
+    pub addition: Option<OwnedRecipeIngredient>,
     pub result: OwnedRecipeResult,
 }
 
 #[derive(Clone, Debug)]
 pub struct OwnedSmithingTrimRecipe {
     pub recipe_id: String,
-    pub template: OwnedRecipeIngredient,
+    pub template: Option<OwnedRecipeIngredient>,
     pub base: OwnedRecipeIngredient,
-    pub addition: OwnedRecipeIngredient,
+    pub addition: Option<OwnedRecipeIngredient>,
     pub pattern: String,
 }
 
@@ -124,6 +127,7 @@ pub enum DynamicRecipe {
     SmithingTransform(OwnedSmithingTransformRecipe),
     SmithingTrim(OwnedSmithingTrimRecipe),
     SpecialCrafting(OwnedSpecialCraftingRecipe),
+    Transmute(OwnedTransmuteRecipe),
 }
 
 impl DynamicRecipe {
@@ -145,6 +149,23 @@ impl DynamicRecipe {
             Self::SmithingTransform(r) => Some(&r.recipe_id),
             Self::SmithingTrim(r) => Some(&r.recipe_id),
             Self::SpecialCrafting(r) => Some(&r.recipe_id),
+            Self::Transmute(r) => Some(&r.recipe_id),
         }
     }
+}
+
+/// `crafting_transmute`: the result is a copy of the `input` stack (components kept) turned into the
+/// result item (or the input item when `result.id` is absent), with `material` items consumed.
+#[derive(Clone, Debug)]
+pub struct OwnedTransmuteRecipe {
+    pub recipe_id: String,
+    pub category: RecipeCategoryTypes,
+    pub group: Option<String>,
+    pub input: OwnedRecipeIngredient,
+    pub material: OwnedRecipeIngredient,
+    /// `material_count` bounds (min, max), default exactly one.
+    pub material_count: Option<(i32, i32)>,
+    pub add_material_count_to_result: Option<bool>,
+    /// `item_id` is empty when the recipe keeps the input item.
+    pub result: OwnedRecipeResult,
 }

@@ -3,7 +3,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, AtomicI64, AtomicU8, Ordering};
 use std::sync::Mutex;
 
-use crate::crafting::recipe_provider::RecipeProvider;
+use crate::crafting::recipe_provider::{
+    RecipeProvider, compare_recipe_ids, effective_dynamic_recipes, split_recipe_id,
+};
 use crate::inventory::Inventory;
 use crate::inventory::SimpleInventory;
 use crate::player::player_inventory::PlayerInventory;
@@ -38,30 +40,53 @@ pub struct StonecutterCore {
 }
 
 impl StonecutterCore {
+    /// The offered recipes for an input item in vanilla registry order (identifier path, then
+    /// namespace), with data pack recipes merged by identifier and replacing built-ins of the same id.
     fn available_recipes(&self, input: &ItemStack) -> Vec<StonecutterRecipeChoice> {
         let item = input.item;
-        let mut results = Vec::new();
-        for r in RECIPES_STONECUTTING {
-            if r.ingredient.match_item(item) {
-                results.push(StonecutterRecipeChoice {
+        let dynamic = self
+            .recipe_provider
+            .as_ref()
+            .map(|p| p.get_dynamic_recipes())
+            .unwrap_or_default();
+        if dynamic.is_empty() {
+            return RECIPES_STONECUTTING
+                .iter()
+                .filter(|r| r.ingredient.match_item(item))
+                .map(|r| StonecutterRecipeChoice {
                     result_id: r.result.id.to_string(),
                     count: r.result.count,
-                });
-            }
+                })
+                .collect();
         }
-        if let Some(provider) = &self.recipe_provider {
-            for dynamic in provider.get_dynamic_recipes() {
-                if let DynamicRecipe::Stonecutting(r) = dynamic
-                    && r.ingredient.match_item(item)
-                {
-                    results.push(StonecutterRecipeChoice {
-                        result_id: r.result.item_id,
+        let (effective, overridden) = effective_dynamic_recipes(&dynamic);
+        let mut entries: Vec<((&str, &str), StonecutterRecipeChoice)> = Vec::new();
+        for r in RECIPES_STONECUTTING {
+            if !overridden.contains(r.id) && r.ingredient.match_item(item) {
+                entries.push((
+                    ("minecraft", r.id),
+                    StonecutterRecipeChoice {
+                        result_id: r.result.id.to_string(),
                         count: r.result.count,
-                    });
-                }
+                    },
+                ));
             }
         }
-        results
+        for d in effective {
+            if let DynamicRecipe::Stonecutting(r) = d
+                && r.ingredient.match_item(item)
+            {
+                entries.push((
+                    split_recipe_id(&r.recipe_id),
+                    StonecutterRecipeChoice {
+                        result_id: r.result.item_id.clone(),
+                        count: r.result.count,
+                    },
+                ));
+            }
+        }
+        entries.sort_by(|a, b| compare_recipe_ids(a.0, b.0));
+        entries.into_iter().map(|e| e.1).collect()
     }
 
     /// `acceptsInput`: any stonecutting recipe takes this item.
