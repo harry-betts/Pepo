@@ -14,20 +14,11 @@ use pumpkin_world::world::BlockFlags;
 #[pumpkin_block("minecraft:sponge")]
 pub struct SpongeBlock;
 
-/// What the vanilla breadth-first visitor does to a visited cell (`SpongeBlock.removeWaterBreadthFirstSearch`).
-#[derive(Clone, Copy)]
-enum Absorb {
-    /// water `LiquidBlock` / bubble column: replaced by air
-    ToAir,
-    /// waterlogged block: loses the water
-    Unwaterlog,
-    /// kelp / seagrass: drops, replaced by air
-    DropToAir,
-}
-
 impl SpongeBlock {
     /// Vanilla `BlockPos.breadthFirstTraversal(pos, 6, 65, ALL_DIRECTIONS order, visitor)` with the sponge visitor.
-    pub fn absorb_water(world: &Arc<crate::world::World>, position: &BlockPos) -> bool {
+    /// With `mutate` the visitor removes the water as it goes (vanilla does: removing a cell notifies the sponge,
+    /// whose nested `tryAbsorbWater` sees the partially drained world); without it only the count is returned.
+    fn breadth_first(world: &Arc<crate::world::World>, position: &BlockPos, mutate: bool) -> i32 {
         // `Direction.values()`: DOWN, UP, NORTH, SOUTH, WEST, EAST
         const DIRECTIONS: [(i32, i32, i32); 6] = [
             (0, -1, 0),
@@ -40,7 +31,6 @@ impl SpongeBlock {
         let mut queue = VecDeque::new();
         queue.push_back((*position, 0_i32));
         let mut visited = HashSet::new();
-        let mut plan: Vec<(BlockPos, Absorb)> = Vec::new();
         let mut count = 0;
         while let Some((pos, depth)) = queue.pop_front() {
             if !visited.insert(pos) {
@@ -57,24 +47,30 @@ impl SpongeBlock {
                     let (b, s) = world.get_block_and_state(&pos);
                     (b, s.id)
                 };
-                let action = if block == &Block::WATER || block == &Block::BUBBLE_COLUMN {
-                    Absorb::ToAir
+                if block == &Block::WATER || block == &Block::BUBBLE_COLUMN {
+                    if mutate {
+                        world.set_block_state(&pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
+                    }
                 } else if state_id.is_waterlogged() {
-                    Absorb::Unwaterlog
+                    if mutate && let Some(dry) = state_id.to_state().set_waterlogged(false) {
+                        world.set_block_state(&pos, dry.id, BlockFlags::NOTIFY_ALL);
+                    }
                 } else if block == &Block::KELP
                     || block == &Block::KELP_PLANT
                     || block == &Block::SEAGRASS
                     || block == &Block::TALL_SEAGRASS
                 {
-                    Absorb::DropToAir
+                    if mutate {
+                        world.break_block(&pos, None, BlockFlags::NOTIFY_ALL);
+                        world.set_block_state(&pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
+                    }
                 } else {
                     continue;
-                };
-                plan.push((pos, action));
+                }
             }
             count += 1;
             if count >= 65 {
-                break;
+                return count;
             }
             if depth < 6 {
                 for (dx, dy, dz) in DIRECTIONS {
@@ -85,8 +81,11 @@ impl SpongeBlock {
                 }
             }
         }
+        count
+    }
 
-        if count <= 1 {
+    pub fn absorb_water(world: &Arc<crate::world::World>, position: &BlockPos) -> bool {
+        if Self::breadth_first(world, position, false) <= 1 {
             return false;
         }
         let mut event =
@@ -97,23 +96,8 @@ impl SpongeBlock {
         if event.cancelled {
             return false;
         }
-
-        for (pos, action) in plan {
-            match action {
-                Absorb::ToAir => {
-                    world.set_block_state(&pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
-                }
-                Absorb::Unwaterlog => {
-                    let state = world.get_block_state(&pos);
-                    if let Some(dry) = state.set_waterlogged(false) {
-                        world.set_block_state(&pos, dry.id, BlockFlags::NOTIFY_ALL);
-                    }
-                }
-                Absorb::DropToAir => {
-                    world.break_block(&pos, None, BlockFlags::NOTIFY_ALL);
-                    world.set_block_state(&pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
-                }
-            }
+        if Self::breadth_first(world, position, true) <= 1 {
+            return false;
         }
         // vanilla `setBlock(pos, WET_SPONGE, 2)`: no neighbour updates
         world.set_block_state(

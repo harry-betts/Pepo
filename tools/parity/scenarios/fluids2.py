@@ -112,7 +112,7 @@ def register(add, ctx):
               "oak_trapdoor[open=true,half=bottom]", "white_carpet", "honey_block", "slime_block", "hopper", "chest", "cauldron", "farmland", "dirt_path", "glass_pane",
               "scaffolding", "lily_pad", "water", "lava", "air", "kelp", "composter", "end_portal_frame", "enchanting_table", "bell", "anvil", "campfire", "lantern",
               "oak_sign", "torch", "cobblestone_wall", "iron_bars", "chain[axis=y]", "sea_pickle", "turtle_egg", "powder_snow", "sculk_sensor", "cake", "bamboo",
-              "grass_block", "magma_block", "bubble_column", "piston[facing=up,extended=false]", "dragon_egg", "heavy_core", "mud", "pointed_dripstone[vertical_direction=up]"]
+              "grass_block", "magma_block", "bubble_column", "piston[facing=up,extended=false]", "dragon_egg", "heavy_core", "mud"]
     for src in ("water", "lava"):
         for blk in floors:
             def b(ox, src=src, blk=blk):
@@ -161,7 +161,7 @@ def register(add, ctx):
     wl = ["oak_slab[type=bottom]", "oak_slab[type=top]", "oak_slab[type=double]", "oak_stairs[facing=east,half=bottom]", "oak_stairs[facing=west,half=top]",
           "oak_fence", "glass_pane", "iron_bars", "chain[axis=x]", "lantern", "soul_lantern[hanging=true]", "campfire", "oak_sign", "oak_wall_sign[facing=east]", "ladder[facing=north]",
           "scaffolding", "sea_pickle[pickles=3]", "candle[candles=2]", "conduit", "lightning_rod[facing=up]", "chest", "ender_chest", "barrier", "tube_coral_fan", "tube_coral_wall_fan[facing=east]",
-          "big_dripleaf", "pointed_dripstone[vertical_direction=up]", "oak_trapdoor[open=false,half=bottom]", "oak_trapdoor[open=true,half=top,facing=east]", "cobblestone_wall",
+          "big_dripleaf", "oak_trapdoor[open=false,half=bottom]", "oak_trapdoor[open=true,half=top,facing=east]", "cobblestone_wall",
           "decorated_pot", "sculk_sensor", "calibrated_sculk_sensor", "sculk_shrieker", "amethyst_cluster[facing=up]", "glow_lichen[down=true]", "sculk_vein[down=true]",
           "mangrove_roots", "hanging_roots", "copper_grate", "oak_hanging_sign", "heavy_core", "oak_fence_gate", "stone", "glass", "dirt", "hopper", "cauldron",
           "copper_chest", "resin_clump[down=true]", "cave_vines", "end_rod", "bell[attachment=floor]", "composter", "stonecutter", "lectern", "chain[axis=y]"]
@@ -400,3 +400,6 @@ def register(add, ctx):
         add("fluidx_coralblock_dry", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "tube_coral_block")], t)
         add("fluidx_coralblock_wet", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block")], t)
         add("fluidx_coralblock_wet2", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 7, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block"), put(ox, 7, Y, 6, "air")], t)
+    for t in (3, 6, 10, 15, 30):
+        add("fluidx_dbg_sign", lambda ox: walls(ox) + [put(ox, 6, Y, 6, "oak_wall_sign[facing=east,waterlogged=true]")], t)
+        add("fluidx_dbg_sign_floor", lambda ox: walls(ox) + [put(ox, 6, Y, 6, "oak_sign[waterlogged=true]")], t)
