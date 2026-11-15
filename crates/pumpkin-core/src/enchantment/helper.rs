@@ -297,6 +297,57 @@ impl EnchantmentHelper {
         (xp as i32).max(0)
     }
 
+    /// Vanilla `ExperienceOrb.repairPlayerItems`: `slots` are the stacks of `EquipmentSlot.VALUES` (main hand, off hand,
+    /// feet, legs, chest, head). One damaged stack that carries a `repair_with_xp` enchantment (Mending) is picked with
+    /// `random.nextInt(candidates)`, repaired by the modified xp amount (`2 * amount` for Mending, capped at its damage) and the
+    /// xp not spent (`amount - repair * amount / modified`, integer arithmetic) goes on to the next pick. Returns the xp left
+    /// for the player. `on_repair(slot, repair, xp_used)` runs before each repair is applied; returning false stops with `amount`.
+    pub fn repair_player_items<R: pumpkin_util::random::RandomImpl>(
+        slots: &mut [ItemStack],
+        mut amount: i32,
+        random: &mut R,
+        mut on_repair: impl FnMut(usize, i32, i32) -> bool,
+    ) -> i32 {
+        loop {
+            let mut candidates: Vec<usize> = Vec::new();
+            for (i, stack) in slots.iter().enumerate() {
+                if stack.is_empty() || !(stack.is_damageable() && stack.get_damage() > 0) {
+                    continue;
+                }
+                if let Some(enchantments) = stack.get_data_component::<EnchantmentsImpl>() {
+                    for (enchantment, _) in enchantments.enchantment.iter() {
+                        if !enchantment.effects.repair_with_xp.is_empty() {
+                            candidates.push(i);
+                        }
+                    }
+                }
+            }
+            if candidates.is_empty() {
+                return amount;
+            }
+            let pick = candidates[random.next_bounded_i32(candidates.len() as i32) as usize];
+            let stack = &mut slots[pick];
+            let modified = (Self::modify_durability_to_repair_from_xp(stack, amount as f32) as i32).max(0);
+            let damage = stack.get_damage();
+            let repair = modified.min(damage);
+            if repair > 0 {
+                let used = amount.wrapping_sub(repair.wrapping_mul(amount) / modified);
+                if !on_repair(pick, repair, amount - used) {
+                    return amount;
+                }
+            }
+            stack.set_damage_value(damage - repair);
+            if repair <= 0 {
+                return 0;
+            }
+            let remaining = amount.wrapping_sub(repair.wrapping_mul(amount) / modified);
+            if remaining <= 0 {
+                return 0;
+            }
+            amount = remaining;
+        }
+    }
+
     /// Modifies durability to repair from experience using data-driven effects (e.g. Mending).
     #[must_use]
     pub fn modify_durability_to_repair_from_xp(item: &ItemStack, base_repair: f32) -> f32 {

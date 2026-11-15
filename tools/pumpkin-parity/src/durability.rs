@@ -51,3 +51,20 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         writeln!(out, "{}", canon(Value::Array(res))).unwrap();
     }
 }
+
+/// `EnchantmentHelper::repair_player_items` against `ExperienceOrb.repairPlayerItems` (MendingOracle).
+pub fn mending(corpus: &str, out: &mut impl Write) {
+    for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
+        let c: Value = serde_json::from_str(line).unwrap();
+        let mut random = LegacyRand::from_seed(c["seed"].as_i64().unwrap() as u64);
+        let mut slots: Vec<ItemStack> = c["slots"].as_array().unwrap().iter().map(stack_from_json).collect();
+        let left = pumpkin_core::enchantment::EnchantmentHelper::repair_player_items(
+            &mut slots,
+            c["amount"].as_i64().unwrap() as i32,
+            &mut random,
+            |_, _, _| true,
+        );
+        let views: Vec<Value> = slots.iter().map(crate::stations::view).collect();
+        writeln!(out, "{}", json!({"left": left, "slots": views})).unwrap();
+    }
+}
