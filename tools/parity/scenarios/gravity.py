@@ -1,6 +1,6 @@
 """BLOCK-08 gravity blocks: extra landing surfaces, falling into fluids, stacks, support removal, timing, dropping as item.
 
-EXCLUDED (explicit, not comparable): anvil damage state on landing (`FallingBlockEntity.causeFallDamage` draws from the
+EXCLUDED (explicit, not comparable): a `damaged_anvil` faller (a second damage destroys it at random, no equivalent state) and anvil damage state on landing (`FallingBlockEntity.causeFallDamage` draws from the
 entity random: chipped/damaged is a random 0.05+0.05*fall chance) and dragon egg teleport destination (random position).
 Both are covered only for the deterministic parts (anvil lands, dragon egg stays when supported)."""
 
@@ -10,7 +10,7 @@ def register(add, ctx):
     walls = ctx.walls
 
     fallers = ["sand", "red_sand", "gravel", "white_concrete_powder", "red_concrete_powder", "scaffolding[bottom=false]",
-               "anvil[facing=north]", "chipped_anvil[facing=east]", "damaged_anvil[facing=south]", "dragon_egg", "pointed_dripstone[vertical_direction=down,thickness=tip]"]
+               "anvil[facing=north]", "chipped_anvil[facing=east]", "dragon_egg", "pointed_dripstone[vertical_direction=down,thickness=tip]"]
     surfaces = ["oak_fence_gate[facing=east,open=false]", "oak_fence_gate[facing=east,open=true]", "oak_door[half=lower,facing=east,open=true]",
                 "cactus", "iron_bars", "cobblestone_wall", "chain[axis=y]", "glass_pane", "hopper", "cauldron", "chest", "composter", "bell[facing=north,attachment=floor]",
                 "rail", "powered_rail", "detector_rail", "activator_rail", "stone_button[face=floor,facing=north]", "lever[face=floor,facing=north]", "tripwire", "tripwire_hook[facing=north]",
