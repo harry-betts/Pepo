@@ -146,7 +146,6 @@ impl BlockBehaviour for CampfireBlock {
     ) -> BlockStateId {
         let mut props = CampfireLikeProperties::from_state_id(args.state_id);
         if props.waterlogged {
-            props.lit = false;
             args.world.schedule_fluid_tick(
                 &Fluid::WATER,
                 *args.position,
