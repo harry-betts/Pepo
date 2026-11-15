@@ -133,7 +133,7 @@ struct MerchantRec {
     offers: Vec<(bool, i32)>,
 }
 
-fn offer_from_json(o: &Value) -> pumpkin_protocol::java::client::play::MerchantOffer {
+pub(crate) fn offer_from_json(o: &Value) -> pumpkin_protocol::java::client::play::MerchantOffer {
     use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;
     let ser = |v: &Value| ItemStackSerializer(std::borrow::Cow::Owned(stack_from_json(v)));
     pumpkin_protocol::java::client::play::MerchantOffer {

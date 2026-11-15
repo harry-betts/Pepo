@@ -220,8 +220,11 @@ impl MerchantCore {
             CustomStatistic::TradedWithVillager as i32,
             1,
         );
-        self.set_item(0, a);
-        self.set_item(1, b);
+        // vanilla shrinks the container's own stacks in place, so both payments are already reduced when the
+        // first setItem recomputes the sell item
+        self.inventory.set_stack(0, normalized(a));
+        self.inventory.set_stack(1, normalized(b));
+        self.update_sell_item();
         true
     }
 }

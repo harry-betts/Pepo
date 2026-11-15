@@ -106,6 +106,20 @@ public class ClickPlayer extends ServerPlayer {
             return b != null ? b : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
         public long time = 1;
+        /** Villager.shouldRestock reads the overworld day clock: every clock reports these total ticks. */
+        public long clockTicks;
+        private net.minecraft.world.clock.ServerClockManager clocks;
+        @Override public net.minecraft.world.clock.ServerClockManager clockManager() {
+            if (clocks == null) {
+                clocks = GameFixtures.alloc(net.minecraft.world.clock.ServerClockManager.class);
+                GameFixtures.set(clocks, net.minecraft.world.clock.ServerClockManager.class, "clocks", new java.util.HashMap<Object, net.minecraft.world.clock.ServerClockManager.ServerClockInstance>() {
+                    @Override public net.minecraft.world.clock.ServerClockManager.ServerClockInstance get(Object k) {
+                        return new net.minecraft.world.clock.ServerClockManager.ServerClockInstance() { @Override public long totalTicks() { return clockTicks; } };
+                    }
+                });
+            }
+            return clocks;
+        }
         public int custom;
         public String pack;
         @Override public long getGameTime() { return time; }
