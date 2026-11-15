@@ -166,6 +166,8 @@ impl ScreenHandler for MountScreenHandler {
                     return ItemStack::EMPTY.clone();
                 }
 
+                // vanilla mutates the slot's own stack in place and returns EMPTY: write the moved-from stack back
+                slot.set_stack(if stack.is_empty() { ItemStack::EMPTY.clone() } else { stack });
                 return ItemStack::EMPTY.clone();
             }
 
