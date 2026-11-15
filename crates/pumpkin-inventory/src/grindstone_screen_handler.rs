@@ -94,6 +94,18 @@ impl Slot for GrindstoneResultSlot {
         false
     }
 
+    /// Vanilla's result slot lives in a `ResultContainer` whose `removeItem(slot, n)` takes the whole stack
+    /// (`ContainerHelper.takeItem`), whatever the requested amount (right click on a count-2 result takes 2).
+    fn take_stack(&self, _amount: u8) -> ItemStack {
+        let stack = self.inventory.get_stack(self.index);
+        if stack.is_empty() {
+            return ItemStack::EMPTY.clone();
+        }
+        self.inventory
+            .set_stack(self.index, ItemStack::EMPTY.clone());
+        stack
+    }
+
     fn on_take_item(&self, player: &dyn InventoryPlayer, _stack: &ItemStack) {
         let input = self
             .inventory
@@ -101,9 +113,8 @@ impl Slot for GrindstoneResultSlot {
         let additional = self
             .inventory
             .get_stack(GrindstoneScreenHandler::ADDITIONAL_SLOT);
-        let xp_amount = GrindstoneScreenHandler::calculate_experience_amount(&input, &additional);
-
-        player.use_grindstone(xp_amount);
+        // the orb amount (one world RNG draw) is rolled by the player impl, which owns the level
+        player.use_grindstone(GrindstoneScreenHandler::experience_sum(&input, &additional));
 
         self.inventory.set_stack(
             GrindstoneScreenHandler::INPUT_SLOT,
@@ -332,20 +343,19 @@ impl GrindstoneScreenHandler {
         item
     }
 
+    /// Sum of `getExperienceFromItem` over both inputs (the deterministic part of `getExperienceAmount`).
     #[must_use]
-    pub fn calculate_experience_amount(input: &ItemStack, additional: &ItemStack) -> i32 {
-        let mut amount = 0;
-        amount += Self::get_experience_from_item(input);
-        amount += Self::get_experience_from_item(additional);
+    pub fn experience_sum(input: &ItemStack, additional: &ItemStack) -> i32 {
+        Self::get_experience_from_item(input) + Self::get_experience_from_item(additional)
+    }
 
-        if amount > 0 {
-            let half_amount = ((f64::from(amount)) / 2.0).ceil() as i32;
-            let random_bonus = if half_amount > 0 {
-                (rand::random::<u32>() as usize % half_amount as usize) as i32
-            } else {
-                0
-            };
-            half_amount + random_bonus
+    /// Vanilla `getExperienceAmount`: `ceil(sum/2) + level.random.nextInt(ceil(sum/2))` for `sum > 0` (one world RNG
+    /// draw), otherwise 0 without a draw. `next_int(bound)` is the world stream (`Level.random.nextInt`).
+    #[must_use]
+    pub fn experience_amount_from_sum(sum: i32, next_int: impl FnOnce(i32) -> i32) -> i32 {
+        if sum > 0 {
+            let half = (f64::from(sum) / 2.0).ceil() as i32;
+            half + next_int(half)
         } else {
             0
         }
@@ -392,8 +402,7 @@ impl ScreenHandler for GrindstoneScreenHandler {
                 offer_or_drop_stack(player, stack);
             }
         }
-        self.inventory
-            .set_stack(Self::RESULT_SLOT, ItemStack::EMPTY.clone());
+        // vanilla `removed` only clears slots 0/1 (the result preview stays; the inventory is per-open anyway)
     }
 
     fn quick_move(&mut self, player: &dyn InventoryPlayer, slot_index: i32) -> ItemStack {
@@ -491,9 +500,9 @@ impl ScreenHandler for GrindstoneScreenHandler {
         player: &dyn InventoryPlayer,
     ) {
         self.internal_on_slot_click(slot_index, button, action_type, player);
-        if (slot_index as usize) <= Self::RESULT_SLOT {
-            self.create_result();
-            self.send_content_updates();
-        }
+        // vanilla recomputes through `slotsChanged` whenever an input slot is written, including by drags,
+        // swaps and number-key moves that name another slot (or -999); the result is a pure function of the inputs
+        self.create_result();
+        self.send_content_updates();
     }
 }
