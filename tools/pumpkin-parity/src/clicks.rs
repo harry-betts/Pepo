@@ -289,6 +289,10 @@ fn one(line: &str) -> Value {
                     power,
                 ))
             }
+            "ender" => Box::new(create_generic_9x3(1, &inv, Arc::new(pumpkin_inventory::player::ender_chest_inventory::EnderChestInventory::new()), &player)),
+            "shulker" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_shulker_box(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
+            "hopper" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_hopper(1, &inv, Arc::new(SimpleInventory::new(5)), &player)),
+            "dispenser" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_generic_3x3(1, &inv, Arc::new(SimpleInventory::new(9)), &player)),
             "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
             _ => Box::new(create_generic_9x6(1, &inv, Arc::new(SimpleInventory::new(54)), &player)),
         };

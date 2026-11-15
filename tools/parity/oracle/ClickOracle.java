@@ -103,6 +103,10 @@ public class ClickOracle {
                     menu = new net.minecraft.world.inventory.EnchantmentMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
                 }
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
+                case "ender" -> menu = ChestMenu.threeRows(1, inv, new net.minecraft.world.inventory.PlayerEnderChestContainer());
+                case "shulker" -> menu = new net.minecraft.world.inventory.ShulkerBoxMenu(1, inv, new net.minecraft.world.SimpleContainer(27));
+                case "hopper" -> menu = new net.minecraft.world.inventory.HopperMenu(1, inv, new net.minecraft.world.SimpleContainer(5));
+                case "dispenser" -> menu = new net.minecraft.world.inventory.DispenserMenu(1, inv, new net.minecraft.world.SimpleContainer(9));
                 default -> menu = ChestMenu.sixRows(1, inv);
             }
             for (JsonElement e : c.getAsJsonArray("setup")) {
