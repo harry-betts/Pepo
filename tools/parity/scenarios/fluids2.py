@@ -389,3 +389,7 @@ def register(add, ctx):
     for t in range(1, 9):
         add("fluidx_dbg_sandvoid", lambda ox: walls(ox) + [put(ox, 5, Y - 1, 6, "dirt")], t)
         add("fluidx_dbg_sandvoid_kelp", lambda ox: walls(ox) + [put(ox, 5, Y, 6, "kelp"), put(ox, 5, Y - 1, 6, "dirt")], t)
+    for t in (5, 15, 25, 35, 55, 70, 100):
+        add("fluidx_dbg_coralblock", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "tube_coral_block")], t)
+        add("fluidx_dbg_coralblock_wet", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block")], t)
+        add("fluidx_dbg_coralblock_wet2", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 7, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block"), put(ox, 7, Y, 6, "air")], t)
