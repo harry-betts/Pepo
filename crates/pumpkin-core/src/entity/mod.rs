@@ -3263,7 +3263,12 @@ impl Entity {
 
         let final_move = self.adjust_movement_for_collisions(motion, caller);
 
-        self.move_pos(final_move);
+        // Vanilla `Entity.move`: a collided move shorter than 0.0003 blocks does not change the position when
+        // the requested move was clearly longer (a resting item pressing into the floor stays put).
+        let moved_sq = final_move.length_squared();
+        if moved_sq > 1.0E-7 || motion.length_squared() - moved_sq < 1.0E-7 {
+            self.move_pos(final_move);
+        }
 
         let velocity_multiplier = f64::from(caller.get_block_speed_factor());
         let is_living = caller.get_living_entity().is_some();
