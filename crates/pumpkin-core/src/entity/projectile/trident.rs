@@ -285,6 +285,9 @@ impl EntityBase for TridentEntity {
             v.y -= Self::GRAVITY;
         }
         entity.velocity.store(v);
+        if entity.is_alive() {
+            entity.tick(caller, server);
+        }
     }
 
     fn get_entity(&self) -> &Entity {
