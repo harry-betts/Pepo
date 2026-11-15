@@ -157,7 +157,7 @@ pub struct ProtoChunk {
     biome_mixer_seed: i64,
     /// The level seed (vanilla `WorldGenLevel.getSeed()`), for features that derive state from it.
     pub world_seed: i64,
-    pub(crate) flat_block_map: Vec<BlockStateId>,
+    pub(crate) flat_block_map: crate::generation::proto_blocks::ProtoBlocks,
     pub flat_biome_map: Box<[u8]>,
     pub flat_surface_height_map: [i16; CHUNK_AREA],
     pub flat_ocean_floor_height_map: [i16; CHUNK_AREA],
@@ -216,6 +216,20 @@ impl TerrainCache {
 }
 
 impl ProtoChunk {
+    /// Folds the flat block cubes touched by the last stage into palette form (see `ProtoBlocks`) and
+    /// releases spare capacity. Called when a generation task hands its chunks back, so chunks that wait
+    /// as neighbours of the generation front cost a fraction of a flat 16-bit map.
+    pub fn compact(&mut self) {
+        self.flat_block_map.compact();
+        self.pending_block_entities.shrink_to_fit();
+        self.fluid_ticks.shrink_to_fit();
+        if self.stage >= StagedChunkEnum::Carvers {
+            // Only the noise and surface steps and the carvers read these.
+            self.surface_height_cache = FxHashMap::default();
+            self.aquifer_sampler = None;
+        }
+    }
+
     #[must_use]
     pub const fn get_sea_level(&self) -> i32 {
         self.sea_level
@@ -273,7 +287,7 @@ impl ProtoChunk {
             default_block,
             biome_mixer_seed,
             world_seed,
-            flat_block_map: Vec::new(),
+            flat_block_map: crate::generation::proto_blocks::ProtoBlocks::new(),
             flat_biome_map: vec![
                 Biome::PLAINS.id;
                 biome_coords::from_block(CHUNK_DIM as i32) as usize
@@ -558,9 +572,7 @@ impl ProtoChunk {
 
             for scan_local_y in (0..local_y).rev() {
                 let idx = Self::local_pos_to_block_index(local_x, scan_local_y, local_z);
-                let Some(&state_id) = self.flat_block_map.get(idx) else {
-                    continue;
-                };
+                let state_id = self.flat_block_map.get(idx);
                 if state_id == BlockStateId::AIR {
                     continue;
                 }
@@ -611,7 +623,7 @@ impl ProtoChunk {
 
     pub fn prime_heightmaps(&mut self) {
         let bottom_y = self.generation_bottom_y() as i32;
-        let max_populated_y = bottom_y + (self.flat_block_map.len() / CHUNK_AREA) as i32 - 1;
+        let max_populated_y = bottom_y + (self.flat_block_map.populated_len() / CHUNK_AREA) as i32 - 1;
         let top_y = (bottom_y + self.generation_height() as i32 - 1).min(max_populated_y);
         let default_y = (self.bottom_y() as i32 - 1) as i16;
 
@@ -636,9 +648,7 @@ impl ProtoChunk {
 
                 for y in (bottom_y..=col_top_y).rev() {
                     let block_index = Self::local_pos_to_block_index(lx, y - bottom_y, lz);
-                    let Some(&state_id) = self.flat_block_map.get(block_index) else {
-                        continue;
-                    };
+                    let state_id = self.flat_block_map.get(block_index);
                     if state_id == BlockStateId::AIR {
                         continue;
                     }
@@ -759,8 +769,6 @@ impl ProtoChunk {
         debug_assert!((0..i32::from(self.height())).contains(&y));
         self.flat_block_map
             .get(Self::local_pos_to_block_index(x, y, z))
-            .copied()
-            .unwrap_or(BlockStateId::AIR)
     }
 
     #[inline]
@@ -783,18 +791,9 @@ impl ProtoChunk {
         }
 
         let index = Self::local_pos_to_block_index(local_x, local_y, local_z);
-        if index >= self.flat_block_map.len() {
-            if block_state.id == BlockStateId::AIR {
-                return;
-            }
-            let section_end = ((local_y as usize >> 4) + 1) * BlockPalette::VOLUME;
-            self.flat_block_map
-                .reserve_exact(section_end - self.flat_block_map.len());
-            self.flat_block_map.resize(section_end, BlockStateId::AIR);
-        } else if self.flat_block_map[index] == block_state.id {
+        if !self.flat_block_map.set(index, block_state.id) {
             return;
         }
-        self.flat_block_map[index] = block_state.id;
 
         let hm_index = Self::local_position_to_height_map_index(local_x, local_z);
         self.update_height_map_column(hm_index, local_x, local_y, local_z, y as i16, block_state);

@@ -49,6 +49,30 @@ pub struct DAG {
 }
 
 impl DAG {
+    /// Slot capacity retained from past peaks (the maps never shrink on their own).
+    #[must_use]
+    pub fn slot_capacity(&self) -> usize {
+        self.nodes.capacity() + self.edges.capacity()
+    }
+
+    /// True when no task is live, so every key handed out so far is stale.
+    #[must_use]
+    pub fn is_quiescent(&self) -> bool {
+        self.nodes.is_empty()
+    }
+
+    /// Frees the slot storage once nothing is live. Slot map keys carry a version, but a brand new map
+    /// restarts at version 1, so a stale key held elsewhere could alias a new node: the caller must
+    /// null every key it still holds (`ChunkHolder` tasks/occupied, queues) before the next insert.
+    /// Returns false (and does nothing) when the graph is not quiescent.
+    pub fn reset_if_quiescent(&mut self) -> bool {
+        if !self.is_quiescent() {
+            return false;
+        }
+        *self = Self::default();
+        true
+    }
+
     pub fn fast_drop_node(&mut self, node: NodeKey) {
         if let Some(removed_node) = self.nodes.remove(node) {
             let mut edge = removed_node.edge;

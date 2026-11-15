@@ -497,6 +497,8 @@ impl ChunkSender {
                     return None;
                 }
 
+                // The 32 KiB scratch capacity would otherwise live as long as the queued packet does.
+                chunk_buf.shrink_to_fit();
                 Some(EncodedChunk {
                     position: pos,
                     payload: Bytes::from(chunk_buf),
