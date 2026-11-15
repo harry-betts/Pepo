@@ -19,6 +19,20 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BoolArgumentType {
         JavaClientArgumentType::Bool
     }
 
+    fn list_suggestions(
+        &self,
+        _context: &crate::context::command_context::CommandContext<S>,
+        mut builder: crate::suggestion::suggestions::SuggestionsBuilder,
+    ) -> crate::suggestion::suggestions::Suggestions {
+        // Brigadier `BoolArgumentType.listSuggestions`: `true`/`false` matching the typed prefix.
+        for word in ["true", "false"] {
+            if word.starts_with(builder.remaining_lowercase()) {
+                builder = builder.suggest(word);
+            }
+        }
+        builder.build()
+    }
+
     fn examples(&self) -> Vec<String> {
         examples!("true", "false")
     }

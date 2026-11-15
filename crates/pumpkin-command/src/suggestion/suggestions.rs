@@ -206,7 +206,8 @@ impl SuggestionsBuilder {
                 self = self.filter_and_suggest_one(full);
             }
         } else {
-            let mut split = input.split(' ');
+            let parts = java_split_space(input);
+            let mut split = parts.iter().copied();
 
             match (split.next(), split.next(), split.next()) {
                 (Some(part1), None, None) => {
@@ -246,7 +247,8 @@ impl SuggestionsBuilder {
                 self = self.filter_and_suggest_one(full);
             }
         } else {
-            let mut split = input.split(' ');
+            let parts = java_split_space(input);
+            let mut split = parts.iter().copied();
 
             if let Some(part) = split.next()
                 && split.next().is_none()
@@ -260,6 +262,16 @@ impl SuggestionsBuilder {
 
         self.build()
     }
+}
+
+/// Java `String.split(" ")`: trailing empty strings are dropped (vanilla's coordinate suggestions rely on it,
+/// so `"~ "` counts as one part).
+fn java_split_space(input: &str) -> Vec<&str> {
+    let mut parts: Vec<&str> = input.split(' ').collect();
+    while parts.last().is_some_and(|p| p.is_empty()) {
+        parts.pop();
+    }
+    parts
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
