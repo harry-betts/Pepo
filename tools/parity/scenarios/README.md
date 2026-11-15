@@ -12,3 +12,12 @@ def register(add, ctx):
 own clock). Put each agent's/area's scenario families in their own file (`portals.py`, `buttons.py`, ...): this avoids
 merge conflicts in `redstone_world.py`. Run just your scenarios with `REDSTONE_ONLY=<name prefix>`; limit parallelism of
 your local runs with `REDSTONE_SHARDS=2`. Full-corpus runs take a machine-wide lock (`/tmp/parity-full.lock`).
+
+## Cooking / jukebox corpora (ITEM-09, BLOCK-14)
+`furnace.py` (`fz_*`, 1,734 instances: every `cooking_fuel` item from the jar via `oracle/CookingFuelOracle.java`, every
+smelting/blasting/smoking/campfire recipe at tick T-1/T/T+1, cool-down, output stacking, hopper/dropper rules, comparators,
+campfire slots, furnace-break XP orbs) and `jukebox.py` (`jb_*`, every `jukebox_song` around length and length+20 ticks, NBT
+load, edits, hopper/dropper). The harness compares the *complete* saved tag of furnace-likes, campfires and jukeboxes
+(`FULL_BE` in `redstone_world.py`, typed NBT via `anvil.canon`). Item entities and XP orbs are turned into `gold_block`
+marks with `execute if entity ... run setblock`. Run a family with `REDSTONE_ONLY=fz_stack REDSTONE_SHARDS=1`; more than
+~500 instances in one shard times out on forceload, so split by prefix.
