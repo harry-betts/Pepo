@@ -67,23 +67,25 @@ impl EntityBase for FallingEntity {
         entity.move_entity(caller, velo);
         entity.tick_block_collisions(caller);
         // vanilla `FallingBlockEntity.tick`: concrete powder that is inside a water cell lands at once
-        // (only for cells whose fluid is held by a non-liquid block, e.g. bubble columns: plain water cells keep the
-        // landing logic below)
+        let current_pos = {
+            let p = entity.pos.load();
+            BlockPos::floored(p.x, p.y, p.z)
+        };
         let concrete_in_water = self
             .block_state_id
             .to_block()
             .has_tag(&tag::Block::MINECRAFT_CONCRETE_POWDERS)
-            && {
-                let world = entity.world.load();
-                let state = world.get_block_state(&self.entity.block_pos.load());
-                state.id.to_block() != &Block::WATER && FallingBlock::can_solidify(state)
-            };
+            && FallingBlock::can_solidify(entity.world.load().get_block_state(&current_pos));
         if entity.on_ground.load(Ordering::Relaxed) || concrete_in_water {
             entity
                 .velocity
                 .store(entity.velocity.load().multiply(0.7, -0.5, 0.7));
             let world = entity.world.load();
-            let landing_pos = self.entity.block_pos.load();
+            let landing_pos = if concrete_in_water {
+                current_pos
+            } else {
+                self.entity.block_pos.load()
+            };
             let (current_block, current_state) = world.get_block_and_state(&landing_pos);
             // Vanilla waits until a piston has finished moving a block through the landing cell.
             if current_block != &Block::MOVING_PISTON {
