@@ -104,12 +104,27 @@ fn in_range(range: (Option<f64>, Option<f64>), v: f64) -> bool {
     range.0.is_none_or(|m| v >= m) && range.1.is_none_or(|m| v <= m)
 }
 
+fn enchantment_ref_ok(tag: &NbtTag) -> bool {
+    matches!(tag, NbtTag::String(s) if s.starts_with('#')
+        || pumpkin_data::enchantment::Enchantment::from_name(s.strip_prefix("minecraft:").unwrap_or(s)).is_some())
+}
+
+fn enchantment_set_ok(tag: &NbtTag) -> bool {
+    match tag {
+        NbtTag::List(l) => l.iter().all(enchantment_ref_ok),
+        t => enchantment_ref_ok(t),
+    }
+}
+
 /// Whether `tag` has the shape vanilla's predicate codec for `name` accepts (one level deep).
 fn predicate_shape_ok(name: &str, tag: &NbtTag) -> bool {
     match name {
         "minecraft:count" => range_of(tag).is_some(),
         "minecraft:enchantments" | "minecraft:stored_enchantments" | "minecraft:villager/variant" => match tag {
-            NbtTag::List(items) => items.iter().all(|i| matches!(i, NbtTag::Compound(_))),
+            NbtTag::List(items) => items.iter().all(|i| match i {
+                NbtTag::Compound(c) => c.get("enchantments").is_none_or(enchantment_set_ok),
+                _ => false,
+            }),
             _ => false,
         },
         "minecraft:damage" => match tag {
@@ -131,6 +146,12 @@ fn is_transient(name: &str) -> bool {
 }
 
 impl ItemPredicate {
+    /// Matches every stack (`*`).
+    #[must_use]
+    pub const fn any() -> Self {
+        Self { item: PredicateItem::Any, components: Vec::new() }
+    }
+
     fn term_matches(stack: &ItemStack, term: &ComponentTerm) -> bool {
         match term {
             ComponentTerm::Exists(id) => stack.get_data_component_by_id(*id).is_some(),
@@ -189,7 +210,7 @@ fn read_id(reader: &mut StringReader) -> Result<String, CommandSyntaxError> {
         reader.skip();
     }
     let raw = reader.string()[start..reader.cursor()].to_string();
-    if Identifier::parse(&raw).is_err() {
+    if raw.is_empty() || Identifier::parse(&raw).is_err() {
         reader.set_cursor(start);
         return Err(INVALID_IDENTIFIER_ERROR_TYPE.create(reader));
     }
@@ -262,6 +283,10 @@ fn parse_term(reader: &mut StringReader) -> Result<ComponentTerm, CommandSyntaxE
     } else {
         match numeric(&tag) {
             Some(n) => Ok(ComponentTerm::Count(CountTerm::Equals(n as i64))),
+            None if matches!(tag, NbtTag::Compound(_)) => {
+                let (min, max) = range_of(&tag).unwrap_or((None, None));
+                Ok(ComponentTerm::Count(CountTerm::Range(min, max)))
+            }
             None => Err(ERROR_MALFORMED_COMPONENT.create(
                 reader,
                 TextComponent::text(name),
@@ -273,7 +298,10 @@ fn parse_term(reader: &mut StringReader) -> Result<ComponentTerm, CommandSyntaxE
 
 fn parse_components(reader: &mut StringReader) -> Result<Vec<Vec<ComponentTerm>>, CommandSyntaxError> {
     let mut out = Vec::new();
+    let before_ws = reader.cursor();
+    reader.skip_whitespace();
     if reader.peek() != Some('[') {
+        reader.set_cursor(before_ws);
         return Ok(out);
     }
     reader.skip();
@@ -312,6 +340,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
     type Item = ItemPredicate;
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
+        reader.skip_whitespace();
         let item = if reader.peek() == Some('#') {
             reader.skip();
             PredicateItem::Tag(read_id(reader)?)

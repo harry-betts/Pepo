@@ -133,6 +133,10 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for DialogArgumentType {
                 ));
             }
             Ok(DialogArg::Nbt(compound))
+        } else if reader.peek().is_some_and(|c| !Identifier::is_valid_char(c)) {
+            // Not an id and not a compound: vanilla hands the text to the SNBT parser.
+            crate::snbt::SnbtParser::parse_for_commands(reader)?;
+            Err(ERROR_FAILED_TO_PARSE.create(reader, pumpkin_util::text::TextComponent::text("dialog")))
         } else {
             let id = Identifier::from_reader(reader)?;
             // Vanilla looks the id up in the dialog registry at parse time; only the built-in
