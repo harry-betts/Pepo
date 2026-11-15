@@ -401,6 +401,9 @@ impl ArrowEntity {
     }
 }
 
+/// Vanilla `0.05F` widened to double: how far a stuck projectile sits back from the hit point.
+const STUCK_OFFSET: f64 = 0.050_000_000_745_058_06;
+
 impl EntityBase for ArrowEntity {
     fn get_projectile_owner(&self) -> Option<&ProjectileOwner> {
         Some(&self.owner)
@@ -868,7 +871,7 @@ impl EntityBase for ArrowEntity {
                 let velocity = entity.velocity.load();
                 let sign = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
                 let offset = Vector3::new(sign(velocity.x), sign(velocity.y), sign(velocity.z))
-                    .multiply(0.05, 0.05, 0.05);
+                    .multiply(STUCK_OFFSET, STUCK_OFFSET, STUCK_OFFSET);
                 entity.set_pos(hit_pos.sub(&offset));
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
 
