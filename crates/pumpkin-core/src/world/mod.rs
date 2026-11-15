@@ -6153,15 +6153,19 @@ impl World {
             replaced_block_state_id,
             moved,
         );
-        let new_fluid = self.get_fluid(position);
-        self.block_registry.on_placed_fluid(
-            self,
-            new_fluid,
-            block_state_id,
-            position,
-            replaced_block_state_id,
-            moved,
-        );
+        // Vanilla only `LiquidBlock.onPlace` schedules a fluid tick; blocks that merely hold a fluid (waterlogged
+        // blocks, kelp, seagrass) schedule it in their own `updateShape`.
+        if new_block.id == Block::WATER.id || new_block.id == Block::LAVA.id {
+            let new_fluid = self.get_fluid(position);
+            self.block_registry.on_placed_fluid(
+                self,
+                new_fluid,
+                block_state_id,
+                position,
+                replaced_block_state_id,
+                moved,
+            );
+        }
     }
 
     pub fn break_block(

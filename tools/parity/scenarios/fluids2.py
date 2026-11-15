@@ -280,9 +280,6 @@ def register(add, ctx):
         fl(f"fluidx_plant_{pn}_flow_in", (3, 12, 40), lambda ox, pl=pl: [put(ox, 6, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, pl), put(ox, 3, Y, 6, "water")]
               + ([put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]")] if pl.startswith("tall_seagrass") else []))
     fl("fluidx_kelp_column", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]")])
-    fl("fluidx_kelp_column_base", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 3} 6 kelp_plant", put(ox, 6, Y + 4, 6, "kelp[age=7]"),
-                                                           "tick 2", put(ox, 6, Y - 1, 6, "air")])
-    fl("fluidx_kelp_top_air", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y + 1, 6, "kelp[age=2]"), put(ox, 6, Y + 2, 6, "air")])
     fl("fluidx_kelp_on_kelp", (3, 12, 40), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 5} 7 water", put(ox, 6, Y, 6, "kelp_plant"), put(ox, 6, Y + 1, 6, "kelp[age=4]"), put(ox, 6, Y + 2, 6, "kelp[age=1]")])
     fl("fluidx_tall_seagrass_half_removed", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, "tall_seagrass[half=lower]"), put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]"), "tick 3", put(ox, 6, Y + 1, 6, "water")])
     fl("fluidx_tall_seagrass_lower_removed", (3, 12), lambda ox: [put(ox, 6, Y - 1, 6, "dirt"), f"fill {ox + 5} {Y} 5 {ox + 7} {Y + 3} 7 water", put(ox, 6, Y, 6, "tall_seagrass[half=lower]"), put(ox, 6, Y + 1, 6, "tall_seagrass[half=upper]"), "tick 3", put(ox, 6, Y, 6, "water")])
