@@ -27,7 +27,12 @@ impl BlockBehaviour for DripstoneBlock {
     fn can_place_at(&self, args: CanPlaceAtArgs<'_>) -> bool {
         // No placing player/direction (a falling stalactite landing, `BlockState.canSurvive`): use the state's tip.
         if args.player.is_none() && args.direction.is_none() {
-            return can_survive_state(args.block_accessor, args.block, args.position, args.state.id);
+            return can_survive_state(
+                args.block_accessor,
+                args.block,
+                args.position,
+                args.state.id,
+            );
         }
         can_place_at_pos(
             args.block_accessor,
@@ -180,7 +185,10 @@ impl BlockBehaviour for DripstoneBlock {
                 break;
             }
             crate::entity::falling::FallingEntity::replace_spawn(args.world, pos, state_id);
-            if matches!(p.thickness, SpeleothemThickness::Tip | SpeleothemThickness::TipMerge) {
+            if matches!(
+                p.thickness,
+                SpeleothemThickness::Tip | SpeleothemThickness::TipMerge
+            ) {
                 break;
             }
             pos = pos.down();
