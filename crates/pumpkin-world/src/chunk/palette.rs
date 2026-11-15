@@ -52,6 +52,29 @@ pub struct HeterogeneousPaletteData<V: Hash + Eq + Copy, const DIM: usize> {
 enum PaletteStorage<V, const DIM: usize> {
     Dense(Box<AbstractCube<V, DIM>>),
     Indexed(Box<AbstractCube<u8, DIM>>),
+    /// Two 4-bit palette indices per byte (palette of at most 16 entries). Read-only: a `set`
+    /// unpacks it back to `Indexed` first. Produced by `PalettedContainer::compact`.
+    Packed4(Box<[u8]>),
+}
+
+impl<V, const DIM: usize> PaletteStorage<V, DIM> {
+    /// Flat palette indices (`y * DIM * DIM + z * DIM + x`) of an indexed or packed storage.
+    fn indices(&self) -> Option<std::borrow::Cow<'_, [u8]>> {
+        match self {
+            Self::Dense(_) => None,
+            Self::Indexed(indices) => Some(std::borrow::Cow::Borrowed(
+                indices.as_flattened().as_flattened(),
+            )),
+            Self::Packed4(packed) => {
+                let mut out = Vec::with_capacity(packed.len() * 2);
+                for &b in packed.iter() {
+                    out.push(b & 0x0F);
+                    out.push(b >> 4);
+                }
+                Some(std::borrow::Cow::Owned(out))
+            }
+        }
+    }
 }
 
 impl<V: Hash + Eq + Copy + Default, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
@@ -63,6 +86,27 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> HeterogeneousPaletteData<V
         match &self.storage {
             PaletteStorage::Dense(cube) => cube[y][z][x],
             PaletteStorage::Indexed(indices) => self.palette[indices[y][z][x] as usize],
+            PaletteStorage::Packed4(packed) => {
+                let i = (y * DIM + z) * DIM + x;
+                self.palette[((packed[i >> 1] >> ((i & 1) * 4)) & 0x0F) as usize]
+            }
+        }
+    }
+
+    /// Unpacks a `Packed4` storage back to `Indexed` so it can be mutated.
+    fn unpack(&mut self) {
+        if let PaletteStorage::Packed4(packed) = &self.storage {
+            let mut indices = Box::new([[[0u8; DIM]; DIM]; DIM]);
+            for (slot, b) in indices
+                .as_flattened_mut()
+                .as_flattened_mut()
+                .chunks_exact_mut(2)
+                .zip(packed.iter())
+            {
+                slot[0] = b & 0x0F;
+                slot[1] = b >> 4;
+            }
+            self.storage = PaletteStorage::Indexed(indices);
         }
     }
 
@@ -76,6 +120,7 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> HeterogeneousPaletteData<V
         if original == value {
             return original;
         }
+        self.unpack();
 
         let original_index = self
             .palette
@@ -96,6 +141,7 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> HeterogeneousPaletteData<V
         // Handle storage upgrades or updates
         let mut upgraded = false;
         match &mut self.storage {
+            PaletteStorage::Packed4(_) => unreachable!("unpacked above"),
             PaletteStorage::Dense(cube) => {
                 cube[y][z][x] = value;
             }
@@ -160,6 +206,47 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> HeterogeneousPaletteData<V
 pub enum PalettedContainer<V: Hash + Eq + Copy + Default, const DIM: usize> {
     Homogeneous(V),
     Heterogeneous(Box<HeterogeneousPaletteData<V, DIM>>),
+}
+
+impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> {
+    /// Re-encodes a small-palette section in half the memory (4-bit indices) and trims the
+    /// palette vectors. Reads keep working unchanged; the first block change unpacks it again.
+    pub fn compact(&mut self) {
+        let Self::Heterogeneous(data) = self else {
+            return;
+        };
+        data.palette.shrink_to_fit();
+        data.counts.shrink_to_fit();
+        if data.palette.len() > 16 {
+            return;
+        }
+        if let PaletteStorage::Indexed(indices) = &data.storage {
+            let flat = indices.as_flattened().as_flattened();
+            let packed: Box<[u8]> = flat
+                .chunks_exact(2)
+                .map(|pair| pair[0] | (pair[1] << 4))
+                .collect();
+            data.storage = PaletteStorage::Packed4(packed);
+        }
+    }
+
+    /// Heap bytes owned by this container (diagnostics only).
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        match self {
+            Self::Homogeneous(_) => 0,
+            Self::Heterogeneous(h) => {
+                std::mem::size_of::<HeterogeneousPaletteData<V, DIM>>()
+                    + match &h.storage {
+                        PaletteStorage::Dense(_) => DIM * DIM * DIM * std::mem::size_of::<V>(),
+                        PaletteStorage::Indexed(_) => DIM * DIM * DIM,
+                        PaletteStorage::Packed4(p) => p.len(),
+                    }
+                    + h.palette.capacity() * std::mem::size_of::<V>()
+                    + h.counts.capacity() * 2
+            }
+        }
+    }
 }
 
 impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> {
@@ -385,9 +472,10 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
                             })
                         })
                         .collect(),
-                    PaletteStorage::Indexed(indices) => indices
-                        .as_flattened()
-                        .as_flattened()
+                    PaletteStorage::Indexed(_) | PaletteStorage::Packed4(_) => data
+                        .storage
+                        .indices()
+                        .unwrap_or_default()
                         .chunks(blocks_per_i64 as usize)
                         .map(|chunk| {
                             chunk.iter().enumerate().fold(0, |acc, (index, key_index)| {
@@ -569,12 +657,13 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
                 PaletteStorage::Dense(cube) => {
                     Box::new(cube.as_flattened().as_flattened().iter().copied())
                 }
-                PaletteStorage::Indexed(indices) => Box::new(
-                    indices
-                        .as_flattened()
-                        .as_flattened()
-                        .iter()
-                        .map(|&idx| data.palette[idx as usize]),
+                PaletteStorage::Indexed(_) | PaletteStorage::Packed4(_) => Box::new(
+                    data.storage
+                        .indices()
+                        .unwrap_or_default()
+                        .into_owned()
+                        .into_iter()
+                        .map(|idx| data.palette[idx as usize]),
                 ),
             },
         }
@@ -604,12 +693,13 @@ impl<'a, V: Hash + Eq + Copy + Default, const DIM: usize> IntoIterator
                 PaletteStorage::Dense(cube) => {
                     Box::new(cube.as_flattened().as_flattened().iter().copied())
                 }
-                PaletteStorage::Indexed(indices) => Box::new(
-                    indices
-                        .as_flattened()
-                        .as_flattened()
-                        .iter()
-                        .map(|&idx| data.palette[idx as usize]),
+                PaletteStorage::Indexed(_) | PaletteStorage::Packed4(_) => Box::new(
+                    data.storage
+                        .indices()
+                        .unwrap_or_default()
+                        .into_owned()
+                        .into_iter()
+                        .map(|idx| data.palette[idx as usize]),
                 ),
             },
         }
@@ -1068,14 +1158,14 @@ impl BlockPalette {
                 out.put_u16(id.as_u16());
             }
             Self::Heterogeneous(data) => match &data.storage {
-                PaletteStorage::Indexed(indices) => {
+                PaletteStorage::Indexed(_) | PaletteStorage::Packed4(_) => {
                     out.put_u8(1);
                     out.put_u16(data.palette.len() as u16);
                     for (&id, &count) in data.palette.iter().zip(&data.counts) {
                         out.put_u16(id.as_u16());
                         out.put_u16(count);
                     }
-                    out.extend_from_slice(indices.as_flattened().as_flattened());
+                    out.extend_from_slice(&data.storage.indices().unwrap_or_default());
                 }
                 PaletteStorage::Dense(cube) => {
                     out.put_u8(2);
@@ -1185,8 +1275,8 @@ impl BiomePalette {
                     PaletteStorage::Dense(cube) => {
                         out.extend_from_slice(cube.as_flattened().as_flattened());
                     }
-                    PaletteStorage::Indexed(indices) => {
-                        for &idx in indices.as_flattened().as_flattened() {
+                    PaletteStorage::Indexed(_) | PaletteStorage::Packed4(_) => {
+                        for &idx in data.storage.indices().unwrap_or_default().iter() {
                             out.put_u8(data.palette.get(idx as usize).copied().unwrap_or(0));
                         }
                     }
@@ -1474,5 +1564,37 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn compacted_section_reads_encodes_and_mutates_like_the_original() {
+        let stone = Block::STONE.default_state.id;
+        let dirt = Block::DIRT.default_state.id;
+        let air = Block::AIR.default_state.id;
+        let value = |x: usize, y: usize, z: usize| match (x + 3 * y + 5 * z) % 3 {
+            0 => stone,
+            1 => dirt,
+            _ => air,
+        };
+        let reference = BlockPalette::from_fn(value);
+        let mut packed = BlockPalette::from_fn(value);
+        packed.compact();
+        assert!(packed.heap_bytes() < reference.heap_bytes());
+        for y in 0..16 {
+            for z in 0..16 {
+                for x in 0..16 {
+                    assert_eq!(packed.get(x, y, z), reference.get(x, y, z));
+                }
+            }
+        }
+        assert_eq!(packed.iter().collect::<Vec<_>>(), reference.iter().collect::<Vec<_>>());
+        let a = packed.to_palette_and_packed_data(4);
+        let b = reference.to_palette_and_packed_data(4);
+        assert_eq!(a.0, b.0);
+        assert_eq!(a.1, b.1);
+        let mut reference = reference;
+        packed.set(1, 2, 3, Block::GLASS.default_state.id);
+        reference.set(1, 2, 3, Block::GLASS.default_state.id);
+        assert_eq!(packed.iter().collect::<Vec<_>>(), reference.iter().collect::<Vec<_>>());
     }
 }

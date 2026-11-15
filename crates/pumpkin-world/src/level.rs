@@ -130,6 +130,82 @@ pub struct LevelFolder {
 }
 
 impl Level {
+    /// Diagnostics: per-structure heap accounting of all loaded chunks.
+    #[must_use]
+    pub fn memstat_report(&self) -> String {
+        let mut n = 0usize;
+        let (mut blocks, mut biomes, mut sky, mut blk, mut hm, mut meta, mut het, mut be, mut skyfull, mut blkfull) =
+            (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
+        let mut uniform_skyfull = 0usize;
+        let mut sections = 0usize;
+        for e in self.loaded_chunks.iter() {
+            let c = e.value();
+            n += 1;
+            meta += std::mem::size_of::<ChunkData>() + std::mem::size_of::<usize>() * 2;
+            let b = c.section.block_sections.read().unwrap();
+            sections += b.len();
+            meta += b.len() * std::mem::size_of::<crate::chunk::palette::BlockPalette>();
+            for s in b.iter() {
+                let h = s.heap_bytes();
+                blocks += h;
+                if h > 0 {
+                    het += 1;
+                }
+            }
+            let bi = c.section.biome_sections.read().unwrap();
+            meta += bi.len() * std::mem::size_of::<crate::chunk::palette::BiomePalette>();
+            for s in bi.iter() {
+                biomes += s.heap_bytes();
+            }
+            if let Some(r) = c.section.random_tick_sections.read().unwrap().as_ref() {
+                meta += r.len() * 4;
+            }
+            let l = c.light_engine.lock().unwrap();
+            sky += l.sky_light.len() * std::mem::size_of::<crate::chunk::format::LightContainer>();
+            blk += l.block_light.len() * std::mem::size_of::<crate::chunk::format::LightContainer>();
+            for x in l.sky_light.iter() {
+                if let crate::chunk::format::LightContainer::Full(d) = x {
+                    sky += d.len();
+                    skyfull += 1;
+                    if d.iter().all(|v| *v == d[0]) {
+                        uniform_skyfull += 1;
+                    }
+                }
+            }
+            for x in l.block_light.iter() {
+                if let crate::chunk::format::LightContainer::Full(d) = x {
+                    blk += d.len();
+                    blkfull += 1;
+                }
+            }
+            let h = c.heightmap.lock().unwrap();
+            for m in [&h.world_surface, &h.motion_blocking, &h.motion_blocking_no_leaves] {
+                if m.is_some() {
+                    hm += 37 * 8;
+                }
+            }
+            be += c.pending_block_entities.lock().unwrap().capacity() * 40;
+        }
+        let nn = n.max(1);
+        format!(
+            "MEMSTAT chunks={n} per-chunk bytes: blocks={} (hetero sections {:.1}/{:.1}) biomes={} sky={} (full {:.1}, uniform-full {:.1}) block_light={} (full {:.1}) heightmaps={} meta={} be_maps={}",
+            blocks / nn,
+            het as f64 / nn as f64,
+            sections as f64 / nn as f64,
+            biomes / nn,
+            sky / nn,
+            skyfull as f64 / nn as f64,
+            uniform_skyfull as f64 / nn as f64,
+            blk / nn,
+            blkfull as f64 / nn as f64,
+            hm / nn,
+            meta / nn,
+            be / nn,
+        )
+    }
+}
+
+impl Level {
     #[must_use]
     #[expect(clippy::too_many_lines)]
     pub fn from_root_folder(
@@ -313,6 +389,19 @@ impl Level {
             thread_tracker,
             chunk_listener: listener.clone(),
         });
+
+        if std::env::var_os("PUMPKIN_MEMSTAT").is_some() {
+            let weak = Arc::downgrade(&level_ref);
+            let _ = thread::Builder::new().name("memstat".into()).spawn(move || {
+                loop {
+                    thread::sleep(Duration::from_secs(5));
+                    let Some(l) = weak.upgrade() else { break };
+                    if !l.loaded_chunks.is_empty() {
+                        eprintln!("{}", l.memstat_report());
+                    }
+                }
+            });
+        }
 
         GenerationSchedule::create(
             4,

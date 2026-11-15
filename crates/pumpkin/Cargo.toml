@@ -26,7 +26,14 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
 tracing.workspace = true
 console-subscriber = { workspace = true, optional = true }
 
+[target.'cfg(all(unix, not(target_env = "musl")))'.dependencies]
+tikv-jemallocator = { workspace = true, optional = true }
+tikv-jemalloc-ctl = { workspace = true, optional = true }
+
 [features]
+default = ["jemalloc"]
+# jemalloc returns freed chunk memory to the OS promptly (glibc malloc keeps ~25% of the heap as fragmentation).
+jemalloc = ["dep:tikv-jemallocator", "dep:tikv-jemalloc-ctl"]
 console-subscriber = ["dep:console-subscriber"]
 # Load plugins built against the v0.2 API. Off until the v0.2 ABI is finished.
 plugin-v0_2 = ["pumpkin-wasm-host/v0_2"]

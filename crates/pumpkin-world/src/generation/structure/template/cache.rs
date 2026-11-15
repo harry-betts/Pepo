@@ -4,6 +4,7 @@
 //! embedded in the binary at compile time using `include_bytes!`.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use dashmap::DashMap;
 
@@ -30,8 +31,32 @@ fn canonicalize(name: &str) -> String {
 /// share a single entry.
 /// The cache is thread-safe and can be accessed from multiple threads.
 pub struct TemplateCache {
-    cache: DashMap<String, Arc<StructureTemplate>>,
+    cache: DashMap<String, CachedTemplate>,
+    clock: AtomicU64,
     dynamic_templates: DashMap<String, Arc<[u8]>>,
+}
+
+struct CachedTemplate {
+    template: Arc<StructureTemplate>,
+    bytes: usize,
+    last_used: AtomicU64,
+}
+
+/// Approximate heap size at which unused templates start being evicted. A parsed template costs
+/// roughly 200 bytes per block (the `palettes` view plus the flat `blocks` view), and the full set of
+/// vanilla templates is far larger than any one area needs, so keeping all of them forever dominated
+/// the server's steady-state memory. An evicted template is re-parsed from the embedded data on its
+/// next use; pieces being placed hold their own `Arc`.
+const CACHE_BUDGET_BYTES: usize = 12 << 20;
+
+fn approx_bytes(template: &StructureTemplate) -> usize {
+    template.blocks.len() * 64
+        + template
+            .palettes
+            .iter()
+            .map(|p| p.blocks().len() * 130)
+            .sum::<usize>()
+        + template.palette.len() * 64
 }
 
 impl Default for TemplateCache {
@@ -46,6 +71,7 @@ impl TemplateCache {
     pub fn new() -> Self {
         Self {
             cache: DashMap::new(),
+            clock: AtomicU64::new(0),
             dynamic_templates: DashMap::new(),
         }
     }
@@ -89,8 +115,11 @@ impl TemplateCache {
         let key = canonicalize(name);
 
         // Check cache first
-        if let Some(template) = self.cache.get(&key) {
-            return Ok(Arc::clone(&template));
+        if let Some(entry) = self.cache.get(&key) {
+            entry
+                .last_used
+                .store(self.clock.fetch_add(1, Ordering::Relaxed), Ordering::Relaxed);
+            return Ok(Arc::clone(&entry.template));
         }
 
         let mut template = if let Some(bytes) = self.dynamic_templates.get(&key) {
@@ -105,8 +134,33 @@ impl TemplateCache {
         template.name = Some(key.clone());
 
         let arc = Arc::new(template);
-        self.cache.insert(key, Arc::clone(&arc));
+        self.cache.insert(
+            key.clone(),
+            CachedTemplate {
+                template: Arc::clone(&arc),
+                bytes: approx_bytes(&arc),
+                last_used: AtomicU64::new(self.clock.fetch_add(1, Ordering::Relaxed)),
+            },
+        );
+        self.evict_over_budget(&key);
         Ok(arc)
+    }
+
+    /// Drops the least recently used templates until the cache fits its budget (never `keep`).
+    fn evict_over_budget(&self, keep: &str) {
+        let mut total: usize = self.cache.iter().map(|e| e.bytes).sum();
+        while total > CACHE_BUDGET_BYTES {
+            let victim = self
+                .cache
+                .iter()
+                .filter(|e| e.key() != keep)
+                .min_by_key(|e| e.last_used.load(Ordering::Relaxed))
+                .map(|e| e.key().clone());
+            let Some(victim) = victim else { break };
+            if let Some((_, removed)) = self.cache.remove(&victim) {
+                total = total.saturating_sub(removed.bytes);
+            }
+        }
     }
 
     /// Preloads a list of templates into the cache.
