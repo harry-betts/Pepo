@@ -91,3 +91,40 @@ def corpus():
     ]:
         yield case(a, b)
         yield case(b, a)
+    # items with different / extra components (ItemStack.isSameItemSameComponents for the stackable merge, component copy
+    # from the first input, max_damage / max_stack_size overrides, damage clamp)
+    def raw(item, count=1, **comps):
+        o = {"id": "minecraft:" + item, "count": count}
+        c = {"minecraft:" + k: v for k, v in comps.items() if v is not None}
+        if c:
+            o["components"] = c
+        return o
+
+    en = {"minecraft:sharpness": 2}
+    for it in ("stick", "dirt", "diamond_sword", "iron_pickaxe", "bow"):
+        for ca, cb in [
+            ({"custom_name": {"text": "A"}}, {"custom_name": {"text": "B"}}),
+            ({"custom_name": {"text": "A"}}, {"custom_name": {"text": "A"}}),
+            ({"custom_name": {"text": "A"}}, {}),
+            ({}, {"custom_name": {"text": "A"}}),
+            ({"repair_cost": 3}, {"repair_cost": 9}),
+            ({"max_stack_size": 16}, {}),
+            ({"max_stack_size": 1}, {"max_stack_size": 1}),
+            ({"max_damage": 50}, {"max_damage": 200}),
+            ({"max_damage": 50, "damage": 49}, {"max_damage": 50, "damage": 49}),
+            ({"max_damage": 50, "damage": 60}, {"damage": 100}),
+            ({"damage": 0}, {"damage": 0, "max_damage": 1}),
+            ({"unbreakable": {}}, {}),
+        ]:
+            for ea, eb in [(None, None), (en, None), (en, {"minecraft:unbreaking": 3}), (None, {"minecraft:mending": 1})]:
+                a = dict(ca, **({"enchantments": ea} if ea else {}))
+                b = dict(cb, **({"enchantments": eb} if eb else {}))
+                yield case(raw(it, 1, **a), raw(it, 1, **b))
+                yield case(raw(it, 2, **a), raw(it, 1, **b))
+                yield case(raw(it, 1, **a), None)
+    # repair durability bonus rounding: max(dmg) * 5 / 100 truncation, every small max_damage and damage combination
+    for m in list(range(1, 60)) + [99, 100, 101, 250, 251, 1561, 2031]:
+        for d1 in sorted({0, 1, m // 2, max(m - 1, 0), m}):
+            for d2 in sorted({0, 1, m // 3, max(m - 1, 0), m}):
+                yield case(raw("diamond_sword", 1, max_damage=m, damage=d1), raw("diamond_sword", 1, max_damage=m, damage=d2))
+                yield case(raw("diamond_sword", 1, max_damage=m, damage=d1), raw("diamond_sword", 1, max_damage=m + 7, damage=d2))

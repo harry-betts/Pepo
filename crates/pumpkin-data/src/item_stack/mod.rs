@@ -213,7 +213,9 @@ impl ItemStack {
                 return component.as_deref();
             }
         }
-        self.item.components.iter()
+        self.item
+            .components
+            .iter()
             .find(|(component_id, _)| *component_id == id)
             .map(|(_, component)| *component)
     }
@@ -311,8 +313,10 @@ impl ItemStack {
 
     #[must_use]
     pub fn get_damage(&self) -> i32 {
+        // vanilla `getDamageValue`: clamp(DAMAGE, 0, getMaxDamage()) where a missing MAX_DAMAGE reads as 0
+        let max = self.get_max_damage().unwrap_or(0);
         self.get_data_component::<DamageImpl>()
-            .map_or(0, |value| value.damage)
+            .map_or(0, |value| value.damage.clamp(0, max.max(0)))
     }
 
     #[must_use]
@@ -335,7 +339,14 @@ impl ItemStack {
 
     pub fn set_damage(&mut self, damage: i32) {
         let damage = damage.max(0);
-        if damage == 0 {
+        if damage == 0
+            && self
+                .item
+                .components
+                .iter()
+                .any(|(id, _)| *id == DataComponent::Damage)
+        {
+            // equal to the prototype's default: drop the patch entry
             self.patch.retain(|(id, _)| *id != DataComponent::Damage);
             return;
         }
@@ -353,7 +364,10 @@ impl ItemStack {
 
     #[must_use]
     pub fn is_damageable(&self) -> bool {
+        // vanilla `isDamageableItem`: MAX_DAMAGE and DAMAGE present and no UNBREAKABLE
         self.get_max_damage().unwrap_or(0) > 0
+            && !self.is_unbreakable()
+            && self.get_data_component::<DamageImpl>().is_some()
     }
 
     /// Vanilla `nextDamageWillBreak`
@@ -1137,7 +1151,8 @@ mod tests {
             DataComponent::ItemName,
             Some(
                 ItemNameImpl {
-                    name: pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[]).into(),
+                    name: pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[])
+                        .into(),
                 }
                 .to_dyn(),
             ),
@@ -1151,9 +1166,9 @@ mod tests {
             decoded
                 .get_data_component::<ItemNameImpl>()
                 .expect("item name should decode")
-            .name
-            .to_text_component()
-            .get_text(),
+                .name
+                .to_text_component()
+                .get_text(),
             "filled_map.mansion"
         );
     }
