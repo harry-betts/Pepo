@@ -33,6 +33,39 @@ def excluded(case):
     return command_parse.excluded(case)
 
 
+BLOCK_PREFIXES = ["setblock ~ ~ ~ ", "execute if block ~ ~ ~ ", "fill ~ ~ ~ ~ ~ ~ ", "fill ~ ~ ~ ~ ~ ~ stone replace ",
+                  "clone ~ ~ ~ ~ ~ ~ ~ ~ ~ filtered "]
+BLOCK_SUFFIXES = ["", "o", "minecraft:", "minecraft:o", "oak_log", "oak_log[", "oak_log[a", "oak_log[axis", "oak_log[axis=",
+                  "oak_log[axis=x", "oak_log[axis=x,", "oak_log[axis=x]", "oak_log[axis=x]{", "oak_log[axis=q", "oak_log[bad=",
+                  "oak_log[ ", "chest", "chest{", "chest[", "chest[facing=north]", "chest[facing=north]{", "stone[", "stone{", "stone",
+                  "#", "#m", "#minecraft:", "#minecraft:planks", "#minecraft:planks[", "#minecraft:planks{", "oak_stairs[facing=",
+                  "oak_stairs[half=top,", "oak_stairs[facing=north,facing=", "oak_stairs[facing=north,", "oak_stairs[waterlogged=",
+                  "nosuch", "nosuch[", "#nosuch", "lever[", "lever[powered=", "lever[powered=t", "redstone_wire[north=",
+                  "oak_sign[", "oak_sign{", "furnace{", "furnace[lit=true]{"]
+ITEM_PREFIXES = ["give @s ", "clear @s ", "item replace entity @s weapon.mainhand with "]
+ITEM_SUFFIXES = ["", "d", "minecraft:d", "minecraft:", "diamond_sword", "diamond_sword[", "diamond_sword[d", "diamond_sword[damage",
+                 "diamond_sword[minecraft:d", "diamond_sword[damage=", "diamond_sword[!", "diamond_sword[!d", "diamond_sword[damage=1,",
+                 "diamond_sword[damage=1]", "diamond_sword[damage=1] ", "diamond_sword{", "nosuch", "nosuch[", "#", "#m", "#minecraft:",
+                 "#minecraft:swords", "#minecraft:swords[", "#nosuch", "*", "*[", "*[d", "*[damage", "*[damage~", "*[damage=",
+                 "diamond_sword[damage~", "diamond_sword[count"]
+SOUND_LINES = ["playsound ", "playsound e", "playsound minecraft:", "playsound minecraft:entity.pig.", "playsound minecraft:entity.pig.ambient ",
+               "playsound minecraft:entity.pig.ambient m", "playsound minecraft:entity.pig.ambient master ", "stopsound @s ", "stopsound @s master ",
+               "stopsound @s master minecraft:", "stopsound @s master minecraft:e", "stopsound @s * ", "stopsound @s * minecraft:entity.pig",
+               "playsound nosuch ", "playsound entity.pig.ambient master @s ~ ~ ~ 1 1 1"]
+OTHER_LINES = ["effect give @s ", "effect give @s m", "effect give @s minecraft:s", "effect clear @s ", "attribute @s ", "attribute @s minecraft:m",
+               "summon ", "summon m", "summon minecraft:pi", "particle ", "particle minecraft:fl", "enchant @s ", "enchant @s minecraft:s",
+               "damage @s 1 ", "damage @s 1 minecraft:f", "execute if biome ~ ~ ~ ", "execute if biome ~ ~ ~ #", "execute if biome ~ ~ ~ minecraft:p",
+               "locate structure ", "locate structure minecraft:v", "locate structure #", "locate biome ", "locate poi ", "fillbiome ~ ~ ~ ~ ~ ~ ",
+               "fillbiome ~ ~ ~ ~ ~ ~ minecraft:plains replace ", "place feature ", "place structure ", "place template ", "place jigsaw ",
+               "gamerule ", "gamerule m", "difficulty ", "gamemode ", "defaultgamemode ", "weather ", "time ", "time set ", "time of ",
+               "tick ", "tick rate ", "tick step ", "tick sprint ", "teleport @s ", "tp @s ~ ~ ~ facing entity @s ", "data get ", "data modify ",
+               "scoreboard objectives add o ", "scoreboard objectives setdisplay ", "scoreboard players ", "team ", "bossbar ", "bossbar set ",
+               "advancement grant @s ", "recipe give @s ", "loot ", "loot give @s ", "xp add @s 1 ", "xp query @s ", "item ", "item replace entity @s ",
+               "item modify ", "spawnpoint @s ~ ~ ~ ", "worldborder ", "kill ", "clear ", "give ", "swing ", "rotate @s ", "ride @s ", "dialog show @s ",
+               "trigger ", "function ", "datapack enable ", "stopwatch ", "waypoint ", "version ", "help ", "help t", "pardon ", "whitelist ", "op ",
+               "deop ", "ban ", "kick ", "list ", "save-all ", "setidletimeout ", "transfer ", "me ", "msg ", "tellraw ", "title ", "random ", "return "]
+
+
 def corpus(fresh=False):
     seen, out = set(), []
 
@@ -61,6 +94,14 @@ def corpus(fresh=False):
         for k in (1, 2):
             if len(first) > k:
                 add(first[:k])
+    for bp in BLOCK_PREFIXES:
+        for bs in BLOCK_SUFFIXES:
+            add(bp + bs)
+    for ip in ITEM_PREFIXES:
+        for isx in ITEM_SUFFIXES:
+            add(ip + isx)
+    for ln in SOUND_LINES + OTHER_LINES:
+        add(ln)
     add("")
     add("/")
     lim = int(os.environ.get("CS_LIMIT", "0"))

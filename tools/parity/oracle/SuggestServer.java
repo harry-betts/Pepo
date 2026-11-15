@@ -1,10 +1,24 @@
 /** MinecraftServer allocated without a constructor for CommandSuggestOracle: empty player list, scoreboard and boss bars (fresh world). */
 public class SuggestServer extends net.minecraft.server.MinecraftServer {
     public net.minecraft.world.item.crafting.RecipeManager recipes;
+    public net.minecraft.core.RegistryAccess.Frozen registryAccess;
+    public net.minecraft.server.players.PlayerList playerList;
+    public net.minecraft.world.Stopwatches stopwatches;
+    public net.minecraft.world.RandomSequences randomSequences;
+    public net.minecraft.world.level.timers.TimerQueue<net.minecraft.server.MinecraftServer> scheduled;
+    public net.minecraft.server.ServerFunctionManager functions;
+    public java.util.Set<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> levelKeys;
     public net.minecraft.server.ServerScoreboard scoreboard;
     public net.minecraft.server.bossevents.CustomBossEvents bossEvents;
     private SuggestServer() { super(null, null, null, null, null, null, null, null, null, false, null); }
     @Override public net.minecraft.world.item.crafting.RecipeManager getRecipeManager() { return recipes; }
+    @Override public net.minecraft.core.RegistryAccess.Frozen registryAccess() { return registryAccess; }
+    @Override public net.minecraft.server.players.PlayerList getPlayerList() { return playerList; }
+    @Override public net.minecraft.world.Stopwatches getStopwatches() { return stopwatches; }
+    @Override public net.minecraft.world.RandomSequences getRandomSequences() { return randomSequences; }
+    @Override public net.minecraft.world.level.timers.TimerQueue<net.minecraft.server.MinecraftServer> getScheduledEvents() { return scheduled; }
+    @Override public net.minecraft.server.ServerFunctionManager getFunctions() { return functions; }
+    @Override public java.util.Set<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> levelKeys() { return levelKeys; }
     @Override public String[] getPlayerNames() { return new String[0]; }
     @Override public net.minecraft.server.ServerScoreboard getScoreboard() { return scoreboard; }
     @Override public net.minecraft.server.bossevents.CustomBossEvents getCustomBossEvents() { return bossEvents; }

@@ -772,7 +772,13 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             || {
                                 pumpkin_world::generation::structure::template::all_pool_names()
                                     .iter()
-                                    .map(|name| format!("minecraft:{name}"))
+                                    .map(|name| {
+                                        if name.contains(':') {
+                                            (*name).to_owned()
+                                        } else {
+                                            format!("minecraft:{name}")
+                                        }
+                                    })
                                     .collect()
                             },
                             &["minecraft:village/plains/houses"],

@@ -24,14 +24,54 @@ public class CommandSuggestOracle {
         return String.format("%016x", h);
     }
 
+    static void set(Object o, String field, Object v) throws Exception {
+        Class<?> k = o.getClass(); java.lang.reflect.Field f = null;
+        while (f == null) { try { f = k.getDeclaredField(field); } catch (NoSuchFieldException e) { k = k.getSuperclass(); } }
+        f.setAccessible(true);
+        f.set(o, v);
+    }
+
     public static void main(String[] a) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var lookup = GameFixtures.bindComponents();
-        var ctx = CommandBuildContext.simple(lookup, FeatureFlags.REGISTRY.allFlags());
+        SuggestServer server = GameFixtures.alloc(SuggestServer.class);
+        {   // registry access of a vanilla server: static + world + dimension registries from the jar data pack
+            var rm = new net.minecraft.server.packs.resources.MultiPackResourceManager(net.minecraft.server.packs.PackType.SERVER_DATA,
+                List.<net.minecraft.server.packs.PackResources>of(net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource().fullResources()));
+            var layers = net.minecraft.server.RegistryLayer.createRegistryAccess();
+            java.util.concurrent.Executor ex = Runnable::run;
+            var pending = net.minecraft.tags.TagLoader.loadTagsForExistingRegistries(rm, layers.getLayer(net.minecraft.server.RegistryLayer.STATIC));
+            var lookups = net.minecraft.tags.TagLoader.buildUpdatedLookups(layers.getAccessForLoading(net.minecraft.server.RegistryLayer.WORLD), pending);
+            var world = net.minecraft.resources.RegistryDataLoader.load(rm, lookups, net.minecraft.resources.RegistryDataLoader.WORLD_REGISTRIES, ex).join();
+            layers = layers.replaceFrom(net.minecraft.server.RegistryLayer.WORLD, world);
+            var l2 = net.minecraft.tags.TagLoader.buildUpdatedLookups(layers.getAccessForLoading(net.minecraft.server.RegistryLayer.DIMENSIONS), pending);
+            var dims = net.minecraft.resources.RegistryDataLoader.load(rm, l2, net.minecraft.resources.RegistryDataLoader.DIMENSION_REGISTRIES, ex).join();
+            layers = layers.replaceFrom(net.minecraft.server.RegistryLayer.DIMENSIONS, dims);
+            for (var pt : pending) pt.apply();
+            server.registryAccess = layers.compositeAccess();
+        }
+        // the data pack registries (with their tags) of a running server back the argument types, as in the dedicated server
+        var ctx = CommandBuildContext.simple(server.registryAccess, FeatureFlags.REGISTRY.allFlags());
         var cmds = new Commands(Commands.CommandSelection.DEDICATED, ctx);
         CommandDispatcher<CommandSourceStack> d = cmds.getDispatcher();
-        SuggestServer server = GameFixtures.alloc(SuggestServer.class);
+        {   // the rest of a fresh dedicated server: empty player/ban/op/whitelist lists, no stopwatches, no timers, no functions
+            java.io.File dir = Files.createTempDirectory("suggest-server").toFile();
+            net.minecraft.server.players.PlayerList pl = GameFixtures.alloc(SuggestPlayerList.class);
+            set(pl, "players", new ArrayList<>());
+            set(pl, "bans", new net.minecraft.server.players.UserBanList(new java.io.File(dir, "banned-players.json"), null));
+            set(pl, "ipBans", new net.minecraft.server.players.IpBanList(new java.io.File(dir, "banned-ips.json"), null));
+            set(pl, "ops", new net.minecraft.server.players.ServerOpList(new java.io.File(dir, "ops.json"), null));
+            set(pl, "whitelist", new net.minecraft.server.players.UserWhiteList(new java.io.File(dir, "whitelist.json"), null));
+            server.playerList = pl;
+            server.stopwatches = GameFixtures.alloc(net.minecraft.world.Stopwatches.class);
+            set(server.stopwatches, "stopwatches", new HashMap<>());
+            server.randomSequences = new net.minecraft.world.RandomSequences();
+            server.scheduled = new net.minecraft.world.level.timers.TimerQueue<>();
+            var lib = new net.minecraft.server.ServerFunctionLibrary(PermissionSet.ALL_PERMISSIONS, d);
+            server.functions = new net.minecraft.server.ServerFunctionManager(server, lib);
+            server.levelKeys = new LinkedHashSet<>(List.of(net.minecraft.world.level.Level.OVERWORLD, net.minecraft.world.level.Level.NETHER, net.minecraft.world.level.Level.END));
+        }
         server.scoreboard = new net.minecraft.server.ServerScoreboard(server);
         server.bossEvents = new net.minecraft.server.bossevents.CustomBossEvents();
         var src = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, PermissionSet.ALL_PERMISSIONS,
@@ -48,6 +88,7 @@ public class CommandSuggestOracle {
             } catch (Throwable t) {
                 Throwable c = t; while (c.getCause() != null) c = c.getCause();
                 out.println("<throw " + c.getClass().getSimpleName() + ">");
+                if (System.getenv("CS_TRACE") != null) { StackTraceElement[] st = c.getStackTrace(); StringBuilder sb = new StringBuilder("   at"); for (int i = 0; i < Math.min(4, st.length); i++) sb.append(' ').append(st[i].getClassName().replace("net.minecraft.", "")).append('.').append(st[i].getMethodName()); System.err.println(line + "\t" + c.getMessage() + sb); }
             }
         }
         out.flush();

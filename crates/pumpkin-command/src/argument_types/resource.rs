@@ -73,6 +73,61 @@ static DAMAGE_TYPES: [pumpkin_data::damage::DamageType; 51] = [
     pumpkin_data::damage::DamageType::WITHER_SKULL,
 ];
 
+/// Vanilla damage type registry keys (the suggestion list; `message_id` differs for some).
+static DAMAGE_TYPE_KEYS: [&str; 51] = [
+    "arrow",
+    "bad_respawn_point",
+    "cactus",
+    "campfire",
+    "cramming",
+    "dragon_breath",
+    "drown",
+    "dry_out",
+    "ender_pearl",
+    "explosion",
+    "fall",
+    "falling_anvil",
+    "falling_block",
+    "falling_stalactite",
+    "fireball",
+    "fireworks",
+    "fly_into_wall",
+    "freeze",
+    "generic",
+    "generic_kill",
+    "hot_floor",
+    "in_fire",
+    "in_wall",
+    "indirect_magic",
+    "lava",
+    "lightning_bolt",
+    "mace_smash",
+    "magic",
+    "mob_attack",
+    "mob_attack_no_aggro",
+    "mob_projectile",
+    "on_fire",
+    "out_of_world",
+    "outside_border",
+    "player_attack",
+    "player_explosion",
+    "sonic_boom",
+    "spear",
+    "spit",
+    "stalagmite",
+    "starve",
+    "sting",
+    "sulfur_cube_hot",
+    "sweet_berry_bush",
+    "thorns",
+    "thrown",
+    "trident",
+    "unattributed_fireball",
+    "wind_charge",
+    "wither",
+    "wither_skull",
+];
+
 static ERROR_UNKNOWN_RESOURCE: CommandErrorType<2> = CommandErrorType::new(
     translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
     translation::java::ARGUMENT_RESOURCE_NOT_FOUND,
@@ -180,7 +235,13 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceArgument {
         } else if self.0 == ENCHANTMENT_REGISTRY {
             let enchantments = pumpkin_data::Enchantment::ALL
                 .iter()
-                .map(|e| format!("minecraft:{}", e.name));
+                .map(|e| {
+                    if e.name.contains(':') {
+                        e.name.to_string()
+                    } else {
+                        format!("minecraft:{}", e.name)
+                    }
+                });
             suggestions_builder
                 .filter_and_suggest_iter(enchantments)
                 .build()
@@ -231,9 +292,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceArgument {
             .map(|e| e.minecraft_name.to_string());
             suggestions_builder.filter_and_suggest_iter(effects).build()
         } else if self.0 == DAMAGE_TYPE_REGISTRY {
-            let types = DAMAGE_TYPES
-                .iter()
-                .map(|dt| format!("minecraft:{}", dt.message_id));
+            let types = DAMAGE_TYPE_KEYS.iter().map(|key| format!("minecraft:{key}"));
             let extra = DYNAMIC_DAMAGE_TYPE_NAMES
                 .read()
                 .map(|g| g.clone())
