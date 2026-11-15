@@ -98,7 +98,7 @@ fn nbt_to_json(tag: &NbtTag) -> Value {
     }
 }
 
-fn stack_from_json(value: &Value) -> ItemStack {
+pub(crate) fn stack_from_json(value: &Value) -> ItemStack {
     if value.is_null() {
         return ItemStack::EMPTY.clone();
     }
@@ -106,7 +106,7 @@ fn stack_from_json(value: &Value) -> ItemStack {
         .unwrap_or_else(|| panic!("invalid item stack"))
 }
 
-fn stack_to_json(stack: &ItemStack) -> Value {
+pub(crate) fn stack_to_json(stack: &ItemStack) -> Value {
     if stack.is_empty() {
         return Value::Null;
     }
