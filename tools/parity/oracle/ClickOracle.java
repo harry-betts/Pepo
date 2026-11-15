@@ -1,0 +1,110 @@
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+
+import java.io.BufferedOutputStream;
+import java.io.PrintStream;
+
+/**
+ * Vanilla AbstractContainerMenu.doClick on InventoryMenu / ChestMenu.
+ * Line = {"menu":"player"|"table"|"chest3"|"chest6","creative":bool,"setup":[{"m":menuSlot|"i":invSlot,"s":stack}],
+ *         "cursor":stack|null,"clicks":[[slot,button,"PICKUP"],...]}.
+ * Prints {"m":[menu slots],"i":[inventory 0..40],"c":carried,"d":[dropped stacks]} (stacks as ItemStack.CODEC JSON).
+ * InventoryMenu.slotsChanged is a no-op in the oracle (crafting recipe lookup needs a level: result slot content is set directly).
+ */
+public class ClickOracle {
+    static final class PlayerMenu extends InventoryMenu {
+        PlayerMenu(Inventory inv, net.minecraft.world.entity.player.Player p) { super(inv, true, p); }
+        @Override public void slotsChanged(net.minecraft.world.Container c) { }
+    }
+
+    /** StationFixtures.view plus the maximum stack size and recursive bundle contents (mirrors clicks.rs cview). */
+    static final class TableMenu extends net.minecraft.world.inventory.CraftingMenu {
+        TableMenu(Inventory inv) { super(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.NULL); }
+        @Override public void slotsChanged(net.minecraft.world.Container c) { }
+    }
+
+    static JsonElement enc(ItemStack s) {
+        JsonElement v = StationFixtures.view(s);
+        if (!v.isJsonObject()) return v;
+        JsonObject o = v.getAsJsonObject();
+        o.addProperty("max", s.getMaxStackSize());
+        var b = s.get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
+        if (b != null) {
+            o.addProperty("sel", b.getSelectedItemIndex());
+            JsonArray a = new JsonArray();
+            for (var t : b.items()) a.add(enc(t.create()));
+            o.add("bundle", a);
+        }
+        return o;
+    }
+
+    static final ThreadLocal<ClickPlayer[]> PLAYERS = ThreadLocal.withInitial(() -> new ClickPlayer[2]);
+
+    static String run(String line) {
+        JsonObject c = JsonParser.parseString(line).getAsJsonObject();
+            boolean creative = c.get("creative").getAsBoolean();
+            ClickPlayer[] cache = PLAYERS.get();
+            if (cache[0] == null) cache[0] = ClickPlayer.create(false);
+            ClickPlayer p = cache[0];
+            p.reset(creative);
+            Inventory inv = p.getInventory();
+            AbstractContainerMenu menu;
+            switch (c.get("menu").getAsString()) {
+                case "player" -> menu = new PlayerMenu(inv, p);
+                case "table" -> menu = new TableMenu(inv);
+                case "chest3" -> menu = ChestMenu.threeRows(1, inv);
+                default -> menu = ChestMenu.sixRows(1, inv);
+            }
+            for (JsonElement e : c.getAsJsonArray("setup")) {
+                JsonObject o = e.getAsJsonObject();
+                ItemStack s = StationFixtures.stack(o.get("s"));
+                if (o.has("m")) menu.slots.get(o.get("m").getAsInt()).set(s);
+                else inv.setItem(o.get("i").getAsInt(), s);
+            }
+            menu.setCarried(StationFixtures.stack(c.get("cursor")));
+            JsonObject r = new JsonObject();
+            try {
+                for (JsonElement e : c.getAsJsonArray("clicks")) {
+                    JsonArray k = e.getAsJsonArray();
+                    if (k.get(2).getAsString().equals("SELECT")) { menu.setSelectedBundleItemIndex(k.get(0).getAsInt(), k.get(1).getAsInt()); continue; }
+                    menu.clicked(k.get(0).getAsInt(), k.get(1).getAsInt(), ContainerInput.valueOf(k.get(2).getAsString()), p);
+                }
+            } catch (Throwable t) {
+                Throwable u = t; while (u.getCause() != null) u = u.getCause();
+                r.addProperty("err", u.getClass().getSimpleName());
+                if (System.getenv("CLICK_TRACE") != null) u.printStackTrace();
+            }
+            JsonObject m = new JsonObject();
+            for (var s : menu.slots) if (!s.getItem().isEmpty()) m.add(String.valueOf(s.index), enc(s.getItem()));
+            JsonObject iv = new JsonObject();
+            for (int i = 0; i <= 40; i++) if (!inv.getItem(i).isEmpty()) iv.add(String.valueOf(i), enc(inv.getItem(i)));
+            JsonArray d = new JsonArray();
+            for (var s : p.dropped) d.add(enc(s));
+            r.add("m", m);
+            r.add("i", iv);
+            r.add("c", enc(menu.getCarried()));
+            r.add("d", d);
+            return StationFixtures.canon(r).toString();
+        
+    }
+
+    public static void main(String[] args) throws Exception {
+        PrintStream realOut = System.out;
+        System.setOut(System.err);
+        StationFixtures.init();
+        PrintStream out = new PrintStream(new BufferedOutputStream(realOut, 1 << 16), false, "UTF-8");
+        java.util.List<String> lines = StationFixtures.lines(args[0]);
+        String[] res = new String[lines.size()];
+        java.util.stream.IntStream.range(0, lines.size()).parallel().forEach(i -> res[i] = run(lines.get(i)));
+        for (String r : res) out.println(r);
+        out.flush();
+    }
+}

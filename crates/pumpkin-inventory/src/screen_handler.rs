@@ -35,10 +35,11 @@ use crate::{
     inventory::{ComparableInventory, Inventory},
     window_property::PropertyDelegate,
 };
+use pumpkin_data::data_component_impl::BundleContentsImpl;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::{
     Enchantment,
-    data_component_impl::{EquipmentSlot, EquipmentType, EquippableImpl},
+    data_component_impl::EquipmentSlot,
     screen::WindowType,
     sound::Sound,
     statistic::StatisticCategory,
@@ -54,7 +55,6 @@ use pumpkin_protocol::{
     },
 };
 use pumpkin_util::text::TextComponent;
-use std::cmp::max;
 
 /// Offhand slot of the player screen handler
 pub const OFF_HAND_SCREEN_SLOT: i32 = 45;
@@ -801,10 +801,70 @@ pub trait ScreenHandler: Send + Sync {
         self.internal_on_slot_click(slot_index, button, action_type, player);
     }
 
-    /// Internal slot click handling implementation.
+    /// The stack held by the cursor.
+    fn carried(&self) -> ItemStack {
+        self.get_behaviour()
+            .cursor_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// `AbstractContainerMenu.setCarried`.
+    fn set_carried(&self, stack: ItemStack) {
+        *self
+            .get_behaviour()
+            .cursor_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = if stack.is_empty() {
+            ItemStack::EMPTY.clone()
+        } else {
+            stack
+        };
+    }
+
+    /// `AbstractContainerMenu.canTakeItemForPickAll`: double click may not collect from result slots.
+    fn can_take_item_for_pick_all(&self, _stack: &ItemStack, _slot_index: usize) -> bool {
+        true
+    }
+
+    /// `Slot.mayPickup` including the screen wide `allow_grab_items` restriction.
+    fn may_pickup(&self, index: usize, player: &dyn InventoryPlayer) -> bool {
+        let b = self.get_behaviour();
+        b.can_grab_from_slot(index) && b.slots[index].can_take_items(player)
+    }
+
+    /// `Slot.mayPlace` including the screen wide `allow_put_items` restriction.
+    fn may_place(&self, index: usize, stack: &ItemStack) -> bool {
+        let b = self.get_behaviour();
+        b.can_put_in_slot(index) && b.slots[index].can_insert(stack)
+    }
+
+    /// `AbstractContainerMenu.setSelectedBundleItemIndex`: the client picked an item inside the bundle in `slot_index`.
+    fn set_selected_bundle_item_index(&mut self, slot_index: i32, selected: i32) {
+        if slot_index < 0 || slot_index as usize >= self.get_behaviour().slots.len() {
+            return;
+        }
+        let slot = self.get_behaviour().slots[slot_index as usize].clone();
+        let mut stack = slot.get_stack();
+        if let Some(mut contents) = stack.get_data_component::<BundleContentsImpl>().cloned() {
+            contents.toggle_selected_item(selected);
+            stack.set_data_component(contents);
+            slot.set_stack_no_callbacks(stack);
+        }
+    }
+
+    /// `AbstractContainerMenu.resetQuickCraft`.
+    fn reset_quick_craft(&mut self) {
+        let b = self.get_behaviour_mut();
+        b.quickcraft_status = 0;
+        b.drag_slots.clear();
+    }
+
+    /// Internal slot click handling implementation: a port of vanilla `AbstractContainerMenu.doClick`.
     ///
-    /// Handles all click types: pickup, quick move, swap, throw, drag, clone.
-    #[expect(clippy::too_many_lines)]
+    /// Afterwards the equipment slots (armor, offhand) of the player screen are compared with their state before the
+    /// click and any change is announced to the other players.
     fn internal_on_slot_click(
         &mut self,
         slot_index: i32,
@@ -812,479 +872,525 @@ pub trait ScreenHandler: Send + Sync {
         action_type: SlotActionType,
         player: &dyn InventoryPlayer,
     ) {
-        if action_type == SlotActionType::PickupAll && button == 0 {
-            let behavior = self.get_behaviour_mut();
-            let mut cursor_stack = behavior
-                .cursor_stack
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let mut to_pick_up = cursor_stack.get_max_stack_size() - cursor_stack.item_count;
-
-            for (index, slot) in behavior.slots.iter().enumerate() {
-                if to_pick_up == 0 {
-                    break;
-                }
-
-                let item_stack = slot.get_cloned_stack();
-                if !item_stack.are_items_and_components_equal(&cursor_stack) {
-                    continue;
-                }
-
-                if !behavior.can_grab_from_slot(index) || !slot.allow_modification(player) {
-                    continue;
-                }
-
-                let taken_stack = slot.safe_take(
-                    item_stack.item_count.min(to_pick_up),
-                    cursor_stack.get_max_stack_size() - cursor_stack.item_count,
-                    player,
-                );
-                to_pick_up -= taken_stack.item_count;
-                cursor_stack.increment(taken_stack.item_count);
-            }
-        } else if action_type == SlotActionType::QuickCraft {
-            let drag_type = button & 3;
-            let drag_button = (button >> 2) & 3;
-            let behaviour = self.get_behaviour_mut();
-            if drag_type == 0 {
-                behaviour.drag_slots.clear();
-            } else if drag_type == 1 {
-                if slot_index < 0 {
-                    warn!("Invalid slot index for drag action: {slot_index}. Must be >= 0");
-                    return;
-                }
-                let cursor_stack = behaviour
-                    .cursor_stack
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-                let slot = &behaviour.slots[slot_index as usize];
-                let stack = slot.get_stack();
-                if behaviour.can_put_in_slot(slot_index as usize)
-                    && !cursor_stack.is_empty()
-                    && slot.can_insert(&cursor_stack)
-                    && (stack.are_items_and_components_equal(&cursor_stack) || stack.is_empty())
-                    && slot.get_max_item_count_for_stack(&stack) > stack.item_count
-                {
-                    behaviour.drag_slots.push(slot_index as u32);
-                }
-            } else if drag_type == 2 && !behaviour.drag_slots.is_empty() {
-                // process drag end
-                if behaviour.drag_slots.len() == 1 {
-                    let slot = behaviour.drag_slots[0] as i32;
-                    behaviour.drag_slots.clear();
-                    self.internal_on_slot_click(slot, drag_button, SlotActionType::Pickup, player);
-
-                    return;
-                }
-                if drag_button == 2 && !player.has_infinite_materials() {
-                    return; // Only creative
-                }
-
-                let mut cursor_stack = behaviour
-                    .cursor_stack
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                let initial_count = cursor_stack.item_count;
-                let slots_count = behaviour.drag_slots.len();
-                for slot_index in &behaviour.drag_slots {
-                    let Some(slot) = behaviour.slots.get(*slot_index as usize).cloned() else {
-                        continue;
-                    };
-                    let stack = slot.get_stack();
-
-                    if behaviour.can_put_in_slot(*slot_index as usize)
-                        && (stack.are_items_and_components_equal(&cursor_stack) || stack.is_empty())
-                        && slot.can_insert(&cursor_stack)
-                    {
-                        let mut inserting_count = match drag_button {
-                            0 => (initial_count as usize)
-                                .checked_div(slots_count)
-                                .map_or(0, |c| c as u8),
-                            1 => 1,
-                            2 => {
-                                cursor_stack.item_count = cursor_stack.get_max_stack_size();
-                                cursor_stack.item_count
-                            }
-                            _ => 0,
-                        };
-                        inserting_count = inserting_count
-                            .min(max(
-                                0,
-                                slot.get_max_item_count_for_stack(&stack) - stack.item_count,
-                            ))
-                            .min(cursor_stack.item_count);
-                        if inserting_count > 0 {
-                            let mut new_stack = stack;
-                            if new_stack.is_empty() {
-                                new_stack = cursor_stack.copy_with_count(0);
-                            }
-                            new_stack.increment(inserting_count);
-                            slot.set_stack(new_stack);
-                            if drag_button != 2 {
-                                cursor_stack.decrement(inserting_count);
-                            }
-                            if cursor_stack.is_empty() {
-                                *cursor_stack = ItemStack::EMPTY.clone();
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                if drag_button == 2 {
-                    *cursor_stack = ItemStack::EMPTY.clone();
-                }
-                behaviour.drag_slots.clear();
-            }
-        } else if action_type == SlotActionType::Throw {
-            if slot_index >= 0
-                && self.get_behaviour().can_grab_from_slot(slot_index as usize)
-                && self
-                    .get_behaviour()
-                    .cursor_stack
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .is_empty()
-            {
-                let slot = self.get_behaviour().slots[slot_index as usize].clone();
-                let prev_stack = slot.get_cloned_stack();
-                if !prev_stack.is_empty() {
-                    if button == 1 {
-                        // Throw all
-                        while slot
-                            .get_cloned_stack()
-                            .are_items_and_components_equal(&prev_stack)
-                        {
-                            let drop_stack = slot.safe_take(prev_stack.item_count, u8::MAX, player);
-                            player.drop_item(drop_stack, true);
-                            // player.handleCreativeModeItemDrop(itemStack);
-                        }
-                    } else {
-                        let drop_stack = slot.safe_take(1, u8::MAX, player);
-                        if !drop_stack.is_empty() {
-                            slot.on_take_item(player, &drop_stack);
-                            player.drop_item(drop_stack, true);
-                        }
-                    }
-                }
-            }
-        } else if action_type == SlotActionType::Clone {
-            if player.has_infinite_materials() && slot_index >= 0 {
-                let behaviour = self.get_behaviour_mut();
-                let mut cursor_stack = behaviour
-                    .cursor_stack
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if !cursor_stack.is_empty() {
-                    return;
-                }
-                let slot = behaviour.slots[slot_index as usize].clone();
-                let stack = slot.get_stack();
-                *cursor_stack = stack.copy_with_count(stack.get_max_stack_size());
-            }
-        } else if (action_type == SlotActionType::Pickup
-            || action_type == SlotActionType::QuickMove)
-            && (button == 0 || button == 1)
-        {
-            let click_type = if button == 0 {
-                MouseClick::Left
-            } else {
-                MouseClick::Right
-            };
-
-            // Drop item if outside inventory
-            if slot_index == SLOT_INDEX_OUTSIDE {
-                let mut cursor_stack = self
-                    .get_behaviour()
-                    .cursor_stack
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if !cursor_stack.is_empty() {
-                    if click_type == MouseClick::Left {
-                        player.drop_item(cursor_stack.clone(), true);
-                        *cursor_stack = ItemStack::EMPTY.clone();
-                    } else {
-                        player.drop_item(cursor_stack.split(1), true);
-                    }
-                }
-            } else if action_type == SlotActionType::QuickMove {
-                if slot_index < 0 {
-                    return;
-                }
-
-                let slot = self.get_behaviour().slots[slot_index as usize].clone();
-
-                if !self.get_behaviour().can_grab_from_slot(slot_index as usize)
-                    || !slot.can_take_items(player)
-                {
-                    return;
-                }
-
-                let mut moved_stack = self.quick_move(player, slot_index);
-
-                while !moved_stack.is_empty()
-                    && ItemStack::are_items_and_components_equal(
-                        &slot.get_cloned_stack(),
-                        &moved_stack,
-                    )
-                {
-                    moved_stack = self.quick_move(player, slot_index);
-                }
-            } else {
-                // Pickup
-                if slot_index < 0 {
-                    return;
-                }
-
-                let slot = self.get_behaviour().slots[slot_index as usize].clone();
-
-                if click_type == MouseClick::Left {
-                    slot.on_click(player);
-                }
-
-                let slot_stack = slot.get_cloned_stack();
-                let can_put = self.get_behaviour().can_put_in_slot(slot_index as usize);
-                let can_grab = self.get_behaviour().can_grab_from_slot(slot_index as usize);
-                let mut cursor_stack = self
-                    .get_behaviour()
-                    .cursor_stack
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-                if click_type == MouseClick::Right {
-                    let mut intercepted = false;
-
-                    if can_put && slot.can_insert(&cursor_stack) && !cursor_stack.is_empty() {
-                        let mut inner_slot_stack = slot.get_stack();
-                        if let Some(bundle) = inner_slot_stack.get_data_component_mut::<pumpkin_data::data_component_impl::BundleContentsImpl>()
-                            && bundle.try_insert(&mut cursor_stack) {
-                                slot.set_stack(inner_slot_stack);
-                                intercepted = true;
-                            }
-                    }
-
-                    if !intercepted && can_grab && slot.can_take_items(player) && !slot_stack.is_empty()
-                        && let Some(bundle) = cursor_stack.get_data_component_mut::<pumpkin_data::data_component_impl::BundleContentsImpl>() {
-                            let mut inner_slot_stack = slot.get_stack();
-                            if bundle.try_insert(&mut inner_slot_stack) {
-                                if inner_slot_stack.item_count == 0 {
-                                    inner_slot_stack = ItemStack::EMPTY.clone();
-                                }
-                                slot.set_stack(inner_slot_stack);
-                                intercepted = true;
-                            }
-                        }
-
-                    if !intercepted
-                        && can_grab
-                        && slot.can_take_items(player)
-                        && cursor_stack.is_empty()
-                    {
-                        let mut inner_slot_stack = slot.get_stack();
-                        if let Some(bundle) = inner_slot_stack.get_data_component_mut::<pumpkin_data::data_component_impl::BundleContentsImpl>()
-                            && let Some(extracted) = bundle.try_extract() {
-                                *cursor_stack = extracted;
-                                slot.set_stack(inner_slot_stack);
-                                intercepted = true;
-                            }
-                    }
-
-                    if !intercepted && can_put && slot_stack.is_empty()
-                        && let Some(bundle) = cursor_stack.get_data_component_mut::<pumpkin_data::data_component_impl::BundleContentsImpl>()
-                        && let Some(extracted) = bundle.try_extract() {
-                            let remainder = slot.insert_stack(extracted);
-                            if !remainder.is_empty() {
-                                bundle.items.insert(0, remainder);
-                            }
-                            intercepted = true;
-                        }
-
-                    if intercepted {
-                        if cursor_stack.item_count == 0 {
-                            *cursor_stack = ItemStack::EMPTY.clone();
-                        }
-                        slot.mark_dirty();
-                        return;
-                    }
-                }
-
-                let equipment_slot = cursor_stack
-                    .get_data_component::<EquippableImpl>()
-                    .map_or(&EquipmentSlot::MAIN_HAND, |equippable| equippable.slot);
-
-                if self.handle_slot_click(
-                    player,
-                    click_type.clone(),
-                    slot.clone(),
-                    slot_stack.clone(),
-                    cursor_stack.clone(),
-                ) {
-                    return;
-                }
-
-                if slot_stack.is_empty() {
-                    if can_put && !cursor_stack.is_empty() {
-                        if equipment_slot.slot_type() == EquipmentType::HumanoidArmor
-                            && (5..9).contains(&slot_index)
-                        {
-                            player.enqueue_equipment_change(equipment_slot, &cursor_stack);
-                        } else if self.window_type().is_none() && slot_index == OFF_HAND_SCREEN_SLOT
-                        {
-                            player
-                                .enqueue_equipment_change(&EquipmentSlot::OFF_HAND, &cursor_stack);
-                        }
-
-                        let transfer_count = if click_type == MouseClick::Left {
-                            cursor_stack.item_count
-                        } else {
-                            1
-                        };
-                        *cursor_stack =
-                            slot.insert_stack_count(cursor_stack.clone(), transfer_count);
-                    }
-                } else if slot.can_take_items(player) {
-                    if cursor_stack.is_empty() && can_grab {
-                        let take_count = if click_type == MouseClick::Left {
-                            slot_stack.item_count
-                        } else {
-                            slot_stack.item_count.div_ceil(2)
-                        };
-                        let taken = slot.try_take_stack_range(take_count, u8::MAX, player);
-                        if let Some(taken) = taken {
-                            // Reverse order of operations, shouldn't affect anything
-                            *cursor_stack = taken.clone();
-                            slot.on_take_item(player, &taken);
-
-                            if (5..9).contains(&slot_index) {
-                                let equipment_slot = cursor_stack
-                                    .get_data_component::<EquippableImpl>()
-                                    .map_or(&EquipmentSlot::MAIN_HAND, |equippable| {
-                                        equippable.slot
-                                    });
-                                player.enqueue_equipment_change(equipment_slot, ItemStack::EMPTY);
-                            } else if self.window_type().is_none()
-                                && slot_index == OFF_HAND_SCREEN_SLOT
-                            {
-                                // A right click leaves half the stack in the offhand
-                                let remaining = slot.get_cloned_stack();
-                                player.enqueue_equipment_change(
-                                    &EquipmentSlot::OFF_HAND,
-                                    if remaining.is_empty() {
-                                        ItemStack::EMPTY
-                                    } else {
-                                        &remaining
-                                    },
-                                );
-                            }
-                        }
-                    } else if can_put && slot.can_insert(&cursor_stack) {
-                        let matching_stack =
-                            ItemStack::are_items_and_components_equal(&slot_stack, &cursor_stack);
-                        if !matching_stack && !can_grab {
-                            return;
-                        }
-                        if equipment_slot.slot_type() == EquipmentType::HumanoidArmor
-                            && (5..9).contains(&slot_index)
-                        {
-                            player.enqueue_equipment_change(equipment_slot, &cursor_stack);
-                        } else if self.window_type().is_none() && slot_index == OFF_HAND_SCREEN_SLOT
-                        {
-                            player
-                                .enqueue_equipment_change(&EquipmentSlot::OFF_HAND, &cursor_stack);
-                        }
-
-                        if matching_stack {
-                            let insert_count = if click_type == MouseClick::Left {
-                                cursor_stack.item_count
-                            } else {
-                                1
-                            };
-                            *cursor_stack =
-                                slot.insert_stack_count(cursor_stack.clone(), insert_count);
-                        } else if cursor_stack.item_count
-                            <= slot.get_max_item_count_for_stack(&cursor_stack)
-                        {
-                            let old_cursor_stack = cursor_stack.clone();
-                            *cursor_stack = slot_stack;
-                            slot.set_stack(old_cursor_stack);
-                        }
-                    } else if can_grab
-                        && ItemStack::are_items_and_components_equal(&slot_stack, &cursor_stack)
-                    {
-                        let taken = slot.try_take_stack_range(
-                            slot_stack.item_count,
-                            cursor_stack
-                                .get_max_stack_size()
-                                .saturating_sub(cursor_stack.item_count),
-                            player,
-                        );
-
-                        if let Some(taken) = taken {
-                            cursor_stack.increment(taken.item_count);
-                            slot.on_take_item(player, &taken);
-                        }
-                    }
-                }
-
-                slot.mark_dirty();
-            }
-        } else if action_type == SlotActionType::Swap && ((0..9).contains(&button) || button == 40)
-        {
-            if slot_index < 0 {
-                return;
-            }
-            let player_inventory = player.get_inventory();
-            let mut button_stack = player_inventory.get_stack(button as usize);
-            let source_slot = self.get_behaviour().slots[slot_index as usize].clone();
-            let source_stack = source_slot.get_cloned_stack();
-            let can_put = self.get_behaviour().can_put_in_slot(slot_index as usize);
-            let can_grab = self.get_behaviour().can_grab_from_slot(slot_index as usize);
-
-            if !button_stack.is_empty() || !source_stack.is_empty() {
-                if button_stack.is_empty() {
-                    if can_grab && source_slot.can_take_items(player) {
-                        player_inventory.set_stack(button as usize, source_stack.clone());
-                        source_slot.set_stack(ItemStack::EMPTY.clone());
-                        source_slot.on_take_item(player, &source_stack);
-                    }
-                } else if can_put
-                    && source_stack.is_empty()
-                    && source_slot.can_insert(&button_stack)
-                {
-                    let max_count = source_slot.get_max_item_count_for_stack(&button_stack);
-                    if button_stack.item_count > max_count {
-                        source_slot.set_stack(button_stack.split(max_count));
-                        player_inventory.set_stack(button as usize, button_stack);
-                    } else {
-                        player_inventory.set_stack(button as usize, ItemStack::EMPTY.clone());
-                        source_slot.set_stack(button_stack);
-                    }
-                } else if can_grab
-                    && can_put
-                    && source_slot.can_take_items(player)
-                    && source_slot.can_insert(&button_stack)
-                {
-                    let max_count = source_slot.get_max_item_count_for_stack(&button_stack);
-                    if button_stack.item_count > max_count {
-                        source_slot.set_stack(button_stack.split(max_count));
-                        player_inventory.set_stack(button as usize, button_stack);
-                        source_slot.on_take_item(player, &source_stack);
-
-                        let mut displaced_stack = source_stack;
-                        player_inventory.insert_stack_anywhere(&mut displaced_stack);
-                        if !displaced_stack.is_empty() {
-                            player.drop_item(displaced_stack, true);
-                        }
-                    } else {
-                        player_inventory.set_stack(button as usize, source_stack.clone());
-                        source_slot.set_stack(button_stack);
-                        source_slot.on_take_item(player, &source_stack);
-                    }
+        let watch = self.window_type().is_none() && self.get_behaviour().slots.len() > 45;
+        let before: Vec<(usize, ItemStack)> = if watch {
+            [5usize, 6, 7, 8, 45]
+                .iter()
+                .map(|&i| (i, self.get_behaviour().slots[i].get_stack()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        self.do_click(slot_index, button, action_type, player);
+        for (i, old) in before {
+            let now = self.get_behaviour().slots[i].get_stack();
+            if !old.are_equal(&now) && !(old.is_empty() && now.is_empty()) {
+                if let Some(eq) = player_screen_equipment_slot(i) {
+                    player.enqueue_equipment_change(
+                        &eq,
+                        if now.is_empty() { ItemStack::EMPTY } else { &now },
+                    );
                 }
             }
         }
     }
+
+    /// `AbstractContainerMenu.doClick`.
+    fn do_click(
+        &mut self,
+        slot_index: i32,
+        button: i32,
+        action_type: SlotActionType,
+        player: &dyn InventoryPlayer,
+    ) {
+        if action_type == SlotActionType::QuickCraft {
+            self.click_quick_craft(slot_index, button, player);
+            return;
+        }
+        if self.get_behaviour().quickcraft_status != 0 {
+            self.reset_quick_craft();
+            return;
+        }
+        let slot_count = self.get_behaviour().slots.len();
+        let valid = slot_index >= 0 && (slot_index as usize) < slot_count;
+        match action_type {
+            SlotActionType::Pickup | SlotActionType::QuickMove if button == 0 || button == 1 => {
+                self.click_pickup(slot_index, button, action_type, player);
+            }
+            SlotActionType::Swap if (0..9).contains(&button) || button == 40 => {
+                if valid {
+                    self.click_swap(slot_index as usize, button as usize, player);
+                }
+            }
+            SlotActionType::Clone => {
+                if player.has_infinite_materials() && valid && self.carried().is_empty() {
+                    let stack = self.get_behaviour().slots[slot_index as usize].get_stack();
+                    if !stack.is_empty() {
+                        let max = stack.get_max_stack_size();
+                        self.set_carried(stack.copy_with_count(max));
+                    }
+                }
+            }
+            SlotActionType::Throw => {
+                if valid && self.carried().is_empty() {
+                    self.click_throw(slot_index as usize, button, player);
+                }
+            }
+            SlotActionType::PickupAll => {
+                if valid {
+                    self.click_pickup_all(slot_index as usize, button, player);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Drag (`QUICK_CRAFT`) state machine of `doClick`.
+    fn click_quick_craft(&mut self, slot_index: i32, button: i32, player: &dyn InventoryPlayer) {
+        let expected = self.get_behaviour().quickcraft_status;
+        let status = (button & 3) as u8;
+        self.get_behaviour_mut().quickcraft_status = status;
+        if (expected != 1 || status != 2) && expected != status {
+            self.reset_quick_craft();
+        } else if self.carried().is_empty() {
+            self.reset_quick_craft();
+        } else if status == 0 {
+            let drag_type = ((button >> 2) & 3) as u8;
+            self.get_behaviour_mut().quickcraft_type = drag_type;
+            if drag_type == 0 || drag_type == 1 || (drag_type == 2 && player.has_infinite_materials())
+            {
+                let b = self.get_behaviour_mut();
+                b.quickcraft_status = 1;
+                b.drag_slots.clear();
+            } else {
+                self.reset_quick_craft();
+            }
+        } else if status == 1 {
+            if slot_index < 0 || slot_index as usize >= self.get_behaviour().slots.len() {
+                return;
+            }
+            let idx = slot_index as usize;
+            let carried = self.carried();
+            let slot = self.get_behaviour().slots[idx].clone();
+            let drag_type = self.get_behaviour().quickcraft_type;
+            let size = self.get_behaviour().drag_slots.len();
+            if can_item_quick_replace(Some(&slot), &carried, true)
+                && self.may_place(idx, &carried)
+                && (drag_type == 2 || usize::from(carried.item_count) > size)
+                && !self.get_behaviour().drag_slots.contains(&(idx as u32))
+            {
+                self.get_behaviour_mut().drag_slots.push(idx as u32);
+            }
+        } else if status == 2 {
+            if !self.get_behaviour().drag_slots.is_empty() {
+                if self.get_behaviour().drag_slots.len() == 1 {
+                    let first = self.get_behaviour().drag_slots[0] as i32;
+                    let drag_type = i32::from(self.get_behaviour().quickcraft_type);
+                    self.reset_quick_craft();
+                    self.do_click(first, drag_type, SlotActionType::Pickup, player);
+                    return;
+                }
+                let mut source = self.carried();
+                if source.is_empty() {
+                    self.reset_quick_craft();
+                    return;
+                }
+                let carried = self.carried();
+                let mut remaining = i32::from(carried.item_count);
+                let drag_type = self.get_behaviour().quickcraft_type;
+                let slots_list = self.get_behaviour().drag_slots.clone();
+                let n = slots_list.len();
+                for idx in slots_list {
+                    let idx = idx as usize;
+                    let slot = self.get_behaviour().slots[idx].clone();
+                    if can_item_quick_replace(Some(&slot), &carried, true)
+                        && self.may_place(idx, &carried)
+                        && (drag_type == 2 || usize::from(carried.item_count) >= n)
+                    {
+                        let current = i32::from(slot.get_stack().item_count);
+                        let max = i32::from(source.get_max_stack_size())
+                            .min(i32::from(slot.get_max_item_count_for_stack(&source)));
+                        let new_count =
+                            (quick_craft_place_count(n, drag_type, &source) + current).min(max);
+                        remaining -= new_count - current;
+                        slot.set_stack(source.copy_with_count(new_count.clamp(0, 255) as u8));
+                    }
+                }
+                source.set_count(remaining.clamp(0, 255) as u8);
+                self.set_carried(source);
+            }
+            self.reset_quick_craft();
+        } else {
+            self.reset_quick_craft();
+        }
+    }
+
+    /// `PICKUP` / `QUICK_MOVE` with the left (0) or right (1) button.
+    fn click_pickup(
+        &mut self,
+        slot_index: i32,
+        button: i32,
+        action_type: SlotActionType,
+        player: &dyn InventoryPlayer,
+    ) {
+        let secondary = button == 1;
+        if slot_index == SLOT_INDEX_OUTSIDE {
+            let mut carried = self.carried();
+            if !carried.is_empty() {
+                if secondary {
+                    let one = carried.split(1);
+                    self.set_carried(carried);
+                    player.drop_item(one, true);
+                } else {
+                    self.set_carried(ItemStack::EMPTY.clone());
+                    player.drop_item(carried, true);
+                }
+            }
+            return;
+        }
+        if slot_index < 0 || slot_index as usize >= self.get_behaviour().slots.len() {
+            return;
+        }
+        let idx = slot_index as usize;
+        let slot = self.get_behaviour().slots[idx].clone();
+        if action_type == SlotActionType::QuickMove {
+            if !self.may_pickup(idx, player) {
+                return;
+            }
+            let mut moved = self.quick_move(player, slot_index);
+            while !moved.is_empty() && slot.get_stack().item.id == moved.item.id {
+                moved = self.quick_move(player, slot_index);
+            }
+            return;
+        }
+        let clicked = slot.get_stack();
+        let carried = self.carried();
+        if self.try_item_click_behaviour_override(player, secondary, idx, &clicked, &carried) {
+            slot.mark_dirty();
+            return;
+        }
+        // vanilla changes the stacks in place (a bundle clears its selection on the way), so look again
+        let clicked = slot.get_stack();
+        let carried = self.carried();
+        if clicked.is_empty() {
+            if !carried.is_empty() {
+                let n = if secondary { 1 } else { carried.item_count };
+                let rest = self.safe_insert(idx, carried, n);
+                self.set_carried(rest);
+            }
+        } else if self.may_pickup(idx, player) {
+            if carried.is_empty() {
+                let n = if secondary {
+                    clicked.item_count.div_ceil(2)
+                } else {
+                    clicked.item_count
+                };
+                if let Some(taken) = slot.try_take_stack_range(n, u8::MAX, player) {
+                    self.set_carried(taken.clone());
+                    slot.on_take_item(player, &taken);
+                }
+            } else if self.may_place(idx, &carried) {
+                if clicked.are_items_and_components_equal(&carried) {
+                    let n = if secondary { 1 } else { carried.item_count };
+                    let rest = self.safe_insert(idx, carried, n);
+                    self.set_carried(rest);
+                } else if carried.item_count <= slot.get_max_item_count_for_stack(&carried) {
+                    self.set_carried(clicked);
+                    slot.set_stack(carried);
+                }
+            } else if clicked.are_items_and_components_equal(&carried) {
+                let room = carried.get_max_stack_size().saturating_sub(carried.item_count);
+                if let Some(taken) = slot.try_take_stack_range(clicked.item_count, room, player) {
+                    let mut carried = carried;
+                    carried.increment(taken.item_count);
+                    self.set_carried(carried);
+                    slot.on_take_item(player, &taken);
+                }
+            }
+        }
+        slot.mark_dirty();
+    }
+
+    /// `Slot.safeInsert(stack, count)` honouring the screen wide `allow_put_items` restriction.
+    fn safe_insert(&self, index: usize, stack: ItemStack, count: u8) -> ItemStack {
+        if stack.is_empty() || !self.may_place(index, &stack) {
+            return stack;
+        }
+        self.get_behaviour().slots[index].insert_stack_count(stack, count)
+    }
+
+    /// `AbstractContainerMenu.tryItemClickBehaviourOverride`: bundles on the cursor or in the clicked slot.
+    fn try_item_click_behaviour_override(
+        &self,
+        player: &dyn InventoryPlayer,
+        secondary: bool,
+        index: usize,
+        clicked: &ItemStack,
+        carried: &ItemStack,
+    ) -> bool {
+        let slot = self.get_behaviour().slots[index].clone();
+        let access = ScreenAccess {
+            can_grab: self.get_behaviour().can_grab_from_slot(index),
+            can_put: self.get_behaviour().can_put_in_slot(index),
+        };
+        if is_bundle_item(carried) {
+            let mut bundle = carried.clone();
+            if bundle_stacked_on_other(&mut bundle, &slot, secondary, player, access) {
+                self.set_carried(bundle);
+                return true;
+            }
+        }
+        if is_bundle_item(clicked) {
+            let mut bundle = clicked.clone();
+            let mut carried_now = carried.clone();
+            let handled =
+                bundle_other_stacked_on_me(&mut bundle, &mut carried_now, &slot, secondary, player, access);
+            slot.set_stack_no_callbacks(bundle);
+            self.set_carried(carried_now);
+            return handled;
+        }
+        false
+    }
+
+    /// `SWAP` with a hotbar key (0-8) or the offhand key (40).
+    fn click_swap(&mut self, slot_index: usize, key: usize, player: &dyn InventoryPlayer) {
+        let inventory = player.get_inventory();
+        let mut hotbar = inventory.get_stack(key);
+        let slot = self.get_behaviour().slots[slot_index].clone();
+        let slot_item = slot.get_stack();
+        if hotbar.is_empty() && slot_item.is_empty() {
+            return;
+        }
+        if hotbar.is_empty() {
+            if self.may_pickup(slot_index, player) {
+                inventory.set_stack(key, slot_item.clone());
+                slot.set_stack(ItemStack::EMPTY.clone());
+                slot.on_take_item(player, &slot_item);
+            }
+        } else if slot_item.is_empty() {
+            if self.may_place(slot_index, &hotbar) {
+                let max = slot.get_max_item_count_for_stack(&hotbar);
+                if hotbar.item_count > max {
+                    let part = hotbar.split(max);
+                    inventory.set_stack(key, hotbar);
+                    slot.set_stack(part);
+                } else {
+                    inventory.set_stack(key, ItemStack::EMPTY.clone());
+                    slot.set_stack(hotbar);
+                }
+            }
+        } else if self.may_pickup(slot_index, player) && self.may_place(slot_index, &hotbar) {
+            let max = slot.get_max_item_count_for_stack(&hotbar);
+            if hotbar.item_count > max {
+                let part = hotbar.split(max);
+                inventory.set_stack(key, hotbar);
+                slot.set_stack(part);
+                slot.on_take_item(player, &slot_item);
+                let mut displaced = slot_item;
+                inventory.insert_stack_anywhere(&mut displaced);
+                if !displaced.is_empty() {
+                    player.drop_item(displaced, true);
+                }
+            } else {
+                inventory.set_stack(key, slot_item.clone());
+                slot.set_stack(hotbar);
+                slot.on_take_item(player, &slot_item);
+            }
+        }
+    }
+
+    /// `THROW` (Q key: one item, Ctrl+Q: the whole stack and every following stack of the same item).
+    fn click_throw(&mut self, index: usize, button: i32, player: &dyn InventoryPlayer) {
+        let slot = self.get_behaviour().slots[index].clone();
+        let amount = if button == 0 {
+            1
+        } else {
+            slot.get_stack().item_count
+        };
+        let mut taken = take_for_throw(self, index, &slot, amount, player);
+        player.drop_item(taken.clone(), true);
+        if button == 1 {
+            while !taken.is_empty() && slot.get_stack().item.id == taken.item.id {
+                taken = take_for_throw(self, index, &slot, amount, player);
+                player.drop_item(taken.clone(), true);
+            }
+        }
+    }
+
+    /// `PICKUP_ALL` (double click): gather matching stacks onto the cursor, partial stacks first.
+    fn click_pickup_all(&mut self, slot_index: usize, button: i32, player: &dyn InventoryPlayer) {
+        let slot = self.get_behaviour().slots[slot_index].clone();
+        let mut carried = self.carried();
+        if carried.is_empty() || (slot.has_stack() && self.may_pickup(slot_index, player)) {
+            return;
+        }
+        let len = self.get_behaviour().slots.len() as i32;
+        let (start, step) = if button == 0 { (0, 1) } else { (len - 1, -1) };
+        for pass in 0..2 {
+            let mut i = start;
+            while i >= 0 && i < len && carried.item_count < carried.get_max_stack_size() {
+                let target = self.get_behaviour().slots[i as usize].clone();
+                let idx = i as usize;
+                if target.has_stack()
+                    && can_item_quick_replace(Some(&target), &carried, true)
+                    && self.may_pickup(idx, player)
+                    && self.can_take_item_for_pick_all(&carried, idx)
+                {
+                    let item = target.get_stack();
+                    if pass != 0 || item.item_count != item.get_max_stack_size() {
+                        let room = carried.get_max_stack_size() - carried.item_count;
+                        let taken = target.safe_take(item.item_count, room, player);
+                        carried.increment(taken.item_count);
+                    }
+                }
+                i += step;
+            }
+        }
+        self.set_carried(carried);
+    }
+}
+
+/// `Slot.safeTake(amount, MAX_VALUE)` for throwing (the player can always drop).
+fn take_for_throw<H: ScreenHandler + ?Sized>(
+    handler: &H,
+    index: usize,
+    slot: &Arc<dyn Slot>,
+    amount: u8,
+    player: &dyn InventoryPlayer,
+) -> ItemStack {
+    if !handler.may_pickup(index, player) {
+        return ItemStack::EMPTY.clone();
+    }
+    slot.safe_take(amount, u8::MAX, player)
+}
+
+/// `AbstractContainerMenu.canItemQuickReplace`.
+fn can_item_quick_replace(slot: Option<&Arc<dyn Slot>>, stack: &ItemStack, ignore_size: bool) -> bool {
+    let target = slot.map(|s| s.get_stack());
+    let empty = target.as_ref().is_none_or(ItemStack::is_empty);
+    if !empty && let Some(target) = &target && stack.are_items_and_components_equal(target) {
+        let extra = if ignore_size { 0 } else { i32::from(stack.item_count) };
+        return i32::from(target.item_count) + extra <= i32::from(stack.get_max_stack_size());
+    }
+    empty
+}
+
+/// `AbstractContainerMenu.getQuickCraftPlaceCount`.
+fn quick_craft_place_count(slot_count: usize, drag_type: u8, stack: &ItemStack) -> i32 {
+    match drag_type {
+        0 => (f32::from(stack.item_count) / slot_count as f32).floor() as i32,
+        1 => 1,
+        2 => i32::from(stack.get_max_stack_size()),
+        _ => i32::from(stack.item_count),
+    }
+}
+
+/// `BundleItem` (the stack is one of the `#bundles` items).
+fn is_bundle_item(stack: &ItemStack) -> bool {
+    !stack.is_empty()
+        && pumpkin_data::tag::Item::MINECRAFT_BUNDLES.1.contains(&stack.item.id)
+        && stack.get_data_component::<BundleContentsImpl>().is_some()
+}
+
+/// The screen wide put/grab restrictions of a slot (deposit-only or withdraw-only plugin screens).
+#[derive(Clone, Copy)]
+struct ScreenAccess {
+    can_grab: bool,
+    can_put: bool,
+}
+
+/// `BundleItem.overrideStackedOnOther`: the bundle is on the cursor and the slot is clicked.
+fn bundle_stacked_on_other(
+    bundle_stack: &mut ItemStack,
+    slot: &Arc<dyn Slot>,
+    secondary: bool,
+    player: &dyn InventoryPlayer,
+    access: ScreenAccess,
+) -> bool {
+    let Some(mut contents) = bundle_stack.get_data_component::<BundleContentsImpl>().cloned() else {
+        return false;
+    };
+    let target = slot.get_stack();
+    if !secondary && !target.is_empty() {
+        bundle_try_transfer(&mut contents, slot, player, access);
+    } else if secondary && target.is_empty() {
+        if let Some(removed) = contents.remove_one() {
+            let count = removed.item_count;
+            let mut leftover = if access.can_put {
+                slot.insert_stack_count(removed, count)
+            } else {
+                removed
+            };
+            if leftover.item_count > 0 {
+                contents.try_insert(&mut leftover);
+            }
+        }
+    } else {
+        return false;
+    }
+    bundle_stack.set_data_component(contents);
+    true
+}
+
+/// `BundleContents.Mutable.tryTransfer`.
+fn bundle_try_transfer(
+    contents: &mut BundleContentsImpl,
+    slot: &Arc<dyn Slot>,
+    player: &dyn InventoryPlayer,
+    access: ScreenAccess,
+) -> u8 {
+    if !access.can_grab {
+        return 0;
+    }
+    let item = slot.get_stack();
+    let Some(weight) = BundleContentsImpl::item_weight(&item) else {
+        return 0;
+    };
+    let max = contents.max_amount_to_add(weight).clamp(0, 255) as u8;
+    if BundleContentsImpl::can_item_be_in_bundle(&item) {
+        let mut taken = slot.safe_take(item.item_count, max, player);
+        contents.try_insert(&mut taken)
+    } else {
+        0
+    }
+}
+
+/// `BundleItem.overrideOtherStackedOnMe`: the bundle is in the clicked slot and `carried` is on the cursor.
+fn bundle_other_stacked_on_me(
+    bundle_stack: &mut ItemStack,
+    carried: &mut ItemStack,
+    slot: &Arc<dyn Slot>,
+    secondary: bool,
+    player: &dyn InventoryPlayer,
+    access: ScreenAccess,
+) -> bool {
+    let Some(mut contents) = bundle_stack.get_data_component::<BundleContentsImpl>().cloned() else {
+        return false;
+    };
+    let modifiable = access.can_grab && access.can_put && slot.allow_modification(player);
+    if !secondary && carried.is_empty() {
+        contents.toggle_selected_item(-1);
+        bundle_stack.set_data_component(contents);
+        return false;
+    }
+    let handled = if !secondary && !carried.is_empty() {
+        if modifiable {
+            contents.try_insert(carried);
+        }
+        true
+    } else if secondary && carried.is_empty() {
+        if modifiable
+            && let Some(removed) = contents.remove_one()
+        {
+            *carried = removed;
+        }
+        true
+    } else {
+        contents.toggle_selected_item(-1);
+        false
+    };
+    bundle_stack.set_data_component(contents);
+    handled
 }
 
 pub trait ScreenHandlerListener: Send + Sync {
@@ -1346,6 +1452,9 @@ pub struct ScreenHandlerBehaviour {
     pub window_type: Option<WindowType>,
     /// Slots selected during a drag operation (for multi-slot distribution).
     pub drag_slots: Vec<u32>,
+    /// Drag state (`quickcraftStatus`: 0 start, 1 adding slots, 2 end) and drag type (0 even split, 1 single, 2 clone).
+    pub quickcraft_status: u8,
+    pub quickcraft_type: u8,
     /// Whether players can grab items out of the inventory.
     pub allow_grab_items: bool,
     /// Whether players can put items into the inventory from their own.
@@ -1386,6 +1495,8 @@ impl ScreenHandlerBehaviour {
             tracked_property_values: Vec::new(),
             window_type,
             drag_slots: Vec::new(),
+            quickcraft_status: 0,
+            quickcraft_type: 0,
             allow_grab_items: true,
             allow_put_items: true,
             container_slots: 0,

@@ -130,6 +130,10 @@ impl ScreenHandler for PlayerScreenHandler {
         &mut self.behaviour
     }
 
+    fn can_take_item_for_pick_all(&self, _stack: &ItemStack, slot_index: usize) -> bool {
+        slot_index != 0
+    }
+
     fn on_closed(&mut self, player: &dyn InventoryPlayer) {
         self.default_on_closed(player);
         //TODO: this.craftingResultInventory.clear();

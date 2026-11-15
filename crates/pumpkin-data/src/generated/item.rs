@@ -7813,7 +7813,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -9944,7 +9944,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -13311,7 +13311,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -15282,7 +15282,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -29268,7 +29268,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -47251,7 +47251,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -48741,7 +48741,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -58323,7 +58323,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -59817,7 +59817,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -61661,7 +61661,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -63561,7 +63561,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -75772,7 +75772,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -81453,7 +81453,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -89494,7 +89494,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -92761,7 +92761,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -120402,7 +120402,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {
@@ -123791,7 +123791,7 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BundleContents, &BundleContentsImpl { items: Vec::new() }),
+            (BundleContents, &BundleContentsImpl::empty()),
             (
                 Enchantments,
                 &EnchantmentsImpl {

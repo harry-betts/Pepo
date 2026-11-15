@@ -364,7 +364,11 @@ impl Slot for ArmorSlot {
     }
 
     /// TODO: Check for curse of binding enchantment.
-    fn can_take_items(&self, _player: &dyn InventoryPlayer) -> bool {
-        true
+    /// `ArmorSlot.mayPickup`: armor with `prevent_armor_change` (curse of binding) stays put unless the player is creative.
+    fn can_take_items(&self, player: &dyn InventoryPlayer) -> bool {
+        let stack = self.get_stack();
+        !(!stack.is_empty()
+            && !player.is_creative()
+            && stack.get_enchantment_level(&pumpkin_data::Enchantment::BINDING_CURSE) > 0)
     }
 }
