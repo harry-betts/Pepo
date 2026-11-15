@@ -27,8 +27,12 @@ public class ClickPlayer extends ServerPlayer {
             c = c.getSuperclass();
         }
         p.dropped = new ArrayList<>();
+        p.connection = GameFixtures.alloc(StubConnection.class);
+        p.stats = new ArrayList<>();
         FakeLevel lvl = GameFixtures.alloc(FakeLevel.class);
+        lvl.events = new ArrayList<>();
         GameFixtures.set(lvl, net.minecraft.world.level.Level.class, "random", net.minecraft.util.RandomSource.create(1));
+        GameFixtures.set(lvl, net.minecraft.world.level.Level.class, "soundSeedGenerator", net.minecraft.util.RandomSource.create(1));
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "position", net.minecraft.world.phys.Vec3.ZERO);
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "type", net.minecraft.world.entity.EntityTypes.PLAYER);
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "level", lvl);
@@ -44,11 +48,22 @@ public class ClickPlayer extends ServerPlayer {
     /** Empties the inventory and drop list and sets the creative flag, so one player serves many cases. */
     public void reset(boolean creative) {
         dropped.clear();
+        stats.clear();
+        FakeLevel l = (FakeLevel) level();
+        l.events.clear();
+        l.time = 1;
+        l.custom = false;
         this.creative = creative;
         net.minecraft.world.entity.player.Abilities ab = getAbilities();
         ab.instabuild = creative;
         getInventory().clearContent();
     }
+
+    /** Crafted-stat style records ("item*count"), in call order. */
+    public List<String> stats;
+    @Override public void awardStat(net.minecraft.stats.Stat<?> stat, int n) { stats.add((stat.getType() == net.minecraft.stats.Stats.ITEM_CRAFTED ? "crafted:" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey((net.minecraft.world.item.Item) stat.getValue()) : stat.getName()) + "*" + n); }
+    @Override public int awardRecipes(java.util.Collection<net.minecraft.world.item.crafting.RecipeHolder<?>> r) { return 0; }
+    @Override public void triggerRecipeCrafted(net.minecraft.world.item.crafting.RecipeHolder<?> r, java.util.List<ItemStack> items) { }
 
     @Override public ItemEntity drop(ItemStack stack, boolean thrownFromHand, Prediction prediction) {
         if (!stack.isEmpty()) dropped.add(stack.copy());
@@ -60,12 +75,27 @@ public class ClickPlayer extends ServerPlayer {
     @Override public boolean canDropItems() { return true; }
     @Override public void handleCreativeModeItemDrop(ItemStack stack) { }
 
+    /** Swallows packets (Inventory.placeItemBackInInventory sends a slot update to the player). */
+    public static class StubConnection extends net.minecraft.server.network.ServerGamePacketListenerImpl {
+        private StubConnection() { super(null, null, null, null); }
+        @Override public void send(net.minecraft.network.protocol.Packet<?> packet) { }
+    }
+
     /** Only enabledFeatures() is answered (item enabled checks in the click code). */
     public static class FakeLevel extends net.minecraft.server.level.ServerLevel {
         private FakeLevel() { super(null, null, null, null, null, null, false, 0L, null, false); }
-        @Override public void playSeededSound(net.minecraft.world.entity.Entity a, double x, double y, double z, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { }
+        @Override public void playSeededSound(net.minecraft.world.entity.Entity a, double x, double y, double z, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { events.add("snd:" + h.getRegisteredName()); }
         @Override public void playSeededSound(net.minecraft.world.entity.Entity a, net.minecraft.world.entity.Entity b, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { }
         @Override public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> e, net.minecraft.world.phys.Vec3 p, net.minecraft.world.level.gameevent.GameEvent.Context c) { }
+        public List<String> events;
+        public long time = 1;
+        public boolean custom;
+        @Override public long getGameTime() { return time; }
+        @Override public net.minecraft.core.RegistryAccess registryAccess() { return StationFixtures.access; }
+        @Override public net.minecraft.world.item.crafting.RecipeManager recipeAccess() {
+            try { return StationFixtures.recipeManager(custom); } catch (Exception e) { throw new RuntimeException(e); }
+        }
+        @Override public void levelEvent(net.minecraft.world.entity.Entity e, int id, net.minecraft.core.BlockPos pos, int data) { events.add("ev:" + id); }
         @Override public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return net.minecraft.world.flag.FeatureFlags.VANILLA_SET; }
     }
 }
