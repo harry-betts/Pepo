@@ -132,10 +132,13 @@ impl BlockBehaviour for FurnaceBlock {
         if let Some(block_entity) = args.world.get_block_entity(args.position)
             && let Some(experience_container) = block_entity.to_experience_container()
         {
-            let xp = experience_container.extract_experience();
-            if xp > 0 {
-                let pos = args.position.to_f64();
-                ExperienceOrbEntity::spawn(args.world, pos, xp as u32);
+            // vanilla `preRemoveSideEffects`: one batch of orbs per used recipe at the block centre
+            let world = args.world;
+            let amounts = experience_container.extract_experience(&mut || world.random_float());
+            for xp in amounts {
+                if xp > 0 {
+                    ExperienceOrbEntity::spawn(args.world, args.position.to_centered_f64(), xp as u32);
+                }
             }
         }
         args.world.remove_block_entity(args.position);

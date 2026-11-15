@@ -33,8 +33,13 @@ fn main() {
         _ => "unknown".to_string(),
     };
 
-    println!("cargo::rerun-if-changed=../../.git/HEAD");
-    println!("cargo::rerun-if-changed=../../.git/refs/heads/");
+    // A git worktree has a `.git` FILE: a missing path would make cargo rebuild this crate on every invocation.
+    if std::path::Path::new("../../.git/HEAD").exists() {
+        println!("cargo::rerun-if-changed=../../.git/HEAD");
+        println!("cargo::rerun-if-changed=../../.git/refs/heads/");
+    } else {
+        println!("cargo::rerun-if-changed=build.rs");
+    }
     println!("cargo::rustc-env=GIT_HASH={git_hash_short}");
     println!("cargo::rustc-env=GIT_HASH_FULL={git_hash_full}");
     println!("cargo::rustc-env=RUSTC_VERSION={rustc_version}");

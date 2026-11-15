@@ -65,6 +65,26 @@ const ERROR_TARGET_NO_CHANGES: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_ITEM_TARGET_NO_CHANGES,
 );
 
+const ERROR_STACK_TOO_BIG: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENTS_ITEM_OVERSTACKED,
+    translation::java::ARGUMENTS_ITEM_OVERSTACKED,
+);
+
+/// Vanilla `ItemInput.createItemStack(count, false)`: a count above the item's max stack size is an error.
+fn check_stack_size(
+    stack: &ItemStack,
+    count: i32,
+) -> Result<(), pumpkin_command::errors::command_syntax_error::CommandSyntaxError> {
+    let max = i32::from(stack.get_max_stack_size());
+    if count > max {
+        return Err(ERROR_STACK_TOO_BIG.create_without_context(
+            TextComponent::text(stack.item.registry_key.to_string()),
+            TextComponent::text(max.to_string()),
+        ));
+    }
+    Ok(())
+}
+
 struct BlockReplaceExecutor {
     has_count: bool,
 }
@@ -81,6 +101,7 @@ impl CommandExecutor for BlockReplaceExecutor {
         } else {
             1
         };
+        check_stack_size(&parsed_stack, count)?;
 
         let block_entity = world.get_block_entity(&pos).ok_or_else(|| {
             ERROR_NOT_CONTAINER.create_without_context(
@@ -149,6 +170,7 @@ impl CommandExecutor for EntityReplaceExecutor {
         } else {
             1
         };
+        check_stack_size(&parsed_stack, count)?;
 
         let mut modified_count = 0;
         let mut item_stack = parsed_stack.clone();
@@ -768,7 +790,7 @@ fn item_hover_name(stack: &ItemStack) -> TextComponent {
 fn source_item_stacks(
     context: &CommandContext,
     source: InventorySource,
-) -> Result<Vec<ItemStack>, crate::command::errors::command_syntax_error::CommandSyntaxError> {
+) -> Result<Vec<ItemStack>, pumpkin_command::errors::command_syntax_error::CommandSyntaxError> {
     let slots = SlotsArgumentType::get(context, "sourceSlots")?;
     let stacks: Vec<ItemStack> = match source {
         InventorySource::Block => {
@@ -919,7 +941,7 @@ fn parse_item_modifier(
     modifier_id: &str,
 ) -> Result<
     Vec<DynamicLootFunction>,
-    crate::command::errors::command_syntax_error::CommandSyntaxError,
+    pumpkin_command::errors::command_syntax_error::CommandSyntaxError,
 > {
     let wrapped = serde_json::json!({
         "pools": [{

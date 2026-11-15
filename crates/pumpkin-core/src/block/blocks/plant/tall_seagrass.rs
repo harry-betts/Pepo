@@ -1,17 +1,13 @@
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockStateId,
     block_properties::{Axis, DoubleBlockHalf, TallSeagrassLikeProperties, WaterLikeProperties},
-    fluid::Fluid,
 };
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::math::position::BlockPos;
-use pumpkin_world::{
-    tick::TickPriority,
-    world::{BlockAccessor, BlockFlags},
-};
+use pumpkin_world::world::{BlockAccessor, BlockFlags};
 
 use crate::block::{
-    BlockBehaviour, BrokenArgs, CanPlaceAtArgs, GetStateForNeighborUpdateArgs, PlacedArgs,
+    BlockBehaviour, BrokenArgs, CanPlaceAtArgs, GetStateForNeighborUpdateArgs, PlayerPlacedArgs,
     blocks::plant::{PlantBlockBase, seagrass::supports_seagrass},
 };
 #[pumpkin_block("minecraft:tall_seagrass")]
@@ -106,16 +102,12 @@ impl BlockBehaviour for TallSeaGrassBlock {
             return Block::AIR.default_state.id;
         }
 
-        args.world.schedule_fluid_tick(
-            &Fluid::WATER,
-            *args.position,
-            Fluid::WATER.flow_speed as u8,
-            TickPriority::Normal,
-        );
+        // Vanilla `DoublePlantBlock`/`VegetationBlock.updateShape` schedule no water tick (unlike `SeagrassBlock`).
         args.state_id
     }
 
-    fn placed(&self, args: PlacedArgs<'_>) {
+    /// Vanilla `DoublePlantBlock.setPlacedBy` (player placement only: `/setblock` of a lone lower half stays lone).
+    fn player_placed(&self, args: PlayerPlacedArgs<'_>) {
         let mut props = TallSeagrassLikeProperties::from_state_id(args.state_id);
         if props.half != DoubleBlockHalf::Lower {
             return;

@@ -79,35 +79,63 @@ pub trait FlowingFluid: Send + Sync {
         self.spread(world, fluid, block_pos, &cur);
     }
 
-    /// Vanilla `FlowingFluid.canHoldSpecificFluid` (always true for non-container blocks).
-    fn can_hold_specific(&self, _state_id: BlockStateId) -> bool {
-        true
+    /// Whether this fluid is water (`LiquidBlockContainer.canPlaceLiquid` only accepts water).
+    fn is_water(&self) -> bool;
+
+    /// Vanilla `FlowingFluid.canHoldSpecificFluid` for the flowing fluid type: a `LiquidBlockContainer` (waterloggable
+    /// block, kelp, seagrass) refuses it (`canPlaceLiquid` compares with the still `Fluids.WATER`).
+    fn can_hold_specific(&self, state_id: BlockStateId) -> bool {
+        !physics::is_liquid_container(state_id)
     }
 
-    /// Vanilla `FlowingFluid.canMaybePassThrough` (the collision-shape wall test is not ported).
+    /// Vanilla `canHoldSpecificFluid(.., newLiquid.getType())` in `spread`/`getSpread`: when the new liquid is a source
+    /// (conversion) a waterloggable block accepts it (`placeLiquid`).
+    fn can_hold_new(&self, state_id: BlockStateId, new_liquid: &FlowingFluidProperties) -> bool {
+        if !physics::is_liquid_container(state_id) {
+            return true;
+        }
+        let is_source = new_liquid.level == Level::L8 && new_liquid.falling != Falling::True;
+        self.is_water() && is_source && physics::can_place_liquid(state_id, true)
+    }
+
+    /// Vanilla `FlowingFluid.canMaybePassThrough` (`state_id` is the state of the cell the fluid leaves).
     fn can_maybe_pass_through(
         &self,
         fluid: &Fluid,
+        state_id: BlockStateId,
+        direction: BlockDirection,
         neighbor_state_id: BlockStateId,
         neighbor_fluid: &Fl,
     ) -> bool {
-        !neighbor_fluid.is_source_of(fluid) && physics::can_hold_any_fluid(neighbor_state_id)
+        !neighbor_fluid.is_source_of(fluid)
+            && physics::can_hold_any_fluid(neighbor_state_id)
+            && physics::can_pass_through_wall(direction, state_id, neighbor_state_id)
     }
 
     /// Vanilla `FlowingFluid.canPassThrough`.
     fn can_pass_through(
         &self,
         fluid: &Fluid,
+        state_id: BlockStateId,
+        direction: BlockDirection,
         neighbor_state_id: BlockStateId,
         neighbor_fluid: &Fl,
     ) -> bool {
-        self.can_maybe_pass_through(fluid, neighbor_state_id, neighbor_fluid)
+        self.can_maybe_pass_through(fluid, state_id, direction, neighbor_state_id, neighbor_fluid)
             && self.can_hold_specific(neighbor_state_id)
     }
 
     /// Vanilla `FlowingFluid.isWaterHole` (`below` is the position under the cell in question).
     fn is_water_hole(&self, world: &Arc<World>, fluid: &Fluid, below: &BlockPos) -> bool {
         let below_id = world.get_block_state_id(below);
+        // vanilla `isWaterHole` first requires `canPassThroughWall(DOWN, ..)` between the cell and `below`
+        if !physics::can_pass_through_wall(
+            BlockDirection::Down,
+            world.get_block_state_id(&below.up()),
+            below_id,
+        ) {
+            return false;
+        }
         if fluid.matches_type(fl_at(world, below).fluid) {
             return true;
         }
@@ -137,10 +165,16 @@ pub trait FlowingFluid: Send + Sync {
         let below = pos.down();
         let below_id = world.get_block_state_id(&below);
         let below_fluid = fl_at(world, &below);
-        if self.can_maybe_pass_through(fluid, below_id, &below_fluid)
+        if self.can_maybe_pass_through(
+            fluid,
+            world.get_block_state_id(pos),
+            BlockDirection::Down,
+            below_id,
+            &below_fluid,
+        )
             && let Some(new_below) = self.get_new_liquid(world, fluid, &below)
             && self.can_be_replaced_with(&below_fluid, fluid, true)
-            && self.can_hold_specific(below_id)
+            && self.can_hold_new(below_id, &new_below)
         {
             self.spread_to(world, fluid, &below, new_below.to_state_id(fluid), true);
             if self.source_neighbor_count(world, fluid, pos) >= 3 {
@@ -190,10 +224,17 @@ pub trait FlowingFluid: Send + Sync {
     ) -> Option<FlowingFluidProperties> {
         let mut highest = 0;
         let mut source_neighbors = 0;
+        let cur_state_id = world.get_block_state_id(block_pos);
         for direction in HORIZONTAL {
             let neighbor_pos = block_pos.offset(direction.to_offset());
             let neighbor = fl_at(world, &neighbor_pos);
-            if !fluid.matches_type(neighbor.fluid) {
+            if !fluid.matches_type(neighbor.fluid)
+                || !physics::can_pass_through_wall(
+                    direction,
+                    cur_state_id,
+                    world.get_block_state_id(&neighbor_pos),
+                )
+            {
                 continue;
             }
             if neighbor.source {
@@ -205,13 +246,20 @@ pub trait FlowingFluid: Send + Sync {
         if source_neighbors >= 2 && self.can_convert_to_source(world) {
             let below_pos = block_pos.down();
             let below_state = world.get_block_state(&below_pos);
-            if below_state.is_solid_block() || fl_at(world, &below_pos).is_source_of(fluid) {
+            if below_state.is_solid() || fl_at(world, &below_pos).is_source_of(fluid) {
                 return Some(self.get_source(fluid, false));
             }
         }
 
         let above = fl_at(world, &block_pos.up());
-        if !above.is_empty() && fluid.matches_type(above.fluid) {
+        if !above.is_empty()
+            && fluid.matches_type(above.fluid)
+            && physics::can_pass_through_wall(
+                BlockDirection::Up,
+                cur_state_id,
+                world.get_block_state_id(&block_pos.up()),
+            )
+        {
             return Some(self.get_flowing(fluid, Level::L8, true));
         }
 
@@ -232,18 +280,19 @@ pub trait FlowingFluid: Send + Sync {
         pos: &BlockPos,
     ) -> ([(BlockDirection, BlockStateId); 4], usize) {
         let mut lowest = 1000;
+        let cur_state_id = world.get_block_state_id(pos);
         let mut slots: [Option<BlockStateId>; 4] = [None; 4];
         for direction in HORIZONTAL {
             let rel_pos = pos.offset(direction.to_offset());
             let rel_id = world.get_block_state_id(&rel_pos);
             let rel_fluid = fl_at(world, &rel_pos);
-            if !self.can_maybe_pass_through(fluid, rel_id, &rel_fluid) {
+            if !self.can_maybe_pass_through(fluid, cur_state_id, direction, rel_id, &rel_fluid) {
                 continue;
             }
             let Some(new_liquid) = self.get_new_liquid(world, fluid, &rel_pos) else {
                 continue;
             };
-            if !self.can_hold_specific(rel_id) {
+            if !self.can_hold_new(rel_id, &new_liquid) {
                 continue;
             }
             let distance = if self.is_water_hole(world, fluid, &rel_pos.down()) {
@@ -282,6 +331,7 @@ pub trait FlowingFluid: Send + Sync {
         from: BlockDirection,
     ) -> i32 {
         let mut lowest = 1000;
+        let cur_state_id = world.get_block_state_id(pos);
         for direction in HORIZONTAL {
             if direction == from {
                 continue;
@@ -289,7 +339,7 @@ pub trait FlowingFluid: Send + Sync {
             let rel_pos = pos.offset(direction.to_offset());
             let rel_id = world.get_block_state_id(&rel_pos);
             let rel_fluid = fl_at(world, &rel_pos);
-            if !self.can_pass_through(fluid, rel_id, &rel_fluid) {
+            if !self.can_pass_through(fluid, cur_state_id, direction, rel_id, &rel_fluid) {
                 continue;
             }
             if self.is_water_hole(world, fluid, &rel_pos.down()) {
@@ -332,6 +382,19 @@ pub trait FlowingFluid: Send + Sync {
             return;
         }
         let current = world.get_block_state_id(pos);
+        if physics::is_liquid_container(current) {
+            // vanilla `LiquidBlockContainer.placeLiquid` (water into a waterloggable block)
+            if let Some(waterlogged) = current.to_state().set_waterlogged(true) {
+                world.set_block_state(pos, waterlogged.id, BlockFlags::NOTIFY_ALL);
+                world.schedule_fluid_tick(
+                    &Fluid::WATER,
+                    *pos,
+                    self.get_flow_speed(world),
+                    TickPriority::Normal,
+                );
+            }
+            return;
+        }
         if !current.to_state().is_air() {
             self.before_destroying_block(world, pos);
             let block = Block::from_state_id(current);

@@ -26,7 +26,10 @@ impl BlockBehaviour for SeaGrassBlock {
         &self,
         args: GetStateForNeighborUpdateArgs<'_>,
     ) -> BlockStateId {
-        if !<Self as PlantBlockBase>::can_place_at(self, args.world, args.position) {
+        // Vanilla `SeagrassBlock.canSurvive` is `VegetationBlock.canSurvive` (support only, `mayPlaceOn`); the water
+        // requirement is only part of `getStateForPlacement`.
+        let (support_block, support_state) = args.world.get_block_and_state(&args.position.down());
+        if !supports_seagrass(support_block, support_state) {
             return Block::AIR.default_state.id;
         }
         args.world.schedule_fluid_tick(

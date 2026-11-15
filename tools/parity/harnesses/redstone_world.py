@@ -532,11 +532,9 @@ def scenarios():
                 "lava", "glass", "sand", "oak_fence", "flower_pot", "oak_pressure_plate",
                 "lily_pad", "short_grass", "vine[south=true]", "redstone_wire", "cobweb", "piston[facing=up,extended=false]",
                 "sticky_piston[facing=up,extended=true]"]
-    # Left out on purpose (open parity gaps, see KNOWN_ISSUES): bubble columns (REDSTONE_FLUIDS=1) and a lone bed foot (Pumpkin's `placed` hook
+    # Left out on purpose (open parity gaps, see KNOWN_ISSUES): a lone bed foot (Pumpkin's `placed` hook
     # creates the head even for /setblock, vanilla only does that for player placement).
-    surfaces += ["water"]
-    if os.environ.get("REDSTONE_FLUIDS") == "1":
-        surfaces += ["bubble_column"]  # open: concrete powder landing in a bubble column (vanilla solidifies it)
+    surfaces += ["water", "bubble_column"]
     for faller in fallers:
         for surf in surfaces:
             def build(ox, faller=faller, surf=surf):
@@ -957,6 +955,7 @@ def read_box(chunks, ox, build=None):
     return out
 
 
+FULL_BE = ("minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker", "minecraft:campfire", "minecraft:jukebox")
 BE_KEYS = ("TransferCooldown", "lit_time_remaining", "lit_total_time", "cooking_time_spent", "cooking_total_time")
 
 
@@ -968,6 +967,12 @@ def read_block_entities(chunks, ox):
         for be in (ch.get("block_entities") or []) if ch else []:
             x, y, z = be.get("x"), be.get("y"), be.get("z")
             if not (ox - 2 <= x < ox + 14 and 0 <= z < 13 and Y0 - 1 <= y < Y0 + 7):
+                continue
+            if be.get("id") in FULL_BE:
+                # cooking block entities (ITEM-09): the complete saved tag (items with components, timers, RecipesUsed,
+                # campfire cooking arrays), only the position and the keep-packed flag dropped
+                full = {k: v for k, v in be.items() if k not in ("x", "y", "z", "keepPacked")}
+                out[(x, y, z)] = f"BE {be.get('id')} " + anvil.canon(full)
                 continue
             items = sorted((int(i.get("Slot", 0)), i.get("id"), int(i.get("count", 1))) for i in (be.get("Items") or []))
             extra = [f"{k}={int(be[k])}" for k in BE_KEYS if k in be and int(be[k]) != 0]
