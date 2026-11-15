@@ -631,6 +631,28 @@ macro_rules! impl_block_entity_for_cooking {
                 }
             }
 
+            /// Vanilla `AbstractFurnaceBlockEntity.preRemoveSideEffects`: the used recipes pay their experience as
+            /// orbs at the block centre when the furnace is removed (the contents are scattered by the block).
+            fn on_block_replaced(
+                self: Arc<Self>,
+                world: &Arc<$crate::world::World>,
+                position: &BlockPos,
+            ) {
+                if let Some(inventory) = $crate::block::entities::BlockEntity::get_inventory(self.clone()) {
+                    world.scatter_inventory(position, &inventory);
+                }
+                let amounts = self.extract_experience_from_recipes(&mut || world.random_float());
+                for xp in amounts {
+                    if xp > 0 {
+                        $crate::entity::experience_orb::ExperienceOrbEntity::spawn(
+                            world,
+                            position.to_centered_f64(),
+                            xp as u32,
+                        );
+                    }
+                }
+            }
+
             fn resource_location(&self) -> &'static str {
                 Self::ID
             }
