@@ -63,6 +63,8 @@ pub struct ResultSlot {
     pub result: Arc<Mutex<ItemStack>>,
     /// Provider for dynamic recipes.
     pub recipe_provider: Option<Arc<dyn RecipeProvider>>,
+    /// Vanilla `ResultSlot.removeCount`: amount requested by `remove(amount)` since the last take (crafted stat).
+    pub remove_count: std::sync::atomic::AtomicI32,
 }
 
 pub struct RecipeResult {
@@ -528,6 +530,7 @@ pub fn match_crafting_recipe(
             };
 
             let mut source = None;
+            let mut source_slot = 0usize;
             let mut materials = 0usize;
             let mut valid = true;
             for slot in 0..inventory.size() {
@@ -541,6 +544,7 @@ pub fn match_crafting_recipe(
                         break;
                     }
                     source = Some(stack);
+                    source_slot = slot;
                 } else if material_ingredient.match_item(stack.item) {
                     materials += 1;
                 } else {
@@ -565,6 +569,9 @@ pub fn match_crafting_recipe(
             let Some(count) = u8::try_from(materials).ok() else {
                 continue;
             };
+            // `BookCloningRecipe.getRemainingItems`: the source book stays in its slot unchanged
+            let mut kept = source.clone();
+            kept.set_count(1);
             source.set_data_component(WrittenBookContentImpl {
                 generation: content.generation + 1,
                 ..content
@@ -575,7 +582,7 @@ pub fn match_crafting_recipe(
                 pot_decorations: None,
                 source: Some(source),
                 components: &[],
-                remaining_items: Vec::new(),
+                remaining_items: vec![(source_slot, kept)],
             });
         }
 
@@ -1292,6 +1299,7 @@ impl ResultSlot {
             id: AtomicU8::new(0),
             result: Arc::new(Mutex::new(ItemStack::EMPTY.clone())),
             recipe_provider: provider,
+            remove_count: std::sync::atomic::AtomicI32::new(0),
         }
     }
 
@@ -1326,13 +1334,33 @@ impl Slot for ResultSlot {
         self.refill_output();
     }
     fn on_take_item(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
-        let remaining_items = self
+        let recipe_remaining = self
             .match_recipe()
             .map_or_else(Vec::new, |recipe| recipe.remaining_items);
+        // `CraftingRecipe.defaultCraftingReminder`: every ingredient's own crafting remainder (bucket, bottle ...);
+        // recipes with their own remainder (banner duplication) replace the entry of that slot
+        let mut remaining_items: Vec<(usize, ItemStack)> = Vec::new();
+        for i in 0..self.inventory.size() {
+            let ingredient = self.inventory.get_stack(i);
+            if ingredient.is_empty() {
+                continue;
+            }
+            if let Some((_, own)) = recipe_remaining.iter().find(|(slot, _)| *slot == i) {
+                remaining_items.push((i, own.clone()));
+            } else if let Some(rem) = ingredient.item.crafting_remainder {
+                remaining_items.push((i, ItemStack::new(1, rem)));
+            }
+        }
+        for (slot, own) in &recipe_remaining {
+            if !remaining_items.iter().any(|(s, _)| s == slot) {
+                remaining_items.push((*slot, own.clone()));
+            }
+        }
+        let requested = self.remove_count.swap(0, Ordering::Relaxed);
         player.increment_stat(
             StatisticCategory::Crafted,
             stack.item.id as i32,
-            stack.item_count as i32,
+            if requested > 0 { requested } else { stack.item_count as i32 },
         );
         player.on_recipe_crafted(stack);
         for i in 0..self.inventory.size() {
@@ -1369,6 +1397,8 @@ impl Slot for ResultSlot {
             }
         }
         self.mark_dirty();
+        // vanilla recomputes the result synchronously on every grid change (repeat-craft loops depend on it)
+        self.refill_output();
     }
     fn can_insert(&self, _stack: &ItemStack) -> bool {
         false
@@ -1411,8 +1441,11 @@ impl Slot for ResultSlot {
         }
         count
     }
-    fn take_stack(&self, _amount: u8) -> ItemStack {
+    fn take_stack(&self, amount: u8) -> ItemStack {
         if self.has_stack() {
+            let have = self.get_stack().item_count as i32;
+            self.remove_count
+                .fetch_add(i32::from(amount).min(have), Ordering::Relaxed);
             self.result
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
