@@ -71,13 +71,15 @@ impl BlockArgumentType {
 }
 
 /// A block with optional `[property=value,...]` state, as used by `setblock` / `fill` (`block_state` argument).
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BlockInput {
     pub block: &'static Block,
     pub state_id: BlockStateId,
     /// Bit `i` set: property slot `i` (index in `block.properties(..).to_props()`) was written explicitly in the
     /// command; vanilla `BlockInput.overwriteWithDefinedProperties` re-applies these after the shape updates.
     pub defined_mask: u64,
+    /// Optional block entity NBT (`setblock x y z furnace{Items:[...]}`), applied by `setblock` after placing.
+    pub nbt: Option<pumpkin_nbt::compound::NbtCompound>,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -118,17 +120,21 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
             }
             state_id = block.from_properties(&props).to_state_id(block);
         }
-        // Vanilla also accepts block entity NBT here; it is validated but not applied yet.
+        let mut nbt = None;
         if reader.peek() == Some('{') {
-            ArgumentType::<crate::source::DummySource>::parse(
-                &crate::argument_types::nbt::NbtCompoundArgumentType,
-                reader,
-            )?;
+            nbt = Some(
+                ArgumentType::<crate::source::DummySource>::parse(
+                    &crate::argument_types::nbt::NbtCompoundArgumentType,
+                    reader,
+                )?
+                .clone(),
+            );
         }
         Ok(BlockInput {
             block,
             state_id,
             defined_mask,
+            nbt,
         })
     }
 
@@ -150,6 +156,6 @@ impl BlockStateArgumentType {
         context: &CommandContext<S>,
         name: &str,
     ) -> Result<BlockInput, CommandSyntaxError> {
-        context.get_argument::<BlockInput>(name).copied()
+        context.get_argument::<BlockInput>(name).cloned()
     }
 }

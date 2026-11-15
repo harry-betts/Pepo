@@ -37,6 +37,9 @@ pub struct SmokerBlockEntity {
     /// Tracks recipes used for XP calculation (vanilla `RecipesUsed` NBT format)
     /// Maps result item ID -> craft count
     pub recipes_used: StdMutex<HashMap<String, u32>>,
+
+    /// Raw `CustomName` tag (vanilla `BaseContainerBlockEntity`), kept so it survives save/load.
+    pub custom_name: StdMutex<Option<pumpkin_nbt::tag::NbtTag>>,
 }
 
 impl SmokerBlockEntity {
@@ -56,6 +59,7 @@ impl SmokerBlockEntity {
             lit_time_remaining: AtomicU16::new(0),
             speed_multiplier: std::sync::atomic::AtomicU32::new(1.0f32.to_bits()),
             recipes_used: StdMutex::new(HashMap::new()),
+            custom_name: StdMutex::new(None),
         }
     }
 }

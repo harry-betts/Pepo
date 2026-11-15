@@ -5,6 +5,22 @@ import zlib
 from pathlib import Path
 
 
+class Byte(int):
+    """NBT byte (an int for every comparison; keeps the tag type for canonical dumps)"""
+
+
+class Short(int):
+    pass
+
+
+class Long(int):
+    pass
+
+
+class Float(float):
+    pass
+
+
 class NbtReader:
     def __init__(self, data):
         self.d = data
@@ -22,11 +38,11 @@ class NbtReader:
         return s
 
     def payload(self, t):
-        if t == 1: return self.read("b")
-        if t == 2: return self.read("h")
+        if t == 1: return Byte(self.read("b"))
+        if t == 2: return Short(self.read("h"))
         if t == 3: return self.read("i")
-        if t == 4: return self.read("q")
-        if t == 5: return self.read("f")
+        if t == 4: return Long(self.read("q"))
+        if t == 5: return Float(self.read("f"))
         if t == 6: return self.read("d")
         if t == 7:
             n = self.read("i"); v = list(self.d[self.p:self.p + n]); self.p += n; return v
@@ -145,3 +161,14 @@ def section_biomes(sec):
     bits = (len(pal) - 1).bit_length()
     idx = unpack(bm["data"], bits, 64)
     return [pal[i] for i in idx]
+
+
+def canon(v):
+    """Typed, order-independent text form of a parsed NBT value (byte 1b, short 1s, long 1L, float 1.0f, int array [I;..])."""
+    if isinstance(v, Byte): return f"{int(v)}b"
+    if isinstance(v, Short): return f"{int(v)}s"
+    if isinstance(v, Long): return f"{int(v)}L"
+    if isinstance(v, Float): return f"{float(v)!r}f"
+    if isinstance(v, dict): return "{" + ",".join(f"{k}:{canon(x)}" for k, x in sorted(v.items())) + "}"
+    if isinstance(v, list): return "[" + ",".join(canon(x) for x in v) + "]"
+    return repr(v)

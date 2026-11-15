@@ -952,7 +952,10 @@ impl ItemStack {
         }
 
         // Store custom data like enchantments, display name, etc. would go here
-        compound.put_compound("components", tag);
+        // vanilla `ItemStack.CODEC` omits an empty component patch
+        if !tag.is_empty() {
+            compound.put_compound("components", tag);
+        }
     }
 
     #[must_use]
@@ -1755,7 +1758,8 @@ mod tests {
 
         let components = compound
             .get_compound("components")
-            .expect("components compound missing");
+            .cloned()
+            .unwrap_or_default();
 
         assert!(
             !components.has("minecraft:additional_trade_cost"),

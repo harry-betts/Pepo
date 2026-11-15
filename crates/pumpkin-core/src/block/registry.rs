@@ -189,6 +189,7 @@ use pumpkin_data::block_properties::SnowLikeProperties;
 use pumpkin_data::block_rotation::{Mirror, Rotation};
 use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::fluid::Fluid;
+use pumpkin_world::tick::TickPriority;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::tag::{self, Taggable};
@@ -1437,8 +1438,8 @@ impl BlockRegistry {
         neighbor_state_id: BlockStateId,
     ) -> BlockStateId {
         let pumpkin_block = self.get_pumpkin_block(block.id);
-        if let Some(pumpkin_block) = pumpkin_block {
-            return pumpkin_block.get_state_for_neighbor_update(GetStateForNeighborUpdateArgs {
+        let new_state_id = if let Some(pumpkin_block) = pumpkin_block {
+            pumpkin_block.get_state_for_neighbor_update(GetStateForNeighborUpdateArgs {
                 world,
                 block,
                 state_id,
@@ -1446,9 +1447,20 @@ impl BlockRegistry {
                 direction,
                 neighbor_position: neighbor_location,
                 neighbor_state_id,
-            });
+            })
+        } else {
+            state_id
+        };
+        // Every vanilla `SimpleWaterloggedBlock.updateShape` of a waterlogged state schedules a water tick.
+        if new_state_id.is_waterlogged() {
+            world.schedule_fluid_tick(
+                &Fluid::WATER,
+                *position,
+                Fluid::WATER.flow_speed as u8,
+                TickPriority::Normal,
+            );
         }
-        state_id
+        new_state_id
     }
 
     pub fn update_neighbors(&self, world: &Arc<World>, position: &BlockPos, flags: BlockFlags) {

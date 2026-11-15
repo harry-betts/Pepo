@@ -59,6 +59,22 @@ impl BlockBehaviour for CampfireBlock {
                 continue;
             }
 
+            let mut cooking_time = recipe.cookingtime;
+            if let Some(server) = args.world.server.upgrade() {
+                let mut event = crate::plugin::api::events::block::campfire_start::CampfireStartEvent::new(
+                    *args.position,
+                    args.world.clone(),
+                    args.item_stack.copy_with_count(1),
+                    slot as u8,
+                    cooking_time,
+                );
+                server.plugin_manager.fire_blocking(&server, &mut event);
+                if event.cancelled {
+                    return BlockActionResult::PassToDefaultBlockAction;
+                }
+                cooking_time = event.cooking_time;
+            }
+
             *stored = args
                 .item_stack
                 .split_unless_creative(args.player.gamemode.load(), 1);
@@ -67,7 +83,7 @@ impl BlockBehaviour for CampfireBlock {
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = 0;
             *campfire.cooking_total_times[slot]
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = recipe.cookingtime;
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = cooking_time;
             drop(stored);
 
             args.player.increment_stat(
@@ -146,7 +162,6 @@ impl BlockBehaviour for CampfireBlock {
     ) -> BlockStateId {
         let mut props = CampfireLikeProperties::from_state_id(args.state_id);
         if props.waterlogged {
-            props.lit = false;
             args.world.schedule_fluid_tick(
                 &Fluid::WATER,
                 *args.position,
