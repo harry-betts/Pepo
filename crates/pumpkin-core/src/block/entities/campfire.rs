@@ -1,18 +1,13 @@
 use super::BlockEntity;
-use crate::entity::Entity;
-use crate::entity::item::ItemEntity;
 use crate::world::World;
 use pumpkin_data::Block;
 use pumpkin_data::block_properties::CampfireLikeProperties;
-use pumpkin_data::entity::EntityType;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{CookingRecipeKind, get_cooking_recipe_with_ingredient};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
-use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::chunk::io::Dirtiable;
-use rand::{RngExt, rng};
 use std::sync::{Arc, Mutex};
 
 pub struct CampfireBlockEntity {
@@ -96,6 +91,9 @@ impl BlockEntity for CampfireBlockEntity {
             return;
         }
 
+        // Vanilla `CampfireBlockEntity.cookTick`: every non-empty slot advances by one tick; at `progress >= cookingTime`
+        // the recipe result (or, with no recipe, the item itself) is dropped and the slot emptied. Progress and total time
+        // are NOT reset (the arrays keep their values until the next `placeFood`).
         let mut changed = false;
         let mut completed = false;
 
@@ -108,37 +106,9 @@ impl BlockEntity for CampfireBlockEntity {
                 continue;
             }
 
-            let Some(recipe) =
-                get_cooking_recipe_with_ingredient(stack.item, CookingRecipeKind::CampfireCooking)
-            else {
-                continue;
-            };
-
-            let total = {
-                let mut total = self.cooking_total_times[slot]
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if *total <= 0 {
-                    let mut cooking_time = recipe.cookingtime;
-                    if let Some(server) = world.server.upgrade() {
-                        let mut event = crate::plugin::api::events::block::campfire_start::CampfireStartEvent::new(
-                            self.position,
-                            world.clone(),
-                            stack.clone(),
-                            slot as u8,
-                            cooking_time,
-                        );
-                        server.plugin_manager.fire_blocking(&server, &mut event);
-                        if event.cancelled {
-                            continue;
-                        }
-                        cooking_time = event.cooking_time;
-                    }
-                    *total = cooking_time;
-                }
-                *total
-            };
-
+            let total = *self.cooking_total_times[slot]
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let finished = {
                 let mut progress = self.cooking_times[slot]
                     .lock()
@@ -152,11 +122,12 @@ impl BlockEntity for CampfireBlockEntity {
                 continue;
             }
 
-            let Some(mut result) =
-                crate::block::entities::furnace_like_block_entity::cooking_recipe_output(recipe)
-            else {
-                continue;
-            };
+            let mut result = get_cooking_recipe_with_ingredient(
+                stack.item,
+                CookingRecipeKind::CampfireCooking,
+            )
+            .and_then(crate::block::entities::furnace_like_block_entity::cooking_recipe_output)
+            .unwrap_or_else(|| stack.clone());
 
             if let Some(server) = world.server.upgrade() {
                 let mut event = crate::plugin::api::events::block::block_cook::BlockCookEvent::new(
@@ -171,17 +142,16 @@ impl BlockEntity for CampfireBlockEntity {
                 }
                 result = event.result;
             }
-            Self::spawn_cooked_item(world, self.position, result);
+            world.scatter_stack(
+                f64::from(self.position.0.x),
+                f64::from(self.position.0.y),
+                f64::from(self.position.0.z),
+                result,
+            );
 
             *self.items[slot]
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = ItemStack::EMPTY.clone();
-            *self.cooking_times[slot]
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = 0;
-            *self.cooking_total_times[slot]
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = 0;
             completed = true;
         }
 
@@ -276,15 +246,18 @@ impl CampfireBlockEntity {
         nbt.put("CookingTotalTimes", NbtTag::IntArray(cooking_total_times));
     }
 
+    /// Vanilla `cooldownTick`: progress of an unlit campfire falls by 2 per tick, clamped to `[0, cookingTime]`.
     fn cool_down(&self) -> bool {
         let mut changed = false;
-        for progress in &self.cooking_times {
+        for (progress, total) in self.cooking_times.iter().zip(&self.cooking_total_times) {
             let mut progress = progress
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let cooled = (*progress - 2).max(0);
-            if cooled != *progress {
-                *progress = cooled;
+            if *progress > 0 {
+                let total = *total
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                *progress = (*progress - 2).clamp(0, total.max(0));
                 changed = true;
             }
         }
@@ -296,16 +269,6 @@ impl CampfireBlockEntity {
         let _ = world.level.read_chunk_sync(&chunk_position, |chunk| {
             chunk.mark_dirty(true);
         });
-    }
-
-    fn spawn_cooked_item(world: &Arc<World>, position: BlockPos, stack: ItemStack) {
-        let spawn_position = Vector3::new(
-            f64::from(position.0.x) + 0.5 + rng().random_range(-0.35..0.35),
-            f64::from(position.0.y) + 1.01,
-            f64::from(position.0.z) + 0.5 + rng().random_range(-0.35..0.35),
-        );
-        let entity = Entity::new(world.clone(), spawn_position, &EntityType::ITEM);
-        world.spawn_entity(Arc::new(ItemEntity::new(entity, stack)));
     }
 }
 
