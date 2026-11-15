@@ -381,6 +381,8 @@ pub enum EntitySelectorPredicate {
     Distance(DoubleBounds, Vector3<f64>),
     /// A predicate to check the entity type. This check can also be inverted.
     EntityType(&'static EntityType, bool),
+    /// Entity type tag (`type=#namespace:tag`), resolved against the tag registry when tested.
+    EntityTypeTag(String, bool),
     /// A predicate to check the entity's name (custom or profile name).
     Name(String, bool),
     /// A predicate to check the entity's scoreboard tags.
@@ -507,6 +509,13 @@ impl EntitySelectorPredicate {
             Self::EntityType(expected_type, invert) => {
                 let actual_type = entity.get_entity().entity_type;
                 (actual_type.id == expected_type.id) ^ invert
+            }
+            Self::EntityTypeTag(tag, invert) => {
+                let key = if tag.contains(':') { tag.clone() } else { format!("minecraft:{tag}") };
+                let id = entity.get_entity().entity_type.id;
+                let has = pumpkin_data::tag::get_tag_ids(pumpkin_data::tag::RegistryKey::EntityType, &key)
+                    .is_some_and(|ids| ids.contains(&u16::from(id)));
+                has ^ invert
             }
             Self::Name(expected_name, invert) => {
                 let actual_name = entity_actual_name(entity);

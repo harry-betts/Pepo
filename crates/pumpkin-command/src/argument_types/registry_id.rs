@@ -98,13 +98,13 @@ impl RegistryIdArgumentType {
         )
     }
 
-    /// Placed features, as `/place feature` takes them.
+    /// Configured features, as `/place feature` takes them.
     #[must_use]
     pub const fn placed_feature() -> Self {
         Self::with_names(
             JavaClientArgumentType::Feature,
             || {
-                pumpkin_data::placed_feature::PlacedFeature::all_names()
+                pumpkin_data::configured_feature::ConfiguredFeature::all_names()
                     .iter()
                     .map(|name| (*name).to_owned())
                     .collect()
