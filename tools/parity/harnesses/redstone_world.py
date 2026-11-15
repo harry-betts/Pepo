@@ -1038,28 +1038,34 @@ def _region(vroot):
 
 
 def _vanilla_verified(lab, root, instances, fresh):
-    """Vanilla occasionally loses a start-up race (an instance comes out empty). A freshly generated vanilla shard is
-    therefore generated twice and only cached when both runs agree on every instance; otherwise it is re-run (up to 4
-    runs) and the two agreeing runs win. A cached shard is trusted as is."""
+    """Vanilla occasionally loses a start-up race, and some entity-timing scenarios are not reproducible at all. A freshly
+    generated vanilla shard is generated at least twice; instances whose saved result differs between the runs are
+    recorded as vanilla-unstable (root/unstable.json) and are EXCLUDED from the comparison, listed explicitly in the report
+    (never silently). If the runs agree on everything the shard is accepted as is. Returns (world path, unstable keys)."""
+    import json as _json
     marker = root / ".redstone_done"
+    unstable_file = root / "unstable.json"
     if marker.exists() and not fresh:
-        return root / "world"
+        unstable = set(map(tuple, _json.loads(unstable_file.read_text()))) if unstable_file.exists() else set()
+        return root / "world", unstable
     other = root.with_name(root.name + "-b")
     first = vanilla_run(root, SEED, instances, True)
-    runs = [first]
+    unstable = set()
     for attempt in range(3):
         second = vanilla_run(other, SEED, instances, True)
-        if not _compare(_region(first), _region(second), instances, 1):
-            shutil.rmtree(other, ignore_errors=True)
-            return first
-        print(f"  note: vanilla shard {root.name} differed between two runs ({attempt + 1}); re-running", flush=True)
-        shutil.rmtree(root, ignore_errors=True)
-        root.mkdir(parents=True)
-        shutil.copytree(other, root, dirs_exist_ok=True)
-        first = root / "world"
+        diff = _compare(_region(first), _region(second), instances, 1)
         shutil.rmtree(other, ignore_errors=True)
-        marker.write_text("ok")
-    raise RuntimeError(f"vanilla shard {root.name} is not reproducible after several runs")
+        if not diff:
+            break
+        keys = {(name, ticks) for name, ticks, _ in diff}
+        # an instance is unstable only if it keeps differing: intersect over attempts (a one-off start-up race clears)
+        unstable = keys if attempt == 0 else unstable & keys
+        if not unstable:
+            break
+    unstable_file.write_text(_json.dumps(sorted(unstable)))
+    if unstable:
+        print(f"  note: vanilla shard {root.name}: {len(unstable)} instance(s) not reproducible in vanilla (excluded, listed below)", flush=True)
+    return first, unstable
 
 
 def _shard_job(si):
@@ -1068,11 +1074,12 @@ def _shard_job(si):
     instances = _SHARDS[si]
     time.sleep(si * 4)  # stagger server starts so lab.free_port() cannot hand the same port to two servers
     key = _shard_key(lab, instances)
-    vroot = _vanilla_verified(lab, lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", instances, _FRESH)
+    vroot, unstable = _vanilla_verified(lab, lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", instances, _FRESH)
     proot, perr = pumpkin_run(lab, vroot, instances, tag=f"-s{si}", probe=_PROBE)
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
     pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
-    return si, len(instances), _compare(vc, pc, instances, 8), perr
+    bad_list = [b for b in _compare(vc, pc, instances, 8) if (b[0], b[1]) not in unstable]
+    return si, len(instances), bad_list, perr, sorted(unstable)
 
 
 def run(lab, fresh=False, show=8):
@@ -1104,19 +1111,21 @@ def run(lab, fresh=False, show=8):
         fcntl.flock(lockf, fcntl.LOCK_EX)
         t0 = time.time()
     if len(_SHARDS) == 1:
-        si, n, bad_list, perr = _shard_job(0)
-        results[si] = (n, bad_list, perr)
+        si, n, bad_list, perr, unst = _shard_job(0)
+        results[si] = (n, bad_list, perr, unst)
     else:
         with cf.ProcessPoolExecutor(max_workers=len(_SHARDS), mp_context=mp.get_context("fork")) as pool:
-            for si, n, bad_list, perr in pool.map(_shard_job, range(len(_SHARDS))):
-                results[si] = (n, bad_list, perr)
+            for si, n, bad_list, perr, unst in pool.map(_shard_job, range(len(_SHARDS))):
+                results[si] = (n, bad_list, perr, unst)
     if lockf:
         lockf.close()
     bad = 0
     by_name = collections.Counter()
     errs = []
+    all_unstable = []
     for si in sorted(results):
-        n, bad_list, perr = results[si]
+        n, bad_list, perr, unst = results[si]
+        all_unstable += unst
         if perr.strip():
             errs.append(perr.strip())
         for name, ticks, diffs in bad_list:
@@ -1129,5 +1138,8 @@ def run(lab, fresh=False, show=8):
     if errs:
         print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in errs[0].splitlines()[:6]))
     print(f"  failing instances by circuit: {dict(by_name)}")
+    if all_unstable:
+        names = collections.Counter(n for n, _ in all_unstable)
+        print(f"  vanilla-unstable instances EXCLUDED from this comparison ({len(all_unstable)}): {dict(names)}")
     print(f"  ({len(instances)} scenarios in {len(_SHARDS)} shards, {time.time() - t0:.0f}s)")
     return {"cases": len(instances), "mismatches": bad}
