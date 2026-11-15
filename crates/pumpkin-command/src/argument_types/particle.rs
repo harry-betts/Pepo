@@ -5,7 +5,10 @@ use crate::errors::command_syntax_error::CommandSyntaxError;
 use crate::errors::error_types::CommandErrorType;
 use crate::string_reader::StringReader;
 use crate::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
+use pumpkin_data::Block;
+use pumpkin_data::item::Item;
 use pumpkin_data::particle::Particle;
+use pumpkin_nbt::tag::NbtTag;
 use pumpkin_data::translation;
 use pumpkin_util::identifier::Identifier;
 use pumpkin_util::text::TextComponent;
@@ -19,6 +22,72 @@ pub const ERROR_INVALID_OPTIONS: CommandErrorType<1> = CommandErrorType::new(
     "particle.invalidOptions",
     "particle.invalidOptions",
 );
+
+fn num(tag: &NbtTag) -> Option<f64> {
+    Some(match tag {
+        NbtTag::Byte(v) => f64::from(*v),
+        NbtTag::Short(v) => f64::from(*v),
+        NbtTag::Int(v) => f64::from(*v),
+        NbtTag::Long(v) => *v as f64,
+        NbtTag::Float(v) => f64::from(*v),
+        NbtTag::Double(v) => *v,
+        _ => return None,
+    })
+}
+
+fn is_int(tag: &NbtTag) -> bool {
+    matches!(tag, NbtTag::Byte(_) | NbtTag::Short(_) | NbtTag::Int(_) | NbtTag::Long(_))
+}
+
+/// ARGB int or a list of numbers of one of the given lengths.
+fn color(tag: &NbtTag, lens: &[usize]) -> bool {
+    is_int(tag)
+        || matches!(tag, NbtTag::List(l) if lens.contains(&l.len()) && l.iter().all(|e| num(e).is_some()))
+}
+
+fn block_state(tag: &NbtTag) -> bool {
+    matches!(tag, NbtTag::String(s) if {
+        let name = s.split('[').next().unwrap_or(s);
+        Block::from_name(name).is_some()
+    })
+}
+
+/// Shape check of the SNBT options against the particle type's codec (required fields, field types,
+/// the `dust` scale range). Types without options accept any compound.
+fn options_valid(path: &str, tag: &NbtTag) -> bool {
+    let NbtTag::Compound(c) = tag else { return false };
+    match path {
+        "block" | "block_marker" | "falling_dust" | "dust_pillar" => c.get("block_state").is_some_and(block_state),
+        "dust" => {
+            c.get("color").is_some_and(|t| color(t, &[3]))
+                && c.get("scale").and_then(num).is_some_and(|s| (0.01..=4.0).contains(&s))
+        }
+        "dust_color_transition" => {
+            c.get("from_color").is_some_and(|t| color(t, &[3]))
+                && c.get("to_color").is_some_and(|t| color(t, &[3]))
+                && c.get("scale").and_then(num).is_some_and(|s| (0.01..=4.0).contains(&s))
+        }
+        "item" => match c.get("item") {
+            Some(NbtTag::String(s)) => Item::from_registry_key(s).is_some(),
+            Some(NbtTag::Compound(i)) => {
+                matches!(i.get("id"), Some(NbtTag::String(s)) if Item::from_registry_key(s).is_some())
+            }
+            _ => false,
+        },
+        "entity_effect" | "tinted_leaves" | "flash" => c.get("color").is_some_and(|t| color(t, &[3, 4])),
+        "sculk_charge" => c.get("roll").and_then(num).is_some(),
+        "shriek" => c.get("delay").is_some_and(is_int),
+        "vibration" => {
+            matches!(c.get("destination"), Some(NbtTag::Compound(_))) && c.get("arrival_in_ticks").is_some_and(is_int)
+        }
+        "trail" => {
+            c.get("target").is_some_and(|t| matches!(t, NbtTag::List(_) | NbtTag::Compound(_)))
+                && c.get("color").is_some_and(|t| color(t, &[3, 4]))
+                && c.get("duration").is_some_and(is_int)
+        }
+        _ => true,
+    }
+}
 
 pub struct ParticleArgumentType;
 
@@ -35,7 +104,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ParticleArgumentType {
         // Vanilla: optional SNBT options decoded with the particle type's codec. Only the
         // presence of the options for types with required fields is validated here.
         if reader.peek() == Some('{') {
-            crate::snbt::SnbtParser::parse_for_commands(reader)?;
+            let tag = crate::snbt::SnbtParser::parse_for_commands(reader)?;
+            if !options_valid(identifier.path(), &tag) {
+                return Err(ERROR_INVALID_OPTIONS
+                    .create_without_context(TextComponent::text("Invalid particle options")));
+            }
         } else if matches!(
             identifier.path(),
             "dust"
