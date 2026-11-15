@@ -43,6 +43,7 @@ mod etrace;
 mod router;
 mod seeds;
 mod scoreboard_names;
+mod stations;
 mod xp;
 mod worldgen;
 mod wire_connections;
@@ -141,6 +142,10 @@ fn main() {
         "function_macro" => function_macro::run(&corpus, &mut out),
         "effects" => effects::run(&corpus, &mut out),
         "xp" => xp::run(&corpus, &mut out),
+        "grindstone" => stations::grindstone(&corpus, &mut out),
+        "stonecutter" => stations::stonecutter(&corpus, &mut out),
+        "smithing" => stations::smithing(&corpus, &mut out),
+        "anvil" => stations::anvil(&corpus, &mut out),
         "enchant_data" => enchant_data::run(&corpus, &mut out),
         "enchanting" => enchanting::run(&corpus, &mut out),
         "mining" => mining::run(&corpus, &mut out),
