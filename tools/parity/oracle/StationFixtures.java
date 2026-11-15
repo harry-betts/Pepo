@@ -19,6 +19,7 @@ import java.util.TreeMap;
 public final class StationFixtures {
     public static HolderLookup.Provider provider;
     public static com.mojang.serialization.DynamicOps<JsonElement> ops;
+    static net.minecraft.core.Registry<net.minecraft.world.timeline.Timeline> timelines;
 
     /** The banner pattern registry as a real (tag-bound) MappedRegistry, so the loom menu and provides_banner_patterns resolve tags. */
     public static net.minecraft.core.MappedRegistry<net.minecraft.world.level.block.entity.BannerPattern> bannerPatterns;
@@ -50,6 +51,15 @@ public final class StationFixtures {
         ops = provider.createSerializationContext(JsonOps.INSTANCE);
         access = new net.minecraft.core.RegistryAccess() {
             @Override public <E> java.util.Optional<net.minecraft.core.Registry<E>> lookup(net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<? extends E>> key) {
+                if (key.equals(Registries.TIMELINE)) {
+                    if (timelines == null) {
+                        var reg = new net.minecraft.core.MappedRegistry<net.minecraft.world.timeline.Timeline>(Registries.TIMELINE, com.mojang.serialization.Lifecycle.stable());
+                        base.lookupOrThrow(Registries.TIMELINE).listElements().forEach(h -> net.minecraft.core.Registry.register(reg, h.key(), h.value()));
+                        reg.freeze();
+                        timelines = reg;
+                    }
+                    return java.util.Optional.of((net.minecraft.core.Registry<E>) (net.minecraft.core.Registry) timelines);
+                }
                 if (key.equals(Registries.ENCHANTMENT)) return java.util.Optional.of((net.minecraft.core.Registry<E>) (net.minecraft.core.Registry) enchantmentRegistry());
                 return key.equals(Registries.BANNER_PATTERN) ? java.util.Optional.of((net.minecraft.core.Registry<E>) (net.minecraft.core.Registry) bannerPatterns) : java.util.Optional.empty();
             }
