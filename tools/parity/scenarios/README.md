@@ -21,3 +21,5 @@ load, edits, hopper/dropper). The harness compares the *complete* saved tag of f
 (`FULL_BE` in `redstone_world.py`, typed NBT via `anvil.canon`). Item entities and XP orbs are turned into `gold_block`
 marks with `execute if entity ... run setblock`. Run a family with `REDSTONE_ONLY=fz_stack REDSTONE_SHARDS=1`; more than
 ~500 instances in one shard times out on forceload, so split by prefix.
+Current plug-ins: `portals.py` (BLOCK-13), `triggers.py`, `fluids2.py` (BLOCK-06 fluids: `REDSTONE_ONLY=fluidx_`; keep one run under 400 instances
+(prefixes such as `fluidx_slope,fluidx_level`) or it waits for the machine-wide lock).
