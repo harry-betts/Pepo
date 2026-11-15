@@ -110,8 +110,20 @@ pub struct AnvilScreenHandler {
 
 #[must_use]
 pub fn validate_name(name: &str) -> Option<String> {
-    let filtered: String = name.chars().filter(|&c| c >= ' ' && c != '\x7F').collect();
-    (filtered.chars().count() <= 50).then_some(filtered)
+    // StringUtil.filterText: drops section signs, control characters and DEL; the 50 limit counts UTF-16 units
+    let filtered: String = name
+        .chars()
+        .filter(|&c| c >= ' ' && c != '\x7F' && c != '\u{a7}')
+        .collect();
+    (filtered.encode_utf16().count() <= 50).then_some(filtered)
+}
+
+/// `StringUtil.isBlank`: null/empty, or every char is `Character.isWhitespace` or `Character.isSpaceChar`.
+#[must_use]
+pub fn is_blank(s: &str) -> bool {
+    s.chars().all(|c| {
+        matches!(c as u32, 0x09..=0x0D | 0x1C..=0x20 | 0xA0 | 0x1680 | 0x2000..=0x200A | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000)
+    })
 }
 
 #[must_use]
@@ -225,7 +237,7 @@ impl AnvilScreenHandler {
             let result_stack = self.inventory.get_stack(2);
             if !result_stack.is_empty() {
                 let mut updated_stack = result_stack;
-                if validated_name.trim().is_empty() {
+                if is_blank(&validated_name) {
                     updated_stack.remove_custom_name();
                 } else {
                     updated_stack.set_custom_name(validated_name);
@@ -398,7 +410,7 @@ impl AnvilScreenHandler {
 
             let input_hover_name = input.get_hover_name();
             if let Some(item_name) = &self.item_name
-                && !item_name.trim().is_empty()
+                && !is_blank(item_name)
             {
                 if item_name != &input_hover_name {
                     naming_cost = 1;

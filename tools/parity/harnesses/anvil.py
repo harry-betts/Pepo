@@ -1,4 +1,6 @@
-"""Anvil result computation (AnvilMenu.createResult): repair, combine, enchant merge/conflicts, rename, cost cap."""
+"""Anvil result computation (AnvilMenu.createResult) plus the take lifecycle (onTake/mayPickup/quickMoveStack/
+setItemName/validateName/removed): repair, combine, enchant merge/conflicts, rename, cost cap, level deduction,
+input consumption, random click/name sequences."""
 import json
 import random
 import sys
@@ -45,6 +47,11 @@ def case(a, b=None, name=None, creative=False):
 
 def corpus():
     u = universe()
+    yield from corpus_main(u)
+    yield from corpus_take(u)
+
+
+def corpus_main(u):
     rng = random.Random(0xA117)
     items = u["items"]
     maxd = u["max_damage"]
@@ -186,3 +193,125 @@ def corpus():
         for creative in (False, True):
             yield case(a, b, creative=creative)
             yield case(a, b, name="Q", creative=creative)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Take lifecycle (AnvilMenu.onTake / mayPickup / ItemCombinerMenu.quickMoveStack / setItemName / validateName).
+# Not compared (explicit exclusions, see AREA_CATALOG ITEM-11): the 12% anvil block damage roll and the use sound/
+# level event (player.getRandom() draw and world block state, not reachable without a level).
+def take_case(a, b, level, creative, ops, inv=None):
+    return json.dumps({"in": a, "add": b, "level": level, "creative": creative, "ops": ops, "inv": inv or {}},
+                      separators=(",", ":"), sort_keys=True)
+
+
+NAMES = ["", " ", "A", "Foo", "x" * 50, "x" * 51, "\u00a7aGreen", "a\u00a7b", "\u00e9" * 50, "\U0001F600" * 25,
+         "\U0001F600" * 26, "\U0001F600" * 25 + "a", "\u0085", "\u00a0", "\u2007", "\u202f", "\u3000", "\u180e",
+         "a\nb", "\u007f", "tab\t", "  lead", "trail  ", "Diamond Sword", "diamond_sword", "\u001cx", "\u0000",
+         "\u00a7", "\ud7ff", "\u2028"]
+
+
+def corpus_take(u):
+    rng = random.Random(0x7A4E)
+    maxd, repair, info, ench, items = u["max_damage"], u["repair"], u["info"], u["ench"], u["items"]
+    book = "minecraft:enchanted_book"
+    sw = "minecraft:diamond_sword"
+    stackable = [i for i in u["storable"] if u["stack"][i] > 1]
+    full = {str(i): stk("minecraft:stick", 64) for i in range(36)}
+    half = {str(i): stk("minecraft:stick", 64) for i in range(0, 36, 2)}
+    sharp = stk(book, stored=[("minecraft:sharpness", 3)])
+    scenarios = [
+        (stk(sw), None, [("name", "Excalibur")]),
+        (stk(sw, name="Old"), None, [("name", "")]),
+        (stk("minecraft:iron_sword", dmg=100), stk("minecraft:iron_ingot", 5), []),
+        (stk("minecraft:iron_sword", dmg=200), stk("minecraft:iron_ingot", 3), []),
+        (stk("minecraft:iron_sword", dmg=200), stk("minecraft:iron_ingot", 64), [("name", "Fixed")]),
+        (stk(sw, dmg=500, rc=3), stk(sw, dmg=300, rc=1), []),
+        (stk(sw), sharp, []),
+        (stk(sw, ench=[("minecraft:unbreaking", 2)], rc=7), stk(sw, ench=[("minecraft:sharpness", 4)], rc=3), [("name", "Both")]),
+        (stk(book, stored=[("minecraft:sharpness", 2)]), stk(book, stored=[("minecraft:sharpness", 2)]), []),
+        (stk(sw, rc=31), sharp, []),
+        (stk("minecraft:bow", dmg=10), stk("minecraft:string", 2), []),
+        (stk(sw, dmg=1), stk("minecraft:diamond", 1), []),
+    ]
+    if stackable:
+        scenarios.append((stk(stackable[0], 2), stk(book, stored=[("minecraft:unbreaking", 1)]), []))
+        scenarios.append((stk(stackable[0], 3), None, [("name", "Stack")]))
+    n = 0
+    for a, b, pre in scenarios:
+        for creative in (False, True):
+            for lvl in range(0, 46):
+                for ops in ([("click", 2, 0, "PICKUP")], [("click", 2, 0, "QUICK_MOVE")]):
+                    yield take_case(a, b, lvl, creative, pre + list(ops))
+            for lvl in (0, 1, 3, 7, 15, 39, 60):
+                for ops in [
+                    [("click", 2, 0, "PICKUP"), ("click", 2, 0, "PICKUP")],
+                    [("click", 2, 0, "QUICK_MOVE"), ("click", 2, 0, "QUICK_MOVE")],
+                    [("click", 2, 0, "PICKUP"), ("close",)], [("click", 2, 1, "PICKUP")],
+                    [("click", 2, 0, "SWAP")], [("click", 2, 3, "SWAP")], [("click", 2, 0, "THROW")],
+                    [("click", 2, 1, "THROW")], [("click", 2, 0, "PICKUP_ALL")], [("click", 2, 0, "CLONE")],
+                    [("close",)], [("click", 0, 0, "QUICK_MOVE")], [("click", 1, 0, "QUICK_MOVE")],
+                    [("click", 0, 0, "PICKUP"), ("click", 3, 0, "PICKUP")], [("click", 1, 1, "PICKUP"), ("close",)],
+                    [("carry", stk("minecraft:stick", 3)), ("click", 2, 0, "PICKUP")],
+                    [("carry", stk("minecraft:diamond_sword")), ("click", 2, 0, "PICKUP")],
+                    [("click", 2, 0, "QUICK_MOVE"), ("click", 3, 0, "QUICK_MOVE"), ("click", 4, 0, "QUICK_MOVE")],
+                ]:
+                    for inv in (None, full, half):
+                        yield take_case(a, b, lvl, creative, pre + list(ops), inv)
+    # name validation and set-name flow on every kind of input
+    for nm in NAMES:
+        for a, b in [(stk(sw), None), (stk(sw, name="Foo"), None), (stk("minecraft:stone"), None),
+                     (stk(sw, dmg=10), stk("minecraft:diamond", 1)), (stk(sw), sharp)]:
+            for creative in (False, True):
+                yield take_case(a, b, 30, creative, [("name", nm)])
+                yield take_case(a, b, 30, creative, [("name", nm), ("name", nm)])
+                yield take_case(a, b, 30, creative, [("name", nm), ("click", 2, 0, "PICKUP")])
+                yield take_case(a, b, 30, creative, [("name", "Zed"), ("name", nm), ("click", 2, 0, "QUICK_MOVE")])
+    # random sequences
+    def rstack():
+        r = rng.random()
+        if r < .25:
+            it = rng.choice(list(maxd))
+            return stk(it, 1, dmg=rng.randint(0, maxd[it]), rc=rng.choice([0, 0, 1, 3, 7, 15]),
+                       ench=[(e, 1 + rng.randrange(info[e]["max"])) for e in rng.sample(ench, rng.randint(0, 2))
+                             if True][:1] if rng.random() < .3 else None)
+        if r < .45:
+            return stk(book, stored=[(e, rng.randint(1, info[e]["max"])) for e in rng.sample(ench, 1)])
+        if r < .6:
+            it = rng.choice(list(repair))
+            return stk(rng.choice(repair[it]), rng.randint(1, 64))
+        if r < .7 and stackable:
+            it = rng.choice(stackable)
+            return stk(it, min(u["stack"][it], rng.randint(1, 3)))
+        if r < .8:
+            it = rng.choice(items)
+            return stk(it, min(u["stack"][it], rng.randint(1, 4)), name=rng.choice([None, "Nm"]))
+        return stk("minecraft:diamond", rng.randint(1, 64))
+    for _ in range(12000):
+        a = rstack() if rng.random() < .9 else None
+        b = rstack() if rng.random() < .75 else None
+        ops = []
+        for _ in range(rng.randint(1, 6)):
+            r = rng.random()
+            if r < .2:
+                ops.append(("name", rng.choice(NAMES)))
+            elif r < .4:
+                ops.append(("click", 2, rng.randint(0, 1), rng.choice(["PICKUP", "QUICK_MOVE", "QUICK_MOVE", "PICKUP"])))
+            elif r < .5:
+                ops.append(("click", rng.randint(0, 38), 0, "QUICK_MOVE"))
+            elif r < .6:
+                ops.append(("click", rng.randint(0, 38), rng.randint(0, 1), "PICKUP"))
+            elif r < .65:
+                ops.append(("click", rng.randint(0, 38), rng.choice([0, 1, 2, 8, 40]), "SWAP"))
+            elif r < .7:
+                ops.append(("click", rng.randint(0, 38), rng.randint(0, 1), rng.choice(["THROW", "PICKUP_ALL", "CLONE"])))
+            elif r < .8:
+                ops.append(("put", rng.randint(0, 1), rstack() if rng.random() < .8 else None))
+            elif r < .85:
+                ops.append(("carry", rstack() if rng.random() < .7 else None))
+            elif r < .9:
+                ops.append(("close",))
+                break
+            else:
+                ops.append(("click", rng.randint(0, 38), 0, "QUICK_MOVE"))
+        inv = {str(rng.randrange(36)): rstack() for _ in range(rng.choice([0, 0, 2, 36]))}
+        yield take_case(a, b, rng.choice([0, 1, 2, 5, 10, 20, 30, 39, 40, 100]), rng.random() < .25, ops, inv)
