@@ -1,5 +1,4 @@
 use pumpkin_data::BlockStateId;
-use pumpkin_data::block_properties::HorizontalAxis;
 use pumpkin_data::dimension::Dimension;
 use pumpkin_data::environment_attribute::EnvironmentAttribute;
 use pumpkin_data::fluid::Fluid;
@@ -10,7 +9,6 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::{BlockAccessor, BlockFlags};
-use rand::RngExt;
 use std::sync::Arc;
 
 use crate::block::blocks::tnt::TNTBlock;
@@ -19,7 +17,6 @@ use crate::block::{
     OnEntityCollisionArgs, OnScheduledTickArgs, PlacedArgs,
 };
 use crate::world::World;
-use crate::world::portal::nether::NetherPortal;
 
 type FireProperties = pumpkin_data::block_properties::FireLikeProperties;
 
@@ -193,20 +190,26 @@ impl BlockBehaviour for FireBlock {
         if args.old_state_id == args.state_id {
             return;
         }
-        // vanilla `BaseFireBlock.onPlace` (portal creation) only runs when the old state is not already fire;
-        // `FireBlock.onPlace` then always draws the tick delay and schedules the tick.
-        let was_fire = Block::from_state_id(args.old_state_id) == &Block::FIRE;
-        let dimension = &args.world.dimension;
-        // First lets check if we are in OverWorld or Nether, its not possible to place an Nether portal in other dimensions in Vanilla
-        if !was_fire
-            && (dimension == &Dimension::OVERWORLD || dimension == &Dimension::THE_NETHER)
-            && let Some(portal) =
-                NetherPortal::get_new_portal(args.world, args.position, HorizontalAxis::X)
-        {
-            portal.create(args.world);
-            return;
-        }
-
+        // vanilla `FireBlock.onPlace`: `BaseFireBlock.onPlace` (portal creation, removal of fire that cannot survive), then
+        // the tick delay is always drawn and the tick scheduled (even when a portal replaced the fire).
+        let can_survive = self.can_place_at(CanPlaceAtArgs {
+            server: None,
+            world: Some(args.world),
+            block_accessor: args.world.as_ref(),
+            block: &Block::FIRE,
+            state: Block::FIRE.default_state,
+            position: args.position,
+            direction: None,
+            player: None,
+            use_item_on: None,
+        });
+        super::FireBlockBase::base_on_place(
+            args.world,
+            args.position,
+            &Block::FIRE,
+            args.old_state_id,
+            can_survive,
+        );
         args.world.schedule_block_tick(
             args.block,
             *args.position,

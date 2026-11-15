@@ -59,7 +59,7 @@ impl BlockBehaviour for NetherPortalBlock {
         let is_horizontal_and_different =
             args.direction.is_horizontal() && direction_axis != state_axis_full;
         if is_horizontal_and_different
-            || args.neighbor_state_id == args.state_id
+            || Block::from_state_id(args.neighbor_state_id) == &Block::NETHER_PORTAL
             || NetherPortal::get_on_axis(args.world, args.position, state_axis)
                 .is_some_and(|e| e.was_already_valid())
         {

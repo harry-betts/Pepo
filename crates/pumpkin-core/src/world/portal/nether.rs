@@ -318,13 +318,7 @@ impl NetherPortal {
     }
 
     pub fn get_on_axis(world: &World, pos: &BlockPos, axis: HorizontalAxis) -> Option<Self> {
-        let (block, state) = world.get_block_and_state(pos);
-        if block == &Block::NETHER_PORTAL {
-            let props = NetherPortalLikeProperties::from_state_id(state.id);
-            if props.axis != axis {
-                return None;
-            }
-        }
+        // vanilla `PortalShape.findAnyShape` does not look at the portal axis of the block at `pos`
         let direction = if axis == HorizontalAxis::X {
             BlockDirection::East
         } else {
@@ -483,13 +477,11 @@ impl NetherPortal {
         true
     }
 
-    fn valid_state_inside_portal(block: &Block, state: &BlockState, axis: HorizontalAxis) -> bool {
-        if block == &Block::NETHER_PORTAL {
-            let props = NetherPortalLikeProperties::from_state_id(state.id);
-            props.axis == axis
-        } else {
-            state.is_air() || block.has_tag(&tag::Block::MINECRAFT_FIRE)
-        }
+    /// Vanilla `PortalShape.isEmpty`: air, fire and *any* nether portal block (whatever its axis) count as interior.
+    fn valid_state_inside_portal(block: &Block, state: &BlockState, _axis: HorizontalAxis) -> bool {
+        block == &Block::NETHER_PORTAL
+            || state.is_air()
+            || block.has_tag(&tag::Block::MINECRAFT_FIRE)
     }
 
     pub async fn search_for_portal(

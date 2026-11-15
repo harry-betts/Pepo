@@ -3,7 +3,9 @@ use std::sync::Arc;
 use pumpkin_data::dimension::Dimension;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::world::WorldEvent;
+use pumpkin_data::block_properties::HorizontalAxis;
 use pumpkin_data::{Block, BlockDirection, tag};
+use pumpkin_world::world::BlockFlags;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::random::RandomGenerator;
 use pumpkin_util::random::xoroshiro128::Xoroshiro;
@@ -78,6 +80,32 @@ impl FireBlockBase {
                 use_item_on: None,
             }) || Self::should_light_portal_at(world, block_pos, BlockDirection::Up)
         }
+    }
+
+    /// Vanilla `BaseFireBlock.onPlace`: a freshly placed fire (or soul fire) that does not replace the same block first tries to
+    /// turn an empty obsidian frame around it into a portal, otherwise it is removed again when it cannot survive.
+    /// Returns true when a portal was created.
+    pub fn base_on_place(
+        world: &Arc<World>,
+        pos: &BlockPos,
+        block: &Block,
+        old_state_id: pumpkin_data::BlockStateId,
+        can_survive: bool,
+    ) -> bool {
+        if Block::from_state_id(old_state_id) == block {
+            return false;
+        }
+        let dimension = &world.dimension;
+        if (dimension == &Dimension::OVERWORLD || dimension == &Dimension::THE_NETHER)
+            && let Some(portal) = NetherPortal::get_new_portal(world, pos, HorizontalAxis::X)
+        {
+            portal.create(world);
+            return true;
+        }
+        if !can_survive {
+            world.set_block_state(pos, Block::AIR.default_state.id, BlockFlags::NOTIFY_ALL);
+        }
+        false
     }
 
     pub fn should_light_portal_at(

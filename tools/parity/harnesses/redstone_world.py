@@ -783,14 +783,27 @@ def scenarios():
     return out
 
 
+def box_of(build, ox):
+    """-> (last x, last z, top y) of an instance's compared/cleared box. A scenario function may carry the attributes
+    `span` (number of consecutive 16-wide instance slots it uses along x), `deep` (chunks along z) and `top` (highest y);
+    the harness reserves the following `span - 1` slots with pad entries."""
+    span, deep = getattr(build, "span", 1), getattr(build, "deep", 1)
+    return ox + 13 + 16 * (span - 1), 12 + 16 * (deep - 1), getattr(build, "top", Y0 + 6)
+
+
 def instance_events(idx, name, build, ticks):
     """-> (list of (offset, command), total ticks). Offsets are in server ticks from the instance start."""
     ox = idx * 16 + 2
+    if getattr(build, "pad", False):
+        return [], ticks  # slot reserved by the neighbouring wide scenario (see `box_of`): do not clear it
+    x1, z1, top = box_of(build, ox)
     # Only this instance's own box: a radius selector also killed entities of neighbouring instances that had started earlier
     # (vanilla keeps a killed mob for its 20-tick death animation, Pumpkin removes it at once, so mobs on plates diverged).
-    ev = [(0, f"kill @e[x={ox - 2},y={Y0 - 1},z=0,dx=15,dy=8,dz=12,type=!player]"),
-          (0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 + 6} 12 air"),
-          (0, f"fill {ox - 2} {Y0 - 1} 0 {ox + 13} {Y0 - 1} 12 stone")]
+    ev = [(0, f"kill @e[x={ox - 2},y={Y0 - 1},z=0,dx={x1 - ox + 2},dy={top - Y0 + 2},dz={z1},type=!player]")]
+    # `fill` is limited to 32768 blocks: clear in slices of 16 columns
+    for xs in range(ox - 2, x1 + 1, 16):
+        ev.append((0, f"fill {xs} {Y0 - 1} 0 {min(xs + 15, x1)} {top} {z1} air"))
+        ev.append((0, f"fill {xs} {Y0 - 1} 0 {min(xs + 15, x1)} {Y0 - 1} {z1} stone"))
     t = 0
     for c in build(ox):
         if c.startswith("tick "):
@@ -811,6 +824,8 @@ def full_script(instances):
         start = end - total
         # load the chunk right before the instance starts (Pumpkin unloads chunks nobody watches; vanilla force-loads)
         timeline.append((start, i, f"@chunk {i}"))
+        for k in range(1, getattr(instances[i][1], "span", 1)):
+            timeline.append((start, i, f"@chunk {i + k}"))
         for off, c in ev:
             timeline.append((start + off, i, c))
     timeline.sort(key=lambda e: (e[0], e[1]))
@@ -827,6 +842,8 @@ def full_script(instances):
         if c.startswith("@chunk "):
             i = int(c.split()[1])
             lines.append(f"chunk {i} 0")
+            if getattr(instances[min(i, len(instances) - 1)][1], "deep", 1) > 1:
+                lines.append(f"chunk {i} 1")
             lines.append(f"cmd forceload add {i * 16} 0 {i * 16 + 15} 15")
         else:
             lines.append(f"cmd {c}")
@@ -921,12 +938,13 @@ def _blocks(chunks, cx, cz, sy):
     return _CACHE[k]
 
 
-def read_box(chunks, ox):
+def read_box(chunks, ox, build=None):
     """{(x, y, z): state} for the instance area (non-air only)."""
     out = {}
-    for x in range(ox - 2, ox + 14):
-        for z in range(0, 13):
-            for y in range(Y0 - 1, Y0 + 7):
+    x1, z1, top = box_of(build, ox)
+    for x in range(ox - 2, x1 + 1):
+        for z in range(0, z1 + 1):
+            for y in range(Y0 - 1, top + 1):
                 cx, cz = x >> 4, z >> 4
                 ch = chunks.get((cx, cz))
                 if ch is None:
@@ -972,13 +990,24 @@ def _make_shards(lab, instances, count):
     for name, build, ticks in instances:
         h = int(lab.sha(name, ticks, build(0))[:8], 16) % count
         shards[h].append((name, build, ticks))
+    out = []
     for sh in shards:
         sh.sort(key=lambda i: (i[0], i[2], str(i[1](0))))
-    return [sh for sh in shards if sh]
+        full = []
+        for ent in sh:
+            full.append(ent)
+            for _ in range(getattr(ent[1], "span", 1) - 1):  # slots used by a wide scenario
+                def padb(ox):
+                    return []
+                padb.pad = True
+                full.append(("pad", padb, 1))
+        if full:
+            out.append(full)
+    return out
 
 
 def _shard_key(lab, instances):
-    return lab.sha(lab.jar_id(), SEED, "v6", json.dumps([(n, t) for n, _, t in instances]), [b(0) for _, b, _ in instances])[:12]
+    return lab.sha(lab.jar_id(), SEED, "v7", json.dumps([(n, t, getattr(b, "span", 1), getattr(b, "deep", 1), getattr(b, "top", 0)) for n, b, t in instances]), [b(0) for _, b, _ in instances])[:12]
 
 
 def _compare(vc, pc, instances, show):
@@ -986,7 +1015,9 @@ def _compare(vc, pc, instances, show):
     out = []
     for idx, (name, build, ticks) in enumerate(instances):
         ox = idx * 16 + 2
-        v, p = read_box(vc, ox), read_box(pc, ox)
+        if getattr(build, "pad", False):
+            continue
+        v, p = read_box(vc, ox, build), read_box(pc, ox, build)
         # block entities are compared under a separate key space (y offset by 1000)
         for src, dst in ((read_block_entities(vc, ox), v), (read_block_entities(pc, ox), p)):
             for (x, y, z), val in src.items():

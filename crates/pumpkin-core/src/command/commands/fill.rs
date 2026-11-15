@@ -243,6 +243,18 @@ fn fill_blocks(
             if Block::from_state_id(old_id) != new_block && world.get_block(&pos) == new_block {
                 world.on_block_placed(&pos, new_block, new_id, old_id, false);
             }
+            // vanilla `fill` places with flags 2|256 (no UPDATE_KNOWN_SHAPE): every placed block runs the shape updates of
+            // `Level.setBlock` (neighbours such as portals, torches or fences re-validate themselves)
+            if old_id != new_id && world.get_block_state_id(&pos) == new_id {
+                world.update_shapes_after_set(
+                    &pos,
+                    Block::from_state_id(old_id),
+                    old_id,
+                    new_block,
+                    new_id,
+                    BlockFlags::NOTIFY_LISTENERS,
+                );
+            }
         }
     }
     world.flush_block_updates();

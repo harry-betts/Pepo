@@ -6083,24 +6083,13 @@ impl World {
 
             // Vanilla only skips shape updates for flag 16 (`UPDATE_KNOWN_SHAPE`); the piston flag 64 does not.
             if !flags.intersects(BlockFlags::UPDATE_KNOWN_SHAPE) {
-                let mut neighbour_update_flags = flags;
-                neighbour_update_flags.remove(BlockFlags::NOTIFY_NEIGHBORS);
-                neighbour_update_flags.remove(BlockFlags::SKIP_DROPS);
-                self.block_registry.prepare(
-                    self,
+                self.update_shapes_after_set(
                     position,
                     old_block,
                     replaced_block_state_id,
-                    neighbour_update_flags,
-                );
-                self.block_registry
-                    .update_neighbors(self, position, neighbour_update_flags);
-                self.block_registry.prepare(
-                    self,
-                    position,
                     new_block,
                     block_state_id,
-                    neighbour_update_flags,
+                    flags,
                 );
             }
 
@@ -6118,6 +6107,28 @@ impl World {
         }
 
         replaced_block_state_id
+    }
+
+    /// The shape-update half of vanilla `Level.setBlock` (`oldState.updateIndirectNeighbourShapes`,
+    /// `newState.updateNeighbourShapes`, `newState.updateIndirectNeighbourShapes`).
+    pub(crate) fn update_shapes_after_set(
+        self: &Arc<Self>,
+        position: &BlockPos,
+        old_block: &Block,
+        old_state_id: BlockStateId,
+        new_block: &Block,
+        new_state_id: BlockStateId,
+        flags: BlockFlags,
+    ) {
+        let mut neighbour_update_flags = flags;
+        neighbour_update_flags.remove(BlockFlags::NOTIFY_NEIGHBORS);
+        neighbour_update_flags.remove(BlockFlags::SKIP_DROPS);
+        self.block_registry
+            .prepare(self, position, old_block, old_state_id, neighbour_update_flags);
+        self.block_registry
+            .update_neighbors(self, position, neighbour_update_flags);
+        self.block_registry
+            .prepare(self, position, new_block, new_state_id, neighbour_update_flags);
     }
 
     /// Runs the placed callbacks for a block and its fluid, like vanilla `BlockState.onPlace`.
@@ -7173,7 +7184,6 @@ impl World {
         pos: &BlockPos,
     ) -> BlockStateId {
         let mut current_state_id = state_id;
-        let block = Block::from_state_id(state_id);
         // Vanilla `Block.UPDATE_SHAPE_ORDER`: west, east, north, south, down, up.
         for direction in [
             BlockDirection::West,
@@ -7185,9 +7195,11 @@ impl World {
         ] {
             let neighbor_pos = pos.offset(direction.to_offset());
             let neighbor_state_id = self.get_block_state_id(&neighbor_pos);
+            // each step runs `newState.updateShape`, so a state that already became another block (air) is
+            // handled by that block's callback, not the original one
             current_state_id = self.block_registry.get_state_for_neighbor_update(
                 self,
-                block,
+                Block::from_state_id(current_state_id),
                 current_state_id,
                 pos,
                 direction,

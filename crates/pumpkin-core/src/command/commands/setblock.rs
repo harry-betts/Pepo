@@ -54,6 +54,12 @@ impl CommandExecutor for SetBlockExecutor {
             }
         };
 
+        // vanilla `BlockInput.place` fails (`Could not set the block`) when the state is already there:
+        // `LevelChunk.setBlockState` returns null for an identical state, so no update of any kind runs
+        if !matches!(mode, Mode::Destroy) && world.get_block_state_id(&pos) == block_state_id {
+            return Err(ERROR_FAILED.create_without_context());
+        }
+
         let success = match mode {
             Mode::Destroy => {
                 world.break_block(
