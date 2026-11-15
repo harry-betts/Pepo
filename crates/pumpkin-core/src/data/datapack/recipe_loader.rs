@@ -1,6 +1,7 @@
 use pumpkin_data::data_component::DataComponent;
 use super::context_provider_loader::json_value_to_nbt;
 use pumpkin_data::item::Item;
+use pumpkin_data::potion::Potion;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_data::recipes::RecipeCategoryTypes;
@@ -239,7 +240,15 @@ fn parse_result_rest(
             compound.put_int("count", 1);
             let mut tags = NbtCompound::new();
             for (k, v) in obj {
-                tags.put(k, json_value_to_nbt(v));
+                check_component_value(k, v)?;
+                // integer components accept JSON floats (Gson truncates)
+                let v = match (k.as_str(), v) {
+                    ("minecraft:damage" | "damage" | "minecraft:repair_cost" | "repair_cost", Value::Number(_)) => {
+                        Value::from(json_int(v)?)
+                    }
+                    _ => v.clone(),
+                };
+                tags.put(k, json_value_to_nbt(&v));
             }
             compound.put_compound("components", tags);
             ItemStack::read_item_stack(&compound)?;
@@ -253,6 +262,50 @@ fn parse_result_rest(
         components,
     })
 }
+
+/// Value rules the generic component reader does not enforce (vanilla codec ranges / registries).
+fn check_component_value(key: &str, v: &Value) -> Option<()> {
+    let name = key.strip_prefix('!').unwrap_or(key);
+    if key.starts_with('!') {
+        return Some(());
+    }
+    match name.strip_prefix("minecraft:").unwrap_or(name) {
+        "repair_cost" => (json_int(v)? >= 0).then_some(()),
+        "damage" => (json_int(v)? >= 0).then_some(()),
+        "enchantment_glint_override" => v.as_bool().map(|_| ()),
+        "trim" => {
+            let o = v.as_object()?;
+            let m = o.get("material")?.as_str()?;
+            let p = o.get("pattern")?.as_str()?;
+            let (mn, mp) = parse_identifier(m)?;
+            let (pn, pp) = parse_identifier(p)?;
+            (mn == "minecraft"
+                && pn == "minecraft"
+                && TRIM_MATERIALS.contains(&mp)
+                && TRIM_PATTERNS.contains(&pp))
+            .then_some(())
+        }
+        "potion_contents" => match v {
+            Value::Object(o) => match o.get("potion") {
+                None => Some(()),
+                Some(p) => {
+                    let (n, path) = parse_identifier(p.as_str()?)?;
+                    (n == "minecraft" && Potion::from_name(path).is_some()).then_some(())
+                }
+            },
+            Value::String(p) => {
+                let (n, path) = parse_identifier(p)?;
+                (n == "minecraft" && Potion::from_name(path).is_some()).then_some(())
+            }
+            _ => Some(()),
+        },
+        _ => Some(()),
+    }
+}
+
+const TRIM_MATERIALS: &[&str] = &[
+    "amethyst", "copper", "diamond", "emerald", "gold", "iron", "lapis", "netherite", "quartz", "redstone", "resin",
+];
 
 /// `TransmuteResult`: like a result but the item `id` is optional (absent = keep the input item).
 /// `TransmuteResult`: like a result but the item `id` is optional (absent = keep the input item).
