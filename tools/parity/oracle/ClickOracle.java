@@ -83,9 +83,13 @@ public class ClickOracle {
             GameFixtures.set(p.level(), net.minecraft.world.level.Level.class, "random", new RecRandom(p.orbs));
             Inventory inv = p.getInventory();
             AbstractContainerMenu menu;
+            ((ClickPlayer.FakeLevel) p.level()).custom = c.has("custom");
             switch (c.get("menu").getAsString()) {
                 case "player" -> menu = new PlayerMenu(inv, p);
                 case "table" -> menu = new TableMenu(inv);
+                case "stonecutter" -> menu = new net.minecraft.world.inventory.StonecutterMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
+                case "loom" -> menu = new net.minecraft.world.inventory.LoomMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
+                case "smithing" -> menu = new net.minecraft.world.inventory.SmithingMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
                 case "grindstone" -> menu = new net.minecraft.world.inventory.GrindstoneMenu(1, inv, new OrbAccess(p));
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
                 default -> menu = ChestMenu.sixRows(1, inv);
@@ -101,8 +105,11 @@ public class ClickOracle {
             try {
                 for (JsonElement e : c.getAsJsonArray("clicks")) {
                     JsonArray k = e.getAsJsonArray();
-                    if (k.get(2).getAsString().equals("CLOSE")) { menu.removed(p); continue; }
-                    if (k.get(2).getAsString().equals("SELECT")) { menu.setSelectedBundleItemIndex(k.get(0).getAsInt(), k.get(1).getAsInt()); continue; }
+                    String kind = k.get(2).getAsString();
+                    if (kind.equals("BUTTON")) { menu.clickMenuButton(p, k.get(0).getAsInt()); continue; }
+                    if (kind.equals("CLOSE")) { menu.removed(p); continue; }
+                    if (kind.equals("TICK")) { ((ClickPlayer.FakeLevel) p.level()).time += k.get(0).getAsInt(); continue; }
+                    if (kind.equals("SELECT")) { menu.setSelectedBundleItemIndex(k.get(0).getAsInt(), k.get(1).getAsInt()); continue; }
                     menu.clicked(k.get(0).getAsInt(), k.get(1).getAsInt(), ContainerInput.valueOf(k.get(2).getAsString()), p);
                 }
             } catch (Throwable t) {
@@ -120,9 +127,34 @@ public class ClickOracle {
             r.add("i", iv);
             r.add("c", enc(menu.getCarried()));
             r.add("d", d);
+            // station menus: extra observable state (selection, offered list, sounds/level events, crafted stats)
+            JsonObject x = new JsonObject();
+            if (menu instanceof net.minecraft.world.inventory.StonecutterMenu sc) {
+                x.addProperty("sel", sc.getSelectedRecipeIndex());
+                JsonArray vis = new JsonArray();
+                for (var en : sc.getVisibleRecipes().entries())
+                    en.recipe().recipe().ifPresent(h -> { var rs = h.value().assemble(new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("minecraft:stone"))))); vis.add(StationFixtures.itemId(rs) + "*" + rs.getCount()); });
+                x.add("vis", vis);
+            } else if (menu instanceof net.minecraft.world.inventory.LoomMenu lm) {
+                x.addProperty("sel", lm.getSelectedBannerPatternIndex());
+                JsonArray pat = new JsonArray();
+                for (var h : lm.getSelectablePatterns()) pat.add(h.getRegisteredName());
+                x.add("pat", pat);
+            } else if (menu instanceof net.minecraft.world.inventory.SmithingMenu sm) {
+                x.addProperty("err", sm.hasRecipeError());
+            }
+            if (x.size() > 0) { // station menus only (sounds of other menus, e.g. armor equip, are not compared here)
+                JsonArray ev = new JsonArray();
+                for (String e : ((ClickPlayer.FakeLevel) p.level()).events) ev.add(e);
+                x.add("ev", ev);
+                JsonArray st = new JsonArray();
+                for (String e : p.stats) st.add(e);
+                x.add("st", st);
+                r.add("x", x);
+            }
             if (c.get("menu").getAsString().equals("grindstone")) {
                 JsonArray o = new JsonArray();
-                for (int x : p.orbs) o.add(x);
+                for (int ov : p.orbs) o.add(ov);
                 r.add("orbs", o);
             }
             return StationFixtures.canon(r).toString();

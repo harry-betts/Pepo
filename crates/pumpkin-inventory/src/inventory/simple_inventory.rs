@@ -2,10 +2,14 @@ use crate::inventory::{Clearable, Inventory};
 use pumpkin_data::item_stack::ItemStack;
 use std::any::Any;
 use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub struct SimpleInventory {
     pub stacks: RwLock<Vec<ItemStack>>,
     size: usize,
+    /// Set by every change a vanilla `SimpleContainer` reports through `setChanged` (`setItem`, a non-empty
+    /// `removeItem`, an explicit `setChanged`); menus poll it to run `slotsChanged`.
+    changed: AtomicBool,
 }
 
 impl SimpleInventory {
@@ -14,7 +18,13 @@ impl SimpleInventory {
         Self {
             stacks: RwLock::new(vec![ItemStack::EMPTY.clone(); size]),
             size,
+            changed: AtomicBool::new(false),
         }
+    }
+
+    /// Returns and clears the "setChanged was called" flag.
+    pub fn take_changed(&self) -> bool {
+        self.changed.swap(false, Ordering::Relaxed)
     }
 }
 
@@ -70,6 +80,7 @@ impl Inventory for SimpleInventory {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if slot < stacks.len() && !stacks[slot].is_empty() && amount > 0 {
+            self.changed.store(true, Ordering::Relaxed);
             stacks[slot].split(amount)
         } else {
             ItemStack::EMPTY.clone()
@@ -84,6 +95,11 @@ impl Inventory for SimpleInventory {
         if slot < stacks.len() {
             stacks[slot] = stack;
         }
+        self.changed.store(true, Ordering::Relaxed);
+    }
+
+    fn mark_dirty(&self) {
+        self.changed.store(true, Ordering::Relaxed);
     }
 
     fn as_any(&self) -> &dyn Any {

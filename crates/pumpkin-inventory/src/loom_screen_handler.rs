@@ -1,6 +1,6 @@
 use std::any::Any;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI32, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicI64, AtomicU8, Ordering};
 
 use crate::player::player_inventory::PlayerInventory;
 use crate::screen_handler::{
@@ -18,7 +18,7 @@ use pumpkin_data::dye_color::DyeColor;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::screen::WindowType;
-use pumpkin_data::statistic::StatisticCategory;
+use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, BannerPattern, RegistryKey, Taggable, get_tag_values};
 use pumpkin_protocol::java::server::play::SlotActionType;
 
@@ -119,7 +119,9 @@ impl LoomScreenHandler {
         let behaviour = ScreenHandlerBehaviour::new(sync_id, Some(WindowType::Loom));
         let input_inventory = Arc::new(SimpleInventory::new(3));
         let output_inventory = Arc::new(SimpleInventory::new(1));
-        let selected_banner_pattern_index = Arc::new(AtomicI32::new(Self::PATTERN_NOT_SET));
+        // `DataSlot.standalone()` starts at 0 (not PATTERN_NOT_SET) until the first slotsChanged.
+        let selected_banner_pattern_index = Arc::new(AtomicI32::new(0));
+        let last_sound_time = Arc::new(AtomicI64::new(0));
 
         let property_delegate =
             Arc::new(LoomPropertyDelegate(selected_banner_pattern_index.clone()));
@@ -153,6 +155,7 @@ impl LoomScreenHandler {
             output_inventory as Arc<dyn Inventory>,
             input_inventory as Arc<dyn Inventory>,
             selected_banner_pattern_index,
+            last_sound_time,
             0,
         )));
 
@@ -162,7 +165,21 @@ impl LoomScreenHandler {
         handler
     }
 
+    /// `slotsChanged`, run unconditionally (a slot of the menu was set).
     pub fn slots_changed(&mut self) {
+        self.recompute();
+        self.input_inventory.take_changed();
+    }
+
+    /// Vanilla calls `slotsChanged` from the input container's `setChanged`: run it when the container reported a
+    /// change during the click (also for a click that changed nothing but touched an input slot).
+    fn notify_if_changed(&mut self) {
+        if self.input_inventory.take_changed() {
+            self.slots_changed();
+        }
+    }
+
+    fn recompute(&mut self) {
         let banner_stack = self.input_inventory.get_stack(0);
         let dye_stack = self.input_inventory.get_stack(1);
         let pattern_stack = self.input_inventory.get_stack(2);
@@ -252,7 +269,14 @@ impl LoomScreenHandler {
         };
 
         let current_result = self.output_inventory.get_stack(0);
-        if !current_result.are_items_and_components_equal(&result) {
+        // `ItemStack.matches`: both empty, or same count + same item/components
+        let matches = if current_result.is_empty() || result.is_empty() {
+            current_result.is_empty() && result.is_empty()
+        } else {
+            current_result.item_count == result.item_count
+                && current_result.are_items_and_components_equal(&result)
+        };
+        if !matches {
             self.output_inventory.set_stack(0, result);
         }
     }
@@ -283,9 +307,11 @@ impl ScreenHandler for LoomScreenHandler {
         player: &dyn InventoryPlayer,
     ) {
         self.internal_on_slot_click(slot_index, button, action_type, player);
-        if (0..=3).contains(&slot_index) {
-            self.slots_changed();
-        }
+        self.notify_if_changed();
+    }
+
+    fn on_slots_changed(&mut self) {
+        self.slots_changed();
     }
 
     fn on_button_click(&mut self, _player: &dyn InventoryPlayer, button_id: i32) -> bool {
@@ -300,63 +326,57 @@ impl ScreenHandler for LoomScreenHandler {
         }
     }
 
+    /// `LoomMenu.quickMoveStack`.
     fn quick_move(&mut self, player: &dyn InventoryPlayer, slot_index: i32) -> ItemStack {
-        let mut stack = ItemStack::EMPTY.clone();
-        let slot = self.get_behaviour().slots.get(slot_index as usize).cloned();
-
-        if let Some(slot) = slot {
-            let mut slot_stack = slot.get_cloned_stack();
-            if !slot_stack.is_empty() {
-                stack = slot_stack.clone();
-                match slot_index.cmp(&3) {
-                    std::cmp::Ordering::Equal => {
-                        if !self.insert_item(&mut slot_stack, 4, 40, true) {
-                            return ItemStack::EMPTY.clone();
-                        }
-                        slot.on_quick_move_crafted(slot_stack.clone(), stack.clone());
-                        let mut taken_stack = stack.clone();
-                        taken_stack.set_count(stack.item_count - slot_stack.item_count);
-                        slot.on_take_item(player, &taken_stack);
-                    }
-                    std::cmp::Ordering::Less => {
-                        if !self.insert_item(&mut slot_stack, 4, 40, false) {
-                            return ItemStack::EMPTY.clone();
-                        }
-                    }
-                    std::cmp::Ordering::Greater => {
-                        if is_banner_item(slot_stack.item) {
-                            if !self.insert_item(&mut slot_stack, 0, 1, false) {
-                                return ItemStack::EMPTY.clone();
-                            }
-                        } else if is_dye_item(&slot_stack) {
-                            if !self.insert_item(&mut slot_stack, 1, 2, false) {
-                                return ItemStack::EMPTY.clone();
-                            }
-                        } else if is_pattern_item(&slot_stack) {
-                            if !self.insert_item(&mut slot_stack, 2, 3, false) {
-                                return ItemStack::EMPTY.clone();
-                            }
-                        } else if (4..31).contains(&slot_index) {
-                            if !self.insert_item(&mut slot_stack, 31, 40, false) {
-                                return ItemStack::EMPTY.clone();
-                            }
-                        } else if (31..40).contains(&slot_index)
-                            && !self.insert_item(&mut slot_stack, 4, 31, false)
-                        {
-                            return ItemStack::EMPTY.clone();
-                        }
-                    }
-                }
-                self.slots_changed();
-
-                if slot_stack.is_empty() {
-                    slot.set_stack(ItemStack::EMPTY.clone());
-                } else {
-                    slot.set_stack(slot_stack);
-                }
-            }
+        let Some(slot) = self.get_behaviour().slots.get(slot_index as usize).cloned() else {
+            return ItemStack::EMPTY.clone();
+        };
+        if !slot.has_stack() {
+            return ItemStack::EMPTY.clone();
         }
-        stack
+        let mut stack = slot.get_cloned_stack();
+        let ret = stack.clone();
+        if slot_index == 3 {
+            if !self.insert_item(&mut stack, 4, 40, true) {
+                return ItemStack::EMPTY.clone();
+            }
+            slot.on_quick_move_crafted(stack.clone(), ret.clone());
+        } else if slot_index <= 2 {
+            if !self.insert_item(&mut stack, 4, 40, false) {
+                return ItemStack::EMPTY.clone();
+            }
+        } else if is_banner_item(stack.item) {
+            if !self.insert_item(&mut stack, 0, 1, false) {
+                return ItemStack::EMPTY.clone();
+            }
+        } else if is_dye_item(&stack) {
+            if !self.insert_item(&mut stack, 1, 2, false) {
+                return ItemStack::EMPTY.clone();
+            }
+        } else if is_pattern_item(&stack) {
+            if !self.insert_item(&mut stack, 2, 3, false) {
+                return ItemStack::EMPTY.clone();
+            }
+        } else if (4..31).contains(&slot_index) {
+            if !self.insert_item(&mut stack, 31, 40, false) {
+                return ItemStack::EMPTY.clone();
+            }
+        } else if (31..40).contains(&slot_index) && !self.insert_item(&mut stack, 4, 31, false) {
+            return ItemStack::EMPTY.clone();
+        }
+        if stack.is_empty() {
+            slot.set_stack(ItemStack::EMPTY.clone());
+        } else {
+            slot.set_stack(stack.clone());
+        }
+        slot.mark_dirty();
+        self.notify_if_changed();
+        if stack.item_count == ret.item_count {
+            return ItemStack::EMPTY.clone();
+        }
+        slot.on_take_item(player, &stack);
+        self.notify_if_changed();
+        ret
     }
 
     fn on_closed(&mut self, player: &dyn InventoryPlayer) {
@@ -438,6 +458,7 @@ pub struct LoomResultSlot {
     inventory: Arc<dyn Inventory>,
     input_inventory: Arc<dyn Inventory>,
     selected_pattern_index: Arc<AtomicI32>,
+    last_sound_time: Arc<AtomicI64>,
     index: usize,
     id: AtomicU8,
 }
@@ -447,12 +468,14 @@ impl LoomResultSlot {
         inventory: Arc<dyn Inventory>,
         input_inventory: Arc<dyn Inventory>,
         selected_pattern_index: Arc<AtomicI32>,
+        last_sound_time: Arc<AtomicI64>,
         index: usize,
     ) -> Self {
         Self {
             inventory,
             input_inventory,
             selected_pattern_index,
+            last_sound_time,
             index,
             id: AtomicU8::new(0),
         }
@@ -477,11 +500,8 @@ impl Slot for LoomResultSlot {
     }
 
     fn on_take_item(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
-        player.increment_stat(
-            StatisticCategory::Crafted,
-            stack.item.id as i32,
-            stack.item_count as i32,
-        );
+        // `LoomMenu$6.onTake`: no crafted stat, the pattern item is never consumed.
+        let _ = stack;
         self.input_inventory.remove_stack_specific(0, 1);
         self.input_inventory.remove_stack_specific(1, 1);
         if self.input_inventory.get_stack(0).is_empty()
@@ -489,6 +509,11 @@ impl Slot for LoomResultSlot {
         {
             self.selected_pattern_index
                 .store(LoomScreenHandler::PATTERN_NOT_SET, Ordering::Relaxed);
+        }
+        let now = player.game_time();
+        if now != self.last_sound_time.load(Ordering::Relaxed) {
+            player.play_block_sound(Sound::UiLoomTakeResult, 1.0);
+            self.last_sound_time.store(now, Ordering::Relaxed);
         }
         self.mark_dirty();
     }

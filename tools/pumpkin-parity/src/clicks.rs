@@ -25,6 +25,9 @@ struct ClickPlayer {
     creative: bool,
     inventory: Arc<PlayerInventory>,
     dropped: Mutex<Vec<ItemStack>>,
+    time: std::sync::atomic::AtomicI64,
+    events: Mutex<Vec<String>>,
+    stats: Mutex<Vec<String>>,
     /// grindstone orb amounts rolled by `use_grindstone` (LegacyRandomSource(12345) like the oracle's RecRandom)
     orbs: Mutex<Vec<i32>>,
     rng: Mutex<pumpkin_util::random::legacy_rand::LegacyRand>,
@@ -64,6 +67,21 @@ impl InventoryPlayer for ClickPlayer {
     fn enqueue_set_held_item_packet(&self, _p: &CSetSelectedSlot) {}
     fn enqueue_equipment_change(&self, _slot: &EquipmentSlot, _stack: &ItemStack) {}
     fn award_experience(&self, _amount: i32) {}
+    fn increment_stat(&self, c: pumpkin_data::statistic::StatisticCategory, id: i32, a: i32) {
+        if matches!(c, pumpkin_data::statistic::StatisticCategory::Crafted) {
+            let item = pumpkin_data::item::Item::from_id(id as u16).unwrap();
+            self.stats.lock().unwrap().push(format!("crafted:minecraft:{}*{a}", item.registry_key));
+        }
+    }
+    fn play_block_sound(&self, s: pumpkin_data::sound::Sound, _p: f32) {
+        self.events.lock().unwrap().push(format!("snd:minecraft:{}", s.to_name()));
+    }
+    fn game_time(&self) -> i64 {
+        self.time.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    fn play_world_event(&self, e: pumpkin_data::world::WorldEvent) {
+        self.events.lock().unwrap().push(format!("ev:{}", e as i32));
+    }
     fn use_grindstone(&self, xp_sum: i32) {
         use pumpkin_util::random::RandomImpl;
         let mut rng = self.rng.lock().unwrap();
@@ -77,8 +95,43 @@ impl InventoryPlayer for ClickPlayer {
             pumpkin_core::entity::experience_orb::ExperienceOrbEntity::award_level_draws(v as u32, |b| rng.next_bounded_i32(b));
         }
     }
-    fn increment_stat(&self, _c: pumpkin_data::statistic::StatisticCategory, _id: i32, _a: i32) {}
-    fn play_block_sound(&self, _s: pumpkin_data::sound::Sound, _p: f32) {}
+}
+
+/// The data pack style recipes of StationFixtures.CUSTOM_RECIPES (acme:zz_*), as the server hands them to the menus.
+struct CustomRecipes;
+
+impl pumpkin_inventory::crafting::recipe_provider::RecipeProvider for CustomRecipes {
+    fn get_dynamic_recipes(&self) -> Vec<pumpkin_protocol::codec::recipe::DynamicRecipe> {
+        use pumpkin_protocol::codec::recipe::{
+            DynamicRecipe, OwnedRecipeIngredient as I, OwnedRecipeResult as R, OwnedSmithingTransformRecipe,
+            OwnedSmithingTrimRecipe, OwnedStonecutterRecipe,
+        };
+        let s = |id: &str| I::Simple(format!("minecraft:{id}"));
+        let t = |id: &str| I::Tagged(id.to_owned());
+        let r = |id: &str, count: u8| R { item_id: format!("minecraft:{id}"), count };
+        let sc = |n: &str, ingredient: I, result: R| {
+            DynamicRecipe::Stonecutting(OwnedStonecutterRecipe { recipe_id: format!("acme:{n}"), group: None, ingredient, result })
+        };
+        vec![
+            sc("zz_s1", s("dirt"), r("diamond", 3)),
+            sc("zz_s2", t("#minecraft:logs"), r("stick", 4)),
+            sc("zz_s3", s("stone"), r("emerald", 2)),
+            DynamicRecipe::SmithingTransform(OwnedSmithingTransformRecipe {
+                recipe_id: "acme:zz_m1".into(),
+                template: s("paper"),
+                base: s("dirt"),
+                addition: s("gold_nugget"),
+                result: r("grass_block", 2),
+            }),
+            DynamicRecipe::SmithingTrim(OwnedSmithingTrimRecipe {
+                recipe_id: "acme:zz_m2".into(),
+                template: s("book"),
+                base: t("#minecraft:trimmable_armor"),
+                addition: t("#minecraft:trim_materials"),
+                pattern: "minecraft:sentry".into(),
+            }),
+        ]
+    }
 }
 
 /// `view` plus the maximum stack size and recursive bundle contents (same shape as ClickOracle.cview).
@@ -168,11 +221,19 @@ fn one(line: &str) -> Value {
             creative: c["creative"].as_bool().unwrap(),
             inventory: inv.clone(),
             dropped: Mutex::new(Vec::new()),
+            time: std::sync::atomic::AtomicI64::new(1),
+            events: Mutex::new(Vec::new()),
+            stats: Mutex::new(Vec::new()),
             orbs: Mutex::new(Vec::new()),
             rng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(12345)),
         };
+        let custom: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> =
+            c.get("custom").map(|_| Arc::new(CustomRecipes) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>);
         let mut handler: Box<dyn ScreenHandler> = match c["menu"].as_str().unwrap() {
             "player" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
+            "stonecutter" => Box::new(pumpkin_inventory::stonecutter_screen_handler::StonecutterScreenHandler::new(1, &inv, custom.clone())),
+            "loom" => Box::new(pumpkin_inventory::loom_screen_handler::LoomScreenHandler::new(1, &inv)),
+            "smithing" => Box::new(pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler::new(1, &inv, custom.clone())),
             "table" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
             "grindstone" => Box::new(pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler::new(1, &inv, Arc::new(SimpleInventory::new(3)))),
             "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
@@ -186,15 +247,35 @@ fn one(line: &str) -> Value {
                 inv.set_stack(e["i"].as_u64().unwrap() as usize, s);
             }
         }
+        // vanilla calls slotsChanged only for the menu's own containers (input/result slots), not the player inventory
+        let station_slots = match c["menu"].as_str().unwrap() {
+            "stonecutter" => 2,
+            "loom" | "smithing" => 4,
+            _ => 0,
+        };
+        if c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < station_slots)) {
+            handler.on_slots_changed();
+        }
         // vanilla: Slot.set -> setChanged -> slotsChanged recomputes the result slot
         if let Some(g) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler>() {
             g.create_result();
         }
         *handler.get_behaviour().cursor_stack.lock().unwrap() = stack_from_json(&c["cursor"]);
         for k in c["clicks"].as_array().unwrap() {
-            if k[2].as_str() == Some("CLOSE") {
-                handler.on_closed(&player);
-                continue;
+            match k[2].as_str().unwrap() {
+                "BUTTON" => {
+                    handler.on_button_click(&player, k[0].as_i64().unwrap() as i32);
+                    continue;
+                }
+                "CLOSE" => {
+                    handler.on_closed(&player);
+                    continue;
+                }
+                "TICK" => {
+                    player.time.fetch_add(k[0].as_i64().unwrap(), std::sync::atomic::Ordering::Relaxed);
+                    continue;
+                }
+                _ => {}
             }
             if k[2].as_str() == Some("SELECT") {
                 handler.set_selected_bundle_item_index(k[0].as_i64().unwrap() as i32, k[1].as_i64().unwrap() as i32);
@@ -212,6 +293,25 @@ fn one(line: &str) -> Value {
         let cur = cview(&handler.get_behaviour().cursor_stack.lock().unwrap());
         let d: Vec<Value> = player.dropped.lock().unwrap().iter().map(cview).collect();
         let mut r = json!({"m": m, "i": i, "c": cur, "d": d});
+        let mut x = serde_json::Map::new();
+        let any = handler.as_any();
+        if let Some(sc) = any.downcast_ref::<pumpkin_inventory::stonecutter_screen_handler::StonecutterScreenHandler>() {
+            x.insert("sel".into(), json!(sc.selected_recipe_index()));
+            let vis: Vec<String> = sc.visible_recipes().into_iter().map(|(id, n)| format!("{id}*{n}")).collect();
+            x.insert("vis".into(), json!(vis));
+        } else if let Some(lm) = any.downcast_ref::<pumpkin_inventory::loom_screen_handler::LoomScreenHandler>() {
+            x.insert("sel".into(), json!(lm.selected_banner_pattern_index.load(std::sync::atomic::Ordering::Relaxed)));
+            x.insert("pat".into(), json!(lm.selectable_patterns));
+        } else if let Some(sm) = any.downcast_ref::<pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler>() {
+            x.insert("err".into(), json!(sm.has_recipe_error.load(std::sync::atomic::Ordering::Relaxed)));
+        }
+        let ev = player.events.lock().unwrap().clone();
+        let st = player.stats.lock().unwrap().clone();
+        if !x.is_empty() {
+            x.insert("ev".into(), json!(ev));
+            x.insert("st".into(), json!(st));
+            r["x"] = Value::Object(x);
+        }
         if c["menu"].as_str() == Some("grindstone") {
             r["orbs"] = json!(*player.orbs.lock().unwrap());
         }
