@@ -38,12 +38,13 @@ impl FallingEntity {
 
     /// Replaced the current Block and Spawns a new Falling one (synchronous)
     pub fn replace_spawn(world: &Arc<World>, position: BlockPos, block_state: BlockStateId) {
-        // Replace the original block, TODO: use fluid state
-        world.set_block_state(
-            &position,
-            Block::AIR.default_state.id,
-            BlockFlags::NOTIFY_ALL,
-        );
+        // vanilla `FallingBlockEntity.fall`: the cell becomes the block's fluid (a waterlogged block leaves water)
+        let leftover = if world.get_block_state(&position).is_waterlogged() {
+            Block::WATER.default_state.id
+        } else {
+            Block::AIR.default_state.id
+        };
+        world.set_block_state(&position, leftover, BlockFlags::NOTIFY_ALL);
 
         let position = position.0.to_f64().add_raw(0.5, 0.0, 0.5);
         let entity = Entity::new(world.clone(), position, &EntityType::FALLING_BLOCK);
@@ -65,12 +66,26 @@ impl EntityBase for FallingEntity {
 
         entity.move_entity(caller, velo);
         entity.tick_block_collisions(caller);
-        if entity.on_ground.load(Ordering::Relaxed) {
+        // vanilla `FallingBlockEntity.tick`: concrete powder that is inside a water cell lands at once
+        let current_pos = {
+            let p = entity.pos.load();
+            BlockPos::floored(p.x, p.y, p.z)
+        };
+        let concrete_in_water = self
+            .block_state_id
+            .to_block()
+            .has_tag(&tag::Block::MINECRAFT_CONCRETE_POWDERS)
+            && FallingBlock::can_solidify(entity.world.load().get_block_state(&current_pos));
+        if entity.on_ground.load(Ordering::Relaxed) || concrete_in_water {
             entity
                 .velocity
                 .store(entity.velocity.load().multiply(0.7, -0.5, 0.7));
             let world = entity.world.load();
-            let landing_pos = self.entity.block_pos.load();
+            let landing_pos = if concrete_in_water {
+                current_pos
+            } else {
+                self.entity.block_pos.load()
+            };
             let (current_block, current_state) = world.get_block_and_state(&landing_pos);
             // Vanilla waits until a piston has finished moving a block through the landing cell.
             if current_block != &Block::MOVING_PISTON {
@@ -89,8 +104,9 @@ impl EntityBase for FallingEntity {
                     .matches_type(&pumpkin_data::fluid::Fluid::WATER);
                 let may_replace = can_replace_with_other_block(current_block, current_state)
                     || current_block == &Block::BUBBLE_COLUMN;
+                // vanilla: concrete powder inside a water cell never counts the cell below as free
                 let would_continue_falling =
-                    FallingBlock::can_fall_through(below_state, below_block);
+                    FallingBlock::can_fall_through(below_state, below_block) && !concrete_in_water;
                 let would_survive = world.block_registry.can_place_at(
                     None,
                     Some(&**world),

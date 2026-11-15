@@ -258,6 +258,10 @@ impl FluidBehaviour for FlowingLava {
 }
 
 impl FlowingFluid for FlowingLava {
+    fn is_water(&self) -> bool {
+        false
+    }
+
     fn get_level_decrease_per_block(&self, world: &World) -> i32 {
         if world.dimension.fast_lava { 1 } else { 2 }
     }

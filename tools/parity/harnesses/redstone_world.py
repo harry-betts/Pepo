@@ -532,11 +532,9 @@ def scenarios():
                 "lava", "glass", "sand", "oak_fence", "flower_pot", "oak_pressure_plate",
                 "lily_pad", "short_grass", "vine[south=true]", "redstone_wire", "cobweb", "piston[facing=up,extended=false]",
                 "sticky_piston[facing=up,extended=true]"]
-    # Left out on purpose (open parity gaps, see KNOWN_ISSUES): bubble columns (REDSTONE_FLUIDS=1) and a lone bed foot (Pumpkin's `placed` hook
+    # Left out on purpose (open parity gaps, see KNOWN_ISSUES): a lone bed foot (Pumpkin's `placed` hook
     # creates the head even for /setblock, vanilla only does that for player placement).
-    surfaces += ["water"]
-    if os.environ.get("REDSTONE_FLUIDS") == "1":
-        surfaces += ["bubble_column"]  # open: concrete powder landing in a bubble column (vanilla solidifies it)
+    surfaces += ["water", "bubble_column"]
     for faller in fallers:
         for surf in surfaces:
             def build(ox, faller=faller, surf=surf):
