@@ -31,6 +31,10 @@ struct ClickPlayer {
     /// grindstone orb amounts rolled by `use_grindstone` (LegacyRandomSource(12345) like the oracle's RecRandom)
     orbs: Mutex<Vec<i32>>,
     rng: Mutex<pumpkin_util::random::legacy_rand::LegacyRand>,
+    /// enchanting: player xp level / enchantment seed, and the `Player.random` stand-in (LegacyRandomSource(777))
+    xp: std::sync::atomic::AtomicI32,
+    seed: std::sync::atomic::AtomicI32,
+    prng: Mutex<pumpkin_util::random::legacy_rand::LegacyRand>,
 }
 
 impl InventoryPlayer for ClickPlayer {
@@ -49,13 +53,26 @@ impl InventoryPlayer for ClickPlayer {
         self.creative
     }
     fn experience_level(&self) -> i32 {
-        0
+        self.xp.load(std::sync::atomic::Ordering::Relaxed)
     }
-    fn add_experience_levels(&self, _levels: i32) {}
+    fn add_experience_levels(&self, levels: i32) {
+        let v = self.xp.load(std::sync::atomic::Ordering::Relaxed).saturating_add(levels).max(0);
+        self.xp.store(v, std::sync::atomic::Ordering::Relaxed);
+    }
     fn enchantment_seed(&self) -> i32 {
-        0
+        self.seed.load(std::sync::atomic::Ordering::Relaxed)
     }
-    fn set_enchantment_seed(&self, _seed: i32) {}
+    fn set_enchantment_seed(&self, seed: i32) {
+        self.seed.store(seed, std::sync::atomic::Ordering::Relaxed);
+    }
+    fn on_enchantment_performed(&self, levels: i32) {
+        use pumpkin_util::random::RandomImpl;
+        self.add_experience_levels(-levels);
+        // Player.random.nextInt()
+        let v = self.prng.lock().unwrap().next_i32();
+        self.set_enchantment_seed(v);
+    }
+
     fn get_inventory(&self) -> Arc<PlayerInventory> {
         self.inventory.clone()
     }
@@ -68,6 +85,11 @@ impl InventoryPlayer for ClickPlayer {
     fn enqueue_equipment_change(&self, _slot: &EquipmentSlot, _stack: &ItemStack) {}
     fn award_experience(&self, _amount: i32) {}
     fn increment_stat(&self, c: pumpkin_data::statistic::StatisticCategory, id: i32, a: i32) {
+        if matches!(c, pumpkin_data::statistic::StatisticCategory::Custom)
+            && id == pumpkin_data::statistic::CustomStatistic::EnchantItem as i32
+        {
+            self.stats.lock().unwrap().push(format!("custom:minecraft:enchant_item*{a}"));
+        }
         if matches!(c, pumpkin_data::statistic::StatisticCategory::Crafted) {
             let item = pumpkin_data::item::Item::from_id(id as u16).unwrap();
             self.stats.lock().unwrap().push(format!("crafted:minecraft:{}*{a}", item.registry_key));
@@ -271,6 +293,9 @@ fn one(line: &str) -> Value {
             stats: Mutex::new(Vec::new()),
             orbs: Mutex::new(Vec::new()),
             rng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(12345)),
+            xp: std::sync::atomic::AtomicI32::new(c["xp"].as_i64().unwrap_or(0) as i32),
+            seed: std::sync::atomic::AtomicI32::new(c["seed"].as_i64().unwrap_or(0) as i32),
+            prng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(777)),
         };
         let pack: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> = c.get("pack").map(|p| {
             let recipes = p
@@ -297,6 +322,38 @@ fn one(line: &str) -> Value {
             "table" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
             "craft3" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, pack.clone())),
             "grindstone" => Box::new(pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler::new(1, &inv, Arc::new(SimpleInventory::new(3)))),
+            "enchant" => {
+                let blocks: Vec<(i32, i32, i32, &'static pumpkin_data::Block)> = c["blocks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|b| {
+                        (
+                            b[0].as_i64().unwrap() as i32,
+                            b[1].as_i64().unwrap() as i32,
+                            b[2].as_i64().unwrap() as i32,
+                            pumpkin_data::Block::from_name(b[3].as_str().unwrap()).unwrap(),
+                        )
+                    })
+                    .collect();
+                let power: Arc<dyn Fn() -> i32 + Send + Sync> = Arc::new(move || {
+                    pumpkin_inventory::enchanting::power::count_bookshelves(&|x, y, z| {
+                        blocks.iter().find(|b| (b.0, b.1, b.2) == (x, y, z)).map_or(&pumpkin_data::Block::AIR, |b| b.3)
+                    })
+                });
+                let ench_inv: Arc<dyn Inventory> = Arc::new(SimpleInventory::new(2));
+                Box::new(pumpkin_inventory::enchanting::enchanting_screen_handler::EnchantingTableScreenHandler::new(
+                    1,
+                    &inv,
+                    &ench_inv,
+                    c["seed"].as_i64().unwrap_or(0) as i32,
+                    power,
+                ))
+            }
+            "ender" => Box::new(create_generic_9x3(1, &inv, Arc::new(pumpkin_inventory::player::ender_chest_inventory::EnderChestInventory::new()), &player)),
+            "shulker" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_shulker_box(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
+            "hopper" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_hopper(1, &inv, Arc::new(SimpleInventory::new(5)), &player)),
+            "dispenser" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_generic_3x3(1, &inv, Arc::new(SimpleInventory::new(9)), &player)),
             "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
             _ => Box::new(create_generic_9x6(1, &inv, Arc::new(SimpleInventory::new(54)), &player)),
         };
@@ -316,6 +373,10 @@ fn one(line: &str) -> Value {
         };
         if c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < station_slots)) {
             handler.on_slots_changed();
+        }
+        // vanilla: Slot.set -> setChanged -> slotsChanged recomputes the offers
+        if c["menu"].as_str() == Some("enchant") && c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < 2)) {
+            handler.as_any_mut().downcast_mut::<pumpkin_inventory::enchanting::enchanting_screen_handler::EnchantingTableScreenHandler>().unwrap().update_enchantments(&player);
         }
         // vanilla: Slot.set -> setChanged -> slotsChanged recomputes the result slot
         if let Some(g) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler>() {
@@ -372,6 +433,13 @@ fn one(line: &str) -> Value {
         } else if let Some(lm) = any.downcast_ref::<pumpkin_inventory::loom_screen_handler::LoomScreenHandler>() {
             x.insert("sel".into(), json!(lm.selected_banner_pattern_index.load(std::sync::atomic::Ordering::Relaxed)));
             x.insert("pat".into(), json!(lm.selectable_patterns));
+        } else if let Some(em) = any.downcast_ref::<pumpkin_inventory::enchanting::enchanting_screen_handler::EnchantingTableScreenHandler>() {
+            x.insert("costs".into(), json!(em.level_requirements));
+            x.insert("clue".into(), json!(em.enchantment_id.iter().map(|i| if *i < 0 { "none".to_string() } else { pumpkin_data::Enchantment::from_id(*i as u8).unwrap().name.trim_start_matches("minecraft:").to_string() }).collect::<Vec<_>>()));
+            x.insert("lvl".into(), json!(em.enchantment_level));
+            x.insert("seed".into(), json!(em.enchantment_seed));
+            x.insert("xp".into(), json!(player.xp.load(std::sync::atomic::Ordering::Relaxed)));
+            x.insert("pseed".into(), json!(player.seed.load(std::sync::atomic::Ordering::Relaxed)));
         } else if let Some(sm) = any.downcast_ref::<pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler>() {
             x.insert("err".into(), json!(sm.has_recipe_error.load(std::sync::atomic::Ordering::Relaxed)));
         }
