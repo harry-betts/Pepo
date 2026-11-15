@@ -50,6 +50,26 @@ pub(crate) fn view(s: &ItemStack) -> Value {
         };
         o.insert("trim".into(), json!({"material": ns(&t.material), "pattern": ns(&t.pattern)}));
     }
+    if let Some(b) = s.get_data_component::<pumpkin_data::data_component_impl::BannerPatternsImpl>()
+        && !b.layers.is_empty()
+    {
+        const COLORS: [&str; 16] = [
+            "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+            "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black",
+        ];
+        o.insert(
+            "banner".into(),
+            Value::Array(
+                b.layers
+                    .iter()
+                    .map(|l| {
+                        let p = if l.pattern.contains(':') { l.pattern.clone() } else { format!("minecraft:{}", l.pattern) };
+                        json!([p, COLORS[l.color.id() as usize]])
+                    })
+                    .collect(),
+            ),
+        );
+    }
     if s.has_custom_name() {
         o.insert("name".into(), json!(s.get_hover_name()));
     }

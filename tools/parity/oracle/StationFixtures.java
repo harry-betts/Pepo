@@ -20,13 +20,94 @@ public final class StationFixtures {
     public static HolderLookup.Provider provider;
     public static com.mojang.serialization.DynamicOps<JsonElement> ops;
 
+    /** The banner pattern registry as a real (tag-bound) MappedRegistry, so the loom menu and provides_banner_patterns resolve tags. */
+    public static net.minecraft.core.MappedRegistry<net.minecraft.world.level.block.entity.BannerPattern> bannerPatterns;
+    /** Registry access answering only the banner pattern registry (what LoomMenu asks the player's level for). */
+    public static net.minecraft.core.RegistryAccess access;
+    public static net.minecraft.world.item.crafting.RecipeManager recipeManager;
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public static void init() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        provider = GameFixtures.bindComponents();
+        var base = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+        bannerPatterns = new net.minecraft.core.MappedRegistry<>(Registries.BANNER_PATTERN, com.mojang.serialization.Lifecycle.stable());
+        base.lookupOrThrow(Registries.BANNER_PATTERN).listElements().forEach(h ->
+            net.minecraft.core.Registry.register(bannerPatterns, h.key(), h.value()));
+        bannerPatterns.freeze();
+        java.util.List<net.minecraft.core.HolderLookup.RegistryLookup<?>> lookups = new ArrayList<>();
+        base.listRegistryKeys().filter(k -> !k.equals(Registries.BANNER_PATTERN)).forEach(k -> {
+            // built-in registries are used directly (their tags get bound below); the world lookup only has empty tag sets
+            var builtin = net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(((net.minecraft.resources.ResourceKey) k).identifier());
+            lookups.add(builtin.isPresent() ? (net.minecraft.core.HolderLookup.RegistryLookup<?>) builtin.get().value() : base.lookupOrThrow((net.minecraft.resources.ResourceKey) k));
+        });
+        lookups.add(bannerPatterns);
+        provider = net.minecraft.core.HolderLookup.Provider.create(lookups.stream());
+        GameFixtures.bindTags(bannerPatterns, "banner_pattern");
+        for (var p : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(provider)) p.apply();
         GameFixtures.bindTags();
         GameFixtures.bindReferenceTags(provider.lookupOrThrow(Registries.ENCHANTMENT), "enchantment");
         ops = provider.createSerializationContext(JsonOps.INSTANCE);
+        access = new net.minecraft.core.RegistryAccess() {
+            @Override public <E> java.util.Optional<net.minecraft.core.Registry<E>> lookup(net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<? extends E>> key) {
+                return key.equals(Registries.BANNER_PATTERN) ? java.util.Optional.of((net.minecraft.core.Registry<E>) (net.minecraft.core.Registry) bannerPatterns) : java.util.Optional.empty();
+            }
+            @Override public java.util.stream.Stream<net.minecraft.core.RegistryAccess.RegistryEntry<?>> registries() {
+                return java.util.stream.Stream.of(new net.minecraft.core.RegistryAccess.RegistryEntry<>(Registries.BANNER_PATTERN, bannerPatterns));
+            }
+        };
+    }
+
+    /** Data pack style recipes added on top of the jar recipes for `custom` cases (ids acme:zz_*, sorted after every jar recipe path). */
+    public static final String[][] CUSTOM_RECIPES = {
+        {"zz_s1", "{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"minecraft:dirt\",\"result\":{\"id\":\"minecraft:diamond\",\"count\":3}}"},
+        {"zz_s2", "{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"#minecraft:logs\",\"result\":{\"id\":\"minecraft:stick\",\"count\":4}}"},
+        {"zz_s3", "{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"minecraft:stone\",\"result\":{\"id\":\"minecraft:emerald\",\"count\":2}}"},
+        {"zz_m1", "{\"type\":\"minecraft:smithing_transform\",\"template\":\"minecraft:paper\",\"base\":\"minecraft:dirt\",\"addition\":\"minecraft:gold_nugget\",\"result\":{\"id\":\"minecraft:grass_block\",\"count\":2}}"},
+        {"zz_m2", "{\"type\":\"minecraft:smithing_trim\",\"template\":\"minecraft:book\",\"base\":\"#minecraft:trimmable_armor\",\"addition\":\"#minecraft:trim_materials\",\"pattern\":\"minecraft:sentry\"}"},
+    };
+
+    public static net.minecraft.world.item.crafting.RecipeManager recipeManager() throws Exception { return recipeManager(false); }
+    private static net.minecraft.world.item.crafting.RecipeManager customRecipeManager;
+
+    /** A real RecipeManager holding the station recipes (stonecutting, smithing) of the jar in registry (path, namespace) order. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static synchronized net.minecraft.world.item.crafting.RecipeManager recipeManager(boolean custom) throws Exception {
+        if (!custom && recipeManager != null) return recipeManager;
+        if (custom && customRecipeManager != null) return customRecipeManager;
+        var loc = SharedConstants.class.getProtectionDomain().getCodeSource().getLocation();
+        TreeMap<String, net.minecraft.world.item.crafting.RecipeHolder<?>> out = new TreeMap<>();
+        java.util.List<String[]> sources = new ArrayList<>();
+        try (var zip = new java.util.zip.ZipFile(new java.io.File(loc.toURI()))) {
+            for (var e : java.util.Collections.list(zip.entries())) {
+                String n = e.getName();
+                if (!n.startsWith("data/minecraft/recipe/") || !n.endsWith(".json")) continue;
+                try (var r = new java.io.InputStreamReader(zip.getInputStream(e))) {
+                    sources.add(new String[] {"minecraft", n.substring("data/minecraft/recipe/".length(), n.length() - 5), com.google.gson.JsonParser.parseReader(r).toString()});
+                }
+            }
+        }
+        if (custom) for (String[] c : CUSTOM_RECIPES) sources.add(new String[] {"acme", c[0], c[1]});
+        for (String[] src : sources) {
+            JsonElement json = com.google.gson.JsonParser.parseString(src[2]);
+            String type = json.getAsJsonObject().get("type").getAsString();
+            // only the station recipe types (crafting recipes are not needed by these menus)
+            if (!type.equals("minecraft:stonecutting") && !type.equals("minecraft:smithing_transform") && !type.equals("minecraft:smithing_trim")) continue;
+            var recipe = net.minecraft.world.item.crafting.Recipe.DIRECT_CODEC.parse(ops, json).getOrThrow();
+            var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(src[0], src[1]));
+            // Identifier.compareTo: path first, then namespace
+            out.put(src[1] + "\u0000" + src[0], new net.minecraft.world.item.crafting.RecipeHolder(key, recipe));
+        }
+        var reg = new net.minecraft.core.MappedRegistry<net.minecraft.world.item.crafting.Recipe<?>>(Registries.RECIPE, com.mojang.serialization.Lifecycle.stable());
+        for (var h : out.values()) net.minecraft.core.Registry.register(reg, (net.minecraft.resources.ResourceKey) h.id(), (net.minecraft.world.item.crafting.Recipe) h.value());
+        reg.freeze();
+        java.util.List<net.minecraft.core.HolderLookup.RegistryLookup<?>> lookups = new ArrayList<>();
+        provider.listRegistryKeys().forEach(k -> lookups.add(provider.lookupOrThrow((net.minecraft.resources.ResourceKey) k)));
+        lookups.add(reg);
+        var rm = new net.minecraft.world.item.crafting.RecipeManager(net.minecraft.core.HolderLookup.Provider.create(lookups.stream()));
+        rm.finalizeRecipeLoading(net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
+        if (custom) return customRecipeManager = rm;
+        return recipeManager = rm;
     }
 
     public static ItemStack stack(JsonElement json) {
@@ -52,6 +133,12 @@ public final class StationFixtures {
         o.addProperty("rc", s.getOrDefault(DataComponents.REPAIR_COST, 0));
         o.add("ench", levels(s.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)));
         o.add("stored", levels(s.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY)));
+        var bp = s.get(DataComponents.BANNER_PATTERNS);
+        if (bp != null && !bp.layers().isEmpty()) {
+            JsonArray a = new JsonArray();
+            for (var l : bp.layers()) { JsonArray e = new JsonArray(); e.add(l.pattern().getRegisteredName()); e.add(l.color().getName()); a.add(e); }
+            o.add("banner", a);
+        }
         var cn = s.get(DataComponents.CUSTOM_NAME);
         if (cn != null) o.addProperty("name", cn.getString());
         var trim = s.get(DataComponents.TRIM);
