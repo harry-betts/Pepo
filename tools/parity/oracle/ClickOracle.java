@@ -154,7 +154,7 @@ public class ClickOracle {
             }
             if (c.get("menu").getAsString().equals("grindstone")) {
                 JsonArray o = new JsonArray();
-                for (int x : p.orbs) o.add(x);
+                for (int ov : p.orbs) o.add(ov);
                 r.add("orbs", o);
             }
             return StationFixtures.canon(r).toString();
