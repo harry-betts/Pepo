@@ -328,6 +328,7 @@ public class ClickOracle {
         PrintStream realOut = System.out;
         System.setOut(System.err);
         StationFixtures.init();
+        GameFixtures.bindTags(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE, "entity_type"); // Equippable.allowed_entities tags (mount slots)
         PrintStream out = new PrintStream(new BufferedOutputStream(realOut, 1 << 16), false, "UTF-8");
         java.util.List<String> lines = StationFixtures.lines(args[0]);
         String[] res = new String[lines.size()];
