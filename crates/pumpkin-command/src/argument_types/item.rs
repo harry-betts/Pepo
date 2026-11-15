@@ -91,7 +91,14 @@ fn read_component_type(reader: &mut StringReader) -> Result<DataComponent, Comma
     }
     let start = reader.cursor();
     let id = Identifier::from_reader(reader)?;
-    DataComponent::try_from_name(&id.to_string()).ok_or_else(|| {
+    DataComponent::try_from_name(&id.to_string())
+        .filter(|c| {
+            !matches!(
+                c.to_name(),
+                "minecraft:additional_trade_cost" | "minecraft:creative_slot_lock" | "minecraft:map_post_processing"
+            )
+        })
+        .ok_or_else(|| {
         reader.set_cursor(start);
         ERROR_UNKNOWN_COMPONENT.create(reader, TextComponent::text(id.to_string()))
     })

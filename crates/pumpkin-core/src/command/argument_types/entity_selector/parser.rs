@@ -255,7 +255,6 @@ impl<'b, 'a> EntitySelectorParser<'b, 'a> {
                 self.max_selected = i32::MAX;
                 self.includes_entities = false;
                 self.order = Order::Arbitrary;
-                self.limit_to_players();
             }
             'e' => {
                 self.max_selected = i32::MAX;
@@ -273,13 +272,11 @@ impl<'b, 'a> EntitySelectorParser<'b, 'a> {
                 self.max_selected = 1;
                 self.includes_entities = false;
                 self.order = Order::Nearest;
-                self.limit_to_players();
             }
             'r' => {
                 self.max_selected = 1;
                 self.includes_entities = false;
                 self.order = Order::Random;
-                self.limit_to_players();
             }
             's' => {
                 self.max_selected = 1;
@@ -343,6 +340,7 @@ impl<'b, 'a> EntitySelectorParser<'b, 'a> {
             let option = string.parse::<EntitySelectorOption>();
             if let Ok(option) = option {
                 if !option.can_use(self) {
+                    self.reader.set_cursor(i);
                     return Err(INAPPLICABLE_OPTION_ERROR_TYPE
                         .create(self.reader, TextComponent::text(string)));
                 }

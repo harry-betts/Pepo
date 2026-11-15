@@ -292,6 +292,22 @@ impl EntitySelectorOption {
                     parser.reader.set_cursor(start);
                     return Err(self.inapplicable_error(parser.reader));
                 }
+                if parser.reader.peek() == Some('#') {
+                    // Entity type tag: validated lazily like vanilla (any identifier is accepted at parse).
+                    parser.reader.skip();
+                    let tag_start = parser.reader.cursor();
+                    while let Some(c) = parser.reader.peek()
+                        && Identifier::is_valid_char(c)
+                    {
+                        parser.reader.skip();
+                    }
+                    let tag = parser.reader.string()[tag_start..parser.reader.cursor()].to_string();
+                    parser.add_predicate(EntitySelectorPredicate::EntityTypeTag(tag, invert));
+                    if invert {
+                        parser.set_flag(Flags::ENTITY_TYPE_INVERTED, true);
+                    }
+                    return Ok(());
+                }
                 let type_start = parser.reader.cursor();
                 while let Some(c) = parser.reader.peek()
                     && Identifier::is_valid_char(c)
@@ -307,7 +323,7 @@ impl EntitySelectorOption {
 
                 if let Some(entity_type) = entity_type {
                     if entity_type.id == EntityType::PLAYER.id && !invert {
-                        parser.limit_to_players();
+                        parser.set_includes_entities(false);
                     }
                     parser.add_predicate(EntitySelectorPredicate::EntityType(entity_type, invert));
                     if invert {
@@ -332,7 +348,7 @@ impl EntitySelectorOption {
                     parser.reader.set_cursor(start);
                     return Err(self.inapplicable_error(parser.reader));
                 }
-                let string = parser.reader.read_unquoted_string();
+                let string = parser.reader.read_string()?;
                 parser.add_predicate(EntitySelectorPredicate::Name(string, invert));
                 parser.set_flag(
                     if invert {
@@ -413,6 +429,7 @@ impl EntitySelectorOption {
                     }
                 }
                 parser.reader.expect('}')?;
+                parser.set_includes_entities(false);
                 parser.add_predicate(EntitySelectorPredicate::Advancements(advancements));
                 parser.set_flag(Flags::ADVANCEMENTS_SET, true);
                 Ok(())

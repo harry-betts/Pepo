@@ -65,11 +65,7 @@ pub const MAX_ENCHANTMENT_LEVEL: i32 = 255;
 /// `stored_enchantments`, rejecting levels the client refuses to decode.
 fn read_enchantment_levels(data: &NbtTag) -> Option<Vec<(&'static Enchantment, i32)>> {
     let compound = data.extract_compound()?;
-    let levels = if let Some(NbtTag::Compound(levels)) = compound.child_tags.get("levels") {
-        &levels.child_tags
-    } else {
-        &compound.child_tags
-    };
+    let levels = &compound.child_tags;
     let mut enchantments = Vec::with_capacity(levels.len());
     for (name, level) in levels {
         let enchantment = Enchantment::from_name(name.as_ref())
