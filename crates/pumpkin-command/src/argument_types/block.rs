@@ -96,10 +96,8 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
         let mut defined_mask = 0u64;
         if !properties.is_empty() {
             let Some(default_props) = block.properties(state_id) else {
-                return Err(INVALID_BLOCK_ERROR_TYPE.create(
-                    reader,
-                    TextComponent::text(format!("{}[...]", block.name)),
-                ));
+                return Err(INVALID_BLOCK_ERROR_TYPE
+                    .create(reader, TextComponent::text(format!("{}[...]", block.name))));
             };
             let mut props = default_props.to_props();
             for (key, value) in &properties {

@@ -90,12 +90,11 @@ impl FallingEntity {
             return;
         }
         let fall_distance = (self.start_y.load() - self.entity.pos.load().y).max(0.0);
-        if fall_distance > 0.0
-            && f64::from(rand::random::<f32>()) < 0.05 + fall_distance * 0.05
-        {
+        if fall_distance > 0.0 && f64::from(rand::random::<f32>()) < 0.05 + fall_distance * 0.05 {
             if let Some(damaged) = crate::block::blocks::anvil::AnvilBlock::damage(*state_id) {
                 *state_id = damaged;
-                self.block_state_id.store(damaged.as_u16(), Ordering::Relaxed);
+                self.block_state_id
+                    .store(damaged.as_u16(), Ordering::Relaxed);
             } else {
                 self.cancel_drop.store(true, Ordering::Relaxed);
                 *state_id = Block::AIR.default_state.id;
@@ -118,7 +117,9 @@ impl EntityBase for FallingEntity {
         entity.move_entity(caller, velo);
         entity.tick_block_collisions(caller);
         // Vanilla: concrete powder inside water lands at once (even when not on the ground).
-        let block_now = Block::from_state_id(BlockStateId::new_or_air(self.block_state_id.load(Ordering::Relaxed)));
+        let block_now = Block::from_state_id(BlockStateId::new_or_air(
+            self.block_state_id.load(Ordering::Relaxed),
+        ));
         let powder_in_water = block_now.has_tag(&tag::Block::MINECRAFT_CONCRETE_POWDERS)
             && entity
                 .world
@@ -133,7 +134,8 @@ impl EntityBase for FallingEntity {
             let (current_block, current_state) = world.get_block_and_state(&landing_pos);
             // Vanilla waits until a piston has finished moving a block through the landing cell.
             if current_block != &Block::MOVING_PISTON {
-                let mut state_id = BlockStateId::new_or_air(self.block_state_id.load(Ordering::Relaxed));
+                let mut state_id =
+                    BlockStateId::new_or_air(self.block_state_id.load(Ordering::Relaxed));
                 self.damage_anvil_on_landing(&mut state_id);
                 let block = Block::from_state_id(state_id);
                 // Vanilla `BrushableBlock.tick` disables the drop, and the landed suspicious sand/gravel
@@ -144,16 +146,11 @@ impl EntityBase for FallingEntity {
                 }
                 let (below_block, below_state) = world.get_block_and_state(&landing_pos.down());
                 // Vanilla bubble columns are `replaceable` and hold water.
-                let landing_in_water = world.fluid_state_has_tag(
-                    &landing_pos,
-                    &tag::Fluid::MINECRAFT_WATER,
-                );
+                let landing_in_water =
+                    world.fluid_state_has_tag(&landing_pos, &tag::Fluid::MINECRAFT_WATER);
                 // Vanilla waterlogs with `getFluidState().is(Fluids.WATER)`: only the source fluid, not flowing water.
-                let landing_in_water_source = world
-                    .get_fluid_and_fluid_state(&landing_pos)
-                    .1
-                    .is_source
-                    && landing_in_water;
+                let landing_in_water_source =
+                    world.get_fluid_and_fluid_state(&landing_pos).1.is_source && landing_in_water;
                 let may_replace = can_replace_with_other_block(current_block, current_state)
                     || current_block == &Block::BUBBLE_COLUMN;
                 let would_continue_falling =
@@ -205,8 +202,7 @@ impl EntityBase for FallingEntity {
             let time = self.time.load(Ordering::Relaxed);
             let world = entity.world.load();
             let y = entity.block_pos.load().0.y;
-            if (time > 100 && (y <= world.min_y || y > world.get_top_y())) || time > 600
-            {
+            if (time > 100 && (y <= world.min_y || y > world.get_top_y())) || time > 600 {
                 let block = Block::from_state_id(BlockStateId::new_or_air(
                     self.block_state_id.load(Ordering::Relaxed),
                 ));
@@ -219,9 +215,12 @@ impl EntityBase for FallingEntity {
             }
         }
 
-        entity
-            .velocity
-            .store(entity.velocity.load().multiply(AIR_DRAG, AIR_DRAG, AIR_DRAG));
+        entity.velocity.store(
+            entity
+                .velocity
+                .load()
+                .multiply(AIR_DRAG, AIR_DRAG, AIR_DRAG),
+        );
     }
 
     fn init_data_tracker(&self) {

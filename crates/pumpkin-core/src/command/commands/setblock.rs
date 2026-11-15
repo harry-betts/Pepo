@@ -57,8 +57,10 @@ impl CommandExecutor for SetBlockExecutor {
             // shape-updated values (`chest[type=left]`, `cobblestone_wall[up=false]` stay as written).
             if input.defined_mask != 0
                 && Block::from_state_id(base) == input.block
-                && let (Some(base_props), Some(in_props)) =
-                    (input.block.properties(base), input.block.properties(input_state_id))
+                && let (Some(base_props), Some(in_props)) = (
+                    input.block.properties(base),
+                    input.block.properties(input_state_id),
+                )
             {
                 let mut props = base_props.to_props();
                 let in_props = in_props.to_props();
