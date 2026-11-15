@@ -1027,7 +1027,7 @@ def _compare(vc, pc, instances, show):
         for src, dst in ((read_block_entities(vc, ox), v), (read_block_entities(pc, ox), p)):
             for (x, y, z), val in src.items():
                 dst[(x, y + 1000, z)] = val
-        if name.startswith(("grav_anvil", "grav_chipped")):
+        if name.startswith(("grav_anvil", "grav_chipped", "grav_fluid_anvil")):
             # EXCLUDED (documented in AREA_CATALOG BLOCK-08): a landing anvil is damaged with a random chance
             # (FallingBlockEntity.causeFallDamage, entity random); the three anvil states compare equal here.
             for d in (v, p):
