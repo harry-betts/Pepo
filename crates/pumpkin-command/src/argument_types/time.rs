@@ -81,8 +81,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for TimeArgumentType {
         if reader.read_float().is_err() {
             suggestions_builder.build()
         } else {
+            // vanilla `TimeArgument.listSuggestions`: the unit suffixes are offered after the number that was read
+            let offset = suggestions_builder.start + reader.cursor();
             suggestions_builder
-                .filter_and_suggest(&["t", "s", "d"])
+                .create_offset(offset)
+                .filter_and_suggest(&["d", "s", "t"])
                 .build()
         }
     }
