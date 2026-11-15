@@ -323,8 +323,16 @@ impl EntityBase for TridentEntity {
                 }
 
                 // Stop the trident
+                // vanilla `AbstractArrow.onHitBlock`: step back 0.05F along `Math.signum` of the motion
+                let velocity = entity.velocity.load();
+                let sign = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
+                let back = 0.050_000_000_745_058_06;
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
-                entity.set_pos(hit_pos);
+                entity.set_pos(Vector3::new(
+                    hit_pos.x - sign(velocity.x) * back,
+                    hit_pos.y - sign(velocity.y) * back,
+                    hit_pos.z - sign(velocity.z) * back,
+                ));
 
                 // Play sound
                 let sound_packet = CSoundEffect::new(
