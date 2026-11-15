@@ -401,5 +401,5 @@ def register(add, ctx):
         add("fluidx_coralblock_wet", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block")], t)
         add("fluidx_coralblock_wet2", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 7, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block"), put(ox, 7, Y, 6, "air")], t)
     for t in (3, 6, 10, 15, 30):
-        add("fluidx_dbg_sign", lambda ox: walls(ox) + [put(ox, 6, Y, 6, "oak_wall_sign[facing=east,waterlogged=true]")], t)
-        add("fluidx_dbg_sign_floor", lambda ox: walls(ox) + [put(ox, 6, Y, 6, "oak_sign[waterlogged=true]")], t)
+        add("fluidx_sign_wall", lambda ox: walls(ox) + [put(ox, 6, Y, 6, "oak_wall_sign[facing=east,waterlogged=true]")], t)
+        add("fluidx_sign_standing", lambda ox: walls(ox) + [put(ox, 6, Y, 6, "oak_sign[waterlogged=true]")], t)
