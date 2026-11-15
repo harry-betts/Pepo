@@ -160,7 +160,9 @@ def run_probe(name, corpus_path, *args):
 
 def diff(vanilla, pumpkin, corpus_lines, limit=10):
     """Compare line-by-line. Returns (n_cases, [(idx, case, vanilla, pumpkin)])."""
-    v, p = vanilla.splitlines(), pumpkin.splitlines()
+    # split on \n only: str.splitlines() also splits on U+0085/U+2028/0x1c.. which can appear raw in outputs
+    v = vanilla[:-1].split("\n") if vanilla.endswith("\n") else vanilla.split("\n") if vanilla else []
+    p = pumpkin[:-1].split("\n") if pumpkin.endswith("\n") else pumpkin.split("\n") if pumpkin else []
     bad = []
     n = max(len(v), len(p))
     for i in range(n):
