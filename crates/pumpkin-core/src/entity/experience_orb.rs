@@ -287,8 +287,12 @@ impl EntityBase for ExperienceOrbEntity {
             .load()
             .is_space_empty(bounding_box.expand(-1.0e-7, -1.0e-7, -1.0e-7));
         self.entity.no_physics.store(no_physics, Ordering::Relaxed);
-        // TODO: isSubmergedIn
-        if !no_physics {
+        // Vanilla `ExperienceOrb.tick`: an orb whose eye is in water floats (float constants), otherwise it falls.
+        if entity.is_submerged_in_water() {
+            velo.x *= f64::from(0.99_f32);
+            velo.y = (velo.y + f64::from(5.0e-4_f32)).min(f64::from(0.06_f32));
+            velo.z *= f64::from(0.99_f32);
+        } else if !no_physics {
             velo.y -= self.get_gravity();
         }
 

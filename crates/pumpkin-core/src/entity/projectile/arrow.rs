@@ -864,12 +864,11 @@ impl EntityBase for ArrowEntity {
                 }
 
                 // Stop the arrow with slight position offset backwards
-                // vanilla: `hit location - delta.normalize() * 0.05000000074505806`
-                let offset = entity.velocity.load().normalize().multiply(
-                    0.050_000_000_745_058_06,
-                    0.050_000_000_745_058_06,
-                    0.050_000_000_745_058_06,
-                );
+                // vanilla steps back by `Math.signum` of the motion on every axis (`signum(0.0)` is 0.0 in Java)
+                let velocity = entity.velocity.load();
+                let sign = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
+                let offset = Vector3::new(sign(velocity.x), sign(velocity.y), sign(velocity.z))
+                    .multiply(0.05, 0.05, 0.05);
                 entity.set_pos(hit_pos.sub(&offset));
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
 

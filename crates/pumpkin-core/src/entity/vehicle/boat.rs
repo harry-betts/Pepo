@@ -26,6 +26,8 @@ const ANIMAL_SEAT_SHIFT: f32 = 0.2;
 /// Vanilla `AbstractBoat.Status`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BoatStatus {
+    /// Vanilla's fields start as `null`, which is not `IN_AIR` (a boat placed in water does not snap to the surface).
+    Unset,
     InWater,
     UnderWater,
     UnderFlowingWater,
@@ -53,8 +55,8 @@ impl BoatEntity {
         entity.blocks_building = true;
         Self {
             vehicle: VehicleEntity::new(entity),
-            status: AtomicCell::new(BoatStatus::InAir),
-            old_status: AtomicCell::new(BoatStatus::InAir),
+            status: AtomicCell::new(BoatStatus::Unset),
+            old_status: AtomicCell::new(BoatStatus::Unset),
             water_level: AtomicCell::new(0.0),
             land_friction: AtomicCell::new(0.0),
             last_yd: AtomicCell::new(0.0),
@@ -259,6 +261,7 @@ impl BoatEntity {
                 friction = 0.45;
             }
             BoatStatus::InAir => friction = 0.9,
+            BoatStatus::Unset => {}
             BoatStatus::OnLand => {
                 friction = self.land_friction.load();
                 if self
