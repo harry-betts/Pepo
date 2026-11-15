@@ -40,6 +40,12 @@ impl LegacyRand {
         }
     }
 
+    /// The raw 48-bit seed (diagnostics, parity traces).
+    #[must_use]
+    pub const fn state(&self) -> u64 {
+        self.seed
+    }
+
     /// Generates the next random value and advances the internal state.
     ///
     /// This implements the core LCG algorithm: `seed = seed * 0x5DEECE66D + 11`

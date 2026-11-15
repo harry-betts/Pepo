@@ -1,0 +1,251 @@
+"""ENB-01 comparison: a seeded random-tick-heavy flat world, vanilla (ParityAgent, `-Dparity.seed`) vs Pumpkin
+(`PUMPKIN_PARITY_SEED`, same value), compared block by block after N ticks.
+
+Both sides start the world with `random_tick_speed 0`, force-load chunks (0,0)..(1,1), settle, only then raise the speed
+and build the scenario with commands (so the world random streams are untouched until the first counted tick; see
+METHODS.md ENB-01 "chunk promotion timing"). Families are strips of one block type each; select with
+`RT_FAMILIES=wheat,sapling` (default: all families that are enabled in FAMILIES). Ticks: `RT_TICKS=1,2,5,20,100`
+(each a separate vanilla+Pumpkin run, the first count that differs is reported with the first differing positions, in
+vanilla sampling order of the section). `RT_SPEED` = randomTickSpeed (default 3000, vanilla default is 3).
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import anvil  # noqa: E402
+import vanilla_world  # noqa: E402
+
+NAME = "random_tick_world"
+AREA = "ENB-01 random ticks, seeded vanilla vs Pumpkin"
+SEED = 123456789
+Y = -60
+
+# family -> commands (relative to a 32x32 area at chunks 0..1; rows are separated so families do not interact)
+FAMILIES = {
+    "wheat": [
+        f"fill 0 {Y-1} 4 31 {Y-1} 5 farmland[moisture=3]",
+        f"fill 0 {Y} 4 31 {Y} 5 wheat[age=0]",
+    ],
+    "beetroot_carrot": [
+        f"fill 0 {Y-1} 8 31 {Y-1} 8 farmland[moisture=7]",
+        f"fill 0 {Y} 8 15 {Y} 8 beetroots[age=0]",
+        f"fill 16 {Y} 8 31 {Y} 8 carrots[age=0]",
+    ],
+    "sapling": [
+        f"fill 0 {Y} 11 31 {Y} 11 oak_sapling[stage=0]",
+        f"fill 0 {Y} 14 31 {Y} 14 birch_sapling[stage=0]",
+    ],
+    "cactus_cane": [
+        f"fill 0 {Y-1} 17 31 {Y-1} 17 sand",
+        *[f"setblock {x} {Y} 17 cactus[age=0]" for x in range(0, 32, 2)],   # spaced: adjacent cacti break each other in vanilla
+        f"fill 0 {Y-1} 20 31 {Y-1} 20 sand",
+        f"fill 1 {Y-1} 21 30 {Y-1} 21 water",   # sugar cane needs adjacent water to survive in vanilla
+        f"fill 2 {Y} 20 29 {Y} 20 sugar_cane[age=0]",
+    ],
+    "grass": [f"fill 0 {Y-1} 0 31 {Y-1} 1 grass_block"],
+    "stems": [
+        f"fill 0 {Y-1} 30 31 {Y-1} 30 farmland[moisture=7]",
+        f"fill 0 {Y} 30 31 {Y} 30 pumpkin_stem[age=0]",
+        f"fill 0 {Y-1} 31 31 {Y-1} 31 farmland[moisture=7]",
+        f"fill 0 {Y} 31 31 {Y} 31 melon_stem[age=0]",
+    ],
+    "fire": [
+        f"fill 0 {Y-1} 23 31 {Y-1} 23 netherrack",
+        # x 1..30: a fire next to the chunk border reads/ignites cells in the unloaded neighbour chunk, which differs
+        f"fill 1 {Y} 23 30 {Y} 23 fire[age=0]",
+        f"fill 1 {Y} 24 30 {Y+2} 24 oak_planks",
+    ],
+    "lava": [
+        # x 4..27: vanilla lava returns when the sampled neighbour chunk is not loaded (chunk 2 is not forced in vanilla,
+        # Pumpkin's `chunk` script op loads it), so keep the row away from the chunk border
+        f"fill 4 {Y+3} 26 27 {Y+3} 26 lava",
+        f"fill 4 {Y} 26 27 {Y+2} 26 oak_planks",
+    ],
+    "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
+    "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
+    "bamboo": [f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
+}
+DEFAULT = ["wheat", "beetroot_carrot", "stems", "cactus_cane", "bamboo", "grass", "copper", "fire", "lava"]
+
+
+def families():
+    sel = os.environ.get("RT_FAMILIES")
+    names = sel.split(",") if sel else DEFAULT
+    if names == ["all"]:
+        names = list(FAMILIES)
+    return names
+
+
+def build_commands():
+    c = [f"fill 0 {Y-3} 0 31 {Y-2} 31 stone", f"fill 0 {Y-1} 0 31 {Y-1} 31 dirt"] if os.environ.get("RT_DIRT", "1") == "1" else []
+    for n in families():
+        c += FAMILIES[n]
+    return c
+
+
+def settle_wait(srv, n):
+    srv.cmd("time query gametime")
+    start = int(srv.wait_for("game time is", 30).split("game time is")[1].split()[0])
+    srv.cmd(f"tick step {n}")
+    end = time.time() + 600
+    while time.time() < end:
+        time.sleep(0.1)
+        srv.cmd("time query gametime")
+        if int(srv.wait_for("game time is", 30).split("game time is")[1].split()[0]) >= start + n:
+            return
+    raise TimeoutError("tick step did not finish")
+
+
+FLAT = {"level-type": "minecraft:flat", "generate-structures": "false",
+        "generator-settings": '{"layers":[{"block":"minecraft:stone","height":1}],"biome":"minecraft:plains","structure_overrides":[]}'}
+
+
+def vanilla_run(label, ticks, speed, lab):
+    root = Path(lab.LOCAL) / "random_tick_world" / f"vanilla-{label}"
+    shutil.rmtree(root, ignore_errors=True)
+    srv = vanilla_world.Server(root, 4242, seeded_random=SEED, extra_props=dict(FLAT))
+    try:
+        srv.wait_for("Done (", 300)
+        srv.cmd("gamerule random_tick_speed 0")
+        srv.wait_for("is now set to", 30)
+        srv.cmd("execute in minecraft:overworld run forceload add 0 0 31 31")
+        srv.wait_for("force loaded", 120)
+        srv.cmd("tick freeze")
+        for _ in range(int(os.environ.get("RT_SETTLE", "40"))):
+            settle_wait(srv, 1)
+            time.sleep(float(os.environ.get("RT_PAUSE", "0.15")))
+        srv.cmd(f"gamerule random_tick_speed {speed}")
+        srv.wait_for("is now set to", 30)
+        srv.cmd("gamerule fire_spread_radius_around_player -1")     # fire/lava only act near a player otherwise
+        srv.wait_for("is now set to", 30)
+        for line in build_commands():
+            srv.cmd(f"execute in minecraft:overworld run {line}")
+            srv.wait_for("block", 30)
+        settle_wait(srv, ticks)
+        srv.cmd("save-all flush")
+        srv.wait_for("Saved the game", 300)
+    finally:
+        srv.stop()
+    if os.environ.get("PARITY_RTRACE"):
+        (root / "rtrace.txt").write_text("".join(l[l.index("[parity-"):] for l in srv.log if "[parity-rt]" in l or "[parity-chunk]" in l or "[parity-fire" in l or "[parity-focus" in l))
+    return root / "world"
+
+
+def pumpkin_run(label, vroot, ticks, speed, lab):
+    root = Path(lab.LOCAL) / "random_tick_world" / f"pumpkin-{label}"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    shutil.copy(vroot / "level.dat", root / "level.dat")
+    if (vroot / "data").exists():
+        shutil.copytree(vroot / "data", root / "data")
+    lines = ["chunk 0 0", "cmd gamerule random_tick_speed 0", "cmd forceload add 0 0 31 31",
+             f"tick {os.environ.get('RT_SETTLE', '40')}", f"cmd gamerule random_tick_speed {speed}",
+             "cmd gamerule fire_spread_radius_around_player -1"]
+    lines += [f"cmd {c}" for c in build_commands()]
+    lines.append(f"tick {ticks}")
+    sp = Path(lab.LOCAL) / "random_tick_world" / f"script-{label}.txt"
+    sp.write_text("\n".join(lines) + "\n")
+    env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED))
+    if os.environ.get("PARITY_RTRACE"):
+        env["PUMPKIN_PARITY_TRACE"] = "1"
+    r = subprocess.run([str(lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True, env=env)
+    if r.returncode:
+        raise RuntimeError("pumpkin redstone failed:\n" + r.stderr[-3000:])
+    (root.parent / f"ptrace-{label}.txt").write_text("\n".join(l for l in r.stderr.splitlines() if l.startswith("[parity-")))
+    return root, r.stderr
+
+
+def blocks(world):
+    """{(x, y, z): block} of non-air blocks above the stone floor in chunks 0..1 of the overworld."""
+    out = {}
+    base = Path(world) / "dimensions" / "minecraft" / "overworld" / "region"
+    for f in sorted(base.glob("r.*.*.mca")):
+        for cx, cz, nbt in anvil.read_region(f):
+            if not (0 <= cx <= 1 and 0 <= cz <= 1):
+                continue
+            for sec in nbt.get("sections", []):
+                sy = sec.get("Y", 0)
+                b = anvil.section_blocks(sec)
+                if not b:
+                    continue
+                for i, name in enumerate(b):
+                    if name in ("minecraft:air", "minecraft:cave_air", "minecraft:stone"):
+                        continue
+                    out[(cx * 16 + (i & 15), sy * 16 + (i >> 8), cz * 16 + ((i >> 4) & 15))] = name
+    return out
+
+
+def trace_diff(vroot, perr, show=6):
+    """RT_TRACE=1 (vanilla -Dparity.rtrace, Pumpkin PUMPKIN_PARITY_TRACE): first differing sampled random tick."""
+    import re
+    v = []
+    for l in (vroot.parent / "rtrace.txt").read_text().splitlines():
+        m = re.match(r"\[parity-rt\] BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} Block\{([^}]*)\}.* random=(\S+)", l)
+        if m:
+            v.append(("rt",) + tuple(m.groups()[:3]) + (m.group(4), m.group(5)))
+        elif l.startswith("[parity-fire"):
+            m = re.match(r"\[parity-(fire\w*)\] (?:Mutable)?BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} random=(\S+)", l)
+            v.append(m.groups())
+        elif l.startswith("[parity-chunk]"):
+            m = re.search(r"\[(-?\d+), (-?\d+)\] random=(\S+)", l)
+            v.append(("chunk",) + tuple(m.groups()))
+    p = []
+    for l in perr.splitlines():
+        t = l.split()
+        if l.startswith("[parity-rt]"):
+            p.append(("rt", t[1], t[2], t[3], "minecraft:" + t[4], t[5].removeprefix("random=")))
+        elif l.startswith("[parity-fire"):
+            p.append((t[0][len("[parity-"):-1], t[1], t[2], t[3], t[4].removeprefix("random=")))
+        elif l.startswith("[parity-chunk]"):
+            p.append(("chunk", t[1], t[2], t[3].removeprefix("random=")))
+    def trim(ev):
+        while len(ev) > 1 and ev[0][0] == "chunk" and ev[1][0] != "rt":
+            ev = ev[1:]
+        return ev
+    v, p = trim(v), trim(p)
+    print(f"    trace: vanilla {len(v)} events, pumpkin {len(p)} events")
+    for i, (a, b) in enumerate(zip(v, p)):
+        if a != b:
+            print(f"    first trace divergence at event {i}: vanilla {a} pumpkin {b}")
+            print(f"       vanilla ctx {v[max(0, i - 2):i + 3]}")
+            print(f"       pumpkin ctx {p[max(0, i - 2):i + 3]}")
+            return
+    if len(v) != len(p):
+        print(f"    traces agree on the common prefix of {min(len(v), len(p))}; lengths differ")
+
+
+def run(lab_, fresh=False, show=8):
+    empty = Path(lab_.LOCAL) / "empty.txt"
+    empty.parent.mkdir(parents=True, exist_ok=True)
+    empty.write_text("\n")
+    anvil.set_defaults(lab_.run_oracle("BlockDefaults", empty).splitlines())
+    speed = int(os.environ.get("RT_SPEED", "3000"))
+    ticks_list = [int(t) for t in os.environ.get("RT_TICKS", "1,5,20,60").split(",")]
+    print(f"  families={families()} speed={speed} ticks={ticks_list}")
+    bad = 0
+    cases = 0
+    for t in ticks_list:
+        vroot = vanilla_run(f"t{t}", t, speed, lab_)
+        proot, err = pumpkin_run(f"t{t}", vroot, t, speed, lab_)
+        for l in err.splitlines():
+            if "command failed" in l:
+                print("    pumpkin:", l[:200])
+        v, p = blocks(vroot), blocks(proot / "")
+        cases += 1
+        diff = sorted((k for k in set(v) | set(p) if v.get(k) != p.get(k)), key=lambda k: (k[1], k[2], k[0]))
+        print(f"  ticks={t}: vanilla {len(v)} blocks, pumpkin {len(p)} blocks, {len(diff)} differ")
+        if os.environ.get("PARITY_RTRACE"):
+            trace_diff(vroot, err)
+        if diff:
+            bad += 1
+            for k in diff[:show]:
+                print(f"     {k}: vanilla={v.get(k)} pumpkin={p.get(k)}")
+            if os.environ.get("RT_CONTINUE") != "1":
+                print(f"  FIRST DIVERGENCE at tick count {t} (previous counts matched: {ticks_list[:ticks_list.index(t)]})")
+                break
+    return {"cases": cases, "mismatches": bad}

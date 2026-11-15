@@ -1,5 +1,6 @@
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
 import java.lang.classfile.MethodModel;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
@@ -36,6 +37,24 @@ public class ParityAgent {
                     if ("net/minecraft/server/level/DistanceManager".equals(name) && SORT_CHUNKS) {
                         return rewriteEntityTicking(b);
                     }
+                    if (RTRACE && "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase".equals(name)) {
+                        return prologue(b, "randomTick", 1, 2, "rt", "ServerLevel");
+                    }
+                    if (RTRACE && "net/minecraft/world/level/block/FireBlock".equals(name)) {
+                        byte[] t = prologue(b, "tick", 2, 3, "fire");
+                        t = prologue(t, "checkBurnOut", 1, 2, "fireburn");
+                        t = prologue(t, "onPlace", 2, 3, "fireplace");
+                        return prologue(t, "getIgniteOdds", 1, 2, "fireodds", "LevelReader");
+                    }
+                    if (RTRACE && FOCUS_POS != null && "net/minecraft/world/level/levelgen/LegacyRandomSource".equals(name)) {
+                        return prologueThis(b, "next", "draw");
+                    }
+                    if (RTRACE && "net/minecraft/world/level/material/LavaFluid".equals(name)) {
+                        return prologue(b, "randomTick", 1, 2, "fireburn_lava", "ServerLevel");
+                    }
+                    if (RTRACE && "net/minecraft/server/level/ServerLevel".equals(name)) {
+                        return prologue(b, "tickChunk", 0, 1, "chunk");
+                    }
                     if ("net/minecraft/util/RandomSource".equals(name)) {
                         return rewrite(b, "createThreadLocalInstance", "net.minecraft.world.level.levelgen.SingleThreadedRandomSource");
                     }
@@ -50,6 +69,53 @@ public class ParityAgent {
             Runtime.getRuntime().addShutdownHook(new Thread(() -> Seed.COUNTS.forEach(
                     (k, v) -> System.err.println("[parity-seed] stream '" + k + "' draws=" + v.get()))));
         }
+    }
+
+    /** Opt-in -Dparity.rtrace=1: log every block randomTick (state + pos) and every ServerLevel.tickChunk (chunk). */
+    /** -Dparity.rtrace.at=x,y,z: print every Level.random draw (with callers) made while that random-tick position runs. */
+    static final String FOCUS_POS = System.getProperty("parity.rtrace.at");
+
+    static byte[] prologueThis(byte[] bytes, String method, String hook) {
+        ClassFile cf = ClassFile.of();
+        ClassModel cm = cf.parse(bytes);
+        ClassDesc seed = ClassDesc.of("ParityAgent$Seed");
+        ClassDesc obj = ClassDesc.of("java.lang.Object");
+        return cf.transformClass(cm, ClassTransform.transformingMethodBodies(mm -> mm.methodName().equalsString(method),
+                java.lang.classfile.CodeTransform.ofStateful(() -> {
+                    boolean[] done = {false};
+                    return (cb, ce) -> {
+                        if (!done[0] && ce instanceof java.lang.classfile.Instruction) {
+                            done[0] = true;
+                            cb.aload(0).invokestatic(seed, hook, MethodTypeDesc.of(CD_void, obj));
+                        }
+                        cb.with(ce);
+                    };
+                })));
+    }
+
+    static final boolean RTRACE = System.getProperty("parity.rtrace") != null;
+
+    /** Insert `Seed.<hook>(this, local<arg>)` at the start of method `method`. */
+    static byte[] prologue(byte[] bytes, String method, int argA, int arg, String hook) {
+        return prologue(bytes, method, argA, arg, hook, "");
+    }
+
+    static byte[] prologue(byte[] bytes, String method, int argA, int arg, String hook, String desc) {
+        ClassFile cf = ClassFile.of();
+        ClassModel cm = cf.parse(bytes);
+        ClassDesc seed = ClassDesc.of("ParityAgent$Seed");
+        ClassDesc obj = ClassDesc.of("java.lang.Object");
+        return cf.transformClass(cm, ClassTransform.transformingMethodBodies(mm -> mm.methodName().equalsString(method) && mm.methodType().stringValue().contains(desc),
+                java.lang.classfile.CodeTransform.ofStateful(() -> {
+                    boolean[] done = {false};
+                    return (cb, ce) -> {
+                        if (!done[0] && ce instanceof java.lang.classfile.Instruction) {
+                            done[0] = true;
+                            cb.aload(argA).aload(arg).invokestatic(seed, hook, MethodTypeDesc.of(CD_void, obj, obj));
+                        }
+                        cb.with(ce);
+                    };
+                })));
     }
 
     /** Entity-ticking chunk order: sorted by chunk key (default) instead of fastutil hash-table order, which depends on
@@ -105,6 +171,10 @@ public class ParityAgent {
      */
     public static final class Seed {
         static final long BASE = Long.parseLong(System.getProperty("parity.seed"));
+        /** Opt-in (-Dparity.draw.log=N): print the first N Server-thread draws with their callers, so Pumpkin can map
+         *  `Level.random`/`Level.randValue` to a draw index. */
+        static final long DRAWLOG_MAX = Long.parseLong(System.getProperty("parity.draw.log", "0"));
+        static final boolean DRAWLOG = DRAWLOG_MAX > 0;
         static final ConcurrentHashMap<String, AtomicLong> COUNTS = new ConcurrentHashMap<>();
         static final ThreadLocal<long[]> STATE = new ThreadLocal<>();
         static final ThreadLocal<AtomicLong> COUNT = new ThreadLocal<>();
@@ -133,6 +203,61 @@ public class ParityAgent {
             }
         }
 
+        static volatile boolean focus;
+
+        public static void draw(Object src) {
+            if (focus) {
+                StringBuilder sb = new StringBuilder("[parity-focusdraw]");
+                StackWalker.getInstance().walk(fr -> fr.skip(1).limit(7).map(f -> f.getClassName().replaceAll(".*\\.", "") + "." + f.getMethodName())
+                        .collect(java.util.stream.Collectors.toList())).forEach(x -> sb.append(' ').append(x));
+                System.err.println(sb);
+            }
+        }
+
+        public static void rt(Object level, Object pos) {
+            net.minecraft.core.BlockPos bp = (net.minecraft.core.BlockPos) pos;
+            focus = FOCUS_POS != null && (bp.getX() + "," + bp.getY() + "," + bp.getZ()).equals(FOCUS_POS);
+            System.err.println("[parity-rt] " + pos + " " + ((net.minecraft.world.level.Level) level).getBlockState((net.minecraft.core.BlockPos) pos)
+                    + " random=" + randomState(level));
+        }
+
+        /** 48-bit LCG seed of `Level.random` (a LegacyRandomSource: `RandomSource.create()`), hex. */
+        static String randomState(Object level) {
+            try {
+                Object rs = ((net.minecraft.world.level.Level) level).getRandom();
+                java.lang.reflect.Field f = rs.getClass().getDeclaredField("seed");
+                f.setAccessible(true);
+                return Long.toHexString(((java.util.concurrent.atomic.AtomicLong) f.get(rs)).get());
+            } catch (Throwable t) {
+                return "?" + t;
+            }
+        }
+
+        public static void fire(Object level, Object pos) {
+            System.err.println("[parity-fire] " + pos + " random=" + randomState(level));
+        }
+
+        public static void fireburn(Object level, Object pos) {
+            System.err.println("[parity-fireburn] " + pos + " random=" + randomState(level));
+        }
+
+        public static void fireburn_lava(Object level, Object pos) {
+            System.err.println("[parity-firelava] " + pos + " random=" + randomState(level));
+        }
+
+        public static void fireplace(Object level, Object pos) {
+            System.err.println("[parity-fireplace] " + pos + " random=" + randomState(level));
+        }
+
+        public static void fireodds(Object level, Object pos) {
+            System.err.println("[parity-fireodds] " + pos + " random=" + randomState(level));
+        }
+
+        public static void chunk(Object level, Object chunk) {
+            focus = false;
+            System.err.println("[parity-chunk] " + ((net.minecraft.world.level.chunk.LevelChunk) chunk).getPos() + " random=" + randomState(level));
+        }
+
         public static long next() {
             long[] st = STATE.get();
             if (st == null) {
@@ -141,9 +266,16 @@ public class ParityAgent {
                 STATE.set(st);
                 COUNT.set(COUNTS.computeIfAbsent(key, k -> new AtomicLong()));
             }
-            COUNT.get().incrementAndGet();
+            long n = COUNT.get().incrementAndGet();
             st[0] += 0x9e3779b97f4a7c15L;
-            return mix(st[0]);
+            long v = mix(st[0]);
+            if (DRAWLOG && Thread.currentThread().getName().startsWith("Server thread") && n <= DRAWLOG_MAX) {
+                StringBuilder sb = new StringBuilder("[parity-draw] #" + n + " value=" + v + " via");
+                StackWalker.getInstance().walk(fr -> fr.skip(2).limit(6).map(f -> f.getClassName().replaceAll(".*\\.", "") + "." + f.getMethodName())
+                        .collect(java.util.stream.Collectors.toList())).forEach(x -> sb.append(' ').append(x));
+                System.err.println(sb);
+            }
+            return v;
         }
     }
 }

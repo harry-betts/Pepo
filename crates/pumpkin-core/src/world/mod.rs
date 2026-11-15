@@ -44,6 +44,7 @@ pub mod random_sequences;
 pub mod stopwatches;
 pub mod time;
 pub mod village_siege;
+pub mod world_random;
 pub mod wandering_trader_spawner;
 
 use crate::block::RandomTickArgs;
@@ -282,6 +283,8 @@ pub struct World {
     pub spawn_state: ArcSwap<SpawnState>,
     natural_spawn_chunk_cache: std::sync::Mutex<NaturalSpawnChunkCache>,
     pub active_chunks: RwLock<Arc<FxHashSet<Vector2<i32>>>>,
+    /// vanilla `Level.random` / `Level.randValue` (see `world_random`).
+    world_random: std::sync::Mutex<world_random::WorldRandom>,
     pub(crate) navigation_change_sequence: std::sync::atomic::AtomicU64,
     /// Entities spawned by ticking entities, with their sequential order.
     tick_spawns: std::sync::Mutex<Vec<(u64, i32)>>,
@@ -436,6 +439,7 @@ impl World {
                 300,
             )),
             level_time: std::sync::Mutex::new(LevelTime::new()),
+            world_random: std::sync::Mutex::new(world_random::WorldRandom::new(&dimension)),
             dimension,
             weather: std::sync::Mutex::new(Weather::new()),
             block_registry,
@@ -2411,14 +2415,12 @@ impl World {
     pub fn tick_chunks(self: &Arc<Self>) {
         const BATCH_SIZE: usize = 32;
         const INHABITED_TIME_BATCH_SIZE: usize = 1024;
-        let random_tick_speed = self.level_info.load().game_rules.random_tick_speed;
-
         let active_chunks = self
             .active_chunks
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        let tick_data = self.level.get_tick_data(&active_chunks, random_tick_speed);
+        let tick_data = self.level.get_tick_data();
 
         // 1. Scheduled block ticks run sequentially in (priority, sub-tick order), like vanilla
         // `LevelTicks`: a tick reads and writes its neighbours and schedules follow-up ticks, so
@@ -2445,46 +2447,6 @@ impl World {
                 pumpkin_fluid.on_scheduled_tick(self, fluid, &pos);
             }
         }
-
-        // 3. Parallel Random Ticks via Rayon
-        let world = self.clone();
-        tick_data
-            .random_ticks
-            .par_chunks(BATCH_SIZE)
-            .for_each(|batch| {
-                let world = world.clone();
-                for scheduled_tick in batch {
-                    let pos = scheduled_tick.position;
-                    let (block, fluid) =
-                        match (scheduled_tick.tick_block, scheduled_tick.tick_fluid) {
-                            (true, true) => {
-                                let (b, f) = world.get_block_and_fluid(&pos);
-                                (Some(b), Some(f))
-                            }
-                            (true, false) => (Some(world.get_block(&pos)), None),
-                            (false, true) => (None, Some(world.get_fluid(&pos))),
-                            (false, false) => (None, None),
-                        };
-
-                    if let Some(block) = block
-                        && let Some(pumpkin_block) =
-                            world.block_registry.get_pumpkin_block(block.id)
-                    {
-                        pumpkin_block.random_tick(RandomTickArgs {
-                            world: &world,
-                            block,
-                            position: &pos,
-                        });
-                    }
-
-                    if let Some(fluid) = fluid
-                        && let Some(pumpkin_fluid) =
-                            world.block_registry.get_pumpkin_fluid(fluid.id)
-                    {
-                        pumpkin_fluid.random_tick(fluid, &world, &pos);
-                    }
-                }
-            });
 
         // 4. Calculate Spawn List (Sequential setup)
         let spawn_state = self.spawn_state.load();
@@ -2522,6 +2484,9 @@ impl World {
             self.wandering_trader_spawner.tick(self);
         }
 
+        // 6. Random ticks (vanilla `ServerChunkCache.tickChunks` -> `ServerLevel.tickChunk` per block-ticking chunk).
+        self.random_tick_chunks(&active_chunks);
+
         // Batch these cheap lookups and atomic increments to avoid waking Rayon
         // workers for tiny tasks every tick, while retaining parallelism for large sets.
         let loaded_chunks = self.level.loaded_chunks.clone();
@@ -2534,6 +2499,179 @@ impl World {
                     chunk.inhabited_time.fetch_add(1, Relaxed);
                 }
             });
+    }
+
+    /// The shared world random stream (vanilla `Level.random`), see `world_random`.
+    pub fn world_random(&self) -> std::sync::MutexGuard<'_, world_random::WorldRandom> {
+        self.world_random
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// vanilla `Level.random.nextInt(bound)`.
+    pub fn random_int(&self, bound: i32) -> i32 {
+        self.world_random().random.next_bounded_i32(bound)
+    }
+
+    /// Runs `f` with the world stream (vanilla `Level.random`) wrapped as a `RandomGenerator`. The stream is moved out of
+    /// the mutex for the duration of `f` (a nested `random_int` from a callback inside `f` would see a scratch stream
+    /// instead; tree placement does not draw from the world stream).
+    pub fn with_world_random_generator<R>(
+        &self,
+        f: impl FnOnce(&mut pumpkin_util::random::RandomGenerator) -> R,
+    ) -> R {
+        let taken = std::mem::replace(
+            &mut self.world_random().random,
+            pumpkin_util::random::legacy_rand::LegacyRand::from_seed(get_seed()),
+        );
+        let mut generator = pumpkin_util::random::RandomGenerator::Legacy(taken);
+        let result = f(&mut generator);
+        if let pumpkin_util::random::RandomGenerator::Legacy(l) = generator {
+            self.world_random().random = l;
+        }
+        result
+    }
+
+    /// vanilla `Direction.Plane.HORIZONTAL.getRandomDirection(level.random)`.
+    pub fn random_horizontal(&self) -> pumpkin_data::block_properties::HorizontalFacing {
+        let dirs = pumpkin_data::BlockDirection::horizontal_worldgen();
+        dirs[self.random_int(dirs.len() as i32) as usize]
+    }
+
+    /// vanilla `Level.random.nextFloat()`.
+    pub fn random_float(&self) -> f32 {
+        self.world_random().random.next_f32()
+    }
+
+    /// vanilla `Level.random.nextDouble()`.
+    pub fn random_double(&self) -> f64 {
+        self.world_random().random.next_f64()
+    }
+
+    /// vanilla `Level.random.nextBoolean()`.
+    pub fn random_bool(&self) -> bool {
+        self.world_random().random.next_bool()
+    }
+
+    /// Runs the block and fluid `randomTick` callbacks of one sampled position (vanilla `ServerLevel.tickChunk` body).
+    fn run_random_tick(self: &Arc<Self>, pos: &BlockPos) {
+        let (block, fluid) = self.get_block_and_fluid(pos);
+        let state = self.get_block_state_id(pos);
+        if world_random::parity_trace() {
+            eprintln!(
+                "[parity-rt] {} {} {} {} random={:x}",
+                pos.0.x,
+                pos.0.y,
+                pos.0.z,
+                block.name,
+                self.world_random().random.state()
+            );
+        }
+        if pumpkin_data::block_properties::has_random_ticks(state)
+            && let Some(pumpkin_block) = self.block_registry.get_pumpkin_block(block.id)
+        {
+            pumpkin_block.random_tick(RandomTickArgs {
+                world: self,
+                block,
+                position: pos,
+            });
+        }
+        // vanilla `LiquidBlock.randomTick` forwards to `FluidState.randomTick` (so a sampled lava block runs the fluid
+        // callback twice: once as the block's randomTick and once from `ServerLevel.tickChunk`'s fluid step).
+        if (block == &Block::LAVA || block == &Block::WATER)
+            && pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
+            && let Some(pumpkin_fluid) = self.block_registry.get_pumpkin_fluid(fluid.id)
+        {
+            pumpkin_fluid.random_tick(fluid, self, pos);
+        }
+        // vanilla re-reads the fluid state of the state it sampled before the block callback; a callback that changed
+        // the block is not visible to the fluid check.
+        if pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
+            && let Some(pumpkin_fluid) = self.block_registry.get_pumpkin_fluid(fluid.id)
+        {
+            pumpkin_fluid.random_tick(fluid, self, pos);
+        }
+    }
+
+    /// Vanilla `ServerChunkCache.tickChunks` -> `ServerLevel.tickChunk`.
+    ///
+    /// Chunks are processed in vanilla order (ascending `ChunkPos.asLong`, i.e. z then x as unsigned). Per chunk
+    /// `randomTickSpeed` `random.nextInt(48)` precipitation draws come first, then per randomly-ticking section
+    /// `randomTickSpeed` positions from the `randValue` LCG, each followed immediately by the block and fluid callbacks
+    /// (they run on the tick thread, sequentially, so one callback sees the changes of the previous one and the shared
+    /// stream is consumed in vanilla order). Precipitation (ice/snow/cauldron fill) is not implemented, only its
+    /// draws are (KNOWN_ISSUES).
+    fn random_tick_chunks(self: &Arc<Self>, active_chunks: &FxHashSet<Vector2<i32>>) {
+        let speed = self.level_info.load().game_rules.random_tick_speed.max(0);
+        if speed == 0 || active_chunks.is_empty() {
+            return;
+        }
+        // Seeded parity mode: strictly vanilla order and interleaving. Production (no PUMPKIN_PARITY_SEED): positions are
+        // sampled the same way but the callbacks run in parallel afterwards (performance first; same distribution,
+        // not vanilla ordering; see DEVIATIONS.md).
+        let sequential = world_random::parity_seed().is_some();
+        let mut deferred: Vec<BlockPos> = Vec::new();
+        let mut order: Vec<Vector2<i32>> = active_chunks.iter().copied().collect();
+        order.sort_unstable_by_key(|p| (p.y, p.x as u32));
+        for pos in order {
+            let (chunk_x, chunk_z) = (pos.x * 16, pos.y * 16);
+            if world_random::parity_trace() {
+                let st = self.world_random().random.state();
+                eprintln!("[parity-chunk] {} {} random={st:x}", pos.x, pos.y);
+            }
+            {
+                let mut wr = self.world_random();
+                for _ in 0..speed {
+                    if wr.random.next_bounded_i32(48) == 0 {
+                        wr.block_random_pos(chunk_x, 0, chunk_z, 15);
+                    }
+                }
+            }
+            let Some((section_count, min_y)) = self
+                .level
+                .loaded_chunks
+                .get(&pos)
+                .map(|c| (c.section.count, c.section.min_y))
+            else {
+                continue;
+            };
+            for i in 0..section_count {
+                let ticking = self.level.loaded_chunks.get(&pos).is_some_and(|c| {
+                    c.section
+                        .randomly_ticking_mask
+                        .load(std::sync::atomic::Ordering::Relaxed)
+                        & (1 << i)
+                        != 0
+                });
+                if !ticking {
+                    continue;
+                }
+                let y_base = min_y + (i as i32 * 16);
+                for _ in 0..speed {
+                    let (x, y, z) = self
+                        .world_random()
+                        .block_random_pos(chunk_x, y_base, chunk_z, 15);
+                    let block_pos = BlockPos::new(x, y, z);
+                    let state = self.get_block_state_id(&block_pos);
+                    if pumpkin_data::block_properties::has_random_ticks(state)
+                        || pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
+                    {
+                        if sequential {
+                            self.run_random_tick(&block_pos);
+                        } else {
+                            deferred.push(block_pos);
+                        }
+                    }
+                }
+            }
+        }
+        if !deferred.is_empty() {
+            deferred.par_chunks(32).for_each(|batch| {
+                for pos in batch {
+                    self.run_random_tick(pos);
+                }
+            });
+        }
     }
 
     pub fn contains_any_liquid(&self, bounding_box: BoundingBox) -> bool {
@@ -5903,6 +6041,18 @@ impl World {
                 block_moved,
             );
         } else if !flags.contains(BlockFlags::SKIP_BLOCK_ADDED_CALLBACK)
+            && new_block.id == Block::FIRE.id
+        {
+            // vanilla `FireBlock.onPlace` also runs for age/shape changes of an existing fire and draws
+            // `getFireTickDelay(level.random)` for its scheduleTick (deduplicated).
+            self.on_block_placed(
+                position,
+                new_block,
+                block_state_id,
+                replaced_block_state_id,
+                block_moved,
+            );
+        } else if !flags.contains(BlockFlags::SKIP_BLOCK_ADDED_CALLBACK)
             && (new_block.id == Block::WATER.id || new_block.id == Block::LAVA.id)
         {
             // Vanilla `LevelChunk.setBlockState` runs `onPlace` for every state change, so a liquid whose level
@@ -6458,12 +6608,16 @@ impl World {
         }
 
         let half_height = f64::from(EntityType::ITEM.dimension[1]) / 2.0;
+        // vanilla `Block.popResource`: three `Mth.nextDouble(level.random, -0.25, 0.25)` draws, x then y then z.
         let spawn_pos = {
-            let mut r = rand::rng();
+            let mut wr = self.world_random();
+            let dx = wr.random.next_f64() * 0.5 - 0.25;
+            let dy = wr.random.next_f64() * 0.5 - 0.25;
+            let dz = wr.random.next_f64() * 0.5 - 0.25;
             Vector3::new(
-                f64::from(pos.0.x) + 0.5 + r.random_range(-0.25..0.25),
-                f64::from(pos.0.y) + 0.5 + r.random_range(-0.25..0.25) - half_height,
-                f64::from(pos.0.z) + 0.5 + r.random_range(-0.25..0.25),
+                f64::from(pos.0.x) + 0.5 + dx,
+                f64::from(pos.0.y) + 0.5 + dy - half_height,
+                f64::from(pos.0.z) + 0.5 + dz,
             )
         };
 
