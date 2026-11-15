@@ -1,5 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
+use pumpkin_inventory::screen_handler::ScreenHandler as _;
 
 impl JavaClient {
     pub fn handle_select_trade(&self, player: &Arc<Player>, packet: &SSelectTrade) {
@@ -29,7 +30,8 @@ impl JavaClient {
             .as_any_mut()
             .downcast_mut::<MerchantScreenHandler>()
         {
-            merchant.set_selected_offer(packet.selected_slot.0 as usize);
+            merchant.select_trade(packet.selected_slot.0);
+            merchant.send_content_updates();
         }
     }
 }
