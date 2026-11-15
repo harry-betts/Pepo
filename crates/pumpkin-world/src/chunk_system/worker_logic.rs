@@ -291,6 +291,11 @@ pub fn run_generation(
             portal_ref,
             &level.lighting_config,
         );
+        for chunk in &mut cache.chunks {
+            if let Chunk::Proto(proto) = chunk {
+                proto.compact();
+            }
+        }
         cache // Return cache on success
     }));
 

@@ -13,6 +13,7 @@ pub mod height_provider;
 pub mod noise;
 pub mod positions;
 pub mod proto_chunk;
+pub(crate) mod proto_blocks;
 pub mod proto_chunk_test;
 pub mod rule;
 pub mod structure;
