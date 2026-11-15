@@ -111,8 +111,8 @@ def register(add, ctx):
               "glass", "ice", "packed_ice", "leaves", "oak_leaves", "barrier", "soul_sand", "snow[layers=1]", "snow[layers=8]", "oak_fence", "oak_trapdoor[open=false,half=bottom]",
               "oak_trapdoor[open=true,half=bottom]", "white_carpet", "honey_block", "slime_block", "hopper", "chest", "cauldron", "farmland", "dirt_path", "glass_pane",
               "scaffolding", "lily_pad", "water", "lava", "air", "kelp", "composter", "end_portal_frame", "enchanting_table", "bell", "anvil", "campfire", "lantern",
-              "oak_sign", "torch", "cobblestone_wall", "iron_bars", "chain[axis=y]", "sea_pickle", "turtle_egg", "powder_snow", "sculk_sensor", "cake", "bed", "bamboo",
-              "grass_block", "magma_block", "iron_door", "bubble_column", "piston[facing=up,extended=false]", "dragon_egg", "heavy_core", "mud", "pointed_dripstone[vertical_direction=up]"]
+              "oak_sign", "torch", "cobblestone_wall", "iron_bars", "chain[axis=y]", "sea_pickle", "turtle_egg", "powder_snow", "sculk_sensor", "cake", "bamboo",
+              "grass_block", "magma_block", "bubble_column", "piston[facing=up,extended=false]", "dragon_egg", "heavy_core", "mud", "pointed_dripstone[vertical_direction=up]"]
     for src in ("water", "lava"):
         for blk in floors:
             def b(ox, src=src, blk=blk):
@@ -128,15 +128,15 @@ def register(add, ctx):
                                                           f"setblock {ox + 6} {Y} 6 air"])
 
     # ------------------------------------------------------------------ flowing onto / falling onto block families
-    fam = ["short_grass", "tall_grass[half=lower]", "fern", "large_fern[half=lower]", "dead_bush", "poppy", "dandelion", "oak_sapling", "torch", "wall_torch[facing=east]",
+    fam = ["short_grass", "fern", "dead_bush", "poppy", "dandelion", "oak_sapling", "torch", "wall_torch[facing=east]",
            "redstone_torch", "redstone_wall_torch[facing=east]", "soul_torch", "rail", "powered_rail", "detector_rail", "activator_rail", "oak_sign", "oak_wall_sign[facing=east]",
-           "oak_hanging_sign", "stone_button[face=floor]", "lever[face=floor]", "white_carpet", "oak_door[half=lower,facing=east]", "iron_door[half=lower,facing=east]",
+           "oak_hanging_sign", "stone_button[face=floor]", "lever[face=floor]", "white_carpet",
            "oak_trapdoor[open=true,facing=east]", "oak_slab[type=bottom]", "oak_slab[type=top]", "oak_slab[type=double]", "oak_stairs[facing=east]", "snow[layers=1]", "snow[layers=5]",
            "vine[east=true]", "ladder[facing=east]", "cobweb", "redstone_wire", "repeater[facing=east]", "comparator[facing=east]", "tripwire", "tripwire_hook[facing=east]", "cactus",
            "sugar_cane", "fire", "soul_fire", "nether_wart", "wheat[age=3]", "pumpkin_stem", "lily_pad", "kelp", "seagrass", "tall_seagrass[half=lower]", "sea_pickle", "candle",
-           "turtle_egg", "red_bed[part=foot,facing=east]", "white_banner", "skeleton_skull", "flower_pot", "potted_poppy", "anvil", "chest", "lantern", "chain[axis=y]",
+           "turtle_egg", "white_banner", "skeleton_skull", "flower_pot", "potted_poppy", "anvil", "chest", "lantern", "chain[axis=y]",
            "oak_fence", "cobblestone_wall", "glass_pane", "iron_bars", "end_rod", "lightning_rod", "cauldron", "hopper", "scaffolding", "powder_snow", "moss_carpet",
-           "big_dripleaf", "small_dripleaf[half=lower]", "bamboo", "cave_vines", "glow_lichen[down=true]", "sculk_vein[down=true]", "hanging_roots", "spore_blossom",
+           "big_dripleaf", "bamboo", "cave_vines", "glow_lichen[down=true]", "sculk_vein[down=true]", "hanging_roots", "spore_blossom",
            "frogspawn", "oak_pressure_plate", "stone_pressure_plate", "light_weighted_pressure_plate", "oak_fence_gate", "oak_leaves", "glass", "ice", "stone", "sand",
            "gravel", "tnt", "sponge", "wet_sponge", "sweet_berry_bush", "cocoa[facing=east]", "end_portal_frame", "nether_portal", "bubble_column", "water", "lava",
            "pale_moss_carpet", "leaf_litter", "firefly_bush", "bush", "short_dry_grass", "tall_dry_grass", "wildflowers", "cactus_flower", "dried_ghast", "copper_torch"]
@@ -147,13 +147,23 @@ def register(add, ctx):
         fl(f"fluidx_onto_lava_{nm}", (100,), lambda ox, blk=blk: [put(ox, 3, Y, 6, "lava"), put(ox, 4, Y, 6, blk), put(ox, 6, Y, 6, blk), put(ox, 6, Y + 1, 6, "lava") if False else put(ox, 9, Y, 6, blk)])
         fl(f"fluidx_fall_lava_{nm}", (100,), lambda ox, blk=blk: [put(ox, 6, Y, 6, blk), put(ox, 6, Y + 1, 6, "lava")])
 
+    dbl = {"tall_grass": ("tall_grass[half=lower]", "tall_grass[half=upper]"), "large_fern": ("large_fern[half=lower]", "large_fern[half=upper]"),
+           "oak_door": ("oak_door[half=lower,facing=east]", "oak_door[half=upper,facing=east]"), "iron_door": ("iron_door[half=lower,facing=east]", "iron_door[half=upper,facing=east]"),
+           "small_dripleaf": ("small_dripleaf[half=lower]", "small_dripleaf[half=upper]"), "sunflower": ("sunflower[half=lower]", "sunflower[half=upper]"),
+           "red_bed": ("red_bed[part=foot,facing=east]", "red_bed[part=head,facing=east]")}
+    for nm, (lo, up) in dbl.items():
+        two = (lambda ox, lo=lo, up=up, nm=nm, dx=0: [put(ox, 4, Y, 6, lo), put(ox, 4 + (1 if nm == "red_bed" else 0), Y + (0 if nm == "red_bed" else 1), 6, up)])
+        fl(f"fluidx_onto_water_double_{nm}", (25,), lambda ox, lo=lo, up=up, nm=nm: [put(ox, 3, Y, 6, "water"), put(ox, 4, Y, 6, lo), put(ox, 5 if nm == "red_bed" else 4, Y if nm == "red_bed" else Y + 1, 6, up)])
+        fl(f"fluidx_fall_water_double_{nm}", (25,), lambda ox, lo=lo, up=up, nm=nm: [put(ox, 6, Y, 6, lo), put(ox, 7 if nm == "red_bed" else 6, Y if nm == "red_bed" else Y + 1, 6, up), put(ox, 6, Y + 2, 6, "water")])
+        fl(f"fluidx_onto_lava_double_{nm}", (100,), lambda ox, lo=lo, up=up, nm=nm: [put(ox, 3, Y, 6, "lava"), put(ox, 4, Y, 6, lo), put(ox, 5 if nm == "red_bed" else 4, Y if nm == "red_bed" else Y + 1, 6, up)])
+
     # ------------------------------------------------------------------ waterlogging
     wl = ["oak_slab[type=bottom]", "oak_slab[type=top]", "oak_slab[type=double]", "oak_stairs[facing=east,half=bottom]", "oak_stairs[facing=west,half=top,shape=inner_left]",
           "oak_fence", "glass_pane", "iron_bars", "chain[axis=x]", "lantern", "soul_lantern[hanging=true]", "campfire", "oak_sign", "oak_wall_sign[facing=east]", "ladder[facing=north]",
           "scaffolding", "sea_pickle[pickles=3]", "candle[candles=2]", "conduit", "lightning_rod[facing=up]", "chest", "ender_chest", "barrier", "tube_coral_fan", "tube_coral_wall_fan[facing=east]",
           "big_dripleaf", "pointed_dripstone[vertical_direction=up]", "oak_trapdoor[open=false,half=bottom]", "oak_trapdoor[open=true,half=top,facing=east]", "cobblestone_wall",
           "decorated_pot", "sculk_sensor", "calibrated_sculk_sensor", "sculk_shrieker", "amethyst_cluster[facing=up]", "glow_lichen[down=true]", "sculk_vein[down=true]",
-          "mangrove_roots", "hanging_roots", "copper_grate", "oak_hanging_sign", "heavy_core", "oak_fence_gate", "stone", "glass", "dirt", "hopper", "cauldron", "oak_door[half=lower]",
+          "mangrove_roots", "hanging_roots", "copper_grate", "oak_hanging_sign", "heavy_core", "oak_fence_gate", "stone", "glass", "dirt", "hopper", "cauldron",
           "copper_chest", "resin_clump[down=true]", "cave_vines", "end_rod", "bell[attachment=floor]", "composter", "stonecutter", "lectern", "chain[axis=y]"]
     for blk in wl:
         nm = blk.split("[")[0] + ("_" + blk.split("[")[1].split("=")[1].split(",")[0].rstrip("]") if "[" in blk else "")
@@ -386,10 +396,7 @@ def register(add, ctx):
     feeds["kelp_plant_air"] = lambda ox: [put(ox, 5, Y - 1, 6, "dirt"), put(ox, 5, Y, 6, "kelp_plant"), put(ox, 5, Y + 1, 6, "kelp[age=3]")]
     for nm, f in feeds.items():
         fl(f"fluidx_feed_{nm}", tuple(range(1, 17)) if nm.endswith("_air") else (1, 3, 7, 12) if nm.startswith("kelp_") else tuple(range(3, 16)), f)
-    for t in range(1, 9):
-        add("fluidx_dbg_sandvoid", lambda ox: walls(ox) + [put(ox, 5, Y - 1, 6, "dirt")], t)
-        add("fluidx_dbg_sandvoid_kelp", lambda ox: walls(ox) + [put(ox, 5, Y, 6, "kelp"), put(ox, 5, Y - 1, 6, "dirt")], t)
-    for t in (5, 15, 25, 35, 55, 70, 100):
-        add("fluidx_dbg_coralblock", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "tube_coral_block")], t)
-        add("fluidx_dbg_coralblock_wet", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block")], t)
-        add("fluidx_dbg_coralblock_wet2", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 7, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block"), put(ox, 7, Y, 6, "air")], t)
+    for t in (5, 25, 55, 100):
+        add("fluidx_coralblock_dry", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "tube_coral_block")], t)
+        add("fluidx_coralblock_wet", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 6, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block")], t)
+        add("fluidx_coralblock_wet2", lambda ox: walls(ox) + [put(ox, 6, Y - 1, 6, "stone"), put(ox, 7, Y, 6, "water"), put(ox, 6, Y, 6, "tube_coral_block"), put(ox, 7, Y, 6, "air")], t)

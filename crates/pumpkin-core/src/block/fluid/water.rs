@@ -58,10 +58,6 @@ impl FluidBehaviour for FlowingWater {
 }
 
 impl FlowingFluid for FlowingWater {
-    fn is_water(&self) -> bool {
-        true
-    }
-
     fn get_level_decrease_per_block(&self, _world: &World) -> i32 {
         1
     }
