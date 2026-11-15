@@ -150,6 +150,8 @@ pub trait PropertyDelegate: Sync + Send {
 
 /// Trait for extracting smelting experience from cooking block entities.
 pub trait ExperienceContainer: Send + Sync {
-    /// Extract and reset accumulated experience, returning the total as an integer
-    fn extract_experience(&self) -> i32;
+    /// Vanilla `getRecipesToAwardAndPopExperience`: empties the used-recipe map and returns one XP amount per used
+    /// recipe (`floor(count * xp)`, plus one when `random()` < the fractional part). `random` is the world stream
+    /// (vanilla `level.random.nextFloat()`), called only for recipes with a fractional remainder.
+    fn extract_experience(&self, random: &mut dyn FnMut() -> f32) -> Vec<i32>;
 }
