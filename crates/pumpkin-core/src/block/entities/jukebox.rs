@@ -27,6 +27,8 @@ pub struct JukeboxBlockEntity {
 
 const RECORD_ITEM_NBT_KEY: &str = "RecordItem";
 const TICKS_SINCE_SONG_STARTED_NBT_KEY: &str = "ticks_since_song_started";
+/// Vanilla `JukeboxSong.hasFinished`: a song is over `lengthInTicks + 20` ticks after it started.
+const SONG_GRACE_TICKS: u64 = 20;
 
 impl BlockEntity for JukeboxBlockEntity {
     fn resource_location(&self) -> &'static str {
@@ -46,15 +48,24 @@ impl BlockEntity for JukeboxBlockEntity {
             .and_then(ItemStack::read_item_stack)
             .unwrap_or_else(|| ItemStack::EMPTY.clone());
 
-        let ticks_since_song_started =
-            nbt.get_long(TICKS_SINCE_SONG_STARTED_NBT_KEY).unwrap_or(0) as u64;
+        // vanilla `loadAdditional`: the song player is set (without playing) only when `ticks_since_song_started` is
+        // present, the item is a playable record and the song has not finished (`setSongWithoutPlaying`)
+        let mut ticks_since_song_started = 0u64;
+        let mut song_length_ticks = 0u64;
+        if let Some(ticks) = nbt.get_long(TICKS_SINCE_SONG_STARTED_NBT_KEY)
+            && let Some(length) = Self::song_length_of(&record_stack)
+            && (ticks.max(0) as u64) < length + SONG_GRACE_TICKS
+        {
+            ticks_since_song_started = ticks as u64;
+            song_length_ticks = length;
+        }
 
         Self {
             position,
             world: OnceLock::new(),
             record_stack: Arc::new(Mutex::new(record_stack)),
             ticks_since_song_started: AtomicU64::new(ticks_since_song_started),
-            song_length_ticks: AtomicU64::new(0), // Will be set when playing starts
+            song_length_ticks: AtomicU64::new(song_length_ticks),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
         }
@@ -71,9 +82,12 @@ impl BlockEntity for JukeboxBlockEntity {
             nbt.put(RECORD_ITEM_NBT_KEY, record_nbt);
         }
 
-        let ticks = self.ticks_since_song_started.load(Ordering::Relaxed);
-        if ticks > 0 {
-            nbt.put_long(TICKS_SINCE_SONG_STARTED_NBT_KEY, ticks as i64);
+        // vanilla saves the counter exactly while a song is set (`getSong() != null`), including 0
+        if self.song_length_ticks.load(Ordering::Relaxed) > 0 {
+            nbt.put_long(
+                TICKS_SINCE_SONG_STARTED_NBT_KEY,
+                self.ticks_since_song_started.load(Ordering::Relaxed) as i64,
+            );
         }
     }
 
@@ -82,25 +96,32 @@ impl BlockEntity for JukeboxBlockEntity {
     }
 
     fn tick(&self, world: &Arc<World>) {
-        // Increment ticks if we're playing
         self.world.get_or_init(|| Arc::downgrade(world));
-        let song_length = self.song_length_ticks.load(Ordering::Relaxed);
-        if song_length > 0 {
-            let ticks = self
-                .ticks_since_song_started
-                .fetch_add(1, Ordering::Relaxed);
-            // Check if song has finished
-            if ticks >= song_length {
-                self.stop_playing();
-                // TODO: Update block state to has_record = false? Or just stop redstone?
-                // In vanilla, the disc stays but music stops and redstone turns off
-            } else if ticks.is_multiple_of(20) {
-                world.emit_game_event(
-                    pumpkin_data::game_event::GameEvent::JukeboxPlay.name(),
-                    self.position.to_centered_f64(),
-                );
-            }
+        // vanilla `JukeboxBlock.getTicker`: the entity only ticks while `has_record` is true
+        let (block, state) = world.get_block_and_state(&self.position);
+        if block != &pumpkin_data::Block::JUKEBOX
+            || !pumpkin_data::block_properties::JukeboxLikeProperties::from_state_id(state.id)
+                .has_record
+        {
+            return;
         }
+        // vanilla `JukeboxSongPlayer.tick`
+        let song_length = self.song_length_ticks.load(Ordering::Relaxed);
+        if song_length == 0 {
+            return;
+        }
+        let ticks = self.ticks_since_song_started.load(Ordering::Relaxed);
+        if ticks >= song_length + SONG_GRACE_TICKS {
+            self.stop_playing();
+            return;
+        }
+        if ticks.is_multiple_of(20) {
+            world.emit_game_event(
+                pumpkin_data::game_event::GameEvent::JukeboxPlay.name(),
+                self.position.to_centered_f64(),
+            );
+        }
+        self.ticks_since_song_started.fetch_add(1, Ordering::Relaxed);
     }
 
     fn is_comparator_dirty(&self) -> bool {
@@ -206,6 +227,17 @@ impl JukeboxBlockEntity {
         self.song_length_ticks
             .store(length_in_ticks, Ordering::Relaxed);
         self.mark_dirty();
+        self.notify_song_changed();
+    }
+
+    /// vanilla `onSongChanged`: neighbours re-read the (weak) power and comparator output
+    fn notify_song_changed(&self) {
+        if let Some(world) = self.world.get().and_then(Weak::upgrade) {
+            let block = world.get_block(&self.position);
+            if block == &pumpkin_data::Block::JUKEBOX {
+                world.update_neighbors_at(&self.position, block, None);
+            }
+        }
     }
 
     /// Stop playing the current song
@@ -219,16 +251,21 @@ impl JukeboxBlockEntity {
             );
         }
         self.mark_dirty();
+        if playing {
+            self.notify_song_changed();
+        }
     }
 
     /// Check if a song is currently playing
     pub fn is_playing(&self) -> bool {
-        let song_length = self.song_length_ticks.load(Ordering::Relaxed);
-        if song_length == 0 {
-            return false;
-        }
-        let ticks = self.ticks_since_song_started.load(Ordering::Relaxed);
-        ticks < song_length
+        self.song_length_ticks.load(Ordering::Relaxed) > 0
+    }
+
+    /// Length in ticks of the song a record plays (`jukebox_playable`), if it is a playable record.
+    fn song_length_of(stack: &ItemStack) -> Option<u64> {
+        let playable = stack.get_data_component::<pumpkin_data::data_component_impl::JukeboxPlayableImpl>()?;
+        let name = playable.song.split(':').nth(1)?;
+        pumpkin_data::jukebox_song::JukeboxSong::from_name(name).map(|song| song.length_in_ticks())
     }
 
     fn mark_dirty(&self) {
@@ -286,7 +323,8 @@ impl Inventory for JukeboxBlockEntity {
             .map(|song| song.length_in_ticks());
         if let Some(length) = song_length {
             self.start_playing(length);
-        } else if !has_record {
+        } else {
+            // vanilla `setTheItem`: no record, or a non-playable item, stops the song
             self.stop_playing();
         }
         *self

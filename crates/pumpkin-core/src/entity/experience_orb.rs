@@ -276,6 +276,9 @@ impl EntityBase for ExperienceOrbEntity {
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_short("Health", self.health.load(Ordering::Relaxed) as i16);
+        nbt.put_short("Age", self.orb_age.load(Ordering::Relaxed) as i16);
+        nbt.put_short("Value", self.amount as i16);
+        nbt.put_int("Count", 1);
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {

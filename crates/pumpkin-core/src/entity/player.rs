@@ -9050,6 +9050,10 @@ impl InventoryPlayer for Player {
         }
     }
 
+    fn random_float(&self) -> f32 {
+        self.world().random_float()
+    }
+
     fn award_experience(&self, amount: i32) {
         debug!("Player::award_experience called with amount={amount}");
         if amount > 0 {
