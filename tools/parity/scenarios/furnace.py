@@ -293,7 +293,7 @@ def register(add, ctx):
         """Turn the presence of item entities into blocks: gold_block at (ox+1+k, Y+3, 8) for the k-th kind in `ent`."""
         out = []
         for k, it in enumerate(ent):
-            out.append(f"execute if entity @e[type=item,x={ox},y={y0 - 1},z=1,dx=13,dy=4,dz=6,nbt={{Item:{{id:\"minecraft:{it}\"}}}}] "
+            out.append(f"execute if entity @e[type=item,x={ox},y={y0 - 1},z=1,dx=13,dy=6,dz=11,nbt={{Item:{{id:\"minecraft:{it}\"}}}}] "
                        f"run setblock {ox + 1 + k} {Y + 3} 8 gold_block")
         return out
 
@@ -335,7 +335,7 @@ def register(add, ctx):
                     c += camp(kind, fx(ox, 5), [("beef", 1), ("beef", 1), (None, 0), (None, 0)], [700, 650, 0, 0], [600, 600, 0, 0], st)
                     return c
                 for t in (1, 2, 3, 4, 5, 8, 10, 11, 12, 100, 110, 298, 300, 301, 590, 595, 598, 599, 600, 601, 602, 610):
-                    add_marked(f"fz_camp_{kind}_{lit}_{wl}", build, lambda ox: marks(ox, CAMP_MARK), t)
+                    add_marked(f"fz_camp_{kind}_{lit}_{wl}", build, lambda ox: [], t)  # item entities: see fz_camp_results_* (pop-out exactly at the tick); here only the saved tag is compared
     # state combinations: signal fire (hay bale below), facing, plain placement
     for kind in ("campfire", "soul_campfire"):
         for sf in ("false", "true"):
@@ -373,7 +373,7 @@ def register(add, ctx):
         c = camp("campfire", fx(ox, 0), [("beef", 1), ("porkchop", 1), (None, 0), (None, 0)], [0, 10, 0, 0], [600, 600, 0, 0])
         c += ["tick 40", f"setblock {fx(ox, 0)} {Y} 3 campfire[lit=false]{{Items:[{{Slot:0b,id:\"minecraft:beef\",count:1}}]}}" if False else
               f"data merge block {fx(ox, 0)} {Y} 3 {{}}",
-              f"fill {fx(ox, 0)} {Y} 3 {fx(ox, 0)} {Y} 3 campfire[lit=false] replace campfire"]
+              f"setblock {fx(ox, 0)} {Y} 3 campfire[lit=false]"]
         return c
     for t in (1, 2, 5, 20, 60, 300):
         add("fz_camp_toggle", build, t)
