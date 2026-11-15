@@ -95,7 +95,22 @@ public class ClickOracle {
                 case "loom" -> menu = new net.minecraft.world.inventory.LoomMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
                 case "smithing" -> menu = new net.minecraft.world.inventory.SmithingMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
                 case "grindstone" -> menu = new net.minecraft.world.inventory.GrindstoneMenu(1, inv, new OrbAccess(p));
+                case "enchant" -> {
+                    GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "random", new net.minecraft.world.level.levelgen.LegacyRandomSource(777L));
+                    GameFixtures.set(p, net.minecraft.world.entity.player.Player.class, "enchantmentSeed", c.has("seed") ? c.get("seed").getAsInt() : 0);
+                    GameFixtures.set(p, net.minecraft.world.entity.player.Player.class, "experienceLevel", c.has("xp") ? c.get("xp").getAsInt() : 0);
+                    for (JsonElement be : c.getAsJsonArray("blocks")) {
+                        JsonArray b = be.getAsJsonArray();
+                        ((ClickPlayer.FakeLevel) p.level()).blocks.put(new net.minecraft.core.BlockPos(b.get(0).getAsInt(), b.get(1).getAsInt(), b.get(2).getAsInt()),
+                            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse("minecraft:" + b.get(3).getAsString())).defaultBlockState());
+                    }
+                    menu = new net.minecraft.world.inventory.EnchantmentMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
+                }
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
+                case "ender" -> menu = ChestMenu.threeRows(1, inv, new net.minecraft.world.inventory.PlayerEnderChestContainer());
+                case "shulker" -> menu = new net.minecraft.world.inventory.ShulkerBoxMenu(1, inv, new net.minecraft.world.SimpleContainer(27));
+                case "hopper" -> menu = new net.minecraft.world.inventory.HopperMenu(1, inv, new net.minecraft.world.SimpleContainer(5));
+                case "dispenser" -> menu = new net.minecraft.world.inventory.DispenserMenu(1, inv, new net.minecraft.world.SimpleContainer(9));
                 default -> menu = ChestMenu.sixRows(1, inv);
             }
             for (JsonElement e : c.getAsJsonArray("setup")) {
@@ -144,6 +159,15 @@ public class ClickOracle {
                 JsonArray pat = new JsonArray();
                 for (var h : lm.getSelectablePatterns()) pat.add(h.getRegisteredName());
                 x.add("pat", pat);
+            } else if (menu instanceof net.minecraft.world.inventory.EnchantmentMenu em) {
+                JsonArray co = new JsonArray(), cl = new JsonArray(), lv = new JsonArray();
+                // costs / enchantClue / levelClue are private; read through the shared DataSlots
+                int[] ca = (int[]) GameFixtures.get(em, net.minecraft.world.inventory.EnchantmentMenu.class, "costs"), cc = (int[]) GameFixtures.get(em, net.minecraft.world.inventory.EnchantmentMenu.class, "enchantClue"), cv = (int[]) GameFixtures.get(em, net.minecraft.world.inventory.EnchantmentMenu.class, "levelClue");
+                for (int i = 0; i < 3; i++) { co.add(ca[i]); cl.add(cc[i] < 0 ? "none" : StationFixtures.enchantOrder.get(cc[i]).unwrapKey().get().identifier().getPath()); lv.add(cv[i]); }
+                x.add("costs", co); x.add("clue", cl); x.add("lvl", lv);
+                x.addProperty("seed", em.getEnchantmentSeed());
+                x.addProperty("xp", p.experienceLevel);
+                x.addProperty("pseed", p.getEnchantmentSeed());
             } else if (menu instanceof net.minecraft.world.inventory.SmithingMenu sm) {
                 x.addProperty("err", sm.hasRecipeError());
             }

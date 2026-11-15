@@ -50,6 +50,7 @@ public final class StationFixtures {
         ops = provider.createSerializationContext(JsonOps.INSTANCE);
         access = new net.minecraft.core.RegistryAccess() {
             @Override public <E> java.util.Optional<net.minecraft.core.Registry<E>> lookup(net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<? extends E>> key) {
+                if (key.equals(Registries.ENCHANTMENT)) return java.util.Optional.of((net.minecraft.core.Registry<E>) (net.minecraft.core.Registry) enchantmentRegistry());
                 return key.equals(Registries.BANNER_PATTERN) ? java.util.Optional.of((net.minecraft.core.Registry<E>) (net.minecraft.core.Registry) bannerPatterns) : java.util.Optional.empty();
             }
             @Override public java.util.stream.Stream<net.minecraft.core.RegistryAccess.RegistryEntry<?>> registries() {
@@ -62,6 +63,50 @@ public final class StationFixtures {
     private static String tf(String t, String b, String a, String res, int n) { return "{\"type\":\"minecraft:smithing_transform\",\"template\":" + t + ",\"base\":" + b + ",\"addition\":" + a + ",\"result\":{\"id\":\"minecraft:" + res + "\",\"count\":" + n + "}}"; }
     private static String tr(String t, String b, String a, String pat) { return "{\"type\":\"minecraft:smithing_trim\",\"template\":" + t + ",\"base\":" + b + ",\"addition\":" + a + ",\"pattern\":\"minecraft:" + pat + "\"}"; }
     private static String q(String id) { return "\"minecraft:" + id + "\""; }
+
+    /** Registry id order of the enchantment holders (the order of the fixture lookup); used for enchantClue and the oracle output. */
+    public static java.util.List<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>> enchantOrder;
+    private static net.minecraft.core.Registry<?> enchProxy;
+
+    /** A net.minecraft.core.Registry view of the enchantment lookup (the lookup itself is not a Registry): lookups forward to
+     *  the tag-bound HolderLookup, asHolderIdMap numbers the holders in listing order. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static synchronized net.minecraft.core.Registry<?> enchantmentRegistry() {
+        if (enchProxy != null) return enchProxy;
+        var base = provider.lookupOrThrow(Registries.ENCHANTMENT);
+        enchantOrder = new ArrayList<>();
+        base.listElements().forEach(h -> enchantOrder.add((net.minecraft.core.Holder) h));
+        var idMap = new net.minecraft.core.IdMap<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>() {
+            @Override public int getId(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> h) {
+                for (int i = 0; i < enchantOrder.size(); i++) if (enchantOrder.get(i).equals(h)) return i;
+                return -1;
+            }
+            @Override public net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> byId(int i) { return enchantOrder.get(i); }
+            @Override public int size() { return enchantOrder.size(); }
+            @Override public java.util.Iterator<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>> iterator() { return enchantOrder.iterator(); }
+        };
+        enchProxy = (net.minecraft.core.Registry<?>) java.lang.reflect.Proxy.newProxyInstance(StationFixtures.class.getClassLoader(), new Class<?>[] {net.minecraft.core.Registry.class}, (proxy, m, args) -> {
+            if (m.getName().equals("asHolderIdMap")) return idMap;
+            if (m.getName().equals("key")) return Registries.ENCHANTMENT;
+            try {
+                Object res = base.getClass().getMethod(m.getName(), m.getParameterTypes()).invoke(base, args);
+                if (m.getName().equals("get") && args != null && args.length == 1 && args[0] instanceof net.minecraft.tags.TagKey tk && res instanceof java.util.Optional<?> o && o.isPresent()) {
+                    // a real Named set bound to the data pack tag order (the lookup hands out unbound placeholders)
+                    var ctor = net.minecraft.core.HolderSet.Named.class.getDeclaredConstructor(net.minecraft.core.HolderOwner.class, net.minecraft.tags.TagKey.class);
+                    ctor.setAccessible(true);
+                    var named = ctor.newInstance(base, tk);
+                    var bind = net.minecraft.core.HolderSet.Named.class.getDeclaredMethod("bind", java.util.List.class);
+                    bind.setAccessible(true);
+                    bind.invoke(named, GameFixtures.tagContents(base, "enchantment", tk.location().getPath()));
+                    return java.util.Optional.of(named);
+                }
+                return res;
+            }
+            catch (java.lang.reflect.InvocationTargetException ite) { throw ite.getCause(); }
+        });
+        return enchProxy;
+    }
+
 
     /**
      * Data pack style recipes {namespace, path, json} added on top of the jar recipes for `custom` cases. Level 1 uses ids acme:zz_*
