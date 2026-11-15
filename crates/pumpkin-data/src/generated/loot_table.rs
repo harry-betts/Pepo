@@ -71066,3 +71066,16 @@ pub fn get_loot_predicate(key: &str) -> Option<&'static LootPredicateValue> {
 pub fn get_chest_loot_table(key: &str) -> Option<&'static LootTable> {
     get_loot_table(key)
 }
+/// Namespaced ids (`minecraft:blocks/stone`) of every built-in loot table.
+pub fn loot_table_ids() -> impl Iterator<Item = &'static str> {
+    LOOT_TABLES_BY_KEY
+        .iter()
+        .map(|&(key, _)| key)
+        .filter(|key| key.starts_with("minecraft:"))
+}
+/// Namespaced ids of the built-in named loot predicates.
+pub const LOOT_PREDICATE_IDS: &[&str] = &[
+    "minecraft:block/fast_cooking",
+    "minecraft:tool/can_shear",
+    "minecraft:tool/can_silk_touch",
+];
