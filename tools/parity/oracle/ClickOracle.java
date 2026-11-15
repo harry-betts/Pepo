@@ -70,6 +70,55 @@ public class ClickOracle {
         }
     }
 
+    /** Merchant stand-in: records notifyTrade (AbstractVillager.notifyTrade + Villager.rewardTradeXp minus the random orb amount and
+     *  the world side effects), notifyTradeUpdated and overrideXp. playTradeSound casts the merchant to Entity, so isClientSide
+     *  answers true for that one caller (the sound itself is not part of the comparison). */
+    static final class StubMerchant implements net.minecraft.world.item.trading.Merchant {
+        net.minecraft.world.entity.player.Player trading;
+        net.minecraft.world.item.trading.MerchantOffers offers = new net.minecraft.world.item.trading.MerchantOffers();
+        int xp, level = 1;
+        final JsonArray trades = new JsonArray();
+        final java.util.List<Boolean> updated = new java.util.ArrayList<>();
+        @Override public void setTradingPlayer(net.minecraft.world.entity.player.Player p) { trading = p; }
+        @Override public net.minecraft.world.entity.player.Player getTradingPlayer() { return trading; }
+        @Override public net.minecraft.world.item.trading.MerchantOffers getOffers() { return offers; }
+        @Override public void overrideOffers(net.minecraft.world.item.trading.MerchantOffers o) { offers = o; }
+        @Override public void notifyTrade(net.minecraft.world.item.trading.MerchantOffer o) {
+            o.increaseUses();
+            xp += o.getXp();
+            boolean up = net.minecraft.world.entity.npc.villager.VillagerData.canLevelUp(level) && xp >= net.minecraft.world.entity.npc.villager.VillagerData.getMaxXpPerLevel(level);
+            JsonArray t = new JsonArray();
+            t.add(offers.indexOf(o)); t.add(o.shouldRewardExp() ? 1 : 0); t.add(up ? 1 : 0);
+            trades.add(t);
+        }
+        @Override public void notifyTradeUpdated(ItemStack s) { updated.add(!s.isEmpty()); }
+        @Override public int getVillagerXp() { return xp; }
+        @Override public void overrideXp(int x) { }
+        @Override public boolean showProgressBar() { return true; }
+        @Override public net.minecraft.sounds.SoundEvent getNotifyTradeSound() { return null; }
+        @Override public boolean isClientSide() { return StackWalker.getInstance().walk(f -> f.anyMatch(x -> x.getMethodName().equals("playTradeSound"))); }
+        @Override public boolean stillValid(net.minecraft.world.entity.player.Player p) { return true; }
+    }
+
+    /** ItemCost as the trade data loads it: the "components" object decodes to the exact predicate (explicit values are kept
+     *  even when equal to the item default, unlike an ItemStack patch). */
+    static net.minecraft.world.item.trading.ItemCost cost(JsonElement j) {
+        ItemStack s = StationFixtures.stack(j);
+        JsonObject o = j.getAsJsonObject();
+        var pred = o.has("components")
+            ? net.minecraft.core.component.DataComponentExactPredicate.CODEC.parse(StationFixtures.ops, o.get("components")).getOrThrow()
+            : net.minecraft.core.component.DataComponentExactPredicate.EMPTY;
+        return new net.minecraft.world.item.trading.ItemCost(s.typeHolder(), s.getCount(), pred);
+    }
+
+    static net.minecraft.world.item.trading.MerchantOffer offer(JsonObject o) throws Exception {
+        var ctor = net.minecraft.world.item.trading.MerchantOffer.class.getDeclaredConstructor(net.minecraft.world.item.trading.ItemCost.class, java.util.Optional.class, ItemStack.class,
+            int.class, int.class, boolean.class, int.class, int.class, float.class, int.class);
+        ctor.setAccessible(true);
+        return ctor.newInstance(cost(o.get("a")), o.has("b") && !o.get("b").isJsonNull() ? java.util.Optional.of(cost(o.get("b"))) : java.util.Optional.empty(), StationFixtures.stack(o.get("r")),
+            o.get("uses").getAsInt(), o.get("max").getAsInt(), o.get("rew").getAsBoolean(), o.get("sp").getAsInt(), o.get("dem").getAsInt(), o.get("pm").getAsFloat(), o.get("xp").getAsInt());
+    }
+
     static final ThreadLocal<ClickPlayer[]> PLAYERS = ThreadLocal.withInitial(() -> new ClickPlayer[2]);
 
     static String run(String line) {
@@ -83,6 +132,7 @@ public class ClickOracle {
             GameFixtures.set(p.level(), net.minecraft.world.level.Level.class, "random", new RecRandom(p.orbs));
             Inventory inv = p.getInventory();
             AbstractContainerMenu menu;
+            StubMerchant merchant = null;
             ((ClickPlayer.FakeLevel) p.level()).custom = c.has("custom") ? c.get("custom").getAsInt() : 0;
             if (c.has("pack")) ((ClickPlayer.FakeLevel) p.level()).pack = c.get("pack").toString();
             switch (c.get("menu").getAsString()) {
@@ -106,6 +156,14 @@ public class ClickOracle {
                     }
                     menu = new net.minecraft.world.inventory.EnchantmentMenu(1, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(p.level(), net.minecraft.core.BlockPos.ZERO));
                 }
+                case "merchant" -> {
+                    merchant = new StubMerchant();
+                    merchant.trading = p;
+                    merchant.level = c.has("level") ? c.get("level").getAsInt() : 1;
+                    merchant.xp = c.has("vxp") ? c.get("vxp").getAsInt() : 0;
+                    try { for (JsonElement oe : c.getAsJsonArray("offers")) merchant.offers.add(offer(oe.getAsJsonObject())); } catch (Exception ex) { throw new RuntimeException(ex); }
+                    menu = new net.minecraft.world.inventory.MerchantMenu(1, inv, merchant);
+                }
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
                 case "ender" -> menu = ChestMenu.threeRows(1, inv, new net.minecraft.world.inventory.PlayerEnderChestContainer());
                 case "shulker" -> menu = new net.minecraft.world.inventory.ShulkerBoxMenu(1, inv, new net.minecraft.world.SimpleContainer(27));
@@ -127,6 +185,7 @@ public class ClickOracle {
                     String kind = k.get(2).getAsString();
                     if (kind.equals("BUTTON")) { menu.clickMenuButton(p, k.get(0).getAsInt()); continue; }
                     if (kind.equals("CLOSE")) { menu.removed(p); continue; }
+                    if (kind.equals("TRADE")) { var mm = (net.minecraft.world.inventory.MerchantMenu) menu; mm.setSelectionHint(k.get(0).getAsInt()); mm.tryMoveItems(k.get(0).getAsInt()); continue; }
                     if (kind.equals("TICK")) { ((ClickPlayer.FakeLevel) p.level()).time += k.get(0).getAsInt(); continue; }
                     if (kind.equals("SELECT")) { menu.setSelectedBundleItemIndex(k.get(0).getAsInt(), k.get(1).getAsInt()); continue; }
                     menu.clicked(k.get(0).getAsInt(), k.get(1).getAsInt(), ContainerInput.valueOf(k.get(2).getAsString()), p);
@@ -170,6 +229,15 @@ public class ClickOracle {
                 x.addProperty("pseed", p.getEnchantmentSeed());
             } else if (menu instanceof net.minecraft.world.inventory.SmithingMenu sm) {
                 x.addProperty("err", sm.hasRecipeError());
+            }
+            if (merchant != null) {
+                x.add("trades", merchant.trades);
+                x.addProperty("vxp", merchant.xp);
+                JsonArray us = new JsonArray();
+                for (var of : merchant.offers) us.add(of.getUses());
+                x.add("uses", us);
+                x.addProperty("tp", merchant.trading == null);
+                x.addProperty("tu", merchant.updated.isEmpty() ? "none" : String.valueOf(merchant.updated.get(merchant.updated.size() - 1)));
             }
             if (c.get("menu").getAsString().startsWith("craft")) x.addProperty("craft", true);
             if (x.size() > 0) { // station menus only (sounds of other menus, e.g. armor equip, are not compared here)

@@ -762,6 +762,21 @@ impl ItemStack {
             .all(|(id, _)| self.effective_component_equals(other, *id))
     }
 
+    /// `ItemCost.test`: `self` is the item of `cost` and every component the cost lists (its patch entries with a value)
+    /// has an equal effective value on `self`. Extra components on `self` do not matter.
+    #[must_use]
+    pub fn matches_item_cost(&self, cost: &Self) -> bool {
+        if self.is_empty() || self.item != cost.item {
+            return false;
+        }
+        cost.patch.iter().all(|(id, value)| match value {
+            Some(expected) => self
+                .effective_component(*id)
+                .is_some_and(|actual| actual.equal(expected.as_ref())),
+            None => true,
+        })
+    }
+
     /// Effective value of component `id` (patch entry, else item prototype): `None` when removed/absent.
     fn effective_component(&self, id: DataComponent) -> Option<&dyn DataComponentImpl> {
         for (patch_id, value) in &self.patch {

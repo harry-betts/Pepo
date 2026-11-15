@@ -45,6 +45,116 @@ pub const fn get_max_xp_per_level(level: i32) -> i32 {
     }
 }
 
+#[must_use]
+pub const fn get_min_xp_per_level(level: i32) -> i32 {
+    if can_level_up(level) {
+        NEXT_LEVEL_XP_THRESHOLDS[level as usize - 1]
+    } else {
+        0
+    }
+}
+
+/// Villager xp after a trade of `offer_xp` and whether that trade levels the villager up
+/// (`Villager.rewardTradeXp` + `shouldIncreaseLevel`).
+#[must_use]
+pub const fn trade_xp(villager_xp: i32, level: i32, offer_xp: i32) -> (i32, bool) {
+    let xp = villager_xp.wrapping_add(offer_xp);
+    (xp, can_level_up(level) && xp >= get_max_xp_per_level(level))
+}
+
+/// The special price diff of one offer after `Villager.updateSpecialPrices` (`resetSpecialPriceDiff`, the reputation
+/// discount `-floor(reputation * priceMultiplier)` and the Hero of the Village discount, computed in float like vanilla).
+#[must_use]
+pub fn special_price_diff(
+    reputation: i32,
+    hero_amplifier: Option<i32>,
+    price_multiplier: f32,
+    base_count: i32,
+) -> i32 {
+    let mut diff = 0i32;
+    if reputation != 0 {
+        diff = diff.wrapping_sub((reputation as f32 * price_multiplier).floor() as i32);
+    }
+    let hero = hero_amplifier.map_or(0.0f64, |amp| f64::from(0.3f32 + 0.0625f32 * amp as f32));
+    if hero > 0.0 {
+        let discount = (hero * f64::from(base_count)).floor() as i32;
+        diff = diff.wrapping_sub(discount.max(1));
+    }
+    diff
+}
+
+/// The restock bookkeeping of `Villager` (`lastRestockGameTime`, `lastRestockCheckDay`, `numberOfRestocksToday`) with the
+/// arithmetic of `shouldRestock` / `allowedToRestock` / `needsToRestock` / `restock` / `catchUpDemand` as pure functions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RestockState {
+    pub last_restock_time: i64,
+    pub last_restock_check_day: i64,
+    pub restocks_today: i32,
+}
+
+impl RestockState {
+    /// `Villager.allowedToRestock`.
+    #[must_use]
+    pub const fn allowed_to_restock(&self, game_time: i64) -> bool {
+        self.restocks_today == 0
+            || (self.restocks_today < 2 && game_time > self.last_restock_time + 2400)
+    }
+
+    /// `Villager.needsToRestock`.
+    #[must_use]
+    pub fn needs_to_restock(offers: &[pumpkin_protocol::java::client::play::MerchantOffer]) -> bool {
+        offers.iter().any(pumpkin_protocol::java::client::play::MerchantOffer::needs_restock)
+    }
+
+    /// `Villager.updateDemand`.
+    pub fn update_demand(offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer]) {
+        for offer in offers {
+            offer.update_demand();
+        }
+    }
+
+    /// `Villager.catchUpDemand` + `restocksToday = 0` (`resetNumberOfRestocks`).
+    pub fn reset_number_of_restocks(&mut self, offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer]) {
+        let missed_updates = 2 - self.restocks_today;
+        if missed_updates > 0 {
+            for offer in offers.iter_mut() {
+                offer.reset_uses();
+            }
+        }
+        for _ in 0..missed_updates {
+            Self::update_demand(offers);
+        }
+        self.restocks_today = 0;
+    }
+
+    /// `Villager.shouldRestock` with the overworld day period count `day` (`Timelines.OVERWORLD_DAY`).
+    pub fn should_restock(
+        &mut self,
+        offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer],
+        game_time: i64,
+        day: i64,
+    ) -> bool {
+        let mut is_new_day = game_time > self.last_restock_time + 12_000;
+        is_new_day |= self.last_restock_check_day > 0 && day > self.last_restock_check_day;
+        self.last_restock_check_day = day;
+        if is_new_day {
+            self.last_restock_time = game_time;
+            self.reset_number_of_restocks(offers);
+        }
+        self.allowed_to_restock(game_time) && Self::needs_to_restock(offers)
+    }
+
+    /// `Villager.restock`.
+    pub fn restock(&mut self, offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer], game_time: i64) {
+        Self::update_demand(offers);
+        for offer in offers.iter_mut() {
+            offer.reset_uses();
+        }
+        self.last_restock_time = game_time;
+        self.restocks_today += 1;
+    }
+}
+
 impl GossipType {
     #[must_use]
     pub const fn name(self) -> &'static str {

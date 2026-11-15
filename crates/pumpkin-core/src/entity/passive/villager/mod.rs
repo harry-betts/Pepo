@@ -49,7 +49,7 @@ pub mod reputation;
 pub mod sleep;
 pub use data::{
     BREEDING_FOOD_THRESHOLD, GossipType, VillagerData, VillagerProfession, VillagerType,
-    can_level_up, get_food_points, get_max_xp_per_level,
+    RestockState, can_level_up, get_food_points, get_max_xp_per_level, special_price_diff,
 };
 pub use gossip::GossipContainer;
 pub use reputation::ReputationEventType;
@@ -758,13 +758,12 @@ impl VillagerEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         for offer in offers.iter_mut() {
-            offer.special_price = -((reputation as f32 * offer.price_multiplier).floor() as i32);
-            if let Some(amplifier) = hero_amplifier {
-                let discount = ((0.3 + 0.0625 * f64::from(amplifier))
-                    * f64::from(offer.base_cost_a.0.item_count))
-                .floor() as i32;
-                offer.special_price -= discount.max(1);
-            }
+            offer.special_price = special_price_diff(
+                reputation,
+                hero_amplifier,
+                offer.price_multiplier,
+                i32::from(offer.base_cost_a.0.item_count),
+            );
         }
     }
 
@@ -917,8 +916,7 @@ impl VillagerEntity {
             } else if let Some(handler) =
                 screen.as_any_mut().downcast_mut::<MerchantScreenHandler>()
             {
-                handler.offers.clone_from(&offers);
-                handler.update_result_slot();
+                handler.set_offers(offers.clone());
                 true
             } else {
                 false
@@ -947,32 +945,52 @@ impl VillagerEntity {
         }
     }
 
-    pub fn should_restock(&self, game_time: i64, day: i64) -> bool {
-        let half_day_passed_time = self.last_restock_time.load(Ordering::Relaxed) + 12_000;
-        let mut is_new_day = game_time > half_day_passed_time;
-        let last_check_day = self.last_restock_check_day.swap(day, Ordering::Relaxed);
-        is_new_day |= last_check_day > 0 && day > last_check_day;
-        if is_new_day {
-            self.last_restock_time.store(game_time, Ordering::Relaxed);
-            self.reset_number_of_restocks();
+    fn restock_state(&self) -> RestockState {
+        RestockState {
+            last_restock_time: self.last_restock_time.load(Ordering::Relaxed),
+            last_restock_check_day: self.last_restock_check_day.load(Ordering::Relaxed),
+            restocks_today: self.restocks_today.load(Ordering::Relaxed),
         }
-        self.allowed_to_restock(game_time) && self.needs_to_restock()
+    }
+
+    fn store_restock_state(&self, state: RestockState) {
+        self.last_restock_time
+            .store(state.last_restock_time, Ordering::Relaxed);
+        self.last_restock_check_day
+            .store(state.last_restock_check_day, Ordering::Relaxed);
+        self.restocks_today
+            .store(state.restocks_today, Ordering::Relaxed);
+    }
+
+    pub fn should_restock(&self, game_time: i64, day: i64) -> bool {
+        let mut state = self.restock_state();
+        let before = state;
+        let result = {
+            let mut offers = self
+                .offers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            state.should_restock(&mut offers, game_time, day)
+        };
+        self.store_restock_state(state);
+        if state.last_restock_time != before.last_restock_time {
+            // new restock period: demand caught up and uses reset, the trading player sees the new offers
+            self.notify_trading_player_offers_updated();
+        }
+        result
     }
 
     pub fn restock(&self, game_time: i64) {
-        self.update_demand();
+        let mut state = self.restock_state();
         {
             let mut offers = self
                 .offers
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for offer in offers.iter_mut() {
-                offer.reset_uses();
-            }
+            state.restock(&mut offers, game_time);
         }
+        self.store_restock_state(state);
         self.notify_trading_player_offers_updated();
-        self.last_restock_time.store(game_time, Ordering::Relaxed);
-        self.restocks_today.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn play_celebrate_sound(&self) {
@@ -1013,53 +1031,6 @@ impl VillagerEntity {
             .filter(|stack| stack.item == item)
             .map(|stack| i32::from(stack.item_count))
             .sum()
-    }
-
-    fn reset_number_of_restocks(&self) {
-        self.catch_up_demand();
-        self.restocks_today.store(0, Ordering::Relaxed);
-    }
-
-    fn catch_up_demand(&self) {
-        let missed_updates = 2 - self.restocks_today.load(Ordering::Relaxed);
-        if missed_updates > 0 {
-            let mut offers = self
-                .offers
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for offer in offers.iter_mut() {
-                offer.reset_uses();
-            }
-        }
-        for _ in 0..missed_updates {
-            self.update_demand();
-        }
-        self.notify_trading_player_offers_updated();
-    }
-
-    fn update_demand(&self) {
-        let mut offers = self
-            .offers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for offer in offers.iter_mut() {
-            offer.update_demand();
-        }
-    }
-
-    fn needs_to_restock(&self) -> bool {
-        self.offers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-            .any(pumpkin_protocol::java::client::play::MerchantOffer::needs_restock)
-    }
-
-    fn allowed_to_restock(&self, game_time: i64) -> bool {
-        let restocks_today = self.restocks_today.load(Ordering::Relaxed);
-        restocks_today == 0
-            || (restocks_today < 2
-                && game_time > self.last_restock_time.load(Ordering::Relaxed) + 2_400)
     }
 
     fn increase_merchant_career(&self) {
@@ -1290,7 +1261,7 @@ impl ScreenHandlerFactory for VillagerEntity {
             })
         }));
         let update_weak = self_weak.clone();
-        handler.on_trade_updated = Some(Box::new(move |has_result| {
+        handler.set_on_trade_updated(move |has_result| {
             let Some(villager) = update_weak.upgrade() else {
                 return;
             };
@@ -1305,7 +1276,7 @@ impl ScreenHandlerFactory for VillagerEntity {
                     pumpkin_data::sound::Sound::EntityVillagerNo
                 });
             }
-        }));
+        });
         let close_weak = self_weak.clone();
         handler.on_close = Some(Box::new(move || {
             if let Some(villager) = close_weak.upgrade() {
@@ -1318,11 +1289,11 @@ impl ScreenHandlerFactory for VillagerEntity {
             }
         }));
 
-        handler.on_trade = Some(Box::new(move |offer_index| {
+        handler.set_on_trade(move |offer_index| {
             if let Some(villager) = self_weak.upgrade() {
                 villager.complete_trade(offer_index, &world, player_uuid);
             }
-        }));
+        });
 
         Some(Arc::new(std::sync::Mutex::new(handler)) as SharedScreenHandler)
     }

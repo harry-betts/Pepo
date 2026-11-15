@@ -90,6 +90,11 @@ impl InventoryPlayer for ClickPlayer {
         {
             self.stats.lock().unwrap().push(format!("custom:minecraft:enchant_item*{a}"));
         }
+        if matches!(c, pumpkin_data::statistic::StatisticCategory::Custom)
+            && id == pumpkin_data::statistic::CustomStatistic::TradedWithVillager as i32
+        {
+            self.stats.lock().unwrap().push(format!("custom:minecraft:traded_with_villager*{a}"));
+        }
         if matches!(c, pumpkin_data::statistic::StatisticCategory::Crafted) {
             let item = pumpkin_data::item::Item::from_id(id as u16).unwrap();
             self.stats.lock().unwrap().push(format!("crafted:minecraft:{}*{a}", item.registry_key));
@@ -116,6 +121,32 @@ impl InventoryPlayer for ClickPlayer {
             // ExperienceOrb.award follows with its own world-stream draws (not recorded by the oracle, but they advance it)
             pumpkin_core::entity::experience_orb::ExperienceOrbEntity::award_level_draws(v as u32, |b| rng.next_bounded_i32(b));
         }
+    }
+}
+
+struct MerchantRec {
+    trades: Vec<Value>,
+    xp: i32,
+    level: i32,
+    updated: Vec<bool>,
+    closed: bool,
+    offers: Vec<(bool, i32)>,
+}
+
+fn offer_from_json(o: &Value) -> pumpkin_protocol::java::client::play::MerchantOffer {
+    use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;
+    let ser = |v: &Value| ItemStackSerializer(std::borrow::Cow::Owned(stack_from_json(v)));
+    pumpkin_protocol::java::client::play::MerchantOffer {
+        base_cost_a: ser(&o["a"]),
+        output: ser(&o["r"]),
+        cost_b: if o["b"].is_null() { None } else { Some(ser(&o["b"])) },
+        reward_exp: o["rew"].as_bool().unwrap(),
+        uses: o["uses"].as_i64().unwrap() as i32,
+        max_uses: o["max"].as_i64().unwrap() as i32,
+        xp: o["xp"].as_i64().unwrap() as i32,
+        special_price: o["sp"].as_i64().unwrap() as i32,
+        price_multiplier: o["pm"].as_f64().unwrap() as f32,
+        demand: o["dem"].as_i64().unwrap() as i32,
     }
 }
 
@@ -313,7 +344,34 @@ fn one(line: &str) -> Value {
         });
         let custom: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> =
             c.get("custom").map(|v| Arc::new(CustomRecipes(v.as_u64().unwrap_or(1))) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>);
+        // merchant menu: the stub merchant's records (trade events, villager xp, notifications)
+        let mrec: Arc<Mutex<MerchantRec>> = Arc::new(Mutex::new(MerchantRec {
+            trades: Vec::new(),
+            xp: c["vxp"].as_i64().unwrap_or(0) as i32,
+            level: c["level"].as_i64().unwrap_or(1) as i32,
+            updated: Vec::new(),
+            closed: false,
+            offers: Vec::new(),
+        }));
         let mut handler: Box<dyn ScreenHandler> = match c["menu"].as_str().unwrap() {
+            "merchant" => {
+                let offers: Vec<pumpkin_protocol::java::client::play::MerchantOffer> = c["offers"].as_array().unwrap().iter().map(offer_from_json).collect();
+                mrec.lock().unwrap().offers = offers.iter().map(|o| (o.reward_exp, o.xp)).collect();
+                let mut h = pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler::new(1, &inv, Arc::new(SimpleInventory::new(3)), offers);
+                let r = mrec.clone();
+                h.set_on_trade(move |idx| {
+                    let mut m = r.lock().unwrap();
+                    let (rew, xp) = m.offers[idx];
+                    let (new_xp, up) = pumpkin_core::entity::passive::villager::data::trade_xp(m.xp, m.level, xp);
+                    m.xp = new_xp;
+                    m.trades.push(json!([idx, i32::from(rew), i32::from(up)]));
+                });
+                let r = mrec.clone();
+                h.set_on_trade_updated(move |has| r.lock().unwrap().updated.push(has));
+                let r = mrec.clone();
+                h.on_close = Some(Box::new(move || r.lock().unwrap().closed = true));
+                Box::new(h)
+            }
             "player" => Box::new(PlayerScreenHandler::new(&inv, None, 1, None)),
             "craft2" => Box::new(PlayerScreenHandler::new(&inv, None, 1, pack.clone())),
             "stonecutter" => Box::new(pumpkin_inventory::stonecutter_screen_handler::StonecutterScreenHandler::new(1, &inv, custom.clone())),
@@ -382,6 +440,11 @@ fn one(line: &str) -> Value {
         if let Some(g) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler>() {
             g.create_result();
         }
+        if let Some(m) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler>() {
+            if c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < 2)) {
+                m.update_result_slot();
+            }
+        }
         let craft = matches!(c["menu"].as_str(), Some("craft2" | "craft3"));
         // the server calls send_content_updates after every click packet; it recomputes the crafting result slot
         // (vanilla recomputes it synchronously on every grid change)
@@ -393,6 +456,12 @@ fn one(line: &str) -> Value {
             match k[2].as_str().unwrap() {
                 "BUTTON" => {
                     handler.on_button_click(&player, k[0].as_i64().unwrap() as i32);
+                    continue;
+                }
+                "TRADE" => {
+                    let i = k[0].as_i64().unwrap() as i32;
+                    let m = handler.as_any_mut().downcast_mut::<pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler>().unwrap();
+                    m.select_trade(i);
                     continue;
                 }
                 "CLOSE" => {
@@ -442,6 +511,15 @@ fn one(line: &str) -> Value {
             x.insert("pseed".into(), json!(player.seed.load(std::sync::atomic::Ordering::Relaxed)));
         } else if let Some(sm) = any.downcast_ref::<pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler>() {
             x.insert("err".into(), json!(sm.has_recipe_error.load(std::sync::atomic::Ordering::Relaxed)));
+        }
+        if any.is::<pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler>() {
+            let m = mrec.lock().unwrap();
+            let h = any.downcast_ref::<pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler>().unwrap();
+            x.insert("trades".into(), json!(m.trades));
+            x.insert("vxp".into(), json!(m.xp));
+            x.insert("uses".into(), json!(h.offers().iter().map(|o| o.uses).collect::<Vec<_>>()));
+            x.insert("tp".into(), json!(m.closed));
+            x.insert("tu".into(), json!(m.updated.last().map_or("none".to_string(), |b| b.to_string())));
         }
         if craft {
             x.insert("craft".into(), json!(true));
