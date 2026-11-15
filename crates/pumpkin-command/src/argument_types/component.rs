@@ -119,7 +119,8 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ComponentArgumentType 
         _context: &CommandContext<S>,
         builder: SuggestionsBuilder,
     ) -> Suggestions {
-        builder.build()
+        // vanilla `ComponentArgument` reads its SNBT with the same suggesting parser as the NBT arguments
+        crate::snbt::SnbtParser::parse_for_suggestions(builder)
     }
 }
 

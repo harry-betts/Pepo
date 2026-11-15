@@ -262,6 +262,12 @@ fn block_property_values(block: &Block, key: &str) -> Vec<String> {
 /// `predicate`: `#tag` and `*` are allowed and components take `~`, `|` and `,`.
 pub fn suggest_item(builder: SuggestionsBuilder, predicate: bool) -> Suggestions {
     let text = builder.remaining().to_owned();
+    let ws = text.len() - text.trim_start().len();
+    if ws > 0 && predicate {
+        // the item predicate parser skips leading whitespace (`clear @s  `)
+        let offset = builder.start + ws;
+        return suggest_item(builder.create_offset(offset), predicate);
+    }
     let end = builder.start + text.len();
     // item id / tag / wildcard
     let (head_len, kind) = if let Some(tag) = text.strip_prefix('#') {
@@ -399,10 +405,14 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
         };
         let known = names.iter().any(|c| *c == normalized) || (predicate && normalized == "minecraft:count");
         let repeated = used.iter().any(|u| *u == normalized);
+        if name.is_empty() && !removal && after.starts_with(']') {
+            return builder.build();
+        }
         if !known || (repeated && !removal) {
             // vanilla re-offers the component name stage over the rest of the text: only `!` can still match
             if !predicate && !removal {
-                return builder.create_offset(nat).suggest("!").build();
+                let from = if repeated { nat + n } else { nat };
+                return builder.create_offset(from).suggest("!").build();
             }
             return builder.build();
         }

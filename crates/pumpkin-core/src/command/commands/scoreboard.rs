@@ -131,6 +131,15 @@ impl crate::command::argument_types::argument_type::ArgumentType<crate::command:
     fn client_side_parser(&self) -> JavaClientArgumentType {
         JavaClientArgumentType::Style
     }
+
+    fn list_suggestions(
+        &self,
+        _context: &CommandContext,
+        builder: SuggestionsBuilder,
+    ) -> crate::command::suggestion::suggestions::Suggestions {
+        // vanilla `StyleArgument` reads SNBT with the suggesting parser
+        crate::command::snbt::SnbtParser::parse_for_suggestions(builder)
+    }
 }
 
 fn style_argument(context: &CommandContext) -> Result<Style, CommandSyntaxError> {
