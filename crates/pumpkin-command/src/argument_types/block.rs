@@ -75,6 +75,9 @@ impl BlockArgumentType {
 pub struct BlockInput {
     pub block: &'static Block,
     pub state_id: BlockStateId,
+    /// Bit `i` set: property slot `i` (index in `block.properties(..).to_props()`) was written explicitly in the
+    /// command; vanilla `BlockInput.overwriteWithDefinedProperties` re-applies these after the shape updates.
+    pub defined_mask: u64,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -90,6 +93,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
         let block = <BlockArgumentType as ArgumentType<S>>::parse(&BlockArgumentType, reader)?;
         let properties = super::block_predicate::parse_properties(reader, Some(block))?;
         let mut state_id = block.default_state.id;
+        let mut defined_mask = 0u64;
         if !properties.is_empty() {
             let Some(default_props) = block.properties(state_id) else {
                 return Err(INVALID_BLOCK_ERROR_TYPE.create(
@@ -102,7 +106,10 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
                 let slot = props.iter().position(|p| p.key().to_str() == key);
                 let parsed = pumpkin_data::Property::from_str_pair(key, value);
                 match (slot, parsed) {
-                    (Some(i), Some(p)) => props[i] = p,
+                    (Some(i), Some(p)) => {
+                        props[i] = p;
+                        defined_mask |= 1u64 << i;
+                    }
                     _ => {
                         return Err(INVALID_BLOCK_ERROR_TYPE.create(
                             reader,
@@ -120,7 +127,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
                 reader,
             )?;
         }
-        Ok(BlockInput { block, state_id })
+        Ok(BlockInput {
+            block,
+            state_id,
+            defined_mask,
+        })
     }
 
     fn client_side_parser(&'_ self) -> JavaClientArgumentType {

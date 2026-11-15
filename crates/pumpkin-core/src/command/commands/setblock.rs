@@ -1,4 +1,4 @@
-use pumpkin_data::translation;
+use pumpkin_data::{Block, translation};
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
@@ -39,7 +39,8 @@ struct SetBlockExecutor(Mode);
 
 impl CommandExecutor for SetBlockExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let input_state_id = BlockStateArgumentType::get(context, "block")?.state_id;
+        let input = BlockStateArgumentType::get(context, "block")?;
+        let input_state_id = input.state_id;
         let mode = self.0;
         let world = context.source.world();
         let pos = BlockPosArgumentType::get_loaded_block_pos(context, "pos")?;
@@ -47,10 +48,28 @@ impl CommandExecutor for SetBlockExecutor {
         // fence / pane / stairs set by command connects like a placed one); an air result keeps the input.
         let block_state_id = {
             let updated = world.update_from_neighbor_shapes(input_state_id, &pos);
-            if pumpkin_data::block_properties::is_air(updated) {
+            let base = if pumpkin_data::block_properties::is_air(updated) {
                 input_state_id
             } else {
                 updated
+            };
+            // Vanilla `BlockInput.overwriteWithDefinedProperties`: properties written in the command win over the
+            // shape-updated values (`chest[type=left]`, `cobblestone_wall[up=false]` stay as written).
+            if input.defined_mask != 0
+                && Block::from_state_id(base) == input.block
+                && let (Some(base_props), Some(in_props)) =
+                    (input.block.properties(base), input.block.properties(input_state_id))
+            {
+                let mut props = base_props.to_props();
+                let in_props = in_props.to_props();
+                for i in 0..props.len().min(64) {
+                    if input.defined_mask & (1u64 << i) != 0 {
+                        props[i] = in_props[i].clone();
+                    }
+                }
+                input.block.from_properties(&props).to_state_id(input.block)
+            } else {
+                base
             }
         };
 
