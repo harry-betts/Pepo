@@ -67,16 +67,17 @@ impl EntityBase for FallingEntity {
         entity.move_entity(caller, velo);
         entity.tick_block_collisions(caller);
         // vanilla `FallingBlockEntity.tick`: concrete powder that is inside a water cell lands at once
+        // (only for cells whose fluid is held by a non-liquid block, e.g. bubble columns: plain water cells keep the
+        // landing logic below)
         let concrete_in_water = self
             .block_state_id
             .to_block()
             .has_tag(&tag::Block::MINECRAFT_CONCRETE_POWDERS)
-            && FallingBlock::can_solidify(
-                entity
-                    .world
-                    .load()
-                    .get_block_state(&self.entity.block_pos.load()),
-            );
+            && {
+                let world = entity.world.load();
+                let state = world.get_block_state(&self.entity.block_pos.load());
+                state.id.to_block() != &Block::WATER && FallingBlock::can_solidify(state)
+            };
         if entity.on_ground.load(Ordering::Relaxed) || concrete_in_water {
             entity
                 .velocity
@@ -101,8 +102,9 @@ impl EntityBase for FallingEntity {
                     .matches_type(&pumpkin_data::fluid::Fluid::WATER);
                 let may_replace = can_replace_with_other_block(current_block, current_state)
                     || current_block == &Block::BUBBLE_COLUMN;
+                // vanilla: concrete powder inside a water cell never counts the cell below as free
                 let would_continue_falling =
-                    FallingBlock::can_fall_through(below_state, below_block);
+                    FallingBlock::can_fall_through(below_state, below_block) && !concrete_in_water;
                 let would_survive = world.block_registry.can_place_at(
                     None,
                     Some(&**world),
