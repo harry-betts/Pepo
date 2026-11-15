@@ -82,6 +82,8 @@ class Server:
     def _pump(self):
         for line in self.p.stdout:
             self.log.append(line)
+            if "STAT" in line and os.environ.get("PERF_SHOW_STAT"):
+                print(line.rstrip()[:300], flush=True)
             self.q.put(line)
 
     def wait_for(self, needle, timeout=300):

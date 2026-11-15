@@ -822,6 +822,9 @@ fn decode_skin_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     Some((width, height, rgba))
 }
 
+/// Outgoing bytes a Java client may have queued before no further chunk batch is encoded for it.
+const CHUNK_SEND_PENDING_LIMIT: usize = 8 * 1024 * 1024;
+
 impl Player {
     pub const FULL_SLEEP_TICKS: u8 = 100;
     pub const SLEEP_TIMER_RESET_TICKS: u8 = 110;
@@ -3188,9 +3191,24 @@ impl Player {
         };
 
         let view_distance = self.watched_section.load().view_distance;
-        let prepared_batch = self.chunk_sender.try_lock().ok().and_then(|mut sender| {
-            sender.prepare_batch(&world.level, player_chunk, view_distance, epoch, version)
-        });
+        // Backpressure: a client that has not drained its outgoing queue gets no new chunk batch.
+        // Without this, 10 in-flight batches of up to 64 chunks each sit encoded in memory per slow client.
+        let send_backlogged = match self.client.as_ref() {
+            ClientPlatform::Java(java_client) => {
+                java_client
+                    .pending_bytes
+                    .load(Ordering::Relaxed)
+                    > CHUNK_SEND_PENDING_LIMIT
+            }
+            ClientPlatform::Bedrock(_) => false,
+        };
+        let prepared_batch = if send_backlogged {
+            None
+        } else {
+            self.chunk_sender.try_lock().ok().and_then(|mut sender| {
+                sender.prepare_batch(&world.level, player_chunk, view_distance, epoch, version)
+            })
+        };
 
         if let Some(batch) = prepared_batch {
             match self.client.as_ref() {
