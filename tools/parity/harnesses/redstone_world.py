@@ -1114,7 +1114,7 @@ def run(lab, fresh=False, show=8):
         si, n, bad_list, perr, unst = _shard_job(0)
         results[si] = (n, bad_list, perr, unst)
     else:
-        with cf.ProcessPoolExecutor(max_workers=len(_SHARDS), mp_context=mp.get_context("fork")) as pool:
+        with cf.ProcessPoolExecutor(max_workers=max(1, min(len(_SHARDS), int(os.environ.get("REDSTONE_WORKERS", str(len(_SHARDS)))))), mp_context=mp.get_context("fork")) as pool:
             for si, n, bad_list, perr, unst in pool.map(_shard_job, range(len(_SHARDS))):
                 results[si] = (n, bad_list, perr, unst)
     if lockf:
