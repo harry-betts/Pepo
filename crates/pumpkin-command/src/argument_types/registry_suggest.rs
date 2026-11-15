@@ -147,6 +147,7 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
     // walk `key=value,` pairs
     let mut used: Vec<&str> = Vec::new();
     let mut pos = 0usize;
+    let mut first = true;
     loop {
         let ws = body[pos..].len() - body[pos..].trim_start().len();
         pos += ws;
@@ -160,10 +161,10 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
         if after_key.is_empty() {
             let b = builder.create_offset(at);
             if props.iter().any(|p| p == key) && !used.contains(&key) {
-                return b.suggest("=").build();
+                return builder.create_offset(builder.start + text.len()).suggest("=").build();
             }
             let mut b = b;
-            if pos == 0 && key.is_empty() {
+            if first && key.is_empty() {
                 b = b.suggest("]");
             }
             let names = props
@@ -214,6 +215,7 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
         }
         if let Some(next) = after_val_trim.strip_prefix(',') {
             pos = body.len() - next.len();
+            first = false;
             continue;
         }
         if let Some(next) = after_val_trim.strip_prefix(']') {
@@ -334,6 +336,7 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
     let names = component_names();
     let mut pos = from;
     let mut first = true;
+    let mut used: Vec<String> = Vec::new();
     loop {
         pos += text[pos..].len() - text[pos..].trim_start().len();
         let tail = &text[pos..];
@@ -395,9 +398,15 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
             format!("minecraft:{name}")
         };
         let known = names.iter().any(|c| *c == normalized) || (predicate && normalized == "minecraft:count");
-        if !known {
+        let repeated = used.iter().any(|u| *u == normalized);
+        if !known || (repeated && !removal) {
+            // vanilla re-offers the component name stage over the rest of the text: only `!` can still match
+            if !predicate && !removal {
+                return builder.create_offset(nat).suggest("!").build();
+            }
             return builder.build();
         }
+        used.push(normalized.clone());
         if removal {
             if let Some(next) = after.trim_start().strip_prefix(',') {
                 pos = text.len() - next.len();
@@ -485,6 +494,7 @@ fn suggest_vague_properties(
     let end = body_start + body.len();
     let mut used: Vec<String> = Vec::new();
     let mut pos = 0usize;
+    let mut first = true;
     loop {
         pos += body[pos..].len() - body[pos..].trim_start().len();
         let tail = &body[pos..];
@@ -497,10 +507,10 @@ fn suggest_vague_properties(
         if after_key.is_empty() {
             let b = builder.create_offset(at);
             if names.iter().any(|n| n == key) && !used.iter().any(|u| u == key) {
-                return b.suggest("=").build();
+                return builder.create_offset(end).suggest("=").build();
             }
             let mut b = b;
-            if pos == 0 && key.is_empty() {
+            if first && key.is_empty() {
                 b = b.suggest("]");
             }
             let list = names.iter().filter(|n| !used.contains(n)).map(|n| format!("{n}="));
@@ -523,6 +533,7 @@ fn suggest_vague_properties(
         }
         if let Some(next) = after_val.strip_prefix(',') {
             pos = body.len() - next.len();
+            first = false;
             continue;
         }
         if let Some(next) = after_val.strip_prefix(']') {
