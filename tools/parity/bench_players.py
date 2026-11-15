@@ -7,6 +7,7 @@ steady window, `tick query` at the end, and what the clients actually received: 
 bytes. Medians over --reps runs.
 Usage: python3 tools/parity/bench_players.py [--reps N] [--players 1,10,50] [--vd 16,32] [--window S] [--only vanilla|pumpkin]
 """
+import os
 import math
 import subprocess
 import sys
@@ -47,6 +48,9 @@ def run_once(kind, n, vd, window, tag):
         kv = dict(p.split("=") for p in out.split()[1:]) if out.startswith("BOTS") else {}
         time.sleep(12)  # bots are gone: let unloads and allocator decay run
         after = s.rss()
+        if os.environ.get("BENCH_LONG_AFTER"):
+            time.sleep(int(os.environ["BENCH_LONG_AFTER"]))
+            print(f"  rss {os.environ['BENCH_LONG_AFTER']} s later: {s.rss():.0f} MB", flush=True)
         return {"base": base, "end": end, "peak": peak, "after": after, "cpu": cpu, "mspt": tq[0] if tq else None, "p95": tq[2] if tq else None,
                 "heap": heap, **{k: int(v) for k, v in kv.items()}}
     finally:

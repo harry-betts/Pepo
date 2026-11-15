@@ -223,6 +223,9 @@ impl ProtoChunk {
         self.flat_block_map.compact();
         self.pending_block_entities.shrink_to_fit();
         self.fluid_ticks.shrink_to_fit();
+        if self.stage >= StagedChunkEnum::Lighting {
+            self.light.compact();
+        }
         if self.stage >= StagedChunkEnum::Carvers {
             // Only the noise and surface steps and the carvers read these.
             self.surface_height_cache = FxHashMap::default();
