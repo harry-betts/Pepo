@@ -11,7 +11,9 @@ use crate::data_component_impl::{
 use crate::item::Item;
 use crate::recipes::RecipeResultStruct;
 use crate::tag::Taggable;
+use crate::enchantment::EnchantmentValueEffect;
 use crate::{Block, Enchantment};
+use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::GameMode;
@@ -362,6 +364,12 @@ impl ItemStack {
             .push((DataComponent::Damage, Some(DamageImpl { damage }.to_dyn())));
     }
 
+    /// Vanilla `setDamageValue`: clamps to `0..=getMaxDamage()` (a missing max damage reads as 0).
+    pub fn set_damage_value(&mut self, damage: i32) {
+        let max = self.get_max_damage().unwrap_or(0);
+        self.set_damage(damage.clamp(0, max.max(0)));
+    }
+
     #[must_use]
     pub fn is_damageable(&self) -> bool {
         // vanilla `isDamageableItem`: MAX_DAMAGE and DAMAGE present and no UNBREAKABLE
@@ -397,67 +405,128 @@ impl ItemStack {
         repaired
     }
 
-    /// Core logic: apply Unbreaking chance with precomputed armor category and level.
-    /// Extracted for use in damage_item where these values are hoisted outside the loop.
-    /// Private to prevent incorrect usage; only call through damage_item.
-    fn should_apply_durability_damage_with(is_armor: bool, unbreaking_level: i32) -> bool {
-        if unbreaking_level <= 0 {
-            return true;
-        }
-
-        let mut damage = 1.0f32;
-        Enchantment::UNBREAKING.modify_durability_damage(unbreaking_level, is_armor, &mut damage);
-        damage > 0.0
+    /// Vanilla `RemoveBinomial.process`: how many of `value` units are removed (as a float result `value - removed`).
+    /// Small counts draw one `nextFloat` per unit, large ones use the normal approximation (one `nextGaussian`).
+    fn remove_binomial<R: RandomImpl>(chance: f32, random: &mut R, value: f32) -> f32 {
+        let removed: i32 = if value <= 128.0
+            || value * chance < 20.0
+            || value * (1.0 - chance) < 20.0
+        {
+            let mut removed = 0;
+            let mut i = 0i32;
+            while (i as f32) < value {
+                if random.next_f32() < chance {
+                    removed += 1;
+                }
+                i += 1;
+            }
+            removed
+        } else {
+            let mean = f64::from(value * chance).floor();
+            let sd = f64::from(value * chance * (1.0 - chance)).sqrt();
+            let x = mean + random.next_gaussian() * sd;
+            // Java `Math.round(double)`: floor(x + 0.5) computed exactly, saturating, NaN -> 0
+            let f = x.floor();
+            let rounded = if x - f >= 0.5 { f + 1.0 } else { f };
+            let rounded = if rounded.is_nan() { 0 } else { rounded as i64 };
+            // Math.clamp(long, 0, (int) value)
+            rounded.clamp(0, i64::from(value as i32)) as i32
+        };
+        value - removed as f32
     }
 
-    /// Apply durability damage to this item and return the outcome.
-    /// Callers must check the return value to handle break broadcasts and item stack updates.
-    /// TODO: Restore `#[must_use]` once all callsites (esp. tool/mob block-hit/damage sites)
-    /// implement proper `DamageResult::Broken` handling instead of suppressing with `let _ =`.
-    /// Without this enforcement, the fix is incomplete vs vanilla break behavior.
-    #[must_use]
-    pub fn damage_item(&mut self, amount: i32) -> DamageResult {
-        if amount <= 0 || !self.is_damageable() || self.is_unbreakable() {
-            return DamageResult::Untouched;
-        }
-
-        let max_damage = self.get_max_damage().unwrap_or(0);
-        if max_damage <= 0 {
-            return DamageResult::Untouched;
-        }
-
-        // Hoist armor check and enchantment level outside loop to avoid repeated lookups.
-        let is_armor = self.is_armor();
-        let unbreaking_level = self.get_enchantment_level(&Enchantment::UNBREAKING);
-        let mut applied = 0;
-        // TODO: Short-circuit once applied >= (max_damage - current_damage) to avoid
-        // iterating the full amount for high-damage hits on high-durability items.
-        for _ in 0..amount {
-            if Self::should_apply_durability_damage_with(is_armor, unbreaking_level) {
-                applied += 1;
+    /// Vanilla `EnchantmentHelper.processDurabilityChange` (`ITEM_DAMAGE` effects, i.e. Unbreaking).
+    fn process_durability_change<R: RandomImpl>(&self, amount: i32, random: &mut R) -> i32 {
+        let mut change = amount as f32;
+        let level = self.get_enchantment_level(&Enchantment::UNBREAKING);
+        if level > 0 {
+            let effects = Enchantment::UNBREAKING.effects.item_damage;
+            // effect 0 requires the item to be in #enchantable/armor, effect 1 requires it not to be
+            let effect = if self.is_armor() {
+                effects.first()
+            } else {
+                effects.get(1)
+            };
+            if let Some(effect) = effect
+                && let EnchantmentValueEffect::RemoveBinomial(chance) = &effect.effect
+            {
+                change = Self::remove_binomial(chance.calculate(level), random, change);
             }
         }
+        change as i32
+    }
 
-        if applied <= 0 {
+    /// Vanilla `ItemStack.hurtAndBreak(int, ServerLevel, ServerPlayer, Consumer)`: `amount <= 0` is passed through
+    /// unchanged (a negative amount repairs), `infinite_materials` (creative) cancels the damage, positive amounts go
+    /// through Unbreaking drawn from `random`. The damage value is clamped to `0..=max_damage`; reaching `max_damage`
+    /// shrinks the stack by one and leaves the damage at the maximum.
+    pub fn hurt_and_break_with<R: RandomImpl>(
+        &mut self,
+        amount: i32,
+        random: &mut R,
+        infinite_materials: bool,
+    ) -> DamageResult {
+        if !self.is_damageable() || infinite_materials {
             return DamageResult::Untouched;
         }
-
-        let new_damage = self.get_damage().saturating_add(applied);
-        if new_damage >= max_damage {
-            // Vanilla behavior: breaking consumes one item from the stack and resets
-            // durability to 0. A single damage call never breaks more than one item,
-            // regardless of the damage amount. This matches vanilla item stack behavior.
-            if self.item_count > 1 {
-                self.item_count = self.item_count.saturating_sub(1);
-                self.set_damage(0);
-            } else {
+        let change = if amount > 0 {
+            self.process_durability_change(amount, random)
+        } else {
+            amount
+        };
+        if change == 0 {
+            return DamageResult::Untouched;
+        }
+        let max_damage = self.get_max_damage().unwrap_or(0);
+        self.set_damage(self.get_damage().wrapping_add(change).clamp(0, max_damage.max(0)));
+        if self.is_damageable() && self.get_damage() >= max_damage {
+            self.item_count = self.item_count.saturating_sub(1);
+            if self.item_count == 0 {
                 *self = Self::EMPTY.clone();
             }
             return DamageResult::Broken;
         }
-
-        self.set_damage(new_damage);
         DamageResult::Damaged
+    }
+
+    /// Vanilla `ItemStack.hurtWithoutBreaking(int, Player)`: like [`Self::hurt_and_break_with`] but the damage value
+    /// never goes past `max_damage - 1`, so the stack cannot break.
+    pub fn hurt_without_breaking_with<R: RandomImpl>(
+        &mut self,
+        amount: i32,
+        random: &mut R,
+        infinite_materials: bool,
+    ) -> DamageResult {
+        if !self.is_damageable() || infinite_materials {
+            return DamageResult::Untouched;
+        }
+        let change = if amount > 0 {
+            self.process_durability_change(amount, random)
+        } else {
+            amount
+        };
+        if change == 0 {
+            return DamageResult::Untouched;
+        }
+        let max_damage = self.get_max_damage().unwrap_or(0);
+        let target = self.get_damage().wrapping_add(change).min(max_damage - 1);
+        self.set_damage(target.clamp(0, max_damage.max(0)));
+        DamageResult::Damaged
+    }
+
+    /// Apply durability damage to this item and return the outcome (production wrapper around
+    /// [`Self::hurt_and_break_with`] with a fresh random source; the caller handles creative mode).
+    /// Callers must check the return value to handle break broadcasts and item stack updates.
+    /// TODO: Restore `#[must_use]` once all callsites (esp. tool/mob block-hit/damage sites)
+    /// implement proper `DamageResult::Broken` handling instead of suppressing with `let _ =`.
+    #[must_use]
+    pub fn damage_item(&mut self, amount: i32) -> DamageResult {
+        // no production caller passes a negative amount (vanilla would repair); keep that out of the hot paths
+        if amount <= 0 {
+            return DamageResult::Untouched;
+        }
+        let mut random = LegacyRand::from_seed(pumpkin_util::random::get_seed());
+        self.hurt_and_break_with(amount, &mut random, false)
     }
 
     #[must_use]
