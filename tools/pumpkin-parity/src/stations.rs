@@ -242,15 +242,16 @@ pub fn grindstone(corpus: &str, out: &mut impl Write) {
         let b = stack_from_json(&c["b"]);
         let res = G::compute_result(&a, &b);
         let xp = G::get_experience_from_item(&a) + G::get_experience_from_item(&b);
-        // the orb amount is random in [ceil(xp/2), 2*ceil(xp/2)-1]; check many draws stay in range
+        // the orb amount is ceil(xp/2)+nextInt(ceil(xp/2)) on the world stream; compared bit-exactly through the
+        // `grindstone_menu` harness (seeded LegacyRandomSource on both sides), here only the range is checked
         let half = (xp + 1) / 2;
-        let mut in_range = true;
+        let mut rng = pumpkin_util::random::legacy_rand::LegacyRand::from_seed(7);
         for _ in 0..16 {
-            let v = G::calculate_experience_amount(&a, &b);
+            use pumpkin_util::random::RandomImpl;
+            let v = G::experience_amount_from_sum(xp, |b| rng.next_bounded_i32(b));
             let ok = if xp > 0 { v >= half && v <= 2 * half - 1 } else { v == 0 };
-            in_range &= ok;
+            assert!(ok, "experience out of range for {line}");
         }
-        assert!(in_range, "experience out of range for {line}");
         let r = json!({"r": view(&res), "xp": xp});
         writeln!(out, "{r}").unwrap();
     }

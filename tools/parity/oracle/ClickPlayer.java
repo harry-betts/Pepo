@@ -10,6 +10,7 @@ import java.util.List;
 public class ClickPlayer extends ServerPlayer {
     public List<ItemStack> dropped;
     public boolean creative;
+    public List<Integer> orbs = new ArrayList<>();
 
     private ClickPlayer() { super(null, null, null, null); }
 
@@ -27,6 +28,7 @@ public class ClickPlayer extends ServerPlayer {
             c = c.getSuperclass();
         }
         p.dropped = new ArrayList<>();
+        p.orbs = new ArrayList<>();
         FakeLevel lvl = GameFixtures.alloc(FakeLevel.class);
         GameFixtures.set(lvl, net.minecraft.world.level.Level.class, "random", net.minecraft.util.RandomSource.create(1));
         GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "position", net.minecraft.world.phys.Vec3.ZERO);
@@ -74,6 +76,12 @@ public class ClickPlayer extends ServerPlayer {
         @Override public void playSeededSound(net.minecraft.world.entity.Entity a, double x, double y, double z, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { }
         @Override public void playSeededSound(net.minecraft.world.entity.Entity a, net.minecraft.world.entity.Entity b, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { }
         @Override public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> e, net.minecraft.world.phys.Vec3 p, net.minecraft.world.level.gameevent.GameEvent.Context c) { }
+        @Override public boolean noCollision(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.AABB b) { return true; }
+        @Override public void levelEvent(net.minecraft.world.entity.Entity e, int t, net.minecraft.core.BlockPos p, int d) { }
+        private int nextId = 1000;
+        @Override public int getNextEntityId() { return nextId++; }
+        @Override public boolean addFreshEntity(net.minecraft.world.entity.Entity e) { return true; }
+        @Override public <T extends net.minecraft.world.entity.Entity> java.util.List<T> getEntities(net.minecraft.world.level.entity.EntityTypeTest<net.minecraft.world.entity.Entity, T> t, net.minecraft.world.phys.AABB b, java.util.function.Predicate<? super T> f) { return new java.util.ArrayList<>(); }
         @Override public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return net.minecraft.world.flag.FeatureFlags.VANILLA_SET; }
     }
 }
