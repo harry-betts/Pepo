@@ -238,8 +238,14 @@ impl BlockEntity for PistonBlockEntity {
                         BlockFlags::FORCE_STATE | BlockFlags::MOVED,
                     );
                 } else {
-                    let updated_state =
+                    let mut updated_state =
                         world.update_from_neighbor_shapes(self.pushed_block_state.id, &pos);
+                    // vanilla `PistonMovingBlockEntity.finalTick`: a landing waterlogged block loses its water
+                    if updated_state.is_waterlogged()
+                        && let Some(dry) = updated_state.to_state().set_waterlogged(false)
+                    {
+                        updated_state = dry.id;
+                    }
                     world.set_block_state(
                         &pos,
                         updated_state,

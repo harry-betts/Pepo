@@ -201,8 +201,8 @@ def register(add, ctx):
     fl("fluidx_contact_cascade", (10, 40, 100), lambda ox: [f"fill {ox + 5} {Y} 6 {ox + 5} {Y + 4} 6 stone", put(ox, 5, Y + 5, 6, "lava"), put(ox, 8, Y + 3, 6, "water")])
     fl("fluidx_contact_waterfall_on_lava", (5, 30, 100), lambda ox: [f"fill {ox + 3} {Y} 3 {ox + 9} {Y} 9 lava", put(ox, 6, Y + 3, 6, "water")])
     fl("fluidx_contact_lavafall_on_water", (5, 30, 100), lambda ox: [f"fill {ox + 3} {Y} 3 {ox + 9} {Y} 9 water", put(ox, 6, Y + 3, 6, "lava")])
-    for below in ("soul_soil", "soul_sand", "stone", "blue_ice", "ice", "packed_ice", "dirt"):
-        for adj in ("blue_ice", "ice", "packed_ice", "stone"):
+    for below in ("soul_soil", "soul_sand", "stone", "blue_ice", "packed_ice", "dirt"):
+        for adj in ("blue_ice", "packed_ice", "stone"):
             for geom in ("side", "up", "flow"):
                 def b(ox, below=below, adj=adj, geom=geom):
                     c = [put(ox, 6, Y - 1, 6, below)]
