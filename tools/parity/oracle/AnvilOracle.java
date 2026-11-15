@@ -65,6 +65,71 @@ public class AnvilOracle {
         return o;
     }
 
+    static final ThreadLocal<ClickPlayer[]> PLAYERS = ThreadLocal.withInitial(() -> new ClickPlayer[1]);
+
+    static com.google.gson.JsonElement snap(AnvilMenu menu, ClickPlayer p) {
+        JsonObject r = new JsonObject();
+        JsonObject m = new JsonObject();
+        for (var s : menu.slots) if (!s.getItem().isEmpty()) m.add(String.valueOf(s.index), StationFixtures.view(s.getItem()));
+        JsonObject iv = new JsonObject();
+        for (int i = 0; i <= 40; i++) if (!p.getInventory().getItem(i).isEmpty()) iv.add(String.valueOf(i), StationFixtures.view(p.getInventory().getItem(i)));
+        com.google.gson.JsonArray d = new com.google.gson.JsonArray();
+        for (var s : p.dropped) d.add(StationFixtures.view(s));
+        r.add("m", m);
+        r.add("i", iv);
+        r.add("c", StationFixtures.view(menu.getCarried()));
+        r.add("d", d);
+        r.addProperty("lvl", p.experienceLevel);
+        r.addProperty("cost", menu.getCost());
+        // repairItemCountCost is only meaningful while a result exists (vanilla leaves it stale when the inputs
+        // are emptied, after intermediate createResult runs triggered by each setItem of onTake)
+        if (!menu.slots.get(2).getItem().isEmpty()) r.addProperty("rep", (Integer) GameFixtures.get(menu, AnvilMenu.class, "repairItemCountCost"));
+        r.addProperty("ren", (Boolean) GameFixtures.get(menu, AnvilMenu.class, "onlyRenaming"));
+        return r;
+    }
+
+    /** Take lifecycle: {"creative","level","inv":{slot:stack},"in","add","ops":[["name",s]|["click",slot,button,type]|["close"]|["put",slot,stack]]}. */
+    static String take(JsonObject c) {
+        ClickPlayer[] cache = PLAYERS.get();
+        if (cache[0] == null) cache[0] = ClickPlayer.create(false);
+        ClickPlayer p = cache[0];
+        p.reset(c.get("creative").getAsBoolean());
+        GameFixtures.set(p, Player.class, "experienceLevel", c.get("level").getAsInt());
+        AnvilMenu menu = new AnvilMenu(1, p.getInventory(), ContainerLevelAccess.NULL);
+        for (var e : c.getAsJsonObject("inv").entrySet()) p.getInventory().setItem(Integer.parseInt(e.getKey()), StationFixtures.stack(e.getValue()));
+        menu.slots.get(0).set(StationFixtures.stack(c.get("in")));
+        menu.slots.get(1).set(StationFixtures.stack(c.get("add")));
+        com.google.gson.JsonArray out = new com.google.gson.JsonArray();
+        out.add(snap(menu, p));
+        for (var e : c.getAsJsonArray("ops")) {
+            var k = e.getAsJsonArray();
+            JsonObject step = new JsonObject();
+            try {
+                switch (k.get(0).getAsString()) {
+                    case "name" -> step.addProperty("set", menu.setItemName(k.get(1).getAsString()));
+                    case "put" -> menu.slots.get(k.get(1).getAsInt()).set(StationFixtures.stack(k.get(2)));
+                    case "carry" -> menu.setCarried(StationFixtures.stack(k.get(1)));
+                    case "close" -> {
+                        GameFixtures.set(menu, net.minecraft.world.inventory.ItemCombinerMenu.class, "access", new ContainerLevelAccess() {
+                            @Override public <T> java.util.Optional<T> evaluate(java.util.function.BiFunction<net.minecraft.world.level.Level, net.minecraft.core.BlockPos, T> f) { return java.util.Optional.ofNullable(f.apply(null, net.minecraft.core.BlockPos.ZERO)); }
+                        });
+                        menu.removed(p);
+                    }
+                    default -> menu.clicked(k.get(1).getAsInt(), k.get(2).getAsInt(), net.minecraft.world.inventory.ContainerInput.valueOf(k.get(3).getAsString()), p);
+                }
+            } catch (Throwable t) {
+                Throwable u = t; while (u.getCause() != null) u = u.getCause();
+                step.addProperty("err", u.getClass().getSimpleName());
+                if (System.getenv("CLICK_TRACE") != null) u.printStackTrace();
+            }
+            var sn = snap(menu, p).getAsJsonObject();
+            if (k.get(0).getAsString().equals("close")) { sn.remove("m"); sn.remove("cost"); sn.remove("rep"); sn.remove("ren"); }
+            step.add("s", sn);
+            out.add(step);
+        }
+        return StationFixtures.canon(out).toString();
+    }
+
     public static void main(String[] args) throws Exception {
         PrintStream realOut = System.out;
         System.setOut(System.err);
@@ -72,6 +137,7 @@ public class AnvilOracle {
         PrintStream out = new PrintStream(new BufferedOutputStream(realOut, 1 << 16), false, "UTF-8");
         for (String line : StationFixtures.lines(args[0])) {
             JsonObject c = JsonParser.parseString(line).getAsJsonObject();
+            if (c.has("ops")) { out.println(take(c)); continue; }
             if (c.has("list")) { out.println(StationFixtures.canon(listing())); continue; }
             var p = GameFixtures.playerWithInventory();
             Abilities ab = new Abilities();

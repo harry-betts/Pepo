@@ -28,6 +28,9 @@ struct ClickPlayer {
     time: std::sync::atomic::AtomicI64,
     events: Mutex<Vec<String>>,
     stats: Mutex<Vec<String>>,
+    /// grindstone orb amounts rolled by `use_grindstone` (LegacyRandomSource(12345) like the oracle's RecRandom)
+    orbs: Mutex<Vec<i32>>,
+    rng: Mutex<pumpkin_util::random::legacy_rand::LegacyRand>,
 }
 
 impl InventoryPlayer for ClickPlayer {
@@ -78,6 +81,19 @@ impl InventoryPlayer for ClickPlayer {
     }
     fn play_world_event(&self, e: pumpkin_data::world::WorldEvent) {
         self.events.lock().unwrap().push(format!("ev:{}", e as i32));
+    }
+    fn use_grindstone(&self, xp_sum: i32) {
+        use pumpkin_util::random::RandomImpl;
+        let mut rng = self.rng.lock().unwrap();
+        let v = pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler::experience_amount_from_sum(
+            xp_sum,
+            |b| rng.next_bounded_i32(b),
+        );
+        if xp_sum > 0 {
+            self.orbs.lock().unwrap().push(v);
+            // ExperienceOrb.award follows with its own world-stream draws (not recorded by the oracle, but they advance it)
+            pumpkin_core::entity::experience_orb::ExperienceOrbEntity::award_level_draws(v as u32, |b| rng.next_bounded_i32(b));
+        }
     }
 }
 
@@ -208,6 +224,8 @@ fn one(line: &str) -> Value {
             time: std::sync::atomic::AtomicI64::new(1),
             events: Mutex::new(Vec::new()),
             stats: Mutex::new(Vec::new()),
+            orbs: Mutex::new(Vec::new()),
+            rng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(12345)),
         };
         let custom: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> =
             c.get("custom").map(|_| Arc::new(CustomRecipes) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>);
@@ -217,6 +235,7 @@ fn one(line: &str) -> Value {
             "loom" => Box::new(pumpkin_inventory::loom_screen_handler::LoomScreenHandler::new(1, &inv)),
             "smithing" => Box::new(pumpkin_inventory::smithing_table_screen_handler::SmithingTableScreenHandler::new(1, &inv, custom.clone())),
             "table" => Box::new(pumpkin_inventory::crafting::crafting_screen_handler::CraftingTableScreenHandler::new(1, &inv, None)),
+            "grindstone" => Box::new(pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler::new(1, &inv, Arc::new(SimpleInventory::new(3)))),
             "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
             _ => Box::new(create_generic_9x6(1, &inv, Arc::new(SimpleInventory::new(54)), &player)),
         };
@@ -236,6 +255,10 @@ fn one(line: &str) -> Value {
         };
         if c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < station_slots)) {
             handler.on_slots_changed();
+        }
+        // vanilla: Slot.set -> setChanged -> slotsChanged recomputes the result slot
+        if let Some(g) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler>() {
+            g.create_result();
         }
         *handler.get_behaviour().cursor_stack.lock().unwrap() = stack_from_json(&c["cursor"]);
         for k in c["clicks"].as_array().unwrap() {
@@ -288,6 +311,9 @@ fn one(line: &str) -> Value {
             x.insert("ev".into(), json!(ev));
             x.insert("st".into(), json!(st));
             r["x"] = Value::Object(x);
+        }
+        if c["menu"].as_str() == Some("grindstone") {
+            r["orbs"] = json!(*player.orbs.lock().unwrap());
         }
         r
     }
