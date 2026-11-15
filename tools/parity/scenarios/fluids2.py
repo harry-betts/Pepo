@@ -108,7 +108,7 @@ def register(add, ctx):
 
     # ------------------------------------------------------------------ source conversion over floor blocks
     floors = ["stone", "oak_slab[type=bottom]", "oak_slab[type=top]", "oak_slab[type=double]", "oak_stairs[facing=east,half=bottom]", "oak_stairs[facing=east,half=top]",
-              "glass", "ice", "packed_ice", "leaves", "oak_leaves", "barrier", "soul_sand", "snow[layers=1]", "snow[layers=8]", "oak_fence", "oak_trapdoor[open=false,half=bottom]",
+              "glass", "ice", "packed_ice", "leaves", "oak_leaves[persistent=true]", "barrier", "soul_sand", "snow[layers=1]", "snow[layers=8]", "oak_fence", "oak_trapdoor[open=false,half=bottom]",
               "oak_trapdoor[open=true,half=bottom]", "white_carpet", "honey_block", "slime_block", "hopper", "chest", "cauldron", "farmland", "dirt_path", "glass_pane",
               "scaffolding", "lily_pad", "water", "lava", "air", "kelp", "composter", "end_portal_frame", "enchanting_table", "bell", "anvil", "campfire", "lantern",
               "oak_sign", "torch", "cobblestone_wall", "iron_bars", "chain[axis=y]", "sea_pickle", "turtle_egg", "powder_snow", "sculk_sensor", "cake", "bamboo",
@@ -137,7 +137,7 @@ def register(add, ctx):
            "turtle_egg", "white_banner", "skeleton_skull", "flower_pot", "potted_poppy", "anvil", "chest", "lantern", "chain[axis=y]",
            "oak_fence", "cobblestone_wall", "glass_pane", "iron_bars", "end_rod", "lightning_rod", "cauldron", "hopper", "scaffolding", "powder_snow", "moss_carpet",
            "big_dripleaf", "bamboo", "cave_vines", "glow_lichen[down=true]", "sculk_vein[down=true]", "hanging_roots", "spore_blossom",
-           "frogspawn", "oak_pressure_plate", "stone_pressure_plate", "light_weighted_pressure_plate", "oak_fence_gate", "oak_leaves", "glass", "ice", "stone", "sand",
+           "frogspawn", "oak_pressure_plate", "stone_pressure_plate", "light_weighted_pressure_plate", "oak_fence_gate", "oak_leaves[persistent=true]", "glass", "ice", "stone", "sand",
            "gravel", "tnt", "sponge", "wet_sponge", "sweet_berry_bush", "cocoa[facing=east]", "end_portal_frame", "nether_portal", "bubble_column", "water", "lava",
            "pale_moss_carpet", "leaf_litter", "firefly_bush", "bush", "short_dry_grass", "tall_dry_grass", "wildflowers", "cactus_flower", "dried_ghast", "copper_torch"]
     for blk in fam:
@@ -269,7 +269,7 @@ def register(add, ctx):
             add(f"fluidx_bubble_magma_{powder}", lambda ox, powder=powder: walls(ox) + [put(ox, 6, Y - 1, 6, "magma_block"), f"fill {ox + 6} {Y} 6 {ox + 6} {Y + 2} 6 water", put(ox, 6, Y + 5, 6, powder)], t)
 
     # ------------------------------------------------------------------ plants in water
-    supports = ["sand", "dirt", "stone", "gravel", "glass", "ice", "packed_ice", "blue_ice", "magma_block", "soul_sand", "oak_slab[type=bottom]", "oak_slab[type=top]", "oak_leaves", "air", "barrier",
+    supports = ["sand", "dirt", "stone", "gravel", "glass", "ice", "packed_ice", "blue_ice", "magma_block", "soul_sand", "oak_slab[type=bottom]", "oak_slab[type=top]", "oak_leaves[persistent=true]", "air", "barrier",
                 "kelp", "seagrass", "grass_block", "mud", "clay", "snow_block", "red_sand", "cobblestone", "farmland", "oak_fence", "water", "lava", "honey_block", "slime_block", "sea_pickle"]
     plants = [("kelp[age=0]", 3), ("seagrass", 1), ("tall_seagrass[half=lower]", 2), ("sea_pickle[pickles=2]", 1)]
     for pl, _ in plants:
