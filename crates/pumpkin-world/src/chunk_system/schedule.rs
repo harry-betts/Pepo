@@ -91,6 +91,29 @@ pub struct GenerationSchedule {
 }
 
 impl GenerationSchedule {
+    /// Releases the DAG slot storage kept from a loading peak (about 25 MB at 1M edges) once no task is
+    /// live. All holder keys are nulled first, because a fresh slot map restarts its key versions.
+    fn shrink_graph_if_idle(&mut self) {
+        /// Below this many slots the retained storage is not worth a reset.
+        const MIN_SLOTS: usize = 16 * 1024;
+        if self.running_task_count != 0
+            || !self.graph.is_quiescent()
+            || self.graph.slot_capacity() < MIN_SLOTS
+        {
+            return;
+        }
+        for holder in self.chunk_map.values_mut() {
+            holder.occupied = NodeKey::null();
+            holder.occupied_by = EdgeKey::null();
+            holder.tasks = [NodeKey::null(); StagedChunkEnum::COUNT];
+        }
+        self.queue.clear();
+        self.queue.shrink_to_fit();
+        self.waiting_for_chunks.clear();
+        self.waiting_for_chunks.shrink_to_fit();
+        self.graph.reset_if_quiescent();
+    }
+
     fn publish_chunk(&self, pos: ChunkPos, chunk: SyncChunk) -> Option<SyncChunk> {
         let previous = self.public_chunk_map.insert(pos, chunk);
         if previous.is_none() {
@@ -1358,6 +1381,7 @@ impl GenerationSchedule {
                 self.garbage_collect_dependencies();
                 self.process_unload_queue();
                 self.check_waiting_tasks();
+                self.shrink_graph_if_idle();
                 self.last_unload = std::time::Instant::now();
             }
 
@@ -1373,7 +1397,7 @@ impl GenerationSchedule {
                         Some(Chunk::Level(_)) => lvl += 1,
                         Some(Chunk::Proto(p)) => {
                             proto += 1;
-                            pb += p.flat_block_map.capacity() * 2 + p.flat_biome_map.len();
+                            pb += p.flat_block_map.heap_bytes() + p.flat_biome_map.len();
                             aq += p.aquifer_sampler.as_ref().map_or(0, |a| a.heap_bytes());
                             hc += p.surface_height_cache.capacity() * 16;
                             st += p.structure_starts.capacity() * 200;
