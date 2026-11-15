@@ -241,8 +241,10 @@ pub trait InventoryPlayer: Send + Sync {
     /// Performs anvil block damage and plays anvil sound events.
     fn use_anvil(&self) {}
 
-    /// Performs grindstone experience drop and plays grindstone sound events.
-    fn use_grindstone(&self, _xp_amount: i32) {}
+    /// Performs grindstone experience drop and plays grindstone sound events. `xp_sum` is the deterministic sum of the
+    /// inputs' enchantment min costs; the implementation rolls the orb amount with
+    /// `GrindstoneScreenHandler::experience_amount_from_sum` using the world random stream.
+    fn use_grindstone(&self, _xp_sum: i32) {}
 
     /// Called when the player successfully enchants an item in an enchanting table.
     fn on_enchanted_item(&self, _levels: i32) {}

@@ -46,6 +46,30 @@ public class ClickOracle {
         return o;
     }
 
+    /** Level.getRandom() stand-in: LegacyRandomSource(12345) that records bound+draw of every nextInt(bound) (= grindstone orb amount). */
+    static final class RecRandom extends net.minecraft.world.level.levelgen.LegacyRandomSource {
+        final java.util.List<Integer> rec;
+        RecRandom(java.util.List<Integer> rec) { super(12345L); this.rec = rec; }
+        @Override public int nextInt(int bound) {
+            int v = super.nextInt(bound);
+            if (System.getenv("CLICK_TRACE") != null) System.err.println("DRAW " + bound + " -> " + v);
+            // only the draw made by GrindstoneMenu$4.getExperienceAmount; ExperienceOrb.award's own draws (tryMergeToExisting
+            // nextInt(40), orb motion) belong to the orb entity and are excluded
+            if (StackWalker.getInstance().walk(f -> f.anyMatch(x -> x.getMethodName().equals("getExperienceAmount")))) rec.add(bound + v);
+            return v;
+        }
+    }
+
+    /** ContainerLevelAccess on the fake ServerLevel; the xp orb spawn itself cannot run (no real level), its amount is recorded by RecRandom. */
+    static final class OrbAccess implements net.minecraft.world.inventory.ContainerLevelAccess {
+        final ClickPlayer p;
+        OrbAccess(ClickPlayer p) { this.p = p; }
+        @Override public <T> java.util.Optional<T> evaluate(java.util.function.BiFunction<net.minecraft.world.level.Level, net.minecraft.core.BlockPos, T> f) {
+            try { return java.util.Optional.ofNullable(f.apply(p.level(), net.minecraft.core.BlockPos.ZERO)); }
+            catch (Throwable t) { if (System.getenv("CLICK_TRACE") != null) t.printStackTrace(); return java.util.Optional.empty(); }
+        }
+    }
+
     static final ThreadLocal<ClickPlayer[]> PLAYERS = ThreadLocal.withInitial(() -> new ClickPlayer[2]);
 
     static String run(String line) {
@@ -55,11 +79,14 @@ public class ClickOracle {
             if (cache[0] == null) cache[0] = ClickPlayer.create(false);
             ClickPlayer p = cache[0];
             p.reset(creative);
+            p.orbs.clear();
+            GameFixtures.set(p.level(), net.minecraft.world.level.Level.class, "random", new RecRandom(p.orbs));
             Inventory inv = p.getInventory();
             AbstractContainerMenu menu;
             switch (c.get("menu").getAsString()) {
                 case "player" -> menu = new PlayerMenu(inv, p);
                 case "table" -> menu = new TableMenu(inv);
+                case "grindstone" -> menu = new net.minecraft.world.inventory.GrindstoneMenu(1, inv, new OrbAccess(p));
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
                 default -> menu = ChestMenu.sixRows(1, inv);
             }
@@ -74,6 +101,7 @@ public class ClickOracle {
             try {
                 for (JsonElement e : c.getAsJsonArray("clicks")) {
                     JsonArray k = e.getAsJsonArray();
+                    if (k.get(2).getAsString().equals("CLOSE")) { menu.removed(p); continue; }
                     if (k.get(2).getAsString().equals("SELECT")) { menu.setSelectedBundleItemIndex(k.get(0).getAsInt(), k.get(1).getAsInt()); continue; }
                     menu.clicked(k.get(0).getAsInt(), k.get(1).getAsInt(), ContainerInput.valueOf(k.get(2).getAsString()), p);
                 }
@@ -92,6 +120,11 @@ public class ClickOracle {
             r.add("i", iv);
             r.add("c", enc(menu.getCarried()));
             r.add("d", d);
+            if (c.get("menu").getAsString().equals("grindstone")) {
+                JsonArray o = new JsonArray();
+                for (int x : p.orbs) o.add(x);
+                r.add("orbs", o);
+            }
             return StationFixtures.canon(r).toString();
         
     }
