@@ -5,6 +5,7 @@ dimension(s), the world is saved and the server stopped. The resulting `dimensio
 are the oracle for world generation (blocks, biomes, structures, heightmaps ...). Results are cached by
 (jar, seed, dimension, rectangle).
 """
+import ctypes
 import json
 import os
 import queue
@@ -18,6 +19,14 @@ import anvil
 import lab
 
 DIMS = {"overworld": "minecraft:overworld", "the_nether": "minecraft:the_nether", "the_end": "minecraft:the_end"}
+
+
+def _die_with_parent():
+    """PR_SET_PDEATHSIG(SIGKILL): the JVM is killed when the Python harness process dies (OOM kill, Ctrl-C, crash)."""
+    try:
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, 9)
+    except Exception:
+        pass
 
 
 class Server:
@@ -49,7 +58,7 @@ class Server:
             if os.environ.get("PARITY_DRAW_LOG"):
                 jvm.append(f"-Dparity.draw.log={int(os.environ['PARITY_DRAW_LOG'])}")
         self.p = subprocess.Popen(["java", *jvm, "-cp", lab.classpath(), "net.minecraft.server.Main", "--nogui"],
-                                  cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                                  cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, preexec_fn=_die_with_parent)
         threading.Thread(target=self._pump, daemon=True).start()
 
     def _write_only_features_pack(self, only):
