@@ -284,7 +284,7 @@ fn one(line: &str) -> Value {
         }
         let ev = player.events.lock().unwrap().clone();
         let st = player.stats.lock().unwrap().clone();
-        if !x.is_empty() || !ev.is_empty() || !st.is_empty() {
+        if !x.is_empty() {
             x.insert("ev".into(), json!(ev));
             x.insert("st".into(), json!(st));
             r["x"] = Value::Object(x);
