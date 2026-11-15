@@ -1060,7 +1060,11 @@ def _vanilla_verified(lab, root, instances, fresh):
     unstable = set()
     for attempt in range(3):
         second = vanilla_run(other, SEED, instances, True)
-        diff = _compare(_region(first), _region(second), instances, 1)
+        try:
+            diff = _compare(_region(first), _region(second), instances, 1)
+        except Exception as e:  # a chunk caught mid-write by the second run's save: treat as a failed attempt, retry
+            print(f"  note: verification run of {root.name} unreadable ({e!r}), retrying", flush=True)
+            diff = [("<unreadable>", 0, [])]
         shutil.rmtree(other, ignore_errors=True)
         if not diff:
             break
