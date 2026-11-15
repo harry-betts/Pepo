@@ -3324,10 +3324,10 @@ impl Entity {
         let mut bounciness = 0.0_f64; // `getEntityBounciness` is 0 for everything that is not a bouncy mob
         let original = delta;
         if x_collision {
-            delta.x = -original.x * bounciness;
+            delta.x = -original.x * bounciness + 0.0; // `+ 0.0` turns -0.0 into 0.0 (what vanilla's save data shows)
         }
         if z_collision {
-            delta.z = -original.z * bounciness;
+            delta.z = -original.z * bounciness + 0.0;
         }
         if vertical {
             let gravity = caller.get_gravity();
@@ -3349,7 +3349,7 @@ impl Entity {
             } else {
                 (0.0, 1.0)
             };
-            delta.y = (target - original.y) * drag * bounciness;
+            delta.y = (target - original.y) * drag * bounciness + 0.0;
         }
         delta
     }
