@@ -488,7 +488,7 @@ impl Mob for EndermanEntity {
         };
         for stack in crate::world::loot::generate_loot_from_handle(
             &loot_table,
-            self.get_random().random(),
+            0,
             &params,
         ) {
             entity.spawn_at_location(stack);

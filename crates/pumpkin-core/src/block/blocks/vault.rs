@@ -128,7 +128,7 @@ impl BlockBehaviour for VaultBlock {
                     this_entity: Some(args.player.as_ref() as &dyn EntityBase),
                     ..Default::default()
                 };
-                generate_loot_from_handle(&handle, rand::random(), &params)
+                generate_loot_from_handle(&handle, 0, &params)
             })
             .unwrap_or_default();
 

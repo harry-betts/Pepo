@@ -12,7 +12,7 @@ pub use pumpkin_util::loot_table::{
     LootEntry, LootEntryKind, LootFunction, LootFunctionKind, LootNumberProvider, LootPool,
     LootTable,
 };
-use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
+use pumpkin_util::random::{RandomGenerator, RandomImpl, get_seed, legacy_rand::LegacyRand};
 
 mod components;
 mod generation;
@@ -142,7 +142,7 @@ fn check_dynamic_condition(
     has_silk_touch: bool,
     has_shears: bool,
     params: &LootContextParameters,
-    rng: &mut LegacyRand,
+    rng: &mut RandomGenerator,
 ) -> bool {
     match cond {
         DynamicLootCondition::None => true,
@@ -230,7 +230,7 @@ fn check_dynamic_condition(
         DynamicLootCondition::ValueCheck { value, range } => {
             predicates::matches_value(*value, range, params, rng)
         }
-        DynamicLootCondition::Reference(name) => evaluate_predicate(name, params),
+        DynamicLootCondition::Reference(name) => evaluate_predicate_with_random(name, params, rng),
     }
 }
 
@@ -239,7 +239,7 @@ fn check_condition(
     has_silk_touch: bool,
     has_shears: bool,
     params: &LootContextParameters,
-    rng: &mut LegacyRand,
+    rng: &mut RandomGenerator,
 ) -> bool {
     match cond {
         LootCondition::None => true,
@@ -327,7 +327,7 @@ fn check_condition(
         LootCondition::ValueCheck { value, range } => {
             predicates::matches_value(value, range, params, rng)
         }
-        LootCondition::Reference(name) => evaluate_predicate(name, params),
+        LootCondition::Reference(name) => evaluate_predicate_with_random(name, params, rng),
     }
 }
 
@@ -335,7 +335,7 @@ fn apply_bonus_formula(
     base_count: i32,
     bonus: LootBonusFormula,
     fortune_level: i32,
-    rng: &mut LegacyRand,
+    rng: &mut RandomGenerator,
 ) -> i32 {
     match bonus {
         LootBonusFormula::OreDrops => {
@@ -369,6 +369,71 @@ fn apply_bonus_formula(
     }
 }
 
+/// Id of a built-in (generated) loot table, which is also its `random_sequence`.
+fn static_table_id(table: &LootTable) -> Option<&'static str> {
+    static IDS: std::sync::LazyLock<std::collections::HashMap<usize, &'static str>> =
+        std::sync::LazyLock::new(|| {
+            pumpkin_data::loot_table::loot_table_ids()
+                .filter_map(|id| {
+                    pumpkin_data::loot_table::get_loot_table(id)
+                        .map(|table| (std::ptr::from_ref(table) as usize, id))
+                })
+                .collect()
+        });
+    IDS.get(&(std::ptr::from_ref(table) as usize)).copied()
+}
+
+/// Vanilla `LootContext.Builder.withOptionalRandomSeed(seed).create(randomSequence)`: a non-zero `seed` gives a
+/// `LegacyRandomSource(seed)`; otherwise the server's random sequence of the table when it has one, else the level's
+/// random (`Level.random`). Without a world, an entropy-seeded stream stands in for the level random.
+fn with_loot_random<R>(
+    random_sequence: Option<&str>,
+    seed: i64,
+    params: &LootContextParameters<'_>,
+    f: impl FnOnce(&mut RandomGenerator) -> R,
+) -> R {
+    if seed != 0 {
+        return f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(seed as u64)));
+    }
+    let Some(world) = params.world else {
+        return f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(get_seed())));
+    };
+    if let Some(sequence) = random_sequence
+        && let Some(server) = world.server.upgrade()
+    {
+        let world_seed = server.level_info.load().world_gen_settings.seed;
+        let mut sequences = server
+            .random_sequences
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        return sequences.with_sequence(sequence, world_seed, f);
+    }
+    world.with_world_random_generator(f)
+}
+
+/// Generates with `rng` (moved in and back out of the generator).
+fn generate_with(
+    table: generation::Table<'_>,
+    rng: &mut RandomGenerator,
+    params: &LootContextParameters<'_>,
+) -> Vec<ItemStack> {
+    let taken = std::mem::replace(rng, RandomGenerator::Legacy(LegacyRand::from_seed(0)));
+    let (items, back) = generation::generate(table, taken, params);
+    *rng = back;
+    items
+}
+
+fn generate_seeded(
+    table: generation::Table<'_>,
+    seed: i64,
+    params: &LootContextParameters<'_>,
+) -> Vec<ItemStack> {
+    with_loot_random(table.random_sequence(), seed, params, |rng| {
+        generate_with(table, rng, params)
+    })
+}
+
+/// `seed` follows vanilla `LootTable.getRandomItems(params, seed)`: 0 means no explicit seed (see [`with_loot_random`]).
 #[must_use]
 pub fn generate_loot(table: &LootTable, seed: i64) -> Vec<ItemStack> {
     generate_loot_with_context(table, seed, &LootContextParameters::default())
@@ -379,10 +444,11 @@ pub fn generate_loot_with_context(
     seed: i64,
     params: &LootContextParameters<'_>,
 ) -> Vec<ItemStack> {
-    generation::generate(generation::Table::Static(table), seed, params)
+    generate_seeded(generation::Table::Static(table), seed, params)
 }
 
-/// Applies a data-driven item modifier to an existing stack with loot context.
+/// Applies a data-driven item modifier to an existing stack with loot context (vanilla `/item modify`: the level random
+/// when `seed` is 0).
 #[must_use]
 pub fn apply_dynamic_item_modifier(
     stack: ItemStack,
@@ -390,7 +456,12 @@ pub fn apply_dynamic_item_modifier(
     seed: i64,
     params: &LootContextParameters<'_>,
 ) -> ItemStack {
-    generation::apply_dynamic_item_modifier(stack, functions, seed, params)
+    with_loot_random(None, seed, params, |rng| {
+        let taken = std::mem::replace(rng, RandomGenerator::Legacy(LegacyRand::from_seed(0)));
+        let (stack, back) = generation::apply_dynamic_item_modifier(stack, functions, taken, params);
+        *rng = back;
+        stack
+    })
 }
 
 pub use generate_loot as generate_chest_loot;
@@ -404,7 +475,7 @@ pub fn generate_dynamic_loot_with_context(
     seed: i64,
     params: &LootContextParameters<'_>,
 ) -> Vec<ItemStack> {
-    generation::generate(generation::Table::Dynamic(table), seed, params)
+    generate_seeded(generation::Table::Dynamic(table), seed, params)
 }
 
 /// A handle to either a compile-time static loot table or a datapack dynamic loot table.
@@ -457,8 +528,21 @@ impl Drop for PredicateGuard {
     }
 }
 
+/// Vanilla predicate check with a fresh `LootContext` (`/execute if predicate`, selector `predicate=`): draws from the
+/// level random.
 #[must_use]
 pub fn evaluate_predicate(predicate_name: &str, params: &LootContextParameters<'_>) -> bool {
+    with_loot_random(None, 0, params, |rng| {
+        evaluate_predicate_with_random(predicate_name, params, rng)
+    })
+}
+
+/// A predicate reference evaluated inside a loot context (draws from the context's random).
+fn evaluate_predicate_with_random(
+    predicate_name: &str,
+    params: &LootContextParameters<'_>,
+    rng: &mut RandomGenerator,
+) -> bool {
     let full_key = if predicate_name.contains(':') {
         predicate_name.to_string()
     } else {
@@ -478,17 +562,28 @@ pub fn evaluate_predicate(predicate_name: &str, params: &LootContextParameters<'
             .get_predicate(&full_key)
             .or_else(|| server.datapack_manager.get_predicate(predicate_name))
     {
-        return evaluate_predicate_value(&val, params);
+        return evaluate_predicate_value_with_random(&val, params, rng);
     }
     pumpkin_data::loot_table::get_loot_predicate(&full_key)
         .or_else(|| pumpkin_data::loot_table::get_loot_predicate(predicate_name))
-        .is_some_and(|val| evaluate_predicate_value(val, params))
+        .is_some_and(|val| evaluate_predicate_value_with_random(val, params, rng))
 }
 
+/// Evaluates an inline predicate with a fresh context (level random).
 #[must_use]
 pub fn evaluate_predicate_value(
     value: &serde_json::Value,
     params: &LootContextParameters<'_>,
+) -> bool {
+    with_loot_random(None, 0, params, |rng| {
+        evaluate_predicate_value_with_random(value, params, rng)
+    })
+}
+
+fn evaluate_predicate_value_with_random(
+    value: &serde_json::Value,
+    params: &LootContextParameters<'_>,
+    rng: &mut RandomGenerator,
 ) -> bool {
     pumpkin_util::loot_table::parser::parse_condition_with_predicates(value, &|name| {
         pumpkin_data::loot_table::get_loot_predicate(name).cloned()
@@ -509,8 +604,7 @@ pub fn evaluate_predicate_value(
                 .tool
                 .as_ref()
                 .is_some_and(|tool| tool.item.id == pumpkin_data::item::Item::SHEARS.id);
-            let mut rng = LegacyRand::from_seed(rand::random());
-            check_dynamic_condition(&cond, has_silk_touch, has_shears, params, &mut rng)
+            check_dynamic_condition(&cond, has_silk_touch, has_shears, params, rng)
         },
     )
 }
@@ -527,22 +621,45 @@ pub fn get_loot_table(key: &str) -> Option<LootTableHandle> {
         .map(LootTableHandle::Static)
 }
 
+impl LootTableHandle {
+    fn table(&self) -> generation::Table<'_> {
+        match self {
+            Self::Static(table) => generation::Table::Static(table),
+            Self::Dynamic(table) => generation::Table::Dynamic(table),
+        }
+    }
+
+    /// The table's `random_sequence` (vanilla `LootTable.getRandomSequence`).
+    #[must_use]
+    pub fn random_sequence(&self) -> Option<&str> {
+        self.table().random_sequence()
+    }
+}
+
+/// Vanilla `LootTable.getRandomItems(params, seed)` (`seed` 0: random sequence of the table or level random).
 #[must_use]
 pub fn generate_loot_from_handle(
     handle: &LootTableHandle,
     seed: i64,
     params: &LootContextParameters,
 ) -> Vec<ItemStack> {
-    match handle {
-        LootTableHandle::Static(table) => generate_loot_with_context(table, seed, params),
-        LootTableHandle::Dynamic(table) => generate_dynamic_loot_with_context(table, seed, params),
-    }
+    generate_seeded(handle.table(), seed, params)
+}
+
+/// Vanilla `LootTable.getRandomItems(params, random)`: generates with the given stream, which advances.
+#[must_use]
+pub fn generate_loot_from_handle_with_random(
+    handle: &LootTableHandle,
+    rng: &mut RandomGenerator,
+    params: &LootContextParameters,
+) -> Vec<ItemStack> {
+    generate_with(handle.table(), rng, params)
 }
 
 fn place_items_in_chest(
     inventory: &std::sync::Arc<dyn pumpkin_inventory::Inventory>,
     mut items_to_place: Vec<ItemStack>,
-    mut rng: LegacyRand,
+    rng: &mut RandomGenerator,
 ) {
     if items_to_place.is_empty() {
         return;
@@ -559,7 +676,7 @@ fn place_items_in_chest(
         available_slots.swap(i, j);
     }
 
-    shuffle_and_split_items(&mut items_to_place, available_slots.len(), &mut rng);
+    shuffle_and_split_items(&mut items_to_place, available_slots.len(), rng);
 
     for item in items_to_place {
         let Some(slot) = available_slots.pop() else {
@@ -570,40 +687,46 @@ fn place_items_in_chest(
     }
 }
 
+/// Vanilla `LootTable.fill(container, params, seed)`: generation and the slot shuffle/split draw from one stream.
 pub fn fill_chest_inventory_handle(
     inventory: &std::sync::Arc<dyn pumpkin_inventory::Inventory>,
     handle: &LootTableHandle,
     seed: i64,
     params: &LootContextParameters<'_>,
 ) {
-    let (items_to_place, rng) = match handle {
-        LootTableHandle::Static(table) => {
-            generation::generate_continuing(generation::Table::Static(table), seed, params)
-        }
-        LootTableHandle::Dynamic(table) => {
-            generation::generate_continuing(generation::Table::Dynamic(table), seed, params)
-        }
-    };
+    with_loot_random(handle.random_sequence(), seed, params, |rng| {
+        fill_chest_inventory_with_random(inventory, handle, rng, params);
+    });
+}
+
+/// [`fill_chest_inventory_handle`] with an explicit stream.
+pub fn fill_chest_inventory_with_random(
+    inventory: &std::sync::Arc<dyn pumpkin_inventory::Inventory>,
+    handle: &LootTableHandle,
+    rng: &mut RandomGenerator,
+    params: &LootContextParameters<'_>,
+) {
+    let items_to_place = generate_with(handle.table(), rng, params);
     place_items_in_chest(inventory, items_to_place, rng);
 }
 
 pub fn fill_chest_inventory(
     inventory: &std::sync::Arc<dyn pumpkin_inventory::Inventory>,
-    table: &LootTable,
+    table: &'static LootTable,
     seed: i64,
 ) {
-    let (items_to_place, rng) = generation::generate_continuing(
-        generation::Table::Static(table),
+    fill_chest_inventory_handle(
+        inventory,
+        &LootTableHandle::Static(table),
         seed,
         &LootContextParameters::default(),
     );
-    place_items_in_chest(inventory, items_to_place, rng);
 }
 
 fn shuffle_and_split_items(
     result: &mut Vec<ItemStack>,
     available_slots: usize,
-    rng: &mut LegacyRand,
+    rng: &mut RandomGenerator,
 ) {
     // `iterator.remove()` keeps the order of the remaining stacks.
     let mut splittable: Vec<ItemStack> = Vec::new();
