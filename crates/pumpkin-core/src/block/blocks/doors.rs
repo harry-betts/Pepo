@@ -220,6 +220,15 @@ impl DoorBlock {
 }
 
 impl BlockBehaviour for DoorBlock {
+    /// Vanilla `DoorBlock.onExplosionHit`: a wind charge opens or closes the lower half of an unpowered door whose
+    /// `BlockSetType` allows it (everything but iron).
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        let props = DoorProperties::from_state_id(args.world.get_block_state_id(args.position));
+        if props.half == DoubleBlockHalf::Lower && can_open_door(args.block) && !props.powered {
+            Self::set_open(args.world, args.position, !props.open);
+        }
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         let mut door_props = DoorProperties::default(args.block);
         let facing = args.player.living_entity.entity.get_horizontal_facing();

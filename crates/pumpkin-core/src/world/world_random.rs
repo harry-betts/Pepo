@@ -58,6 +58,31 @@ pub fn parity_trace() -> bool {
     *T.get_or_init(|| std::env::var_os("PUMPKIN_PARITY_TRACE").is_some())
 }
 
+/// `PUMPKIN_PARITY_EXPLOSION_RESEED=1`: harness mode matching the vanilla agent's `-Dparity.expl=reseed`; every
+/// explosion first sets `Level.random` to a hash of its centre, so explosions do not depend on the stream position.
+#[must_use]
+pub fn parity_explosion_reseed() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::env::var_os("PUMPKIN_PARITY_EXPLOSION_RESEED").is_some())
+}
+
+/// The centre of an explosion rounded to 2^-20 (`Math.round(c * 1048576.0)`), as hashed by the agent's `explosion` hook.
+#[must_use]
+pub fn quantize_explosion_coord(c: f64) -> i64 {
+    (c * 1_048_576.0 + 0.5).floor() as i64
+}
+
+impl WorldRandom {
+    /// The agent's `ParityAgent.Seed.explosion` reseed: `setSeed(mix(qx ^ mix(qy ^ mix(qz))))` over the quantised centre.
+    pub fn reseed_for_explosion(&mut self, x: f64, y: f64, z: f64) {
+        let h = mix(
+            quantize_explosion_coord(x) as u64
+                ^ mix(quantize_explosion_coord(y) as u64 ^ mix(quantize_explosion_coord(z) as u64)),
+        );
+        self.random = LegacyRand::from_seed(h);
+    }
+}
+
 pub struct WorldRandom {
     /// vanilla `Level.random`.
     pub random: LegacyRand,

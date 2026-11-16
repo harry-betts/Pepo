@@ -175,7 +175,8 @@ impl EntityBase for FireballEntity {
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_double("acceleration_power", self.get_acceleration_power());
-        nbt.put_float("ExplosionPower", self.get_explosion_power());
+        // vanilla `LargeFireball`: `putByte("ExplosionPower", (byte) explosionPower)`
+        nbt.put_byte("ExplosionPower", self.get_explosion_power() as i8);
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
@@ -185,8 +186,8 @@ impl EntityBase for FireballEntity {
         {
             self.set_acceleration_power(accel);
         }
-        if let Some(exp) = nbt.get_float("ExplosionPower") {
-            self.set_explosion_power(exp);
+        if let Some(exp) = nbt.get_numeric_float("ExplosionPower") {
+            self.set_explosion_power(f32::from(exp as i8));
         }
     }
 
@@ -253,6 +254,14 @@ impl EntityBase for FireballEntity {
 
         let hit_pos = hit.hit_pos();
         let power = self.get_explosion_power();
-        world.explode(hit_pos, power, crate::world::ExplosionInteraction::Mob);
+        // Vanilla `LargeFireball.onHit`: `fire` = mob griefing
+        let fire = world.level_info.load().game_rules.mob_griefing;
+        world.explode_full(
+            hit_pos,
+            power,
+            fire,
+            crate::world::ExplosionInteraction::Mob,
+            None,
+        );
     }
 }

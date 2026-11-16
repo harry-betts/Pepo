@@ -595,6 +595,10 @@ impl BlockBehaviour for WeatheringCopperTrapDoorBlock {
         TrapDoorBlock.on_place(args)
     }
 
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        TrapDoorBlock.on_trigger_explosion_hit(args);
+    }
+
     fn get_state_for_neighbor_update(
         &self,
         args: GetStateForNeighborUpdateArgs<'_>,
@@ -727,6 +731,10 @@ impl BlockMetadata for WeatheringCopperDoorBlock {
 impl BlockBehaviour for WeatheringCopperDoorBlock {
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         DoorBlock.on_place(args)
+    }
+
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        DoorBlock.on_trigger_explosion_hit(args);
     }
 
     fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
