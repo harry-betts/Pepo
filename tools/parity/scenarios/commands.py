@@ -355,3 +355,81 @@ def register(add_real, ctx):
             case(f"cmdx_data_storage_after_{nm}", setup, lambda ox: f"data get storage cmdx:s{ox}")
             case(f"cmdx_data_storage_after_{nm}_l", setup, lambda ox: f"data get storage cmdx:s{ox} l")
             case(f"cmdx_data_storage_after_{nm}_a", setup, lambda ox: f"data get storage cmdx:s{ox} a")
+
+    # --- game rule queries (read only; setting a rule would leak into every other instance on the shared server) -------------
+    import re as _re
+    _rules_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "crates", "pumpkin-data", "src", "generated", "game_rules.rs")
+    try:
+        _rules = sorted(set(_re.findall(r'write!\(f, "([a-z_]+)"\)', open(_rules_src).read())))
+    except OSError:
+        _rules = []
+    for rule in _rules:
+        # OPEN: `max_minecart_speed` needs the `minecart_improvements` feature flag, vanilla rejects it while parsing
+        # (Pumpkin has no feature flags, DEVIATIONS.md)
+        case(f"cmdx_{'open_' if rule == 'max_minecart_speed' else ''}gamerule_query_{rule}", [], f"gamerule {rule}", digits=4)
+    case("cmdx_gamerule_query_unknown", [], "gamerule no_such_rule", digits=1)
+
+    # --- setblock / item with block entity data -----------------------------------------------------------------------
+    for nm, state in (("chest_items", "chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:3}]}"),
+                      ("chest_two", "chest[facing=east]{Items:[{Slot:1b,id:\"minecraft:apple\",count:2},{Slot:26b,id:\"minecraft:dirt\",count:64}]}"),
+                      ("barrel_empty", "barrel{}"), ("furnace_burn", "furnace{lit_time_remaining:100s}"),
+                      ("chest_bad_slot", "chest{Items:[{Slot:99b,id:\"minecraft:stone\",count:1}]}"),
+                      ("chest_bad_item", "chest{Items:[{Slot:0b,id:\"minecraft:nope\",count:1}]}"),
+                      ("stone_with_nbt", "stone{foo:1b}"), ("hopper_items", "hopper{Items:[{Slot:4b,id:\"minecraft:stick\",count:7}]}")):
+        for mode in ("", "replace", "keep", "destroy"):
+            case(f"cmdx_setblock_nbt_{nm}_{mode or 'default'}", [], lambda ox, state=state, mode=mode: f"setblock {P(ox, 3, 0, 3)} {state} {mode}".strip())
+    for nm, state in (("same", "chest"), ("other", "barrel")):
+        case(f"cmdx_setblock_nbt_over_items_{nm}",
+             lambda ox: [f"setblock {P(ox, 3, 0, 3)} chest{{Items:[{{Slot:0b,id:\"minecraft:stone\",count:3}}]}}"],
+             lambda ox, state=state: f"setblock {P(ox, 3, 0, 3)} {state}{{Items:[{{Slot:2b,id:\"minecraft:apple\",count:1}}]}} replace")
+
+    # --- item replace on containers ---------------------------------------------------------------------------------------
+    for slot in ("container.0", "container.5", "container.26", "container.27", "container.-1", "weapon.mainhand", "hotbar.0", "container.*"):
+        for item in ("stone 5", "stone 64", "stone 65", "stone 0", "diamond_sword", "diamond_sword[damage=5]", "nosuch"):
+            # OPEN for `container.-1`: vanilla never runs the command (nothing is stored), see KNOWN_ISSUES
+            case(f"cmdx_{'open_' if slot == 'container.-1' else ''}item_replace_{slot.replace('.', '_').replace('*', 'x').replace('-', 'm')}_{item.replace(' ', '_').replace('[', '_').replace(']', '').replace('=', '_')}",
+                 chest, lambda ox, slot=slot, item=item: f"item replace block {P(ox, 3, 0, 3)} {slot} with {item}")
+    for slot in ("container.0", "container.3", "container.9"):
+        case(f"cmdx_item_replace_from_block_{slot.replace('.', '_')}", chest,
+             lambda ox, slot=slot: f"item replace block {P(ox, 3, 0, 3)} {slot} from block {P(ox, 3, 0, 3)} container.3")
+    case("cmdx_item_replace_nonbe", lambda ox: [f"setblock {P(ox, 3, 0, 3)} stone"], lambda ox: f"item replace block {P(ox, 3, 0, 3)} container.0 with stone")
+
+    # --- teams and boss bars (global named objects: names carry the instance offset) ------------------------------------------------
+    for nm, cmdt in (("add", "team add t{o}"), ("add_dup", "team add t{o}"), ("remove", "team remove t{o}"), ("remove_missing", "team remove nope{o}"),
+                     ("empty", "team empty t{o}"), ("list", "team list"), ("list_one", "team list t{o}"),
+                     ("modify_color", "team modify t{o} color red"), ("modify_color_bad", "team modify t{o} color nope"),
+                     ("modify_fire", "team modify t{o} friendlyFire true"), ("modify_see", "team modify t{o} seeFriendlyInvisibles false"),
+                     ("modify_name", "team modify t{o} displayName \"X\""), ("modify_prefix", "team modify t{o} prefix \"[\""),
+                     ("modify_nametag", "team modify t{o} nametagVisibility never"), ("modify_collision", "team modify t{o} collisionRule pushOtherTeams"),
+                     ("modify_death", "team modify t{o} deathMessageVisibility hideForOtherTeams"),
+                     ("join_marker", "team join t{o} #m{o}"), ("leave_marker", "team leave #m{o}")):
+        pre = ["team add t{o}", "team join t{o} #m{o}"] if nm not in ("add", "remove_missing", "list") else []
+        def mk(ox, cmdt=cmdt, pre=pre):
+            return [c.format(o=ox) for c in pre]
+        if nm == "add_dup":
+            case(f"cmdx_team_{nm}", lambda ox: [f"team add t{ox}"], lambda ox, cmdt=cmdt: cmdt.format(o=ox), digits=4)
+        else:
+            # `team list` and `team remove` return the size of the shared team list: success only
+            case(f"cmdx_team_{nm}", mk, lambda ox, cmdt=cmdt: cmdt.format(o=ox), digits=0 if nm.startswith("list") or nm == "remove" else 4)
+    for nm, cmdt in (("add", "bossbar add c:b{o} \"B\""), ("add_dup", "bossbar add c:b{o} \"B\""), ("remove", "bossbar remove c:b{o}"),
+                     ("remove_missing", "bossbar remove c:nope{o}"), ("get_max", "bossbar get c:b{o} max"), ("get_value", "bossbar get c:b{o} value"),
+                     ("get_visible", "bossbar get c:b{o} visible"), ("get_players", "bossbar get c:b{o} players"),
+                     ("set_max", "bossbar set c:b{o} max 200"), ("set_max_bad", "bossbar set c:b{o} max 0"), ("set_value", "bossbar set c:b{o} value 50"),
+                     ("set_value_over", "bossbar set c:b{o} value 500"), ("set_color", "bossbar set c:b{o} color red"), ("set_style", "bossbar set c:b{o} style notched_10"),
+                     ("set_visible", "bossbar set c:b{o} visible false"), ("set_visible_same", "bossbar set c:b{o} visible true"),
+                     ("set_name", "bossbar set c:b{o} name \"N\""), ("set_players_none", "bossbar set c:b{o} players"),
+                     ("set_color_same", "bossbar set c:b{o} color white"), ("set_value_same", "bossbar set c:b{o} value 0"), ("list", "bossbar list")):
+        pre = [] if nm in ("add", "remove_missing", "list") else ["bossbar add c:b{o} \"B\""]
+        case(f"cmdx_bossbar_{nm}", lambda ox, pre=pre: [c.format(o=ox) for c in pre], lambda ox, cmdt=cmdt: cmdt.format(o=ox),
+             digits=0 if nm == "list" else 4)
+
+    # --- scoreboard-driven execute conditions ----------------------------------------------------------------------------------
+    for a in (0, 5, -3, 2147483647):
+        for cond in ("= 5", "< 5", "<= 5", "> 5", ">= 5", "matches 5", "matches ..4", "matches 5..", "matches 0..10", "matches -3", "matches ..-1"):
+            for kind in ("if", "unless"):
+                case(f"cmdx_score_{kind}_{str(a).replace('-', 'm')}_{cond.replace(' ', '_').replace('.', 'd').replace('=', 'e').replace('<', 'lt').replace('>', 'gt').replace('-', 'm')}",
+                     lambda ox, a=a: ["scoreboard objectives add cmdx dummy", f"scoreboard players set #x{ox} cmdx {a}", f"scoreboard players set #y{ox} cmdx 5"],
+                     lambda ox, kind=kind, cond=cond: (f"execute {kind} score #x{ox} cmdx {cond.split(' ')[0]} #y{ox} cmdx" if cond[0] in "=<>" and not cond.startswith("matches")
+                                                      else f"execute {kind} score #x{ox} cmdx {cond}"), digits=2)
+    case("cmdx_score_if_missing", ["scoreboard objectives add cmdx dummy"], lambda ox: f"execute if score #nothing{ox} cmdx matches 0..", digits=2)
+    case("cmdx_score_if_bad_objective", [], lambda ox: f"execute if score #x{ox} nope matches 0..", digits=2)
