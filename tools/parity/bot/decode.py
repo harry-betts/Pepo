@@ -1,0 +1,357 @@
+"""Decoders for the clientbound play packets the parity traces compare (entity, metadata, health, inventory, sound,
+particle, explosion). Layouts follow the 26.3 stream codecs; a decoder that runs short or leaves bytes is reported
+(`_error` / `_left`) instead of guessing, so a layout difference between the two servers shows up as a diff."""
+import json
+
+from proto import ROOT, Buf, Short
+
+_A = ROOT / "assets"
+ENTITY_TYPES = {v["id"]: k for k, v in json.loads((_A / "entities.json").read_text()).items()}
+SOUNDS = json.loads((_A / "sounds.json").read_text())
+PARTICLES = json.loads((_A / "particles.json").read_text())
+EFFECTS = {v["id"]: k for k, v in json.loads((_A / "effect.json").read_text()).items()}
+ATTRIBUTES = {v["id"]: k for k, v in json.loads((_A / "attributes.json").read_text()).items()}
+ITEMS = {v["id"]: k for k, v in json.loads((_A / "items.json").read_text()).items()}
+POSES = json.loads((_A / "entity_pose.json").read_text())
+META_TYPES = {v: k for k, v in json.loads((_A / "meta_data_type.json").read_text()).items()}
+TRACKED = json.loads((_A / "tracked_data.json").read_text())
+META_NAMES = {etype: {v["id"]: k for k, v in fields.items()} for etype, fields in TRACKED.items()}
+
+
+def _sound(b):
+    """Holder<SoundEvent>: varint id+1, or 0 + inline (location, optional fixed range)."""
+    i = b.varint()
+    if i:
+        return SOUNDS[i - 1] if i - 1 < len(SOUNDS) else i - 1
+    name = b.string()
+    if b.bool():
+        b.f32()
+    return name
+
+
+def _item(b):
+    it = b.item()
+    if it is None:
+        return None
+    it["id"] = ITEMS.get(it["id"], it["id"])
+    return it
+
+
+def _particle(b):
+    """Particle type id + type-specific options; options other than none are kept raw (rest of the packet)."""
+    pid = b.varint()
+    return PARTICLES[pid] if pid < len(PARTICLES) else pid
+
+
+def _meta_value(b, t):
+    name = META_TYPES.get(t, t)
+    if name == "byte":
+        return b.i8()
+    if name in ("int", "optional_unsigned_int", "direction", "block_state", "optional_block_state", "humanoid_arm",
+                "dye_color", "armadillo_state", "sniffer_state", "copper_golem_state", "weathering_copper_state") or name.endswith("_variant") and name != "painting_variant":
+        return b.varint()
+    if name == "pose":
+        p = b.varint()
+        return POSES[p] if p < len(POSES) else p
+    if name == "long":
+        return b.varlong()
+    if name == "float":
+        return b.f32()
+    if name == "string":
+        return b.string()
+    if name == "component":
+        return b.nbt()
+    if name == "optional_component":
+        return b.nbt() if b.bool() else None
+    if name == "item_stack":
+        return _item(b)
+    if name == "boolean":
+        return b.bool()
+    if name == "rotations" or name == "vector3":
+        return (b.f32(), b.f32(), b.f32())
+    if name == "quaternion":
+        return (b.f32(), b.f32(), b.f32(), b.f32())
+    if name == "block_pos":
+        return b.blockpos()
+    if name == "optional_block_pos":
+        return b.blockpos() if b.bool() else None
+    if name == "optional_living_entity_reference":
+        return b.uuid() if b.bool() else None
+    if name == "villager_data":
+        return (b.varint(), b.varint(), b.varint())
+    if name == "optional_global_pos":
+        return (b.string(), b.blockpos()) if b.bool() else None
+    raise ValueError(f"metadata type {name} not decoded")
+
+
+def entity_data(b, ctx):
+    eid = b.varint()
+    etype = ctx.get("types", {}).get(eid)
+    names = META_NAMES.get(etype, {})
+    vals = {}
+    while True:
+        idx = b.u8()
+        if idx == 0xFF:
+            break
+        t = b.varint()
+        key = names.get(idx, f"#{idx}")
+        try:
+            vals[key] = _meta_value(b, t)
+        except (ValueError, Short) as e:
+            vals[key] = f"<undecoded {META_TYPES.get(t, t)}: {e}>"
+            b.rest()
+            break
+    return {"entity": eid, "values": vals}
+
+
+def add_entity(b, ctx):
+    d = {"entity": b.varint(), "uuid": b.uuid(), "type": b.varint()}
+    d["type"] = ENTITY_TYPES.get(d["type"], d["type"])
+    ctx.setdefault("types", {})[d["entity"]] = d["type"]
+    ctx.setdefault("uuids", {})[d["entity"]] = d["uuid"]
+    d["pos"] = (b.f64(), b.f64(), b.f64())
+    d["motion"] = b.lpvec3()
+    d["pitch"], d["yaw"], d["head_yaw"] = b.angle(), b.angle(), b.angle()
+    d["data"] = b.varint()
+    return d
+
+
+def entity_position_sync(b, ctx):
+    eid = b.varint()
+    path = b.varint()            # 26.3 PositionPath: type 0 = a single position
+    if path != 0:
+        return {"entity": eid, "path": path, "raw": b.rest().hex()}
+    return {"entity": eid, "pos": (b.f64(), b.f64(), b.f64()), "yaw": b.f32(), "pitch": b.f32(), "on_ground": b.bool()}
+
+
+def teleport_entity(b, ctx):
+    return {"entity": b.varint(), "pos": (b.f64(), b.f64(), b.f64()), "motion": (b.f64(), b.f64(), b.f64()),
+            "yaw": b.f32(), "pitch": b.f32(), "relatives": b.i32(), "on_ground": b.bool()}
+
+
+def _vec_delta(b, d):
+    """26.3 VecDelta after the `onGround | stepCount << 1` varint: 0 steps = one linear (dx, dy, dz) in 1/4096 block,
+    else `steps` x (varint, dx, dy, dz)."""
+    props = b.varint()
+    d["on_ground"] = bool(props & 1)
+    steps = props >> 1
+    if steps == 0:
+        d["delta"] = (b.i16(), b.i16(), b.i16())
+    else:
+        d["steps"] = [(b.varint(), b.i16(), b.i16(), b.i16()) for _ in range(steps)]
+        d["delta"] = tuple(sum(s[i] for s in d["steps"]) for i in (1, 2, 3))
+    return d
+
+
+def move_entity_pos(b, ctx):
+    return _vec_delta(b, {"entity": b.varint()})
+
+
+def move_entity_pos_rot(b, ctx):
+    d = _vec_delta(b, {"entity": b.varint()})
+    d["yaw"], d["pitch"] = b.angle(), b.angle()
+    return d
+
+
+def move_entity_rot(b, ctx):
+    d = {"entity": b.varint(), "on_ground": b.bool()}
+    d["yaw"], d["pitch"] = b.angle(), b.angle()
+    return d
+
+
+def rotate_head(b, ctx):
+    return {"entity": b.varint(), "head_yaw": b.angle()}
+
+
+def set_entity_motion(b, ctx):
+    return {"entity": b.varint(), "motion": b.lpvec3()}
+
+
+def remove_entities(b, ctx):
+    return {"entities": [b.varint() for _ in range(b.varint())]}
+
+
+def set_health(b, ctx):
+    return {"health": b.f32(), "food": b.varint(), "saturation": b.f32()}
+
+
+def set_experience(b, ctx):
+    return {"progress": b.f32(), "level": b.varint(), "total": b.varint()}
+
+
+def update_attributes(b, ctx):
+    eid = b.varint()
+    props = []
+    for _ in range(b.varint()):
+        aid = b.varint()
+        val = b.f64()
+        mods = [(b.string(), b.f64(), b.u8()) for _ in range(b.varint())]
+        props.append((ATTRIBUTES.get(aid, aid), val, sorted(mods)))
+    return {"entity": eid, "attributes": props}
+
+
+def update_mob_effect(b, ctx):
+    eid = b.varint()
+    e = b.varint()
+    return {"entity": eid, "effect": EFFECTS.get(e, e), "amplifier": b.varint(), "duration": b.varint(), "flags": b.u8()}
+
+
+def remove_mob_effect(b, ctx):
+    eid = b.varint()
+    e = b.varint()
+    return {"entity": eid, "effect": EFFECTS.get(e, e)}
+
+
+def damage_event(b, ctx):
+    d = {"entity": b.varint(), "source_type": b.varint(), "cause": b.varint() - 1, "direct": b.varint() - 1}
+    d["source_pos"] = (b.f64(), b.f64(), b.f64()) if b.bool() else None
+    return d
+
+
+def hurt_animation(b, ctx):
+    return {"entity": b.varint(), "yaw": b.f32()}
+
+
+def entity_event(b, ctx):
+    return {"entity": b.i32(), "event": b.i8()}
+
+
+def animate(b, ctx):
+    return {"entity": b.varint(), "action": b.u8()}
+
+
+def swing_animation(b, ctx):
+    return {"entity": b.varint(), "rest": b.rest().hex()}
+
+
+def take_item_entity(b, ctx):
+    return {"item": b.varint(), "collector": b.varint(), "amount": b.varint()}
+
+
+def set_equipment(b, ctx):
+    eid = b.varint()
+    slots = []
+    while True:
+        s = b.i8()
+        slots.append((s & 0x7F, _item(b)))
+        if s >= 0 or b.left() == 0:
+            break
+    return {"entity": eid, "slots": slots}
+
+
+def container_set_slot(b, ctx):
+    return {"container": b.varint(), "state": b.varint(), "slot": b.i16(), "item": _item(b)}
+
+
+def container_set_content(b, ctx):
+    cid, state = b.varint(), b.varint()
+    items = []
+    for _ in range(b.varint()):
+        items.append(_item(b))
+        if items[-1] and "components" in items[-1]:
+            break
+    carried = _item(b) if b.left() else None
+    return {"container": cid, "state": state, "items": items, "carried": carried}
+
+
+def set_player_inventory(b, ctx):
+    return {"slot": b.varint(), "item": _item(b)}
+
+
+def set_held_slot(b, ctx):
+    return {"slot": b.varint()}
+
+
+def sound(b, ctx):
+    s = _sound(b)
+    return {"sound": s, "category": b.varint(), "pos": (b.i32() / 8, b.i32() / 8, b.i32() / 8), "volume": b.f32(),
+            "pitch": b.f32(), "seed": b.i64()}
+
+
+def sound_entity(b, ctx):
+    s = _sound(b)
+    return {"sound": s, "category": b.varint(), "entity": b.varint(), "volume": b.f32(), "pitch": b.f32(), "seed": b.i64()}
+
+
+def level_particles(b, ctx):
+    d = {"long_distance": b.bool(), "always_show": b.bool(), "pos": (b.f64(), b.f64(), b.f64()),
+         "dist": (b.f32(), b.f32(), b.f32()), "speed": b.f32(), "count": b.i32()}
+    d["particle"] = _particle(b)
+    d["options"] = b.rest().hex()
+    return d
+
+
+def explode(b, ctx):
+    d = {"center": (b.f64(), b.f64(), b.f64()), "radius": b.f32(), "blocks": b.i32()}
+    d["knockback"] = (b.f64(), b.f64(), b.f64()) if b.bool() else None
+    d["rest"] = b.rest().hex()
+    return d
+
+
+def level_event(b, ctx):
+    return {"event": b.i32(), "pos": b.blockpos(), "data": b.i32(), "global": b.bool()}
+
+
+def block_update(b, ctx):
+    return {"pos": b.blockpos(), "state": b.varint()}
+
+
+def game_event(b, ctx):
+    return {"event": b.u8(), "value": b.f32()}
+
+
+def player_position(b, ctx):
+    return {"teleport": b.varint(), "pos": (b.f64(), b.f64(), b.f64()), "motion": (b.f64(), b.f64(), b.f64()),
+            "yaw": b.f32(), "pitch": b.f32(), "relatives": b.i32()}
+
+
+def login(b, ctx):
+    return {"entity": b.i32(), "rest_len": len(b.rest())}
+
+
+def system_chat(b, ctx):
+    return {"content": b.nbt(), "overlay": b.bool()}
+
+
+def player_combat_kill(b, ctx):
+    return {"player": b.varint(), "message": b.nbt()}
+
+
+def disconnect(b, ctx):
+    return {"reason": b.nbt()}
+
+
+def projectile_power(b, ctx):
+    return {"entity": b.varint(), "power": b.f64()}
+
+
+def set_passengers(b, ctx):
+    return {"vehicle": b.varint(), "passengers": [b.varint() for _ in range(b.varint())]}
+
+
+def cooldown(b, ctx):
+    return {"group": b.string(), "ticks": b.varint()}
+
+
+DECODERS = {f.__name__: f for f in (
+    entity_data, add_entity, entity_position_sync, teleport_entity, move_entity_pos, move_entity_pos_rot, move_entity_rot,
+    rotate_head, set_entity_motion, remove_entities, set_health, set_experience, update_attributes, update_mob_effect,
+    remove_mob_effect, damage_event, hurt_animation, entity_event, animate, swing_animation, take_item_entity, set_equipment,
+    container_set_slot, container_set_content, set_player_inventory, set_held_slot, sound, sound_entity, level_particles,
+    explode, level_event, block_update, game_event, player_position, login, system_chat, player_combat_kill,
+    projectile_power, set_passengers, cooldown, disconnect)}
+DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
+
+
+def decode(name, payload, ctx):
+    f = DECODERS.get(name)
+    if f is None:
+        return None
+    b = Buf(payload)
+    try:
+        d = f(b, ctx)
+    except (Short, ValueError, IndexError, UnicodeDecodeError) as e:
+        return {"_error": str(e), "_raw": payload.hex()[:400]}
+    if b.left():
+        d["_left"] = payload[b.i:].hex()[:200]
+    return d

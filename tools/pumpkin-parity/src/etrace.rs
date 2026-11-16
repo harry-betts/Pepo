@@ -49,7 +49,7 @@ fn flat(path: &str, tag: &NbtTag, out: &mut Vec<(String, String)>) {
     }
 }
 
-fn compound(path: &str, c: &NbtCompound, out: &mut Vec<(String, String)>) {
+pub fn compound(path: &str, c: &NbtCompound, out: &mut Vec<(String, String)>) {
     for (k, v) in &c.child_tags {
         let p = if path.is_empty() { k.to_string() } else { format!("{path}.{k}") };
         flat(&p, v, out);

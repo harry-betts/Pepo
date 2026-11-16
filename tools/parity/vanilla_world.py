@@ -30,7 +30,7 @@ def _die_with_parent():
 
 
 class Server:
-    def __init__(self, workdir, seed, extra_props=None, only_features="", seeded_random=None, jvm_args=None):
+    def __init__(self, workdir, seed, extra_props=None, only_features="", seeded_random=None, jvm_args=None, extra_jvm=()):
         self.dir = Path(workdir)
         self.dir.mkdir(parents=True, exist_ok=True)
         if only_features:
@@ -61,6 +61,7 @@ class Server:
                     jvm.append("-Dparity.expl.detail=1")
             if os.environ.get("PARITY_DRAW_LOG"):
                 jvm.append(f"-Dparity.draw.log={int(os.environ['PARITY_DRAW_LOG'])}")
+        jvm += list(extra_jvm)
         self.p = subprocess.Popen(["java", *jvm, "-cp", lab.classpath(), "net.minecraft.server.Main", "--nogui"],
                                   cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, preexec_fn=_die_with_parent)
         threading.Thread(target=self._pump, daemon=True).start()

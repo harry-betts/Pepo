@@ -743,8 +743,14 @@ impl EntityBase for ArrowEntity {
             }
         }
 
-        // Entity collisions
-        let candidates = world.get_entities_at_box(&search_box);
+        // Entity collisions (vanilla `ProjectileUtil.getEntityHitResult` sees players too)
+        let mut candidates = world.get_entities_at_box(&search_box);
+        candidates.extend(
+            world
+                .get_players_at_box(&search_box)
+                .into_iter()
+                .map(|player| player as Arc<dyn EntityBase>),
+        );
         for cand in candidates {
             if self.should_skip_collision(entity, &cand) {
                 continue;
@@ -1097,8 +1103,8 @@ impl ArrowEntity {
             return true;
         }
 
-        // Skip dead entities
-        if !other_ent.is_alive() {
+        // Skip dead entities and spectators (vanilla `Projectile.canHitEntity`)
+        if !other_ent.is_alive() || other.is_spectator() {
             return true;
         }
 
