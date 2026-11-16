@@ -2,7 +2,7 @@
 
 Logs into a server in offline mode at the repo's protocol version (`assets/packets.json`), answers the protocol
 housekeeping (keep-alive, ping, teleport confirm, chunk batches, known packs) and records EVERY clientbound packet:
-`Bot.log` is a list of `(mark, name, decoded dict | None, size)`; `mark` is the value of the last `Bot.mark(...)` call
+`Bot.log` is a list of `(mark, name, decoded dict | None, raw payload hex | size for BULK packets)`; `mark` is the value of the last `Bot.mark(...)` call
 (the harness marks tick boundaries). Actions: `move`, `look`, `look_at`, `attack`, `use_item`, `use_item_on`,
 `interact`, `swap_hands`, `hotbar`, `sneak`, `sprint`, `jump`, `swing`, `drop`, `respawn`.
 
@@ -16,6 +16,11 @@ import time
 
 import decode as D
 from proto import CB_NAME, PROTOCOL, SB, Buf, Framer, W, offline_uuid
+
+
+# packets logged by size only (the rest keep their raw payload, so traces can be decoded again offline)
+BULK = {"level_chunk_with_light", "light_update", "chunks_biomes", "update_recipes", "update_tags", "commands",
+        "update_advancements", "recipe_book_add", "player_info_update", "section_blocks_update", "registry_data"}
 
 
 class Bot:
@@ -124,7 +129,7 @@ class Bot:
             return
         # play
         d = D.decode(name, payload, self.ctx)
-        self.log.append((self.markv, name, d, len(payload)))
+        self.log.append((self.markv, name, d, len(payload) if name in BULK else payload.hex()))
         if name == "keep_alive":
             self.send("keep_alive", payload)
         elif name == "ping":
