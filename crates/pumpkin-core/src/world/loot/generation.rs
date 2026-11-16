@@ -245,7 +245,8 @@ pub(super) fn generate(
     let mut stacks = Vec::new();
     generator.table(table, &[], &mut stacks);
     let mut result = Vec::new();
-    for stack in stacks {
+    for mut stack in stacks {
+        normalize_patch(&mut stack);
         let max_count = i32::from(ItemStack::new(1, stack.item).get_max_stack_size());
         let mut count = stack.count;
         while count > 0 {
@@ -263,6 +264,20 @@ pub(super) fn generate(
         }
     }
     (result, generator.rng)
+}
+
+/// Vanilla `PatchedDataComponentMap.set/remove`: a value equal to the item prototype's, or the removal of a component
+/// the prototype does not have, leaves no patch entry.
+fn normalize_patch(stack: &mut Stack) {
+    let prototype = stack.item.components;
+    stack.patch.retain(|(id, value)| {
+        let proto = prototype.iter().find(|(p, _)| p == id).map(|(_, v)| *v);
+        match (value, proto) {
+            (Some(value), Some(proto)) => !value.equal(proto),
+            (None, None) => false,
+            _ => true,
+        }
+    });
 }
 
 pub(super) fn apply_dynamic_item_modifier(
@@ -300,9 +315,10 @@ pub(super) fn apply_dynamic_item_modifier(
     };
     let mut output = Vec::new();
     generator.emit(initial, &[Functions::Dynamic(functions)], &mut output);
-    let Some(output) = output.pop().filter(|output| output.count > 0) else {
+    let Some(mut output) = output.pop().filter(|output| output.count > 0) else {
         return (ItemStack::EMPTY.clone(), generator.rng);
     };
+    normalize_patch(&mut output);
     stack.item = output.item;
     stack.item_count = output.count.min(i32::from(u8::MAX)) as u8;
     stack.patch = output.patch;
