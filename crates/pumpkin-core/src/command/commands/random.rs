@@ -95,13 +95,14 @@ impl CommandExecutor for RandomExecutor {
         // `Mth.randomBetweenInclusive(random, min, max)` = `random.nextInt(max - min + 1) + min`
         let bound = (max - min).wrapping_add(1);
         let value = if let Some(sequence) = &sequence {
-            context
+            let mut sequences = context
                 .server()
                 .random_sequences
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get(sequence, world_seed)
-                .next_bounded_i32(bound)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let value = sequences.get(sequence, world_seed).next_bounded_i32(bound);
+            sequences.mark_dirty();
+            value
         } else {
             context.source.world().random_int(bound)
         }
