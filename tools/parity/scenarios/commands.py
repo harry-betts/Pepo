@@ -117,6 +117,12 @@ def register(add_real, ctx):
     case("cmdx_fill_outline_line", [], lambda ox: f"fill {P(ox, 2, 0, 2)} {P(ox, 8, 0, 2)} stone outline")
     case("cmdx_fill_destroy_chest_items", lambda ox: [f"setblock {P(ox, 3, 0, 3)} chest", f"item replace block {P(ox, 3, 0, 3)} container.0 with stone 5"],
          lambda ox: f"fill {P(ox, 2, 0, 2)} {P(ox, 4, 0, 4)} air destroy")
+    # KNOWN_ISSUES 24a: filling a container with the same block clears its items but keeps the block entity
+    for blk in ("chest", "barrel", "furnace"):
+        for mode in ("", "replace", "destroy", "keep", "replace chest", "hollow", "outline"):
+            case(f"cmdx_fill_same_{blk}_{mode.replace(' ', '_') or 'default'}",
+                 lambda ox, blk=blk: [f"setblock {P(ox, 3, 0, 3)} {blk}", f"item replace block {P(ox, 3, 0, 3)} container.0 with stone 5"],
+                 lambda ox, blk=blk, mode=mode: f"fill {P(ox, 3, 0, 3)} {P(ox, 3, 0, 3)} {blk} {mode}".strip())
 
     # --- clone -----------------------------------------------------------------------------------------------------
     def clone_src(ox):

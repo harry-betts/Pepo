@@ -131,15 +131,12 @@ fn load_tags_recursive<S: std::hash::BuildHasher>(
 
 #[cfg(test)]
 mod tests {
+    use super::join_function_lines;
+
     #[test]
     fn parse_mcfunction_content() {
         let content = "# This is a comment\nsay Hello world\n/give @p diamond 1\n\n# Another comment\ngive @p stick 5\n";
-        let lines: Vec<String> = content
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .map(|line| line.strip_prefix('/').unwrap_or(line).to_string())
-            .collect();
+        let lines = join_function_lines(content);
 
         assert_eq!(
             lines,
@@ -149,5 +146,12 @@ mod tests {
                 "give @p stick 5".to_string()
             ]
         );
+    }
+
+    #[test]
+    fn backslash_continues_a_command_on_the_next_line() {
+        // vanilla: the next line's leading whitespace is dropped, the text before the backslash is kept
+        let lines = join_function_lines("setblock ~ ~ ~ \\\n   gold_block\nsay hi\n");
+        assert_eq!(lines, vec!["setblock ~ ~ ~ gold_block".to_string(), "say hi".to_string()]);
     }
 }
