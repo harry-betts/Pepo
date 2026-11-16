@@ -78,7 +78,7 @@ fn check_stack_size(
     let max = i32::from(stack.get_max_stack_size());
     if count > max {
         return Err(ERROR_STACK_TOO_BIG.create_without_context(
-            TextComponent::text(stack.item.registry_key.to_string()),
+            TextComponent::text(format!("minecraft:{}", stack.item.registry_key)),
             TextComponent::text(max.to_string()),
         ));
     }
@@ -137,15 +137,16 @@ impl CommandExecutor for BlockReplaceExecutor {
         }
         if changed == 0 {
             return Err(ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
-                slots.first().map_or_else(String::new, ToString::to_string),
+                context.argument_input("slots").unwrap_or_default().to_string(),
             )));
         }
 
         let item_name = item.registry_key;
         let msg = TextComponent::translate_cross(
-            translation::java::COMMANDS_ITEM_BLOCK_SET_SUCCESS,
-            translation::java::COMMANDS_ITEM_BLOCK_SET_SUCCESS,
+            translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
+            translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
             [
+                TextComponent::text(changed.to_string()),
                 TextComponent::text(pos.0.x.to_string()),
                 TextComponent::text(pos.0.y.to_string()),
                 TextComponent::text(pos.0.z.to_string()),
@@ -289,7 +290,7 @@ impl CommandExecutor for EntityReplaceExecutor {
 
         if modified_count == 0 {
             return Err(ERROR_NO_SUCH_SLOT
-                .create_without_context(TextComponent::text(mojang_slot.to_string())));
+                .create_without_context(TextComponent::text(context.argument_input("slots").unwrap_or_default().to_string())));
         }
 
         let item_name = item.registry_key;
@@ -722,7 +723,7 @@ impl CommandExecutor for ItemFromExecutor {
             }
             if modified == 0 {
                 return Err(ERROR_NO_SUCH_SLOT
-                    .create_without_context(TextComponent::text(destination_slot.to_string())));
+                    .create_without_context(TextComponent::text(context.argument_input("slots").unwrap_or_default().to_string())));
             }
             let (translation_key, fallback_key, args) = if targets.len() == 1 {
                 (
@@ -766,18 +767,18 @@ impl CommandExecutor for ItemFromExecutor {
             })?;
             if destination_slot >= inventory.size() {
                 return Err(ERROR_NO_SUCH_SLOT
-                    .create_without_context(TextComponent::text(destination_slot.to_string())));
+                    .create_without_context(TextComponent::text(context.argument_input("slots").unwrap_or_default().to_string())));
             }
             inventory.set_stack(destination_slot, stack.clone());
             context.source.send_feedback(
                 TextComponent::translate_cross(
-                    translation::java::COMMANDS_ITEM_BLOCK_SET_SUCCESS,
-                    translation::java::COMMANDS_ITEM_BLOCK_SET_SUCCESS,
+                    translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS,
+                    translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS,
                     [
+                        TextComponent::text("1"),
                         TextComponent::text(position.0.x.to_string()),
                         TextComponent::text(position.0.y.to_string()),
                         TextComponent::text(position.0.z.to_string()),
-                        item_hover_name(&stack),
                     ],
                 ),
                 true,

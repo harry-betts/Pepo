@@ -199,14 +199,9 @@ impl FromStringReader for DoubleBounds {
 
 impl FromStringReader for FloatDegreeBounds {
     fn from_reader(reader: &mut StringReader) -> Result<Self, CommandSyntaxError> {
-        let i = reader.cursor();
+        // vanilla `WrappedMinMaxBounds`: min above max is allowed, the range wraps around 360 degrees
         let bounds = bounds_from_reader(reader, &READER_INVALID_FLOAT)?;
-        if bounds.are_swapped() {
-            reader.set_cursor(i);
-            Err(SWAPPED_BOUNDS_ERROR_TYPE.create(reader))
-        } else {
-            Ok(Self::from_bounds(bounds))
-        }
+        Ok(Self::from_bounds(bounds))
     }
 }
 

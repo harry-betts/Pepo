@@ -1,0 +1,2 @@
+setblock ~ ~ ~ \
+ gold_block

@@ -34,7 +34,10 @@ pub fn run(args: &[String]) {
                         eprintln!("> {rest}");
                     }
                     let dispatcher = server.command_dispatcher.load();
-                    if let Err(e) = dispatcher.execute_input(rest, &source) {
+                    if std::env::var("PARITY_FEEDBACK").is_ok() {
+                        // feedback and error text go to the console sender (stdout), like vanilla's console log
+                        dispatcher.handle_command(&source, rest);
+                    } else if let Err(e) = dispatcher.execute_input(rest, &source) {
                         eprintln!("command failed: {rest}: {e:?}");
                     }
                 }

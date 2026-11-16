@@ -89,6 +89,48 @@ pub const ERROR_ENTITY_INVALID: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_DATA_ENTITY_INVALID,
 );
 
+/// Orders compound keys like iterating a Java `HashMap<String, Tag>` (what vanilla's `CompoundTag` is): by bucket of
+/// the spread `String.hashCode` in a table sized for the entry count, then by name. Display only.
+pub fn java_hash_map_order<K: AsRef<str>>(keys: &mut [K]) {
+    let mut capacity = 16usize;
+    while keys.len() * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    let bucket = |key: &str| {
+        let hash = key
+            .encode_utf16()
+            .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)));
+        let spread = (hash as u32) ^ ((hash as u32) >> 16);
+        spread as usize & (capacity - 1)
+    };
+    keys.sort_by(|a, b| {
+        bucket(a.as_ref())
+            .cmp(&bucket(b.as_ref()))
+            .then_with(|| a.as_ref().cmp(b.as_ref()))
+    });
+}
+
+/// Orders keys like iterating a fastutil `Object2ObjectOpenHashMap<String, _>` (vanilla's scoreboard maps): table of
+/// 32 slots for the default size, slot = mixed `String.hashCode`, iterated from the last slot down. Display only.
+pub fn fastutil_hash_map_order<K: AsRef<str>>(keys: &mut [K]) {
+    let mut capacity = 32usize;
+    while keys.len() * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    let slot = |key: &str| {
+        let hash = key
+            .encode_utf16()
+            .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)));
+        let mixed = (hash as u32).wrapping_mul(0x9E37_79B9);
+        (mixed ^ (mixed >> 16)) as usize & (capacity - 1)
+    };
+    keys.sort_by(|a, b| {
+        slot(b.as_ref())
+            .cmp(&slot(a.as_ref()))
+            .then_with(|| a.as_ref().cmp(b.as_ref()))
+    });
+}
+
 #[must_use]
 pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
     let folded = TextComponent::text("<...>").color_named(NamedColor::Gray);
@@ -150,7 +192,7 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
         NbtTag::Compound(value) => {
             let mut content = TextComponent::text("{");
             let mut keys: Vec<&Box<str>> = value.child_tags.keys().collect();
-            keys.sort();
+            java_hash_map_order(&mut keys);
             for (index, key) in keys.into_iter().take(128).enumerate() {
                 let tag = &value.child_tags[key];
                 content = content
@@ -341,10 +383,11 @@ impl DataAccessor for BlockDataAccessor {
         TextComponent::translate_cross(
             translation::java::COMMANDS_DATA_BLOCK_MODIFIED,
             translation::java::COMMANDS_DATA_BLOCK_MODIFIED,
-            [TextComponent::text(format!(
-                "{}, {}, {}",
-                self.pos.0.x, self.pos.0.y, self.pos.0.z
-            ))],
+            [
+                TextComponent::text(self.pos.0.x.to_string()),
+                TextComponent::text(self.pos.0.y.to_string()),
+                TextComponent::text(self.pos.0.z.to_string()),
+            ],
         )
     }
 
@@ -353,10 +396,9 @@ impl DataAccessor for BlockDataAccessor {
             translation::java::COMMANDS_DATA_BLOCK_QUERY,
             translation::java::COMMANDS_DATA_BLOCK_QUERY,
             [
-                TextComponent::text(format!(
-                    "{}, {}, {}",
-                    self.pos.0.x, self.pos.0.y, self.pos.0.z
-                )),
+                TextComponent::text(self.pos.0.x.to_string()),
+                TextComponent::text(self.pos.0.y.to_string()),
+                TextComponent::text(self.pos.0.z.to_string()),
                 snbt_colorful_display(data, 0),
             ],
         )
@@ -469,7 +511,7 @@ fn get_as_text(tag: &NbtTag) -> Result<String, CommandSyntaxError> {
         NbtTag::Double(d) => Ok(d.to_string()),
         _ => {
             Err(ERROR_EXPECTED_VALUE
-                .create_without_context(TextComponent::text(format!("{tag:?}"))))
+                .create_without_context(TextComponent::text(snbt_colorful_display(&tag, 0).get_text())))
         }
     }
 }
@@ -608,10 +650,9 @@ fn execute_merge(context: &CommandContext, target_kind: TargetKind) -> CommandEx
         return Err(ERROR_DATA_TOO_DEEP.create_without_context());
     }
     let old = accessor.get_data()?;
+    // vanilla `CompoundTag.merge`: compounds present on both sides merge recursively
     let mut updated = old.clone();
-    for (k, v) in nbt.child_tags {
-        updated.child_tags.insert(k, v);
-    }
+    merge_compound(&mut updated, &nbt);
     if old == updated {
         return Err(ERROR_MERGE_UNCHANGED.create_without_context());
     }
@@ -777,7 +818,7 @@ fn execute_modify(
                     }
                 } else {
                     return Err(ERROR_EXPECTED_OBJECT
-                        .create_without_context(TextComponent::text(format!("{tag:?}"))));
+                        .create_without_context(TextComponent::text(snbt_colorful_display(&tag, 0).get_text())));
                 }
             }
 
@@ -792,7 +833,7 @@ fn execute_modify(
                 for tag in &existing {
                     let NbtTag::Compound(old) = tag else {
                         return Err(ERROR_EXPECTED_OBJECT
-                            .create_without_context(TextComponent::text(format!("{tag:?}"))));
+                            .create_without_context(TextComponent::text(snbt_colorful_display(&tag, 0).get_text())));
                     };
                     let mut new = old.clone();
                     merge_compound(&mut new, &combined);
@@ -1119,4 +1160,25 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     data_cmd = data_cmd.then(modify_node);
 
     dispatcher.register(data_cmd);
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::{fastutil_hash_map_order, java_hash_map_order};
+
+    #[test]
+    fn compound_keys_follow_java_hash_map_order() {
+        // order printed by vanilla 26.3 for this compound
+        let mut keys = vec!["ba", "c", "ia", "l", "la", "a", "b"];
+        java_hash_map_order(&mut keys);
+        assert_eq!(keys, ["a", "b", "c", "la", "ia", "l", "ba"]);
+    }
+
+    #[test]
+    fn scoreboard_names_follow_fastutil_order() {
+        // `team list` of 26.3 for these three teams
+        let mut names = vec!["t1378", "t1394", "t1410"];
+        fastutil_hash_map_order(&mut names);
+        assert_eq!(names, ["t1410", "t1378", "t1394"]);
+    }
 }

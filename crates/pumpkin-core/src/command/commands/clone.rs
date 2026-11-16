@@ -167,13 +167,6 @@ impl CommandExecutor for CloneExecutor {
             .game_rules
             .max_block_modifications;
 
-        if volume > max_block_modifications {
-            return Err(TOOBIG_ERROR.create_without_context_args_slice(&[
-                TextComponent::text(max_block_modifications.to_string()),
-                TextComponent::text(volume.to_string()),
-            ]));
-        }
-
         let dest_min_x = dest.0.x;
         let dest_min_y = dest.0.y;
         let dest_min_z = dest.0.z;
@@ -191,6 +184,14 @@ impl CommandExecutor for CloneExecutor {
         // vanilla `CloneCommands.Mode`: FORCE and MOVE may overlap, NORMAL may not
         if same_world && overlap && !matches!(self.clone_mode, CloneMode::Force | CloneMode::Move) {
             return Err(OVERLAP_ERROR.create_without_context());
+        }
+
+        // vanilla checks the overlap before the area size
+        if volume > max_block_modifications {
+            return Err(TOOBIG_ERROR.create_without_context_args_slice(&[
+                TextComponent::text(max_block_modifications.to_string()),
+                TextComponent::text(volume.to_string()),
+            ]));
         }
 
         let limit_check_pos_1 = BlockPos::new(min_x, min_y, min_z);
