@@ -128,7 +128,11 @@ impl<T> Metadata<T> {
             return Ok(());
         }
 
-        let remapped_type_id = self.r#type.id(*version);
+        let remapped_type_id = crate::java::multiversion::registry(
+            *version,
+            "entity_data_serializer",
+            self.r#type.id(*version),
+        );
         if remapped_type_id < 0 {
             // Metadata type does not exist in this protocol version.
             return Ok(());

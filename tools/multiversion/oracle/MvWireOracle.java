@@ -113,9 +113,45 @@ public class MvWireOracle {
         switch (a[0]) {
             case "gen" -> gen(out);
             case "check" -> check(a[1], out);
+            case "tables" -> tables(a[1], out);
             default -> throw new IllegalArgumentException(a[0]);
         }
         out.flush();
+    }
+
+    /**
+     * Ids that live in code rather than in a report: entity data serializers ("serializer <id> <field>") and the
+     * synched data accessors of every entity class ("accessor <class> <field> <id>"). Arg: the server jar.
+     */
+    static void tables(String jar, PrintStream out) throws Exception {
+        Class<?> ser = Class.forName("net.minecraft.network.syncher.EntityDataSerializers");
+        Class<?> serType = Class.forName("net.minecraft.network.syncher.EntityDataSerializer");
+        for (var f : ser.getFields()) {
+            if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !serType.isAssignableFrom(f.getType())) continue;
+            Object s = f.get(null);
+            int id = (int) ser.getMethod("getSerializedId", serType).invoke(null, s);
+            out.println("serializer " + id + " " + f.getName());
+        }
+        Class<?> acc = Class.forName("net.minecraft.network.syncher.EntityDataAccessor");
+        try (var z = new java.util.zip.ZipFile(jar)) {
+            var names = z.stream().map(java.util.zip.ZipEntry::getName)
+                .filter(n -> n.startsWith("net/minecraft/world/entity/") && n.endsWith(".class") && !n.contains("$$"))
+                .sorted().toList();
+            for (String n : names) {
+                Class<?> c;
+                try { c = Class.forName(n.substring(0, n.length() - 6).replace('/', '.'), true, MvWireOracle.class.getClassLoader()); }
+                catch (Throwable t) { continue; }
+                for (var f : c.getDeclaredFields()) {
+                    if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !acc.isAssignableFrom(f.getType())) continue;
+                    f.setAccessible(true);
+                    Object v = f.get(null);
+                    int id = (int) acc.getMethod("id").invoke(v);
+                    Object st = acc.getMethod("serializer").invoke(v);
+                    int sid = (int) ser.getMethod("getSerializedId", serType).invoke(null, st);
+                    out.println("accessor " + c.getName() + " " + f.getName() + " " + id + " " + sid);
+                }
+            }
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
