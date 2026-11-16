@@ -988,10 +988,8 @@ mod tests {
         wrapped
             .child_tags
             .insert("levels".into(), NbtTag::Compound(levels));
-        let enc2 = EnchantmentsImpl::read_data(&NbtTag::Compound(wrapped)).unwrap();
-        assert_eq!(enc2.enchantment.len(), 1);
-        assert!(enc2.enchantment[0].0 == &crate::Enchantment::SHARPNESS);
-        assert_eq!(enc2.enchantment[0].1, 2);
+        // 26.x `ItemEnchantments.CODEC` is the bare level map; the pre-1.21.5 `levels` wrapper is not accepted
+        assert!(EnchantmentsImpl::read_data(&NbtTag::Compound(wrapped)).is_none());
     }
 
     #[test]
