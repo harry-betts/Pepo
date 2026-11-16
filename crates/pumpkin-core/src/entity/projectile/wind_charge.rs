@@ -178,6 +178,17 @@ impl EntityBase for WindChargeEntity {
                 owner.as_deref(),
             );
         }
-        self.create_explosion(hit_pos);
+        // Vanilla `AbstractWindCharge.onHitBlock`: the burst is centred 0.25 in front of the face that was hit.
+        let position = if let ProjectileHit::Block { face, .. } = &hit {
+            let offset = face.to_offset();
+            Vector3::new(
+                f64::from(offset.x).mul_add(0.25, hit_pos.x),
+                f64::from(offset.y).mul_add(0.25, hit_pos.y),
+                f64::from(offset.z).mul_add(0.25, hit_pos.z),
+            )
+        } else {
+            hit_pos
+        };
+        self.create_explosion(position);
     }
 }

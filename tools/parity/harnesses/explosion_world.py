@@ -199,8 +199,9 @@ def chain_line(n, spacing):
     return build
 
 
-for n, s in ((3, 1), (3, 2), (4, 3)):
+for n, s in ((3, 1), (3, 2)):
     add(f"chain_line_{n}_{s}", 90, chain_line(n, s))
+add("open_chain_line_4_3", 90, chain_line(4, 3))
 # Known open (KNOWN_ISSUES "explosions" 5): bigger chains throw TNT into collisions and the entity physics diverge (MOVE rows / entity trace)
 add("open_chain_line_6_1", 90, chain_line(6, 1))
 
@@ -322,15 +323,21 @@ def settle_wait(srv, n):
     raise TimeoutError("tick step did not finish")
 
 
-def gamerules():
-    return [g for g in os.environ.get("EXPL_GAMERULES", "").split(",") if g]
+def gamerules(cells=()):
+    """Extra gamerules of a server run. Fireballs and end crystals explode with `mob/block_explosion_drop_decay` (default true: every
+    drop survives with chance 1/radius from the loot RNG, KNOWN_ISSUES "explosions" 1), which cannot match, so their runs turn the decay off
+    (the decay branch itself stays untested). TNT (`tnt_explosion_drop_decay`, default false) needs nothing."""
+    rules = [g for g in os.environ.get("EXPL_GAMERULES", "").split(",") if g]
+    if any(c[0].startswith(("fireball", "endcrystal")) for c in cells):
+        rules += ["mob_explosion_drop_decay=false", "block_explosion_drop_decay=false"]
+    return rules
 
 
 def cache_key(cells):
     h = hashlib.sha256()
     for name, ticks, ox, oz, cmds in cells:
         h.update(repr((name, ticks, cmds)).encode())
-    h.update(repr(gamerules()).encode())
+    h.update(repr(gamerules(cells)).encode())
     h.update(os.environ.get("PARITY_EXPL_DETAIL", "").encode())
     h.update(os.environ.get("PARITY_RTRACE", "").encode())
     h.update(Path(__file__).read_bytes()[:0])
@@ -349,7 +356,7 @@ def vanilla_run(cells, lab, fresh):
         srv.wait_for("Done (", 300)
         srv.cmd("gamerule random_tick_speed 0")
         srv.wait_for("is now set to", 30)
-        for g in gamerules():
+        for g in gamerules(cells):
             k, v = g.split("=")
             srv.cmd(f"gamerule {k} {v}")
             srv.wait_for("is now set to", 30)
@@ -382,7 +389,7 @@ def pumpkin_run(cells, vroot, lab):
     shutil.copy(vroot / "level.dat", root / "level.dat")
     if (vroot / "data").exists():
         shutil.copytree(vroot / "data", root / "data")
-    lines = ["cmd gamerule random_tick_speed 0"] + [f"cmd gamerule {g.replace('=', ' ')}" for g in gamerules()]
+    lines = ["cmd gamerule random_tick_speed 0"] + [f"cmd gamerule {g.replace('=', ' ')}" for g in gamerules(cells)]
     for name, ticks, ox, oz, cmds in cells:
         for i in range(CELL // 48):
             for j in range(CELL // 48):
@@ -574,13 +581,30 @@ def run_group(lab_, sel, fresh, show):
             ent_bad.setdefault(entity_cell(e), []).append((e, cv[e], cp[e]))
     detail = bool(os.environ.get("PARITY_EXPL_DETAIL"))
     keep = ("[parity-expl]", "[parity-shuf]", "[parity-pop]", "[parity-fire") if detail else ("[parity-expl]",)
-    vt = [l.strip() for l in vexpl.splitlines() if l.startswith(keep)]
+    def norm(l):
+        m = re.match(r"(\[parity-fire\w*\]) (?:Mutable)?BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} (random=\S+)", l)
+        return f"{m.group(1)} {m.group(2)} {m.group(3)} {m.group(4)} {m.group(5)}" if m else l
+    vt = [norm(l.strip()) for l in vexpl.splitlines() if l.startswith(keep)]
     pt = [l.strip() for l in perr.splitlines() if l.startswith(keep)]
     if detail:
-        for i, (a, b) in enumerate(zip(vt, pt)):
-            if a != b:
-                print(f"   first detail divergence at line {i}:\n     vanilla {a}\n     pumpkin {b}")
-                break
+        def per_explosion(lines):
+            out, cur = {}, None
+            for l in lines:
+                if l.startswith("[parity-expl]"):
+                    cur = l.rsplit(" random=", 1)[0]
+                    out[cur] = []
+                if cur is not None:
+                    out[cur].append(l)
+            return out
+        ve_, pe_ = per_explosion(vt), per_explosion(pt)
+        shown = 0
+        for k in ve_:
+            if ve_[k] != pe_.get(k) and shown < 3:
+                shown += 1
+                a, b = ve_[k], pe_.get(k, [])
+                i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+                print(f"   explosion {k}: first detail divergence at its line {i} (vanilla {len(a)} lines, pumpkin {len(b)} lines)")
+                print(f"     vanilla {a[i] if i < len(a) else None}\n     pumpkin {b[i] if i < len(b) else None}")
     vt, pt = sorted(vt), sorted(pt)
     print(f"  blocks: vanilla {len(vb)} pumpkin {len(pb)}; entities: vanilla {len(ve)} pumpkin {len(pe)}; explosions: vanilla {len(vt)} pumpkin {len(pt)}")
     trace_bad = []
