@@ -5166,9 +5166,9 @@ impl Player {
             .add_exhaustion(exhaustion_event.exhaustion);
     }
 
+    /// The client hears about the new health from `tick_health`, like vanilla `ServerPlayer.doTick`.
     pub fn heal(&self, additional_health: f32) {
         self.living_entity.heal(additional_health);
-        self.send_health();
     }
 
     pub fn damage(
@@ -5309,7 +5309,8 @@ impl Player {
             return;
         }
 
-        let health = self.living_entity.health.load() as i32;
+        // vanilla compares the float health (`getHealth() != lastSentHealth`), so fractional regeneration is sent
+        let health = self.living_entity.health.load().to_bits().cast_signed();
         let food = self.hunger_manager.level.load();
         let saturation = self.hunger_manager.saturation.load();
 
@@ -5463,7 +5464,6 @@ impl Player {
 
     pub fn set_exhaustion(&self, exhaustion: f32) {
         self.hunger_manager.set_exhaustion(exhaustion);
-        self.send_health();
     }
 
     pub fn get_absorption(&self) -> f32 {
