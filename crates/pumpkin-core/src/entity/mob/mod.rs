@@ -46,8 +46,6 @@ use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::math::wrap_degrees;
-use pumpkin_util::random::xoroshiro128::Xoroshiro;
-use pumpkin_util::random::{RandomGenerator, get_seed};
 use pumpkin_util::version::JavaMinecraftVersion;
 use rand::RngExt;
 use std::sync::atomic::Ordering::Relaxed;
@@ -913,7 +911,7 @@ impl MobEntity {
 
     pub fn is_dark_enough_to_spawn(world: &World, pos: &BlockPos, is_thundering: bool) -> bool {
         let sky_light = world.get_sky_light_level(pos);
-        if sky_light > rand::random_range(0..32) {
+        if i32::from(sky_light) > crate::entity::spawn_rand::next_int(32) {
             return false;
         }
 
@@ -931,9 +929,7 @@ impl MobEntity {
             world.get_max_local_raw_brightness(pos)
         };
 
-        // TODO
-        let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
-        brightness <= dimension.monster_spawn_light_level.get(&mut random) as u8
+        brightness <= crate::entity::spawn_rand::sample_int_provider(&dimension.monster_spawn_light_level) as u8
     }
 
     pub fn check_mob_spawn_rules(
@@ -1001,8 +997,10 @@ impl MobEntity {
             && (reason.ignores_light_requirements() || Self::is_bright_enough_to_spawn(world, pos))
     }
 
+    /// `Animal.isBrightEnoughToSpawn`: raw brightness without the sky darkening (`getRawBrightness(pos, 0)`), so
+    /// animals still spawn at night on lit ground.
     pub fn is_bright_enough_to_spawn(world: &World, pos: &BlockPos) -> bool {
-        world.get_max_local_raw_brightness(pos) > 8
+        world.get_raw_brightness(pos, 0) > 8
     }
 
     pub fn check_surface_water_animal_spawn_rules(world: &World, pos: &BlockPos) -> bool {
@@ -1146,13 +1144,25 @@ impl MobEntity {
         false
     }
 
+    /// `Mob.checkDespawn`: instant despawn of enemies on peaceful, persistence, then the distance rules.
     pub fn check_despawn(&self, mob: &dyn Mob) {
         let entity = &self.living_entity.entity;
 
         let world = entity.world.load();
+        if world.level_info.load().difficulty == pumpkin_util::Difficulty::Peaceful
+            && !crate::entity::r#type::is_allowed_in_peaceful(entity.entity_type)
+        {
+            mob.get_entity().remove();
+            return;
+        }
+
+        if self.persistence_required.load(Relaxed) || mob.requires_custom_persistence() {
+            self.living_entity.no_action_time.store(0, Relaxed);
+            return;
+        }
+
         let pos = entity.pos.load();
         let players = world.players.load();
-
         let nearest_dist_sq = players
             .iter()
             .filter(|p| p.gamemode.load() != pumpkin_util::GameMode::Spectator)
@@ -1169,35 +1179,23 @@ impl MobEntity {
             return;
         }
 
-        let no_despawn_distance = f64::from(pumpkin_data::entity::MobCategory::NO_DESPAWN_DISTANCE);
-        if nearest_dist_sq < no_despawn_distance * no_despawn_distance {
-            self.living_entity.no_action_time.store(0, Relaxed);
-        }
-
-        if self.persistence_required.load(Relaxed) || mob.requires_custom_persistence() {
-            return;
-        }
-
-        if (**entity.custom_name.load()).is_some() {
-            return;
-        }
-
-        // Mobs like a converting zombie villager refuse to despawn (`removeWhenFarAway`).
-        if !mob.remove_when_far_away(nearest_dist_sq) {
-            return;
-        }
-
         let despawn_distance = f64::from(entity.entity_type.category.despawn_distance);
-        if nearest_dist_sq > despawn_distance * despawn_distance {
-            mob.get_entity().remove();
-            return;
-        }
-
-        if self.living_entity.no_action_time.load(Relaxed) > RANDOM_DESPAWN_IDLE_TICKS
-            && mob.get_random().random_range(0..RANDOM_DESPAWN_CHANCE) == 0
-            && nearest_dist_sq > no_despawn_distance * no_despawn_distance
+        if nearest_dist_sq > despawn_distance * despawn_distance
+            && mob.remove_when_far_away(nearest_dist_sq)
         {
             mob.get_entity().remove();
+        }
+
+        let no_despawn_distance = f64::from(pumpkin_data::entity::MobCategory::NO_DESPAWN_DISTANCE);
+        let no_despawn_sq = no_despawn_distance * no_despawn_distance;
+        if self.living_entity.no_action_time.load(Relaxed) > RANDOM_DESPAWN_IDLE_TICKS
+            && mob.get_random().random_range(0..RANDOM_DESPAWN_CHANCE) == 0
+            && nearest_dist_sq > no_despawn_sq
+            && mob.remove_when_far_away(nearest_dist_sq)
+        {
+            mob.get_entity().remove();
+        } else if nearest_dist_sq < no_despawn_sq {
+            self.living_entity.no_action_time.store(0, Relaxed);
         }
     }
 }
@@ -2248,8 +2246,15 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 
     fn get_walk_target_value(&self, pos: &BlockPos) -> f32 {
-        self.as_animal()
-            .map_or(0.0, |animal| animal.animal_walk_target_value(pos))
+        if let Some(animal) = self.as_animal() {
+            return animal.animal_walk_target_value(pos);
+        }
+        if self.is_monster_class() {
+            // Monster.getWalkTargetValue: monsters prefer dark places
+            let world = self.get_entity().world.load();
+            return -world.get_pathfinding_cost_from_light_levels(pos);
+        }
+        0.0
     }
 
     fn as_tamable(&self) -> Option<&dyn crate::entity::passive::tamable::TamableAnimal> {
@@ -2725,8 +2730,13 @@ pub trait Mob: EntityBase + Send + Sync {
     /// Vanilla `instanceof Monster`. No ageable mob is one, which keeps zombie horses
     /// and camel husks out despite their category.
     fn is_monster_class(&self) -> bool {
+        use pumpkin_data::entity::EntityType as T;
+        let id = self.get_entity().entity_type.id;
         self.as_ageable().is_none()
             && self.get_entity().entity_type.category == &pumpkin_data::entity::MobCategory::MONSTER
+            // category monster, but plain `Mob`s rather than `Monster`s in vanilla
+            && ![T::SLIME.id, T::MAGMA_CUBE.id, T::SULFUR_CUBE.id, T::GHAST.id, T::PHANTOM.id, T::ENDER_DRAGON.id]
+                .contains(&id)
     }
 
     /// Vanilla `shouldDropLoot`: monsters ignore the baby check.

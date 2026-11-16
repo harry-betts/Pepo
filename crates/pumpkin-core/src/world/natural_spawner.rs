@@ -23,7 +23,6 @@ use pumpkin_util::random::xoroshiro128::Xoroshiro;
 use pumpkin_util::random::{RandomImpl, get_seed};
 use pumpkin_world::chunk::{ChunkData, ChunkHeightmapType};
 use pumpkin_world::generation::proto_chunk::GenerationCache;
-use rand::seq::IndexedRandom;
 use rand::{RngExt, rng};
 use std::fmt;
 use std::sync::Arc;
@@ -595,7 +594,7 @@ pub fn spawn_mobs_for_chunk_generation(
     let zo = chunk_z << 4;
 
     while rand::random::<f32>() < biome.creature_spawn_probability {
-        let Some(spawner_data) = creatures.choose(&mut rand::rng()) else {
+        let Some(spawner_data) = pick_weighted(creatures) else {
             continue;
         };
 
@@ -764,7 +763,8 @@ pub fn spawn_category_for_position(
 ) {
     let y_start = pos.0.y;
     let state = world.get_block_state(&pos);
-    if state.is_solid_block() || state.is_full_cube() {
+    // vanilla tests isRedstoneConductor
+    if state.is_solid_block() {
         return;
     }
 
@@ -834,11 +834,13 @@ pub fn spawn_category_for_position(
                         .get_entity()
                         .set_rotation(rng().random::<f32>() * 360.0, 0.0);
 
+                    // NaturalSpawner.isValidPositionForMob: far-away removal, Mob.checkSpawnRules, checkSpawnObstruction
                     let is_valid_for_mob = entity.get_mob().is_none_or(|mob| {
                         let despawn_dist = f64::from(entity_type.category.despawn_distance);
                         !(player_distance_sq > despawn_dist * despawn_dist
                             && mob.remove_when_far_away(player_distance_sq))
-                    });
+                    }) && mob_check_spawn_rules(&entity)
+                        && mob_check_spawn_obstruction(&entity, world);
 
                     if is_valid_for_mob {
                         group_data = finalize_spawn(
@@ -919,15 +921,10 @@ pub fn is_right_distance_to_player_and_spawn_point(
                 .contains_block(pos.0.x, pos.0.z))
 }
 
+/// The biome's spawner list for a category (`MobSpawnSettings.getMobs(category)`).
 #[must_use]
-pub fn can_spawn_mob_at(
-    world: &World,
-    category: &'static MobCategory,
-    spawner_type: &'static str,
-    pos: &BlockPos,
-) -> bool {
-    let biome = world.level.get_rough_biome(pos);
-    let spawners = match category.id {
+pub fn spawners_for(biome: &'static Biome, category: &'static MobCategory) -> &'static [Spawner] {
+    match category.id {
         id if id == MobCategory::MONSTER.id => biome.spawners.monster,
         id if id == MobCategory::CREATURE.id => biome.spawners.creature,
         id if id == MobCategory::AMBIENT.id => biome.spawners.ambient,
@@ -937,18 +934,37 @@ pub fn can_spawn_mob_at(
         }
         id if id == MobCategory::WATER_CREATURE.id => biome.spawners.water_creature,
         id if id == MobCategory::WATER_AMBIENT.id => biome.spawners.water_ambient,
-        id if id == MobCategory::MISC.id => biome.spawners.misc,
         _ => biome.spawners.misc,
-    };
+    }
+}
+
+/// `NaturalSpawner.mobsAt`: the spawner list that applies at `pos` for the category.
+#[must_use]
+pub fn mobs_at(
+    world: &World,
+    category: &'static MobCategory,
+    pos: &BlockPos,
+) -> &'static [Spawner] {
+    spawners_for(world.level.get_rough_biome(pos), category)
+}
+
+#[must_use]
+pub fn can_spawn_mob_at(
+    world: &World,
+    category: &'static MobCategory,
+    spawner_type: &'static str,
+    pos: &BlockPos,
+) -> bool {
     let target = spawner_type
         .strip_prefix("minecraft:")
         .unwrap_or(spawner_type);
-    spawners.iter().any(|s| {
+    mobs_at(world, category, pos).iter().any(|s| {
         let name = s.r#type.strip_prefix("minecraft:").unwrap_or(s.r#type);
         name == target
     })
 }
 
+/// `NaturalSpawner.getRandomSpawnMobAt`: the reduced water-ambient roll, then `WeightedList.getRandom`.
 #[must_use]
 pub fn get_random_spawn_mob_at(
     world: &Arc<World>,
@@ -958,25 +974,31 @@ pub fn get_random_spawn_mob_at(
     let biome = world.level.get_rough_biome(block_pos);
     if category == &MobCategory::WATER_AMBIENT
         && biome.has_tag(&MINECRAFT_REDUCE_WATER_AMBIENT_SPAWNS)
-        && rng().random::<f32>() < 0.98f32
+        && crate::entity::spawn_rand::next_float() < 0.98f32
     {
-        None
-    } else {
-        match category.id {
-            id if id == MobCategory::MONSTER.id => biome.spawners.monster,
-            id if id == MobCategory::CREATURE.id => biome.spawners.creature,
-            id if id == MobCategory::AMBIENT.id => biome.spawners.ambient,
-            id if id == MobCategory::AXOLOTLS.id => biome.spawners.axolotls,
-            id if id == MobCategory::UNDERGROUND_WATER_CREATURE.id => {
-                biome.spawners.underground_water_creature
-            }
-            id if id == MobCategory::WATER_CREATURE.id => biome.spawners.water_creature,
-            id if id == MobCategory::WATER_AMBIENT.id => biome.spawners.water_ambient,
-            id if id == MobCategory::MISC.id => biome.spawners.misc,
-            _ => biome.spawners.misc,
-        }
-        .choose(&mut rng())
+        return None;
     }
+    pick_weighted(mobs_at(world, category, block_pos))
+}
+
+/// `WeightedList.getRandom(random)`: `nextInt(totalWeight)` and a walk over the cumulative weights.
+#[must_use]
+pub fn pick_weighted(list: &'static [Spawner]) -> Option<&'static Spawner> {
+    if list.is_empty() {
+        return None;
+    }
+    let total: i32 = list.iter().map(|s| s.weight.max(0)).sum();
+    if total <= 0 {
+        return None;
+    }
+    let mut roll = crate::entity::spawn_rand::next_int(total);
+    for spawner in list {
+        roll -= spawner.weight.max(0);
+        if roll < 0 {
+            return Some(spawner);
+        }
+    }
+    list.last()
 }
 
 #[must_use]
@@ -1067,6 +1089,123 @@ pub fn is_spawn_position_ok(
     }
 }
 
+/// `PathfinderMob.checkSpawnRules(level, NATURAL)`: the walk target value at the mob's block must not be negative.
+/// Bats, the ender dragon, ghasts and phantoms are plain `Mob`s whose `checkSpawnRules` is always true.
+#[must_use]
+pub fn mob_check_spawn_rules(entity: &Arc<dyn EntityBase>) -> bool {
+    let base = entity.get_entity();
+    let id = base.entity_type.id;
+    if id == EntityType::BAT.id
+        || id == EntityType::ENDER_DRAGON.id
+        || id == EntityType::GHAST.id
+        || id == EntityType::PHANTOM.id
+    {
+        return true;
+    }
+    entity
+        .get_mob()
+        .is_none_or(|mob| mob.get_walk_target_value(&base.block_pos.load()) >= 0.0)
+}
+
+/// `Mob.checkSpawnObstruction(level)` with the per-type overrides of the 26.3 classes.
+#[must_use]
+pub fn mob_check_spawn_obstruction(entity: &Arc<dyn EntityBase>, world: &Arc<World>) -> bool {
+    let base = entity.get_entity();
+    let t = base.entity_type;
+    let bounding_box = base.bounding_box.load();
+    let liquid = || world.contains_any_liquid(bounding_box);
+    let unobstructed = || world.is_unobstructed(base);
+    // WaterAnimal (fish, tadpole), AgeableWaterCreature (squid, glow squid, dolphin), axolotl, guardians, nautilus,
+    // drowned and strider only require that no building-blocking entity overlaps.
+    if [
+        &EntityType::COD,
+        &EntityType::PUFFERFISH,
+        &EntityType::SALMON,
+        &EntityType::TROPICAL_FISH,
+        &EntityType::TADPOLE,
+        &EntityType::DOLPHIN,
+        &EntityType::GLOW_SQUID,
+        &EntityType::SQUID,
+        &EntityType::AXOLOTL,
+        &EntityType::GUARDIAN,
+        &EntityType::ELDER_GUARDIAN,
+        &EntityType::NAUTILUS,
+        &EntityType::ZOMBIE_NAUTILUS,
+        &EntityType::DROWNED,
+        &EntityType::STRIDER,
+    ]
+    .iter()
+    .any(|o| o.id == t.id)
+    {
+        return unobstructed();
+    }
+    if t.id == EntityType::RAVAGER.id {
+        return !liquid();
+    }
+    if t.id == EntityType::OCELOT.id {
+        let below = world.get_block(&base.block_pos.load().down());
+        return unobstructed()
+            && !liquid()
+            && base.block_pos.load().0.y >= world.sea_level
+            && (below.id == Block::GRASS_BLOCK.id
+                || below.has_tag(&pumpkin_data::tag::Block::MINECRAFT_LEAVES));
+    }
+    if t.id == EntityType::WARDEN.id {
+        return !liquid() && unobstructed() && world.is_space_empty(bounding_box);
+    }
+    !liquid() && unobstructed()
+}
+
+/// `SpawnPlacements.isSpawnPositionOk(type, level, pos)` (placement type only, no spawn predicate).
+#[must_use]
+pub fn spawn_placement_ok(
+    world: &Arc<World>,
+    pos: &BlockPos,
+    entity_type: &'static EntityType,
+) -> bool {
+    is_spawn_position_ok(world, pos, entity_type)
+}
+
+/// Vanilla `Heightmap.Types` name of the entity's spawn heightmap (parity probe).
+#[must_use]
+pub fn heightmap_name(entity_type: &'static EntityType) -> String {
+    let debug = format!("{:?}", entity_type.spawn_restriction.heightmap);
+    let mut out = String::new();
+    for (i, c) in debug.chars().enumerate() {
+        if c.is_ascii_uppercase() && i > 0 {
+            out.push('_');
+        }
+        out.push(c.to_ascii_uppercase());
+    }
+    out
+}
+
+/// Placement type name of the entity (parity probe).
+#[must_use]
+pub const fn placement_name(entity_type: &'static EntityType) -> &'static str {
+    match entity_type.spawn_restriction.location {
+        SpawnLocation::InLava => "in_lava",
+        SpawnLocation::InWater => "in_water",
+        SpawnLocation::OnGround => "on_ground",
+        SpawnLocation::Unrestricted => "no_restrictions",
+    }
+}
+
+/// Vanilla `MobCategory.getName()` of the entity (parity probe).
+#[must_use]
+pub const fn category_name(entity_type: &'static EntityType) -> &'static str {
+    match entity_type.category.id {
+        0 => "monster",
+        1 => "creature",
+        2 => "ambient",
+        3 => "axolotls",
+        4 => "underground_water_creature",
+        5 => "water_creature",
+        6 => "water_ambient",
+        _ => "misc",
+    }
+}
+
 #[must_use]
 pub fn is_spawn_position_ok_cache(
     cache: &dyn GenerationCache,
@@ -1113,16 +1252,51 @@ pub fn is_valid_empty_spawn_block(
     state: &'static BlockState,
     entity_type: &'static EntityType,
 ) -> bool {
+    // NaturalSpawner.isValidEmptySpawnBlock: full collision shape, signal source, any fluid (also waterlogged),
+    // prevent_mob_spawning_inside, then EntityType.isBlockDangerous
     if state.is_full_cube() {
         return false;
     }
-    if state.is_liquid() {
+    let block = Block::from_state_id(state.id);
+    if is_signal_source(block) {
         return false;
     }
-    if Block::from_state_id(state.id).has_tag(&MINECRAFT_PREVENT_MOB_SPAWNING_INSIDE) {
+    if World::get_fluid_from_state_id(state.id).id != pumpkin_data::fluid::Fluid::EMPTY.id {
+        return false;
+    }
+    if block.has_tag(&MINECRAFT_PREVENT_MOB_SPAWNING_INSIDE) {
         return false;
     }
     !is_block_dangerous(entity_type, state)
+}
+
+/// `BlockBehaviour.isSignalSource` of the 26.3 block set (a per-block constant; list taken from the registry).
+#[must_use]
+pub fn is_signal_source(block: &Block) -> bool {
+    let name = block.name;
+    name.ends_with("_pressure_plate")
+        || name.ends_with("_button")
+        || name.ends_with("lightning_rod")
+        || matches!(
+            name,
+            "detector_rail"
+                | "redstone_wire"
+                | "lever"
+                | "redstone_torch"
+                | "redstone_wall_torch"
+                | "jukebox"
+                | "repeater"
+                | "tripwire_hook"
+                | "trapped_chest"
+                | "comparator"
+                | "daylight_detector"
+                | "redstone_block"
+                | "observer"
+                | "lectern"
+                | "target"
+                | "sculk_sensor"
+                | "calibrated_sculk_sensor"
+        )
 }
 
 #[must_use]
@@ -1146,7 +1320,11 @@ pub(crate) fn is_valid_spawn_floor(
 
 fn is_block_dangerous(entity_type: &'static EntityType, state: &'static BlockState) -> bool {
     let block = Block::from_state_id(state.id);
-    if !entity_type.fire_immune && is_burning_block(block) {
+    // Entity types vanilla builds with `immuneTo(...)` ignore the matching dangerous block.
+    if entity_immune_to(entity_type, block) {
+        return false;
+    }
+    if !entity_type.fire_immune && is_burning_block(block, state) {
         return true;
     }
     block.id == Block::WITHER_ROSE.id
@@ -1155,13 +1333,34 @@ fn is_block_dangerous(entity_type: &'static EntityType, state: &'static BlockSta
         || block.id == Block::POWDER_SNOW.id
 }
 
-fn is_burning_block(block: &Block) -> bool {
+/// `EntityType.immuneTo` (a block or tag per type in the vanilla registry).
+fn entity_immune_to(entity_type: &'static EntityType, block: &Block) -> bool {
+    if entity_type == &EntityType::WITHER
+        || entity_type == &EntityType::WITHER_SKELETON
+    {
+        return block.id == Block::WITHER_ROSE.id;
+    }
+    if entity_type == &EntityType::STRAY
+        || entity_type == &EntityType::POLAR_BEAR
+        || entity_type == &EntityType::SNOW_GOLEM
+    {
+        return block.id == Block::POWDER_SNOW.id;
+    }
+    if entity_type == &EntityType::FOX {
+        return block.id == Block::SWEET_BERRY_BUSH.id;
+    }
+    false
+}
+
+/// `NodeEvaluator.isBurningBlock`: fire tag, lava, magma block, a lit campfire and the lava cauldron.
+fn is_burning_block(block: &Block, state: &BlockState) -> bool {
+    use pumpkin_data::block_properties::CampfireLikeProperties;
     block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_FIRE)
         || block.id == Block::LAVA.id
         || block.id == Block::MAGMA_BLOCK.id
         || block.id == Block::LAVA_CAULDRON.id
-        || block.id == Block::CAMPFIRE.id
-        || block.id == Block::SOUL_CAMPFIRE.id
+        || ((block.id == Block::CAMPFIRE.id || block.id == Block::SOUL_CAMPFIRE.id)
+            && CampfireLikeProperties::from_state_id(state.id).lit)
 }
 
 #[cfg(test)]
