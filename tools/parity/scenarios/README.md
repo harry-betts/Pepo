@@ -23,3 +23,7 @@ marks with `execute if entity ... run setblock`. Run a family with `REDSTONE_ONL
 ~500 instances in one shard times out on forceload, so split by prefix.
 Current plug-ins: `portals.py` (BLOCK-13), `triggers.py`, `fluids2.py` (BLOCK-06 fluids: `REDSTONE_ONLY=fluidx_`; keep one run under 400 instances
 (prefixes such as `fluidx_slope,fluidx_level`) or it waits for the machine-wide lock).
+
+## Command execution corpus (`commands.py`, `cmdx_*`)
+Compares the result code, success flag and saved world effects of simple deterministic commands (`setblock`, `fill`, `clone`, `execute`, `scoreboard`, `data`, `item replace`, `team`, `bossbar`, `gamerule` queries, `tag`, `kill`, `summon`, `tp`, `worldborder`). The last command of every instance runs as `execute store success score #s<ox> cmdx store result score #r<ox> cmdx run <cmd>`; the scores are drawn as marker blocks (success at (ox, Y0+5, 11), ten decimal digits of the result at (ox+digit, Y0+position, 12)) so the block diff compares them. `case(name, setup, command, ticks, digits)` is the helper (`digits=0` compares the success flag only, for commands whose result is global state such as `objectives add`). Run groups of at most ~400 instances: `REDSTONE_ONLY=cmdx_fill REDSTONE_SHARDS=2 python3 tools/parity/parity.py redstone_world` (`PARITY_CMD_TRACE=1` makes the probe print every command, useful to find a hang). Open parity gaps are named `cmdx_open_*` and only run with `CMDX_OPEN=1` (KNOWN_ISSUES 29). Command feedback text is not compared.
+
