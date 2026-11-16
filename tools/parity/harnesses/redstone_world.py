@@ -960,7 +960,7 @@ def pumpkin_run(lab, vroot, instances, tag="", probe=None):
     sp = lab.LOCAL / "corpus" / f"redstone_script{tag}.txt"
     sp.parent.mkdir(parents=True, exist_ok=True)
     sp.write_text("\n".join(lines) + "\n")
-    env = dict(os.environ, PARITY_FEEDBACK="1") if os.environ.get("CMDX_FEEDBACK") else None
+    env = dict(os.environ, PARITY_FEEDBACK="1") if os.environ.get("CMDX_FEEDBACK", "1") != "0" and any(n.startswith("cmdx_") for n, _, _ in instances) else None
     r = subprocess.run([str(probe or lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True, env=env)
     if r.returncode:
         raise RuntimeError(f"pumpkin redstone failed (shard {tag}):\n{r.stderr[-3000:]}")
@@ -1140,7 +1140,7 @@ def _shard_job(si):
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
     pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
     bad_list = [b for b in _compare(vc, pc, instances, 8) if (b[0], b[1]) not in unstable]
-    if os.environ.get("CMDX_FEEDBACK"):
+    if os.environ.get("CMDX_FEEDBACK", "1") != "0" and any(n.startswith("cmdx_") for n, _, _ in instances):
         # feedback text of the observed command (cmdx_*): compared in addition to blocks; CMDX_FEEDBACK=1
         try:
             vf = json.loads((vroot.parent / "feedback.json").read_text())

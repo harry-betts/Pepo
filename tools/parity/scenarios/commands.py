@@ -172,8 +172,8 @@ def register(add_real, ctx):
     case("cmdx_exec_store_success_block_nbt",
          lambda ox: [f"setblock {P(ox, 3, 0, 3)} chest", f"item replace block {P(ox, 3, 0, 3)} container.0 with stone 3"],
          lambda ox: f"execute store success block {P(ox, 3, 0, 3)} Items[0].count byte 5 run setblock {P(ox, 5, 0, 5)} stone")
-    # OPEN: a failing command stores 0, which vanilla turns into a count-less item and Pumpkin refuses to write
-    case("cmdx_open_exec_store_success_block_nbt_fail",
+    # a failing command stores 0: an out of range count reads as 1 (vanilla `optionalFieldOf("count", 1)`)
+    case("cmdx_exec_store_success_block_nbt_fail",
          lambda ox: [f"setblock {P(ox, 3, 0, 3)} chest", f"item replace block {P(ox, 3, 0, 3)} container.0 with stone 3"],
          lambda ox: f"execute store success block {P(ox, 3, 0, 3)} Items[0].count byte 5 run setblock {P(ox, 3, 0, 3)} chest")
     for kind in ("success", "result"):
@@ -191,7 +191,7 @@ def register(add_real, ctx):
     case("cmdx_exec_rotated_facing", [], lambda ox: f"execute positioned {P(ox, 3, 0, 3)} rotated 0 0 run setblock ^ ^ ^1 stone")
     case("cmdx_exec_facing_pos", [], lambda ox: f"execute positioned {P(ox, 3, 0, 3)} facing {P(ox, 3, 0, 8)} run setblock ^ ^ ^2 stone")
     case("cmdx_exec_in_nether", [], lambda ox: f"execute in minecraft:the_nether run setblock 1000 80 1000 air")
-    case("cmdx_open_exec_in_missing", [], lambda ox: f"execute in minecraft:nope run setblock {P(ox, 3, 0, 3)} stone")
+    case("cmdx_exec_in_missing", [], lambda ox: f"execute in minecraft:nope run setblock {P(ox, 3, 0, 3)} stone")
     for n in (0, 1, 3):
         case(f"cmdx_exec_chain_{n}", [], lambda ox, n=n: "execute " + f"positioned {P(ox, 3, 0, 3)} " + "positioned ~1 ~ ~ " * n + "run setblock ~ ~ ~ gold_block")
 
@@ -307,7 +307,7 @@ def register(add_real, ctx):
     ]
     for nm, cmdt in path_ops:
         # OPEN: an out-of-range item count (200) is accepted by vanilla's lenient container load, see KNOWN_ISSUES
-        case(f"cmdx_{'open_' if nm == 'modify_set_count_wide' else ''}data_block_{nm}", chest, lambda ox, cmdt=cmdt: cmdt.format(p=P(ox, 3, 0, 3)))
+        case(f"cmdx_data_block_{nm}", chest, lambda ox, cmdt=cmdt: cmdt.format(p=P(ox, 3, 0, 3)))
     case("cmdx_data_block_nonbe", lambda ox: [f"setblock {P(ox, 3, 0, 3)} stone"], lambda ox: f"data get block {P(ox, 3, 0, 3)}")
     case("cmdx_data_block_modify_nonbe", lambda ox: [f"setblock {P(ox, 3, 0, 3)} stone"], lambda ox: f"data modify block {P(ox, 3, 0, 3)} x set value 1")
     case("cmdx_data_block_air", [], lambda ox: f"data get block {P(ox, 3, 0, 3)}")

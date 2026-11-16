@@ -969,16 +969,18 @@ impl ItemStack {
         // Try to get item by registry key
         let item = Item::from_registry_key(registry_key)?;
 
-        // vanilla's `count` codec reads any numeric tag (`Items[0].count` stored as a byte) and defaults to 1
+        // vanilla's `count` is `optionalFieldOf("count", 1)` over an int range 1..=99: any numeric tag is read
+        // (`Items[0].count` stored as a byte) and a missing, non-numeric or out of range value becomes 1
         let count = match compound.get("count") {
-            None => 1,
-            Some(NbtTag::Byte(v)) => i32::from(*v),
-            Some(NbtTag::Short(v)) => i32::from(*v),
-            Some(NbtTag::Int(v)) => *v,
-            Some(NbtTag::Long(v)) => i32::try_from(*v).ok()?,
-            Some(_) => return None,
+            Some(NbtTag::Byte(v)) => Some(i64::from(*v)),
+            Some(NbtTag::Short(v)) => Some(i64::from(*v)),
+            Some(NbtTag::Int(v)) => Some(i64::from(*v)),
+            Some(NbtTag::Long(v)) => Some(*v),
+            _ => None,
         };
-        let count = u8::try_from(count).ok()?;
+        let count = count
+            .filter(|count| (1..=99).contains(count))
+            .map_or(1, |count| count as u8);
 
         // Create the item stack
         let mut item_stack = Self::new(count, item);

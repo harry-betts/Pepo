@@ -42,19 +42,19 @@ static ERROR_ARGUMENT_NOT_COMPOUND: CommandErrorType<1> = CommandErrorType::new(
 
 fn nbt_tag_type_name(tag: &NbtTag) -> &'static str {
     match tag.get_type_id() {
-        0 => "TAG_End",
-        1 => "TAG_Byte",
-        2 => "TAG_Short",
-        3 => "TAG_Int",
-        4 => "TAG_Long",
-        5 => "TAG_Float",
-        6 => "TAG_Double",
-        7 => "TAG_Byte_Array",
-        8 => "TAG_String",
-        9 => "TAG_List",
-        10 => "TAG_Compound",
-        11 => "TAG_Int_Array",
-        12 => "TAG_Long_Array",
+        0 => "END",
+        1 => "BYTE",
+        2 => "SHORT",
+        3 => "INT",
+        4 => "LONG",
+        5 => "FLOAT",
+        6 => "DOUBLE",
+        7 => "BYTE[]",
+        8 => "STRING",
+        9 => "LIST",
+        10 => "COMPOUND",
+        11 => "INT[]",
+        12 => "LONG[]",
         _ => "unknown",
     }
 }
@@ -90,18 +90,40 @@ impl CommandExecutor for FunctionExecutor {
         let name_str = FunctionArgumentType::get(context, "name")?;
         let server = context.server();
 
-        let ids = server
-            .datapack_manager
-            .resolve_function_ids(name_str)
-            .map_err(|_| {
-                ERROR_UNKNOWN_FUNCTION
-                    .create_without_context(TextComponent::text(name_str.to_string()))
-            })?;
+        // an unknown function tag is an empty collection in vanilla (`scheduled.no_functions`), an unknown function is not
+        let ids = match server.datapack_manager.resolve_function_ids(name_str) {
+            Ok(ids) => ids,
+            Err(_) if name_str.starts_with('#') => Vec::new(),
+            Err(_) => {
+                return Err(ERROR_UNKNOWN_FUNCTION
+                    .create_without_context(TextComponent::text(name_str.to_string())));
+            }
+        };
         if ids.is_empty() {
-            return Err(ERROR_NO_FUNCTIONS
-                .create_without_context(TextComponent::text(name_str.to_string())));
+            return Err(ERROR_NO_FUNCTIONS.create_without_context(TextComponent::text(
+                name_str.trim_start_matches('#').to_string(),
+            )));
         }
-        // Vanilla announces the scheduled functions before running (and instantiating) them.
+        // vanilla evaluates the macro arguments first, then announces the scheduled functions, then instantiates and
+        // runs them
+        let arguments = match self.0 {
+            FunctionArgs::None => None,
+            FunctionArgs::Inline => Some(NbtCompoundArgumentType::get(context, "arguments")?.clone()),
+            FunctionArgs::With { kind, has_path } => {
+                let accessor = kind.access(context, "source")?;
+                let tag = if has_path {
+                    let path = context.get_argument::<NbtPath>("path")?;
+                    get_single_tag(path, accessor.as_ref())?
+                } else {
+                    NbtTag::Compound(accessor.get_data()?)
+                };
+                let NbtTag::Compound(args) = tag else {
+                    return Err(ERROR_ARGUMENT_NOT_COMPOUND
+                        .create_without_context(TextComponent::text(nbt_tag_type_name(&tag))));
+                };
+                Some(args)
+            }
+        };
         let scheduled = if let [only] = ids.as_slice() {
             TextComponent::translate_cross(
                 translation::java::COMMANDS_FUNCTION_SCHEDULED_SINGLE,
@@ -117,44 +139,15 @@ impl CommandExecutor for FunctionExecutor {
         };
         context.source.send_feedback(scheduled, true);
 
-        let result = match self.0 {
-            FunctionArgs::None => server.datapack_manager.execute_function_with_outcome(
+        let result = match &arguments {
+            None => server.datapack_manager.execute_function_with_outcome(
                 server,
                 &context.source,
                 name_str,
             ),
-            FunctionArgs::Inline => {
-                let args = NbtCompoundArgumentType::get(context, "arguments")?.clone();
-                server
-                    .datapack_manager
-                    .execute_function_with_arguments_outcome(
-                        server,
-                        &context.source,
-                        name_str,
-                        &args,
-                    )
-            }
-            FunctionArgs::With { kind, has_path } => {
-                let accessor = kind.access(context, "source")?;
-                let tag = if has_path {
-                    let path = context.get_argument::<NbtPath>("path")?;
-                    get_single_tag(path, accessor.as_ref())?
-                } else {
-                    NbtTag::Compound(accessor.get_data()?)
-                };
-                let NbtTag::Compound(args) = tag else {
-                    return Err(ERROR_ARGUMENT_NOT_COMPOUND
-                        .create_without_context(TextComponent::text(nbt_tag_type_name(&tag))));
-                };
-                server
-                    .datapack_manager
-                    .execute_function_with_arguments_outcome(
-                        server,
-                        &context.source,
-                        name_str,
-                        &args,
-                    )
-            }
+            Some(args) => server
+                .datapack_manager
+                .execute_function_with_arguments_outcome(server, &context.source, name_str, args),
         };
         let outcome = result.map_err(|error| match error {
             FunctionExecutionError::UnknownFunction(_) => ERROR_UNKNOWN_FUNCTION
