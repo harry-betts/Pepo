@@ -3,6 +3,7 @@ use std::sync::{Arc, Weak};
 
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::sound::Sound;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::Difficulty;
@@ -165,6 +166,7 @@ impl SlimeEntity {
         pos: &BlockPos,
         reason: EntitySpawnReason,
     ) -> bool {
+        use crate::entity::spawn_rand::{next_float, next_int};
         if world.level_info.load().difficulty == Difficulty::Peaceful {
             return false;
         }
@@ -172,37 +174,31 @@ impl SlimeEntity {
             return MobEntity::check_mob_spawn_rules(entity_type, world, pos, reason);
         }
 
-        // Swamp/Surface Spawning
-        // TODO: fix
-        // let biome = world.get_biome(pos);
-        // if biome.has_tag(&pumpkin_data::tag::WorldgenBiome::MINECRAFT_ALLOWS_SURFACE_SLIME_SPAWNS)
-        //     && pos.0.y > 50
-        //     && pos.0.y < 70
-        // {
-        //     let time = world.level_time.lock().await.time_of_day;
-        //     let moon_phase = (time / 24000) % 8;
-        //     let surface_slime_spawn_chance = Self::get_spawn_chance(moon_phase);
-        //     let mut rng = rand::rng();
-        //     if rng.random::<f32>() < surface_slime_spawn_chance
-        //         && world.get_max_local_raw_brightness(pos) <= rng.random_range(0..8)
-        //     {
-        //         return true;
-        //     }
-        // }
+        // Surface spawning in biomes tagged `allows_surface_slime_spawns` (swamps), by moon phase
+        let biome = world.get_biome(pos);
+        if biome.has_tag(&pumpkin_data::tag::WorldgenBiome::MINECRAFT_ALLOWS_SURFACE_SLIME_SPAWNS)
+            && pos.0.y > 50
+            && pos.0.y < 70
+        {
+            let chance = world.surface_slime_spawn_chance(pos);
+            if next_float() < chance
+                && i32::from(world.get_max_local_raw_brightness(pos)) <= next_int(8)
+            {
+                return MobEntity::check_mob_spawn_rules(entity_type, world, pos, reason);
+            }
+        }
 
-        // Slime Chunk Spawning
+        // Slime chunks: the chunk's slime random decides first, then the 1-in-10 position roll
         let chunk_pos = pos.chunk_position();
-        let world_seed = world.level.seed.0;
         let slime_seed = pumpkin_util::random::seed_slime_chunk(
             chunk_pos.x,
             chunk_pos.y,
-            world_seed,
+            world.level.seed.0,
             987_234_911,
         );
         let mut slime_rand = pumpkin_util::random::legacy_rand::LegacyRand::from_seed(slime_seed);
-
-        let mut rng = rand::rng();
-        if rng.random_range(0..10) == 0 && slime_rand.next_bounded_i32(10) == 0 && pos.0.y < 40 {
+        let slime_chunk = slime_rand.next_bounded_i32(10) == 0;
+        if next_int(10) == 0 && slime_chunk && pos.0.y < 40 {
             return MobEntity::check_mob_spawn_rules(entity_type, world, pos, reason);
         }
 

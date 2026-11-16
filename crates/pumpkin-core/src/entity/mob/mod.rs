@@ -46,8 +46,6 @@ use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::math::wrap_degrees;
-use pumpkin_util::random::xoroshiro128::Xoroshiro;
-use pumpkin_util::random::{RandomGenerator, get_seed};
 use pumpkin_util::version::JavaMinecraftVersion;
 use rand::RngExt;
 use std::sync::atomic::Ordering::Relaxed;
@@ -286,6 +284,9 @@ impl MobEntity {
 
     #[must_use]
     pub fn new(entity: Entity) -> Self {
+        // vanilla constructors that call setPersistenceRequired(): copper golem, elder guardian
+        let initially_persistent = entity.entity_type.id == pumpkin_data::entity::EntityType::COPPER_GOLEM.id
+            || entity.entity_type.id == pumpkin_data::entity::EntityType::ELDER_GUARDIAN.id;
         Self {
             living_entity: LivingEntity::new(entity),
             goals_selector: GoalSelector::default(),
@@ -308,7 +309,7 @@ impl MobEntity {
             love_ticks: AtomicI32::new(0),
             breeding_cooldown: AtomicI32::new(0),
             breeder: AtomicCell::new(None),
-            persistence_required: AtomicBool::new(false),
+            persistence_required: AtomicBool::new(initially_persistent),
             death_loot_table: std::sync::Mutex::new(None),
             death_loot_table_seed: AtomicI64::new(0),
             ambient_sound_time: AtomicI32::new(0),
@@ -913,7 +914,7 @@ impl MobEntity {
 
     pub fn is_dark_enough_to_spawn(world: &World, pos: &BlockPos, is_thundering: bool) -> bool {
         let sky_light = world.get_sky_light_level(pos);
-        if sky_light > rand::random_range(0..32) {
+        if i32::from(sky_light) > crate::entity::spawn_rand::next_int(32) {
             return false;
         }
 
@@ -931,9 +932,7 @@ impl MobEntity {
             world.get_max_local_raw_brightness(pos)
         };
 
-        // TODO
-        let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
-        brightness <= dimension.monster_spawn_light_level.get(&mut random) as u8
+        brightness <= crate::entity::spawn_rand::sample_int_provider(&dimension.monster_spawn_light_level) as u8
     }
 
     pub fn check_mob_spawn_rules(
@@ -952,13 +951,10 @@ impl MobEntity {
         is_thundering: bool,
         reason: spawn::EntitySpawnReason,
     ) -> bool {
-        if world.level_info.load().difficulty == Difficulty::Peaceful {
-            return false;
-        }
-
-        if !reason.ignores_light_requirements()
-            && !Self::is_dark_enough_to_spawn(world, pos, is_thundering)
-        {
+        // vanilla evaluates the darkness test (which draws random numbers) before the difficulty test
+        let dark_enough = reason.ignores_light_requirements()
+            || Self::is_dark_enough_to_spawn(world, pos, is_thundering);
+        if !dark_enough || world.level_info.load().difficulty == Difficulty::Peaceful {
             return false;
         }
 
@@ -1001,8 +997,10 @@ impl MobEntity {
             && (reason.ignores_light_requirements() || Self::is_bright_enough_to_spawn(world, pos))
     }
 
+    /// `Animal.isBrightEnoughToSpawn`: raw brightness without the sky darkening (`getRawBrightness(pos, 0)`), so
+    /// animals still spawn at night on lit ground.
     pub fn is_bright_enough_to_spawn(world: &World, pos: &BlockPos) -> bool {
-        world.get_max_local_raw_brightness(pos) > 8
+        world.get_raw_brightness(pos, 0) > 8
     }
 
     pub fn check_surface_water_animal_spawn_rules(world: &World, pos: &BlockPos) -> bool {
@@ -1146,13 +1144,25 @@ impl MobEntity {
         false
     }
 
+    /// `Mob.checkDespawn`: instant despawn of enemies on peaceful, persistence, then the distance rules.
     pub fn check_despawn(&self, mob: &dyn Mob) {
         let entity = &self.living_entity.entity;
 
         let world = entity.world.load();
+        if world.level_info.load().difficulty == pumpkin_util::Difficulty::Peaceful
+            && !crate::entity::r#type::is_allowed_in_peaceful(entity.entity_type)
+        {
+            mob.get_entity().remove();
+            return;
+        }
+
+        if self.persistence_required.load(Relaxed) || mob.requires_custom_persistence() {
+            self.living_entity.no_action_time.store(0, Relaxed);
+            return;
+        }
+
         let pos = entity.pos.load();
         let players = world.players.load();
-
         let nearest_dist_sq = players
             .iter()
             .filter(|p| p.gamemode.load() != pumpkin_util::GameMode::Spectator)
@@ -1169,35 +1179,23 @@ impl MobEntity {
             return;
         }
 
-        let no_despawn_distance = f64::from(pumpkin_data::entity::MobCategory::NO_DESPAWN_DISTANCE);
-        if nearest_dist_sq < no_despawn_distance * no_despawn_distance {
-            self.living_entity.no_action_time.store(0, Relaxed);
-        }
-
-        if self.persistence_required.load(Relaxed) || mob.requires_custom_persistence() {
-            return;
-        }
-
-        if (**entity.custom_name.load()).is_some() {
-            return;
-        }
-
-        // Mobs like a converting zombie villager refuse to despawn (`removeWhenFarAway`).
-        if !mob.remove_when_far_away(nearest_dist_sq) {
-            return;
-        }
-
         let despawn_distance = f64::from(entity.entity_type.category.despawn_distance);
-        if nearest_dist_sq > despawn_distance * despawn_distance {
-            mob.get_entity().remove();
-            return;
-        }
-
-        if self.living_entity.no_action_time.load(Relaxed) > RANDOM_DESPAWN_IDLE_TICKS
-            && mob.get_random().random_range(0..RANDOM_DESPAWN_CHANCE) == 0
-            && nearest_dist_sq > no_despawn_distance * no_despawn_distance
+        if nearest_dist_sq > despawn_distance * despawn_distance
+            && mob.remove_when_far_away(nearest_dist_sq)
         {
             mob.get_entity().remove();
+        }
+
+        let no_despawn_distance = f64::from(pumpkin_data::entity::MobCategory::NO_DESPAWN_DISTANCE);
+        let no_despawn_sq = no_despawn_distance * no_despawn_distance;
+        if self.living_entity.no_action_time.load(Relaxed) > RANDOM_DESPAWN_IDLE_TICKS
+            && mob.get_random().random_range(0..RANDOM_DESPAWN_CHANCE) == 0
+            && nearest_dist_sq > no_despawn_sq
+            && mob.remove_when_far_away(nearest_dist_sq)
+        {
+            mob.get_entity().remove();
+        } else if nearest_dist_sq < no_despawn_sq {
+            self.living_entity.no_action_time.store(0, Relaxed);
         }
     }
 }
@@ -1586,6 +1584,24 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 
     fn remove_when_far_away(&self, _distance_sq: f64) -> bool {
+        use pumpkin_data::entity::EntityType as T;
+        let id = self.get_entity().entity_type.id;
+        // vanilla overrides (`return false` / `return true`) on classes Pumpkin models as plain mobs or animals
+        if [
+            T::SHULKER.id,
+            T::SNOW_GOLEM.id,
+            T::VILLAGER.id,
+            T::WANDERING_TRADER.id,
+            T::WARDEN.id,
+            T::COPPER_GOLEM.id,
+        ]
+        .contains(&id)
+        {
+            return false;
+        }
+        if [T::AXOLOTL.id, T::NAUTILUS.id, T::ZOMBIE_NAUTILUS.id].contains(&id) {
+            return true;
+        }
         self.as_animal().is_none()
     }
 
@@ -2247,9 +2263,80 @@ pub trait Mob: EntityBase + Send + Sync {
             .is_stable_destination(world, pos)
     }
 
+    /// `PathfinderMob.getWalkTargetValue(pos, level)` with the per-class overrides of 26.3.
     fn get_walk_target_value(&self, pos: &BlockPos) -> f32 {
-        self.as_animal()
-            .map_or(0.0, |animal| animal.animal_walk_target_value(pos))
+        use pumpkin_data::entity::EntityType as T;
+        let id = self.get_entity().entity_type.id;
+        let world = self.get_entity().world.load();
+        let cost = || world.get_pathfinding_cost_from_light_levels(pos);
+        let monster_default = || -cost();
+        if [
+            T::AXOLOTL.id,
+            T::NAUTILUS.id,
+            T::ZOMBIE_NAUTILUS.id,
+            T::CREAKING.id,
+            T::WARDEN.id,
+            T::PILLAGER.id,
+            T::ENDERMAN.id,
+        ]
+        .contains(&id)
+        {
+            return 0.0;
+        }
+        if id == T::BEE.id {
+            return if world.get_block_state(pos).is_air() { 10.0 } else { 0.0 };
+        }
+        if id == T::STRIDER.id {
+            if world.get_fluid(pos).has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_LAVA) {
+                return 10.0;
+            }
+            return if self.get_entity().touching_lava.load(std::sync::atomic::Ordering::SeqCst) { f32::NEG_INFINITY } else { 0.0 };
+        }
+        if id == T::HAPPY_GHAST.id {
+            if !world.get_block_state(pos).is_air() {
+                return 0.0;
+            }
+            if world.get_block_state(&pos.down()).is_air() && !world.get_block_state(&pos.down_height(2)).is_air() {
+                return 10.0;
+            }
+            return 5.0;
+        }
+        if id == T::GIANT.id {
+            return cost();
+        }
+        if id == T::GUARDIAN.id || id == T::ELDER_GUARDIAN.id {
+            if world.get_fluid(pos).has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_WATER) {
+                return 10.0 + cost();
+            }
+            return monster_default();
+        }
+        if id == T::SILVERFISH.id {
+            let below = world.get_block(&pos.down());
+            if [
+                pumpkin_data::Block::STONE.id,
+                pumpkin_data::Block::COBBLESTONE.id,
+                pumpkin_data::Block::STONE_BRICKS.id,
+                pumpkin_data::Block::MOSSY_STONE_BRICKS.id,
+                pumpkin_data::Block::CRACKED_STONE_BRICKS.id,
+                pumpkin_data::Block::CHISELED_STONE_BRICKS.id,
+                pumpkin_data::Block::DEEPSLATE.id,
+            ]
+            .contains(&below.id)
+            {
+                return 10.0;
+            }
+            return monster_default();
+        }
+        if id == T::HOGLIN.id {
+            return if world.get_block(&pos.down()).id == pumpkin_data::Block::CRIMSON_NYLIUM.id { 10.0 } else { 0.0 };
+        }
+        if let Some(animal) = self.as_animal() {
+            return animal.animal_walk_target_value(pos);
+        }
+        if self.is_monster_class() {
+            return monster_default();
+        }
+        0.0
     }
 
     fn as_tamable(&self) -> Option<&dyn crate::entity::passive::tamable::TamableAnimal> {
@@ -2722,11 +2809,48 @@ pub trait Mob: EntityBase + Send + Sync {
         result
     }
 
-    /// Vanilla `instanceof Monster`. No ageable mob is one, which keeps zombie horses
-    /// and camel husks out despite their category.
+    /// Vanilla `instanceof Monster` (the exact 26.3 class set; the ender dragon, ghast, phantom, slimes, shulker and
+    /// the raiders other than the pillager line are not `Monster`s).
     fn is_monster_class(&self) -> bool {
-        self.as_ageable().is_none()
-            && self.get_entity().entity_type.category == &pumpkin_data::entity::MobCategory::MONSTER
+        use pumpkin_data::entity::EntityType as T;
+        let id = self.get_entity().entity_type.id;
+        [
+            T::BLAZE.id,
+            T::BOGGED.id,
+            T::BREEZE.id,
+            T::CAVE_SPIDER.id,
+            T::CREAKING.id,
+            T::CREEPER.id,
+            T::DROWNED.id,
+            T::ELDER_GUARDIAN.id,
+            T::ENDERMAN.id,
+            T::ENDERMITE.id,
+            T::EVOKER.id,
+            T::GIANT.id,
+            T::GUARDIAN.id,
+            T::HUSK.id,
+            T::ILLUSIONER.id,
+            T::PARCHED.id,
+            T::PIGLIN.id,
+            T::PIGLIN_BRUTE.id,
+            T::PILLAGER.id,
+            T::RAVAGER.id,
+            T::SILVERFISH.id,
+            T::SKELETON.id,
+            T::SPIDER.id,
+            T::STRAY.id,
+            T::VEX.id,
+            T::VINDICATOR.id,
+            T::WARDEN.id,
+            T::WITCH.id,
+            T::WITHER.id,
+            T::WITHER_SKELETON.id,
+            T::ZOGLIN.id,
+            T::ZOMBIE.id,
+            T::ZOMBIE_VILLAGER.id,
+            T::ZOMBIFIED_PIGLIN.id,
+        ]
+        .contains(&id)
     }
 
     /// Vanilla `shouldDropLoot`: monsters ignore the baby check.
