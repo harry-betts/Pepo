@@ -46,6 +46,7 @@ mod structures;
 mod random;
 mod redstone;
 mod etrace;
+mod spawn_rules;
 mod router;
 mod seeds;
 mod scoreboard_names;
@@ -71,6 +72,10 @@ fn main() {
     }
     if args.get(1).map(String::as_str) == Some("wire_connections") {
         wire_connections::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("spawn_rules") {
+        spawn_rules::run(&args[2..]);
         return;
     }
     if args.get(1).map(String::as_str) == Some("etrace") {
