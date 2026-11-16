@@ -75,9 +75,10 @@ impl CommandSource {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Some(value));
     }
 
-    /// A copy that reports command results to nobody, for the body of a function (vanilla `clearCallbacks`).
-    pub(crate) fn without_result_callbacks(&self) -> Self {
-        let mut source = self.clone();
+    /// The source the commands of a function body run with: results go to nobody (vanilla `clearCallbacks`) and
+    /// output is suppressed (`modifySenderForExecution` -> `withSuppressedOutput`).
+    pub(crate) fn for_function_body(&self) -> Self {
+        let mut source = self.clone().with_silent();
         source.command_result_taker = ResultValueTaker::default();
         source
     }

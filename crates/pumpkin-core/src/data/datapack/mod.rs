@@ -67,6 +67,24 @@ const FUNCTION_STACK_HOP: usize = 16;
 const FUNCTION_STACK_BYTES: usize = 64 * 1024 * 1024;
 const DEFAULT_MAX_COMMAND_SEQUENCE_LENGTH: usize = 65_536;
 
+/// `CommandSyntaxException.getMessage()`: the message plus ` at position N: ...context<--[HERE]` when it has a context.
+fn brigadier_exception_message(error: &crate::command::errors::command_syntax_error::CommandSyntaxError) -> String {
+    let message = error.message.clone().get_text();
+    let Some(context) = &error.context else {
+        return message;
+    };
+    let chars: Vec<char> = context.input.chars().collect();
+    let cursor = context.cursor.min(chars.len());
+    let start = cursor.saturating_sub(10);
+    let mut shown = String::new();
+    if cursor > 10 {
+        shown.push_str("...");
+    }
+    shown.extend(&chars[start..cursor]);
+    shown.push_str("<--[HERE]");
+    format!("{message} at position {cursor}: {shown}")
+}
+
 fn function_command_limit(source: &CommandSource) -> usize {
     use pumpkin_data::game_rules::{GameRule, GameRuleValue};
     source
@@ -1189,7 +1207,7 @@ impl DatapackManager {
         name: &str,
     ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
         // The body's commands must not report into the caller's `execute store` consumers (vanilla clears them).
-        let body_source = source.without_result_callbacks();
+        let body_source = source.for_function_body();
         self.visit_function_lines(name, source, None, |line| {
             server
                 .command_dispatcher
@@ -1220,7 +1238,7 @@ impl DatapackManager {
         name: &str,
         arguments: &pumpkin_nbt::compound::NbtCompound,
     ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
-        let body_source = source.without_result_callbacks();
+        let body_source = source.for_function_body();
         self.visit_function_lines(name, source, Some(arguments), |line| {
             server
                 .command_dispatcher
@@ -1314,7 +1332,7 @@ impl DatapackManager {
                         return Err(FunctionExecutionError::InvalidMacroCommand {
                             function,
                             command: line.clone(),
-                            message: error.message.get_text(),
+                            message: brigadier_exception_message(&error),
                         });
                     }
                 }
