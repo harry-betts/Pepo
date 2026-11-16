@@ -61,8 +61,9 @@ pub struct CommandSource {
     pub command_result_taker: ResultValueTaker,
     /// Active nested datapack function frames used by `/return`.
     pub function_return_frames: Arc<Mutex<Vec<Option<ReturnValue>>>>,
-    /// One-shot command result override used by `/function` when a frame returns.
-    command_result_override: Arc<Mutex<Option<ReturnValue>>>,
+    /// One-shot command result override used by `/function`: `Some(Some(v))` reports `v` when a frame returns,
+    /// `Some(None)` reports nothing (a function that never ran `return` leaves result consumers untouched).
+    command_result_override: Arc<Mutex<Option<Option<ReturnValue>>>>,
     pub entity_anchor: EntityAnchor,
 }
 
@@ -71,7 +72,21 @@ impl CommandSource {
         *self
             .command_result_override
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(value);
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Some(value));
+    }
+
+    /// A copy that reports command results to nobody, for the body of a function (vanilla `clearCallbacks`).
+    pub(crate) fn without_result_callbacks(&self) -> Self {
+        let mut source = self.clone();
+        source.command_result_taker = ResultValueTaker::default();
+        source
+    }
+
+    pub(crate) fn suppress_command_result(&self) {
+        *self
+            .command_result_override
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(None);
     }
 
     pub(crate) fn push_function_return_frame(&self) {
@@ -79,6 +94,13 @@ impl CommandSource {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(None);
+    }
+
+    pub(crate) fn function_frame_depth(&self) -> usize {
+        self.function_return_frames
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     pub(crate) fn set_function_return(&self, value: ReturnValue) {
@@ -539,12 +561,16 @@ impl pumpkin_command::source::CommandSource for CommandSource {
     }
 
     fn call_result(&self, result: ReturnValue) {
-        let result = self
+        let result = match self
             .command_result_override
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
-            .unwrap_or(result);
+        {
+            Some(Some(value)) => value,
+            Some(None) => return,
+            None => result,
+        };
         if result.success_value()
             && let crate::command::CommandSender::CommandBlock(block_entity, _) = &self.output
         {

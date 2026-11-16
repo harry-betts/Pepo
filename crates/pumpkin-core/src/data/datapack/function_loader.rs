@@ -39,16 +39,42 @@ fn load_functions_recursive<S: std::hash::BuildHasher>(
             let stem_path = stem_path.replace('\\', "/");
             let function_id = format!("{namespace}:{stem_path}");
             if let Ok(content) = fs::read_to_string(&path) {
-                let lines: Vec<String> = content
-                    .lines()
-                    .map(str::trim)
-                    .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                    .map(|line| line.strip_prefix('/').unwrap_or(line).to_string())
-                    .collect();
-                functions.insert(function_id, lines);
+                functions.insert(function_id, join_function_lines(&content));
             }
         }
     }
+}
+
+/// Splits a function file into commands: blank lines and `#` comments are skipped and a line ending in `\` continues
+/// on the next line (whose leading whitespace is dropped), like vanilla's `CommandFunction.fromLines`.
+fn join_function_lines(content: &str) -> Vec<String> {
+    let mut commands = Vec::new();
+    let mut pending: Option<String> = None;
+    for raw in content.lines() {
+        let line = raw.trim_end();
+        let joined = match pending.take() {
+            Some(mut previous) => {
+                previous.push_str(line.trim_start());
+                previous
+            }
+            None => {
+                let line = line.trim_start();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                line.to_owned()
+            }
+        };
+        if let Some(stripped) = joined.strip_suffix('\\') {
+            pending = Some(stripped.to_owned());
+        } else {
+            commands.push(joined.strip_prefix('/').unwrap_or(&joined).to_owned());
+        }
+    }
+    if let Some(rest) = pending {
+        commands.push(rest);
+    }
+    commands
 }
 
 pub fn load_function_tags_from_dir<S: std::hash::BuildHasher>(

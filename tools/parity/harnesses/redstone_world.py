@@ -858,7 +858,7 @@ def full_script(instances):
 
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\")
-_FB = re.compile(r"~FB([BE])(\d+)~")
+_FB = re.compile(r"#FB([BE])(\d+)")
 
 
 def extract_feedback(lines, vanilla):
@@ -870,7 +870,7 @@ def extract_feedback(lines, vanilla):
             m = re.match(r"^\[[^\]]*\] \[[^\]]*\]: (.*)$", line)
             if not m:
                 continue
-            line = m.group(1)
+            line = m.group(1).removeprefix("System chat: ")
         mk = _FB.search(line)
         if mk:
             if mk.group(1) == "B":

@@ -38,9 +38,9 @@ def register(add_real, ctx):
         c = ["scoreboard objectives add cmdx dummy",
              f"scoreboard players set {s} cmdx -1", f"scoreboard players set {r} cmdx -100",
              f"scoreboard players set #ten cmdx 10", f"scoreboard players set #neg cmdx -1",
-             f"say ~FBB{ox}~",
+             f"scoreboard players set #FBB{ox} cmdx 0",
              f"execute store success score {s} cmdx store result score {r} cmdx run {cmd}",
-             f"say ~FBE{ox}~",
+             f"scoreboard players set #FBE{ox} cmdx 0",
              f"execute if score {s} cmdx matches 1 run setblock {ox} {Y + 5} 11 gold_block",
              f"execute if score {s} cmdx matches 0 run setblock {ox} {Y + 5} 11 iron_block",
              f"execute if score {r} cmdx matches ..-101 run setblock {ox + 1} {Y + 5} 11 diamond_block",
@@ -603,7 +603,10 @@ def register(add_real, ctx):
         case(f"cmdx_return_{nm}", [], lambda ox, cmd=cmd: f"execute positioned {FP(ox)} run {cmd}", digits=4)
     for cmd in ("tick step stop", "tick sprint stop", "tick rate 0", "tick rate 0.5", "tick rate 10001", "tick rate abc", "tick step 0", "tick step abc",
                 "tick sprint 0", "tick sprint abc", "tick", "tick bogus", "tick freeze extra", "tick step 1000000000"):
-        case(f"cmdx_tick_{cmd.replace('tick', '').strip().replace(' ', '_').replace('.', 'd') or 'bare'}", [], cmd, digits=4)
+        # the frozen vanilla harness server is mid `tick step` while an instance runs, so `step stop`/a huge `step` succeed
+        # there and depend on harness state (not comparable, KNOWN_ISSUES 29): kept as open cases
+        pre = "cmdx_open_tick_" if cmd in ("tick step stop", "tick step 1000000000") else "cmdx_tick_"
+        case(f"{pre}{cmd.replace('tick', '').strip().replace(' ', '_').replace('.', 'd') or 'bare'}", [], cmd, digits=4)
     for nm, cmd in (("unknown", "nonsense_command"), ("empty_execute", "execute"), ("execute_run", "execute run"), ("execute_as", "execute as"),
                     ("execute_if", "execute if"), ("execute_if_block_partial", "execute if block 1 2"), ("scoreboard", "scoreboard"),
                     ("setblock_short", "setblock 1 2"), ("setblock_extra", "setblock ~ ~ ~ stone replace extra"), ("trailing_space", "setblock 1 2 3 stone "),

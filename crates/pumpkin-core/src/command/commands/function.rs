@@ -27,6 +27,10 @@ static ERROR_UNKNOWN_FUNCTION: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
 );
+static ERROR_NO_FUNCTIONS: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_FUNCTION_SCHEDULED_NO_FUNCTIONS,
+    translation::java::COMMANDS_FUNCTION_SCHEDULED_NO_FUNCTIONS,
+);
 static ERROR_FUNCTION_INSTANTIATION_FAILURE: CommandErrorType<2> = CommandErrorType::new(
     translation::java::COMMANDS_FUNCTION_INSTANTIATIONFAILURE,
     translation::java::COMMANDS_FUNCTION_INSTANTIATIONFAILURE,
@@ -86,6 +90,33 @@ impl CommandExecutor for FunctionExecutor {
         let name_str = FunctionArgumentType::get(context, "name")?;
         let server = context.server();
 
+        let ids = server
+            .datapack_manager
+            .resolve_function_ids(name_str)
+            .map_err(|_| {
+                ERROR_UNKNOWN_FUNCTION
+                    .create_without_context(TextComponent::text(name_str.to_string()))
+            })?;
+        if ids.is_empty() {
+            return Err(ERROR_NO_FUNCTIONS
+                .create_without_context(TextComponent::text(name_str.to_string())));
+        }
+        // Vanilla announces the scheduled functions before running (and instantiating) them.
+        let scheduled = if let [only] = ids.as_slice() {
+            TextComponent::translate_cross(
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_SINGLE,
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_SINGLE,
+                [TextComponent::text(only.clone())],
+            )
+        } else {
+            TextComponent::translate_cross(
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_MULTIPLE,
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_MULTIPLE,
+                [TextComponent::text(ids.join(", "))],
+            )
+        };
+        context.source.send_feedback(scheduled, true);
+
         let result = match self.0 {
             FunctionArgs::None => server.datapack_manager.execute_function_with_outcome(
                 server,
@@ -133,39 +164,33 @@ impl CommandExecutor for FunctionExecutor {
                 error.message_component(),
             ),
         })?;
-        let executed_count = outcome.executed_count;
-        let command_result = outcome.return_value.map_or(executed_count as i32, |value| {
-            context.source.set_command_result_override(value);
-            value.result_value()
-        });
-
-        if name_str.starts_with('#') {
-            context.source.send_feedback(
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_MULTIPLE,
-                    [
-                        TextComponent::text(executed_count.to_string()),
-                        TextComponent::text(name_str.to_string()),
-                    ],
-                ),
-                true,
-            );
-        } else {
-            context.source.send_feedback(
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_SINGLE,
-                    [
-                        TextComponent::text(executed_count.to_string()),
-                        TextComponent::text(name_str.to_string()),
-                    ],
-                ),
-                true,
-            );
+        // A function that never ran `return` leaves the result consumers untouched (nothing is stored);
+        // one that did reports its value and, like vanilla, `Function <id> returned <value>`.
+        for (id, returned) in &outcome.functions {
+            if let Some(value) = returned {
+                context.source.send_feedback(
+                    TextComponent::translate_cross(
+                        translation::java::COMMANDS_FUNCTION_RESULT,
+                        translation::java::COMMANDS_FUNCTION_RESULT,
+                        [
+                            TextComponent::text(id.clone()),
+                            TextComponent::text(value.result_value().to_string()),
+                        ],
+                    ),
+                    true,
+                );
+            }
         }
-
-        Ok(command_result)
+        match outcome.return_value {
+            Some(value) => {
+                context.source.set_command_result_override(value);
+                Ok(value.result_value())
+            }
+            None => {
+                context.source.suppress_command_result();
+                Ok(0)
+            }
+        }
     }
 }
 
