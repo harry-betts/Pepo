@@ -1659,7 +1659,8 @@ mod tests {
         assert_eq!(
             feedback["with"],
             serde_json::json!([
-                {"text": "Named Pig"}, {"text": "7"}, {"text": "Test"}
+                {"text": "Named Pig"}, {"text": "7"},
+                {"translate": "chat.square_brackets", "with": [{"text": "Test"}]}
             ])
         );
 

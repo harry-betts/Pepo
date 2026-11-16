@@ -430,6 +430,16 @@ mod tests {
             &EntityType::ALLAY,
         ));
         world.add_entity_silent(allay.clone());
+        // vanilla only ticks a jukebox whose block state has `has_record`
+        let mut props = pumpkin_data::block_properties::JukeboxLikeProperties::default(
+            &pumpkin_data::Block::JUKEBOX,
+        );
+        props.has_record = true;
+        world.set_block_state(
+            &BlockPos::new(0, 64, 0),
+            props.to_state_id(&pumpkin_data::Block::JUKEBOX),
+            crate::world::BlockFlags::empty(),
+        );
         let jukebox = JukeboxBlockEntity::new(BlockPos::new(0, 64, 0));
         jukebox.start_playing(100);
         jukebox.tick(&world);
