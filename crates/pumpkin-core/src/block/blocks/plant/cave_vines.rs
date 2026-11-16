@@ -83,11 +83,11 @@ impl BlockBehaviour for CaveVinesBlock {
         if args.block == &Block::CAVE_VINES {
             let state_id = args.world.get_block_state_id(args.position);
             let mut props = CaveVinesLikeProperties::from_state_id(state_id);
-            if props.age < 25 && rand::rng().random::<f64>() < 0.1 {
+            if props.age < 25 && args.world.random_double() < 0.1 {
                 let growth_pos = args.position.down();
                 if args.world.get_block_state(&growth_pos).is_air() {
                     props.age += 1;
-                    props.berries = rand::rng().random::<f32>() < 0.11;
+                    props.berries = args.world.random_float() < 0.11;
                     args.world.set_block_state(
                         &growth_pos,
                         props.to_state_id(&Block::CAVE_VINES),

@@ -261,6 +261,18 @@ fn fill_blocks(
         .collect::<Vec<_>>();
     world.queue_block_updates(&client_updates);
 
+    // The batch write bypasses `World::set_block_state`, so defer the lighting update of every changed block here (torches
+    // placed by `/fill` must emit light, opaque blocks must shadow).
+    for &(pos, old_id, new_id) in &changed_positions {
+        let (old_state, new_state) = (old_id.to_state(), new_id.to_state());
+        if pumpkin_world::lighting::LightEngine::has_different_light_properties(old_state, new_state) {
+            world
+                .level
+                .light_engine
+                .defer_lighting_at(pos, old_state, new_state);
+        }
+    }
+
     // Vanilla runs onPlace for every placed block unless strict sets UPDATE_SKIP_ON_PLACE.
     if !strict {
         for (pos, old_id, new_id) in changed_positions {
