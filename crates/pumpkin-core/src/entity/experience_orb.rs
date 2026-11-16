@@ -24,7 +24,7 @@ use super::{Entity, EntityBase, living::LivingEntity, player::Player, weak_slot:
 
 pub struct ExperienceOrbEntity {
     entity: Entity,
-    amount: u32,
+    amount: AtomicU32,
     health: AtomicI32,
     orb_age: AtomicU32,
     following_player: WeakSlot<Player>,
@@ -38,7 +38,7 @@ impl ExperienceOrbEntity {
         entity.yaw.store(rand::random::<f32>() * 360.0);
         Self {
             entity,
-            amount,
+            amount: AtomicU32::new(amount),
             health: AtomicI32::new(Self::DEFAULT_HEALTH),
             orb_age: AtomicU32::new(0),
             following_player: WeakSlot::new(),
@@ -277,7 +277,7 @@ impl EntityBase for ExperienceOrbEntity {
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_short("Health", self.health.load(Ordering::Relaxed) as i16);
         nbt.put_short("Age", self.orb_age.load(Ordering::Relaxed) as i16);
-        nbt.put_short("Value", self.amount as i16);
+        nbt.put_short("Value", self.amount.load(Ordering::Relaxed) as i16);
         nbt.put_int("Count", 1);
     }
 
@@ -287,6 +287,13 @@ impl EntityBase for ExperienceOrbEntity {
                 .map_or(Self::DEFAULT_HEALTH, i32::from),
             Ordering::Relaxed,
         );
+        // Vanilla `ExperienceOrb.readAdditionalSaveData` also reads `Age` and `Value`.
+        if let Some(age) = nbt.get_short("Age") {
+            self.orb_age.store(age.max(0) as u32, Ordering::Relaxed);
+        }
+        if let Some(value) = nbt.get_short("Value") {
+            self.amount.store(value.max(0) as u32, Ordering::Relaxed);
+        }
     }
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
@@ -409,7 +416,7 @@ impl EntityBase for ExperienceOrbEntity {
         if can_pickup {
             player.living_entity.pickup(&self.entity, 1);
             self.entity.remove();
-            let amount = self.amount as i32;
+            let amount = self.amount.load(Ordering::Relaxed) as i32;
             let remaining = player.apply_mending_from_xp(amount);
             if remaining > 0 {
                 player.add_experience_points(remaining);

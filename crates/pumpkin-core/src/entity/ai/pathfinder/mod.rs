@@ -253,6 +253,8 @@ pub struct NavigatorGoal {
     pub current_progress: Vector3<f64>,
     pub destination: Vector3<f64>,
     pub speed: f64,
+    /// Path reach range: vanilla `moveTo(x, y, z, speed)`/`moveTo(entity, speed)` use 1, melee attacks 0.
+    pub reach: i32,
 }
 
 impl NavigatorGoal {
@@ -266,6 +268,7 @@ impl NavigatorGoal {
             current_progress,
             destination,
             speed,
+            reach: 1,
         }
     }
 }
@@ -846,7 +849,7 @@ impl PathNavigation {
             self.has_pending_path = false;
             if let Some(goal) = self.current_goal {
                 // Vanilla moveTo(Path): an equivalent route keeps the installed path and its progress.
-                match self.create_path(entity, goal.destination, 1) {
+                match self.create_path(entity, goal.destination, goal.reach) {
                     Some(path) if path.same_as(self.path.as_ref()) => {}
                     path => self.path = path,
                 }

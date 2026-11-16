@@ -26,7 +26,11 @@ use crate::entity::{
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
         tempt::TemptGoal, wander_around::WanderAroundGoal,
     },
-    mob::{Mob, MobEntity, equipment::equip_on_target},
+    mob::{
+        Mob, MobEntity,
+        conversion::{ConversionParams, convert_to},
+        equipment::{RegionalDifficulty, equip_on_target},
+    },
     passive::animal::Animal,
     player::Player,
 };
@@ -150,6 +154,38 @@ impl Animal for PigEntity {
 }
 
 impl Mob for PigEntity {
+    // Vanilla `Pig.thunderHit`: a zombified piglin with its default equipment, unless peaceful.
+    fn mob_on_lightning_strike(
+        &self,
+        caller: &dyn EntityBase,
+        lightning: &crate::entity::lightning::LightningBoltEntity,
+    ) {
+        let world = self.get_entity().world.load_full();
+        let converted = (world.level_info.load().difficulty != pumpkin_util::Difficulty::Peaceful)
+            .then(|| {
+                convert_to(
+                    self,
+                    &EntityType::ZOMBIFIED_PIGLIN,
+                    ConversionParams::single(false, true),
+                    |piglin| {
+                        let difficulty =
+                            RegionalDifficulty::at(&world, piglin.get_entity().pos.load());
+                        piglin.populate_default_equipment_slots(&world, &difficulty);
+                        piglin
+                            .get_mob_entity()
+                            .persistence_required
+                            .store(true, Ordering::Relaxed);
+                    },
+                )
+            })
+            .flatten();
+        if converted.is_none() {
+            self.mob_entity
+                .living_entity
+                .on_lightning_strike(caller, lightning);
+        }
+    }
+
     fn can_dispenser_equip_into_slot(&self, slot: &EquipmentSlot) -> bool {
         *slot == EquipmentSlot::SADDLE || self.mob_entity.can_pick_up_loot()
     }
@@ -178,40 +214,6 @@ impl Mob for PigEntity {
 
     fn as_animal(&self) -> Option<&dyn Animal> {
         Some(self)
-    }
-
-    /// Vanilla `Pig.thunderHit`: converts to a zombified piglin outside Peaceful.
-    fn mob_on_lightning_strike(
-        &self,
-        caller: &dyn EntityBase,
-        lightning: &crate::entity::lightning::LightningBoltEntity,
-    ) {
-        let world = self.get_entity().world.load_full();
-        let converted = (world.level_info.load().difficulty != pumpkin_util::Difficulty::Peaceful)
-            .then(|| {
-                crate::entity::mob::conversion::convert_to(
-                    self,
-                    &EntityType::ZOMBIFIED_PIGLIN,
-                    crate::entity::mob::conversion::ConversionParams::single(false, true),
-                    |piglin| {
-                        let difficulty = crate::entity::mob::equipment::RegionalDifficulty::at(
-                            &world,
-                            self.get_entity().pos.load(),
-                        );
-                        piglin.populate_default_equipment_slots(&world, &difficulty);
-                        piglin
-                            .get_mob_entity()
-                            .persistence_required
-                            .store(true, Ordering::Relaxed);
-                    },
-                )
-            })
-            .flatten();
-        if converted.is_none() {
-            self.mob_entity
-                .living_entity
-                .on_lightning_strike(caller, lightning);
-        }
     }
 
     fn mob_init_data_tracker(&self) {

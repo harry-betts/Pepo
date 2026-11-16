@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "bot"))
 import etrace_lib as et  # noqa: E402
 import vanilla_world  # noqa: E402
 from client import Bot  # noqa: E402
-from proto import hyphen, offline_uuid  # noqa: E402
+from proto import W, hyphen, offline_uuid  # noqa: E402
 
 Y0 = 200
 SEED = 12345
@@ -94,6 +94,10 @@ class Scenario:
     def abs(self, x, y, z):
         return self.ox + x, Y0 + y, self.oz + z
 
+    def blk(self, x, y, z):
+        """Watch path of the block at a relative position as the bot sees it (block_update/section_blocks_update)."""
+        return "block.%d,%d,%d" % self.abs(x, y, z)
+
     def rules(self, difficulty=None, time=None, **gamerules):
         self.difficulty, self.time = difficulty, time
         self.gamerules.update(gamerules)
@@ -121,7 +125,8 @@ class Scenario:
         ints = [0x5000 + self.idx, self.n, 0x1234, 0x5678]
         self.n += 1
         u = "".join(f"{i & 0xffffffff:08x}" for i in ints)
-        h = Handle(label or f"{etype}{self.n - 1}", u, "entity", etype)
+        # labels key the trace rows of every scenario in a server run, so the default one carries the scenario index
+        h = Handle(label or f"{etype}{self.n - 1}_{self.idx}", u, "entity", etype)
         X, Y, Z = self.abs(x, y, z)
         tag = "{UUID:[I;" + ",".join(str(i) for i in ints) + "]" + ("," + nbt if nbt else "") + "}"
         self.spawns.append((tick, h, f"summon {etype} {X} {Y} {Z} {tag}"))
@@ -272,6 +277,33 @@ class VanillaDriver:
     def settle_bot(self, bot):
         bot.sync_stats()
 
+    def settle_bots(self, bots):
+        """All bots' REQUEST_STATS round trips at once (each one still proves its earlier packets were handled)."""
+        bots = list(bots)
+        seen = [b.stats_seen for b in bots]
+        for b in bots:
+            b.send("client_command", W().varint(1).bytes())
+        end = time.time() + 10
+        while time.time() < end and any(b.stats_seen <= n for b, n in zip(bots, seen)):
+            time.sleep(0.002)
+
+    def feedback_many(self, commands):
+        """Feedback lines of several commands, one gametime round trip after each (replies stay in order)."""
+        for c in commands:
+            self.srv.cmd(c)
+            self.srv.cmd("time query gametime")
+        out = []
+        for _ in commands:
+            lines = []
+            while True:
+                line = self.srv.q.get(timeout=60)
+                if "game time is" in line:
+                    break
+                if "[Server thread/INFO]: " in line:
+                    lines.append(line.split("[Server thread/INFO]: ", 1)[1].rstrip())
+            out.append(lines)
+        return out
+
     def close(self):
         self.srv.stop()
 
@@ -342,6 +374,13 @@ class PumpkinDriver:
 
     def settle_bot(self, bot):
         time.sleep(0.02)
+
+    def settle_bots(self, bots):
+        if bots:
+            time.sleep(0.02)
+
+    def feedback_many(self, commands):
+        return [self.feedback(c) for c in commands]
 
     def close(self):
         try:
@@ -443,6 +482,13 @@ class Run:
                         d.step(1)
                     time.sleep(0.02)
         d.step(WARMUP)
+        if d.side == "pumpkin":
+            # Pumpkin can unload a forced chunk while the bots are still joining and regenerate it without the
+            # scenario's blocks (scenarios lost their floors); the bots now hold every scenario's chunks, so the
+            # (idempotent) world setup is applied again.
+            for s in self.scens:
+                d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
+                        f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
         for b in self.bots.values():
             d.settle_bot(b)
         for t in range(0, ticks + 1):
@@ -456,16 +502,16 @@ class Run:
                         if d.side == "pumpkin" and h.uuid in self.id_plan:
                             d.op(f"ids {self.id_plan[h.uuid]}")
                         d.cmd(c)
-                d.cmds([s.expand(c) for c in s.cmds.get(t, [])])
+                if s.cmds.get(t):
+                    d.cmds([s.expand(c) for c in s.cmds[t]])
                 for fn in s.actions.get(t, []):
                     fn(TickCtx(self, s, t))
             for b in self.bots.values():
                 b.tick_end()
-                d.settle_bot(b)
+            d.settle_bots(self.bots.values())
             if t > 0:
                 d.step(1)
-            for b in self.bots.values():
-                d.settle_bot(b)
+            d.settle_bots(self.bots.values())
             self._dump(t)
         for b in self.bots.values():
             b.mark(ticks + 1)
@@ -490,18 +536,15 @@ class Run:
                 row[(h.label, p)] = v
             if not flat:                          # missing and empty compounds/lists compare equal
                 row[(h.label, root)] = "<absent>"
-        for s in self.scens:
-            if t > s.ticks:
-                continue
-            for h, f in s.records:
-                if f.path == "@target":
-                    lines = self.d.feedback(f"execute as {hyphen(h.uuid)} on target run data get entity @s UUID")
-                    v = "<none>"
-                    for line in lines:
-                        if et.ENT_LINE in line:
-                            flat = et.flatten(et.parse_snbt(line.split(et.ENT_LINE, 1)[1].strip()))
-                            v = self.label_of_uuid("".join(f"{int(flat[f'[{i}]'][2:]) & 0xffffffff:08x}" for i in range(4)))
-                    row[(h.label, "@target")] = v
+        targets = [h for s in self.scens if t <= s.ticks for h, f in s.records if f.path == "@target"]
+        replies = self.d.feedback_many([f"execute as {hyphen(h.uuid)} on target run data get entity @s UUID" for h in targets])
+        for h, lines in zip(targets, replies):
+            v = "<none>"
+            for line in lines:
+                if et.ENT_LINE in line:
+                    flat = et.flatten(et.parse_snbt(line.split(et.ENT_LINE, 1)[1].strip()))
+                    v = self.label_of_uuid("".join(f"{int(flat[f'[{i}]'][2:]) & 0xffffffff:08x}" for i in range(4)))
+            row[(h.label, "@target")] = v
 
     def label_of_uuid(self, u):
         for s in self.scens:
@@ -553,7 +596,11 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
             continue
         if name == "add_entity":
             lb = label_of_uuid(d["uuid"])
-            if lb == d["uuid"]:
+            px, py, pz = d["pos"]
+            near = abs(py - Y0) < 24 and abs(px - scen.ox) < 48 and abs(pz - scen.oz) < 48
+            if lb == d["uuid"] and not near:
+                lb = f"{d['type']}@{d['entity']}"      # not the scenario's (terrain far below, other scenarios)
+            elif lb == d["uuid"]:
                 counts[d["type"]] += 1
                 lb = f"{d['type']}#{counts[d['type']]}"
             labels[d["entity"]] = lb
@@ -590,6 +637,11 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
         elif name == "set_equipment":
             for slot, it in d["slots"]:
                 ents[d["entity"]][f"equipment.{slot}"] = json.dumps(it, sort_keys=True)
+        elif name == "block_update":
+            state["block.%d,%d,%d" % tuple(d["pos"])] = d["state"]
+        elif name == "section_blocks_update":
+            for pos, st in d["blocks"]:
+                state["block.%d,%d,%d" % tuple(pos)] = st
         elif name == "set_health":
             state.update(health=d["health"], food=d["food"], saturation=d["saturation"])
         elif name == "set_experience":
@@ -656,6 +708,26 @@ def compare_series(series_v, series_p, f, ticks, where):
         ticks = [t for t in ticks if f.window[0] <= t <= f.window[1]]
     if f.mode == "final":
         ticks = [ticks[-1]]
+    if f.mode == "ever":
+        # headline outcome only: did the value differ from its first value at any tick (an effect applied, an
+        # entity appeared), however often and whenever it happened
+        def ever(series):
+            a = series.get(ticks[0], {})
+            return any(series.get(t, {}) != a for t in ticks)
+        cv, cp = ever(series_v), ever(series_p)
+        if cv != cp:
+            return [f"{where} ever changed in ticks {ticks[0]}..{ticks[-1]}: vanilla={cv} pumpkin={cp}"]
+        return []
+    if f.mode == "changed":
+        # headline outcome only: did the value change between the first and the last tick (numbers: by more than tol)?
+        def moved(series):
+            a, b = series.get(ticks[0], {}), series.get(ticks[-1], {})
+            return set(a) != set(b) or not all(close(a[k], b[k], f.tol) for k in a)
+        cv, cp = moved(series_v), moved(series_p)
+        if cv != cp:
+            return [f"{where} changed between tick {ticks[0]} and {ticks[-1]}: vanilla={cv} pumpkin={cp} "
+                    f"(vanilla {str(series_v.get(ticks[-1], {}))[:120]} / pumpkin {str(series_p.get(ticks[-1], {}))[:120]})"]
+        return []
     if f.mode in ("tick", "final"):
         for t in ticks:
             a, b = series_v.get(t, {}), series_p.get(t, {})
@@ -673,6 +745,11 @@ def compare_series(series_v, series_p, f, ticks, where):
                 last = v
         return out
     sa, sb = seq(series_v), seq(series_p)
+    if f.path.startswith("meta.") and sa and sa[0][1] == {} and sb and sb[0][1] != {}:
+        # vanilla sends no value for a field still at its default, Pumpkin sends the default with the spawn
+        sa = sa[1:]
+        if len(sb) > len(sa) and (not sa or sb[0][1] != sa[0][1]):
+            sb = sb[1:]
     for i in range(max(len(sa), len(sb))):
         if i >= len(sa) or i >= len(sb):
             extra = sa[i] if i < len(sa) else sb[i]
@@ -760,7 +837,7 @@ def _label_in(s, u):
 # ------------------------------------------------------------------------------------------------ corpus runner
 # Bump when Run/VanillaDriver change what the vanilla run records (the comparison and the packet decoders do not
 # invalidate cached vanilla runs: logs keep the raw payload and are decoded again at comparison time).
-RUN_REV = 2
+RUN_REV = 3
 
 
 def _source_key(module):
@@ -862,8 +939,15 @@ def run_corpus(lab, module, fresh=False, show=8):
         return {"cases": 0, "mismatches": 0}
     t0 = time.time()
     groups = collections.defaultdict(list)
+    # One server run per rule set, at most LIVE_BATCH scenarios each: with dozens of scenarios (hundreds of forced
+    # chunks) Pumpkin's runs lost scenario floors, and a vanilla tick costs one round trip per bot.
+    batch = int(os.environ.get("LIVE_BATCH", "8"))
     for s in scens:
-        groups[(s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True))].append(s)
+        rk = (s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True))
+        n = 0
+        while len(groups[rk + (n,)]) >= batch:
+            n += 1
+        groups[rk + (n,)].append(s)
     nbad, dump = 0, {}
     for gk, group in groups.items():
         V, P = _run_group(lab, module, group, fresh)

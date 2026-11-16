@@ -155,7 +155,12 @@ impl Mob for OcelotEntity {
             .load()
             .squared_distance_to_vec(&player.get_entity().pos.load());
 
-        if !self.is_trusting() && is_food && dist_sqr < 9.0 {
+        // Vanilla only accepts food while the tempt goal is running (the ocelot follows the player).
+        let tempted = self
+            .mob_entity
+            .goals_selector
+            .is_running::<crate::entity::ai::goal::tempt::TemptGoal>();
+        if tempted && !self.is_trusting() && is_food && dist_sqr < 9.0 {
             item_stack.decrement_unless_creative(player.gamemode.load(), 1);
 
             let mut rng = rand::rng();

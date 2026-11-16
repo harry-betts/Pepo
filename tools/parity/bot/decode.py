@@ -43,6 +43,29 @@ def _particle(b):
     return PARTICLES[pid] if pid < len(PARTICLES) else pid
 
 
+# particle types whose network options are a single int colour (ColorParticleOption); option-less types need
+# nothing; any other type stops the metadata decoder (its options are not modelled here)
+_COLOR_PARTICLES = {"entity_effect", "tinted_leaves"}
+_PLAIN_PARTICLES = {"angry_villager", "happy_villager", "heart", "smoke", "flame", "witch", "poof", "crit", "note",
+                    "portal", "enchant", "cloud", "end_rod", "bubble", "splash", "large_smoke", "explosion",
+                    "explosion_emitter", "firework", "fishing", "lava", "mycelium", "rain", "soul", "squid_ink",
+                    "glow_squid_ink", "totem_of_undying", "white_ash", "ash", "dripping_water", "falling_water"}
+
+
+def _particle_list(b):
+    out = []
+    for _ in range(b.varint()):
+        pid = b.varint()
+        name = PARTICLES[pid] if pid < len(PARTICLES) else pid
+        if name in _COLOR_PARTICLES:
+            out.append((name, b.i32()))
+        elif name in _PLAIN_PARTICLES:
+            out.append(name)
+        else:
+            raise ValueError(f"particle {name} options not decoded")
+    return tuple(out)
+
+
 def _meta_value(b, t):
     name = META_TYPES.get(t, t)
     if name == "byte":
@@ -77,6 +100,8 @@ def _meta_value(b, t):
         return b.blockpos() if b.bool() else None
     if name == "optional_living_entity_reference":
         return b.uuid() if b.bool() else None
+    if name == "particles":
+        return _particle_list(b)
     if name == "villager_data":
         return (b.varint(), b.varint(), b.varint())
     if name == "optional_global_pos":
@@ -296,6 +321,19 @@ def block_update(b, ctx):
     return {"pos": b.blockpos(), "state": b.varint()}
 
 
+def section_blocks_update(b, ctx):
+    v = b.i64()
+    sx, sy, sz = v >> 42, v & 0xFFFFF, (v >> 20) & 0x3FFFFF
+    sy = sy - (1 << 20) if sy & 0x80000 else sy
+    sz = sz - (1 << 22) if sz & 0x200000 else sz
+    out = []
+    for _ in range(b.varint()):
+        e = b.varlong()
+        p = e & 0xFFF
+        out.append((((sx << 4) + (p >> 8), (sy << 4) + (p & 15), (sz << 4) + ((p >> 4) & 15)), e >> 12))
+    return {"blocks": out}
+
+
 def game_event(b, ctx):
     return {"event": b.u8(), "value": b.f32()}
 
@@ -338,7 +376,7 @@ DECODERS = {f.__name__: f for f in (
     rotate_head, set_entity_motion, remove_entities, set_health, set_experience, update_attributes, update_mob_effect,
     remove_mob_effect, damage_event, hurt_animation, entity_event, animate, swing_animation, take_item_entity, set_equipment,
     container_set_slot, container_set_content, set_player_inventory, set_held_slot, sound, sound_entity, level_particles,
-    explode, level_event, block_update, game_event, player_position, login, system_chat, player_combat_kill,
+    explode, level_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
     projectile_power, set_passengers, cooldown, disconnect)}
 DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
 

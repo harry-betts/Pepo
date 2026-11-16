@@ -656,6 +656,7 @@ impl Goal for DrownedGoToWaterGoal {
             current_progress: mob.get_entity().pos.load(),
             destination: self.wanted,
             speed: self.speed_modifier,
+            reach: 1,
         });
     }
 
@@ -801,6 +802,7 @@ impl Goal for DrownedSwimUpGoal {
                 current_progress: pos,
                 destination: next_pos,
                 speed: self.speed_modifier,
+                reach: 1,
             });
         }
     }

@@ -2,7 +2,7 @@ use super::{Controls, Goal};
 
 use crate::entity::EntityBase;
 use crate::entity::ai::goal::revenge::MobFilter;
-use crate::entity::ai::pathfinder::NavigatorGoal;
+use crate::entity::ai::pathfinder::{NavigatorGoal, PathNavigationTrait};
 use crate::entity::mob::Mob;
 use crate::entity::predicate::EntityPredicate;
 use crate::plugin::api::events::entity::entity_target::TargetReason;
@@ -86,8 +86,19 @@ impl Goal for MeleeAttackGoal {
         if !target.get_entity().is_alive() {
             return false;
         }
-        // TODO: add path when is implemented Navigation
-        true //TODO: modify that because if a path to the target not exists then call mob.is_in_attack_range(target)
+        // Vanilla: a path to the target (reach 0) starts the goal, else only being in melee range does.
+        let has_path = {
+            let steered = mob.get_mob_entity().steered();
+            let mut navigator = steered.navigator();
+            navigator
+                .create_path(
+                    &steered.mob_entity().living_entity,
+                    target.get_entity().pos.load(),
+                    0,
+                )
+                .is_some()
+        };
+        has_path || mob.is_in_attack_range(target.as_ref())
     }
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
@@ -131,6 +142,7 @@ impl Goal for MeleeAttackGoal {
                 current_progress: mob.get_entity().pos.load(),
                 destination: target_pos,
                 speed: self.speed,
+                reach: 0,
             });
             self.last_target_position = Some(target_pos);
         }
@@ -190,6 +202,7 @@ impl Goal for MeleeAttackGoal {
                 current_progress: mob_pos,
                 destination: current_target_pos,
                 speed: self.speed,
+                reach: 0,
             });
             self.last_target_position = Some(current_target_pos);
             self.update_countdown_ticks = 4 + mob.get_random().random_range(0..7);
