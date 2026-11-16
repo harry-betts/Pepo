@@ -119,11 +119,8 @@ impl CommandExecutor for SetBlockExecutor {
                 // placing the state that is then already there fails
                 let old_block = Block::from_state_id(world.get_block_state_id(&pos));
                 if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
-                    world.break_block(
-                        &pos,
-                        None,
-                        BlockFlags::SKIP_DROPS | BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
-                    );
+                    // vanilla `destroyBlock(pos, true)`: drops the loot and runs the block entity side effects
+                    world.break_block(&pos, None, BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE);
                 }
                 if world.get_block_state_id(&pos) == block_state_id {
                     return Err(ERROR_FAILED.create_without_context());
@@ -136,10 +133,14 @@ impl CommandExecutor for SetBlockExecutor {
                 true
             }
             Mode::Replace => {
+                // vanilla places with `UPDATE_CLIENTS | UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS`: the replaced block entity
+                // does not drop its contents (jukebox record, container items)
                 world.set_block_state(
                     &pos,
                     block_state_id,
-                    BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                    BlockFlags::NOTIFY_ALL
+                        | BlockFlags::FORCE_STATE
+                        | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK,
                 );
                 true
             }
@@ -162,6 +163,7 @@ impl CommandExecutor for SetBlockExecutor {
                     block_state_id,
                     BlockFlags::NOTIFY_LISTENERS
                         | BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
+                        | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK
                         | BlockFlags::FORCE_STATE,
                 );
                 true
@@ -224,6 +226,7 @@ fn apply_block_entity_nbt(
     if let Some(block_entity) = world.get_block_entity(pos) {
         let mut full = NbtCompound::new();
         block_entity.write_internal(&mut full);
+        let was_auto = full.get_bool("auto") == Some(true);
         for (key, value) in &tag.child_tags {
             if !matches!(&**key, "id" | "x" | "y" | "z") {
                 full.put(&**key, value.clone());
@@ -231,6 +234,7 @@ fn apply_block_entity_nbt(
         }
         if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
             world.add_block_entity(new_entity);
+            crate::block::blocks::command::CommandBlock::auto_loaded(world, pos, was_auto);
         }
     }
 }

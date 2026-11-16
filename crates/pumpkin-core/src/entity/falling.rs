@@ -82,15 +82,54 @@ impl FallingEntity {
 }
 
 impl FallingEntity {
-    /// Vanilla `FallingBlockEntity.causeFallDamage` (block part): a landing anvil is damaged with probability
-    /// `0.05 + fallDistance * 0.05`; a damaged anvil that is damaged again is destroyed without dropping.
-    fn damage_anvil_on_landing(&self, state_id: &mut BlockStateId) {
+    /// Vanilla `FallingBlockEntity.causeFallDamage`. Only anvils set `hurtEntities` here (`AnvilBlock.falling`:
+    /// 2 per block, at most 40); falling pointed dripstone damage is not ported. Every living, non-creative,
+    /// non-spectator entity in the falling block's box is hurt, then a landing anvil is damaged with probability
+    /// `0.05 + i * 0.05` (a damaged anvil that is damaged again is destroyed without dropping).
+    fn cause_fall_damage(&self, caller: &dyn EntityBase, state_id: &mut BlockStateId) {
+        const ANVIL_FALL_DAMAGE_PER_DISTANCE: f32 = 2.0;
+        const ANVIL_FALL_DAMAGE_MAX: i32 = 40;
         let block = Block::from_state_id(*state_id);
         if !block.has_tag(&tag::Block::MINECRAFT_ANVIL) {
             return;
         }
         let fall_distance = (self.start_y.load() - self.entity.pos.load().y).max(0.0);
-        if fall_distance > 0.0 && f64::from(rand::random::<f32>()) < 0.05 + fall_distance * 0.05 {
+        let i = (fall_distance - 1.0).ceil() as i32;
+        if i < 0 {
+            return;
+        }
+        let damage = ((i as f32 * ANVIL_FALL_DAMAGE_PER_DISTANCE).floor() as i32).min(ANVIL_FALL_DAMAGE_MAX) as f32;
+        let world = self.entity.world.load_full();
+        let own_id = self.entity.entity_id;
+        for target in world.get_all_at_box(&self.entity.bounding_box.load()) {
+            let target_entity = target.get_entity();
+            if target_entity.entity_id == own_id || !target_entity.is_alive() {
+                continue;
+            }
+            let Some(living) = target.get_living_entity() else {
+                continue;
+            };
+            if living.is_dead_or_dying() {
+                continue;
+            }
+            if let Some(player) = target.get_player()
+                && matches!(
+                    player.gamemode.load(),
+                    pumpkin_util::GameMode::Creative | pumpkin_util::GameMode::Spectator
+                )
+            {
+                continue;
+            }
+            target.damage_with_context(
+                target.as_ref(),
+                damage,
+                DamageType::FALLING_ANVIL,
+                None,
+                Some(caller),
+                Some(caller),
+            );
+        }
+        if damage > 0.0 && rand::random::<f32>() < 0.05 + i as f32 * 0.05 {
             if let Some(damaged) = crate::block::blocks::anvil::AnvilBlock::damage(*state_id) {
                 *state_id = damaged;
                 self.block_state_id
@@ -141,7 +180,7 @@ impl EntityBase for FallingEntity {
             if current_block != &Block::MOVING_PISTON {
                 let mut state_id =
                     BlockStateId::new_or_air(self.block_state_id.load(Ordering::Relaxed));
-                self.damage_anvil_on_landing(&mut state_id);
+                self.cause_fall_damage(caller, &mut state_id);
                 let block = Block::from_state_id(state_id);
                 // Vanilla `BrushableBlock.tick` disables the drop, and the landed suspicious sand/gravel
                 // breaks (`onBrokenAfterFall`): nothing is placed and nothing drops.

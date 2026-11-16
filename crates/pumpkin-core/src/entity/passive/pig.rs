@@ -180,6 +180,40 @@ impl Mob for PigEntity {
         Some(self)
     }
 
+    /// Vanilla `Pig.thunderHit`: converts to a zombified piglin outside Peaceful.
+    fn mob_on_lightning_strike(
+        &self,
+        caller: &dyn EntityBase,
+        lightning: &crate::entity::lightning::LightningBoltEntity,
+    ) {
+        let world = self.get_entity().world.load_full();
+        let converted = (world.level_info.load().difficulty != pumpkin_util::Difficulty::Peaceful)
+            .then(|| {
+                crate::entity::mob::conversion::convert_to(
+                    self,
+                    &EntityType::ZOMBIFIED_PIGLIN,
+                    crate::entity::mob::conversion::ConversionParams::single(false, true),
+                    |piglin| {
+                        let difficulty = crate::entity::mob::equipment::RegionalDifficulty::at(
+                            &world,
+                            self.get_entity().pos.load(),
+                        );
+                        piglin.populate_default_equipment_slots(&world, &difficulty);
+                        piglin
+                            .get_mob_entity()
+                            .persistence_required
+                            .store(true, Ordering::Relaxed);
+                    },
+                )
+            })
+            .flatten();
+        if converted.is_none() {
+            self.mob_entity
+                .living_entity
+                .on_lightning_strike(caller, lightning);
+        }
+    }
+
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
         let is_baby = self.is_baby();
