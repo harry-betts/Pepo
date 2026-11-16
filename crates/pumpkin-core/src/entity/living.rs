@@ -85,6 +85,8 @@ pub struct LivingEntity {
     pub entity: Entity,
     /// Tracks the remaining time until the entity can regenerate health.
     pub hurt_cooldown: AtomicI32,
+    /// Vanilla `hurtTime`: set to `HURT_DURATION` by a full hit, counts down every tick (saved as `HurtTime`).
+    pub hurt_time: AtomicI32,
     /// Stores the amount of damage the entity last received.
     pub last_damage_taken: AtomicCell<f32>,
     /// The current health level of the entity.
@@ -353,13 +355,16 @@ impl LivingEntity {
         if self.entity.is_silent() {
             return;
         }
-        self.entity.world.load().play_sound_fine(
-            sound,
-            category,
-            &self.entity.pos.load(),
-            volume,
-            pitch,
-        );
+        let world = self.entity.world.load();
+        let pos = self.entity.pos.load();
+        // Vanilla `Player.playSound` excludes the player itself: its own client plays the sound
+        if self.entity.entity_type == &EntityType::PLAYER
+            && let Some(player) = world.get_player_by_id(self.entity.entity_id)
+        {
+            world.play_sound_raw_expect(&player, sound as u16, category, &pos, volume, pitch);
+            return;
+        }
+        world.play_sound_fine(sound, category, &pos, volume, pitch);
     }
 
     fn make_voice_sound(&self, caller: &dyn EntityBase, sound: Sound) {
@@ -413,6 +418,7 @@ impl LivingEntity {
             health: AtomicCell::new(max_health), // Initial health value from attributes
             entity,
             hurt_cooldown: AtomicI32::new(0),
+            hurt_time: AtomicI32::new(0),
             last_damage_taken: AtomicCell::new(0.0),
             absorption: AtomicCell::new(0.0),
             fall_distance: AtomicCell::new(0.0),
@@ -3396,6 +3402,7 @@ impl LivingEntity {
             nbt.put_int("invulnerable_time", invulnerable_time);
         }
         nbt.put("Health", NbtTag::Float(self.health.load()));
+        nbt.put_short("HurtTime", i16::try_from(self.hurt_time.load(Relaxed)).unwrap_or(0));
         nbt.put_short("DeathTime", i16::from(self.death_time.load(Relaxed)));
         nbt.put("AbsorptionAmount", NbtTag::Float(self.absorption.load()));
         nbt.put_list("attributes", pack_attributes(self));
@@ -3491,6 +3498,8 @@ impl LivingEntity {
         }
         self.hurt_cooldown
             .store(nbt.get_int("invulnerable_time").unwrap_or(0), Relaxed);
+        self.hurt_time
+            .store(i32::from(nbt.get_short("HurtTime").unwrap_or(0)), Relaxed);
 
         self.absorption
             .store(nbt.get_numeric_float("AbsorptionAmount").unwrap_or(0.0));
@@ -3964,6 +3973,7 @@ impl LivingEntity {
             (amount - last_damage, false)
         } else {
             self.hurt_cooldown.store(20, Relaxed);
+            self.hurt_time.store(HURT_DURATION, Relaxed);
             (amount, true)
         };
         self.last_damage_taken.store(amount);
@@ -4032,12 +4042,13 @@ impl LivingEntity {
         }
 
         if took_full_damage {
+            // Vanilla sends `DamageSource.sourcePositionRaw()`, which only position-based sources (no entity) carry
             world.broadcast_damage_event(
                 &self.entity,
                 i32::from(damage_type.id),
                 source.map(|e| e.get_entity().entity_id),
                 cause.map(|e| e.get_entity().entity_id),
-                position,
+                position.filter(|_| source.is_none() && cause.is_none()),
             );
         }
 
@@ -4533,6 +4544,9 @@ impl EntityBase for LivingEntity {
             }
         }
 
+        if self.hurt_time.load(Relaxed) > 0 {
+            self.hurt_time.fetch_sub(1, Relaxed);
+        }
         if self.hurt_cooldown.load(Relaxed) > 0 {
             self.hurt_cooldown.fetch_sub(1, Relaxed);
         }
