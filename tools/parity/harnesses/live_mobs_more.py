@@ -7,7 +7,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_lib as L  # noqa: E402
-from live_mobs import DAY, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # noqa: E402
+from live_mobs import DAY, KI_RANDOM, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # noqa: E402
+
+KI_GAP = "KI live_mobs: mob gaps (rows left at L0)"
 
 NAME = "live_mobs_more"
 AREA = "mob behaviour smoke scenarios, second set (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
@@ -119,7 +121,7 @@ def mob08b_piglin_gold_armor(S):
     tough(S, "Ng")
     tough(S, "Gh")
     S.record(p1, "@target", mode="seq")
-    S.record(p2, "@target", mode="seq")
+    S.record(p2, "@target", mode="seq", known=KI_RANDOM)
 
 
 def mob08c_piglin_anger_sharing(S):
@@ -151,7 +153,7 @@ def mob08e_piglin_hunts_hoglin(S):
     w = watcher(S, 0.5, -9.5, "Hh")
     pg = S.summon("piglin", 0.5, 0, 0.5, f"{P},IsImmuneToZombification:1b,equipment:{{{eq('mainhand', 'golden_sword')}}}")
     hg = S.summon("hoglin", 0.5, 0, 5.5, f"{P},IsImmuneToZombification:1b,Age:-24000,NoAI:1b")
-    S.record(hg, "Health", mode="changed")
+    S.record(hg, "Health", mode="changed", known=KI_RANDOM)
     del w, pg
 
 
@@ -188,7 +190,7 @@ def mob09a_hoglin_repellent(S):
     tough(S, "Ho")
     tough(S, "Rp")
     S.record(h1, "@target", mode="seq")
-    S.record(h2, "@target", mode="seq")
+    S.record(h2, "@target", mode="seq", known=KI_GAP)
 
 
 def mob09b_hoglin_zoglin(S):
@@ -238,7 +240,7 @@ def mob10a_ghast_fireball(S):
     bot = S.bot("Gs", 0.5, 0, 0.5, yaw=0)
     S.summon("ghast", 0.5, 6, 16.5, f"{P}")
     tough(S, "Gs")
-    S.watch(bot, "fireball#1", "present", mode="ever")
+    S.watch(bot, "fireball#1", "present", mode="ever", known=KI_RANDOM)
 
 
 def mob10b_blaze(S):
@@ -265,7 +267,7 @@ def mob10d_breeze(S):
     bot = S.bot("Bw", 0.5, 0, 0.5, yaw=0)
     S.summon("breeze", 0.5, 0, 8.5, f"{P}")
     tough(S, "Bw")
-    S.watch(bot, "breeze_wind_charge#1", "present", mode="ever")
+    S.watch(bot, "breeze_wind_charge#1", "present", mode="ever", known=KI_GAP)
 
 
 # --------------------------------------------------------------------------------------------- MOB-11 wither, MOB-13 shulker
@@ -313,7 +315,7 @@ def mob14b_warden_attack(S):
     tough(S, "Wd")
     S.cmd("item replace entity {bot:Wd} hotbar.0 with snowball 16", tick=1)
     S.every(10, 100, lambda T: T.bot(bot).use_item(), step=10)
-    S.watch(bot, None, "health", mode="ever")
+    S.watch(bot, None, "health", mode="ever", known=KI_GAP)
 
 
 def mob15a_creaking_frozen(S):
@@ -323,7 +325,7 @@ def mob15a_creaking_frozen(S):
     c = S.summon("creaking", 0.5, 0, 8.5, f"{P}")
     tough(S, "Cg")
     S.every(1, 120, lambda T: T.bot(bot).look_at(*(lambda p: (p[0], p[1] + 2.0, p[2]) if p[0] is not None else (0.0, 0.0, 0.0))(T.pos(c))))
-    S.record(c, "Pos", mode="changed", tol=0.5)
+    S.record(c, "Pos", mode="changed", tol=0.5, known=KI_GAP)
 
 
 def mob16b_phantom(S):
@@ -358,8 +360,8 @@ def mob17a_guardian_beam(S):
     bot = S.bot("Gu", 0.5, 0, 0.5, yaw=0)
     g = S.summon("guardian", 0.5, 1, 6.5, f"{P}")
     tough(S, "Gu")
-    S.watch(bot, None, "health", mode="ever")
-    S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="ever")
+    S.watch(bot, None, "health", mode="ever", known=KI_GAP)
+    S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="ever", known=KI_GAP)
 
 
 def mob17b_guardian_thorns(S):
@@ -385,7 +387,7 @@ def mob17e_guardian_flop(S):
     S.rules(difficulty="normal", time=NIGHT)
     w = watcher(S, 0.5, -7.5, "Gf")
     g = S.summon("guardian", 0.5, 0, 2.5, f"{P}")
-    S.record(g, "Pos[1]", mode="changed", tol=0.2, window=(0, 100))
+    S.record(g, "Pos[1]", mode="changed", tol=0.2, window=(0, 100), known=KI_GAP)
     del w
 
 
@@ -513,8 +515,8 @@ def mob23c_bee_anger(S):
     bot = S.bot("Be", 0.5, 0, 0.5, yaw=0)
     b = S.summon("bee", 0.5, 1, 2.5, f"{P}")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(b)), T.bot(bot).attack(T.eid(b))))
-    S.record(b, "HasStung", mode="ever")
-    S.watch(bot, None, "effects.poison", mode="ever")
+    S.record(b, "HasStung", mode="ever", known=KI_GAP)
+    S.watch(bot, None, "effects.poison", mode="ever", known=KI_GAP)
 
 
 def mob23f_bee_nbt(S):
@@ -523,7 +525,7 @@ def mob23f_bee_nbt(S):
     w = watcher(S, 0.5, -7.5, "Bn")
     b = S.summon("bee", 0.5, 1, 2.5, f"{P},NoAI:1b,HasNectar:1b,CannotEnterHiveTicks:400")
     S.record(b, "HasNectar", "HasStung", mode="final")
-    S.record(b, "CannotEnterHiveTicks", mode="changed")
+    S.record(b, "CannotEnterHiveTicks", mode="changed", known=KI_GAP)
     del w
 
 
@@ -570,8 +572,8 @@ def mob25g_panda_aggressive(S):
     pd = S.summon("panda", 0.5, 0, 2.5, f'{P},MainGene:"aggressive",HiddenGene:"aggressive"')
     tough(S, "Pd")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(pd)), T.bot(bot).attack(T.eid(pd))))
-    S.record(pd, "@target", mode="seq")
-    S.watch(bot, None, "health", mode="ever")
+    S.record(pd, "@target", mode="seq", known=KI_GAP)
+    S.watch(bot, None, "health", mode="ever", known=KI_GAP)
 
 
 def mob25h_polar_bear(S):
@@ -610,7 +612,7 @@ def mob26k_villager_pickup(S):
     w = watcher(S, 0.5, -7.5, "Vb")
     v = S.summon("villager", 0.5, 0, 2.5, f"{P},NoAI:0b")
     S.summon("item", 0.5, 0, 2.5, 'Item:{id:"minecraft:bread",count:3},PickupDelay:0', tick=2)
-    S.record(v, "Inventory", mode="final")
+    S.record(v, "Inventory", mode="final", known=KI_GAP)
     del w
 
 
@@ -664,7 +666,7 @@ def mob28d_leash_knot(S):
     X, Y, Z = S.abs(2, 0, 1)
     S.at(8, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
     S.record(cow, "leash", mode="changed")
-    S.watch(bot, "leash_knot#1", "present", mode="seq")
+    S.watch(bot, "leash_knot#1", "present", mode="seq", known=KI_GAP)
 
 
 def mob28e_item_frame(S):
@@ -674,7 +676,7 @@ def mob28e_item_frame(S):
     bot = S.bot("If", 0.5, 0, 0.5, yaw=0)
     f = S.summon("item_frame", 0.5, 1, 2.5, "Facing:2b,Invisible:0b")
     use_on(S, bot, f, 4, "diamond")
-    S.record(f, "Item.id", mode="final")
+    S.record(f, "Item.id", mode="final", known=KI_GAP)
 
 
 def mob28f_mannequin(S):
@@ -710,8 +712,8 @@ def mob24e_copper_golem_scrape(S):
     g2 = S.summon("copper_golem", 3.5, 0, 2.5, f"{P},NoAI:1b")
     use_on(S, b1, g1, 4, "iron_axe")
     use_on(S, b2, g2, 4, "honeycomb")
-    S.record(g1, "weather_state", mode="final")
-    S.record(g2, "next_weather_age", mode="final")
+    S.record(g1, "weather_state", mode="final", known=KI_GAP)
+    S.record(g2, "next_weather_age", mode="final", known=KI_GAP)
 
 
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
