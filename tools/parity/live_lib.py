@@ -482,6 +482,13 @@ class Run:
                         d.step(1)
                     time.sleep(0.02)
         d.step(WARMUP)
+        if d.side == "pumpkin":
+            # Pumpkin can unload a forced chunk while the bots are still joining and regenerate it without the
+            # scenario's blocks (scenarios lost their floors); the bots now hold every scenario's chunks, so the
+            # (idempotent) world setup is applied again.
+            for s in self.scens:
+                d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
+                        f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
         for b in self.bots.values():
             d.settle_bot(b)
         for t in range(0, ticks + 1):

@@ -158,7 +158,12 @@ pub fn finalize_spawn(
     group_data: Option<SpawnGroupData>,
 ) -> Option<SpawnGroupData> {
     match entity.get_mob() {
-        Some(mob) => mob.finalize_spawn(world, reason, group_data),
+        Some(mob) => {
+            // Vanilla equips mobs in `finalizeSpawn` (`populateDefaultEquipmentSlots`), never when
+            // an entity is loaded from NBT.
+            crate::entity::mob::equipment::equip_mob_on_spawn(entity.as_ref(), world);
+            mob.finalize_spawn(world, reason, group_data)
+        }
         None => group_data,
     }
 }

@@ -93,6 +93,42 @@ impl SkeletonEntityBase {
     }
 }
 
+/// Vanilla `Arrow.addEffect`, used by the stray, bogged and parched `getArrow`: the effect joins
+/// the custom effects of the arrow's potion contents.
+#[must_use]
+pub fn tip_arrow(
+    arrow: crate::entity::projectile::arrow::ArrowEntity,
+    effect_id: &'static str,
+    duration: i32,
+) -> crate::entity::projectile::arrow::ArrowEntity {
+    use pumpkin_data::data_component_impl::{PotionContentsImpl, StatusEffectInstance};
+    {
+        let mut stack = arrow
+            .item_stack
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut contents = stack
+            .get_data_component::<PotionContentsImpl>()
+            .cloned()
+            .unwrap_or(PotionContentsImpl {
+                potion_id: None,
+                custom_color: None,
+                custom_effects: Vec::new(),
+                custom_name: None,
+            });
+        contents.custom_effects.push(StatusEffectInstance {
+            effect_id: std::borrow::Cow::Borrowed(effect_id),
+            amplifier: 0,
+            duration,
+            ambient: false,
+            show_particles: true,
+            show_icon: true,
+        });
+        stack.set_data_component(contents);
+    }
+    arrow
+}
+
 pub fn wants_to_pick_up<M: Mob + ?Sized>(mob: &M, stack: &ItemStack) -> bool {
     !stack
         .item
