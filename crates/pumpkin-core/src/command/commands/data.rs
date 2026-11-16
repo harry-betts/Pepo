@@ -352,6 +352,7 @@ impl DataAccessor for BlockDataAccessor {
             // vanilla `BlockEntity.loadCustomOnly` on the live entity: the id and position cannot be changed
             let mut full = NbtCompound::new();
             existing.write_internal(&mut full);
+            let was_auto = full.get_bool("auto") == Some(true);
             for (key, value) in &tag.child_tags {
                 if !matches!(&**key, "id" | "x" | "y" | "z") {
                     full.put(&**key, value.clone());
@@ -362,6 +363,7 @@ impl DataAccessor for BlockDataAccessor {
                 .retain(|k, _| matches!(&**k, "id" | "x" | "y" | "z") || tag.child_tags.contains_key(k));
             if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
                 self.world.add_block_entity(new_entity);
+                crate::block::blocks::command::CommandBlock::auto_loaded(&self.world, &self.pos, was_auto);
             }
             Ok(())
         } else {

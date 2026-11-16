@@ -76,6 +76,16 @@ pub fn find_wither_pattern(world: &Arc<World>, skull_pos: &BlockPos) -> Option<W
     None
 }
 
+/// Vanilla `WitherSkullBlock.checkSpawn`: only called from `setPlacedBy` (a player placing the skull) and the
+/// dispenser behaviour, never from a plain block placement such as `/setblock`.
+pub fn check_spawn(world: &Arc<World>, pos: &BlockPos) -> bool {
+    let Some(pattern) = find_wither_pattern(world, pos) else {
+        return false;
+    };
+    spawn_wither(world, &pattern);
+    true
+}
+
 fn spawn_wither(world: &Arc<World>, pattern: &WitherPattern) {
     for pos in pattern.blocks {
         let state_id = world.get_block_state_id(&pos);
@@ -123,14 +133,10 @@ impl BlockBehaviour for WitherSkeletonSkullBlock {
     fn placed(&self, args: PlacedArgs<'_>) {
         args.world
             .add_block_entity(Arc::new(SkullBlockEntity::new(*args.position)));
-
-        if let Some(pattern) = find_wither_pattern(args.world, args.position) {
-            spawn_wither(args.world, &pattern);
-        }
     }
 
     fn player_placed(&self, args: PlayerPlacedArgs<'_>) {
-        if find_wither_pattern(args.world, args.position).is_some() {
+        if check_spawn(args.world, args.position) {
             args.player.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::SummonedEntity {
                     entity_type: "minecraft:wither".to_string(),

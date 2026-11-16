@@ -10,6 +10,7 @@ use pumpkin_data::entity::EntityStatus;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::bedrock::server::actor_event::ActorEventID;
 use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;
 use pumpkin_protocol::codec::optional_int::OptionalInt;
@@ -215,6 +216,39 @@ impl EntityBase for FireworkRocketEntity {
         Some(&self.entity.owner)
     }
 
+    fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
+        nbt.put_int("Life", self.life.load(Ordering::Relaxed) as i32);
+        nbt.put_int("LifeTime", self.life_time.load(Ordering::Relaxed) as i32);
+        let mut item = NbtCompound::new();
+        self.item_stack
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .write_item_stack(&mut item);
+        nbt.put_compound("FireworksItem", item);
+        nbt.put_bool("ShotAtAngle", self.shot_at_angle.load(Ordering::Relaxed));
+    }
+
+    /// Vanilla `FireworkRocketEntity.readAdditionalSaveData`: missing keys read as 0 / false.
+    fn read_custom_nbt(&self, nbt: &NbtCompound) {
+        self.life
+            .store(nbt.get_int("Life").unwrap_or(0).max(0) as u32, Ordering::Relaxed);
+        self.life_time
+            .store(nbt.get_int("LifeTime").unwrap_or(0).max(0) as u32, Ordering::Relaxed);
+        if let Some(stack) = nbt
+            .get_compound("FireworksItem")
+            .and_then(ItemStack::read_item_stack)
+        {
+            *self
+                .item_stack
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = stack;
+        }
+        self.shot_at_angle.store(
+            nbt.get_bool("ShotAtAngle").unwrap_or(false),
+            Ordering::Relaxed,
+        );
+    }
+
     fn init_data_tracker(&self) {
         let entity = self.get_entity();
         let stack = self
@@ -298,7 +332,8 @@ impl EntityBase for FireworkRocketEntity {
                 1.0,
             );
         }
-        if current_life > self.life_time.load(Ordering::Relaxed) {
+        // vanilla compares after `++this.life`
+        if current_life + 1 > self.life_time.load(Ordering::Relaxed) {
             self.explode_and_remove(&world);
         }
     }

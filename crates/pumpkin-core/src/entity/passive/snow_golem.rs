@@ -1,7 +1,11 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
+use pumpkin_data::Block;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::game_event::GameEvent;
+use pumpkin_util::math::position::BlockPos;
+use pumpkin_world::world::BlockFlags;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
@@ -123,6 +127,40 @@ impl Mob for SnowGolemEntity {
 
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
+    }
+
+    /// Vanilla `SnowGolem.aiStep` snow trail (any biome while `mobGriefing` is on). The melting damage from the
+    /// `snow_golem_melts` environment attribute is not ported (no biome attribute lookup yet).
+    fn mob_ai_step(&self) {
+        let entity = self.get_entity();
+        let world = entity.world.load_full();
+        if !world.level_info.load().game_rules.mob_griefing {
+            return;
+        }
+        let snow = Block::SNOW.default_state;
+        let pos = entity.pos.load();
+        for i in 0..4 {
+            let x = (pos.x + f64::from((i % 2 * 2 - 1) as f32 * 0.25)).floor() as i32;
+            let y = pos.y.floor() as i32;
+            let z = (pos.z + f64::from((i / 2 % 2 * 2 - 1) as f32 * 0.25)).floor() as i32;
+            let block_pos = BlockPos::new(x, y, z);
+            if world.get_block_state(&block_pos).is_air()
+                && world.block_registry.can_place_at(
+                    None,
+                    Some(&world),
+                    world.as_ref(),
+                    None,
+                    &Block::SNOW,
+                    snow,
+                    &block_pos,
+                    None,
+                    None,
+                )
+            {
+                world.set_block_state(&block_pos, snow.id, BlockFlags::NOTIFY_ALL);
+                world.emit_game_event(GameEvent::BlockPlace.name(), block_pos.to_centered_f64());
+            }
+        }
     }
 
     fn mob_init_data_tracker(&self) {

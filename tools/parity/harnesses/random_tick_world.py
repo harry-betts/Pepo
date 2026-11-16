@@ -159,6 +159,30 @@ FAMILIES = {
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
     "bamboo": [f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
+    # Pass A smoke families (BLOCK-12x/12y, BLOCK-06q, BLKS-09, BIOM-02g)
+    "turtle_egg": [
+        f"fill 0 {Y-1} 13 31 {Y-1} 13 sand",
+        *[f"setblock {x} {Y} 13 turtle_egg[eggs={1 + x % 4},hatch={x % 3}]" for x in range(1, 31)],
+    ],
+    "eyeblossom": [
+        f"fill 0 {Y-1} 7 31 {Y-1} 7 coarse_dirt",
+        f"fill 1 {Y} 7 15 {Y} 7 open_eyeblossom",
+        f"fill 16 {Y} 7 30 {Y} 7 closed_eyeblossom",
+    ],
+    "drip": [
+        # stalactites under a stone ceiling with water (x 2..15) / lava (x 16..29) above it, cauldrons below: fluid drip fill;
+        # second row: dripstone_block ceiling with water above it (stalactite growth)
+        f"fill 1 {Y+4} 1 30 {Y+5} 3 stone",
+        f"fill 2 {Y+5} 2 14 {Y+5} 2 water", f"fill 16 {Y+5} 2 29 {Y+5} 2 lava",
+        f"fill 2 {Y+3} 2 29 {Y+3} 2 pointed_dripstone[vertical_direction=down,thickness=tip]",
+        f"fill 2 {Y} 2 29 {Y} 2 cauldron",
+        f"fill 1 {Y+4} 4 30 {Y+5} 6 stone", f"fill 2 {Y+4} 5 29 {Y+4} 5 dripstone_block", f"fill 2 {Y+5} 5 29 {Y+5} 5 water",
+        f"fill 2 {Y+3} 5 29 {Y+3} 5 pointed_dripstone[vertical_direction=down,thickness=tip]",
+    ],
+    "campfire": [
+        f"fill 1 {Y} 9 30 {Y} 9 campfire[lit=true,facing=north]",
+        f"fill 1 {Y} 10 30 {Y} 10 soul_campfire[lit=true,facing=north]",
+    ],
 }
 DEFAULT = ["wheat", "beetroot_carrot", "stems", "cactus_cane", "bamboo", "grass", "copper", "fire", "lava"]
 
