@@ -1,0 +1,99 @@
+"""Live bot + entity traces (M3/M4, `tools/parity/live_lib.py`): scenarios with a headless player bot on a real vanilla
+26.3 server and on Pumpkin, compared tick by tick. `LIVE_ONLY=<name,...>` selects scenarios, `LIVE_TICKS=n` overrides
+the tick count, `LIVE_DUMP=<file>` writes both traces as JSON. Add scenarios to SCENARIOS (see METHODS.md)."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_lib as L  # noqa: E402
+from live_lib import F  # noqa: E402
+
+NAME = "live_trace"
+AREA = "player bot traces: mob melee vs player, projectile vs player, hunger/exhaustion (live vanilla server vs Pumpkin)"
+
+HURT_EVENTS = ("damage_event", "hurt_animation", "entity_event", "sound", "sound_entity")
+
+
+def zombie_attacks_bot(S):
+    """A zombie walks to a standing bot and hits it; after the third hit the zombie gets NoAI so the result does not
+    depend on how many hits fit in the window. Target acquisition (`NearestAttackableTargetGoal` random interval) and
+    path recalculation delays draw from Entity.random, which Pumpkin does not reproduce: timing is compared with a
+    shift tolerance, values exactly."""
+    S.rules(difficulty="normal", time=18000)
+    bot = S.bot("Zb", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 6.5, "PersistenceRequired:1b,Rotation:[180f,0f]")
+
+    def cap(T):
+        if T.bot(bot).health is not None and T.bot(bot).health <= 11 and not getattr(T.run, "capped", False):
+            T.run.capped = True
+            T.cmd(f"data merge entity {L.hyphen(z.uuid)} {{NoAI:1b}}")
+    S.every(1, 240, cap)
+    S.record(bot, "Health", mode="shift", shift=30)
+    S.record(z, "@target", mode="shift", shift=30)
+    S.record(z, "Health", "HurtTime")
+    S.record(z, "Pos", tol=1.0, mode="final")
+    S.exclude(z, "Rotation", "look goals and path timing draw from Entity.random")
+    S.watch(bot, None, "health", "food", "saturation", mode="shift", shift=30, events=("damage_event", "hurt_animation"), event_shift=30)
+
+
+def arrow_hits_bot(S):
+    """/summon arrow with explicit Motion flying into a standing bot (no owner, no crit, so damage = ceil(speed * 2)),
+    plus one arrow into a wall (inGround, life counter). Flight physics and the hit are deterministic."""
+    S.rules(difficulty="normal", time=6000)
+    bot = S.bot("Ab", 0.5, 0, 0.5, yaw=0)
+    S.fill(-3, 0, -6, 3, 3, -6, "stone")
+    a = S.summon("arrow", 0.5, 1.2, 8.5, "pickup:0b,crit:0b,Motion:[0.0d,0.12d,-1.6d]")
+    w = S.summon("arrow", -2.5, 2.0, 4.5, "pickup:0b,crit:0b,Motion:[0.0d,0.05d,-1.2d]")
+    S.record(a, "Pos", "Motion", "inGround", "life")
+    S.record(w, "Pos", "Motion", "inGround", "life", "shake")
+    S.record(bot, "Health", "HurtTime", "Motion")
+    S.watch(bot, None, "health", "motion", events=("damage_event", "hurt_animation"))
+    S.watch(bot, a, "present", "pos", tol=1e-9)
+    S.watch(bot, w, "present", "pos", tol=1e-9)
+
+
+def _jump_arc():
+    ys, y, vy = [], 0.0, 0.42
+    while True:
+        y += vy
+        vy = (vy - 0.08) * 0.98
+        if y <= 0:
+            return ys
+        ys.append(y)
+
+
+def sprint_jump_hunger(S):
+    """PLAYER-03: the bot sprints along +x (0.25 blocks/tick) and jumps every 16 ticks, with Hunger X so exhaustion
+    rolls over into saturation and food within the run. Exhaustion from sprinting (`checkMovementStatistics`) and jumping
+    (`jumpFromGround`) is computed by the server from the bot's own move packets."""
+    S.rules(difficulty="normal", time=6000)
+    S.extent = (-32, -32, 96, 32)
+    S.fill(-8, -1, -2, 90, -1, 2, "stone")
+    bot = S.bot("Hb", 0.5, 0, 0.5, yaw=-90)
+    S.cmd("effect give {bot:Hb} hunger 60 9 true", tick=1)
+    arc = _jump_arc()
+
+    def move(T):
+        b = T.bot(bot)
+        t = T.tick
+        phase = (t - 2) % 16
+        y = arc[phase] if phase < len(arc) else 0.0
+        X, Y0, _ = T.scen.abs(0.5 + 0.25 * (t - 1), 0, 0)
+        b.move(x=X, y=Y0 + y, on_ground=phase >= len(arc))
+    S.at(1, lambda T: T.bot(bot).sprint(True))
+    S.every(1, 300, move)
+    S.at(300, lambda T: T.bot(bot).sprint(False))
+    S.record(bot, "foodExhaustionLevel", "foodSaturationLevel", "foodLevel", "foodTickTimer", "Health")
+    S.record(bot, "active_effects")
+    S.watch(bot, None, "health", "food", "saturation")
+
+
+SCENARIOS = [
+    ("zombie_attacks_bot", zombie_attacks_bot, 240),
+    ("arrow_hits_bot", arrow_hits_bot, 40),
+    ("sprint_jump_hunger", sprint_jump_hunger, 300),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)

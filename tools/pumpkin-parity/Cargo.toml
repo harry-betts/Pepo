@@ -18,7 +18,7 @@ pumpkin-protocol.workspace = true
 pumpkin-inventory.workspace = true
 rustc-hash.workspace = true
 rayon.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "net", "sync"] }
 serde_json.workspace = true
 serde.workspace = true
 uuid.workspace = true
