@@ -954,7 +954,7 @@ def pumpkin_run(lab, vroot, instances, tag="", probe=None):
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
-    shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns("random_sequences.dat"))
+    shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))
     _install_cmdx_pack(instances, root / "datapacks")
     lines = full_script(instances)
     sp = lab.LOCAL / "corpus" / f"redstone_script{tag}.txt"
