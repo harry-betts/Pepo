@@ -94,9 +94,6 @@ impl HungerManager {
             self.tick_timer.store(timer);
         }
 
-        if needs_sync {
-            player.send_health();
-        }
         if heal_amount > 0.0 {
             player.heal(heal_amount);
         }

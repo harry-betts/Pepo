@@ -92,7 +92,8 @@ impl CommandExecutor for GiveExecutor {
                     amplifier,
                     ambient: false,
                     show_particles: !hide_particles,
-                    show_icon: true,
+                    // vanilla `new MobEffectInstance(effect, duration, amplifier, false, visible)`: showIcon = visible
+                    show_icon: !hide_particles,
                     blend: false,
                 };
                 if let Some(player) = target.get_player() {

@@ -47,6 +47,7 @@ mod random;
 mod random_sequences;
 mod redstone;
 mod etrace;
+mod live;
 mod spawn_rules;
 mod router;
 mod seeds;
@@ -81,6 +82,10 @@ fn main() {
     }
     if args.get(1).map(String::as_str) == Some("etrace") {
         etrace::run(&args[2..]);
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("live") {
+        live::run(&args[2..]);
         return;
     }
     if args.get(1).map(String::as_str) == Some("redstone") {
