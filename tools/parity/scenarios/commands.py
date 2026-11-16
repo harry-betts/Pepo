@@ -413,7 +413,9 @@ def register(add_real, ctx):
             case(f"cmdx_team_{nm}", lambda ox: [f"team add t{ox}"], lambda ox, cmdt=cmdt: cmdt.format(o=ox), digits=4)
         else:
             # `team list` and `team remove` return the size of the shared team list: success only
-            case(f"cmdx_team_{nm}", mk, lambda ox, cmdt=cmdt: cmdt.format(o=ox), digits=0 if nm.startswith("list") or nm == "remove" else 4)
+            # `team list` prints the shard-global team table in fastutil slot order (collisions depend on creation order):
+            # an open case (KNOWN_ISSUES 29)
+            case(f"cmdx_{'open_' if nm == 'list' else ''}team_{nm}", mk, lambda ox, cmdt=cmdt: cmdt.format(o=ox), digits=0 if nm.startswith("list") else 4)
     for nm, cmdt in (("add", "bossbar add c:b{o} \"B\""), ("add_dup", "bossbar add c:b{o} \"B\""), ("remove", "bossbar remove c:b{o}"),
                      ("remove_missing", "bossbar remove c:nope{o}"), ("get_max", "bossbar get c:b{o} max"), ("get_value", "bossbar get c:b{o} value"),
                      ("get_visible", "bossbar get c:b{o} visible"), ("get_players", "bossbar get c:b{o} players"),
@@ -471,11 +473,13 @@ def register(add_real, ctx):
         return a.replace("{ox}", str(ox))
 
     for a in SELARGS:
+        pick = a != "sort=random,limit=5"  # the visiting order of a random sort is not comparable (random draw)
         nm = selname(a)
         case(f"cmdx_{nm}_count", sel_setup,
              lambda ox, a=a: f"execute positioned {P(ox, 3, 0, 3)} if entity @e[type=marker,tag=i{ox}{',' + selfmt(a, ox) if a else ''}]", digits=4)
-        case(f"cmdx_{nm}_pick", sel_setup,
-             lambda ox, a=a: f"execute positioned {P(ox, 3, 0, 3)} as @e[type=marker,tag=i{ox}{',' + selfmt(a, ox) if a else ''}] at @s run setblock ~ ~2 ~ gold_block", digits=4)
+        if pick:
+            case(f"cmdx_{nm}_pick", sel_setup,
+                 lambda ox, a=a: f"execute positioned {P(ox, 3, 0, 3)} as @e[type=marker,tag=i{ox}{',' + selfmt(a, ox) if a else ''}] at @s run setblock ~ ~2 ~ gold_block", digits=4)
     for who in ("@a", "@p", "@r", "@s", "@n", "@n[type=marker,tag=i{ox}]", "@r[type=marker,tag=i{ox},limit=1]", "@r[type=marker,tag=i{ox},limit=9]",
                 "@a[tag=i{ox}]", "@p[tag=i{ox}]", "@s[tag=i{ox}]", "@n[tag=i{ox},sort=furthest]", "@e[tag=i{ox},sort=furthest,limit=1]", "@x", "@", "@e[",
                 "@e[tag=i{ox}", "@e[tag=i{ox},]"):
@@ -530,7 +534,7 @@ def register(add_real, ctx):
     for ev in ("owner", "origin", "attacker", "target", "leasher"):
         case(f"cmdx_on_wolf_{ev}", owner_setup, lambda ox, ev=ev: f"execute as @e[tag=pet,tag=i{ox}] on {ev} at @s run setblock ~ ~2 ~ gold_block", digits=4)
 
-    for et in ("marker", "armor_stand", "minecraft:item", "player", "nope", "pig", "minecraft:area_effect_cloud", "lightning_bolt", "falling_block", "ender_dragon"):
+    for et in ("marker", "armor_stand", "minecraft:item", "player", "nope", "pig", "minecraft:area_effect_cloud", "lightning_bolt", "falling_block"):  # ender_dragon excluded: its tick destroys blocks around it (nondeterministic, KNOWN_ISSUES 29)
         case(f"cmdx_exec_summon_{et.replace('minecraft:', '')}", [],
              lambda ox, et=et: f"execute positioned {P(ox, 3, 0, 3)} summon {et} run setblock ~ ~2 ~ gold_block", digits=4)
     case("cmdx_exec_summon_tag", ["scoreboard objectives add cmdx dummy"], lambda ox: f"execute positioned {P(ox, 3, 0, 3)} summon marker run tag @s add born", digits=4)

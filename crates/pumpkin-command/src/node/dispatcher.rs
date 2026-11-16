@@ -364,7 +364,9 @@ impl<S: CommandSource> CommandDispatcher<S> {
     pub fn validate_input(&self, input: &str, source: &S) -> Result<(), CommandSyntaxError> {
         let parsed = self.parse_input(input, source);
         if parsed.reader.peek().is_some() {
-            return Err(if let Some(err) = parsed.errors.values().next() {
+            return Err(if parsed.errors.len() == 1
+                && let Some(err) = parsed.errors.values().next()
+            {
                 err.clone()
             } else if parsed.context.range.is_empty() {
                 Self::unknown_command_error(&parsed.reader)
@@ -396,7 +398,10 @@ impl<S: CommandSource> CommandDispatcher<S> {
     /// Executes a given result that has already been parsed from an input.
     pub fn execute(&self, parsed: ParsingResult<'_, S>) -> Result<i32, CommandSyntaxError> {
         if parsed.reader.peek().is_some() {
-            return if let Some(err) = parsed.errors.values().next() {
+            // Brigadier `CommandDispatcher.execute`: a lone parse error is reported as is, several are ambiguous
+            return if parsed.errors.len() == 1
+                && let Some(err) = parsed.errors.values().next()
+            {
                 Err(err.clone())
             } else if parsed.context.range.is_empty() {
                 Err(Self::unknown_command_error(&parsed.reader))

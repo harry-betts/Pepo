@@ -91,7 +91,7 @@ pub const ERROR_ENTITY_INVALID: CommandErrorType<0> = CommandErrorType::new(
 
 /// Orders compound keys like iterating a Java `HashMap<String, Tag>` (what vanilla's `CompoundTag` is): by bucket of
 /// the spread `String.hashCode` in a table sized for the entry count, then by name. Display only.
-fn java_hash_map_order(keys: &mut [&Box<str>]) {
+pub fn java_hash_map_order<K: AsRef<str>>(keys: &mut [K]) {
     let mut capacity = 16usize;
     while keys.len() * 4 > capacity * 3 {
         capacity *= 2;
@@ -103,7 +103,32 @@ fn java_hash_map_order(keys: &mut [&Box<str>]) {
         let spread = (hash as u32) ^ ((hash as u32) >> 16);
         spread as usize & (capacity - 1)
     };
-    keys.sort_by(|a, b| bucket(a).cmp(&bucket(b)).then_with(|| a.cmp(b)));
+    keys.sort_by(|a, b| {
+        bucket(a.as_ref())
+            .cmp(&bucket(b.as_ref()))
+            .then_with(|| a.as_ref().cmp(b.as_ref()))
+    });
+}
+
+/// Orders keys like iterating a fastutil `Object2ObjectOpenHashMap<String, _>` (vanilla's scoreboard maps): table of
+/// 32 slots for the default size, slot = mixed `String.hashCode`, iterated from the last slot down. Display only.
+pub fn fastutil_hash_map_order<K: AsRef<str>>(keys: &mut [K]) {
+    let mut capacity = 32usize;
+    while keys.len() * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    let slot = |key: &str| {
+        let hash = key
+            .encode_utf16()
+            .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)));
+        let mixed = (hash as u32).wrapping_mul(0x9E37_79B9);
+        (mixed ^ (mixed >> 16)) as usize & (capacity - 1)
+    };
+    keys.sort_by(|a, b| {
+        slot(b.as_ref())
+            .cmp(&slot(a.as_ref()))
+            .then_with(|| a.as_ref().cmp(b.as_ref()))
+    });
 }
 
 #[must_use]

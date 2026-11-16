@@ -1272,7 +1272,11 @@ fn execute_on_owner_modifier(
         let world = context.source.world();
         if let Some(mob) = entity.get_mob() {
             if let Some(owner_uuid) = mob.get_owner_uuid() {
-                if let Some(owner) = world.get_player_by_uuid(owner_uuid) {
+                if let Some(owner) = world.get_entity_by_uuid(owner_uuid).or_else(|| {
+                    world
+                        .get_player_by_uuid(owner_uuid)
+                        .map(|player| player as Arc<dyn crate::entity::EntityBase>)
+                }) {
                     let mut source = context.source.as_ref().clone();
                     let name = owner.get_name().get_text();
                     let display_name = owner.get_display_name();
@@ -1388,10 +1392,21 @@ fn execute_on_controller_modifier(
     Ok(sources)
 }
 
+/// Vanilla `Relation.ORIGIN`: the owner of a `TraceableEntity` (projectiles here), not of a tamed animal.
 fn execute_on_origin_modifier(
     context: &CommandContext,
 ) -> crate::command::node::RedirectModifierResult {
-    execute_on_owner_modifier(context)
+    let mut sources = Vec::new();
+    if let Some(ref entity) = context.source.entity
+        && let Some(origin) = entity.get_owner_entity()
+    {
+        let mut source = context.source.as_ref().clone();
+        source.name = origin.get_name().get_text();
+        source.display_name = origin.get_display_name();
+        source.entity = Some(origin);
+        sources.push(Arc::new(source));
+    }
+    Ok(sources)
 }
 
 fn execute_on_passengers_modifier(
