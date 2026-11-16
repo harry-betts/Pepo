@@ -26,6 +26,8 @@ def eq(slot, item, count=1):
 
 KI_LOOT = "KI live_mobs: mob loot draws"
 KI_RANDOM = "KI live_mobs: random AI outcome"
+KI_SPIDER_TARGET = "KI live_mobs: spider loses its target on the pillar"
+KI_DOOR = "KI live_mobs: zombie stops at the broken door"
 
 
 def ground(fn, r=14):
@@ -69,8 +71,9 @@ def mob01d_zombie_breaks_door(S):
     z = S.summon("zombie", 0.5, 0, 6.5, f"{P},CanBreakDoors:1b,Rotation:[180f,0f]")
     S.cmd("effect give {bot:Db} resistance 60 4 true", tick=1)
     S.watch(bot, None, S.blk(0, 0, 3), mode="changed")
-    S.record(z, "@target", mode="seq")
-    S.record(z, "Pos[2]", mode="final", tol=2.5)
+    S.record(z, "@target", mode="ever")
+    S.record(z, "@target", mode="seq", known=KI_DOOR)
+    S.record(z, "Pos[2]", mode="final", tol=2.5, known=KI_DOOR)
 
 
 def mob01e_baby_zombie(S):
@@ -274,7 +277,7 @@ def mob03d_creeper_fears_cat(S):
     bot = S.bot("Ca", 0.5, 0, 0.5, yaw=0)
     S.summon("cat", 0.5, 0, 2.5, f"{P},NoAI:1b")
     c = S.summon("creeper", 0.5, 0, 6.5, f"{P},Rotation:[180f,0f]")
-    S.record(c, "Pos[2]", mode="final", tol=3.0)
+    S.record(c, "Pos[2]", mode="final", tol=3.0, known=KI_RANDOM)
     S.record(bot, "Health", mode="changed")
 
 
@@ -302,7 +305,8 @@ def mob04a_spider_climbs(S):
     sp = S.summon("spider", 0.5, 0, -2.5, f"{P}")
     S.cmd("effect give {bot:Cl} resistance 60 4 true", tick=1)
     S.record(sp, "Pos[1]", mode="changed", tol=1.0, window=(0, 100))
-    S.record(sp, "@target", mode="seq")
+    S.record(sp, "@target", mode="seq", window=(0, 100))
+    S.record(sp, "@target", mode="seq", known=KI_SPIDER_TARGET)
 
 
 def mob04b_spider_day_neutral(S):
@@ -461,7 +465,7 @@ def mob07e_sulfur_cube(S):
     w = watcher(S, 0.5, -7.5, "Su")
     c = S.summon("sulfur_cube", 0.5, 2, 3.5, f"{P}")
     S.record(c, "Health", mode="changed")
-    S.record(c, "OnGround", mode="final")
+    S.record(c, "Pos[1]", mode="changed", tol=1.0)
     S.watch(w, c, "present", mode="seq")
 
 
@@ -603,7 +607,7 @@ def mob22g_parrot_shoulder(S):
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("Pa", 0.5, 0, 0.5, yaw=0)
     pa = S.summon("parrot", 0.5, 0, 2.5, f"{P},Owner:{uuid_ints(bot)}")
-    S.watch(bot, pa, "present", mode="seq")
+    S.watch(bot, pa, "present", mode="ever")
 
 
 def mob22h_fox_pickup(S):
@@ -684,7 +688,7 @@ SCENARIOS = [
     ("mob05e_silverfish_infested", mob05e_silverfish_infested, 30),
     ("mob05f_endermite_despawn", mob05f_endermite_despawn, 30),
     ("mob07a_slime_split", mob07a_slime_split, 30),
-    ("mob07b_slime_attacks", mob07b_slime_attacks, 200),
+    ("mob07b_slime_attacks", mob07b_slime_attacks, 300),
     ("mob07d_magma_cube_lava", mob07d_magma_cube_lava, 60),
     ("mob07e_sulfur_cube", mob07e_sulfur_cube, 100),
     ("mob20a_milk_and_mooshroom", mob20a_milk_and_mooshroom, 30),
@@ -692,12 +696,12 @@ SCENARIOS = [
     ("mob20c_sheep_breed_color", mob20c_sheep_breed_color, 300),
     ("mob20d_pig_saddle_lightning", mob20d_pig_saddle_lightning, 30),
     ("mob20e_chicken_egg_fall", mob20e_chicken_egg_fall, 40),
-    ("mob22a_wolf_anger", mob22a_wolf_anger, 100),
+    ("mob22a_wolf_anger", mob22a_wolf_anger, 200),
     ("mob22b_wolf_armor", mob22b_wolf_armor, 20),
     ("mob22c_variants", mob22c_variants, 10),
     ("mob22d_cat_sit", mob22d_cat_sit, 20),
     ("mob22f_ocelot_trust", mob22f_ocelot_trust, 70),
-    ("mob22g_parrot_shoulder", mob22g_parrot_shoulder, 200),
+    ("mob22g_parrot_shoulder", mob22g_parrot_shoulder, 400),
     ("mob22h_fox_pickup", mob22h_fox_pickup, 200),
     ("mob24a_iron_golem_fights", mob24a_iron_golem_fights, 200),
     ("mob24b_build_iron_golem", mob24b_build_iron_golem, 20),

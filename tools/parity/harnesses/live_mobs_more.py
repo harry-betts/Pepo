@@ -682,6 +682,34 @@ def mob28f_mannequin(S):
     S.watch(w, m, "present", mode="seq")
 
 
+# --------------------------------------------------------------------------------------------- MOB-01c, MOB-24e (late additions)
+def mob01c_zombie_reinforcements(S):
+    """Hard difficulty, `spawn_monsters` on: a zombie whose reinforcement chance is 1 calls another zombie when the
+    bot hits it (position random within 7..40 blocks)."""
+    S.rules(difficulty="hard", time=NIGHT, spawn_monsters=True)
+    S.extent = (-48, -48, 48, 48)
+    S.fill(-40, -1, -40, 40, -1, 40, "stone")
+    bot = S.bot("Re", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 2.5,
+                 f'{P},NoAI:1b,attributes:[{{id:"minecraft:spawn_reinforcements",base:1.0d}}]')
+    tough(S, "Re")
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(z)), T.bot(bot).attack(T.eid(z))))
+    S.watch(bot, "zombie#1", "present", mode="ever")
+
+
+def mob24e_copper_golem_scrape(S):
+    """A bot scrapes an exposed copper golem with an axe (weather state back to unaffected); honeycomb waxes another."""
+    S.rules(difficulty="normal", time=DAY)
+    b1 = S.bot("Ax", -3.5, 0, 0.5, yaw=0)
+    b2 = S.bot("Wx", 3.5, 0, 0.5, yaw=0)
+    g1 = S.summon("copper_golem", -3.5, 0, 2.5, f'{P},NoAI:1b,weather_state:"exposed"')
+    g2 = S.summon("copper_golem", 3.5, 0, 2.5, f"{P},NoAI:1b")
+    use_on(S, b1, g1, 4, "iron_axe")
+    use_on(S, b2, g2, 4, "honeycomb")
+    S.record(g1, "weather_state", mode="final")
+    S.record(g2, "next_weather_age", mode="final")
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob06a_pillager_crossbow", mob06a_pillager_crossbow, 200),
     ("mob06b_vindicator", mob06b_vindicator, 160),
@@ -748,6 +776,8 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob28d_leash_knot", mob28d_leash_knot, 20),
     ("mob28e_item_frame", mob28e_item_frame, 15),
     ("mob28f_mannequin", mob28f_mannequin, 10),
+    ("mob01c_zombie_reinforcements", mob01c_zombie_reinforcements, 40),
+    ("mob24e_copper_golem_scrape", mob24e_copper_golem_scrape, 15),
 ]]
 
 
