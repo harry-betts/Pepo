@@ -44,16 +44,20 @@ pub const PACKET_TABLES: [(&str, &str, &str); 9] = [
 ];
 
 /// Packets that were renamed without changing what they are: (direction, phase, current name, older name).
-const PACKET_RENAMES: [(&str, &str, &str, &str); 1] = [("serverbound", "play", "punch", "swing")];
+const PACKET_RENAMES: [(&str, &str, &str, &str); 2] = [
+    ("serverbound", "play", "punch", "swing"),
+    ("serverbound", "play", "spectator_action", "spectate_entity"),
+];
 
 /// Registries whose ids appear on the wire and are remapped for older clients.
-const WIRE_REGISTRIES: [&str; 22] = [
+const WIRE_REGISTRIES: [&str; 23] = [
     "attribute",
     "block",
     "block_entity_type",
     "command_argument_type",
     "consume_effect_type",
     "data_component_type",
+    "entity_data_serializer",
     "entity_type",
     "fluid",
     "game_event",

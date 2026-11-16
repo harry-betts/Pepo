@@ -124,6 +124,18 @@ def extract(version):
             continue
         names = sorted(str(p.relative_to(d))[:-5] for p in d.rglob("*.json"))
         data_registries[reg] = names
+    # Ids that live in code, not in a report: entity data serializers, from the wire oracle run on this jar.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import wire  # noqa: PLC0415 (wire imports this module)
+    wire.classpath(version)
+    inner = next((jar.parent / "META-INF" / "versions").rglob("server-*.jar"))
+    serializers = {}
+    for line in wire.run(version, "tables", str(inner), capture=True).splitlines():
+        parts = line.split(" ")
+        if parts[0] == "serializer":
+            serializers[int(parts[1])] = parts[2].lower()
+    assert sorted(serializers) == list(range(len(serializers)))
+    registries["entity_data_serializer"] = [serializers[i] for i in range(len(serializers))]
     doc = {
         "version": version,
         "protocol": protocol_of(jar),
