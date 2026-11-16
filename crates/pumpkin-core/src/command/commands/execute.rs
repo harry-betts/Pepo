@@ -59,7 +59,6 @@ use crate::entity::r#type::from_type;
 use crate::world::loot::{LootContextParameters, evaluate_predicate};
 use crate::world::scoreboard::Scoreboard;
 use crate::world::stopwatches::Stopwatches;
-use pumpkin_command::source::{ResultValueTaker, ReturnValue, ReturnValueCallable};
 use pumpkin_data::translation;
 use pumpkin_inventory::Inventory;
 use pumpkin_nbt::tag::NbtTag;
@@ -256,42 +255,23 @@ fn execute_unless_predicate_modifier(context: &CommandContext) -> RedirectModifi
 fn execute_function_condition(context: &CommandContext, expected: bool) -> RedirectModifierResult {
     let function = FunctionArgumentType::get(context, "name")?;
     let server = context.server();
-    let results = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let callback = Arc::new(FunctionConditionResultCallback(results.clone()));
-    let function_source = context
-        .source
-        .as_ref()
-        .clone()
-        .with_command_result_taker(ResultValueTaker(vec![callback]));
     let outcome = server
         .datapack_manager
-        .execute_function_with_outcome(server, &function_source, function)
+        .execute_function_with_outcome(server, context.source.as_ref(), function)
         .map_err(|error| {
             ERROR_FUNCTION_CONDITION_INSTANTIATION.create_without_context(
                 TextComponent::text(error.function_name().to_owned()),
                 error.message_component(),
             )
         })?;
-    let _ = outcome;
-    let results = results
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    Ok(results
+    // Only functions that ran `return` yield a result; every result that passes the condition continues the chain.
+    Ok(outcome
+        .functions
         .iter()
+        .filter_map(|(_, returned)| *returned)
         .filter(|result| (result.result_value() != 0) == expected)
         .map(|_| context.source.clone())
         .collect())
-}
-
-struct FunctionConditionResultCallback(Arc<std::sync::Mutex<Vec<ReturnValue>>>);
-
-impl ReturnValueCallable for FunctionConditionResultCallback {
-    fn call(&self, value: ReturnValue) {
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(value);
-    }
 }
 
 fn execute_if_function_modifier(context: &CommandContext) -> RedirectModifierResult {

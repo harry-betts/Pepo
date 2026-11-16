@@ -47,10 +47,38 @@ pub struct KnownPackData {
     pub version: String,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct FunctionExecutionOutcome {
     pub executed_count: usize,
+    /// Result reported to the command's result consumers: the value of the `return` of a single function, the
+    /// sum over the functions that returned for a tag with several members, `None` if none returned.
     pub return_value: Option<ReturnValue>,
+    /// Every function that ran, with the value it returned (`None` if it fell off the end).
+    pub functions: Vec<(String, Option<ReturnValue>)>,
+}
+
+thread_local! {
+    /// Commands run so far by the outermost function call on this thread (`max_command_sequence_length`).
+    static FUNCTION_COMMAND_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Nested function frames that run on one thread before the next ones continue on a new big-stack thread.
+const FUNCTION_STACK_HOP: usize = 16;
+const FUNCTION_STACK_BYTES: usize = 64 * 1024 * 1024;
+const DEFAULT_MAX_COMMAND_SEQUENCE_LENGTH: usize = 65_536;
+
+fn function_command_limit(source: &CommandSource) -> usize {
+    use pumpkin_data::game_rules::{GameRule, GameRuleValue};
+    source
+        .world
+        .as_ref()
+        .and_then(
+            |world| match world.get_game_rule(&GameRule::MaxCommandSequenceLength) {
+                GameRuleValue::Int(v) => Some(usize::try_from(v.max(1)).unwrap_or(usize::MAX)),
+                GameRuleValue::Bool(_) => None,
+            },
+        )
+        .unwrap_or(DEFAULT_MAX_COMMAND_SEQUENCE_LENGTH)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,11 +86,25 @@ pub enum FunctionExecutionError {
     UnknownFunction(String),
     MissingMacroArguments { function: String },
     MissingMacroArgument { function: String, argument: String },
+    /// A macro line that does not parse once its arguments are filled in.
+    InvalidMacroCommand {
+        function: String,
+        command: String,
+        message: String,
+    },
 }
 
 impl std::fmt::Display for FunctionExecutionError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::InvalidMacroCommand {
+                function,
+                command,
+                message,
+            } => write!(
+                formatter,
+                "While instantiating macro {function}: Command '{command}' caused error: {message}"
+            ),
             Self::UnknownFunction(name) => write!(formatter, "Unknown function: {name}"),
             Self::MissingMacroArguments { function } => {
                 write!(formatter, "Missing arguments to function {function}")
@@ -83,7 +125,8 @@ impl FunctionExecutionError {
         match self {
             Self::UnknownFunction(name) => name,
             Self::MissingMacroArguments { function }
-            | Self::MissingMacroArgument { function, .. } => function,
+            | Self::MissingMacroArgument { function, .. }
+            | Self::InvalidMacroCommand { function, .. } => function,
         }
     }
 
@@ -114,6 +157,14 @@ impl FunctionExecutionError {
             Self::MissingMacroArgument { function, argument } => (
                 pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_MISSING_ARGUMENT,
                 vec![function.clone(), argument.clone()],
+            ),
+            Self::InvalidMacroCommand {
+                function,
+                command,
+                message,
+            } => (
+                pumpkin_data::translation::java::COMMANDS_FUNCTION_ERROR_PARSE,
+                vec![function.clone(), command.clone(), message.clone()],
             ),
         }
     }
@@ -1137,11 +1188,13 @@ impl DatapackManager {
         source: &CommandSource,
         name: &str,
     ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
+        // The body's commands must not report into the caller's `execute store` consumers (vanilla clears them).
+        let body_source = source.without_result_callbacks();
         self.visit_function_lines(name, source, None, |line| {
             server
                 .command_dispatcher
                 .load()
-                .handle_command(source, line);
+                .handle_command(&body_source, line);
         })
     }
 
@@ -1167,12 +1220,42 @@ impl DatapackManager {
         name: &str,
         arguments: &pumpkin_nbt::compound::NbtCompound,
     ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
+        let body_source = source.without_result_callbacks();
         self.visit_function_lines(name, source, Some(arguments), |line| {
             server
                 .command_dispatcher
                 .load()
-                .handle_command(source, line);
+                .handle_command(&body_source, line);
         })
+    }
+
+    /// The ids of the functions `name` (a function or `#tag`) resolves to; members of a tag that do not exist are
+    /// skipped, like in vanilla's `FunctionArgument.getFunctionCollection`.
+    pub fn resolve_function_ids(&self, name: &str) -> Result<Vec<String>, FunctionExecutionError> {
+        let all_fns = self
+            .functions
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(tag_name) = name.strip_prefix('#') {
+            let tags = self
+                .function_tags
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(members) = tags.get(tag_name) else {
+                return Err(FunctionExecutionError::UnknownFunction(format!(
+                    "#{tag_name}"
+                )));
+            };
+            Ok(members
+                .iter()
+                .filter(|id| all_fns.contains_key(*id))
+                .cloned()
+                .collect())
+        } else if all_fns.contains_key(name) {
+            Ok(vec![name.to_owned()])
+        } else {
+            Err(FunctionExecutionError::UnknownFunction(name.to_owned()))
+        }
     }
 
     fn visit_function_lines(
@@ -1180,7 +1263,7 @@ impl DatapackManager {
         name: &str,
         source: &CommandSource,
         macro_arguments: Option<&pumpkin_nbt::compound::NbtCompound>,
-        mut visit: impl FnMut(&str),
+        mut visit: impl FnMut(&str) + Send,
     ) -> Result<FunctionExecutionOutcome, FunctionExecutionError> {
         let (functions_to_run, is_tag) = if let Some(tag_name) = name.strip_prefix('#') {
             let tags = self
@@ -1218,35 +1301,101 @@ impl DatapackManager {
         // Vanilla instantiates every function before scheduling any of them. Prepare all
         // macro lines first so a missing key cannot partially execute a tag.
         let mut instantiated = Vec::with_capacity(functions.len());
+        let mut ids = Vec::with_capacity(functions.len());
         for (function, lines) in functions {
-            instantiated.push(instantiate_function_macro_lines(
-                &function,
-                &lines,
-                macro_arguments,
-            )?);
+            let expanded = instantiate_function_macro_lines(&function, &lines, macro_arguments)?;
+            // Vanilla parses every line of a macro function when it is instantiated.
+            if let Some(server) = &source.server {
+                let dispatcher = server.command_dispatcher.load();
+                for (template, line) in lines.iter().zip(&expanded) {
+                    if template.starts_with('$')
+                        && let Err(error) = dispatcher.validate_input(line, source)
+                    {
+                        return Err(FunctionExecutionError::InvalidMacroCommand {
+                            function,
+                            command: line.clone(),
+                            message: error.message.get_text(),
+                        });
+                    }
+                }
+            }
+            instantiated.push(expanded);
+            ids.push(function);
         }
+        let member_count = instantiated.len();
+        let mut ran = Vec::with_capacity(member_count);
 
         let mut total_executed = 0;
-        let mut return_value = None;
-        for lines in instantiated {
+        let mut return_value: Option<ReturnValue> = None;
+        for (lines, id) in instantiated.into_iter().zip(ids) {
             // A tag schedules each member as its own function call. Returning from one member
             // ends that member's frame, while the next tagged function still runs.
             source.push_function_return_frame();
-            for line in lines.iter() {
-                visit(line);
-                total_executed += 1;
-                if source.function_return_requested() {
-                    break;
+            let depth = source.function_frame_depth();
+            if depth == 1 {
+                FUNCTION_COMMAND_COUNT.with(|c| c.set(0));
+            }
+            let limit = function_command_limit(source);
+            let run = |visit: &mut (dyn FnMut(&str) + Send)| -> usize {
+                let mut executed = 0;
+                for line in lines.iter() {
+                    // Vanilla stops a command sequence after `max_command_sequence_length` commands, counted
+                    // over the whole tree of nested function calls started by one command.
+                    let used = FUNCTION_COMMAND_COUNT.with(|c| {
+                        let used = c.get();
+                        c.set(used + 1);
+                        used
+                    });
+                    if used >= limit {
+                        break;
+                    }
+                    visit(line);
+                    executed += 1;
+                    if source.function_return_requested() {
+                        break;
+                    }
                 }
+                executed
+            };
+            // Vanilla keeps function frames in a heap queue, so recursion is bounded only by the command budget.
+            // Our commands run on the native stack: every FUNCTION_STACK_HOP nested frames continue on a fresh
+            // thread with a large (lazily committed) stack instead of overflowing the server thread.
+            let executed = if depth.is_multiple_of(FUNCTION_STACK_HOP) {
+                let count = FUNCTION_COMMAND_COUNT.with(std::cell::Cell::get);
+                let visit_ref: &mut (dyn FnMut(&str) + Send) = &mut visit;
+                let (executed, count) = std::thread::scope(|scope| {
+                    std::thread::Builder::new()
+                        .stack_size(FUNCTION_STACK_BYTES)
+                        .spawn_scoped(scope, || {
+                            FUNCTION_COMMAND_COUNT.with(|c| c.set(count));
+                            let executed = run(visit_ref);
+                            (executed, FUNCTION_COMMAND_COUNT.with(std::cell::Cell::get))
+                        })
+                        .map_or((0, count), |handle| handle.join().unwrap_or((0, count)))
+                });
+                FUNCTION_COMMAND_COUNT.with(|c| c.set(count));
+                executed
+            } else {
+                run(&mut visit)
+            };
+            total_executed += executed;
+            let returned = source.pop_function_return_frame();
+            if let Some(value) = returned {
+                return_value = Some(match (member_count > 1, return_value) {
+                    (true, Some(sum)) => {
+                        ReturnValue::Success(sum.result_value().saturating_add(value.result_value()))
+                    }
+                    (true, None) => ReturnValue::Success(value.result_value()),
+                    (false, _) => value,
+                });
             }
-            if let Some(value) = source.pop_function_return_frame() {
-                return_value = Some(value);
-            }
+            ran.push((id, returned));
         }
 
         Ok(FunctionExecutionOutcome {
             executed_count: total_executed,
             return_value,
+            functions: ran,
         })
     }
 

@@ -360,6 +360,26 @@ impl<S: CommandSource> CommandDispatcher<S> {
         self.execute_reader(&mut reader, source)
     }
 
+    /// Parses `input` and reports the error [`Self::execute_input`] would raise for it, without running anything.
+    pub fn validate_input(&self, input: &str, source: &S) -> Result<(), CommandSyntaxError> {
+        let parsed = self.parse_input(input, source);
+        if parsed.reader.peek().is_some() {
+            return Err(if let Some(err) = parsed.errors.values().next() {
+                err.clone()
+            } else if parsed.context.range.is_empty() {
+                Self::unknown_command_error(&parsed.reader)
+            } else {
+                DISPATCHER_UNKNOWN_ARGUMENT.create(&parsed.reader)
+            });
+        }
+        let command = parsed.reader.string();
+        let context = parsed.context.build(command);
+        if ContextChain::try_flatten(&context).is_none() {
+            return Err(Self::unknown_command_error(&parsed.reader));
+        }
+        Ok(())
+    }
+
     /// Executes the given command in a [`StringReader`] with the provided source, returning a result of execution.
     ///
     /// # Note
