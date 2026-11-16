@@ -1,0 +1,841 @@
+"""Live bot/entity trace harness (methods M3 + M4; ENB-03 generalised, ENB-04).
+
+The same scenario runs on a real vanilla 26.3 dedicated server and on Pumpkin (`pumpkin-parity live`, an in-process
+server with a real network listener), each driven tick by tick (vanilla `tick freeze` + `tick step 1`, players step too
+via the agent's `-Dparity.playerstep`; Pumpkin ticks only on request). Headless bots (`tools/parity/bot`) log in to
+both servers and act at scripted ticks. Per tick the harness records
+  * NBT fields of entities and players (`data get entity` on vanilla, `EntityBase::write_nbt` on Pumpkin), and
+  * the client-visible state each bot folds from its packet stream (entity positions, motion, metadata, own health /
+    food, inventory, effects) plus the per-tick events (sounds, entity events, damage events, particles, explosions),
+and compares them with per-field tolerances. Scenario API (see METHODS.md "Writing a live scenario"):
+
+    def zombie(S):
+        S.rules(difficulty="normal", time=18000)
+        bot = S.bot("Bot", 0, 0, 0)
+        z = S.summon("zombie", 0, 0, 4, "PersistenceRequired:1b")
+        S.record(bot, "Health", "foodLevel")
+        S.record(z, "Pos", tol=0.05)
+        S.watch(bot, events=("damage_event", "hurt_animation"))
+    SCENARIOS = [("zombie", zombie, 200)]
+"""
+import collections
+import hashlib
+import inspect
+import json
+import math
+import os
+import queue
+import shutil
+import struct
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "bot"))
+import etrace_lib as et  # noqa: E402
+import vanilla_world  # noqa: E402
+from client import Bot  # noqa: E402
+from proto import hyphen, offline_uuid  # noqa: E402
+
+Y0 = 200
+SEED = 12345
+SPACING = 128          # blocks between scenario origins (x); far beyond follow/tracking ranges
+WARMUP = 70            # steps after the bots joined (vanilla spawn invulnerability is 60 player ticks)
+
+
+# ------------------------------------------------------------------------------------------------ field specs
+class F:
+    """A compared field. mode: "tick" (every tick, |a-b| <= tol), "final" (last tick only), "seq" (sequence of distinct
+    values, timing ignored), "shift" (same sequence, each change within `shift` ticks), "random" (recorded, never
+    compared: an explicit exclusion that is printed with `reason`)."""
+
+    def __init__(self, path, tol=0.0, mode="tick", shift=0, reason=""):
+        self.path, self.tol, self.mode, self.shift, self.reason = path, tol, mode, shift, reason
+
+    def __repr__(self):
+        return f"F({self.path!r}, tol={self.tol}, mode={self.mode})"
+
+
+def _spec(f, tol, mode, shift, reason):
+    return f if isinstance(f, F) else F(f, tol, mode, shift, reason)
+
+
+class Handle:
+    def __init__(self, label, uuid, kind, etype=None):
+        self.label, self.uuid, self.kind, self.etype = label, uuid, kind, etype
+
+    def __repr__(self):
+        return self.label
+
+
+# ------------------------------------------------------------------------------------------------ scenario builder
+class Scenario:
+    def __init__(self, idx, name, ticks):
+        self.idx, self.name, self.ticks = idx, name, ticks
+        self.ox, self.oz = idx * SPACING + 8, 8
+        self.setup = []                       # tick-0 world commands (blocks)
+        self.spawns = []                      # (tick, handle, command)
+        self.cmds = collections.defaultdict(list)
+        self.actions = collections.defaultdict(list)
+        self.bots = []                        # (handle, x, y, z, yaw, pitch, setup cmds)
+        self.records = []                     # (handle, F)
+        self.watches = []                     # (bot handle, target handle or None, [F]), events
+        self.events = []                      # (bot handle, event names, shift)
+        self.gamerules = {}
+        self.difficulty = None
+        self.time = None
+        self.n = 0
+        self.extent = (-32, -32, 32, 32)      # force-loaded rectangle around the origin (blocks)
+
+    # coordinates are relative to the scenario origin (ox, Y0, oz)
+    def abs(self, x, y, z):
+        return self.ox + x, Y0 + y, self.oz + z
+
+    def rules(self, difficulty=None, time=None, **gamerules):
+        self.difficulty, self.time = difficulty, time
+        self.gamerules.update(gamerules)
+
+    def block(self, x, y, z, state):
+        X, Y, Z = self.abs(x, y, z)
+        self.setup.append(f"setblock {X} {Y} {Z} {state}")
+
+    def fill(self, x0, y0, z0, x1, y1, z1, state):
+        a, b = self.abs(x0, y0, z0), self.abs(x1, y1, z1)
+        self.setup.append(f"fill {a[0]} {a[1]} {a[2]} {b[0]} {b[1]} {b[2]} {state}")
+
+    def cmd(self, command, tick=0):
+        """Console command; `{x0}`/`{y0}`/`{z0}` = scenario origin, `{bot:<label>}` = that bot's player name."""
+        self.cmds[tick].append(command)
+
+    def bot(self, label="Bot", x=0.0, y=0.0, z=0.0, yaw=0.0, pitch=0.0, gamemode="survival"):
+        name = f"{label[:12]}{self.idx}"
+        h = Handle(name, offline_uuid(name), "bot", "player")
+        self.bots.append((h, x, y, z, yaw, pitch, [f"gamemode {gamemode} {name}"]))
+        return h
+
+    def summon(self, etype, x, y, z, nbt="", tick=0, label=None):
+        """Summon with a fixed UUID (and therefore without finalizeSpawn's random equipment/attributes)."""
+        ints = [0x5000 + self.idx, self.n, 0x1234, 0x5678]
+        self.n += 1
+        u = "".join(f"{i & 0xffffffff:08x}" for i in ints)
+        h = Handle(label or f"{etype}{self.n - 1}", u, "entity", etype)
+        X, Y, Z = self.abs(x, y, z)
+        tag = "{UUID:[I;" + ",".join(str(i) for i in ints) + "]" + ("," + nbt if nbt else "") + "}"
+        self.spawns.append((tick, h, f"summon {etype} {X} {Y} {Z} {tag}"))
+        return h
+
+    def at(self, tick, fn):
+        """fn(T) runs before tick `tick` is stepped; T.bot(h) is the Bot client, T.eid(h) the entity id on this server,
+        T.pos(h) the position the bot last saw, T.cmd(text) a console command."""
+        self.actions[tick].append(fn)
+
+    def every(self, t0, t1, fn, step=1):
+        for t in range(t0, t1 + 1, step):
+            self.at(t, fn)
+
+    def record(self, handle, *fields, tol=0.0, mode="tick", shift=0, reason=""):
+        """NBT paths of an entity or bot to compare each tick (`Pos`, `Motion[1]`, `Health`, `foodExhaustionLevel`,
+        `active_effects`, `equipment`, ...; a path covers everything below it). `@target` = UUID of the mob's target."""
+        for f in fields:
+            self.records.append((handle, _spec(f, tol, mode, shift, reason)))
+
+    def watch(self, bot, target=None, *fields, tol=0.0, mode="tick", shift=0, reason="", events=(), event_shift=0):
+        """Client-visible state of `target` (default: the bot itself) folded from `bot`'s packets: `pos`, `motion`,
+        `yaw`, `head_yaw`, `meta.<DATA_NAME>`, `effects`, `attributes.<id>`, `equipment.<slot>`, `present`, and for the
+        bot itself `health`, `food`, `saturation`, `xp`, `held`, `slot.<n>`. `events` names packets compared per tick
+        as multisets (sound, sound_entity, entity_event, damage_event, hurt_animation, animate, level_particles,
+        explode, take_item_entity, ...), each event may move by `event_shift` ticks."""
+        self.watches.append((bot, target or bot, [_spec(f, tol, mode, shift, reason) for f in fields]))
+        if events:
+            self.events.append((bot, tuple(events), event_shift))
+
+    def exclude(self, handle, path, reason):
+        self.records.append((handle, F(path, mode="random", reason=reason)))
+
+
+class TickCtx:
+    def __init__(self, run, scen, tick):
+        self.run, self.scen, self.tick = run, scen, tick
+
+    def bot(self, h):
+        return self.run.bots[h.label]
+
+    def eid(self, h):
+        if h.kind == "bot":
+            return self.run.bots[h.label].entity_id
+        return self.run.eid_of(h.uuid)
+
+    def pos(self, h):
+        """Position of `h` as the scenario's first bot last saw it (bots: their own client position)."""
+        if h.kind == "bot":
+            return self.run.bots[h.label].pos
+        b = self.run.bots[self.scen.bots[0][0].label]
+        return tuple(b.entities.get(self.eid(h), (None, None, None)))
+
+    def cmd(self, text):
+        self.run.cmd(self.scen.expand(text))
+
+
+def _expand(scen, text):
+    text = text.replace("{x0}", str(scen.ox)).replace("{y0}", str(Y0)).replace("{z0}", str(scen.oz))
+    for h, *_ in scen.bots:
+        text = text.replace("{bot:" + h.label[:-len(str(scen.idx))] + "}", h.label)
+    return text
+
+
+Scenario.expand = _expand
+
+
+# ------------------------------------------------------------------------------------------------ server drivers
+class VanillaDriver:
+    side = "vanilla"
+
+    def __init__(self, root):
+        self.srv = vanilla_world.Server(
+            root, SEED, seeded_random=SEED, extra_jvm=["-Dparity.playerstep=1"],
+            jvm_args=[f"-Xmx{os.environ.get('PARITY_XMX', '1536m')}", "-XX:+UseG1GC"],
+            extra_props={"pause-when-empty-seconds": "-1", "white-list": "false", "enforce-whitelist": "false",
+                         "network-compression-threshold": "-1", "max-players": "50", "view-distance": "4",
+                         "simulation-distance": "4", "player-idle-timeout": "0"})
+        self.root = Path(root)
+        self.srv.wait_for("Done (", 300)
+        self.port = int(next(l.split("=")[1] for l in (self.root / "server.properties").read_text().splitlines() if l.startswith("server-port=")))
+
+    def cmd(self, text):
+        self.srv.cmd(text)
+        return self._gametime()
+
+    def _gametime(self):
+        self.srv.cmd("time query gametime")
+        return int(self.srv.wait_for("game time is", 60).split("game time is")[1].split()[0])
+
+    def cmds(self, texts):
+        for t in texts:
+            self.srv.cmd(t)
+        self._gametime()
+
+    def step(self, n=1):
+        start = self._gametime()
+        self.srv.cmd(f"tick step {n}")
+        end = time.time() + 120
+        while time.time() < end and self._gametime() < start + n:
+            time.sleep(0.005)
+
+    def freeze(self):
+        self.srv.cmd("tick freeze")
+        time.sleep(0.5)
+
+    def query(self, uuid, key):
+        """-> flattened dict under `key`, or None. One `data get` per call, replies parsed in order."""
+        return self.query_many([(uuid, key)])[0]
+
+    def query_many(self, pairs):
+        for u, k in pairs:
+            self.srv.cmd(f"data get entity {hyphen(u)} {k}" if k else f"data get entity {hyphen(u)}")
+        out = []
+        for u, k in pairs:
+            while True:
+                line = self.srv.q.get(timeout=60)
+                if et.ENT_LINE in line:
+                    out.append(et.flatten(et.parse_snbt(line.split(et.ENT_LINE, 1)[1].strip()), k or ""))
+                    break
+                if "No entity was found" in line or "Found no elements matching" in line:
+                    out.append(None)
+                    break
+        return out
+
+    def feedback(self, command):
+        """Run a command, return the feedback text lines it printed."""
+        self.srv.cmd(command)
+        self.srv.cmd("time query gametime")
+        lines = []
+        while True:
+            line = self.srv.q.get(timeout=60)
+            if "game time is" in line:
+                return lines
+            if "[Server thread/INFO]: " in line:
+                lines.append(line.split("[Server thread/INFO]: ", 1)[1].rstrip())
+
+    def settle_bot(self, bot):
+        bot.sync_stats()
+
+    def close(self):
+        self.srv.stop()
+
+
+class PumpkinDriver:
+    side = "pumpkin"
+
+    def __init__(self, root, vanilla_root, probe):
+        root = Path(root)
+        shutil.rmtree(root, ignore_errors=True)
+        root.mkdir(parents=True)
+        shutil.copy(vanilla_root / "world" / "level.dat", root / "level.dat")
+        shutil.copytree(vanilla_root / "world" / "data", root / "data")
+        self.port = _free_port()
+        env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED))
+        self.err = open(root.parent / (root.name + ".stderr"), "w")
+        self.p = subprocess.Popen([str(probe), "live", str(root), str(self.port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=self.err, text=True, bufsize=1, env=env, preexec_fn=vanilla_world._die_with_parent)
+        self.q = queue.Queue()
+        threading.Thread(target=lambda: [self.q.put(l) for l in self.p.stdout], daemon=True).start()
+        while True:
+            line = self.q.get(timeout=300)
+            if line.startswith("\x01READY"):
+                break
+
+    def op(self, text):
+        self.p.stdin.write(text + "\n")
+        self.p.stdin.flush()
+        out = []
+        while True:
+            line = self.q.get(timeout=300)
+            if line.startswith("\x01DONE"):
+                return out
+            out.append(line.rstrip("\n"))
+
+    def cmd(self, text):
+        return self.op("cmd " + text)
+
+    def cmds(self, texts):
+        for t in texts:
+            self.op("cmd " + t)
+
+    def step(self, n=1):
+        self.op(f"tick {n}")
+
+    def freeze(self):
+        pass
+
+    def query_many(self, pairs):
+        want = sorted({u for u, _ in pairs})
+        flat = collections.defaultdict(dict)
+        for line in self.op("dump q " + " ".join(want)):
+            if line.startswith("F\t"):
+                _, _, u, p, v = line.split("\t", 4)
+                flat[u][p] = v
+        out = []
+        for u, k in pairs:
+            d = flat.get(u)
+            if d is None:
+                out.append(None)
+                continue
+            sel = {p: v for p, v in d.items() if not k or p == k or p.startswith(k + ".") or p.startswith(k + "[") or p.startswith(k + "#")}
+            out.append(sel or None)
+        return out
+
+    def feedback(self, command):
+        return [l for l in self.cmd(command) if not l.startswith(("F\t", "P\t"))]
+
+    def settle_bot(self, bot):
+        time.sleep(0.02)
+
+    def close(self):
+        try:
+            self.op("stop")
+            self.p.wait(timeout=60)
+        except Exception:  # noqa: BLE001
+            self.p.kill()
+        self.err.close()
+
+
+def _free_port():
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+# ------------------------------------------------------------------------------------------------ one run (one side)
+class Run:
+    def __init__(self, driver, scens, id_plan=None):
+        self.d, self.scens = driver, scens
+        self.bots = {}
+        self.id_plan = id_plan or {}          # pumpkin: uuid/label -> vanilla entity id (alignment)
+        self.ids = {}                         # uuid -> entity id seen on this server
+        self.trace = collections.defaultdict(dict)   # tick -> {(label, path): value}
+        self.notes = []
+
+    def cmd(self, text):
+        return self.d.cmd(text)
+
+    def eid_of(self, uuid):
+        if uuid in self.ids:
+            return self.ids[uuid]
+        for b in self.bots.values():
+            for e, u in b.ctx.get("uuids", {}).items():
+                if u == uuid:
+                    self.ids[uuid] = e
+                    return e
+        return None
+
+    def go(self):
+        d = self.d
+        ticks = max(s.ticks for s in self.scens)
+        chunks = set()
+        for s in self.scens:
+            x0, z0, x1, z1 = s.extent
+            for cx in range((s.ox + x0) >> 4, ((s.ox + x1) >> 4) + 1):
+                for cz in range((s.oz + z0) >> 4, ((s.oz + z1) >> 4) + 1):
+                    chunks.add((cx, cz))
+        if d.side == "pumpkin":
+            for cx, cz in sorted(chunks):
+                d.op(f"chunk {cx} {cz}")
+        for s in self.scens:
+            x0, z0, x1, z1 = s.extent
+            d.cmd(f"forceload add {s.ox + x0} {s.oz + z0} {s.ox + x1} {s.oz + z1}")
+        d.freeze()
+        rules = {}
+        for s in self.scens:
+            for k, v in s.gamerules.items():
+                if rules.get(k, v) != v:
+                    raise ValueError(f"scenarios disagree on gamerule {k}; run them separately")
+                rules[k] = v
+        diff = {s.difficulty for s in self.scens if s.difficulty} or {"normal"}
+        tod = {s.time for s in self.scens if s.time is not None} or {6000}
+        if len(diff) > 1 or len(tod) > 1:
+            raise ValueError("scenarios of one run must share difficulty and time")
+        base = ["gamerule spawn_mobs false", "gamerule advance_time false", "gamerule advance_weather false",
+                "gamerule spawn_monsters false", "weather clear", f"difficulty {diff.pop()}", f"time set {tod.pop()}"]
+        d.cmds(base + [f"gamerule {k} {str(v).lower()}" for k, v in rules.items()])
+        d.step(2)
+        for s in self.scens:
+            d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
+                    f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
+        # bots join (vanilla: real-time join under freeze; Pumpkin: ticks drive the join)
+        for s in self.scens:
+            for h, x, y, z, yaw, pitch, setup in s.bots:
+                if d.side == "pumpkin" and h.label in self.id_plan:
+                    d.op(f"ids {self.id_plan[h.label]}")
+                b = Bot(h.label)
+                th = threading.Thread(target=lambda b=b: b.connect("127.0.0.1", d.port, timeout=120), daemon=True)
+                th.start()
+                for _ in range(400):
+                    if b.ready.is_set():
+                        break
+                    if d.side == "pumpkin":
+                        d.step(1)
+                    time.sleep(0.05)
+                th.join(30)
+                if not b.ready.is_set() or b.closed:
+                    raise RuntimeError(f"{d.side}: bot {h.label} did not join: {b.closed}")
+                self.bots[h.label] = b
+                X, Y, Z = s.abs(x, y, z)
+                n = b.teleports
+                d.cmds(setup + [f"tp {h.label} {X} {Y} {Z} {yaw} {pitch}"])
+                for _ in range(200):
+                    if b.teleports > n:
+                        break
+                    if d.side == "pumpkin":
+                        d.step(1)
+                    time.sleep(0.02)
+        d.step(WARMUP)
+        for b in self.bots.values():
+            d.settle_bot(b)
+        for t in range(0, ticks + 1):
+            for b in self.bots.values():
+                b.mark(t)
+            for s in self.scens:
+                if t > s.ticks:
+                    continue
+                for tick, h, c in s.spawns:
+                    if tick == t:
+                        if d.side == "pumpkin" and h.uuid in self.id_plan:
+                            d.op(f"ids {self.id_plan[h.uuid]}")
+                        d.cmd(c)
+                d.cmds([s.expand(c) for c in s.cmds.get(t, [])])
+                for fn in s.actions.get(t, []):
+                    fn(TickCtx(self, s, t))
+            for b in self.bots.values():
+                b.tick_end()
+                d.settle_bot(b)
+            if t > 0:
+                d.step(1)
+            for b in self.bots.values():
+                d.settle_bot(b)
+            self._dump(t)
+        for b in self.bots.values():
+            b.mark(ticks + 1)
+            b.close()
+
+    def _dump(self, t):
+        pairs, keys = [], []
+        for s in self.scens:
+            if t > s.ticks:
+                continue
+            for h, f in s.records:
+                if f.path == "@target":
+                    continue
+                root = f.path.split(".")[0].split("[")[0]
+                if (h.uuid, root) not in pairs:
+                    pairs.append((h.uuid, root))
+                    keys.append(h)
+        got = self.d.query_many(pairs) if pairs else []
+        row = self.trace[t]
+        for (u, root), h, flat in zip(pairs, keys, got):
+            for p, v in (flat or {}).items():
+                row[(h.label, p)] = v
+            if flat is None:
+                row[(h.label, root)] = "<absent>"
+        for s in self.scens:
+            if t > s.ticks:
+                continue
+            for h, f in s.records:
+                if f.path == "@target":
+                    lines = self.d.feedback(f"execute as {hyphen(h.uuid)} on target run data get entity @s UUID")
+                    v = "<none>"
+                    for line in lines:
+                        if et.ENT_LINE in line:
+                            flat = et.flatten(et.parse_snbt(line.split(et.ENT_LINE, 1)[1].strip()))
+                            v = self.label_of_uuid("".join(f"{int(flat[f'[{i}]'][2:]) & 0xffffffff:08x}" for i in range(4)))
+                    row[(h.label, "@target")] = v
+
+    def label_of_uuid(self, u):
+        for s in self.scens:
+            for _, h, _ in s.spawns:
+                if h.uuid == u:
+                    return h.label
+            for h, *_ in s.bots:
+                if h.uuid == u:
+                    return h.label
+        return u
+
+    def packets(self):
+        return {name: b.log for name, b in self.bots.items()}, {name: b.entity_id for name, b in self.bots.items()}
+
+
+# ------------------------------------------------------------------------------------------------ client-state folding
+SKIP_EVENT_KEYS = {"seed"}
+
+
+def fold(scen, log, self_label, self_eid, label_of_uuid):
+    """Fold one bot's packet log into {tick: {(target, field): value}} and {tick: Counter(events)}."""
+    labels = {self_eid: self_label}
+    counts = collections.Counter()
+    ents = collections.defaultdict(dict)       # eid -> state dict
+    state = {}
+    out, events = {}, collections.defaultdict(collections.Counter)
+    last_t = None
+
+    def lab(eid):
+        return labels.get(eid, f"?{eid}")
+
+    def snap(t):
+        row = {}
+        for eid, st in ents.items():
+            for k, v in st.items():
+                row[(lab(eid), k)] = v
+        for k, v in state.items():
+            row[(self_label, k)] = v
+        out[t] = row
+
+    for t, name, d, _ in log:
+        if t is None:
+            continue
+        if last_t is not None and t != last_t:
+            for tt in range(last_t, t):
+                snap(tt)
+        last_t = t
+        if d is None or "_error" in d:
+            continue
+        if name == "add_entity":
+            lb = label_of_uuid(d["uuid"])
+            if lb == d["uuid"]:
+                counts[d["type"]] += 1
+                lb = f"{d['type']}#{counts[d['type']]}"
+            labels[d["entity"]] = lb
+            ents[d["entity"]] = {"present": True, "pos": d["pos"], "motion": d["motion"], "yaw": d["yaw"], "pitch": d["pitch"], "head_yaw": d["head_yaw"]}
+        elif name == "remove_entities":
+            for e in d["entities"]:
+                ents[e] = {"present": False}
+        elif name in ("entity_position_sync", "teleport_entity") and "pos" in d:
+            st = ents[d["entity"]]
+            st["pos"], st["yaw"], st["pitch"] = d["pos"], d["yaw"], d["pitch"]
+        elif name in ("move_entity_pos", "move_entity_pos_rot"):
+            st = ents[d["entity"]]
+            if "pos" in st:
+                st["pos"] = tuple(st["pos"][i] + d["delta"][i] / 4096.0 for i in range(3))
+            if "yaw" in d:
+                st["yaw"], st["pitch"] = d["yaw"], d["pitch"]
+        elif name == "move_entity_rot":
+            st = ents[d["entity"]]
+            st["yaw"], st["pitch"] = d["yaw"], d["pitch"]
+        elif name == "rotate_head":
+            ents[d["entity"]]["head_yaw"] = d["head_yaw"]
+        elif name == "set_entity_motion":
+            ents[d["entity"]]["motion"] = d["motion"]
+        elif name == "set_entity_data":
+            for k, v in d["values"].items():
+                ents[d["entity"]]["meta." + k] = v
+        elif name == "update_attributes":
+            for a, v, mods in d["attributes"]:
+                ents[d["entity"]]["attributes." + str(a)] = (v, tuple(tuple(m) for m in mods))
+        elif name == "update_mob_effect":
+            ents[d["entity"]]["effects." + str(d["effect"])] = (d["amplifier"], d["duration"], d["flags"])
+        elif name == "remove_mob_effect":
+            ents[d["entity"]].pop("effects." + str(d["effect"]), None)
+        elif name == "set_equipment":
+            for slot, it in d["slots"]:
+                ents[d["entity"]][f"equipment.{slot}"] = json.dumps(it, sort_keys=True)
+        elif name == "set_health":
+            state.update(health=d["health"], food=d["food"], saturation=d["saturation"])
+        elif name == "set_experience":
+            state.update(xp=(d["progress"], d["level"], d["total"]))
+        elif name == "set_held_slot":
+            state["held"] = d["slot"]
+        elif name == "container_set_slot" and d["container"] == 0:
+            state[f"slot.{d['slot']}"] = json.dumps(d["item"], sort_keys=True)
+        elif name == "set_player_inventory":
+            state[f"slot.{d['slot']}"] = json.dumps(d["item"], sort_keys=True)
+        elif name == "container_set_content" and d["container"] == 0:
+            for i, it in enumerate(d["items"]):
+                state[f"slot.{i}"] = json.dumps(it, sort_keys=True)
+        # events: canonical tuple with entity ids replaced by labels
+        ev = {k: (lab(v) if k in ("entity", "item", "collector", "player") else v) for k, v in d.items() if k not in SKIP_EVENT_KEYS}
+        if "cause" in ev:
+            ev["cause"] = lab(ev["cause"]) if ev["cause"] >= 0 else None
+            ev["direct"] = lab(ev["direct"]) if ev["direct"] >= 0 else None
+        events[t][(name, json.dumps(ev, sort_keys=True, default=str))] += 1
+    if last_t is not None:
+        snap(last_t)
+    return out, events
+
+
+# ------------------------------------------------------------------------------------------------ comparison
+def _num(v):
+    if isinstance(v, str) and v[:2] in ("f:", "d:"):
+        return struct.unpack(">f" if v[0] == "f" else ">d", bytes.fromhex(v[2:]))[0]
+    if isinstance(v, str) and v[:2] in ("b:", "s:", "i:", "l:"):
+        return int(v[2:])
+    if isinstance(v, bool):
+        return int(v)
+    if isinstance(v, (int, float)):
+        return v
+    return None
+
+
+def close(a, b, tol):
+    if a == b:
+        return True
+    if isinstance(a, (tuple, list)) and isinstance(b, (tuple, list)) and len(a) == len(b):
+        return all(close(x, y, tol) for x, y in zip(a, b))
+    x, y = _num(a), _num(b)
+    if x is None or y is None:
+        return False
+    if isinstance(x, float) and isinstance(y, float) and math.isnan(x) and math.isnan(y):
+        return True
+    return abs(x - y) <= tol
+
+
+def _select(row, label, path):
+    return {k[1]: v for k, v in row.items() if k[0] == label and (k[1] == path or k[1].startswith(path + ".") or k[1].startswith(path + "[") or k[1].startswith(path + "#"))}
+
+
+def compare_series(series_v, series_p, f, ticks, where):
+    """series: {tick: {subpath: value}} for one field. -> list of mismatch strings (first divergence only)."""
+    if f.mode == "random":
+        return []
+    if f.mode == "final":
+        ticks = [ticks[-1]]
+    if f.mode in ("tick", "final"):
+        for t in ticks:
+            a, b = series_v.get(t, {}), series_p.get(t, {})
+            for k in sorted(set(a) | set(b)):
+                if k not in a or k not in b or not close(a[k], b[k], f.tol):
+                    return [f"{where} {k} at tick {t}: vanilla={fmt(a[k])} pumpkin={fmt(b[k])}"]
+        return []
+    # sequence modes
+    def seq(series):
+        out, last = [], object()
+        for t in ticks:
+            v = json.dumps(series.get(t, {}), sort_keys=True, default=str)
+            if v != last:
+                out.append((t, series.get(t, {})))
+                last = v
+        return out
+    sa, sb = seq(series_v), seq(series_p)
+    for i in range(max(len(sa), len(sb))):
+        if i >= len(sa) or i >= len(sb):
+            extra = sa[i] if i < len(sa) else sb[i]
+            return [f"{where} change #{i} only on {'vanilla' if i < len(sa) else 'pumpkin'} (tick {extra[0]}: {str(extra[1])[:200]})"]
+        (ta, va), (tb, vb) = sa[i], sb[i]
+        if set(va) != set(vb) or not all(close(va[k], vb[k], f.tol) for k in va):
+            return [f"{where} change #{i}: vanilla tick {ta} {str(va)[:200]} / pumpkin tick {tb} {str(vb)[:200]}"]
+        if f.mode == "shift" and abs(ta - tb) > f.shift:
+            return [f"{where} change #{i} at vanilla tick {ta} / pumpkin tick {tb} (> {f.shift} ticks apart): {str(va)[:200]}"]
+    return []
+
+
+def fmt(v):
+    if isinstance(v, str):
+        return et.fmt(v)
+    return repr(v)
+
+
+def compare_events(ev_v, ev_p, names, shift, ticks, where):
+    """Per-tick event multisets; an event may be matched in the other trace up to `shift` ticks away."""
+    def flat(ev):
+        return [[t, n, e, False] for t in ticks for (n, e), c in ev.get(t, {}).items() if n in names for _ in range(c)]
+    a, b = flat(ev_v), flat(ev_p)
+    bad = []
+    for x in a:
+        hit = next((y for y in b if not y[3] and y[1] == x[1] and y[2] == x[2] and abs(y[0] - x[0]) <= shift), None)
+        if hit is None:
+            bad.append(f"{where} event only on vanilla at tick {x[0]}: {x[1]} {x[2][:240]}")
+        else:
+            hit[3] = x[3] = True
+    bad += [f"{where} event only on pumpkin at tick {y[0]}: {y[1]} {y[2][:240]}" for y in b if not y[3]]
+    return bad
+
+
+def compare(scens, V, P):
+    """V/P: dict(trace=..., packets=..., self_eids=...). -> {scenario: [mismatch strings]}, excluded notes."""
+    report, excluded = {}, []
+    for s in scens:
+        ticks = list(range(0, s.ticks + 1))
+        bad = []
+        for h, f in s.records:
+            if f.mode == "random":
+                excluded.append(f"{s.name}: {h.label}.{f.path} not compared ({f.reason})")
+                continue
+            sv = {t: _select(V["trace"].get(t, {}), h.label, f.path) for t in ticks}
+            sp = {t: _select(P["trace"].get(t, {}), h.label, f.path) for t in ticks}
+            bad += compare_series(sv, sp, f, ticks, f"{h.label}.{f.path}")
+        folded = {}
+        for side, D in (("v", V), ("p", P)):
+            for bh, *_ in s.bots:
+                folded[(side, bh.label)] = fold(s, D["packets"].get(bh.label, []), bh.label, D["self_eids"].get(bh.label), lambda u, s=s: _label_in(s, u))
+        for bh, target, fields in s.watches:
+            (sv_all, _), (sp_all, _) = folded[("v", bh.label)], folded[("p", bh.label)]
+            for f in fields:
+                if f.mode == "random":
+                    excluded.append(f"{s.name}: {bh.label} sees {target.label}.{f.path} not compared ({f.reason})")
+                    continue
+                sv = {t: _select(sv_all.get(t, {}), target.label, f.path) for t in ticks}
+                sp = {t: _select(sp_all.get(t, {}), target.label, f.path) for t in ticks}
+                bad += compare_series(sv, sp, f, ticks, f"{bh.label} sees {target.label}.{f.path}")
+        for bh, names, shift in s.events:
+            (_, ev), (_, ep) = folded[("v", bh.label)], folded[("p", bh.label)]
+            bad += compare_events(ev, ep, names, shift, ticks, f"{bh.label} events")
+        report[s.name] = bad
+    return report, excluded
+
+
+def _label_in(s, u):
+    for _, h, _ in s.spawns:
+        if h.uuid == u:
+            return h.label
+    for h, *_ in s.bots:
+        if h.uuid == u:
+            return h.label
+    return u
+
+
+# ------------------------------------------------------------------------------------------------ corpus runner
+def _source_key(module):
+    h = hashlib.sha256()
+    for p in [Path(__file__), Path(inspect.getfile(module))] + sorted((Path(__file__).parent / "bot").glob("*.py")) + [Path(__file__).parent / "oracle" / "ParityAgent.java"]:
+        h.update(p.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def _jsonable_trace(trace):
+    return {str(t): [[k[0], k[1], v] for k, v in row.items()] for t, row in trace.items()}
+
+
+def _unjson_trace(d):
+    return {int(t): {(a, b): v for a, b, v in rows} for t, rows in d.items()}
+
+
+def _jsonable_log(log):
+    return [[t, n, d, sz] for t, n, d, sz in log]
+
+
+def _tuplify(x):
+    if isinstance(x, list):
+        return tuple(_tuplify(i) for i in x)
+    if isinstance(x, dict):
+        return {k: _tuplify(v) for k, v in x.items()}
+    return x
+
+
+def _load_cache(cache):
+    V = json.loads(cache.read_text())
+    V["trace"] = _unjson_trace(V["trace"])
+    V["packets"] = {k: [(t, n, _tuplify(d), sz) for t, n, d, sz in v] for k, v in V["packets"].items()}
+    return V
+
+
+def _run_group(lab, module, scens, fresh):
+    """One vanilla server run (cached by scenario sources) and one Pumpkin run for scenarios sharing world rules."""
+    key = lab.sha(lab.jar_id(), _source_key(module), json.dumps([(s.idx, s.name, s.ticks) for s in scens]))[:16]
+    vroot = lab.LOCAL / "worlds" / f"vanilla-live-{key}"
+    cache = vroot / "live.json"
+    if not cache.exists() or fresh:
+        shutil.rmtree(vroot, ignore_errors=True)
+        drv = VanillaDriver(vroot)
+        try:
+            r = Run(drv, scens)
+            r.go()
+            pk, eids = r.packets()
+            ids = {}
+            for b in r.bots.values():
+                ids.update({u: e for e, u in b.ctx.get("uuids", {}).items()})
+            ids.update(eids)
+        finally:
+            drv.close()
+        cache.write_text(json.dumps({"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
+                                     "self_eids": eids, "ids": ids}, default=str))
+    V = _load_cache(cache)
+    pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary())
+    try:
+        r = Run(pdrv, scens, id_plan=V["ids"])
+        r.go()
+        pk, eids = r.packets()
+    finally:
+        pdrv.close()
+    P = {"trace": r.trace, "packets": {k: _jsonable_log(v) for k, v in pk.items()}, "self_eids": eids}
+    P["packets"] = {k: [(t, n, _tuplify(json.loads(json.dumps(d, default=str))), sz) for t, n, d, sz in v] for k, v in P["packets"].items()}
+    return V, P
+
+
+def run_corpus(lab, module, fresh=False, show=8):
+    only = os.environ.get("LIVE_ONLY")
+    scens = []
+    for idx, (name, build, ticks) in enumerate(module.SCENARIOS):
+        if only and not any(o in name for o in only.split(",")):
+            continue
+        s = Scenario(idx, name, int(os.environ.get("LIVE_TICKS", ticks)))
+        build(s)
+        scens.append(s)
+    if not scens:
+        print("  no scenarios selected")
+        return {"cases": 0, "mismatches": 0}
+    t0 = time.time()
+    groups = collections.defaultdict(list)
+    for s in scens:
+        groups[(s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True))].append(s)
+    nbad, dump = 0, {}
+    for gk, group in groups.items():
+        V, P = _run_group(lab, module, group, fresh)
+        dump[str(gk)] = {"vanilla": {"trace": _jsonable_trace(V["trace"]), "packets": V["packets"]},
+                         "pumpkin": {"trace": _jsonable_trace(P["trace"]), "packets": P["packets"]}}
+        for lbl, e in V["self_eids"].items():
+            if P["self_eids"].get(lbl) != e:
+                print(f"  note: {lbl} entity id vanilla {e} / pumpkin {P['self_eids'].get(lbl)}")
+        report, excluded = compare(group, V, P)
+        for s in group:
+            bad = report[s.name]
+            print(f"  {s.name}: " + ("ok" if not bad else f"{len(bad)} mismatch(es)"))
+            for b in bad[:show]:
+                print(f"      {b}")
+            nbad += bool(bad)
+        for e in excluded:
+            print(f"  excluded: {e}")
+    if os.environ.get("LIVE_DUMP"):
+        Path(os.environ["LIVE_DUMP"]).write_text(json.dumps(dump, default=str))
+        print(f"  traces written to {os.environ['LIVE_DUMP']}")
+    print(f"  ({len(scens)} scenarios in {len(groups)} server runs, {time.time() - t0:.0f}s)")
+    return {"cases": len(scens), "mismatches": nbad}

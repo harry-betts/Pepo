@@ -67,6 +67,9 @@ public class ParityAgent {
                     if (RTRACE && "net/minecraft/server/level/ServerLevel".equals(name)) {
                         return prologue(b, "tickChunk", 0, 1, "chunk");
                     }
+                    if (PLAYERSTEP && "net/minecraft/server/level/ServerPlayer".equals(name)) {
+                        return guardPlayerTick(b);
+                    }
                     if ("net/minecraft/util/RandomSource".equals(name)) {
                         return rewrite(b, "createThreadLocalInstance", "net.minecraft.world.level.levelgen.SingleThreadedRandomSource");
                     }
@@ -129,6 +132,31 @@ public class ParityAgent {
                         if (!done[0] && ce instanceof java.lang.classfile.Instruction) {
                             done[0] = true;
                             cb.aload(argA).aload(arg).invokestatic(seed, hook, MethodTypeDesc.of(CD_void, obj, obj));
+                        }
+                        cb.with(ce);
+                    };
+                })));
+    }
+
+    /** -Dparity.playerstep=1 (bot traces, tools/parity/live_lib.py): while the server is frozen (`tick freeze`), players
+     *  only tick on `tick step` like every other entity. Vanilla ticks players (ServerPlayer.tick from the level and
+     *  doTick from the connection) at wall-clock rate even when frozen, which makes a stepped bot trace timing dependent. */
+    static final boolean PLAYERSTEP = System.getProperty("parity.playerstep") != null;
+
+    static byte[] guardPlayerTick(byte[] bytes) {
+        ClassFile cf = ClassFile.of();
+        ClassModel cm = cf.parse(bytes);
+        ClassDesc seed = ClassDesc.of("ParityAgent$Seed");
+        ClassDesc obj = ClassDesc.of("java.lang.Object");
+        return cf.transformClass(cm, ClassTransform.transformingMethodBodies(
+                mm -> (mm.methodName().equalsString("tick") || mm.methodName().equalsString("doTick")) && mm.methodType().equalsString("()V"),
+                java.lang.classfile.CodeTransform.ofStateful(() -> {
+                    boolean[] done = {false};
+                    return (cb, ce) -> {
+                        if (!done[0] && ce instanceof java.lang.classfile.Instruction) {
+                            done[0] = true;
+                            cb.aload(0).invokestatic(seed, "skipPlayerTick", MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_boolean, obj))
+                                    .ifThen(java.lang.classfile.Opcode.IFNE, t -> t.return_());
                         }
                         cb.with(ce);
                     };
@@ -338,6 +366,10 @@ public class ParityAgent {
         public static void chunk(Object level, Object chunk) {
             focus = false;
             System.err.println("[parity-chunk] " + ((net.minecraft.world.level.chunk.LevelChunk) chunk).getPos() + " random=" + randomState(level));
+        }
+
+        public static boolean skipPlayerTick(Object p) {
+            return !((net.minecraft.server.level.ServerPlayer) p).level().getServer().tickRateManager().runsNormally();
         }
 
         public static long next() {
