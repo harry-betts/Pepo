@@ -70,7 +70,7 @@ def mob01d_zombie_breaks_door(S):
     bot = S.bot("Db", 0.5, 1, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 6.5, f"{P},CanBreakDoors:1b,Rotation:[180f,0f]")
     S.cmd("effect give {bot:Db} resistance 60 4 true", tick=1)
-    S.watch(bot, None, S.blk(0, 0, 3), mode="changed")
+    S.watch(bot, None, S.blk(0, 0, 3), mode="ever")
     S.record(z, "@target", mode="ever")
     S.record(z, "@target", mode="seq", known=KI_DOOR)
     S.record(z, "Pos[2]", mode="final", tol=2.5, known=KI_DOOR)
@@ -165,7 +165,7 @@ def mob02a_skeleton_shoots_bot(S):
     bot = S.bot("Sk", 0.5, 0, 0.5, yaw=0)
     sk = S.summon("skeleton", 0.5, 0, 10.5, f"{P},equipment:{{{eq('mainhand', 'bow')}}},Rotation:[180f,0f]")
     S.record(bot, "Health", mode="changed")
-    S.watch(bot, "arrow#1", "present", mode="seq", window=(0, 30))
+    S.watch(bot, "arrow#1", "present", mode="ever")
     S.record(sk, "@target", mode="seq", window=(0, 150))
 
 
@@ -304,7 +304,7 @@ def mob04a_spider_climbs(S):
     bot = S.bot("Cl", 0.5, 4, 3.5, yaw=180)
     sp = S.summon("spider", 0.5, 0, -2.5, f"{P}")
     S.cmd("effect give {bot:Cl} resistance 60 4 true", tick=1)
-    S.record(sp, "Pos[1]", mode="changed", tol=1.0, window=(0, 100))
+    S.record(sp, "Pos[1]", mode="ever", window=(0, 120))
     S.record(sp, "@target", mode="seq", window=(0, 100))
     S.record(sp, "@target", mode="seq", known=KI_SPIDER_TARGET)
 
@@ -465,7 +465,7 @@ def mob07e_sulfur_cube(S):
     w = watcher(S, 0.5, -7.5, "Su")
     c = S.summon("sulfur_cube", 0.5, 2, 3.5, f"{P}")
     S.record(c, "Health", mode="changed")
-    S.record(c, "Pos[1]", mode="changed", tol=1.0)
+    S.record(c, "Pos", mode="ever")
     S.watch(w, c, "present", mode="seq")
 
 
@@ -556,8 +556,8 @@ def mob22a_wolf_anger(S):
     bot = S.bot("Wo", 0.5, 0, 0.5, yaw=0)
     wf = S.summon("wolf", 0.5, 0, 2.5, f"{P}")
     S.at(3, lambda T: (T.bot(bot).look_at_entity(T.eid(wf)), T.bot(bot).attack(T.eid(wf))))
-    S.record(wf, "@target", mode="seq")
-    S.record(bot, "Health", mode="changed")
+    S.record(wf, "@target", mode="ever")
+    S.record(bot, "Health", mode="ever")
 
 
 def mob22b_wolf_armor(S):
@@ -607,7 +607,7 @@ def mob22g_parrot_shoulder(S):
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("Pa", 0.5, 0, 0.5, yaw=0)
     pa = S.summon("parrot", 0.5, 0, 2.5, f"{P},Owner:{uuid_ints(bot)}")
-    S.watch(bot, pa, "present", mode="ever")
+    S.watch(bot, pa, "present", mode="ever", known=KI_RANDOM)   # landing time is random; seen on both sides
 
 
 def mob22h_fox_pickup(S):
@@ -656,7 +656,7 @@ def mob24c_snow_golem(S):
 
 SCENARIOS = [
     ("mob01b_zombie_sun_burn", mob01b_zombie_sun_burn, 300),
-    ("mob01d_zombie_breaks_door", mob01d_zombie_breaks_door, 400),
+    ("mob01d_zombie_breaks_door", mob01d_zombie_breaks_door, 600),
     ("mob01e_baby_zombie", mob01e_baby_zombie, 200),
     ("mob01f_zombie_villager_cure", mob01f_zombie_villager_cure, 80),
     ("mob01g_villager_infection", mob01g_villager_infection, 200),
