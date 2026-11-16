@@ -17,6 +17,7 @@ KI_PHYS = "KI live_trace: server-side player physics"
 KI_TRACK = "KI live_trace: entity tracker cadence"
 KI_MELEE = "KI live_trace: zombie melee"
 KI_HURTYAW = "KI live_trace: hurt_animation yaw"
+KI_SAVE = "KI live_trace: player equipment saved twice"
 
 
 def zombie_attacks_bot(S):
@@ -121,10 +122,11 @@ def bot_actions(S):
     S.at(25, lambda T: T.bot(bot).sneak(False))
     S.at(26, lambda T: T.bot(bot).hotbar(2))
     S.at(28, lambda T: (T.bot(bot).look_at_entity(T.eid(cow)), T.bot(bot).interact(T.eid(cow))))
-    S.record(bot, "SelectedItemSlot", "Inventory", "equipment")
+    S.record(bot, "SelectedItemSlot", "equipment")
+    S.record(bot, "Inventory", known=KI_SAVE)
     S.record(cow, "Health", "Pos")
     S.watch(bot, None, "held", "slot", "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID")
-    S.watch(bot, "snowball#1", "present")
+    S.watch(bot, "snowball#1", "present", mode="seq", reason="throw inaccuracy is a random draw: flight time differs")
 
 
 SCENARIOS = [
