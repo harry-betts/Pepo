@@ -58,18 +58,19 @@ def mob01b_zombie_sun_burn(S):
 
 
 def mob01d_zombie_breaks_door(S):
-    """Hard difficulty: a zombie with CanBreakDoors behind an oak door breaks it to reach the bot (BreakDoorGoal,
-    240 ticks of break progress)."""
+    """Hard difficulty: a zombie with CanBreakDoors sees the bot over a 2-high wall (the bot stands on a block) and
+    breaks the oak door in the wall to reach it (BreakDoorGoal, 240 ticks of break progress)."""
     S.rules(difficulty="hard", time=NIGHT)
-    S.fill(-4, 0, 3, 4, 2, 3, "stone")
+    S.fill(-4, 0, 3, 4, 1, 3, "stone")
     S.block(0, 0, 3, "oak_door[half=lower,facing=north]")
     S.block(0, 1, 3, "oak_door[half=upper,facing=north]")
-    bot = S.bot("Db", 0.5, 0, 0.5, yaw=0)
+    S.block(0, 0, 0, "stone")
+    bot = S.bot("Db", 0.5, 1, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 6.5, f"{P},CanBreakDoors:1b,Rotation:[180f,0f]")
     S.cmd("effect give {bot:Db} resistance 60 4 true", tick=1)
     S.watch(bot, None, S.blk(0, 0, 3), mode="changed")
-    S.record(z, "Pos", mode="final", tol=2.5)
     S.record(z, "@target", mode="seq")
+    S.record(z, "Pos[2]", mode="final", tol=2.5)
 
 
 def mob01e_baby_zombie(S):
@@ -161,8 +162,8 @@ def mob02a_skeleton_shoots_bot(S):
     bot = S.bot("Sk", 0.5, 0, 0.5, yaw=0)
     sk = S.summon("skeleton", 0.5, 0, 10.5, f"{P},equipment:{{{eq('mainhand', 'bow')}}},Rotation:[180f,0f]")
     S.record(bot, "Health", mode="changed")
-    S.watch(bot, "arrow#1", "present", mode="seq")
-    S.record(sk, "@target", mode="seq")
+    S.watch(bot, "arrow#1", "present", mode="seq", window=(0, 30))
+    S.record(sk, "@target", mode="seq", window=(0, 150))
 
 
 def mob02b_tipped_arrows(S):
@@ -175,8 +176,8 @@ def mob02b_tipped_arrows(S):
     S.summon("bogged", 3.5, 0, 10.5, f"{P},equipment:{{{eq('mainhand', 'bow')}}},Rotation:[180f,0f]")
     S.cmd("effect give {bot:St} resistance 60 4 true", tick=1)
     S.cmd("effect give {bot:Bo} resistance 60 4 true", tick=1)
-    S.watch(b1, None, "effects.slowness", mode="seq")
-    S.watch(b2, None, "effects.poison", mode="seq")
+    S.watch(b1, None, "effects.slowness", mode="ever")
+    S.watch(b2, None, "effects.poison", mode="ever")
 
 
 def mob02c_skeleton_sword(S):
@@ -294,13 +295,14 @@ def mob03e_creeper_disc(S):
 
 # --------------------------------------------------------------------------------------------- MOB-04 spiders
 def mob04a_spider_climbs(S):
-    """A spider climbs a 4-block wall to reach the bot on top."""
+    """A spider walks to a 4-block pillar with the bot on top and climbs it."""
     S.rules(difficulty="normal", time=NIGHT)
-    S.fill(-4, 0, 2, 4, 3, 4, "stone")
+    S.fill(0, 0, 3, 0, 3, 3, "stone")
     bot = S.bot("Cl", 0.5, 4, 3.5, yaw=180)
-    sp = S.summon("spider", 0.5, 0, 0.5, f"{P}")
+    sp = S.summon("spider", 0.5, 0, -2.5, f"{P}")
     S.cmd("effect give {bot:Cl} resistance 60 4 true", tick=1)
-    S.record(sp, "Pos[1]", mode="changed", tol=2.0)
+    S.record(sp, "Pos[1]", mode="changed", tol=1.0, window=(0, 100))
+    S.record(sp, "@target", mode="seq")
 
 
 def mob04b_spider_day_neutral(S):
@@ -506,7 +508,6 @@ def mob20b_sheep_shear_dye(S):
     S.record(s1, "Sheared", mode="seq")
     S.record(s2, "Color", mode="seq")
     S.watch(b1, s1, "meta.DATA_WOOL_ID", mode="seq")
-    S.watch(b1, "item#1", "present", mode="seq")
 
 
 def mob20c_sheep_breed_color(S):

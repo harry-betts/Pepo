@@ -106,7 +106,8 @@ fn fill_blocks(
                         world.break_block(
                             &pos,
                             None,
-                            BlockFlags::SKIP_DROPS | BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                            // vanilla `destroyBlock(pos, true)`: the destroyed block drops its loot
+                            BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
                         );
                         // placing air on the air that is now there changes nothing, but the destroyed block still counts
                         if target_state_id == BlockStateId::AIR {
@@ -257,8 +258,9 @@ fn fill_blocks(
     // (otherwise a filled roof never darkens the sky light below it and removed light sources keep glowing).
     for &(pos, old_id, new_id) in &changed_positions {
         let (old_state, new_state) = (old_id.to_state(), new_id.to_state());
-        if pumpkin_world::lighting::LightEngine::has_different_light_properties(old_state, new_state)
-        {
+        if pumpkin_world::lighting::LightEngine::has_different_light_properties(
+            old_state, new_state,
+        ) {
             world
                 .level
                 .light_engine
@@ -278,7 +280,9 @@ fn fill_blocks(
     // placed by `/fill` must emit light, opaque blocks must shadow).
     for &(pos, old_id, new_id) in &changed_positions {
         let (old_state, new_state) = (old_id.to_state(), new_id.to_state());
-        if pumpkin_world::lighting::LightEngine::has_different_light_properties(old_state, new_state) {
+        if pumpkin_world::lighting::LightEngine::has_different_light_properties(
+            old_state, new_state,
+        ) {
             world
                 .level
                 .light_engine
