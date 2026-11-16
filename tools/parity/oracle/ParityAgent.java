@@ -55,6 +55,9 @@ public class ParityAgent {
                         t = prologue(t, "onPlace", 2, 3, "fireplace");
                         return prologue(t, "getIgniteOdds", 1, 2, "fireodds", "LevelReader");
                     }
+                    if (EXPL != null && System.getProperty("parity.expl.detail") != null && "net/minecraft/world/level/levelgen/LegacyRandomSource".equals(name)) {
+                        return prologueThis(b, "next", "draw");
+                    }
                     if (RTRACE && FOCUS_POS != null && "net/minecraft/world/level/levelgen/LegacyRandomSource".equals(name)) {
                         return prologueThis(b, "next", "draw");
                     }
@@ -219,7 +222,17 @@ public class ParityAgent {
 
         static volatile boolean focus;
 
+        static volatile boolean agg;
+        static final java.util.Map<String, Integer> AGG = new java.util.LinkedHashMap<>();
+
         public static void draw(Object src) {
+            if (agg && Thread.currentThread().getName().startsWith("Server thread")) {
+                String sig = StackWalker.getInstance().walk(fr -> fr.skip(1).limit(9).map(f -> f.getClassName().replaceAll(".*\\.", "") + "." + f.getMethodName())
+                        .collect(java.util.stream.Collectors.joining(" < ")));
+                synchronized (AGG) {
+                    AGG.merge(sig, 1, Integer::sum);
+                }
+            }
             if (focus) {
                 StringBuilder sb = new StringBuilder("[parity-focusdraw]");
                 StackWalker.getInstance().walk(fr -> fr.skip(1).limit(7).map(f -> f.getClassName().replaceAll(".*\\.", "") + "." + f.getMethodName())
@@ -271,12 +284,20 @@ public class ParityAgent {
                 h = h * 31 + (p.getX() * 73856093L ^ p.getY() * 19349663L ^ p.getZ() * 83492791L);
             }
             net.minecraft.core.BlockPos f = (net.minecraft.core.BlockPos) l.get(0);
+            agg = true;
             System.err.println("[parity-shuf] n=" + l.size() + " hash=" + Long.toHexString(h) + " first=" + f.getX() + "," + f.getY() + "," + f.getZ()
                     + " random=" + randomStateOf(random));
         }
 
         public static void pop(Object level, Object pos) {
             net.minecraft.core.BlockPos p = (net.minecraft.core.BlockPos) pos;
+            if (agg) {
+                agg = false;
+                synchronized (AGG) {
+                    AGG.forEach((k, v) -> System.err.println("[parity-agg] " + v + " x " + k));
+                    AGG.clear();
+                }
+            }
             System.err.println("[parity-pop] " + p.getX() + "," + p.getY() + "," + p.getZ() + " random=" + randomState(level));
         }
 

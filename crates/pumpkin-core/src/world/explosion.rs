@@ -4,7 +4,6 @@ use pumpkin_data::{
     Block, BlockState, BlockStateId,
     damage::DamageType,
     entity::EntityType,
-    fluid::Fluid,
     game_event::GameEvent,
     item_stack::ItemStack,
     particle::Particle,
@@ -440,44 +439,34 @@ impl Explosion {
                             Block::AIR.default_state.id
                         };
 
-                        let (block, state) = BlockState::from_id_with_block(state_id);
-                        let (_fluid, fluid_state) = Fluid::from_state_id(state_id).map_or_else(
-                            || {
-                                if block.is_waterlogged(state_id) {
-                                    (&Fluid::FLOWING_WATER, &Fluid::FLOWING_WATER.states[0])
-                                } else {
-                                    (&Fluid::EMPTY, &Fluid::EMPTY.states[0])
-                                }
-                            },
-                            |raw_fluid| {
-                                let f = raw_fluid.to_flowing();
-                                (f, &f.states[0])
-                            },
-                        );
+                        let (block, _state) = BlockState::from_id_with_block(state_id);
+                        // includes kelp, seagrass and bubble columns, which hold water without a `waterlogged` property
+                        let fluid_state = &World::get_fluid_from_state_id(state_id).states[0];
 
-                        if !state.is_air() || !fluid_state.is_empty {
-                            let protects_rail = self.protects_rail(world, &block_pos, block);
-                            let resistance = if protects_rail {
-                                Some(0.0)
-                            } else {
-                                calc.get_block_explosion_resistance(
-                                    self,
-                                    world,
-                                    &block_pos,
-                                    block,
-                                    fluid_state,
-                                )
-                            };
-                            if let Some(resistance) = resistance {
-                                h -= (resistance + 0.3) * 0.3;
-                            }
-                            if h > 0.0
-                                && !protects_rail
-                                && calc.should_block_explode(self, world, &block_pos, block, h)
-                                && seen.insert(block_pos)
-                            {
-                                order.push(block_pos);
-                            }
+                        // Air positions are collected too (vanilla only skips the resistance step for them): they
+                        // count towards the shuffle, the HashSet layout and the packet's block count.
+                        let protects_rail =
+                            self.preserve_rails && self.protects_rail(world, &block_pos, block);
+                        let resistance = if protects_rail {
+                            Some(0.0)
+                        } else {
+                            calc.get_block_explosion_resistance(
+                                self,
+                                world,
+                                &block_pos,
+                                block,
+                                fluid_state,
+                            )
+                        };
+                        if let Some(resistance) = resistance {
+                            h -= (resistance + 0.3) * 0.3;
+                        }
+                        if h > 0.0
+                            && !protects_rail
+                            && calc.should_block_explode(self, world, &block_pos, block, h)
+                            && seen.insert(block_pos)
+                        {
+                            order.push(block_pos);
                         }
 
                         pos_x += dir_x * STEP;
