@@ -542,14 +542,13 @@ pub fn generate_loot_from_handle(
 fn place_items_in_chest(
     inventory: &std::sync::Arc<dyn pumpkin_inventory::Inventory>,
     mut items_to_place: Vec<ItemStack>,
-    seed: i64,
+    mut rng: LegacyRand,
 ) {
     if items_to_place.is_empty() {
         return;
     }
 
     let inv_size = inventory.size();
-    let mut rng = LegacyRand::from_seed(seed as u64);
 
     let mut available_slots: Vec<usize> = (0..inv_size)
         .filter(|&slot| inventory.get_stack(slot).is_empty())
@@ -577,8 +576,15 @@ pub fn fill_chest_inventory_handle(
     seed: i64,
     params: &LootContextParameters<'_>,
 ) {
-    let items_to_place = generate_loot_from_handle(handle, seed, params);
-    place_items_in_chest(inventory, items_to_place, seed);
+    let (items_to_place, rng) = match handle {
+        LootTableHandle::Static(table) => {
+            generation::generate_continuing(generation::Table::Static(table), seed, params)
+        }
+        LootTableHandle::Dynamic(table) => {
+            generation::generate_continuing(generation::Table::Dynamic(table), seed, params)
+        }
+    };
+    place_items_in_chest(inventory, items_to_place, rng);
 }
 
 pub fn fill_chest_inventory(
@@ -586,8 +592,12 @@ pub fn fill_chest_inventory(
     table: &LootTable,
     seed: i64,
 ) {
-    let items_to_place = generate_loot(table, seed);
-    place_items_in_chest(inventory, items_to_place, seed);
+    let (items_to_place, rng) = generation::generate_continuing(
+        generation::Table::Static(table),
+        seed,
+        &LootContextParameters::default(),
+    );
+    place_items_in_chest(inventory, items_to_place, rng);
 }
 
 fn shuffle_and_split_items(
@@ -636,6 +646,18 @@ fn shuffle_and_split_items(
         let j = rng.next_bounded_i32((i + 1) as i32) as usize;
         result.swap(i, j);
     }
+}
+
+/// Vanilla `ItemPredicate.test` for a JSON predicate (container locks).
+#[must_use]
+pub fn item_predicate_matches(stack: &ItemStack, predicate: &serde_json::Value) -> bool {
+    predicates::item_matches(stack, predicate)
+}
+
+/// Whether vanilla's `ItemPredicate` codec accepts the predicate.
+#[must_use]
+pub fn item_predicate_is_valid(predicate: &serde_json::Value) -> bool {
+    predicates::item_predicate_valid(predicate)
 }
 
 pub(crate) fn add_stew_effect(

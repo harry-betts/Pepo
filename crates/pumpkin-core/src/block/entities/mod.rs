@@ -95,6 +95,16 @@ pub trait BlockEntity: Any + Send + Sync {
         false
     }
 
+    /// Generates the pending loot table of a randomizable container for a non-player access (comparator read,
+    /// hopper, dropper, dispenser), like vanilla `unpackLootTable(null)` inside `getItem`/`removeItem`.
+    fn unpack_loot_for_access(&self, _world: &crate::world::World) {}
+
+    /// The `lock` item predicate of a container block entity (`BaseContainerBlockEntity.lockKey`).
+    /// `NO_LOCK` for entities that cannot be locked.
+    fn container_lock(&self) -> crate::block::container_meta::LockCode {
+        crate::block::container_meta::LockCode::NO_LOCK
+    }
+
     fn write_internal(&self, nbt: &mut NbtCompound) {
         nbt.put_string("id", self.resource_location().to_string());
         let position = self.get_position();
@@ -484,4 +494,22 @@ mod test {
             assert_eq!(stack.item_count, 5);
         }
     }
+}
+
+/// `Level.gameEvent(CONTAINER_OPEN / CONTAINER_CLOSE, pos)` of an opened container block (centre of the block).
+pub fn container_game_event(
+    world: &std::sync::Arc<crate::world::World>,
+    position: &BlockPos,
+    open: bool,
+) {
+    let event = if open {
+        pumpkin_data::game_event::GameEvent::ContainerOpen
+    } else {
+        pumpkin_data::game_event::GameEvent::ContainerClose
+    };
+    let center = position.to_f64();
+    world.emit_game_event(
+        event.name(),
+        pumpkin_util::math::vector3::Vector3::new(center.x + 0.5, center.y + 0.5, center.z + 0.5),
+    );
 }

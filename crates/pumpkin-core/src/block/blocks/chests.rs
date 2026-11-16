@@ -6,7 +6,6 @@ use pumpkin_data::BlockStateId;
 use pumpkin_data::HorizontalFacingExt;
 use pumpkin_data::block_properties::{ChestLikeProperties, ChestType, HorizontalFacing};
 use pumpkin_data::entity::EntityPose;
-use pumpkin_data::loot_table::get_loot_table;
 use pumpkin_data::sound::Sound;
 use pumpkin_data::{Block, BlockDirection, translation};
 use pumpkin_inventory::Inventory;
@@ -35,7 +34,6 @@ use crate::entity::passive::cat::CatEntity;
 use crate::entity::passive::tamable::TamableAnimal;
 use crate::entity::player::Player;
 use crate::world::World;
-use crate::world::loot::{LootContextParameters, fill_chest_inventory_handle};
 use pumpkin_data::BlockState;
 
 struct ChestScreenFactory {
@@ -137,8 +135,9 @@ fn placed_chest_impl<E: BlockEntity + 'static>(
 /// Computes the comparator output for a chest, combining both halves for double chests.
 fn get_chest_comparator_output(args: &GetComparatorOutputArgs<'_>) -> Option<u8> {
     let state = args.world.get_block_state_id(args.position);
-    let first_chest = args.world.get_block_entity(args.position);
-    let first_inventory = first_chest.and_then(BlockEntity::get_inventory)?;
+    let first_chest = args.world.get_block_entity(args.position)?;
+    first_chest.unpack_loot_for_access(args.world);
+    let first_inventory = first_chest.get_inventory()?;
 
     let chest_props = ChestLikeProperties::from_state_id(state);
     let connected_towards = match chest_props.r#type {
@@ -159,10 +158,14 @@ fn get_chest_comparator_output(args: &GetComparatorOutputArgs<'_>) -> Option<u8>
     }
 
     if let Some(direction) = connected_towards
-        && let Some(second_inventory) = args
+        && let Some(second_chest) = args
             .world
             .get_block_entity(&args.position.offset(direction.to_offset()))
-            .and_then(BlockEntity::get_inventory)
+        && {
+            second_chest.unpack_loot_for_access(args.world);
+            true
+        }
+        && let Some(second_inventory) = second_chest.get_inventory()
     {
         let double_inventory = if matches!(chest_props.r#type, ChestType::Right) {
             DoubleInventory::new(first_inventory, second_inventory)
@@ -181,8 +184,9 @@ fn get_chest_comparator_output(args: &GetComparatorOutputArgs<'_>) -> Option<u8>
 
 /// Returns a screen handler factory for opening a chest or double chest inventory.
 ///
-/// Unpacks deferred loot tables on first open (for non-spectator players) and combines
-/// connected inventories for double chests if neither chest half is obstructed.
+/// Vanilla order (`ChestBlock.getMenuProvider` / `ChestBlock$2$1.createMenu`): a blocked half yields no menu at all,
+/// then both halves must be unlockable (else the locked notification is sent from the middle of the pair), then both
+/// deferred loot tables are unpacked (non-spectators only) and the inventories are combined.
 fn get_chest_screen_handler_factory(
     args: GetScreenHandlerFactoryArgs<'_>,
 ) -> Option<Box<dyn ScreenHandlerFactory>> {
@@ -198,45 +202,7 @@ fn get_chest_screen_handler_factory(
         ChestType::Right => Some(chest_props.facing.rotate_counter_clockwise()),
     };
 
-    let unpack = |entity: &Arc<dyn BlockEntity>| {
-        if let Some((loot_key, seed)) = entity.take_loot_table()
-            && let Some(table) = get_loot_table(&loot_key)
-            && let Some(inv) = entity.clone().get_inventory()
-        {
-            args.player.trigger_advancement(
-                crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerGeneratesContainerLoot {
-                    loot_table_id: loot_key.clone(),
-                },
-            );
-            fill_chest_inventory_handle(
-                &inv,
-                &crate::world::loot::LootTableHandle::Static(table),
-                seed,
-                &LootContextParameters {
-                    world: Some(args.world),
-                    position: Some(args.position.to_f64()),
-                    this_entity: Some(args.player.as_ref()),
-                    luck: args
-                        .player
-                        .living_entity
-                        .get_attribute_value(&pumpkin_data::attributes::Attributes::LUCK)
-                        as f32,
-                    ..Default::default()
-                },
-            );
-            inv.mark_dirty();
-        }
-    };
-
-    // Unpack deferred loot table on first open (non-spectator only).
-    if !player_is_spectator && let Some(ref entity) = first_chest {
-        unpack(entity);
-    }
-
-    let first_loot_pending = first_chest
-        .as_ref()
-        .is_some_and(|entity| entity.has_loot_table());
-    let first_inventory = first_chest.and_then(BlockEntity::get_inventory)?;
+    let first_inventory = first_chest.clone().and_then(BlockEntity::get_inventory)?;
 
     if is_chest_blocked(args.world, args.position) {
         return None;
@@ -249,28 +215,64 @@ fn get_chest_screen_handler_factory(
         }
     }
 
-    // Both halves of a double chest are unpacked at once, like vanilla's CompoundContainer.
-    if !player_is_spectator
-        && let Some(direction) = connected_towards
-        && let Some(second) = args
-            .world
+    let second_chest = connected_towards.and_then(|direction| {
+        args.world
             .get_block_entity(&args.position.offset(direction.to_offset()))
+    });
+
+    // `canOpen` of both halves, before any loot is generated.
+    let halves = [first_chest.as_ref(), second_chest.as_ref()];
+    if halves
+        .iter()
+        .flatten()
+        .any(|entity| !entity.container_lock().can_unlock(args.player))
     {
-        unpack(&second);
+        let mut center = args.position.to_f64();
+        center.x += 0.5;
+        center.y += 0.5;
+        center.z += 0.5;
+        if let Some(direction) = connected_towards {
+            let offset = direction.to_offset();
+            center.x += f64::from(offset.x) / 2.0;
+            center.z += f64::from(offset.z) / 2.0;
+        }
+        let name = if connected_towards.is_some() {
+            pumpkin_macros::translate_cross!(
+                translation::java::CONTAINER_CHESTDOUBLE,
+                translation::bedrock::CONTAINER_CHESTDOUBLE
+            )
+        } else {
+            pumpkin_macros::translate_cross!(
+                translation::java::CONTAINER_CHEST,
+                translation::bedrock::CONTAINER_CHEST
+            )
+        };
+        crate::block::container_meta::LockCode::send_locked_notifications(
+            args.player,
+            center,
+            name,
+        );
+        return None;
     }
 
-    let loot_pending = first_loot_pending
-        || connected_towards.is_some_and(|direction| {
-            args.world
-                .get_block_entity(&args.position.offset(direction.to_offset()))
-                .is_some_and(|second| second.has_loot_table())
-        });
+    let loot_pending = halves
+        .iter()
+        .flatten()
+        .any(|entity| entity.has_loot_table());
 
-    let inventory = if let Some(direction) = connected_towards
-        && let Some(second_inventory) = args
-            .world
-            .get_block_entity(&args.position.offset(direction.to_offset()))
-            .and_then(BlockEntity::get_inventory)
+    // Both halves of a double chest are unpacked at once, like vanilla's CompoundContainer.
+    if !player_is_spectator {
+        for entity in halves.iter().flatten() {
+            crate::block::container_meta::unpack_loot_table(
+                Some(args.player),
+                args.world,
+                &entity.get_position(),
+                entity,
+            );
+        }
+    }
+
+    let inventory = if let Some(second_inventory) = second_chest.and_then(BlockEntity::get_inventory)
     {
         // Vanilla: chestType == ChestType.RIGHT ? DoubleBlockProperties.Type.FIRST : DoubleBlockProperties.Type.SECOND;
         if matches!(chest_props.r#type, ChestType::Right) {

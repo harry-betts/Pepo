@@ -83,6 +83,23 @@ public class LootOracle {
                 String[] c = p[2].split(":");
                 var origin = new net.minecraft.world.phys.Vec3(10.5, 64, -3.5);
                 net.minecraft.world.level.storage.loot.LootParams params;
+                if (c[0].equals("fill")) {
+                    // LootTable.fill(container, params, seed): getRandomItems + slot shuffle/split on the same random stream
+                    int size = Integer.parseInt(c[1]);
+                    var cont = new net.minecraft.world.SimpleContainer(size);
+                    for (int i = 2; i + 1 < c.length; i += 2) cont.setItem(Integer.parseInt(c[i]), new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(c[i + 1]))));
+                    var fp = b.withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
+                        .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+                    table.fill(cont, fp, Long.parseLong(p[1]));
+                    StringBuilder fsb = new StringBuilder("[");
+                    for (int i = 0; i < size; i++) {
+                        var it = cont.getItem(i);
+                        if (it.isEmpty()) continue;
+                        fsb.append("[").append(i).append(",").append(net.minecraft.world.item.ItemStack.CODEC.encodeStart(ops, it).result().map(Object::toString).orElse("\"ERR\"")).append("],");
+                    }
+                    out.println(l.trim() + "|" + fsb + "]");
+                    continue;
+                }
                 if (c[0].equals("chest")) {
                     params = b.withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
                         .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);

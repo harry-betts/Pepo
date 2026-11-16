@@ -153,6 +153,7 @@ impl BlockBehaviour for DropperBlock {
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
         let (_block, state) = args.world.get_block_and_state(args.position);
         if let Some(block_entity) = args.world.get_block_entity(args.position) {
+            block_entity.unpack_loot_for_access(args.world);
             let Some(dropper) = block_entity.as_any().downcast_ref::<DropperBlockEntity>() else {
                 return;
             };

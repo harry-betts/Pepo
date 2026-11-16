@@ -959,7 +959,7 @@ FULL_BE = ("minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker", "
 BE_KEYS = ("TransferCooldown", "lit_time_remaining", "lit_total_time", "cooking_time_spent", "cooking_total_time")
 
 
-def read_block_entities(chunks, ox):
+def read_block_entities(chunks, ox, full_all=False):
     """{(x, y, z): canonical string} of the block entities in the instance area: id, items, a few timing fields."""
     out = {}
     for cx in {(ox - 2) >> 4, (ox + 13) >> 4}:
@@ -968,7 +968,7 @@ def read_block_entities(chunks, ox):
             x, y, z = be.get("x"), be.get("y"), be.get("z")
             if not (ox - 2 <= x < ox + 14 and 0 <= z < 13 and Y0 - 1 <= y < Y0 + 7):
                 continue
-            if be.get("id") in FULL_BE:
+            if full_all or be.get("id") in FULL_BE:
                 # cooking block entities (ITEM-09): the complete saved tag (items with components, timers, RecipesUsed,
                 # campfire cooking arrays), only the position and the keep-packed flag dropped
                 full = {k: v for k, v in be.items() if k not in ("x", "y", "z", "keepPacked")}
@@ -1024,7 +1024,8 @@ def _compare(vc, pc, instances, show):
             continue
         v, p = read_box(vc, ox, build), read_box(pc, ox, build)
         # block entities are compared under a separate key space (y offset by 1000)
-        for src, dst in ((read_block_entities(vc, ox), v), (read_block_entities(pc, ox), p)):
+        full_all = name.startswith("cb_")  # MENU-06 container scenarios compare the complete saved tag
+        for src, dst in ((read_block_entities(vc, ox, full_all), v), (read_block_entities(pc, ox, full_all), p)):
             for (x, y, z), val in src.items():
                 dst[(x, y + 1000, z)] = val
         if name.startswith(("grav_anvil", "grav_chipped", "grav_fluid_anvil")):

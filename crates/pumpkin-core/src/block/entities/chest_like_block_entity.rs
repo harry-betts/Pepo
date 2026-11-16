@@ -18,9 +18,8 @@ macro_rules! impl_block_entity_for_chest {
             where
                 Self: Sized,
             {
-                // Read deferred loot-table fields first.
-                let loot_table_key = nbt.get_string("LootTable").map(|s| s.to_string());
-                let loot_table_seed = nbt.get_long("LootTableSeed").unwrap_or(0);
+                let (meta, has_loot_table) =
+                    $crate::block::container_meta::ContainerMeta::from_nbt(nbt);
 
                 let mut chest = Self {
                     position,
@@ -30,16 +29,10 @@ macro_rules! impl_block_entity_for_chest {
                     dirty: std::sync::atomic::AtomicBool::new(false),
                     comparator_dirty: std::sync::atomic::AtomicBool::new(false),
                     viewers: $crate::block::viewer::ViewerCountTracker::new(),
-                    loot_table: StdMutex::new(loot_table_key),
-                    loot_table_seed,
+                    meta,
                 };
 
                 // Only read saved items when there is no pending loot table.
-                let has_loot_table = chest
-                    .loot_table
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .is_some();
                 if !has_loot_table {
                     pumpkin_inventory::sync_read_items_from_nbt(
                         nbt,
@@ -56,22 +49,8 @@ macro_rules! impl_block_entity_for_chest {
             fn write_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
                 use pumpkin_inventory::Inventory;
 
-                let loot_table_key = {
-                    let guard = self
-                        .loot_table
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    guard.clone()
-                };
-
-                if let Some(key) = loot_table_key {
-                    // Persist deferred loot: write the key and seed; skip items.
-                    nbt.put_string("LootTable", key);
-                    if self.loot_table_seed != 0 {
-                        nbt.put_long("LootTableSeed", self.loot_table_seed);
-                    }
-                } else {
-                    // Loot has already been generated, so persist the actual items.
+                // Persist deferred loot (key + seed, no items) or, once generated, the actual items.
+                if !self.meta.write_nbt(nbt) {
                     self.write_inventory_nbt(nbt, true);
                 }
             }
@@ -110,12 +89,7 @@ macro_rules! impl_block_entity_for_chest {
 
             fn chunk_data_nbt(&self) -> Option<pumpkin_nbt::compound::NbtCompound> {
                 let mut nbt = pumpkin_nbt::compound::NbtCompound::new();
-                let has_loot_table = self
-                    .loot_table
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .is_some();
-                if !has_loot_table {
+                if !self.meta.has_loot_table() {
                     if let Ok(items) = self.items.try_read() {
                         pumpkin_inventory::sync_write_items_to_nbt(&*items, &mut nbt);
                     }
@@ -139,29 +113,36 @@ macro_rules! impl_block_entity_for_chest {
             }
 
             fn take_loot_table(&self) -> Option<(String, i64)> {
-                let mut guard = self
-                    .loot_table
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                guard.take().map(|key| (key, self.loot_table_seed))
+                self.meta.take_loot_table()
             }
 
             fn has_loot_table(&self) -> bool {
-                self.loot_table
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .is_some()
+                self.meta.has_loot_table()
+            }
+
+            /// Non-player access (comparator, hopper, dropper, dispenser): vanilla `getItem`/`removeItem`/`isEmpty` generate
+            /// the pending loot first (`unpackLootTable(null)`).
+            fn unpack_loot_for_access(&self, world: &$crate::world::World) {
+                if self.meta.has_loot_table()
+                    && let Some(entity) = world.get_block_entity(&self.position)
+                {
+                    $crate::block::container_meta::unpack_loot_table_for_access(
+                        world,
+                        &self.position,
+                        &entity,
+                    );
+                }
+            }
+
+            fn container_lock(&self) -> $crate::block::container_meta::LockCode {
+                self.meta.lock.clone()
             }
 
             fn apply_item_components(&self, stack: &ItemStack) {
                 if let Some(loot) = stack
                     .get_data_component::<pumpkin_data::data_component_impl::ContainerLootImpl>()
                 {
-                    *self
-                        .loot_table
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                        Some(loot.loot_table.clone());
+                    self.meta.set_loot_table(Some(loot.loot_table.clone()), 0);
                 }
                 if let Some(container) =
                     stack.get_data_component::<pumpkin_data::data_component_impl::ContainerImpl>()
@@ -288,17 +269,19 @@ macro_rules! impl_viewer_count_listener_for_chest {
             fn on_container_open(
                 &self,
                 world: &Arc<$crate::world::World>,
-                _position: &pumpkin_util::math::position::BlockPos,
+                position: &pumpkin_util::math::position::BlockPos,
             ) {
                 self.play_sound(world, true);
+                $crate::block::entities::container_game_event(world, position, true);
             }
 
             fn on_container_close(
                 &self,
                 world: &Arc<$crate::world::World>,
-                _position: &pumpkin_util::math::position::BlockPos,
+                position: &pumpkin_util::math::position::BlockPos,
             ) {
                 self.play_sound(world, false);
+                $crate::block::entities::container_game_event(world, position, false);
             }
 
             fn on_viewer_count_update(
@@ -343,7 +326,6 @@ macro_rules! impl_chest_helper_methods {
             #[must_use]
             pub fn new(position: pumpkin_util::math::position::BlockPos) -> Self {
                 use std::array::from_fn;
-                use std::sync::Mutex as StdMutex;
                 use std::sync::RwLock;
                 use std::sync::atomic::AtomicBool;
 
@@ -353,8 +335,7 @@ macro_rules! impl_chest_helper_methods {
                     dirty: AtomicBool::new(false),
                     comparator_dirty: AtomicBool::new(false),
                     viewers: $crate::block::viewer::ViewerCountTracker::new(),
-                    loot_table: StdMutex::new(None),
-                    loot_table_seed: 0,
+                    meta: $crate::block::container_meta::ContainerMeta::default(),
                 }
             }
 

@@ -19,6 +19,8 @@ pub struct ShulkerBoxBlockEntity {
     pub items: RwLock<[ItemStack; Self::INVENTORY_SIZE]>,
     pub dirty: AtomicBool,
     pub comparator_dirty: AtomicBool,
+    /// Lock and deferred loot table (vanilla `RandomizableContainerBlockEntity`).
+    pub meta: crate::block::container_meta::ContainerMeta,
 
     // Viewer
     pub viewers: ViewerCountTracker,
@@ -33,31 +35,63 @@ impl BlockEntity for ShulkerBoxBlockEntity {
         self.position
     }
 
+    /// Non-player access (comparator, hopper, dropper, dispenser): vanilla `getItem`/`removeItem`/`isEmpty` generate
+    /// the pending loot first (`unpackLootTable(null)`).
+    fn unpack_loot_for_access(&self, world: &crate::world::World) {
+        if self.meta.has_loot_table()
+            && let Some(entity) = world.get_block_entity(&self.position)
+        {
+            crate::block::container_meta::unpack_loot_table_for_access(
+                world,
+                &self.position,
+                &entity,
+            );
+        }
+    }
+
+    fn container_lock(&self) -> crate::block::container_meta::LockCode {
+        self.meta.lock.clone()
+    }
+
+    fn take_loot_table(&self) -> Option<(String, i64)> {
+        self.meta.take_loot_table()
+    }
+
+    fn has_loot_table(&self) -> bool {
+        self.meta.has_loot_table()
+    }
+
     fn from_nbt(nbt: &pumpkin_nbt::compound::NbtCompound, position: BlockPos) -> Self
     where
         Self: Sized,
     {
+        let (meta, has_loot_table) = crate::block::container_meta::ContainerMeta::from_nbt(nbt);
         let mut shulker_box = Self {
             position,
             items: RwLock::new(from_fn(|_| ItemStack::EMPTY.clone())),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
+            meta,
             viewers: ViewerCountTracker::new(),
         };
 
-        pumpkin_inventory::sync_read_items_from_nbt(
-            nbt,
-            shulker_box
-                .items
-                .get_mut()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
+        if !has_loot_table {
+            pumpkin_inventory::sync_read_items_from_nbt(
+                nbt,
+                shulker_box
+                    .items
+                    .get_mut()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            );
+        }
 
         shulker_box
     }
 
     fn write_nbt(&self, nbt: &mut NbtCompound) {
-        self.write_inventory_nbt(nbt, true);
+        if !self.meta.write_nbt(nbt) {
+            self.write_inventory_nbt(nbt, true);
+        }
     }
 
     fn tick(&self, world: &Arc<World>) {
@@ -162,13 +196,13 @@ impl BlockEntity for ShulkerBoxBlockEntity {
 
 impl ViewerCountListener for ShulkerBoxBlockEntity {
     fn on_container_open(&self, world: &Arc<World>, position: &BlockPos) {
+        super::container_game_event(world, position, true);
         Self::play_sound(world, position, 1);
-        // TODO: this.world.emitGameEvent(player, GameEvent.CONTAINER_OPEN, this.pos);
     }
 
     fn on_container_close(&self, world: &Arc<World>, position: &BlockPos) {
+        super::container_game_event(world, position, false);
         Self::play_sound(world, position, 0);
-        // TODO: this.world.emitGameEvent(player, GameEvent.CONTAINER_CLOSE, this.pos);
     }
 
     fn on_viewer_count_update(&self, world: &Arc<World>, position: &BlockPos, _old: u16, new: u16) {
@@ -188,6 +222,7 @@ impl ShulkerBoxBlockEntity {
             items: RwLock::new(from_fn(|_| ItemStack::EMPTY.clone())),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
+            meta: crate::block::container_meta::ContainerMeta::default(),
             viewers: ViewerCountTracker::new(),
         }
     }
@@ -204,7 +239,18 @@ impl ShulkerBoxBlockEntity {
             Sound::BlockShulkerBoxClose
         };
 
-        world.play_sound(sound, SoundCategory::Blocks, &position.to_f64());
+        // `Level.playSound(null, pos, sound, BLOCKS, 0.5F, random * 0.1F + 0.9F)`: block centre, volume 0.5.
+        let center = position.to_f64();
+        let mut rng = pumpkin_util::random::xoroshiro128::Xoroshiro::from_seed(
+            pumpkin_util::random::get_seed(),
+        );
+        world.play_sound_fine(
+            sound,
+            SoundCategory::Blocks,
+            &pumpkin_util::math::vector3::Vector3::new(center.x + 0.5, center.y + 0.5, center.z + 0.5),
+            0.5,
+            pumpkin_util::random::RandomImpl::next_f32(&mut rng) * 0.1 + 0.9,
+        );
     }
 }
 

@@ -457,7 +457,7 @@ fn integer_matches(actual: i32, expected: &Value) -> bool {
                     value.as_i64().is_some_and(|value| match key {
                         "min" => i64::from(actual) >= value,
                         "max" => i64::from(actual) <= value,
-                        _ => false,
+                        _ => true,
                     })
                 })
             })
@@ -570,7 +570,7 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
         return false;
     };
     predicate.iter().all(
-        |(key, expected)| match key.strip_prefix("minecraft:").unwrap_or(key) {
+        |(key, expected)| match key.as_str() {
             "items" => holder_set_matches(expected, |name| {
                 let actual_item = if tool.is_empty() {
                     &pumpkin_data::item::Item::AIR
@@ -616,9 +616,81 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
                     }
                 })
             }),
-            _ => false,
+            // The vanilla `ItemPredicate` codec ignores unknown fields.
+            _ => true,
         },
     )
+}
+
+/// Whether vanilla's `ItemPredicate.CODEC` would accept this predicate (used by container locks: a lock the codec
+/// rejects is dropped, `LockCode.fromTag` falls back to `NO_LOCK`).
+pub(super) fn item_predicate_valid(predicate: &Value) -> bool {
+    fn ints_valid(v: &Value) -> bool {
+        if v.is_i64() {
+            return true;
+        }
+        let Some(o) = v.as_object() else {
+            return false;
+        };
+        let bound = |k: &str| match o.get(k) {
+            None => Some(None),
+            Some(b) => b.as_i64().map(Some),
+        };
+        match (bound("min"), bound("max")) {
+            (Some(Some(min)), Some(Some(max))) => min <= max,
+            (Some(_), Some(_)) => true,
+            _ => false,
+        }
+    }
+    fn items_valid(v: &Value) -> bool {
+        let one = |name: &Value| {
+            name.as_str().is_some_and(|name| {
+                name.strip_prefix('#').map_or(false, |tag| {
+                    pumpkin_data::item::Item::AIR.is_tagged_with(tag).is_some()
+                }) || (!name.starts_with('#') && pumpkin_data::item::Item::from_registry_key(
+                        name.strip_prefix("minecraft:").unwrap_or(name),
+                    )
+                    .is_some())
+            })
+        };
+        v.as_array().map_or_else(|| one(v), |names| names.iter().all(one))
+    }
+    const PREDICATE_TYPES: &[&str] = &[
+        "damage",
+        "enchantments",
+        "stored_enchantments",
+        "custom_data",
+        "potion_contents",
+        "container",
+        "bundle_contents",
+        "firework_explosion",
+        "fireworks",
+        "writable_book_content",
+        "written_book_content",
+        "attribute_modifiers",
+        "trim",
+        "jukebox_playable",
+    ];
+    let Some(object) = predicate.as_object() else {
+        return false;
+    };
+    object.iter().all(|(key, expected)| match key.as_str() {
+        "items" => items_valid(expected),
+        "count" => ints_valid(expected),
+        "components" => expected.as_object().is_some_and(|components| {
+            components.iter().all(|(key, value)| {
+                DataComponent::try_from_name(key).is_some_and(|component| {
+                    json_to_nbt(value).is_some_and(|tag| read_data(component, &tag).is_some())
+                })
+            })
+        }),
+        "predicates" => expected.as_object().is_some_and(|predicates| {
+            predicates.keys().all(|key| {
+                PREDICATE_TYPES.contains(&key.strip_prefix("minecraft:").unwrap_or(key))
+            })
+        }),
+        _ => true,
+    })
 }
 
 fn get_item_data_component(
@@ -698,7 +770,10 @@ fn match_damage(tool: &ItemStack, requirements: &Value) -> bool {
     let damage_taken = tool
         .get_data_component::<DamageImpl>()
         .map_or(0, |d| d.damage);
-    let max_durability = tool.get_max_damage().unwrap_or(0);
+    // vanilla `DamagePredicate`: an item without `max_damage` never matches
+    let Some(max_durability) = tool.get_max_damage() else {
+        return false;
+    };
     let durability_left = (max_durability - damage_taken).max(0);
 
     req.iter()

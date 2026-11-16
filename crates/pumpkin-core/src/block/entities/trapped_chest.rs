@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex as StdMutex, RwLock, atomic::AtomicBool};
+use std::sync::{Arc, RwLock, atomic::AtomicBool};
 
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_util::math::position::BlockPos;
@@ -17,10 +17,8 @@ pub struct TrappedChestBlockEntity {
     // Viewer
     viewers: ViewerCountTracker,
 
-    /// Pending loot-table key. Set during generation; cleared on first open.
-    pub loot_table: StdMutex<Option<String>>,
-    /// Seed used for deterministic loot generation.
-    pub loot_table_seed: i64,
+    /// Lock and deferred loot table (vanilla `RandomizableContainerBlockEntity`).
+    pub meta: crate::block::container_meta::ContainerMeta,
 }
 
 impl TrappedChestBlockEntity {
