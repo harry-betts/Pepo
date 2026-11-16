@@ -1072,6 +1072,24 @@ mod tests {
     }
 
     #[test]
+    fn single_block_updates_touch_only_their_own_heightmap_column() {
+        use crate::chunk::ChunkHeightmapType::{MotionBlocking, WorldSurface};
+
+        let chunk = super::ChunkData::empty(0, 0);
+        let min_y = chunk.section.min_y;
+        chunk.set_block_absolute_y(3, 10, 5, Block::CAULDRON.default_state.id);
+        chunk.set_block_absolute_y(4, 20, 6, Block::STONE.default_state.id);
+        let hm = chunk.heightmap.lock().unwrap();
+        // 26.3 `#blocks_motion_in_heightmap` includes cauldrons
+        assert_eq!(hm.get(MotionBlocking, 3, 5, min_y), 10);
+        assert_eq!(hm.get(WorldSurface, 3, 5, min_y), 10);
+        assert_eq!(hm.get(MotionBlocking, 4, 6, min_y), 20);
+        // the columns a swapped (x, z, y) argument order would have written
+        assert_eq!(hm.get(MotionBlocking, 3, 10 & 15, min_y), min_y - 1);
+        assert_eq!(hm.get(MotionBlocking, 4, 20 & 15, min_y), min_y - 1);
+    }
+
+    #[test]
     fn heightmap_is_opaque() {
         use crate::chunk::ChunkHeightmapType;
 
