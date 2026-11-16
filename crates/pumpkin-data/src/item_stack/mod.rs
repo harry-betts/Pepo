@@ -1066,11 +1066,10 @@ mod tests {
         };
 
         assert_eq!(read_count(1).unwrap().item_count, 1);
-        assert_eq!(read_count(255).unwrap().item_count, 255);
-        // Preserve the existing zero-count/empty-stack interpretation.
-        assert!(read_count(0).unwrap().is_empty());
-        for count in [-1, 256, i32::MAX] {
-            assert!(read_count(count).is_none(), "count {count} must not wrap");
+        assert_eq!(read_count(99).unwrap().item_count, 99);
+        // vanilla's count codec is an int range 1..=99; anything outside it reads as the default 1
+        for count in [0, 100, 255, -1, 256, i32::MAX] {
+            assert_eq!(read_count(count).unwrap().item_count, 1, "count {count}");
         }
     }
 
@@ -1276,8 +1275,10 @@ mod tests {
                 .name
                 .to_text_component()
                 .get_text(),
-            "filled_map.mansion"
+            "Woodland Explorer Map"
         );
+        // the translation key itself is what gets saved, not the resolved text
+        assert!(format!("{compound:?}").contains("filled_map.mansion"));
     }
 
     #[test]
