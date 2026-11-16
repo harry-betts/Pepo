@@ -27,7 +27,7 @@ def mob06a_pillager_crossbow(S):
     S.summon("pillager", 0.5, 0, 9.5, f"{P},equipment:{{{eq('mainhand', 'crossbow')}}},Rotation:[180f,0f]")
     tough(S, "Pi")
     S.watch(bot, "arrow#1", "present", mode="ever")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob06b_vindicator(S):
@@ -36,7 +36,7 @@ def mob06b_vindicator(S):
     bot = S.bot("Vi", 0.5, 0, 0.5, yaw=0)
     S.summon("vindicator", 0.5, 0, 6.5, f"{P},equipment:{{{eq('mainhand', 'iron_axe')}}}")
     tough(S, "Vi")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob06c_evoker_spells(S):
@@ -73,7 +73,7 @@ def mob06f_ravager(S):
     bot = S.bot("Ra", 0.5, 0, 0.5, yaw=0)
     S.summon("ravager", 0.5, 0, 7.5, f"{P}")
     tough(S, "Ra")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob06g_vex(S):
@@ -83,7 +83,7 @@ def mob06g_vex(S):
     S.summon("vex", 0.5, 1, 6.5, f"{P}")
     v2 = S.summon("vex", 6.5, 1, 6.5, f"{P},NoAI:1b,life_ticks:5")
     tough(S, "Vx")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
     S.record(v2, "Health", mode="changed")
 
 
@@ -171,7 +171,7 @@ def mob08g_piglin_brute(S):
     S.cmd("item replace entity {bot:Bt} armor.head with golden_helmet", tick=0)
     S.summon("piglin_brute", 0.5, 0, 6.5, f"{P},IsImmuneToZombification:1b,equipment:{{{eq('mainhand', 'golden_axe')}}}")
     tough(S, "Bt")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 # --------------------------------------------------------------------------------------------- MOB-09 hoglin, strider
@@ -313,7 +313,7 @@ def mob14b_warden_attack(S):
     tough(S, "Wd")
     S.cmd("item replace entity {bot:Wd} hotbar.0 with snowball 16", tick=1)
     S.every(10, 100, lambda T: T.bot(bot).use_item(), step=10)
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob15a_creaking_frozen(S):
@@ -333,7 +333,7 @@ def mob16b_phantom(S):
     bot = S.bot("Ph", 0.5, 0, 0.5, yaw=0)
     S.summon("phantom", 0.5, 10, 6.5, f"{P}")
     tough(S, "Ph")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob16c_phantom_sun(S):
@@ -358,7 +358,7 @@ def mob17a_guardian_beam(S):
     bot = S.bot("Gu", 0.5, 0, 0.5, yaw=0)
     g = S.summon("guardian", 0.5, 1, 6.5, f"{P}")
     tough(S, "Gu")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
     S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="ever")
 
 
@@ -369,7 +369,7 @@ def mob17b_guardian_thorns(S):
     bot = S.bot("Th", 0.5, 0, 0.5, yaw=0)
     g = S.summon("guardian", 0.5, 0, 2.5, f"{P},NoAI:1b")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(g)), T.bot(bot).attack(T.eid(g))))
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob17c_elder_fatigue(S):
@@ -560,7 +560,7 @@ def mob25f_killer_rabbit(S):
     bot = S.bot("Kr", 0.5, 0, 0.5, yaw=0)
     S.summon("rabbit", 0.5, 0, 5.5, f"{P},RabbitType:99")
     tough(S, "Kr")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob25g_panda_aggressive(S):
@@ -571,7 +571,7 @@ def mob25g_panda_aggressive(S):
     tough(S, "Pd")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(pd)), T.bot(bot).attack(T.eid(pd))))
     S.record(pd, "@target", mode="seq")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob25h_polar_bear(S):
@@ -581,7 +581,7 @@ def mob25h_polar_bear(S):
     S.summon("polar_bear", 0.5, 0, 6.5, f"{P}")
     S.summon("polar_bear", 2.5, 0, 6.5, f"{P},Age:-24000,NoAI:1b")
     tough(S, "Pb")
-    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob25e_goat_horns(S):
