@@ -353,7 +353,7 @@ impl CommandSender {
                 player.world(),
                 Some(player.clone()),
                 player.position(),
-                player.rotation().into(),
+                Vector2::new(player.rotation().1, player.rotation().0),
                 player.get_display_name().get_text(),
                 player.get_display_name(),
                 server.clone(),

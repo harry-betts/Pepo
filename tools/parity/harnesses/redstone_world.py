@@ -9,6 +9,7 @@ delayed lamp-off, ...). Use `--show N` for more differing positions.
 import collections
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -856,11 +857,49 @@ def full_script(instances):
     return lines
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\")
+_FB = re.compile(r"for #fb([be]) to (\d+)")
+
+
+def extract_feedback(lines, vanilla):
+    """Command feedback text between the `say ~FBB<ox>~` / `say ~FBE<ox>~` markers of cmdx instances -> {ox: [line, ...]}."""
+    out, cur = {}, None
+    for line in lines:
+        line = _ANSI.sub("", line.rstrip("\n"))
+        if vanilla:
+            m = re.match(r"^\[[^\]]*\] \[[^\]]*\]: (.*)$", line)
+            if not m:
+                continue
+            if not m.group(1).startswith("System chat: "):
+                continue  # server log noise (serialization errors, ...), not command feedback
+            line = m.group(1).removeprefix("System chat: ")
+        mk = _FB.search(line)
+        if mk:
+            if mk.group(1) == "b":
+                cur = out.setdefault(int(mk.group(2)), [])
+            else:
+                cur = None
+            continue
+        if cur is not None and line.strip():
+            cur.append(line.strip())
+    return out
+
+
+CMDX_PACK = Path(__file__).resolve().parent.parent / "scenarios" / "cmdx_pack"
+
+
+def _install_cmdx_pack(instances, dst_datapacks):
+    """cmdx_* instances call functions of the `cmdx_pack` datapack (tools/parity/scenarios/cmdx_pack), same pack on both sides."""
+    if any(n.startswith("cmdx_") for n, _, _ in instances):
+        shutil.copytree(CMDX_PACK, dst_datapacks / "cmdx_pack", dirs_exist_ok=True)
+
+
 def vanilla_run(root, seed, instances, fresh):
     marker = root / ".redstone_done"
     if marker.exists() and not fresh:
         return root / "world"
     shutil.rmtree(root, ignore_errors=True)
+    _install_cmdx_pack(instances, root / "world" / "datapacks")
     srv = vanilla_world.Server(root, seed, extra_props={"pause-when-empty-seconds": "-1"})
     try:
         srv.wait_for("Done (", 300)
@@ -905,6 +944,8 @@ def vanilla_run(root, seed, instances, fresh):
     finally:
         srv.stop()
     marker.write_text("ok")
+    (root / "feedback.json").write_text(json.dumps(extract_feedback(srv.log, vanilla=True)))
+    (root / "console.log").write_text("".join(srv.log))
     return root / "world"
 
 
@@ -914,13 +955,16 @@ def pumpkin_run(lab, vroot, instances, tag="", probe=None):
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
     shutil.copytree(vroot / "data", root / "data")
+    _install_cmdx_pack(instances, root / "datapacks")
     lines = full_script(instances)
     sp = lab.LOCAL / "corpus" / f"redstone_script{tag}.txt"
     sp.parent.mkdir(parents=True, exist_ok=True)
     sp.write_text("\n".join(lines) + "\n")
-    r = subprocess.run([str(probe or lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True)
+    env = dict(os.environ, PARITY_FEEDBACK="1") if os.environ.get("CMDX_FEEDBACK", "1") != "0" and any(n.startswith("cmdx_") for n, _, _ in instances) else None
+    r = subprocess.run([str(probe or lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True, env=env)
     if r.returncode:
         raise RuntimeError(f"pumpkin redstone failed (shard {tag}):\n{r.stderr[-3000:]}")
+    (root / "feedback.json").write_text(json.dumps(extract_feedback(r.stdout.splitlines(), vanilla=False)))
     return root, r.stderr
 
 
@@ -1012,7 +1056,8 @@ def _make_shards(lab, instances, count):
 
 
 def _shard_key(lab, instances):
-    return lab.sha(lab.jar_id(), SEED, "v7", json.dumps([(n, t, getattr(b, "span", 1), getattr(b, "deep", 1), getattr(b, "top", 0)) for n, b, t in instances]), [b(0) for _, b, _ in instances])[:12]
+    pack = sorted((str(f.relative_to(CMDX_PACK)), f.read_text()) for f in CMDX_PACK.rglob("*") if f.is_file())
+    return lab.sha(lab.jar_id(), SEED, "v7", *([pack] if any(n.startswith("cmdx_") for n, _, _ in instances) else []), json.dumps([(n, t, getattr(b, "span", 1), getattr(b, "deep", 1), getattr(b, "top", 0)) for n, b, t in instances]), [b(0) for _, b, _ in instances])[:12]
 
 
 def _compare(vc, pc, instances, show):
@@ -1096,6 +1141,22 @@ def _shard_job(si):
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
     pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
     bad_list = [b for b in _compare(vc, pc, instances, 8) if (b[0], b[1]) not in unstable]
+    if os.environ.get("CMDX_FEEDBACK", "1") != "0" and any(n.startswith("cmdx_") for n, _, _ in instances):
+        # feedback text of the observed command (cmdx_*): compared in addition to blocks; CMDX_FEEDBACK=1
+        try:
+            vf = json.loads((vroot.parent / "feedback.json").read_text())
+            pf = json.loads((proot / "feedback.json").read_text())
+        except Exception as e:
+            vf, pf = {}, {}
+            print(f"  note: no feedback files ({e!r})", flush=True)
+        dump = os.environ.get("CMDX_FEEDBACK_DUMP")
+        for idx, (name, build, ticks) in enumerate(instances):
+            ox = str(idx * 16 + 2)
+            if dump and name.startswith("cmdx_"):
+                with open(dump, "a") as fh:
+                    fh.write(json.dumps([name, vf.get(ox), pf.get(ox), next((c.split(" run ", 1)[1] for c in build(int(ox)) if c.startswith("execute store success score #s")), "")]) + "\n")
+            if name.startswith("cmdx_") and (name, ticks) not in unstable and vf.get(ox, []) != pf.get(ox, []):
+                bad_list.append((name, ticks, [(("feedback",), " | ".join(vf.get(ox, [])) or "<none>", " | ".join(pf.get(ox, [])) or "<none>")]))
     return si, len(instances), bad_list, perr, sorted(unstable)
 
 

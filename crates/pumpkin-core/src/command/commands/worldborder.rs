@@ -76,7 +76,7 @@ fn set_size(
         if distance < 1.0 {
             return Err(ERROR_TOO_SMALL.create_without_context());
         }
-        if distance > 5.999_997e7 {
+        if distance > 5.999_996_8e7 {
             return Err(ERROR_TOO_BIG.create_without_context());
         }
 
@@ -384,7 +384,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 literal("add").then(
                     argument(
                         "distance",
-                        DoubleArgumentType::new(-5.999_997e7, 5.999_997e7),
+                        DoubleArgumentType::new(-5.999_996_8e7, 5.999_996_8e7),
                     )
                     .executes(SetSizeExecutor {
                         is_add: true,
@@ -402,7 +402,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 literal("set").then(
                     argument(
                         "distance",
-                        DoubleArgumentType::new(-5.999_997e7, 5.999_997e7),
+                        DoubleArgumentType::new(-5.999_996_8e7, 5.999_996_8e7),
                     )
                     .executes(SetSizeExecutor {
                         is_add: false,

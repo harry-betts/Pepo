@@ -59,7 +59,6 @@ use crate::entity::r#type::from_type;
 use crate::world::loot::{LootContextParameters, evaluate_predicate};
 use crate::world::scoreboard::Scoreboard;
 use crate::world::stopwatches::Stopwatches;
-use pumpkin_command::source::{ResultValueTaker, ReturnValue, ReturnValueCallable};
 use pumpkin_data::translation;
 use pumpkin_inventory::Inventory;
 use pumpkin_nbt::tag::NbtTag;
@@ -120,7 +119,7 @@ fn execute_at_modifier(context: &CommandContext) -> crate::command::node::Redire
         let entity = target.get_entity();
         let mut source = context.source.as_ref().clone();
         source.position = entity.pos.load();
-        source.rotation = Vector2::new(entity.yaw.load(), entity.pitch.load());
+        source.rotation = Vector2::new(entity.pitch.load(), entity.yaw.load());
         source.world = Some(entity.world.load().clone());
         sources.push(Arc::new(source));
     }
@@ -206,7 +205,7 @@ fn execute_rotated_as_modifier(
     for target in targets {
         let entity = target.get_entity();
         let mut source = context.source.as_ref().clone();
-        source.rotation = Vector2::new(entity.yaw.load(), entity.pitch.load());
+        source.rotation = Vector2::new(entity.pitch.load(), entity.yaw.load());
         sources.push(Arc::new(source));
     }
     Ok(sources)
@@ -256,42 +255,23 @@ fn execute_unless_predicate_modifier(context: &CommandContext) -> RedirectModifi
 fn execute_function_condition(context: &CommandContext, expected: bool) -> RedirectModifierResult {
     let function = FunctionArgumentType::get(context, "name")?;
     let server = context.server();
-    let results = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let callback = Arc::new(FunctionConditionResultCallback(results.clone()));
-    let function_source = context
-        .source
-        .as_ref()
-        .clone()
-        .with_command_result_taker(ResultValueTaker(vec![callback]));
     let outcome = server
         .datapack_manager
-        .execute_function_with_outcome(server, &function_source, function)
+        .execute_function_with_outcome(server, context.source.as_ref(), function)
         .map_err(|error| {
             ERROR_FUNCTION_CONDITION_INSTANTIATION.create_without_context(
                 TextComponent::text(error.function_name().to_owned()),
                 error.message_component(),
             )
         })?;
-    let _ = outcome;
-    let results = results
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    Ok(results
+    // Only functions that ran `return` yield a result; every result that passes the condition continues the chain.
+    Ok(outcome
+        .functions
         .iter()
+        .filter_map(|(_, returned)| *returned)
         .filter(|result| (result.result_value() != 0) == expected)
         .map(|_| context.source.clone())
         .collect())
-}
-
-struct FunctionConditionResultCallback(Arc<std::sync::Mutex<Vec<ReturnValue>>>);
-
-impl ReturnValueCallable for FunctionConditionResultCallback {
-    fn call(&self, value: ReturnValue) {
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(value);
-    }
 }
 
 fn execute_if_function_modifier(context: &CommandContext) -> RedirectModifierResult {
@@ -360,17 +340,8 @@ fn execute_facing_modifier(
     context: &CommandContext,
 ) -> crate::command::node::RedirectModifierResult {
     let pos = Vec3ArgumentType::get_vector3(context, "pos")?;
-    let mut source = context.source.as_ref().clone();
-
-    let dx = pos.x - source.position.x;
-    let dy = pos.y - source.position.y;
-    let dz = pos.z - source.position.z;
-
-    let xz_dist = dx.hypot(dz);
-    let yaw = (dz.atan2(dx).to_degrees() as f32) - 90.0;
-    let pitch = -(dy.atan2(xz_dist).to_degrees() as f32);
-
-    source.rotation = Vector2::new(yaw, pitch);
+    // vanilla `CommandSourceStack.facing`: from the source's anchor, rotation is (pitch, yaw)
+    let source = context.source.as_ref().clone().with_looking_at_pos(pos);
     Ok(vec![Arc::new(source)])
 }
 
@@ -379,24 +350,18 @@ fn execute_facing_entity_modifier(
 ) -> crate::command::node::RedirectModifierResult {
     let targets = EntityArgumentType::get_optional_entities(context, "targets")?;
     let anchor = EntityAnchorArgumentType::get(context, "anchor")?;
-    let mut sources = Vec::new();
-
-    for target in targets {
-        let target_pos = anchor.position_at_entity(target.get_entity());
-        let mut source = context.source.as_ref().clone();
-
-        let dx = target_pos.x - source.position.x;
-        let dy = target_pos.y - source.position.y;
-        let dz = target_pos.z - source.position.z;
-
-        let xz_dist = dx.hypot(dz);
-        let yaw = (dz.atan2(dx).to_degrees() as f32) - 90.0;
-        let pitch = -(dy.atan2(xz_dist).to_degrees() as f32);
-
-        source.rotation = Vector2::new(yaw, pitch);
-        sources.push(Arc::new(source));
-    }
-    Ok(sources)
+    Ok(targets
+        .iter()
+        .map(|target| {
+            Arc::new(
+                context
+                    .source
+                    .as_ref()
+                    .clone()
+                    .with_looking_at_entity(target, anchor),
+            )
+        })
+        .collect())
 }
 
 fn execute_if_block_modifier(
@@ -1307,7 +1272,11 @@ fn execute_on_owner_modifier(
         let world = context.source.world();
         if let Some(mob) = entity.get_mob() {
             if let Some(owner_uuid) = mob.get_owner_uuid() {
-                if let Some(owner) = world.get_player_by_uuid(owner_uuid) {
+                if let Some(owner) = world.get_entity_by_uuid(owner_uuid).or_else(|| {
+                    world
+                        .get_player_by_uuid(owner_uuid)
+                        .map(|player| player as Arc<dyn crate::entity::EntityBase>)
+                }) {
                     let mut source = context.source.as_ref().clone();
                     let name = owner.get_name().get_text();
                     let display_name = owner.get_display_name();
@@ -1423,10 +1392,21 @@ fn execute_on_controller_modifier(
     Ok(sources)
 }
 
+/// Vanilla `Relation.ORIGIN`: the owner of a `TraceableEntity` (projectiles here), not of a tamed animal.
 fn execute_on_origin_modifier(
     context: &CommandContext,
 ) -> crate::command::node::RedirectModifierResult {
-    execute_on_owner_modifier(context)
+    let mut sources = Vec::new();
+    if let Some(ref entity) = context.source.entity
+        && let Some(origin) = entity.get_owner_entity()
+    {
+        let mut source = context.source.as_ref().clone();
+        source.name = origin.get_name().get_text();
+        source.display_name = origin.get_display_name();
+        source.entity = Some(origin);
+        sources.push(Arc::new(source));
+    }
+    Ok(sources)
 }
 
 fn execute_on_passengers_modifier(

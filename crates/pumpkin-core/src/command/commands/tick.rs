@@ -2,6 +2,7 @@ use crate::command::argument_builder::{ArgumentBuilder, argument, command, liter
 use crate::command::argument_types::core::float::FloatArgumentType;
 use crate::command::argument_types::time::TimeArgumentType;
 use crate::command::context::command_context::CommandContext;
+use crate::command::errors::error_types::CommandErrorType;
 use crate::command::context::command_source::CommandSource;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
@@ -11,10 +12,20 @@ use crate::server::Server;
 use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
-use pumpkin_util::text::{
-    TextComponent,
-    color::{Color, NamedColor},
-};
+use pumpkin_util::text::TextComponent;
+
+static ERROR_SPRINT_STOP_FAIL: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_TICK_SPRINT_STOP_FAIL,
+    translation::java::COMMANDS_TICK_SPRINT_STOP_FAIL,
+);
+static ERROR_STEP_FAIL: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_TICK_STEP_FAIL,
+    translation::java::COMMANDS_TICK_STEP_FAIL,
+);
+static ERROR_STEP_STOP_FAIL: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_TICK_STEP_STOP_FAIL,
+    translation::java::COMMANDS_TICK_STEP_STOP_FAIL,
+);
 
 const DESCRIPTION: &str = "Controls or queries the game's ticking state.";
 const PERMISSION: &str = "minecraft:command.tick";
@@ -226,15 +237,7 @@ impl CommandExecutor for TickExecutor {
                     );
                     Ok(1)
                 } else {
-                    source.send_error(
-                        TextComponent::translate_cross(
-                            translation::java::COMMANDS_TICK_STEP_FAIL,
-                            translation::java::COMMANDS_TICK_STEP_FAIL,
-                            [],
-                        )
-                        .color(Color::Named(NamedColor::Red)),
-                    );
-                    Ok(0)
+                    Err(ERROR_STEP_FAIL.create_without_context())
                 }
             }
             SubCommand::StepTimed => {
@@ -250,15 +253,7 @@ impl CommandExecutor for TickExecutor {
                     );
                     Ok(1)
                 } else {
-                    source.send_error(
-                        TextComponent::translate_cross(
-                            translation::java::COMMANDS_TICK_STEP_FAIL,
-                            translation::java::COMMANDS_TICK_STEP_FAIL,
-                            [],
-                        )
-                        .color(Color::Named(NamedColor::Red)),
-                    );
-                    Ok(0)
+                    Err(ERROR_STEP_FAIL.create_without_context())
                 }
             }
             SubCommand::StepStop => {
@@ -273,15 +268,7 @@ impl CommandExecutor for TickExecutor {
                     );
                     Ok(1)
                 } else {
-                    source.send_error(
-                        TextComponent::translate_cross(
-                            translation::java::COMMANDS_TICK_STEP_STOP_FAIL,
-                            translation::java::COMMANDS_TICK_STEP_STOP_FAIL,
-                            [],
-                        )
-                        .color(Color::Named(NamedColor::Red)),
-                    );
-                    Ok(0)
+                    Err(ERROR_STEP_STOP_FAIL.create_without_context())
                 }
             }
             SubCommand::SprintTimed => {
@@ -302,15 +289,7 @@ impl CommandExecutor for TickExecutor {
                     );
                     Ok(1)
                 } else {
-                    source.send_error(
-                        TextComponent::translate_cross(
-                            translation::java::COMMANDS_TICK_SPRINT_STOP_FAIL,
-                            translation::java::COMMANDS_TICK_SPRINT_STOP_FAIL,
-                            [],
-                        )
-                        .color(Color::Named(NamedColor::Red)),
-                    );
-                    Ok(0)
+                    Err(ERROR_SPRINT_STOP_FAIL.create_without_context())
                 }
             }
         }

@@ -116,6 +116,14 @@ impl<S: CommandSource> CommandContext<'_, S> {
         }
     }
 
+    /// The text a parsed argument was read from, as typed.
+    #[must_use]
+    pub fn argument_input(&self, name: &str) -> Option<&str> {
+        self.arguments
+            .get(name)
+            .map(|argument| argument.range.substring_slice(&self.input))
+    }
+
     /// Returns the child immediately below this node.
     #[must_use]
     pub const fn get_child(&self) -> Option<&Arc<Self>> {
@@ -230,7 +238,7 @@ impl<'a, S: CommandSource> ContextChain<'a, S> {
     pub fn run_modifier(
         modifier: &CommandContext<'a, S>,
         source: &Arc<S>,
-        result_consumer: &dyn ResultConsumer<S>,
+        _result_consumer: &dyn ResultConsumer<S>,
         forked_mode: bool,
     ) -> Result<Vec<Arc<S>>, CommandSyntaxError> {
         let source_modifier = &modifier.modifier;
@@ -242,11 +250,10 @@ impl<'a, S: CommandSource> ContextChain<'a, S> {
         let context_to_use = modifier.with_source(source.clone());
         let mut result = source_modifier.sources(&context_to_use);
 
-        if result.is_err() {
-            result_consumer.on_command_completion(&context_to_use, ReturnValue::Failure);
-            if forked_mode {
-                result = Ok(vec![]);
-            }
+        // Vanilla's execution engine reports a failing modifier as an error only: result consumers (`execute store`)
+        // are not called, unlike in Brigadier's own `ContextChain.runModifier`.
+        if result.is_err() && forked_mode {
+            result = Ok(vec![]);
         }
 
         result

@@ -27,6 +27,10 @@ static ERROR_UNKNOWN_FUNCTION: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
 );
+static ERROR_NO_FUNCTIONS: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_FUNCTION_SCHEDULED_NO_FUNCTIONS,
+    translation::java::COMMANDS_FUNCTION_SCHEDULED_NO_FUNCTIONS,
+);
 static ERROR_FUNCTION_INSTANTIATION_FAILURE: CommandErrorType<2> = CommandErrorType::new(
     translation::java::COMMANDS_FUNCTION_INSTANTIATIONFAILURE,
     translation::java::COMMANDS_FUNCTION_INSTANTIATIONFAILURE,
@@ -38,19 +42,19 @@ static ERROR_ARGUMENT_NOT_COMPOUND: CommandErrorType<1> = CommandErrorType::new(
 
 fn nbt_tag_type_name(tag: &NbtTag) -> &'static str {
     match tag.get_type_id() {
-        0 => "TAG_End",
-        1 => "TAG_Byte",
-        2 => "TAG_Short",
-        3 => "TAG_Int",
-        4 => "TAG_Long",
-        5 => "TAG_Float",
-        6 => "TAG_Double",
-        7 => "TAG_Byte_Array",
-        8 => "TAG_String",
-        9 => "TAG_List",
-        10 => "TAG_Compound",
-        11 => "TAG_Int_Array",
-        12 => "TAG_Long_Array",
+        0 => "END",
+        1 => "BYTE",
+        2 => "SHORT",
+        3 => "INT",
+        4 => "LONG",
+        5 => "FLOAT",
+        6 => "DOUBLE",
+        7 => "BYTE[]",
+        8 => "STRING",
+        9 => "LIST",
+        10 => "COMPOUND",
+        11 => "INT[]",
+        12 => "LONG[]",
         _ => "unknown",
     }
 }
@@ -86,23 +90,25 @@ impl CommandExecutor for FunctionExecutor {
         let name_str = FunctionArgumentType::get(context, "name")?;
         let server = context.server();
 
-        let result = match self.0 {
-            FunctionArgs::None => server.datapack_manager.execute_function_with_outcome(
-                server,
-                &context.source,
-                name_str,
-            ),
-            FunctionArgs::Inline => {
-                let args = NbtCompoundArgumentType::get(context, "arguments")?.clone();
-                server
-                    .datapack_manager
-                    .execute_function_with_arguments_outcome(
-                        server,
-                        &context.source,
-                        name_str,
-                        &args,
-                    )
+        // an unknown function tag is an empty collection in vanilla (`scheduled.no_functions`), an unknown function is not
+        let ids = match server.datapack_manager.resolve_function_ids(name_str) {
+            Ok(ids) => ids,
+            Err(_) if name_str.starts_with('#') => Vec::new(),
+            Err(_) => {
+                return Err(ERROR_UNKNOWN_FUNCTION
+                    .create_without_context(TextComponent::text(name_str.to_string())));
             }
+        };
+        if ids.is_empty() {
+            return Err(ERROR_NO_FUNCTIONS.create_without_context(TextComponent::text(
+                name_str.trim_start_matches('#').to_string(),
+            )));
+        }
+        // vanilla evaluates the macro arguments first, then announces the scheduled functions, then instantiates and
+        // runs them
+        let arguments = match self.0 {
+            FunctionArgs::None => None,
+            FunctionArgs::Inline => Some(NbtCompoundArgumentType::get(context, "arguments")?.clone()),
             FunctionArgs::With { kind, has_path } => {
                 let accessor = kind.access(context, "source")?;
                 let tag = if has_path {
@@ -115,15 +121,33 @@ impl CommandExecutor for FunctionExecutor {
                     return Err(ERROR_ARGUMENT_NOT_COMPOUND
                         .create_without_context(TextComponent::text(nbt_tag_type_name(&tag))));
                 };
-                server
-                    .datapack_manager
-                    .execute_function_with_arguments_outcome(
-                        server,
-                        &context.source,
-                        name_str,
-                        &args,
-                    )
+                Some(args)
             }
+        };
+        let scheduled = if let [only] = ids.as_slice() {
+            TextComponent::translate_cross(
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_SINGLE,
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_SINGLE,
+                [TextComponent::text(only.clone())],
+            )
+        } else {
+            TextComponent::translate_cross(
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_MULTIPLE,
+                translation::java::COMMANDS_FUNCTION_SCHEDULED_MULTIPLE,
+                [TextComponent::text(ids.join(", "))],
+            )
+        };
+        context.source.send_feedback(scheduled, true);
+
+        let result = match &arguments {
+            None => server.datapack_manager.execute_function_with_outcome(
+                server,
+                &context.source,
+                name_str,
+            ),
+            Some(args) => server
+                .datapack_manager
+                .execute_function_with_arguments_outcome(server, &context.source, name_str, args),
         };
         let outcome = result.map_err(|error| match error {
             FunctionExecutionError::UnknownFunction(_) => ERROR_UNKNOWN_FUNCTION
@@ -133,39 +157,33 @@ impl CommandExecutor for FunctionExecutor {
                 error.message_component(),
             ),
         })?;
-        let executed_count = outcome.executed_count;
-        let command_result = outcome.return_value.map_or(executed_count as i32, |value| {
-            context.source.set_command_result_override(value);
-            value.result_value()
-        });
-
-        if name_str.starts_with('#') {
-            context.source.send_feedback(
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_MULTIPLE,
-                    [
-                        TextComponent::text(executed_count.to_string()),
-                        TextComponent::text(name_str.to_string()),
-                    ],
-                ),
-                true,
-            );
-        } else {
-            context.source.send_feedback(
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_FUNCTION_SUCCESS_SINGLE,
-                    [
-                        TextComponent::text(executed_count.to_string()),
-                        TextComponent::text(name_str.to_string()),
-                    ],
-                ),
-                true,
-            );
+        // A function that never ran `return` leaves the result consumers untouched (nothing is stored);
+        // one that did reports its value and, like vanilla, `Function <id> returned <value>`.
+        for (id, returned) in &outcome.functions {
+            if let Some(value) = returned {
+                context.source.send_feedback(
+                    TextComponent::translate_cross(
+                        translation::java::COMMANDS_FUNCTION_RESULT,
+                        translation::java::COMMANDS_FUNCTION_RESULT,
+                        [
+                            TextComponent::text(id.clone()),
+                            TextComponent::text(value.result_value().to_string()),
+                        ],
+                    ),
+                    true,
+                );
+            }
         }
-
-        Ok(command_result)
+        match outcome.return_value {
+            Some(value) => {
+                context.source.set_command_result_override(value);
+                Ok(value.result_value())
+            }
+            None => {
+                context.source.suppress_command_result();
+                Ok(0)
+            }
+        }
     }
 }
 
