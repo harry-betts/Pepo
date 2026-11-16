@@ -4491,8 +4491,23 @@ impl World {
         interaction: ExplosionInteraction,
         damage_calculator: Option<Arc<dyn ExplosionDamageCalculator>>,
     ) {
+        self.explode_full(position, power, false, interaction, damage_calculator);
+    }
+
+    /// Vanilla `Level.explode(source, x, y, z, power, fire, interaction)`: `fire` sets air above solid blocks alight.
+    pub fn explode_full(
+        self: &Arc<Self>,
+        position: Vector3<f64>,
+        power: f32,
+        fire: bool,
+        interaction: ExplosionInteraction,
+        damage_calculator: Option<Arc<dyn ExplosionDamageCalculator>>,
+    ) {
         let block_interaction = self.get_block_interaction(interaction);
-        let mut explosion = Explosion::new(power, position, block_interaction);
+        let mut explosion = Explosion::new(power, position, block_interaction).with_fire(fire);
+        if interaction == ExplosionInteraction::Mob {
+            explosion = explosion.from_mob();
+        }
         if let Some(calc) = damage_calculator {
             explosion = explosion.with_damage_calculator(calc);
         }
@@ -4552,7 +4567,8 @@ impl World {
             return;
         }
 
-        let block_count = explosion.explode(self);
+        let outcome = explosion.explode(self);
+        let block_count = outcome.block_count;
         let particle = explosion.particle();
         let sound = IdOr::<SoundEvent>::Id(explosion.sound() as u16);
         for player in self.players.load().iter() {
@@ -6639,6 +6655,15 @@ impl World {
         // vanilla `Block.popResource`: three `Mth.nextDouble(level.random, -0.25, 0.25)` draws, x then y then z.
         let spawn_pos = {
             let mut wr = self.world_random();
+            if world_random::parity_trace() {
+                eprintln!(
+                    "[parity-pop] {},{},{} random={:x}",
+                    pos.0.x,
+                    pos.0.y,
+                    pos.0.z,
+                    wr.random.state()
+                );
+            }
             let dx = wr.random.next_f64() * 0.5 - 0.25;
             let dy = wr.random.next_f64() * 0.5 - 0.25;
             let dz = wr.random.next_f64() * 0.5 - 0.25;
@@ -6812,20 +6837,28 @@ impl World {
         let half_width = width / 2.0;
         let spawn_area = 1.0 - width;
 
-        let mut rng = Xoroshiro::from_seed(get_seed());
-
-        // TODO: Use world random here: world.random.nextDouble()
-        let x = rng.next_f64().mul_add(spawn_area, x.floor()) + half_width;
-        let y = rng.next_f64().mul_add(spawn_area, y.floor());
-        let z = rng.next_f64().mul_add(spawn_area, z.floor()) + half_width;
+        // vanilla `Containers.dropItemStack`: the three spawn-offset draws happen before the loop (so even an empty stack
+        // advances `Level.random`), then `nextInt(21)` and three `triangle` draws per split stack, all from `level.random`.
+        let (x, y, z) = {
+            let mut wr = self.world_random();
+            let x = x.floor() + wr.random.next_f64() * spawn_area + half_width;
+            let y = y.floor() + wr.random.next_f64() * spawn_area;
+            let z = z.floor() + wr.random.next_f64() * spawn_area + half_width;
+            (x, y, z)
+        };
 
         while !stack.is_empty() {
-            let item = stack.split((rng.next_bounded_i32(21) + 10) as u8);
-            let velocity = Vector3::new(
-                rng.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
-                rng.next_triangular(Y_MODE, TRIANGULAR_DEVIATION),
-                rng.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
-            );
+            let (count, velocity) = {
+                let mut wr = self.world_random();
+                let count = (wr.random.next_bounded_i32(21) + 10) as u8;
+                let velocity = Vector3::new(
+                    wr.random.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
+                    wr.random.next_triangular(Y_MODE, TRIANGULAR_DEVIATION),
+                    wr.random.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
+                );
+                (count, velocity)
+            };
+            let item = stack.split(count);
 
             let entity = Entity::new(self.clone(), Vector3::new(x, y, z), &EntityType::ITEM);
             let entity = Arc::new(ItemEntity::new_with_velocity(entity, item, velocity, 10));

@@ -472,6 +472,43 @@ pub struct BlockEvent {
     pub data: u8,
 }
 
+/// Generates the loot of `block` at `pos` without spawning it (vanilla `BlockState.getDrops`).
+pub fn block_loot_stacks(
+    world: &Arc<World>,
+    block: &Block,
+    pos: &BlockPos,
+    params: &LootContextParameters,
+) -> Vec<ItemStack> {
+    let Some(loot_table) = block.loot_table.and_then(|key| world.get_loot_table(key)) else {
+        return Vec::new();
+    };
+    let seed: i64 = rand::random();
+    // Vanilla exposes the block entity's components to the loot function before
+    // evaluating drops. Applying them afterwards would bypass include/exclude
+    // filters (for example, decorated pots copy decorations, not contents).
+    let block_entity_components = params.block_entity_components.clone().or_else(|| {
+        let entity = world.get_block_entity(pos)?;
+        let item = pumpkin_data::item::Item::from_id(block.item_id)?;
+        let mut source = ItemStack::new(1, item);
+        entity.collect_item_components(&mut source);
+        Some(Arc::new(
+            source.patch.into_iter().filter_map(|(id, value)| value.map(|v| (id, v))).collect(),
+        ))
+    });
+    let params = LootContextParameters {
+        world: Some(world),
+        block_entity_components,
+        tool: Some(
+            params
+                .tool
+                .clone()
+                .unwrap_or_else(|| ItemStack::EMPTY.clone()),
+        ),
+        ..params.clone()
+    };
+    crate::world::loot::generate_loot_from_handle(&loot_table, seed, &params)
+}
+
 pub fn drop_loot(
     world: &Arc<World>,
     block: &Block,
@@ -479,32 +516,8 @@ pub fn drop_loot(
     experience: bool,
     params: &LootContextParameters,
 ) {
-    if let Some(loot_table) = block.loot_table.and_then(|key| world.get_loot_table(key)) {
-        let seed: i64 = rand::random();
-        // Vanilla exposes the block entity's components to the loot function before
-        // evaluating drops. Applying them afterwards would bypass include/exclude
-        // filters (for example, decorated pots copy decorations, not contents).
-        let block_entity_components = params.block_entity_components.clone().or_else(|| {
-            let entity = world.get_block_entity(pos)?;
-            let item = pumpkin_data::item::Item::from_id(block.item_id)?;
-            let mut source = ItemStack::new(1, item);
-            entity.collect_item_components(&mut source);
-            Some(Arc::new(
-                source.patch.into_iter().filter_map(|(id, value)| value.map(|v| (id, v))).collect(),
-            ))
-        });
-        let params = LootContextParameters {
-            world: Some(world),
-            block_entity_components,
-            tool: Some(
-                params
-                    .tool
-                    .clone()
-                    .unwrap_or_else(|| ItemStack::EMPTY.clone()),
-            ),
-            ..params.clone()
-        };
-        let items = crate::world::loot::generate_loot_from_handle(&loot_table, seed, &params);
+    {
+        let items = block_loot_stacks(world, block, pos, params);
         if !items.is_empty() {
             let mut event = crate::plugin::block::block_drop_item::BlockDropItemEvent {
                 block_pos: *pos,
