@@ -14,7 +14,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import station_menus as sm  # noqa: E402
-from station_menus import case, S, stk, pick, quick, CLOSE  # noqa: E402
+from station_menus import S, stk, pick, quick, CLOSE  # noqa: E402
+import station_menus  # noqa: E402
+
+
+def case(menu, setup, cursor, clicks_):
+    """`custom` 200: the oracle level holds the jar's brewing recipes too (BREWING_INPUTS / BREWING_REAGENTS property sets)."""
+    c = json.loads(station_menus.case(menu, setup, cursor, clicks_))
+    c["custom"] = 200
+    return json.dumps(c, separators=(",", ":"), sort_keys=True)
 
 NAME = "brewing_menu"
 AREA = "pumpkin-inventory brewing stand menu (slot rules, quickMoveStack)"
