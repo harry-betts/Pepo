@@ -74,7 +74,7 @@ impl ClientPacket for CMultiBlockUpdate {
 
             for (pos, state_id) in &self.updates {
                 let local_pos = pack_local_chunk_section(pos) as u64;
-                let raw_state_id = state_id.as_u16();
+                let raw_state_id = crate::java::multiversion::block_state(*version, state_id.as_u16());
                 let packed = (u64::from(raw_state_id) << 12) | (local_pos & 0xFFF);
                 write.write_var_long(&VarLong(packed as i64))?;
             }

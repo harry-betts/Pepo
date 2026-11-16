@@ -585,7 +585,7 @@ impl TrackedEntity {
             let target_id = target_entity.entity_id;
 
             if let ClientPlatform::Java(client) = player.client.as_ref() {
-                let version = CURRENT_MC_VERSION;
+                let version = client.wire_version();
                 let mut buf = Vec::new();
                 for meta in [
                     Metadata::new(
@@ -655,7 +655,7 @@ impl TrackedEntity {
         }
 
         if let ClientPlatform::Java(client) = player.client.as_ref() {
-            let version = CURRENT_MC_VERSION;
+            let version = client.wire_version();
             if let Some(non_default) = self
                 .entity
                 .get_entity()

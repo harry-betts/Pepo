@@ -57,7 +57,15 @@ impl ClientPacket for CWorldEvent {
         let mut write = write;
         write.write_i32_be(self.event)?;
         write.write_block_pos(&self.location, version)?;
-        write.write_i32_be(self.data)?;
+        // 2001 (block destroyed) carries a block state id.
+        let data = if self.event == 2001 {
+            u16::try_from(self.data).map_or(self.data, |id| {
+                i32::from(crate::java::multiversion::block_state(*version, id))
+            })
+        } else {
+            self.data
+        };
+        write.write_i32_be(data)?;
         write.write_bool(self.disable_relative_volume)?;
 
         Ok(())

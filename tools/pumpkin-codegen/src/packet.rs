@@ -117,7 +117,8 @@ pub(crate) fn build() -> TokenStream {
         use pumpkin_util::version::JavaMinecraftVersion;
 
         pub const CURRENT_MC_VERSION: JavaMinecraftVersion = #LATEST_VERSION;
-        pub const LOWEST_SUPPORTED_MC_VERSION: JavaMinecraftVersion = #LATEST_VERSION;
+        /// The oldest client version Pumpkin talks to natively (see `crate::multiversion`).
+        pub const LOWEST_SUPPORTED_MC_VERSION: JavaMinecraftVersion = crate::multiversion::LOWEST_NATIVE;
 
         #packet_id_struct
 
@@ -134,14 +135,41 @@ pub(crate) fn build() -> TokenStream {
 
 /// Generate the `PacketId` struct and impls.
 fn generate_struct<T>(_versions: &BTreeMap<JavaMinecraftVersion, T>) -> TokenStream {
+    let table_variants = crate::multiversion::PACKET_TABLES
+        .iter()
+        .map(|(name, _, _)| format_ident!("{}", name));
     quote! {
+        /// Which protocol phase and direction a packet id belongs to.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-        pub struct PacketId(pub i32);
+        #[repr(u8)]
+        pub enum PacketTable {
+            #(#table_variants,)*
+            /// Built from a bare id; never remapped.
+            Unknown,
+        }
+
+        /// A packet id in the current version, tagged with its table so it can be mapped to older versions.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct PacketId(pub i32, pub PacketTable);
 
         impl PacketId {
             /// Converts the requested protocol version into the corresponding packet ID.
+            ///
+            /// -1 when that version has no such packet. Versions without native support get the current id
+            /// (a translation plugin rewrites those).
             #[must_use]
-            pub const fn to_id(&self, _version: JavaMinecraftVersion) -> i32 {
+            #[inline]
+            pub const fn to_id(&self, version: JavaMinecraftVersion) -> i32 {
+                if let Some(tables) = crate::multiversion::tables(version) {
+                    let table = self.1 as usize;
+                    if table < tables.packets.len() {
+                        let ids = tables.packets[table];
+                        if self.0 >= 0 && (self.0 as usize) < ids.len() {
+                            return ids[self.0 as usize] as i32;
+                        }
+                    }
+                    return -1;
+                }
                 self.0
             }
         }
@@ -166,7 +194,7 @@ fn generate_struct<T>(_versions: &BTreeMap<JavaMinecraftVersion, T>) -> TokenStr
 
         impl From<i32> for PacketId {
             fn from(id: i32) -> Self {
-                Self(id)
+                Self(id, PacketTable::Unknown)
             }
         }
     }
@@ -358,12 +386,30 @@ fn generate_phase_modules(
         let mut consts_ts = TokenStream::new();
         let empty_map = BTreeMap::new();
         let packets_in_phase = phase_packets.get(phase_name).unwrap_or(&empty_map);
+        let full_phase = if phase_name == "config" {
+            "configuration"
+        } else {
+            phase_name
+        };
+        let direction = if is_serverbound {
+            "serverbound"
+        } else {
+            "clientbound"
+        };
+        let table = crate::multiversion::PACKET_TABLES
+            .iter()
+            .find(|(_, d, p)| *d == direction && *p == full_phase)
+            .map_or_else(
+                || format_ident!("Unknown"),
+                |(name, _, _)| format_ident!("{}", name),
+            );
 
         for (name, values) in packets_in_phase {
             let id = values.get(&LATEST_VERSION).copied().unwrap_or(-1);
             let const_name = format_ident!("{}", name);
             consts_ts.extend(quote! {
-                pub const #const_name: super::super::PacketId = super::super::PacketId(#id);
+                pub const #const_name: super::super::PacketId =
+                    super::super::PacketId(#id, super::super::PacketTable::#table);
             });
         }
 
