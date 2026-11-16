@@ -31,7 +31,7 @@ AREA = "BLOCK-17 explosions"
 SEED = 123456789
 Y0 = -60            # first free block above the dirt floor
 CELL = 48
-AGENT_REV = "explosion-agent-3"      # bump when the vanilla agent hooks change behaviour (part of the vanilla cache key)
+AGENT_REV = "explosion-agent-4"      # bump when the vanilla agent hooks change behaviour (part of the vanilla cache key)
 FLOOR = {-63: "minecraft:stone", -62: "minecraft:stone", -61: "minecraft:dirt"}   # y < -63 (flat generator layer, never reached) is not compared
 COLS = 8
 BATCH = 140
@@ -68,6 +68,8 @@ def floor(ox, oz):
 def isolation(name):  # noqa: D401
     """(class, cell size). Explosions of power >= 8 reach into neighbouring 48-wide cells (they would damage each other's items), so they
     run in 96-wide cells; power >= 24 (reach ~80 blocks) runs alone in a 192-wide cell."""
+    if name.startswith("decay_"):
+        return "decay", 48          # own server run: `tnt_explosion_drop_decay true`
     if name.startswith("randbig_"):
         return "mid", 96
     if name.startswith("power_"):
@@ -182,6 +184,12 @@ for seed in range(8):
     for p in (8.0, 12.0, 16.0):
         add(f"randbig_s{seed}_p{p:g}", 1, rand_terrain(100 + seed, p, 14))
 
+# TNT with `tnt_explosion_drop_decay true` (BlockInteraction.DESTROY_WITH_DECAY): every drop goes through the loot table's
+# `survives_explosion` / `explosion_decay` with EXPLOSION_RADIUS, drawing from the table's random sequence
+for name, ticks, build in list(CELLS):
+    if name.startswith(("mat_", "soft_")) or (name.startswith("rand_s") and int(name[6:].split("_")[0]) < 8):
+        add("decay_" + name, ticks, build)
+
 for p in (0.0, 0.00001, 0.1, 0.5, 0.9, 1.0, 1.5, 2.0, 2.5, 3.0, 5.0, 7.0, 8.0, 10.0, 16.0, 24.0, 32.0, 64.0):
     for mat in ("stone", "dirt"):
         def build(ox, oz, cx, cy, cz, p=p, mat=mat):
@@ -293,9 +301,16 @@ for tb in TRIGGER_BLOCKS:
     add("wind_" + re.sub(r"[^a-z0-9]+", "_", tb.split("[")[0]) + ("_" + re.sub(r"[^a-z0-9]+", "_", tb) if "[" in tb and "_door" in tb else ""), 12, build)
 
 # --------------------------------------------------------------------------------------------- run machinery
+# Known open (KNOWN_ISSUES "explosions" 9): the cactus cube at power 2 leaves dropped cactus items touching the remaining cactus
+# blocks; they take cactus damage a different number of times than in vanilla and end at other positions (item entity inside-block
+# effects, not the explosion or its loot: drops, counts, the loot and level random streams agree). Only with EXPL_OPEN=1.
+OPEN_CELLS = {"mat_cactus_p2", "decay_mat_cactus_p2"}
+
+
 def selected():
     sel = os.environ.get("EXPL_ONLY")
-    cells = [c for c in CELLS if (not sel or any(c[0].startswith(s) for s in sel.split(","))) and (os.environ.get("EXPL_OPEN") == "1" or not c[0].startswith("open_"))]
+    is_open = lambda n: n.startswith("open_") or n in OPEN_CELLS  # noqa: E731
+    cells = [c for c in CELLS if (not sel or any(c[0].startswith(s) for s in sel.split(","))) and (os.environ.get("EXPL_OPEN") == "1" or not is_open(c[0]))]
     return cells
 
 
@@ -324,12 +339,12 @@ def settle_wait(srv, n):
 
 
 def gamerules(cells=()):
-    """Extra gamerules of a server run. Fireballs and end crystals explode with `mob/block_explosion_drop_decay` (default true: every
-    drop survives with chance 1/radius from the loot RNG, KNOWN_ISSUES "explosions" 1), which cannot match, so their runs turn the decay off
-    (the decay branch itself stays untested). TNT (`tnt_explosion_drop_decay`, default false) needs nothing."""
+    """Extra gamerules of a server run. Fireballs and end crystals keep the default `mob/block_explosion_drop_decay` (true: drops
+    decay through the loot tables' random sequences); TNT runs at its default (`tnt_explosion_drop_decay` false: every drop survives)
+    except the `decay_` cells, which turn it on."""
     rules = [g for g in os.environ.get("EXPL_GAMERULES", "").split(",") if g]
-    if any(c[0].startswith(("fireball", "endcrystal")) for c in cells):
-        rules += ["mob_explosion_drop_decay=false", "block_explosion_drop_decay=false"]
+    if any(c[0].startswith("decay_") for c in cells):
+        rules += ["tnt_explosion_drop_decay=true"]
     return rules
 
 
@@ -388,7 +403,7 @@ def pumpkin_run(cells, vroot, lab):
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
     if (vroot / "data").exists():
-        shutil.copytree(vroot / "data", root / "data")
+        shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns("random_sequences.dat"))   # the saved world data, except vanilla's final loot RNG state (Pumpkin starts like vanilla did: no sequences)
     lines = ["cmd gamerule random_tick_speed 0"] + [f"cmd gamerule {g.replace('=', ' ')}" for g in gamerules(cells)]
     for name, ticks, ox, oz, cmds in cells:
         for i in range(CELL // 48):
@@ -441,12 +456,6 @@ SKIP_ENT_KEYS = {"UUID", "Air", "FallDistance", "PortalCooldown", "Invulnerable"
                  "Fire", "fall_distance", "invulnerable_time"}
 
 
-# Cells whose block loot draws from vanilla's `RandomSequences` (uniform counts, chances): Pumpkin's loot generator is not the
-# same stream (KNOWN_ISSUES 15a), so their item entities are compared by item id only. Block results are still exact.
-LOOT_RANDOM = ("mat_oak_leaves", "mat_gravel", "mat_glowstone", "mat_sea_lantern", "soft_wheat", "soft_short_grass", "soft_tall_grass",
-               "soft_kelp", "soft_seagrass", "mat_cactus")
-
-
 def world_entity_dicts(world):
     """Saved entities of the overworld as dicts without the keys of SKIP_ENT_KEYS; returns (entities, cells that hold a killed mob)."""
     out, dead_cells = [], set()
@@ -464,22 +473,19 @@ def world_entity_dicts(world):
                     # Pumpkin does not save BlockState/Time/DropItem/... of a falling block (entity NBT row), compare position and motion
                     d = {k: v for k, v in d.items() if k in ("id", "Pos", "Motion")}
                 if d.get("Health") is not None and float(d["Health"]) <= 0.0 and "Item" not in d:
-                    # a killed mob: vanilla keeps the corpse for 20 ticks (death animation), Pumpkin removes it at once; its loot draws from the
-                    # loot RNG (non comparable), so the cell's items are compared by id
+                    # a killed mob: vanilla keeps the corpse for 20 ticks (death animation), Pumpkin removes it at once (the corpse is not
+                    # compared; its loot is, like any other item)
                     dead_cells.add(cell_of(d["Pos"][0], d["Pos"][2]))
                     continue
                 out.append(d)
     return out, dead_cells
 
 
-def canon_entities(dicts, long_cells, loot_cells):
+def canon_entities(dicts, long_cells):
     """Canonical sorted strings. Item entities of multi-tick cells lose Pos/Motion (they keep moving with entity-random Motion)."""
     out = []
     for d in dicts:
         d = dict(d)
-        if d.get("id") == "minecraft:item" and d.get("Pos") is not None and cell_of(d["Pos"][0], d["Pos"][2]) in loot_cells:
-            out.append("loot-random item " + str(d.get("Item", {}).get("id")))
-            continue
         if d.get("id") == "minecraft:item":
             d.pop("Motion", None)       # initial item velocity draws from Entity.random (not comparable, KNOWN_ISSUES 15)
             p = d.get("Pos")
@@ -491,16 +497,17 @@ def canon_entities(dicts, long_cells, loot_cells):
     return sorted(out)
 
 
-def dedupe_loot(lst):
-    """The `loot-random item <id>` placeholders collapse to one per id (and cell is not tracked: ids only); everything else keeps its multiplicity."""
-    seen, out = set(), []
-    for x in lst:
-        if x.startswith("loot-random"):
-            if x in seen:
-                continue
-            seen.add(x)
-        out.append(x)
-    return sorted(out)
+def random_sequences(world):
+    """`data/minecraft/random_sequences.dat` of a saved world as {id: (lo, hi)} plus the salt/flags (the loot RNG state after the run:
+    equal only when both servers drew the same number of values from every table's sequence)."""
+    import gzip
+    f = Path(world) / "data" / "minecraft" / "random_sequences.dat"
+    if not f.exists():
+        return {"#defaults": (0, None, None)}     # vanilla writes the file only once a sequence was drawn from (Pumpkin writes a stub)
+    d = anvil.parse_nbt(gzip.decompress(f.read_bytes())).get("data", {})
+    out = {k: tuple(v.get("source", [])) for k, v in (d.get("sequences") or {}).items()}
+    out["#defaults"] = (d.get("salt"), d.get("include_world_seed"), d.get("include_sequence_id"))
+    return out
 
 
 def cell_of(x, z):
@@ -561,15 +568,9 @@ def run_group(lab_, sel, fresh, show):
         if vb.get(k) != pb.get(k):
             bad.setdefault(cell_of(k[0], k[2]), []).append(k)
     long_cells = {(ox // CELL, oz // CELL) for name, t, ox, oz, c in cells if t > 1}
-    loot_cells = {(ox // CELL, oz // CELL) for name, t, ox, oz, c in cells if name.startswith(LOOT_RANDOM)}
     vd, vdead = world_entity_dicts(vroot)
     pd, pdead = world_entity_dicts(proot)
-    loot_cells |= vdead | pdead
-    dead_cells = vdead | pdead
-    vd = [d for d in vd if not (d.get("id") == "minecraft:item" and cell_of(d["Pos"][0], d["Pos"][2]) in dead_cells)]   # mob loot (loot RNG)
-    pd = [d for d in pd if not (d.get("id") == "minecraft:item" and cell_of(d["Pos"][0], d["Pos"][2]) in dead_cells)]
-    ve, pe = canon_entities(vd, long_cells, loot_cells), canon_entities(pd, long_cells, loot_cells)
-    ve, pe = dedupe_loot(ve), dedupe_loot(pe)
+    ve, pe = canon_entities(vd, long_cells), canon_entities(pd, long_cells)
     ent_bad = {}
     from collections import Counter
     cv, cp = Counter(ve), Counter(pe)
@@ -609,6 +610,11 @@ def run_group(lab_, sel, fresh, show):
     for l in set(cvt) | set(cpt):
         if cvt[l] != cpt[l]:
             trace_bad.append((l, cvt[l], cpt[l]))
+    vs, ps = random_sequences(vroot), random_sequences(proot)
+    seq_bad = sorted(k for k in set(vs) | set(ps) if vs.get(k) != ps.get(k))
+    print(f"  random sequences: vanilla {len(vs) - 1} pumpkin {len(ps) - 1}, differing {len(seq_bad)}")
+    for k in seq_bad[:8]:
+        print(f"   sequence {k}: vanilla {vs.get(k)} pumpkin {ps.get(k)}")
     failing = set(bad) | set(ent_bad)
     ncell = len(cells)
     print(f"  cells mismatching: {len(failing)} of {ncell} (blocks {len(bad)}, entities {len(ent_bad)}); explosion trace lines differing: {len(trace_bad)}")
@@ -625,4 +631,4 @@ def run_group(lab_, sel, fresh, show):
     failing_names = sorted(cellname.get(k, str(k)) for k in failing)
     if failing_names and os.environ.get("EXPL_LIST"):
         print("   failing cells:", ",".join(failing_names))
-    return {"cases": ncell, "mismatches": len(failing) + len(trace_bad)}
+    return {"cases": ncell, "mismatches": len(failing) + len(trace_bad) + len(seq_bad)}

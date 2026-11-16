@@ -667,10 +667,11 @@ impl Explosion {
                 block_state: Some(state),
                 explosion_radius: (self.block_interaction == BlockInteraction::DestroyWithDecay)
                     .then_some(self.power),
+                // `Vec3.atCenterOf(pos)`
                 position: Some(Vector3::new(
-                    f64::from(pos.0.x),
-                    f64::from(pos.0.y),
-                    f64::from(pos.0.z),
+                    f64::from(pos.0.x) + 0.5,
+                    f64::from(pos.0.y) + 0.5,
+                    f64::from(pos.0.z) + 0.5,
                 )),
                 world_time: world.level_info.load().day_time as u64,
                 is_raining: Some(world.is_raining()),

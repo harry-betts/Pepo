@@ -44,6 +44,7 @@ mod noise_fill;
 mod geometry;
 mod structures;
 mod random;
+mod random_sequences;
 mod redstone;
 mod etrace;
 mod spawn_rules;
@@ -143,6 +144,7 @@ fn main() {
         "feature_order" => feature_order::run(&corpus, &mut out),
         "packets" => packets::run(&corpus, &mut out),
         "loot" => loot::run(&corpus, &mut out),
+        "random_sequences" => random_sequences::run(&corpus, &mut out),
         "block_flags" => block_flags::run(&corpus, &mut out),
         "combat" => combat::run(&corpus, &mut out),
         "crafting" => crafting::run(&corpus, &mut out),

@@ -1,7 +1,13 @@
-"""Loot generation vs vanilla for fixed seeds: every chest/* table (chest context) and every blocks/* table
-(block context, with no tool, a diamond pickaxe and shears) through vanilla LootTable.getRandomItems and
-Pumpkin's generate_loot_from_handle. Stacks (id, count, component patch) are compared in order, numbers with
-float tolerance. Entity/fishing/gift/... contexts are not covered yet."""
+"""Loot generation vs vanilla: every chest/* table (chest context) and every blocks/* table (block context, with no
+tool, a diamond pickaxe and shears, and with an explosion radius: `survives_explosion` / `explosion_decay`) through
+vanilla LootTable.getRandomItems and Pumpkin's generator; every other built-in table (archaeology, entities, gameplay,
+shearing, ...) in a chest context (no entity, so entity/killer conditions take their absent-parameter branch).
+Two random sources: an explicit seed (`getRandomItems(params, seed)`, LegacyRandomSource) and the server's
+RandomSequences (`seq<worldSeed>x3`: no seed, so the table's `random_sequence` stream; three consecutive draws from
+a fresh RandomSequences, the stream advancing between them; also through `LootTable.fill`).
+Stacks (id, count, component patch) are compared in order, numbers with float tolerance. Not covered here: tables that
+need a live level in the vanilla fixture (`exploration_map`, `location_check`: skipped, counted), real entity/killer
+contexts (explosion_world compares mob loot in a live world)."""
 import glob
 import json
 import struct
@@ -28,12 +34,39 @@ def corpus():
                 out.append(f"{t} {s} block:{t[7:]}{tool}")
     for mode in ("all", "empty", "name", "exclude_name", "both"):
         out.append(f"blocks/chest 1 block:chest {mode}")
+    blocks = sorted(glob.glob(base + "blocks/*.json"))
+    for f in blocks:                                     # explosion radius (BLOCK/MOB/TNT decay)
+        t = f[len(base):-5]
+        for s, radius in ((1, "2.0"), (2, "4.0"), (3, "8.0"), (4, "1.0"), (5, "0.5")):
+            out.append(f"{t} {s} block:{t[7:]}:-:{radius}")
+    other = sorted(f for f in glob.glob(base + "**/*.json", recursive=True) if not f[len(base):].startswith(("blocks/", "chests/")))
+    for f in other:
+        t = f[len(base):-5]
+        for s in (1, 2, 3):
+            out.append(f"{t} {s} chest")
+    # random sequences (vanilla default: no seed), world seeds as in the harness worlds
+    for ws in (4242, -4172144997902289642):
+        for f in sorted(glob.glob(base + "chests/**/*.json", recursive=True)) + other:
+            t = f[len(base):-5]
+            out.append(f"{t} seq{ws}x3 chest")
+        for f in blocks:
+            t = f[len(base):-5]
+            for tool in TOOLS:
+                out.append(f"{t} seq{ws}x3 block:{t[7:]}{tool}")
+            out.append(f"{t} seq{ws}x3 block:{t[7:]}:-:4.0")
+    for f in sorted(glob.glob(base + "chests/**/*.json", recursive=True)):
+        t = f[len(base):-5]
+        out.append(f"{t} 7 fill:27")
+        out.append(f"{t} seq4242x3 fill:27")
+        out.append(f"{t} seq4242x2 fill:27:0:stone:5:dirt:26:stone")
     return out
 
 
 def norm(stacks):
     out = []
     for s in stacks:
+        if isinstance(s, list) and len(s) == 2 and isinstance(s[1], dict):      # fill: [slot, stack]
+            s = dict(s[1], id=f"slot{s[0]}:{s[1].get('id')}")
         if not isinstance(s, dict):
             s = {"id": "ERR", "count": 0}
         comps = s.get("components") or {}

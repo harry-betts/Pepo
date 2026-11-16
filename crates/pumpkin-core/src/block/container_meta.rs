@@ -255,11 +255,11 @@ pub fn unpack_loot_table(
     position: &pumpkin_util::math::position::BlockPos,
     entity: &std::sync::Arc<dyn crate::block::entities::BlockEntity>,
 ) {
-    use crate::world::loot::{LootContextParameters, LootTableHandle, fill_chest_inventory_handle};
+    use crate::world::loot::{LootContextParameters, fill_chest_inventory_handle};
     let Some((key, seed)) = entity.take_loot_table() else {
         return;
     };
-    let Some(table) = pumpkin_data::loot_table::get_loot_table(&key) else {
+    let Some(table) = world.get_loot_table(&key) else {
         return;
     };
     let Some(inventory) = entity.clone().get_inventory() else {
@@ -275,7 +275,7 @@ pub fn unpack_loot_table(
     let origin = position.to_f64();
     fill_chest_inventory_handle(
         &inventory,
-        &LootTableHandle::Static(table),
+        &table,
         seed,
         &LootContextParameters {
             world: Some(world),

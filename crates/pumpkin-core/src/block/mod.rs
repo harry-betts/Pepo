@@ -472,7 +472,8 @@ pub struct BlockEvent {
     pub data: u8,
 }
 
-/// Generates the loot of `block` at `pos` without spawning it (vanilla `BlockState.getDrops`).
+/// Generates the loot of `block` at `pos` without spawning it (vanilla `BlockState.getDrops`; stacks whose count ended
+/// at 0 stay in the list as empty stacks).
 pub fn block_loot_stacks(
     world: &Arc<World>,
     block: &Block,
@@ -482,7 +483,6 @@ pub fn block_loot_stacks(
     let Some(loot_table) = block.loot_table.and_then(|key| world.get_loot_table(key)) else {
         return Vec::new();
     };
-    let seed: i64 = rand::random();
     // Vanilla exposes the block entity's components to the loot function before
     // evaluating drops. Applying them afterwards would bypass include/exclude
     // filters (for example, decorated pots copy decorations, not contents).
@@ -506,7 +506,7 @@ pub fn block_loot_stacks(
         ),
         ..params.clone()
     };
-    crate::world::loot::generate_loot_from_handle(&loot_table, seed, &params)
+    crate::world::loot::generate_loot_from_handle_with_empty(&loot_table, 0, &params)
 }
 
 pub fn drop_loot(

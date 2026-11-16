@@ -6330,7 +6330,6 @@ impl World {
         let Some(loot_table) = block.loot_table.and_then(|key| self.get_loot_table(key)) else {
             return Vec::new();
         };
-        let seed: i64 = rand::random();
         let params = crate::world::loot::LootContextParameters {
             world: Some(self),
             tool: Some(tool.unwrap_or_else(|| ItemStack::EMPTY.clone())),
@@ -6339,7 +6338,7 @@ impl World {
             this_entity: entity,
             ..Default::default()
         };
-        let mut items = crate::world::loot::generate_loot_from_handle(&loot_table, seed, &params);
+        let mut items = crate::world::loot::generate_loot_from_handle(&loot_table, 0, &params);
         if !items.is_empty()
             && let Some(block_entity) = self.get_block_entity(position)
         {
@@ -6674,10 +6673,6 @@ impl World {
     }
 
     pub fn drop_stack(self: &Arc<Self>, pos: &BlockPos, stack: ItemStack) {
-        if stack.is_empty() {
-            return;
-        }
-
         let half_height = f64::from(EntityType::ITEM.dimension[1]) / 2.0;
         // vanilla `Block.popResource`: three `Mth.nextDouble(level.random, -0.25, 0.25)` draws, x then y then z.
         let spawn_pos = {
@@ -6700,6 +6695,10 @@ impl World {
                 f64::from(pos.0.z) + 0.5 + dz,
             )
         };
+        // vanilla draws the offsets before it skips an empty stack
+        if stack.is_empty() {
+            return;
+        }
 
         let entity = Entity::new(self.clone(), spawn_pos, &EntityType::ITEM);
         let mut item_event = crate::plugin::api::events::entity::item_spawn::ItemSpawnEvent::new(

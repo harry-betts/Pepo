@@ -159,6 +159,10 @@ impl Generator<'_, '_> {
                         }
                     }
                 }
+                // vanilla `stack.transmuteCopy(ENCHANTED_BOOK)` for a book (count and components kept)
+                if stack.item == &Item::BOOK {
+                    stack.item = &Item::ENCHANTED_BOOK;
+                }
                 update_enchantments(stack, |list| {
                     for (e, level) in levels {
                         let old = list.iter().find(|(x, _)| *x == e).map_or(0, |(_, l)| *l);

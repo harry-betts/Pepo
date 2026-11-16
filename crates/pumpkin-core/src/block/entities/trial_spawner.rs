@@ -1154,9 +1154,8 @@ impl TrialSpawner {
         if let Some(key) = ejecting_loot_table
             && let Some(loot_table) = world.get_loot_table(key)
         {
-            let seed = rand::random::<i64>();
             let items = loot_table.generate_loot_with_context(
-                seed,
+                0,
                 &crate::world::loot::LootContextParameters {
                     world: Some(world),
                     ..Default::default()

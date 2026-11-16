@@ -322,6 +322,8 @@ impl Server {
                 .map_err(|e| WorldInfoError::IoError(std::io::Error::other(e)))?,
         );
 
+        let random_sequences =
+            crate::world::random_sequences::RandomSequences::load(&basic_config.get_world_path());
         let server = Self {
             basic_config,
             advanced_config,
@@ -349,9 +351,7 @@ impl Server {
             player_data_storage,
             command_storage: std::sync::Mutex::new(std::collections::HashMap::new()),
             stopwatches: std::sync::Mutex::new(crate::world::stopwatches::Stopwatches::new()),
-            random_sequences: std::sync::Mutex::new(
-                crate::world::random_sequences::RandomSequences::new(),
-            ),
+            random_sequences: std::sync::Mutex::new(random_sequences),
             advancement_manager,
             white_list,
             tick_rate_manager,
@@ -584,8 +584,22 @@ impl Server {
 
     pub fn save_world_info(&self) -> Result<(), WorldInfoError> {
         let level_data = self.level_info.load();
+        let world_path = self.basic_config.get_world_path();
         self.world_info_writer
-            .write_world_info(&level_data, &self.basic_config.get_world_path())
+            .write_world_info(&level_data, &world_path)?;
+        self.save_random_sequences(&world_path, level_data.data_version);
+        Ok(())
+    }
+
+    fn save_random_sequences(&self, world_path: &std::path::Path, data_version: i32) {
+        if let Err(err) = self
+            .random_sequences
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .save(world_path, data_version)
+        {
+            error!("Failed to save random_sequences.dat: {err}");
+        }
     }
 
     pub fn reload_datapacks(&self, server: &Arc<Self>) {
@@ -865,12 +879,14 @@ impl Server {
         let level_data = self.level_info.load();
         // then lets save the world info
 
+        let world_path = self.basic_config.get_world_path();
         if let Err(err) = self
             .world_info_writer
-            .write_world_info(&level_data, &self.basic_config.get_world_path())
+            .write_world_info(&level_data, &world_path)
         {
             error!("Failed to save level.dat: {err}");
         }
+        self.save_random_sequences(&world_path, level_data.data_version);
         info!("Completed worlds");
     }
 
