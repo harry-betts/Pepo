@@ -839,7 +839,7 @@ pub trait EntityBase: Send + Sync + std::any::Any {
 
     fn send_java_spawn_packet(&self, client: &JavaClient) {
         let entity = self.get_entity();
-        let metadata = self.java_spawn_metadata(CURRENT_MC_VERSION);
+        let metadata = self.java_spawn_metadata(client.wire_version());
         let spawn_packet = entity.create_spawn_packet();
         if let Ok(data) = client.serialize_packet(&spawn_packet) {
             client.try_enqueue_packet(data);

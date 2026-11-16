@@ -35,7 +35,7 @@ def run(lab, fresh, show):
             else:
                 s = "configuration" if m.group(1) == "config" else m.group(1)
             continue
-        m = re.match(r"\s*pub const (\w+): [\w:]+ = [\w:]+PacketId\((-?\d+)i32\);", line)
+        m = re.match(r"\s*pub const (\w+): [\w:]+ = [\w:]+PacketId\((-?\d+)i32(?:, [\w:]+)?\);", line)
         if m and d and s:
             got_rs[(d, s, m.group(1).lower())] = int(m.group(2))
     bad = 0
@@ -65,7 +65,7 @@ def run(lab, fresh, show):
             consts[(d, s, m.group(1))] = m.group(2)
 
     def res(k):
-        mm = re.search(r"PacketId\((-?\d+)i32\)", consts[k])
+        mm = re.search(r"PacketId\((-?\d+)i32(?:, [\w:]+)?\)", consts[k])
         return int(mm.group(1)) if mm else res((k[0], k[1], consts[k]))
 
     covered = set()

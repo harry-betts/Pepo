@@ -33,6 +33,11 @@ pub mod item_stack;
 #[path = "generated/packet.rs"]
 pub mod packet;
 
+#[cfg(feature = "packet")]
+#[rustfmt::skip]
+#[path = "generated/multiversion.rs"]
+pub mod multiversion;
+
 #[cfg(feature = "jukebox_song")]
 #[rustfmt::skip]
 #[path = "generated/jukebox_song.rs"]
@@ -262,6 +267,21 @@ pub mod bedrock_creative;
 #[rustfmt::skip]
 #[path = "generated/bedrock_biome.rs"]
 pub mod bedrock_biome;
+
+#[cfg(feature = "bedrock_jigsaw")]
+#[rustfmt::skip]
+#[path = "generated/bedrock_jigsaw.rs"]
+pub mod bedrock_jigsaw;
+
+#[cfg(feature = "bedrock_recipe")]
+#[rustfmt::skip]
+#[path = "generated/bedrock_recipe.rs"]
+pub mod bedrock_recipe;
+
+#[cfg(feature = "bedrock_voxel_shape")]
+#[rustfmt::skip]
+#[path = "generated/bedrock_voxel_shape.rs"]
+pub mod bedrock_voxel_shape;
 
 #[cfg(feature = "tag")]
 #[rustfmt::skip]

@@ -1,5 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
+use pumpkin_util::version::JavaMinecraftVersion;
 
 impl PendingConnection {
     pub async fn handle_login_acknowledged(
@@ -96,15 +97,38 @@ impl PendingConnection {
 
             self.send_packet_now(&resource_pack).await;
         } else {
-            self.send_known_packs(server).await;
+            self.start_known_packs(server).await;
         }
         debug!("login acknowledged");
         None
     }
 
+    /// Starts the known packs exchange. Clients before 1.20.5 have no known packs, so
+    /// the registries follow right away.
+    pub async fn start_known_packs(&mut self, server: &Server) {
+        if self.version.load() >= JavaMinecraftVersion::V_1_20_5 {
+            self.send_known_packs(server).await;
+        } else {
+            let features = server.get_enabled_features();
+            self.send_packet_now(&CFeatureFlags::new(&features)).await;
+            self.handle_known_packs(server, &[]).await;
+        }
+    }
+
     pub async fn send_known_packs(&mut self, server: &Server) {
         let features = server.get_enabled_features();
         self.send_packet_now(&CFeatureFlags::new(&features)).await;
+        // An older native client is offered vanilla's core pack at its own version: when it knows
+        // it, registries go out without data and the client uses its built-in copy.
+        if let Some(tables) = pumpkin_data::multiversion::tables(self.wire_version()) {
+            let known_packs = [pumpkin_protocol::KnownPack {
+                namespace: "minecraft",
+                id: "core",
+                version: tables.name,
+            }];
+            self.send_packet_now(&CKnownPacks::new(&known_packs)).await;
+            return;
+        }
         let version_str = CURRENT_MC_VERSION.to_string();
         let loaded_packs = server.datapack_manager.get_loaded_packs();
         let known_packs = server.get_known_packs(&version_str, &loaded_packs);

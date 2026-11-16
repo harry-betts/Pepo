@@ -58,7 +58,8 @@ impl ClientPacket for CEntitySoundEffect {
         version: &JavaMinecraftVersion,
     ) -> Result<(), WritingError> {
         if *version >= JavaMinecraftVersion::V_1_19_3 {
-            crate::IdOr::<crate::SoundEvent>::write(&self.sound_event, &mut write, |w, e| {
+            let remapped = crate::java::multiversion::sound_event(*version, &self.sound_event);
+            crate::IdOr::<crate::SoundEvent>::write(&remapped, &mut write, |w, e| {
                 w.write_string(&e.sound_name)?;
                 w.write_option(&e.range, |w2, r| w2.write_f32(*r))
             })?;

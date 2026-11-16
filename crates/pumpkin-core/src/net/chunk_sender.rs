@@ -83,7 +83,8 @@ impl ChunkSendOutcome {
 pub struct PreparedBatch {
     pub chunks: Vec<PreparedChunk>,
     pub epoch_snapshot: u32,
-    /// Client protocol, only for batch flow -> chunks are always encoded as `CURRENT_MC_VERSION`.
+    /// Client protocol: decides the batch flow; chunks are encoded in its wire version
+    /// (`crate::net::java::wire_version`). The encode cache is per player, so one version.
     pub target_version: JavaMinecraftVersion,
 }
 
@@ -470,6 +471,7 @@ impl ChunkSender {
         cache: &mut FxHashMap<Vector2<i32>, EncodedChunk>,
     ) -> Vec<EncodedChunk> {
         let cached_map = &*cache;
+        let wire = crate::net::java::wire_version(batch.target_version);
 
         let encoded_results: Vec<Option<EncodedChunk>> = batch
             .chunks
@@ -485,13 +487,13 @@ impl ChunkSender {
                 let chunk = &candidate.chunk;
                 let mut chunk_buf = Vec::with_capacity(32 * 1024);
                 if chunk_buf
-                    .write_var_int(&VarInt(CChunkData::to_id(CURRENT_MC_VERSION)))
+                    .write_var_int(&VarInt(CChunkData::to_id(wire)))
                     .is_err()
                 {
                     return None;
                 }
                 if CChunkData(chunk)
-                    .write_packet_data(&mut chunk_buf, &CURRENT_MC_VERSION)
+                    .write_packet_data(&mut chunk_buf, &wire)
                     .is_err()
                 {
                     return None;

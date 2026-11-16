@@ -7,7 +7,7 @@ use pumpkin_util::math::position::get_local_cord;
 use pumpkin_util::version::JavaMinecraftVersion;
 use pumpkin_world::chunk::ChunkData;
 use pumpkin_world::chunk::format::LightContainer;
-use pumpkin_world::chunk::palette::NetworkPalette;
+use pumpkin_world::chunk::palette::{NetworkPalette, NetworkSerialization};
 use std::io::Write;
 
 /// Serializes chunk data for Minecraft 1.18+ through 26.2+.
@@ -83,6 +83,7 @@ pub fn write_chunk_data(
             .map_err(|_| WritingError::Message("biome_sections read lock poisoned".into()))?;
 
         let mut zero_bytes_count = 0;
+        let old_tables = pumpkin_data::multiversion::tables(*version);
 
         for (block_palette, biome_palette) in block_sections.iter().zip(biome_sections.iter()) {
             let non_empty_block_count = block_palette.non_air_block_count() as i16;
@@ -93,7 +94,12 @@ pub fn write_chunk_data(
                 blocks_and_biomes_buf.write_i16_be(liquid_count)?;
             }
 
-            let block_network = block_palette.convert_network();
+            let mut block_network = block_palette.convert_network();
+            if let Some(tables) = old_tables {
+                remap_network(&mut block_network, 4096, tables.block_state_bits, |id| {
+                    tables.block_states.get(usize::from(id)).copied().unwrap_or(0)
+                });
+            }
             blocks_and_biomes_buf.write_u8(block_network.bits_per_entry)?;
 
             match block_network.palette {
@@ -126,7 +132,12 @@ pub fn write_chunk_data(
                 }
             }
 
-            let biome_network = biome_palette.convert_network();
+            let mut biome_network = biome_palette.convert_network();
+            if let Some(tables) = old_tables {
+                remap_network(&mut biome_network, 64, tables.biome_bits, |id| {
+                    u8::try_from(tables.data_registry_id("worldgen/biome", i32::from(id))).unwrap_or(0)
+                });
+            }
             blocks_and_biomes_buf.write_u8(biome_network.bits_per_entry)?;
 
             match biome_network.palette {
@@ -198,7 +209,12 @@ pub fn write_chunk_data(
                 .position(|&n| n == name)
                 .unwrap_or(0)
         });
-        write.write_var_int(&VarInt(id as i32))?;
+        let id = pumpkin_protocol::java::multiversion::registry(
+            *version,
+            "block_entity_type",
+            id as i32,
+        );
+        write.write_var_int(&VarInt(id))?;
 
         let mut client_nbt = nbt.clone();
         client_nbt.child_tags.remove("id");
@@ -288,4 +304,58 @@ pub fn write_chunk_data(
     }
 
     Ok(())
+}
+
+/// Maps every id of a network palette to an older version's ids. Single and indirect palettes keep
+/// their packed data; a direct palette is re-packed to the older global bit width.
+fn remap_network<V: Copy + Into<u64> + TryFrom<u64>>(
+    network: &mut NetworkSerialization<V>,
+    entries: usize,
+    direct_bits: u8,
+    map: impl Fn(V) -> V,
+) {
+    match &mut network.palette {
+        NetworkPalette::Single(id) => *id = map(*id),
+        NetworkPalette::Indirect(palette) => {
+            for id in palette.iter_mut() {
+                *id = map(*id);
+            }
+        }
+        NetworkPalette::Direct => {
+            let bits = u32::from(network.bits_per_entry);
+            if bits == 0 || direct_bits == 0 {
+                return;
+            }
+            let per_long = 64 / bits;
+            let mask = (1u64 << bits) - 1;
+            let new_bits = u32::from(direct_bits);
+            let new_per_long = 64 / new_bits;
+            let mut out = Vec::with_capacity(entries.div_ceil(new_per_long as usize));
+            let mut acc = 0u64;
+            let mut filled = 0;
+            let mut remaining = entries;
+            for &long in &network.packed_data {
+                for i in 0..per_long {
+                    if remaining == 0 {
+                        break;
+                    }
+                    remaining -= 1;
+                    let raw = ((long as u64) >> (i * bits)) & mask;
+                    let mapped = V::try_from(raw).map_or(0, |v| map(v).into());
+                    acc |= mapped << (filled * new_bits);
+                    filled += 1;
+                    if filled == new_per_long {
+                        out.push(acc as i64);
+                        acc = 0;
+                        filled = 0;
+                    }
+                }
+            }
+            if filled > 0 {
+                out.push(acc as i64);
+            }
+            network.bits_per_entry = direct_bits;
+            network.packed_data = out.into_boxed_slice();
+        }
+    }
 }

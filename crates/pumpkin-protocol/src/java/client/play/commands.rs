@@ -378,7 +378,20 @@ impl ArgumentType {
     ) -> Result<(), WritingError> {
         if *version >= JavaMinecraftVersion::V_1_19 {
             let id = self.to_id(version);
-            write.write_var_int(&(id).into())?;
+            let wire_id =
+                crate::java::multiversion::registry(*version, "command_argument_type", id);
+            if wire_id < 0 {
+                // Argument type the client doesn't know (none of them carry properties): a greedy
+                // string keeps the tree valid.
+                let string_id = crate::java::multiversion::registry(
+                    *version,
+                    "command_argument_type",
+                    Self::String(StringProtoArgBehavior::GreedyPhrase).to_id(version),
+                );
+                write.write_var_int(&string_id.into())?;
+                return write.write_var_int(&2.into());
+            }
+            write.write_var_int(&(wire_id).into())?;
             if id == 5 {
                 let behavior_val = match self {
                     Self::String(StringProtoArgBehavior::SingleWord) => 0,

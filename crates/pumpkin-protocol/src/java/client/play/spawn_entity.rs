@@ -189,7 +189,12 @@ impl ClientPacket for CSpawnEntity {
         }
 
         if v1_14 {
-            write.write_var_int(&self.r#type)?;
+            let entity_type =
+                crate::java::multiversion::registry(*version, "entity_type", self.r#type.0);
+            if entity_type < 0 {
+                return Err(WritingError::UnsupportedVersion(*version));
+            }
+            write.write_var_int(&VarInt(entity_type))?;
         } else {
             write.write_u8(self.r#type.0 as u8)?;
         }

@@ -65,9 +65,11 @@ pub mod pending;
 pub mod play;
 pub mod recipe_helper;
 pub mod status;
+pub mod versions;
 
 pub use chunk_data::{CChunkData, ChunkLightExt};
 use outgoing::{DISCONNECT_FLUSH_TIMEOUT, OutgoingPacket, run_outgoing_packet_writer};
+pub use versions::JavaVersions;
 
 use arc_swap::ArcSwap;
 use pending::PendingConnection;
@@ -83,12 +85,31 @@ use crate::plugin::player::player_custom_payload::PlayerCustomPayloadEvent;
 use crate::plugin::server::packet::PacketSentEvent;
 use crate::{error::PumpkinError, server::Server};
 
+/// The version a client of `version` is encoded in: itself when natively supported, otherwise
+/// `CURRENT_MC_VERSION` (a plugin translates those).
+#[must_use]
+pub fn wire_version(version: JavaMinecraftVersion) -> JavaMinecraftVersion {
+    if pumpkin_data::multiversion::tables(version).is_some() {
+        version
+    } else {
+        CURRENT_MC_VERSION
+    }
+}
+
+/// Packet id followed by its payload, as the outgoing writer expects it.
+fn frame_packet(packet_id: i32, payload: &[u8]) -> Option<Bytes> {
+    let mut framed = Vec::with_capacity(5 + payload.len());
+    framed.write_var_int(&VarInt(packet_id)).ok()?;
+    framed.extend_from_slice(payload);
+    Some(framed.into())
+}
+
 #[repr(C)]
 pub struct JavaClient {
     pub id: u64,
-    /// The protocol the client speaks. Play packets are always encoded/decoded as
-    /// `CURRENT_MC_VERSION`. Older clients are not admitted; the packet events are the hook
-    /// for a plugin that converts them.
+    /// The protocol the client speaks. Natively supported versions (`pumpkin_data::multiversion`)
+    /// are encoded/decoded in that version; any other admitted version is encoded as
+    /// `CURRENT_MC_VERSION` and a plugin converts it through the packet events.
     pub version: AtomicCell<JavaMinecraftVersion>,
     /// The client's game profile information. Direct field (lock-free).
     pub gameprofile: GameProfile,
@@ -207,6 +228,11 @@ impl JavaClient {
             );
             self.close();
         }
+    }
+
+    /// Drops the player again when joining failed.
+    pub fn clear_player(&self) {
+        self.player.store(Arc::new(None));
     }
 
     pub fn set_player(&self, player: Arc<Player>) {
@@ -356,19 +382,19 @@ impl JavaClient {
             .collect();
 
         let (tx, rx) = oneshot::channel();
+        let version = self.wire_version();
         server.compute_pool.spawn(move || {
             let mut serialized = Vec::with_capacity(valid_chunks.len());
             for chunk in valid_chunks {
                 let pos = Vector2::new(chunk.x, chunk.z);
                 let mut buf = Vec::with_capacity(32 * 1024);
-                if let Err(err) = buf.write_var_int(&VarInt(CChunkData::to_id(CURRENT_MC_VERSION)))
-                {
+                if let Err(err) = buf.write_var_int(&VarInt(CChunkData::to_id(version))) {
                     error!("Failed to write chunk data id: {err:?}");
                     serialized.push((pos, None));
                     continue;
                 }
                 if let Err(err) =
-                    CChunkData(&chunk).write_packet_data(&mut buf, &CURRENT_MC_VERSION)
+                    CChunkData(&chunk).write_packet_data(&mut buf, &version)
                 {
                     error!("Failed to write chunk data: {err:?}");
                     serialized.push((pos, None));
@@ -429,14 +455,28 @@ impl JavaClient {
     }
 
     /// Outbound choke point of all enqueue/send paths. `None` when the packet must be dropped.
-    fn reserve_pending_bytes(&self, packet_data: Bytes, observe: bool) -> Option<(Bytes, usize)> {
+    /// The returned extra packets must be queued right after the packet itself.
+    fn reserve_pending_bytes(
+        &self,
+        packet_data: Bytes,
+        observe: bool,
+    ) -> Option<(Bytes, usize, Vec<Bytes>)> {
         if self.close_token.is_cancelled() {
             return None;
         }
-        let packet_data = self.translate_outgoing(packet_data, observe)?;
+        let (packet_data, extras) = self.translate_outgoing(packet_data, observe);
+        let Some(packet_data) = packet_data else {
+            // Extra packets still go out when the packet itself was cancelled.
+            self.queue_extra_packets(extras);
+            return None;
+        };
+        let packet_len = self.reserve_bytes(packet_data.len())?;
+        Some((packet_data, packet_len, extras))
+    }
 
+    /// Adds `packet_len` to the pending bytes. `None` (and the connection closed) on overflow.
+    fn reserve_bytes(&self, packet_len: usize) -> Option<usize> {
         // Reserve first, release again if it does not fit.
-        let packet_len = packet_data.len();
         let prev_bytes = self.pending_bytes.fetch_add(packet_len, Ordering::AcqRel);
         let new_bytes = prev_bytes.saturating_add(packet_len);
 
@@ -451,55 +491,68 @@ impl JavaClient {
             }
             return None;
         }
+        Some(packet_len)
+    }
 
-        Some((packet_data, packet_len))
+    /// Queues packets a `PacketSentEvent` handler added, already in the client's format.
+    fn queue_extra_packets(&self, extras: Vec<Bytes>) {
+        for extra in extras {
+            let Some(packet_len) = self.reserve_bytes(extra.len()) else {
+                return;
+            };
+            if !self.queue_outgoing(OutgoingPacket::normal(extra), packet_len) {
+                return;
+            }
+        }
     }
 
     /// `PacketSentEvent` for clients the multiversion plugin admitted below
     /// `CURRENT_MC_VERSION`: it gets the 26.3 id + payload and rewrites both.
-    /// `None` when cancelled.
+    /// The packet is `None` when cancelled; the extra packets are sent either way.
     ///
     /// For clients on `CURRENT_MC_VERSION` the event is fired as a read-only observation
     /// (cancellable) for packets in the play state when `observe` is set, so packet-level
     /// plugins (anti-cheats, protocol libraries) see every outbound packet. `observe` is
     /// `false` for packets a plugin injected itself, to avoid echoing them back.
-    fn translate_outgoing(&self, packet_data: Bytes, observe: bool) -> Option<Bytes> {
-        let current_version = self.version.load() == CURRENT_MC_VERSION;
+    fn translate_outgoing(&self, packet_data: Bytes, observe: bool) -> (Option<Bytes>, Vec<Bytes>) {
+        // Natively encoded clients get the observation-only event like 26.3 clients.
+        let current_version = self.wire_version() == self.version.load();
         if current_version
             && (!observe || !matches!(self.connection_state.load(), ConnectionState::Play))
         {
-            return Some(packet_data);
+            return (Some(packet_data), Vec::new());
         }
-        // TODO: packets sent before `set_player` (e.g. an `add_player` kick) go out untranslated.
         let player = self.player.load_full();
         let Some(player) = player.as_ref() else {
-            return Some(packet_data);
+            return (Some(packet_data), Vec::new());
         };
         let Some(server) = player.world().server.upgrade() else {
-            return Some(packet_data);
+            return (Some(packet_data), Vec::new());
         };
         if !server.plugin_manager.has_handlers::<PacketSentEvent>() {
-            return Some(packet_data);
+            return (Some(packet_data), Vec::new());
         }
 
         let mut reader = &packet_data[..];
         let Ok(packet_id) = reader.get_var_int() else {
-            return Some(packet_data);
+            return (Some(packet_data), Vec::new());
         };
         let payload = packet_data.slice(packet_data.len() - reader.len()..);
         let mut event = PacketSentEvent::new_raw(player.clone(), packet_id.0, payload);
         server.plugin_manager.fire_blocking(&server, &mut event);
+
+        let extras = event
+            .extra_packets
+            .iter()
+            .filter_map(|(id, payload)| frame_packet(*id, payload))
+            .collect();
         if event.cancelled {
-            return None;
+            return (None, extras);
         }
         if current_version {
-            return Some(packet_data);
+            return (Some(packet_data), extras);
         }
-
-        let mut framed = Vec::with_capacity(5 + event.payload.len());
-        framed.write_var_int(&VarInt(event.packet_id)).ok()?;
-        framed.extend_from_slice(&event.payload);
-        Some(framed.into())
+        (frame_packet(event.packet_id, &event.payload), extras)
     }
 
     pub fn try_enqueue_packet(&self, packet_data: Bytes) {
@@ -508,16 +561,42 @@ impl JavaClient {
 
     /// `false` when the packet was dropped instead (cancelled, closed, buffer full).
     pub fn try_enqueue_packet_data(&self, packet_data: Bytes) -> bool {
-        let Some((packet_data, packet_len)) = self.reserve_pending_bytes(packet_data, true) else {
+        let Some((packet_data, packet_len, extras)) = self.reserve_pending_bytes(packet_data, true)
+        else {
             return false;
         };
-        self.queue_outgoing(OutgoingPacket::normal(packet_data), packet_len)
+        let queued = self.queue_outgoing(OutgoingPacket::normal(packet_data), packet_len);
+        if queued {
+            self.queue_extra_packets(extras);
+        }
+        queued
     }
 
     /// Like [`Self::try_enqueue_packet_data`] but does not fire `PacketSentEvent` for
     /// current-version clients. For packets that a plugin already observed itself.
     pub fn try_enqueue_packet_data_unobserved(&self, packet_data: Bytes) -> bool {
-        let Some((packet_data, packet_len)) = self.reserve_pending_bytes(packet_data, false) else {
+        let Some((packet_data, packet_len, extras)) =
+            self.reserve_pending_bytes(packet_data, false)
+        else {
+            return false;
+        };
+        let queued = self.queue_outgoing(OutgoingPacket::normal(packet_data), packet_len);
+        if queued {
+            self.queue_extra_packets(extras);
+        }
+        queued
+    }
+
+    /// Queues an already-formatted raw Java packet (`packet_id` + client-version `payload`)
+    /// directly onto the wire queue without firing `PacketSentEvent`.
+    pub fn try_enqueue_raw_packet_direct(&self, packet_id: i32, payload: &[u8]) -> bool {
+        if self.close_token.is_cancelled() {
+            return false;
+        }
+        let Some(packet_data) = frame_packet(packet_id, payload) else {
+            return false;
+        };
+        let Some(packet_len) = self.reserve_bytes(packet_data.len()) else {
             return false;
         };
         self.queue_outgoing(OutgoingPacket::normal(packet_data), packet_len)
@@ -596,7 +675,7 @@ impl JavaClient {
     pub fn try_kick(&self, reason: &TextComponent) {
         if let Some(data) = self
             .serialize_disconnect(reason)
-            .and_then(|data| self.translate_outgoing(data, false))
+            .and_then(|data| self.translate_outgoing(data, false).0)
         {
             let packet_len = data.len();
             let _ = self.pending_bytes.fetch_add(packet_len, Ordering::AcqRel);
@@ -656,7 +735,7 @@ impl JavaClient {
         packet: Bytes,
         make: fn(Bytes, oneshot::Sender<()>) -> OutgoingPacket,
     ) -> bool {
-        let Some((packet, packet_len)) = self.reserve_pending_bytes(packet, true) else {
+        let Some((packet, packet_len, extras)) = self.reserve_pending_bytes(packet, true) else {
             return false;
         };
 
@@ -664,6 +743,7 @@ impl JavaClient {
         if !self.queue_outgoing(make(packet, completion_tx), packet_len) {
             return false;
         }
+        self.queue_extra_packets(extras);
 
         if completion_rx.await.is_err() && !self.close_token.is_cancelled() {
             // The outgoing packet task dropped before confirming the write.
@@ -688,7 +768,14 @@ impl JavaClient {
     }
 
     pub fn serialize_packet<P: ClientPacket>(&self, packet: &P) -> Result<Bytes, WritingError> {
-        Self::serialize_packet_for_version(packet, CURRENT_MC_VERSION)
+        Self::serialize_packet_for_version(packet, self.wire_version())
+    }
+
+    /// The version packets for this client are encoded in: its own version when Pumpkin supports
+    /// it natively, `CURRENT_MC_VERSION` otherwise.
+    #[must_use]
+    pub fn wire_version(&self) -> JavaMinecraftVersion {
+        wire_version(self.version.load())
     }
 
     /// `false` when the packet was dropped instead (cancelled, closed, buffer full).
@@ -714,7 +801,7 @@ impl JavaClient {
         packet: &P,
         write: impl Write,
     ) -> Result<(), WritingError> {
-        Self::write_packet_for_version(packet, CURRENT_MC_VERSION, write)
+        Self::write_packet_for_version(packet, self.wire_version(), write)
     }
 
     /// Handles an incoming packet, routing it to the appropriate handler based on the current connection state.
@@ -780,8 +867,9 @@ impl JavaClient {
         server: &Arc<Server>,
         packet: &RawPacket,
     ) -> Result<(), Box<dyn PumpkinError>> {
-        // The multiversion plugin has converted older clients' packets to 26.3 by now.
-        let version = CURRENT_MC_VERSION;
+        // Natively supported clients are decoded in their own version; the multiversion plugin
+        // has converted any other client's packets to 26.3 by now.
+        let version = self.wire_version();
 
         let event_payload;
         let (packet_id, mut payload) = if server
