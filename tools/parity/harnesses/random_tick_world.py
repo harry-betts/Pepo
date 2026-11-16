@@ -165,7 +165,7 @@ FAMILIES = {
         *[f"setblock {x} {Y} 13 turtle_egg[eggs={1 + x % 4},hatch={x % 3}]" for x in range(1, 31)],
     ],
     "eyeblossom": [
-        f"fill 0 {Y-1} 7 31 {Y-1} 7 grass_block",
+        f"fill 0 {Y-1} 7 31 {Y-1} 7 coarse_dirt",
         f"fill 1 {Y} 7 15 {Y} 7 open_eyeblossom",
         f"fill 16 {Y} 7 30 {Y} 7 closed_eyeblossom",
     ],

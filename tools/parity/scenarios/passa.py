@@ -48,7 +48,7 @@ def register(add, ctx):
                 if pulses > 1:
                     c.append(f"tick {t}")
                 c += [m(ox) for m in marks]
-                c += [s.format(x=ox + 4, x2=ox + 10, y=y, z=6, ox=ox) for s in clear]
+                c += [s.format(x=ox + 4, x2=ox + 10, xd=ox + 3, y=y, z=6, ox=ox) for s in clear]
                 return c
             add(f"pa_disp_{name}", build, 1)
 
@@ -124,7 +124,10 @@ def register(add, ctx):
             return mark(ox, 0, f"unless block {ox + 4} {Y} 6 {target}")
         disp(f"bonemeal_{target.split('[')[0]}", "bone_meal", front=["setblock {x} " + str(Y - 1) + " {z} " + below, "setblock {x} {y} {z} " + target],
              marks=[gmark], ticks=(6,), wall=False, pulses=pulses, count=64,
-             clear=["fill {x} " + str(Y) + " 0 " + "{ox}".replace("{ox}", "{x2}") + " " + str(Y + 5) + " 12 air"])
+             clear=["fill {x} " + str(Y) + " 0 {x2} " + str(Y + 6) + " 11 air", "fill {ox} " + str(Y + 1) + " 0 {x2} " + str(Y + 6) + " 11 air",
+                    "fill {x} " + str(Y) + " 12 {x2} " + str(Y + 6) + " 12 air",
+                    # the number of bone meal left depends on when the growth roll succeeded
+                    "item replace block " + "{xd} {y} {z} container.0 with air"])
 
     # ------------------------------------------------------------------ BLKS-19 golem / wither build patterns via setblock
     def golem(name, setup, final, marks, ticks=(2, 10)):
