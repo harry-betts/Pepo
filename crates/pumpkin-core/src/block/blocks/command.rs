@@ -7,7 +7,7 @@ use crate::entity::EntityBase;
 use crate::{
     block::{
         BlockBehaviour, BlockMetadata, CanPlaceAtArgs, NormalUseArgs, OnNeighborUpdateArgs,
-        OnPlaceArgs, OnScheduledTickArgs, PlacedArgs, registry::BlockActionResult,
+        OnPlaceArgs, OnScheduledTickArgs, PlacedArgs, PlayerPlacedArgs, registry::BlockActionResult,
     },
     server::Server,
     world::World,
@@ -80,6 +80,27 @@ impl CommandBlock {
             .condition_met
             .store(condition_met, Ordering::Release);
         condition_met
+    }
+
+    /// Vanilla `CommandBlockEntity.setAutomatic` as reached from `loadAdditional` (`/setblock`/`/data` NBT):
+    /// switching `auto` on in an unpowered impulse or repeating block schedules it one tick later.
+    pub fn auto_loaded(world: &World, pos: &BlockPos, was_auto: bool) {
+        let Some(block_entity) = world.get_block_entity(pos) else {
+            return;
+        };
+        let Some(command_block) = block_entity.as_any().downcast_ref::<CommandBlockEntity>() else {
+            return;
+        };
+        let block = world.get_block(pos);
+        if was_auto
+            || !command_block.auto.load(Ordering::Relaxed)
+            || command_block.powered.load(Ordering::Relaxed)
+            || block.id == Block::CHAIN_COMMAND_BLOCK.id
+        {
+            return;
+        }
+        Self::mark_condition_met(world, command_block, pos);
+        world.schedule_block_tick(block, *pos, 1, TickPriority::Normal);
     }
 
     /// Mirrors vanilla CommandBlock.setPoweredAndUpdate: only a power edge mutates
@@ -349,15 +370,13 @@ impl BlockBehaviour for CommandBlock {
             existing
                 .track_output
                 .store(send_command_feedback, Ordering::Relaxed);
-            if args.block.id == Block::CHAIN_COMMAND_BLOCK.id {
-                existing.auto.store(true, Ordering::Relaxed);
-            }
             existing
         } else {
+            // a placed block entity starts with `auto` off; only a player placement switches chains to automatic
             let entity = Arc::new(CommandBlockEntity::new(
                 *args.position,
                 send_command_feedback,
-                args.block.id == Block::CHAIN_COMMAND_BLOCK.id,
+                false,
             ));
             args.world.add_block_entity(entity.clone());
             entity
@@ -371,6 +390,16 @@ impl BlockBehaviour for CommandBlock {
                 args.position,
                 block_receives_redstone_power(args.world, args.position),
             );
+        }
+    }
+
+    fn player_placed(&self, args: PlayerPlacedArgs<'_>) {
+        // vanilla `CommandBlock.setPlacedBy`: a player-placed chain command block is automatic
+        if args.block.id == Block::CHAIN_COMMAND_BLOCK.id
+            && let Some(block_entity) = args.world.get_block_entity(args.position)
+            && let Some(command_entity) = block_entity.as_any().downcast_ref::<CommandBlockEntity>()
+        {
+            command_entity.auto.store(true, Ordering::Relaxed);
         }
     }
 

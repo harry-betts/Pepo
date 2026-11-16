@@ -41,12 +41,19 @@ def cases():
     out = []
     for c in env.split(";"):
         parts = c.split(":")
+        if "/" in parts[2]:
+            # explicit centre list "x,z/x,z/..." (step 0), e.g. the start chunks of chosen structures
+            cl = tuple(tuple(int(v) for v in p.split(",")) for p in parts[2].split("/") if p)
+            out.append((int(parts[0]), parts[1], cl, 0))
+            continue
         seed, dim, rect = parts[0], parts[1], tuple(int(v) for v in parts[2].split(","))
         out.append((int(seed), dim, rect, int(parts[3]) if len(parts) > 3 else 3))
     return out
 
 
 def centres(rect, step):
+    if step == 0:
+        return list(rect)
     return [(x, z) for x in range(rect[0], rect[2] + 1, step) for z in range(rect[1], rect[3] + 1, step)]
 
 
@@ -78,7 +85,7 @@ def vanilla_dump(seed, dim, cs):
     corpus = work / "corpus.txt"
     corpus.write_text("".join(f"{dim} {x} {z}\n" for x, z in cs))
     tmp = work / "features.tmp"
-    r = subprocess.run(["java", "-Xmx3g", "-XX:+UseG1GC", "--add-opens", "java.base/java.lang=ALL-UNNAMED",
+    r = subprocess.run(["java", f"-Xmx{os.environ.get('PARITY_FEATURES_XMX', '3g')}", "-XX:+UseG1GC", "--add-opens", "java.base/java.lang=ALL-UNNAMED",
                         "-cp", lab.classpath([classes]), "FeaturesOracle", str(corpus), str(tmp), STATUS],
                        cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if r.returncode or not tmp.exists():
@@ -169,6 +176,9 @@ def run(lab_, fresh=False, show=8):
               f"{sum(x[0] for x in per_centre)} block diffs (3x3 areas)")
         for (a, b), c in cats.most_common(show):
             print(f"      vanilla={a} pumpkin={b}: {c}")
+        if os.environ.get("WORLDGEN_FEATURES_PER_CENTRE"):
+            for n, c, _, ccats in per_centre:
+                print(f"    centre {c}: {n} diffs " + ", ".join(f"{a}->{b}:{k}" for (a, b), k in ccats.most_common(4)))
         if detail:
             for n, c, diffs, ccats in sorted((x for x in per_centre if x[0]), key=lambda x: x[:2])[:detail]:
                 print(f"    centre {c}: {n} diffs; " + ", ".join(f"{a}->{b}:{k}" for (a, b), k in ccats.most_common(6)))

@@ -408,8 +408,18 @@ impl DispenserBlock {
         } else if item.item.id == Item::EXPERIENCE_BOTTLE.id {
             // Experience bottles (bottles o' enchanting) are thrown like splash potions
             Self::dispense_experience_bottle(ctx, item);
+        } else if item.item.id == Item::BONE_MEAL.id {
+            // `DispenseItemBehavior` bone meal: grow the block in front (water plants not ported)
+            let front = Self::target_position(ctx);
+            if crate::item::items::bone_meal::BoneMealItem::grow_crop(item, ctx.world, &front) {
+                ctx.world
+                    .sync_world_event(WorldEvent::ParticlesAndSoundPlantGrowth, front, 15);
+                Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
+            } else {
+                Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserFail);
+            }
         } else {
-            // TODO: Bone meal, chests onto llamas, brushes onto armadillos
+            // TODO: chests onto llamas, brushes onto armadillos
             // Default / Drop
             Self::drop_item(ctx, item);
         }
@@ -503,34 +513,41 @@ impl DispenserBlock {
             && ctx.world.get_entities_at_box(&bounding_box).is_empty()
     }
 
+    /// Vanilla `BoatDispenseItemBehavior.execute`: no room check, the boat is placed relative to the dispenser centre.
     fn dispense_boat(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
         let target = Self::target_position(ctx);
         let is_water = |id: u16| id == Fluid::WATER.id || id == Fluid::FLOWING_WATER.id;
 
-        let spawn_pos = if is_water(ctx.world.get_fluid(&target).id) {
-            target.to_f64()
+        let y_offset = if is_water(ctx.world.get_fluid(&target).id) {
+            1.0
         } else if ctx.world.get_block_state(&target).is_air()
             && is_water(ctx.world.get_fluid(&target.down()).id)
         {
-            target.down().to_f64()
+            0.0
         } else {
             return false;
         };
 
         let entity_type = BoatItem::item_to_entity(item.item);
-        let dimensions = EntityDimensions::new(
-            entity_type.dimension[0],
-            entity_type.dimension[1],
-            entity_type.eye_height,
+        let step = to_normal(ctx.facing);
+        let distance = 0.5625 + f64::from(entity_type.dimension[0]) / 2.0;
+        let center = ctx.position.to_centered_f64();
+        let spawn_pos = Vector3::new(
+            step.x.mul_add(distance, center.x),
+            step.y.mul_add(1.125, center.y) + y_offset,
+            step.z.mul_add(distance, center.z),
         );
-        if !Self::has_room_for(ctx, spawn_pos, &dimensions) {
-            return false;
-        }
 
         let _ = item.split(1);
-        let facing = to_normal(ctx.facing);
         let entity = Entity::new(ctx.world.clone(), spawn_pos, entity_type);
-        entity.set_rotation(facing.x.atan2(facing.z) as f32 * 57.295_776, 0.0);
+        // `Direction.toYRot`: south 0, west 90, north 180, east 270
+        let yaw = match ctx.facing {
+            Facing::West => 90.0,
+            Facing::North => 180.0,
+            Facing::East => 270.0,
+            _ => 0.0,
+        };
+        entity.set_rotation(yaw, 0.0);
         ctx.world.spawn_entity(Arc::new(BoatEntity::new(entity)));
 
         ctx.world
@@ -834,7 +851,6 @@ impl DispenserBlock {
     fn dispense_filled_bucket(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
         let front = Self::target_position(ctx);
 
-        // TODO: Spawn the stored entity for axolotl/fish/tadpole buckets, like the player path.
         let emptied = if should_evaporate_in_nether(item.item, ctx.world) {
             play_bucket_evaporation(ctx.world, &front.to_f64());
             true
@@ -848,6 +864,7 @@ impl DispenserBlock {
         };
 
         if emptied {
+            crate::item::items::bucket::spawn_bucket_mob(ctx.world, item.item, item, front, None);
             *item = ItemStack::new(1, &Item::BUCKET);
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         } else {
@@ -890,7 +907,8 @@ impl DispenserBlock {
             item.decrement(1);
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         } else {
-            Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserFail);
+            // vanilla falls back to the default behaviour: the honeycomb is dropped
+            Self::drop_item(ctx, item);
         }
     }
 
@@ -1153,6 +1171,9 @@ impl DispenserBlock {
             let _ = item.split(1);
             ctx.world
                 .set_block_state(&target, state_id, BlockFlags::NOTIFY_ALL);
+            if block == &Block::WITHER_SKELETON_SKULL {
+                crate::block::blocks::wither_skull::check_spawn(ctx.world, &target);
+            }
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         } else if Self::dispense_equipment(ctx, item) {
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
