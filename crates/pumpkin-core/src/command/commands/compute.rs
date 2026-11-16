@@ -1121,9 +1121,8 @@ impl SuggestionProvider for ContextIntProviderSuggestionProvider {
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
         if let Some(server) = context.source.server.as_ref() {
-            for name in server.datapack_manager.get_context_int_provider_names() {
-                builder = builder.suggest(name);
-            }
+            let names: Vec<_> = server.datapack_manager.get_context_int_provider_names().into_iter().collect();
+            builder = builder.filter_and_suggest_iter(names);
         }
         builder.build()
     }
@@ -1138,9 +1137,8 @@ impl SuggestionProvider for ContextFloatProviderSuggestionProvider {
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
         if let Some(server) = context.source.server.as_ref() {
-            for name in server.datapack_manager.get_context_float_provider_names() {
-                builder = builder.suggest(name);
-            }
+            let names: Vec<_> = server.datapack_manager.get_context_float_provider_names().into_iter().collect();
+            builder = builder.filter_and_suggest_iter(names);
         }
         builder.build()
     }

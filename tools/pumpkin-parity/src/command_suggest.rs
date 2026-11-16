@@ -27,7 +27,7 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                 .iter()
                 .map(|x| x.text.cached_text().to_string().replace('\t', "\\t").replace('\n', "\\n"))
                 .collect();
-            let head = texts.iter().take(12).cloned().collect::<Vec<_>>().join("\t");
+            let head = texts.iter().take(if std::env::var("CS_FULL").is_ok() { usize::MAX } else { 12 }).cloned().collect::<Vec<_>>().join("\t");
             let (start, end) = if texts.is_empty() {
                 (0, 0)
             } else {

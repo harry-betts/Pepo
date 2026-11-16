@@ -376,7 +376,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
         _context: &CommandContext<S>,
         builder: SuggestionsBuilder,
     ) -> Suggestions {
-        builder.build()
+        crate::argument_types::registry_suggest::suggest_item(builder, true)
     }
 }
 

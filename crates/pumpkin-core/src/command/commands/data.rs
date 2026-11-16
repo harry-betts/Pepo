@@ -306,8 +306,21 @@ impl BlockDataAccessor {
 
 impl DataAccessor for BlockDataAccessor {
     fn set_data(&self, tag: &NbtCompound) -> Result<(), CommandSyntaxError> {
-        if self.world.get_block_entity(&self.pos).is_some() {
-            self.world.add_block_entity_nbt(self.pos, tag);
+        if let Some(existing) = self.world.get_block_entity(&self.pos) {
+            // vanilla `BlockEntity.loadCustomOnly` on the live entity: the id and position cannot be changed
+            let mut full = NbtCompound::new();
+            existing.write_internal(&mut full);
+            for (key, value) in &tag.child_tags {
+                if !matches!(&**key, "id" | "x" | "y" | "z") {
+                    full.put(&**key, value.clone());
+                }
+            }
+            // keys removed from the snapshot (`data remove`) must disappear from the entity too
+            full.child_tags
+                .retain(|k, _| matches!(&**k, "id" | "x" | "y" | "z") || tag.child_tags.contains_key(k));
+            if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
+                self.world.add_block_entity(new_entity);
+            }
             Ok(())
         } else {
             Err(ERROR_BLOCK_INVALID.create_without_context())
@@ -531,11 +544,11 @@ fn execute_get(
     let accessor = target_kind.access(context, "target")?;
     if !has_path {
         let data = accessor.get_data()?;
-        let result = data.child_tags.len() as i32;
+        // vanilla `DataCommands.getData(source, accessor)` always returns 1 (only the path variant measures the tag)
         context
             .source
             .send_feedback(accessor.get_print_success(&NbtTag::Compound(data)), false);
-        return Ok(result);
+        return Ok(1);
     }
 
     let path = context.get_argument::<NbtPath>("path")?;
@@ -567,13 +580,14 @@ fn execute_get(
         NbtTag::Byte(b) => *b as i32,
         NbtTag::Short(s) => *s as i32,
         NbtTag::Int(i) => *i,
-        NbtTag::Long(l) => *l as i32,
+        // vanilla `Mth.floor(numeric.doubleValue())`: a double floor, saturating when cast to int
+        NbtTag::Long(l) => (*l as f64).floor() as i32,
         NbtTag::Float(f) => f.floor() as i32,
         NbtTag::Double(d) => d.floor() as i32,
         NbtTag::ByteArray(arr) => arr.len() as i32,
         NbtTag::IntArray(arr) => arr.len() as i32,
         NbtTag::LongArray(arr) => arr.len() as i32,
-        NbtTag::String(s) => s.len() as i32,
+        NbtTag::String(s) => s.encode_utf16().count() as i32,
         NbtTag::List(list) => list.len() as i32,
         NbtTag::Compound(compound) => compound.child_tags.len() as i32,
         NbtTag::End => {
@@ -718,6 +732,18 @@ fn resolve_source_tags(
     }
 }
 
+fn merge_compound(dst: &mut NbtCompound, src: &NbtCompound) {
+    for (key, value) in &src.child_tags {
+        if let (Some(NbtTag::Compound(existing)), NbtTag::Compound(incoming)) =
+            (dst.child_tags.get_mut(key), value)
+        {
+            merge_compound(existing, incoming);
+        } else {
+            dst.child_tags.insert(key.clone(), value.clone());
+        }
+    }
+}
+
 fn execute_modify(
     context: &CommandContext,
     target_kind: TargetKind,
@@ -755,7 +781,32 @@ fn execute_modify(
                 }
             }
 
-            target_path.set(&mut root, NbtTag::Compound(combined))?
+            // vanilla `ModifyMode.merge`: every compound the path leads to is deep-merged with the source (a missing
+            // target is created from it), other keys of the target stay
+            let existing = target_path.get(&root).unwrap_or_default();
+            if existing.is_empty() {
+                target_path.set(&mut root, NbtTag::Compound(combined))?
+            } else {
+                let mut merged = Vec::with_capacity(existing.len());
+                let mut changed = 0;
+                for tag in &existing {
+                    let NbtTag::Compound(old) = tag else {
+                        return Err(ERROR_EXPECTED_OBJECT
+                            .create_without_context(TextComponent::text(format!("{tag:?}"))));
+                    };
+                    let mut new = old.clone();
+                    merge_compound(&mut new, &combined);
+                    if new != *old {
+                        changed += 1;
+                    }
+                    merged.push(NbtTag::Compound(new));
+                }
+                if changed > 0 {
+                    // a single target is by far the common case; several targets all take the first merge result
+                    target_path.set(&mut root, merged.swap_remove(0))?;
+                }
+                changed
+            }
         }
     };
 

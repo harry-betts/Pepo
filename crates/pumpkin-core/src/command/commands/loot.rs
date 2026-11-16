@@ -54,10 +54,15 @@ impl SuggestionProvider for LootTableSuggestionProvider {
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
         let server = context.server();
-        let custom_names = server.datapack_manager.get_loot_table_names();
-        for name in custom_names {
-            builder = builder.suggest(name);
+        let mut names: Vec<String> = pumpkin_data::loot_table::loot_table_ids()
+            .map(str::to_owned)
+            .collect();
+        for name in server.datapack_manager.get_loot_table_names() {
+            if !names.contains(&name) {
+                names.push(name);
+            }
         }
+        builder = builder.filter_and_suggest_iter(names);
         builder.build()
     }
 }

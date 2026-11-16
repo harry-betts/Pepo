@@ -14,6 +14,8 @@ use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
+use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
+use crate::command::suggestion::suggestions::SuggestionsBuilder;
 use crate::world::scoreboard::{
     Scoreboard, ScoreboardObjective, ScoreboardScore, ScoreboardTarget,
 };
@@ -128,6 +130,15 @@ impl crate::command::argument_types::argument_type::ArgumentType<crate::command:
 
     fn client_side_parser(&self) -> JavaClientArgumentType {
         JavaClientArgumentType::Style
+    }
+
+    fn list_suggestions(
+        &self,
+        _context: &CommandContext,
+        builder: SuggestionsBuilder,
+    ) -> crate::command::suggestion::suggestions::Suggestions {
+        // vanilla `StyleArgument` reads SNBT with the suggesting parser
+        crate::command::snbt::SnbtParser::parse_for_suggestions(builder)
     }
 }
 
@@ -516,7 +527,7 @@ const TEAM_COLORS: [&str; 16] = [
 ];
 
 /// Vanilla custom stat ids (`minecraft:custom_stat` registry).
-const CUSTOM_STATS: [&str; 77] = [
+const CUSTOM_STATS: [&str; 78] = [
     "animals_bred", "aviate_one_cm", "bell_ring", "boat_one_cm", "clean_armor", "clean_banner",
     "clean_shulker_box", "climb_one_cm", "crouch_one_cm", "damage_absorbed",
     "damage_blocked_by_shield", "damage_dealt", "damage_dealt_absorbed", "damage_dealt_resisted",
@@ -530,7 +541,7 @@ const CUSTOM_STATS: [&str; 77] = [
     "interact_with_smoker", "interact_with_stonecutter", "jump", "leave_game", "minecart_one_cm",
     "mob_kills", "nautilus_one_cm", "open_barrel", "open_chest", "open_enderchest",
     "open_shulker_box", "pig_one_cm", "play_noteblock", "play_record", "play_time",
-    "player_kills", "pot_flower", "raid_trigger", "raid_win", "sleep_in_bed", "sneak_time",
+    "player_kills", "pot_flower", "raid_trigger", "raid_win", "sleep_in_bed", "sleep_in_straw_bed", "sneak_time",
     "sprint_one_cm", "strider_one_cm", "swim_one_cm", "talked_to_villager", "target_hit",
     "time_since_death", "time_since_rest", "total_world_time", "traded_with_villager",
     "trigger_trapped_chest", "tune_noteblock", "use_cauldron", "walk_on_water_one_cm",
@@ -580,6 +591,57 @@ fn criteria_is_valid(name: &str) -> bool {
         "killed" | "killed_by" => pumpkin_data::entity::EntityType::from_name(&value).is_some(),
         "custom" => CUSTOM_STATS.contains(&value.as_str()),
         _ => false,
+    }
+}
+
+/// Vanilla `ObjectiveCriteria.getCustomCriteriaNames`: the simple criteria, the team kill criteria and one
+/// `minecraft.<type>:minecraft.<id>` criterion per statistic of every stat type.
+struct CriteriaSuggestionProvider;
+
+impl SuggestionProvider for CriteriaSuggestionProvider {
+    fn suggest(
+        &self,
+        _context: &CommandContext,
+        builder: SuggestionsBuilder,
+    ) -> SuggestionProviderResult {
+        use crate::command::argument_types::registry_suggest::{block_ids, item_ids};
+        let mut names: Vec<String> = ["dummy", "trigger", "health", "food", "air", "armor", "level", "deathCount", "playerKillCount", "totalKillCount", "xp"]
+            .iter()
+            .map(|n| (*n).to_owned())
+            .collect();
+        for color in TEAM_COLORS {
+            names.push(format!("teamkill.{color}"));
+            names.push(format!("killedByTeam.{color}"));
+        }
+        let stat = |ty: &str, id: &str| format!("minecraft.{ty}:minecraft.{}", id.trim_start_matches("minecraft:").replace(':', "."));
+        for ty in ["broken", "crafted", "used", "picked_up", "dropped"] {
+            names.extend(item_ids().iter().map(|id| stat(ty, id)));
+        }
+        names.extend(block_ids().iter().map(|id| stat("mined", id)));
+        for ty in ["killed", "killed_by"] {
+            names.extend(
+                pumpkin_data::entity::EntityType::ALL
+                    .iter()
+                    .map(|e| stat(ty, e.resource_name)),
+            );
+        }
+        names.extend(CUSTOM_STATS.iter().map(|id| stat("custom", id)));
+        builder.filter_and_suggest_iter(names).build()
+    }
+}
+
+/// Vanilla `ScoreboardSlotArgument`: every display slot name.
+struct DisplaySlotSuggestionProvider;
+
+impl SuggestionProvider for DisplaySlotSuggestionProvider {
+    fn suggest(
+        &self,
+        _context: &CommandContext,
+        builder: SuggestionsBuilder,
+    ) -> SuggestionProviderResult {
+        builder
+            .filter_and_suggest_iter(DISPLAY_SLOTS.iter().map(|(name, _)| (*name).to_owned()))
+            .build()
     }
 }
 
@@ -1273,6 +1335,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                         JavaClientArgumentType::ObjectiveCriteria,
                                     ),
                                 )
+                                .suggests(CriteriaSuggestionProvider)
                                 .executes(ObjectivesAddExecutor {
                                     has_display_name: false,
                                 })
@@ -1363,6 +1426,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                     JavaClientArgumentType::ScoreboardSlot,
                                 ),
                             )
+                            .suggests(DisplaySlotSuggestionProvider)
                             .executes(ObjectivesSetDisplayExecutor {
                                 has_objective: false,
                             })

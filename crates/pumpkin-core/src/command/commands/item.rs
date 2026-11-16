@@ -93,7 +93,13 @@ impl CommandExecutor for BlockReplaceExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let world = context.source.world();
         let pos = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
-        let slot = SlotsArgumentType::get_single(context, "slots")?;
+        // `item replace` accepts a slot range such as `container.*` but (observed on 26.3) only the first slot of the
+        // range is replaced
+        let all_slots = SlotsArgumentType::get(context, "slots")?;
+        let slots = &all_slots[..all_slots.len().min(1)];
+        if slots.is_empty() {
+            SlotsArgumentType::get_single(context, "slots")?;
+        }
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
         let item = parsed_stack.item;
         let count = if self.has_count {
@@ -120,15 +126,20 @@ impl CommandExecutor for BlockReplaceExecutor {
             )
         })?;
 
-        if slot >= inventory.size() {
-            return Err(
-                ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(slot.to_string()))
-            );
+        let mut changed = 0i32;
+        for &slot in slots {
+            if slot < inventory.size() {
+                let mut item_stack = parsed_stack.clone();
+                item_stack.item_count = count as u8;
+                inventory.set_stack(slot, item_stack);
+                changed += 1;
+            }
         }
-
-        let mut item_stack = parsed_stack.clone();
-        item_stack.item_count = count as u8;
-        inventory.set_stack(slot, item_stack);
+        if changed == 0 {
+            return Err(ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
+                slots.first().map_or_else(String::new, ToString::to_string),
+            )));
+        }
 
         let item_name = item.registry_key;
         let msg = TextComponent::translate_cross(
@@ -150,7 +161,7 @@ impl CommandExecutor for BlockReplaceExecutor {
         );
         context.source.send_feedback(msg, true);
 
-        Ok(1)
+        Ok(changed)
     }
 }
 

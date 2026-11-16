@@ -252,6 +252,7 @@ pub mod nbt_path;
 pub mod particle;
 pub mod range;
 pub mod registry_id;
+pub mod registry_suggest;
 pub mod resource;
 pub mod resource_or_tag;
 pub mod slot;

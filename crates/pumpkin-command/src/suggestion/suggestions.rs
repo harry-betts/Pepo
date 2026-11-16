@@ -178,7 +178,7 @@ impl SuggestionsBuilder {
         self
     }
 
-    fn matches_substr(pattern: &str, input: &str) -> bool {
+    pub fn matches_substr(pattern: &str, input: &str) -> bool {
         let mut current_str = input;
         while !current_str.starts_with(pattern) {
             match current_str.find(['.', '_', '/', ':']) {

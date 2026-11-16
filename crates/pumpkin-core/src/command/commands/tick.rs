@@ -323,12 +323,10 @@ impl SuggestionProvider for TickSuggestionProvider {
     fn suggest(
         &self,
         _context: &CommandContext,
-        mut builder: SuggestionsBuilder,
+        builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
-        for suggestion in self.0 {
-            builder = builder.suggest(*suggestion);
-        }
-        builder.build()
+        // vanilla `SharedSuggestionProvider.suggest(strings, builder)`: only the entries matching what is typed
+        builder.filter_and_suggest(self.0).build()
     }
 }
 

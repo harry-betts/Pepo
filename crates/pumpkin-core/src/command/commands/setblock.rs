@@ -78,17 +78,56 @@ impl CommandExecutor for SetBlockExecutor {
 
         // vanilla `BlockInput.place` fails (`Could not set the block`) when the state is already there:
         // `LevelChunk.setBlockState` returns null for an identical state, so no update of any kind runs
-        if !matches!(mode, Mode::Destroy) && world.get_block_state_id(&pos) == block_state_id {
+        let same_state = world.get_block_state_id(&pos) == block_state_id;
+        // vanilla `BlockInput.place` still loads its NBT into the block entity that is already there and reports
+        // success when that changed the entity, even though the block state is identical
+        let same_state_nbt = same_state
+            && input.nbt.is_some()
+            && !matches!(mode, Mode::Destroy | Mode::Keep)
+            && world.get_block_entity(&pos).is_some();
+        if !matches!(mode, Mode::Destroy) && same_state && !same_state_nbt {
             return Err(ERROR_FAILED.create_without_context());
         }
 
-        let success = match mode {
+        let nbt_changed = if same_state_nbt {
+            let before = world.get_block_entity(&pos).map(|be| {
+                let mut nbt = NbtCompound::new();
+                be.write_internal(&mut nbt);
+                nbt
+            });
+            if let Some(tag) = &input.nbt {
+                apply_block_entity_nbt(&world, &pos, tag);
+            }
+            let after = world.get_block_entity(&pos).map(|be| {
+                let mut nbt = NbtCompound::new();
+                be.write_internal(&mut nbt);
+                nbt
+            });
+            before != after
+        } else {
+            false
+        };
+        if same_state_nbt && !nbt_changed {
+            return Err(ERROR_FAILED.create_without_context());
+        }
+        let success = if same_state_nbt {
+            true
+        } else {
+            match mode {
             Mode::Destroy => {
-                world.break_block(
-                    &pos,
-                    None,
-                    BlockFlags::SKIP_DROPS | BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
-                );
+                // vanilla `destroyBlock` leaves the fluid's legacy block behind (a liquid block stays as it is), and
+                // placing the state that is then already there fails
+                let old_block = Block::from_state_id(world.get_block_state_id(&pos));
+                if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
+                    world.break_block(
+                        &pos,
+                        None,
+                        BlockFlags::SKIP_DROPS | BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                    );
+                }
+                if world.get_block_state_id(&pos) == block_state_id {
+                    return Err(ERROR_FAILED.create_without_context());
+                }
                 world.set_block_state(
                     &pos,
                     block_state_id,
@@ -127,23 +166,13 @@ impl CommandExecutor for SetBlockExecutor {
                 );
                 true
             }
+            }
         };
 
         if success {
             // vanilla `BlockInput.place`: the NBT of the argument is loaded into the block entity that placing created
-            if let Some(tag) = &input.nbt
-                && let Some(block_entity) = world.get_block_entity(&pos)
-            {
-                let mut full = NbtCompound::new();
-                block_entity.write_internal(&mut full);
-                for (key, value) in &tag.child_tags {
-                    if !matches!(&**key, "id" | "x" | "y" | "z") {
-                        full.put(&**key, value.clone());
-                    }
-                }
-                if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
-                    world.add_block_entity(new_entity);
-                }
+            if !same_state_nbt && let Some(tag) = &input.nbt {
+                apply_block_entity_nbt(&world, &pos, tag);
             }
             world.flush_block_updates();
             context.source.send_feedback(
@@ -184,4 +213,24 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             ),
         ),
     );
+}
+
+/// Loads `tag` into the block entity at `pos` (vanilla `BlockEntity.loadWithComponents` over its own saved data).
+fn apply_block_entity_nbt(
+    world: &crate::world::World,
+    pos: &pumpkin_util::math::position::BlockPos,
+    tag: &NbtCompound,
+) {
+    if let Some(block_entity) = world.get_block_entity(pos) {
+        let mut full = NbtCompound::new();
+        block_entity.write_internal(&mut full);
+        for (key, value) in &tag.child_tags {
+            if !matches!(&**key, "id" | "x" | "y" | "z") {
+                full.put(&**key, value.clone());
+            }
+        }
+        if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
+            world.add_block_entity(new_entity);
+        }
+    }
 }

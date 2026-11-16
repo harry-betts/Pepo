@@ -114,7 +114,7 @@ impl CommandExecutor for TeamAddExecutor {
         let new_team = Team {
             name: team_name_owned,
             display_name: display_name_clone.clone(),
-            options: 0,
+            options: 3, // vanilla defaults: friendly fire and seeing friendly invisibles are both on
             nametag_visibility: NameTagVisibility::Always,
             collision_rule: CollisionRule::Always,
             color: NamedColor::White,
@@ -473,7 +473,7 @@ impl CommandExecutor for TeamModifyColorResetExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
@@ -516,7 +516,7 @@ impl CommandExecutor for TeamModifyColorExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
@@ -559,7 +559,7 @@ impl CommandExecutor for TeamModifyDisplayNameExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
@@ -691,7 +691,7 @@ impl CommandExecutor for TeamModifyFriendlyFireExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
@@ -745,7 +745,7 @@ impl CommandExecutor for TeamModifySeeFriendlyInvisiblesExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
@@ -813,7 +813,7 @@ impl CommandExecutor for TeamModifyNametagVisibilityExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
@@ -850,7 +850,7 @@ impl CommandExecutor for TeamModifyDeathMessageVisibilityExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
@@ -912,7 +912,7 @@ impl CommandExecutor for TeamModifyCollisionRuleExecutor {
             true,
         );
 
-        Ok(1)
+        Ok(0)
     }
 }
 
