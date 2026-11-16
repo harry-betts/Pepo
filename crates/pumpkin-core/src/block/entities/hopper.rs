@@ -116,6 +116,8 @@ impl BlockEntity for HopperBlockEntity {
                 && let Some(entity) = world.get_block_entity(&self.position)
                 && let Some(hopper) = entity.as_any().downcast_ref::<Self>()
             {
+                // vanilla `isEmpty()` at the start of the move generates a pending loot table
+                entity.unpack_loot_for_access(world);
                 hopper.try_move_items(properties, world);
             }
         }

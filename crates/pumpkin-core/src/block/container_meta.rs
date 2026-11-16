@@ -21,26 +21,71 @@ pub struct LockCode(Option<Value>);
 impl LockCode {
     pub const NO_LOCK: Self = Self(None);
 
-    /// Decodes a lock predicate (`LockCode.CODEC`). A predicate the codec rejects yields `NO_LOCK`
-    /// (`LockCode.fromTag` uses `orElse(NO_LOCK)`), and so does an empty predicate (`equals(NO_LOCK)`).
+    /// Decodes a lock predicate (`LockCode.CODEC`). Anything that is not a compound is rejected (`LockCode.fromTag`
+    /// uses `orElse(NO_LOCK)`). Within a compound the codec is lenient per field: an invalid or unknown field is
+    /// dropped, so a predicate such as `{count: "x"}` decodes to an empty predicate that matches everything but is
+    /// still a lock object (it is written back as `lock:{}`, `isLocked` is true).
     #[must_use]
     pub fn from_predicate(predicate: &Value) -> Self {
         let Some(object) = predicate.as_object() else {
             return Self::NO_LOCK;
         };
-        if !crate::world::loot::item_predicate_is_valid(predicate) {
-            return Self::NO_LOCK;
-        }
-        // The codec ignores unknown fields, so a predicate without a known field equals `NO_LOCK`.
-        let known: serde_json::Map<String, Value> = object
-            .iter()
-            .filter(|(key, _)| matches!(key.as_str(), "items" | "count" | "components" | "predicates"))
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect();
-        if known.is_empty() {
-            return Self::NO_LOCK;
+        let mut known = serde_json::Map::new();
+        for key in ["items", "count", "components", "predicates"] {
+            let Some(value) = object.get(key) else {
+                continue;
+            };
+            let mut single = serde_json::Map::new();
+            single.insert(key.to_string(), value.clone());
+            if !crate::world::loot::item_predicate_is_valid(&Value::Object(single)) {
+                continue;
+            }
+            known.insert(key.to_string(), Self::normalise(key, value));
         }
         Self(Some(Value::Object(known)))
+    }
+
+    /// The canonical encoding of a decoded field (what vanilla writes back).
+    fn normalise(key: &str, value: &Value) -> Value {
+        let id = |v: &Value| {
+            v.as_str().map_or_else(
+                || v.clone(),
+                |s| {
+                    if s.contains(':') {
+                        Value::String(s.to_string())
+                    } else {
+                        Value::String(format!("minecraft:{s}"))
+                    }
+                },
+            )
+        };
+        match key {
+            "items" => match value {
+                Value::Array(list) if list.len() == 1 => id(&list[0]),
+                Value::Array(list) => Value::Array(list.iter().map(id).collect()),
+                other if other.as_str().is_some_and(|s| s.starts_with('#')) => other.clone(),
+                other => id(other),
+            },
+            "count" => match value {
+                Value::Object(bounds) => Value::Object(
+                    bounds
+                        .iter()
+                        .filter(|(k, _)| k.as_str() == "min" || k.as_str() == "max")
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect(),
+                ),
+                other => other.clone(),
+            },
+            _ => value.clone(),
+        }
+    }
+
+    /// `true` when the decoded predicate has no field (equal to vanilla's `NO_LOCK` by value).
+    #[must_use]
+    pub fn is_empty_predicate(&self) -> bool {
+        self.0
+            .as_ref()
+            .is_none_or(|v| v.as_object().is_none_or(serde_json::Map::is_empty))
     }
 
     /// `LockCode.fromTag`: reads the `lock` compound of a block entity tag.
@@ -57,7 +102,7 @@ impl LockCode {
     /// `LockCode.addToTag`.
     pub fn write_nbt(&self, nbt: &mut NbtCompound) {
         if let Some(predicate) = &self.0
-            && let NbtTag::Compound(compound) = pumpkin_protocol::ser::json_to_nbt_tag(predicate)
+            && let NbtTag::Compound(compound) = json_to_nbt(predicate)
         {
             nbt.put_compound("lock", compound);
         }
@@ -104,6 +149,27 @@ impl LockCode {
             1.0,
             1.0,
         );
+    }
+}
+
+/// JSON to NBT with integers as `Int` (`Long` when too large), as the codec output of a decoded predicate.
+fn json_to_nbt(value: &Value) -> NbtTag {
+    match value {
+        Value::Null => NbtTag::End,
+        Value::Bool(b) => NbtTag::Byte(i8::from(*b)),
+        Value::Number(n) => n.as_i64().map_or_else(
+            || NbtTag::Double(n.as_f64().unwrap_or(0.0)),
+            |i| i32::try_from(i).map_or(NbtTag::Long(i), NbtTag::Int),
+        ),
+        Value::String(s) => NbtTag::String(s.clone().into()),
+        Value::Array(list) => NbtTag::List(list.iter().map(json_to_nbt).collect()),
+        Value::Object(map) => {
+            let mut compound = NbtCompound::new();
+            for (k, v) in map {
+                compound.put(k, json_to_nbt(v));
+            }
+            NbtTag::Compound(compound)
+        }
     }
 }
 
