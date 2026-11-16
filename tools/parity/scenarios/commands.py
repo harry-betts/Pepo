@@ -38,7 +38,9 @@ def register(add_real, ctx):
         c = ["scoreboard objectives add cmdx dummy",
              f"scoreboard players set {s} cmdx -1", f"scoreboard players set {r} cmdx -100",
              f"scoreboard players set #ten cmdx 10", f"scoreboard players set #neg cmdx -1",
+             f"say ~FBB{ox}~",
              f"execute store success score {s} cmdx store result score {r} cmdx run {cmd}",
+             f"say ~FBE{ox}~",
              f"execute if score {s} cmdx matches 1 run setblock {ox} {Y + 5} 11 gold_block",
              f"execute if score {s} cmdx matches 0 run setblock {ox} {Y + 5} 11 iron_block",
              f"execute if score {r} cmdx matches ..-101 run setblock {ox + 1} {Y + 5} 11 diamond_block",
@@ -433,3 +435,180 @@ def register(add_real, ctx):
                                                       else f"execute {kind} score #x{ox} cmdx {cond}"), digits=2)
     case("cmdx_score_if_missing", ["scoreboard objectives add cmdx dummy"], lambda ox: f"execute if score #nothing{ox} cmdx matches 0..", digits=2)
     case("cmdx_score_if_bad_objective", [], lambda ox: f"execute if score #x{ox} nope matches 0..", digits=2)
+
+    # ================================================================================================================
+    # selector semantics (CMD-03): five marker entities per instance, tagged m / t<i> / i<ox>, with rotation, names, scores, team
+    # ================================================================================================================
+    def sel_setup(ox):
+        c = ["scoreboard objectives add cmdx dummy", f"team add ta{ox}"]
+        for i in range(5):
+            c.append(f"summon marker {P(ox, 1 + i, 0, 3)} {{Tags:[\"m\",\"t{i}\",\"i{ox}\"],Rotation:[{i * 40 + 20}f,{i * 15 - 30}f],CustomName:'\"n{i}\"'}}")
+            c.append(f"scoreboard players set @e[tag=t{i},tag=i{ox},limit=1] cmdx {i * 2}")
+        c.append(f"team join ta{ox} @e[tag=t0,tag=i{ox}]")
+        c.append(f"team join ta{ox} @e[tag=t1,tag=i{ox}]")
+        return c
+
+    SELARGS = ["", "sort=nearest,limit=2", "sort=furthest,limit=2", "sort=arbitrary,limit=3", "sort=random,limit=5", "limit=1", "limit=0",
+               "distance=..2", "distance=1..3", "distance=3", "distance=..0", "distance=2..", "tag=t1", "tag=!t1", "tag=t1,tag=m", "tag=t1,tag=t2",
+               "tag=", "tag=!", "scores={cmdx=2}", "scores={cmdx=1..4}", "scores={cmdx=..2}", "scores={cmdx=5..}", "scores={cmdx=2,cmdx=4}",
+               "scores={nope=1}", "team=ta{ox}", "team=!ta{ox}", "team=", "team=!", "team=nope", "name=n1", "name=!n1", "name=\"n1\"", "name=nope",
+               "x_rotation=..20", "x_rotation=15..", "x_rotation=-30..0", "y_rotation=30..70", "y_rotation=330..30", "y_rotation=-30..30",
+               "nbt={Tags:[\"t2\"]}", "nbt=!{Tags:[\"t2\"]}", "nbt={Rotation:[60.0f,0.0f]}", "level=..5", "level=1..", "gamemode=creative", "gamemode=!creative",
+               "predicate=minecraft:nope", "limit=2,sort=nearest,tag=!t0", "dx=2,dy=1,dz=1", "dx=-2,dy=0,dz=0", "dx=0", "dy=5", "x=0", "y=~1",
+               "sort=nope", "limit=abc", "type=!marker", "type=minecraft:marker", "type=#minecraft:skeletons", "type=nope", "type=marker,type=armor_stand",
+               "limit=1,limit=2", "advancements={minecraft:story/root=true}", "advancements={nope=true}", "distance=..1,sort=furthest", "sort=nearest,limit=-1",
+               "limit=2,sort=furthest,scores={cmdx=..6}", "unknownopt=1", "tag=t1,sort=bogus"]
+
+    def selname(a):
+        n = a.replace("{ox}", "").replace("minecraft:", "")
+        for k, v in (("-", "m"), ("..", "dd"), ("{", "B"), ("}", "E"), ("\"", "Q"), ("=", "e"), (",", "_"), ("!", "N"), ("[", "L"), ("]", "R"),
+                     (":", "c"), ("#", "H"), ("~", "T"), ("/", "S"), (".", "d"), ("*", "x")):
+            n = n.replace(k, v)
+        return "sel_" + (n.rstrip("_") or "empty")
+
+    def selfmt(a, ox):
+        return a.replace("{ox}", str(ox))
+
+    for a in SELARGS:
+        nm = selname(a)
+        case(f"cmdx_{nm}_count", sel_setup,
+             lambda ox, a=a: f"execute positioned {P(ox, 3, 0, 3)} if entity @e[type=marker,tag=i{ox}{',' + selfmt(a, ox) if a else ''}]", digits=4)
+        case(f"cmdx_{nm}_pick", sel_setup,
+             lambda ox, a=a: f"execute positioned {P(ox, 3, 0, 3)} as @e[type=marker,tag=i{ox}{',' + selfmt(a, ox) if a else ''}] at @s run setblock ~ ~2 ~ gold_block", digits=4)
+    for who in ("@a", "@p", "@r", "@s", "@n", "@e", "@n[type=marker,tag=i{ox}]", "@r[type=marker,tag=i{ox},limit=1]", "@r[type=marker,tag=i{ox},limit=9]",
+                "@a[tag=i{ox}]", "@p[tag=i{ox}]", "@s[tag=i{ox}]", "@n[tag=i{ox},sort=furthest]", "@e[tag=i{ox},sort=furthest,limit=1]", "@x", "@", "@e[", "@e[]",
+                "@e[tag=i{ox}", "@e[tag=i{ox},]"):
+        w = who.replace("{ox}", "")
+        wn = "".join(ch if ch.isalnum() else "_" for ch in w)
+        case(f"cmdx_selwho_{wn}", sel_setup, lambda ox, who=who: f"execute positioned {P(ox, 3, 0, 3)} if entity {selfmt(who, ox)}", digits=4)
+    for nm, cmdt in (("kill", "kill @e[type=marker,tag=i{o},{a}]"), ("tag", "tag @e[type=marker,tag=i{o},{a}] add z"),
+                     ("teamjoin", "team join ta{o} @e[type=marker,tag=i{o},{a}]"), ("tp", "tp @e[type=marker,tag=i{o},{a}] ~ ~4 ~"),
+                     ("scoreadd", "scoreboard players add @e[type=marker,tag=i{o},{a}] cmdx 3")):
+        for a in ("limit=2,sort=nearest", "tag=!t1", "limit=0", "scores={cmdx=2..}", "team=ta{ox}"):
+            case(f"cmdx_selcmd_{nm}_{selname(a)[4:]}", sel_setup,
+                 lambda ox, cmdt=cmdt, a=a: f"execute positioned {P(ox, 3, 0, 3)} run " + cmdt.format(o=ox, a=selfmt(a, ox)), digits=4)
+    case("cmdx_selcmd_scoreget_one", sel_setup, lambda ox: f"scoreboard players get @e[type=marker,tag=i{ox},tag=t2] cmdx")
+    case("cmdx_selcmd_scoreget_many", sel_setup, lambda ox: f"scoreboard players get @e[type=marker,tag=i{ox}] cmdx")
+    case("cmdx_selcmd_scoreget_none", sel_setup, lambda ox: f"scoreboard players get @e[type=marker,tag=i{ox},tag=nope] cmdx")
+    case("cmdx_exec_store_entity_score", sel_setup,
+         lambda ox: f"execute store result score @e[type=marker,tag=i{ox},tag=t3] cmdx run scoreboard players get @e[type=marker,tag=i{ox},tag=t4] cmdx")
+    case("cmdx_exec_if_score_entities", sel_setup,
+         lambda ox: f"execute if score @e[type=marker,tag=i{ox},tag=t3] cmdx > @e[type=marker,tag=i{ox},tag=t1] cmdx")
+    case("cmdx_exec_if_score_entities_many", sel_setup,
+         lambda ox: f"execute if score @e[type=marker,tag=i{ox}] cmdx > @e[type=marker,tag=i{ox},tag=t1] cmdx")
+
+    # ================================================================================================================
+    # execute on / summon / as @e chains
+    # ================================================================================================================
+    def ride_setup(ox):
+        return ["scoreboard objectives add cmdx dummy",
+                f"summon armor_stand {P(ox, 3, 0, 3)} {{Tags:[\"i{ox}\",\"v\"],NoGravity:1b,UUID:[I;7,7,{ox},1]}}",
+                f"summon armor_stand {P(ox, 3, 0, 3)} {{Tags:[\"i{ox}\",\"p1\"],NoGravity:1b,UUID:[I;7,7,{ox},2]}}",
+                f"summon armor_stand {P(ox, 3, 0, 3)} {{Tags:[\"i{ox}\",\"p2\"],NoGravity:1b,UUID:[I;7,7,{ox},3]}}",
+                f"ride @e[tag=p1,tag=i{ox}] mount @e[tag=v,tag=i{ox}]"]
+
+    for rel in ("attacker", "controller", "leasher", "origin", "owner", "passengers", "target", "vehicle"):
+        for who in ("v", "p1", "p2"):
+            def setup(ox, rel=rel, who=who):
+                return ride_setup(ox) + [f"execute positioned {P(ox, 3, 0, 3)} as @e[tag={who},tag=i{ox}] on {rel} run tag @s add hit"]
+            case(f"cmdx_on_{rel}_from_{who}", setup, lambda ox: f"execute if entity @e[tag=hit,tag=i{ox}]", digits=4)
+            case(f"cmdx_on_{rel}_from_{who}_pos", ride_setup,
+                 lambda ox, rel=rel, who=who: f"execute as @e[tag={who},tag=i{ox}] on {rel} at @s run setblock ~ ~2 ~ gold_block", digits=4)
+    case("cmdx_on_bogus", ride_setup, lambda ox: f"execute as @e[tag=v,tag=i{ox}] on nothing run say hi", digits=1)
+    case("cmdx_on_ride_dismount", ride_setup, lambda ox: f"ride @e[tag=p1,tag=i{ox}] dismount", digits=2)
+    case("cmdx_on_ride_mount_two", ride_setup, lambda ox: f"ride @e[tag=p2,tag=i{ox}] mount @e[tag=v,tag=i{ox}]", digits=2)
+    case("cmdx_on_ride_mount_self", ride_setup, lambda ox: f"ride @e[tag=p2,tag=i{ox}] mount @e[tag=p2,tag=i{ox}]", digits=2)
+    case("cmdx_on_ride_mount_loop", ride_setup, lambda ox: f"ride @e[tag=v,tag=i{ox}] mount @e[tag=p1,tag=i{ox}]", digits=2)
+    case("cmdx_on_ride_mount_multi", ride_setup, lambda ox: f"ride @e[tag=i{ox}] mount @e[tag=v,tag=i{ox}]", digits=2)
+    case("cmdx_on_ride_dismount_none", ride_setup, lambda ox: f"ride @e[tag=v,tag=i{ox}] dismount", digits=2)
+
+    def owner_setup(ox):
+        return ["scoreboard objectives add cmdx dummy",
+                f"summon armor_stand {P(ox, 3, 0, 3)} {{Tags:[\"i{ox}\",\"own\"],NoGravity:1b,UUID:[I;8,8,{ox},1]}}",
+                f"summon wolf {P(ox, 5, 0, 3)} {{Tags:[\"i{ox}\",\"pet\"],Owner:[I;8,8,{ox},1],NoAI:1b,UUID:[I;8,8,{ox},2]}}"]
+    for ev in ("owner", "origin", "attacker", "target", "leasher"):
+        case(f"cmdx_on_wolf_{ev}", owner_setup, lambda ox, ev=ev: f"execute as @e[tag=pet,tag=i{ox}] on {ev} at @s run setblock ~ ~2 ~ gold_block", digits=4)
+
+    for et in ("marker", "armor_stand", "minecraft:item", "player", "nope", "pig", "minecraft:area_effect_cloud", "lightning_bolt", "falling_block", "ender_dragon"):
+        case(f"cmdx_exec_summon_{et.replace('minecraft:', '')}", [],
+             lambda ox, et=et: f"execute positioned {P(ox, 3, 0, 3)} summon {et} run setblock ~ ~2 ~ gold_block", digits=4)
+    case("cmdx_exec_summon_tag", ["scoreboard objectives add cmdx dummy"], lambda ox: f"execute positioned {P(ox, 3, 0, 3)} summon marker run tag @s add born", digits=4)
+    case("cmdx_exec_summon_at_self", ["scoreboard objectives add cmdx dummy"],
+         lambda ox: f"execute positioned {P(ox, 3, 0, 3)} summon marker at @s run setblock ~ ~3 ~ gold_block", digits=4)
+    case("cmdx_exec_summon_unloaded", [], lambda ox: f"execute positioned {ox} {Y} 5000 summon marker run say x", digits=4)
+    case("cmdx_exec_summon_below_world", [], lambda ox: f"execute positioned {ox} -400 3 summon marker run say x", digits=4)
+
+    def exsel(a, sel):
+        def f(ox):
+            s = sel.replace("{o}", str(ox))
+            if a == "facing entity":
+                return f"execute positioned {P(ox, 3, 0, 3)} facing entity {s} feet run setblock ^ ^2 ^ gold_block"
+            if a == "positioned as":
+                return f"execute positioned as {s} run setblock ~ ~2 ~ gold_block"
+            if a == "rotated as":
+                return f"execute positioned {P(ox, 3, 0, 3)} rotated as {s} run setblock ^ ^ ^1 gold_block"
+            if a == "anchored eyes positioned as":
+                return f"execute anchored eyes positioned as {s} run setblock ~ ~2 ~ gold_block"
+            if a == "in minecraft:the_nether as":
+                return f"execute in minecraft:the_nether as {s} run setblock {P(ox, 3, 2, 3)} gold_block"
+            if a == "at":
+                return f"execute at {s} run setblock ~ ~2 ~ gold_block"
+            return f"execute positioned {P(ox, 0, 0, 3)} as {s} at @s run setblock ~ ~2 ~ gold_block"
+        return f
+    for a in ("as", "at", "positioned as", "rotated as", "facing entity", "anchored eyes positioned as", "in minecraft:the_nether as"):
+        for sel in ("@e[type=marker,tag=i{o}]", "@e[type=marker,tag=i{o},limit=1]", "@e[type=marker,tag=nope]", "@s", "@p"):
+            w = (a + "_" + sel)
+            for k, v in ((" ", "_"), ("@", ""), ("[", "_"), ("]", ""), (",", "_"), ("=", ""), ("{o}", ""), (":", "_")):
+                w = w.replace(k, v)
+            case(f"cmdx_execsel_{w}", sel_setup, exsel(a, sel), digits=4)
+
+    # ================================================================================================================
+    # /function, /return, /tick, dispatcher edge cases
+    # ================================================================================================================
+    def FP(ox):
+        return P(ox, 3, 0, 3)
+    for f in ("place", "two", "ret5", "ret_mid", "ret_fail", "ret_run", "ret_run_fail", "ret_neg", "nested", "nested_ret", "comment", "continuation",
+              "fail_mid", "empty", "rec", "nope", "ret_cond", "macro", "macro_pos"):
+        case(f"cmdx_fn_{f}", [], lambda ox, f=f: f"execute positioned {FP(ox)} run function cmdx:{f}", digits=4)
+    case("cmdx_fn_ret_cond_stone", lambda ox: [f"setblock {FP(ox)} stone"], lambda ox: f"execute positioned {FP(ox)} run function cmdx:ret_cond", digits=4)
+    case("cmdx_fn_as_self", sel_setup, lambda ox: f"execute positioned {FP(ox)} as @e[type=marker,tag=i{ox}] run function cmdx:as_self", digits=4)
+    case("cmdx_fn_as_self_tagcount", lambda ox: sel_setup(ox) + [f"execute positioned {FP(ox)} as @e[type=marker,tag=i{ox}] run function cmdx:as_self"],
+         lambda ox: f"execute if entity @e[tag=fn_ran,tag=i{ox}]", digits=4)
+    for t in ("t", "tret", "nope"):
+        case(f"cmdx_fn_tag_{t}", [], lambda ox, t=t: f"execute positioned {FP(ox)} run function #cmdx:{t}", digits=4)
+    for nm, a in (("lit_ok", "{b:\"gold_block\"}"), ("lit_bad_block", "{b:\"nope\"}"), ("lit_missing", "{}"), ("lit_int", "{b:5}"), ("lit_extra", "{b:\"stone\",c:1}"),
+                  ("lit_state", "{b:\"oak_slab[type=top]\"}"), ("lit_bad_snbt", "{b:"), ("lit_dx", "{dx:2}"), ("lit_dx_float", "{dx:1.5f}"), ("lit_dx_str", "{dx:\"3\"}")):
+        f = "macro_pos" if nm.startswith("lit_dx") else "macro"
+        case(f"cmdx_fn_macro_{nm}", [], lambda ox, a=a, f=f: f"execute positioned {FP(ox)} run function cmdx:{f} {a}", digits=4)
+    case("cmdx_fn_macro_storage", lambda ox: [f"data modify storage cmdx:m{ox} b set value \"gold_block\""],
+         lambda ox: f"execute positioned {FP(ox)} run function cmdx:macro with storage cmdx:m{ox}", digits=4)
+    case("cmdx_fn_macro_storage_missing", [], lambda ox: f"execute positioned {FP(ox)} run function cmdx:macro with storage cmdx:none{ox}", digits=4)
+    case("cmdx_fn_macro_storage_path", lambda ox: [f"data modify storage cmdx:m{ox} x.b set value \"gold_block\""],
+         lambda ox: f"execute positioned {FP(ox)} run function cmdx:macro with storage cmdx:m{ox} x", digits=4)
+    case("cmdx_fn_macro_storage_notcompound", lambda ox: [f"data modify storage cmdx:m{ox} x set value 5"],
+         lambda ox: f"execute positioned {FP(ox)} run function cmdx:macro with storage cmdx:m{ox} x", digits=4)
+    case("cmdx_fn_macro_entity", sel_setup, lambda ox: f"execute positioned {FP(ox)} run function cmdx:macro_pos with entity @e[type=marker,tag=i{ox},limit=1]", digits=4)
+    case("cmdx_fn_macro_block", lambda ox: [f"setblock {FP(ox)} chest"], lambda ox: f"execute positioned {FP(ox)} run function cmdx:macro with block {FP(ox)}", digits=4)
+    case("cmdx_fn_store_result", [], lambda ox: f"execute positioned {FP(ox)} store result storage cmdx:r{ox} v int 1 run function cmdx:ret5", digits=4)
+    case("cmdx_fn_store_success", ["scoreboard objectives add cmdx dummy"], lambda ox: f"execute positioned {FP(ox)} store success score #q{ox} cmdx run function cmdx:ret_fail", digits=4)
+    case("cmdx_fn_in_execute_if", [], lambda ox: f"execute positioned {FP(ox)} if function cmdx:ret5", digits=4)
+    case("cmdx_fn_in_execute_if_fail", [], lambda ox: f"execute positioned {FP(ox)} if function cmdx:ret_fail", digits=4)
+    case("cmdx_fn_in_execute_unless", [], lambda ox: f"execute positioned {FP(ox)} unless function cmdx:ret5", digits=4)
+    case("cmdx_fn_in_execute_if_run", [], lambda ox: f"execute positioned {FP(ox)} if function cmdx:ret5 run setblock ~ ~ ~ gold_block", digits=4)
+    case("cmdx_fn_in_execute_if_noret", [], lambda ox: f"execute positioned {FP(ox)} if function cmdx:place run setblock ~ ~1 ~ iron_block", digits=4)
+    for nm, cmd in (("5", "return 5"), ("0", "return 0"), ("neg", "return -2"), ("max", "return 2147483647"), ("fail", "return fail"),
+                    ("run_setblock", "return run setblock ~ ~ ~ gold_block"), ("run_fail", "return run setblock ~ -100 ~ gold_block"),
+                    ("run_fn", "return run function cmdx:ret5"), ("run_nested", "return run return 4"), ("float", "return 1.5"), ("big", "return 2147483648"),
+                    ("word", "return nope"), ("empty", "return"), ("run_empty", "return run"), ("run_unknown", "return run nope")):
+        case(f"cmdx_return_{nm}", [], lambda ox, cmd=cmd: f"execute positioned {FP(ox)} run {cmd}", digits=4)
+    for cmd in ("tick step stop", "tick sprint stop", "tick rate 0", "tick rate 0.5", "tick rate 10001", "tick rate abc", "tick step 0", "tick step abc",
+                "tick sprint 0", "tick sprint abc", "tick", "tick bogus", "tick freeze extra", "tick step 1000000000"):
+        case(f"cmdx_tick_{cmd.replace('tick', '').strip().replace(' ', '_').replace('.', 'd') or 'bare'}", [], cmd, digits=4)
+    for nm, cmd in (("unknown", "nonsense_command"), ("empty_execute", "execute"), ("execute_run", "execute run"), ("execute_as", "execute as"),
+                    ("execute_if", "execute if"), ("execute_if_block_partial", "execute if block 1 2"), ("scoreboard", "scoreboard"),
+                    ("setblock_short", "setblock 1 2"), ("setblock_extra", "setblock ~ ~ ~ stone replace extra"), ("trailing_space", "setblock 1 2 3 stone "),
+                    ("slash", "/setblock 1 2 3 stone"), ("double_space", "setblock  1 2 3 stone"), ("tab", "setblock\t1 2 3 stone"),
+                    ("case", "SETBLOCK 1 2 3 stone"), ("namespaced", "minecraft:setblock 1 2 3 stone"), ("nope_namespaced", "nope:setblock 1 2 3 stone"),
+                    ("unknown_arg", "kill nonsense_player"), ("bad_pos_mix", "setblock ~ 1 ^ stone"), ("bad_pos_partial", "setblock 1 ~"),
+                    ("data_bare", "data"), ("data_get_bare", "data get"), ("tag_bare", "tag"), ("team_bare", "team")):
+        case(f"cmdx_disp_{nm}", [], lambda ox, cmd=cmd: cmd, digits=4)
