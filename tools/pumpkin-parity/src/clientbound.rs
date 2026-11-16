@@ -20,12 +20,22 @@ use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::version::JavaMinecraftVersion;
 use std::io::Write;
 
-const V: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
+/// Version the samples are written in: 26.3, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check).
+fn version() -> JavaMinecraftVersion {
+    std::env::var("PARITY_MV_PROTOCOL")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .map_or(JavaMinecraftVersion::V_26_3, JavaMinecraftVersion::from_protocol)
+}
 
 fn emit<P: ClientPacket>(out: &mut impl Write, state: &str, label: &str, p: P) {
     let mut payload = Vec::new();
-    p.write_packet_data(&mut payload, &V).expect("write");
-    let id = P::to_id(V);
+    let v = version();
+    if P::to_id(v) < 0 || p.write_packet_data(&mut payload, &v).is_err() {
+        writeln!(out, "clientbound {state} - {label} unsupported").unwrap();
+        return;
+    }
+    let id = P::to_id(v);
     let mut bytes = Vec::new();
     // varint id
     let mut v = id as u32;
@@ -188,7 +198,7 @@ pub fn run(out: &mut impl Write) {
         pumpkin_data::meta_data_type::MetaDataType::INT,
         300i32,
     )
-    .write(&mut int_metadata, &V)
+    .write(&mut int_metadata, &version())
     .expect("write integer metadata");
     int_metadata.push(0xff);
     emit(
