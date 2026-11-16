@@ -164,6 +164,12 @@ impl ClientPacket for CParticle<'_> {
         version: &JavaMinecraftVersion,
     ) -> Result<(), WritingError> {
         let mut write = write;
+        let particle_id =
+            crate::java::multiversion::registry(*version, "particle_type", self.particle_id.0);
+        if particle_id < 0 {
+            return Err(WritingError::UnsupportedVersion(*version));
+        }
+        let particle_id = VarInt(particle_id);
 
         if *version <= JavaMinecraftVersion::V_1_7_6 {
             let name = pumpkin_data::particle::Particle::from_id(self.particle_id.0 as u16)
@@ -171,13 +177,13 @@ impl ClientPacket for CParticle<'_> {
             write.write_string_bounded(name, 64)?;
         } else if *version < JavaMinecraftVersion::V_1_20_5 {
             if *version >= JavaMinecraftVersion::V_1_19 {
-                write.write_var_int(&self.particle_id)?;
+                write.write_var_int(&particle_id)?;
             } else {
                 write.write_i32_be(self.particle_id.0)?;
             }
         } else if *version >= JavaMinecraftVersion::V_26_3 {
             // The particle moved back to the front of the packet in 26.3
-            write.write_var_int(&self.particle_id)?;
+            write.write_var_int(&particle_id)?;
             write.write_slice(self.data)?;
         }
 
@@ -215,7 +221,7 @@ impl ClientPacket for CParticle<'_> {
         write.write_i32_be(self.particle_count)?;
 
         if *version >= JavaMinecraftVersion::V_1_20_5 {
-            write.write_var_int(&self.particle_id)?;
+            write.write_var_int(&particle_id)?;
         }
         write.write_slice(self.data)?;
 

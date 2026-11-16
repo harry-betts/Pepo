@@ -37,7 +37,10 @@ impl ClientPacket for CBlockUpdate {
     ) -> Result<(), WritingError> {
         let mut write = write;
         write.write_block_pos(&self.location, version)?;
-        write.write_var_int(&self.state_id)?;
+        let state = u16::try_from(self.state_id.0).map_or(self.state_id.0, |id| {
+            i32::from(crate::java::multiversion::block_state(*version, id))
+        });
+        write.write_var_int(&VarInt(state))?;
 
         Ok(())
     }

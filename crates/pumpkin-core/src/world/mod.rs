@@ -1213,9 +1213,8 @@ impl World {
         }
     }
 
-    /// Keyed by encode version: always `CURRENT_MC_VERSION`, older clients are converted
-    /// per connection on enqueue by the multiversion plugin.
-    // TODO: collapse to a plain recipient list with a single serialize.
+    /// Keyed by encode version: the client's own version when Pumpkin supports it natively,
+    /// otherwise `CURRENT_MC_VERSION` (converted per connection by the multiversion plugin).
     pub(crate) fn collect_java_recipients_by_version<'a>(
         players: impl Iterator<Item = &'a Arc<Player>>,
     ) -> BTreeMap<JavaMinecraftVersion, Vec<&'a JavaClient>> {
@@ -1224,7 +1223,7 @@ impl World {
         for player in players {
             if let ClientPlatform::Java(java_client) = player.client.as_ref() {
                 recipients_by_version
-                    .entry(CURRENT_MC_VERSION)
+                    .entry(java_client.wire_version())
                     .or_default()
                     .push(java_client);
             }
@@ -1240,7 +1239,7 @@ impl World {
             BTreeMap::new();
         for client in recipients {
             recipients_by_version
-                .entry(CURRENT_MC_VERSION)
+                .entry(client.wire_version())
                 .or_default()
                 .push(client);
         }
@@ -4219,14 +4218,14 @@ impl World {
                     pumpkin_data::tracked_data::player::PLAYER_MODE_CUSTOMISATION,
                     config.skin_parts,
                 );
-                let _ = meta.write(&mut buf, &CURRENT_MC_VERSION);
+                let _ = meta.write(&mut buf, &client.wire_version());
             };
             {
                 let meta = Metadata::new(
                     pumpkin_data::tracked_data::player::PLAYER_MODE_CUSTOMIZATION_ID,
                     config.skin_parts,
                 );
-                let _ = meta.write(&mut buf, &CURRENT_MC_VERSION);
+                let _ = meta.write(&mut buf, &client.wire_version());
             };
             drop(config);
             // END

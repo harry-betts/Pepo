@@ -85,6 +85,17 @@ use crate::plugin::player::player_custom_payload::PlayerCustomPayloadEvent;
 use crate::plugin::server::packet::PacketSentEvent;
 use crate::{error::PumpkinError, server::Server};
 
+/// The version a client of `version` is encoded in: itself when natively supported, otherwise
+/// `CURRENT_MC_VERSION` (a plugin translates those).
+#[must_use]
+pub fn wire_version(version: JavaMinecraftVersion) -> JavaMinecraftVersion {
+    if pumpkin_data::multiversion::tables(version).is_some() {
+        version
+    } else {
+        CURRENT_MC_VERSION
+    }
+}
+
 /// Packet id followed by its payload, as the outgoing writer expects it.
 fn frame_packet(packet_id: i32, payload: &[u8]) -> Option<Bytes> {
     let mut framed = Vec::with_capacity(5 + payload.len());
@@ -96,9 +107,9 @@ fn frame_packet(packet_id: i32, payload: &[u8]) -> Option<Bytes> {
 #[repr(C)]
 pub struct JavaClient {
     pub id: u64,
-    /// The protocol the client speaks. Play packets are always encoded/decoded as
-    /// `CURRENT_MC_VERSION`. Older clients are not admitted; the packet events are the hook
-    /// for a plugin that converts them.
+    /// The protocol the client speaks. Natively supported versions (`pumpkin_data::multiversion`)
+    /// are encoded/decoded in that version; any other admitted version is encoded as
+    /// `CURRENT_MC_VERSION` and a plugin converts it through the packet events.
     pub version: AtomicCell<JavaMinecraftVersion>,
     /// The client's game profile information. Direct field (lock-free).
     pub gameprofile: GameProfile,
@@ -371,19 +382,19 @@ impl JavaClient {
             .collect();
 
         let (tx, rx) = oneshot::channel();
+        let version = self.wire_version();
         server.compute_pool.spawn(move || {
             let mut serialized = Vec::with_capacity(valid_chunks.len());
             for chunk in valid_chunks {
                 let pos = Vector2::new(chunk.x, chunk.z);
                 let mut buf = Vec::with_capacity(32 * 1024);
-                if let Err(err) = buf.write_var_int(&VarInt(CChunkData::to_id(CURRENT_MC_VERSION)))
-                {
+                if let Err(err) = buf.write_var_int(&VarInt(CChunkData::to_id(version))) {
                     error!("Failed to write chunk data id: {err:?}");
                     serialized.push((pos, None));
                     continue;
                 }
                 if let Err(err) =
-                    CChunkData(&chunk).write_packet_data(&mut buf, &CURRENT_MC_VERSION)
+                    CChunkData(&chunk).write_packet_data(&mut buf, &version)
                 {
                     error!("Failed to write chunk data: {err:?}");
                     serialized.push((pos, None));
@@ -504,7 +515,8 @@ impl JavaClient {
     /// plugins (anti-cheats, protocol libraries) see every outbound packet. `observe` is
     /// `false` for packets a plugin injected itself, to avoid echoing them back.
     fn translate_outgoing(&self, packet_data: Bytes, observe: bool) -> (Option<Bytes>, Vec<Bytes>) {
-        let current_version = self.version.load() == CURRENT_MC_VERSION;
+        // Natively encoded clients get the observation-only event like 26.3 clients.
+        let current_version = self.wire_version() == self.version.load();
         if current_version
             && (!observe || !matches!(self.connection_state.load(), ConnectionState::Play))
         {
@@ -756,7 +768,14 @@ impl JavaClient {
     }
 
     pub fn serialize_packet<P: ClientPacket>(&self, packet: &P) -> Result<Bytes, WritingError> {
-        Self::serialize_packet_for_version(packet, CURRENT_MC_VERSION)
+        Self::serialize_packet_for_version(packet, self.wire_version())
+    }
+
+    /// The version packets for this client are encoded in: its own version when Pumpkin supports
+    /// it natively, `CURRENT_MC_VERSION` otherwise.
+    #[must_use]
+    pub fn wire_version(&self) -> JavaMinecraftVersion {
+        wire_version(self.version.load())
     }
 
     /// `false` when the packet was dropped instead (cancelled, closed, buffer full).
@@ -782,7 +801,7 @@ impl JavaClient {
         packet: &P,
         write: impl Write,
     ) -> Result<(), WritingError> {
-        Self::write_packet_for_version(packet, CURRENT_MC_VERSION, write)
+        Self::write_packet_for_version(packet, self.wire_version(), write)
     }
 
     /// Handles an incoming packet, routing it to the appropriate handler based on the current connection state.
@@ -848,8 +867,9 @@ impl JavaClient {
         server: &Arc<Server>,
         packet: &RawPacket,
     ) -> Result<(), Box<dyn PumpkinError>> {
-        // The multiversion plugin has converted older clients' packets to 26.3 by now.
-        let version = CURRENT_MC_VERSION;
+        // Natively supported clients are decoded in their own version; the multiversion plugin
+        // has converted any other client's packets to 26.3 by now.
+        let version = self.wire_version();
 
         let event_payload;
         let (packet_id, mut payload) = if server

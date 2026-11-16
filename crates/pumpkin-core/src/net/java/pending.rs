@@ -204,9 +204,15 @@ impl PendingConnection {
         }
     }
 
+    /// The version this connection's packets are encoded in (see [`super::wire_version`]).
+    #[must_use]
+    pub fn wire_version(&self) -> JavaMinecraftVersion {
+        super::wire_version(self.version.load())
+    }
+
     /// Server for the connection packet events, only for clients below 26.3 after handshake.
     fn translating_server(&self) -> Option<Arc<Server>> {
-        if self.version.load() == CURRENT_MC_VERSION
+        if super::wire_version(self.version.load()) == self.version.load()
             || self.connection_state.load() == ConnectionState::HandShake
         {
             return None;
@@ -214,11 +220,12 @@ impl PendingConnection {
         self.server.upgrade()
     }
 
-    /// Encoded as 26.3. `JavaConnectionPacketSentEvent` can rewrite it.
+    /// Encoded in the client's version when supported natively, else as 26.3 for
+    /// `JavaConnectionPacketSentEvent` to rewrite.
     pub async fn send_packet_now<P: ClientPacket>(&mut self, packet: &P) {
         let mut packet_buf = Vec::new();
         if let Err(err) =
-            JavaClient::write_packet_for_version(packet, CURRENT_MC_VERSION, &mut packet_buf)
+            JavaClient::write_packet_for_version(packet, self.wire_version(), &mut packet_buf)
         {
             error!("Failed to write packet: {err:?}");
             return;
@@ -474,7 +481,7 @@ impl PendingConnection {
     ) -> Result<Option<PacketHandlerResult>, ReadingError> {
         debug!("Handling status group");
         let mut payload = &packet.payload[..];
-        let version = CURRENT_MC_VERSION;
+        let version = self.wire_version();
 
         match packet.id {
             id if id == pumpkin_protocol::java::server::status::SStatusRequest::to_id(version) => {
@@ -507,7 +514,7 @@ impl PendingConnection {
     ) -> Result<Option<PacketHandlerResult>, ReadingError> {
         debug!("Handling login group");
         let mut payload = &packet.payload[..];
-        let version = CURRENT_MC_VERSION;
+        let version = self.wire_version();
 
         match packet.id {
             id if id == pumpkin_protocol::java::server::login::SLoginStart::to_id(version) => {
@@ -577,7 +584,7 @@ impl PendingConnection {
     ) -> Result<Option<PacketHandlerResult>, ReadingError> {
         debug!("Handling config group");
         let mut payload = &packet.payload[..];
-        let version = CURRENT_MC_VERSION;
+        let version = self.wire_version();
 
         match packet.id {
             id if id == SClientInformationConfig::to_id(version) => {
@@ -607,7 +614,8 @@ impl PendingConnection {
                 }
             }
             id if id == SKnownPacks::to_id(version) => {
-                self.handle_known_packs(server).await;
+                let packs = SKnownPacks::read(&mut payload, &version)?;
+                self.handle_known_packs(server, &packs.known_packs).await;
                 Ok(None)
             }
             id if id == SKeepAlive::to_id(version) => {
