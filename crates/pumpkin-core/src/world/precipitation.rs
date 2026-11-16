@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use pumpkin_data::{Block, block_properties::SnowLikeProperties};
 use pumpkin_data::fluid::Fluid;
+use pumpkin_data::{Block, block_properties::SnowLikeProperties};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::{chunk::ChunkHeightmapType::MotionBlocking, world::BlockFlags};
 
@@ -34,7 +34,9 @@ impl World {
     }
 
     fn is_water_at(&self, pos: &BlockPos) -> bool {
-        self.get_fluid_and_fluid_state(pos).0.matches_type(&Fluid::WATER)
+        self.get_fluid_and_fluid_state(pos)
+            .0
+            .matches_type(&Fluid::WATER)
     }
 
     fn block_light_below_10(&self, pos: &BlockPos) -> bool {
@@ -99,7 +101,11 @@ impl World {
         if !self.is_raining() {
             return;
         }
-        let max_height = self.level_info.load().game_rules.max_snow_accumulation_height;
+        let max_height = self
+            .level_info
+            .load()
+            .game_rules
+            .max_snow_accumulation_height;
         if max_height > 0 && self.should_snow(&above) {
             let state = self.get_block_state(&above);
             if Block::from_state_id(state.id) == &Block::SNOW {
@@ -140,8 +146,13 @@ impl World {
             } else {
                 Precipitation::Snow
             };
-            let level = pumpkin_data::block_properties::WaterCauldronLikeProperties::from_state_id(state).level;
-            if self.should_handle_cauldron_precipitation(precipitation) && level != 3 && own == precipitation {
+            let level =
+                pumpkin_data::block_properties::WaterCauldronLikeProperties::from_state_id(state)
+                    .level;
+            if self.should_handle_cauldron_precipitation(precipitation)
+                && level != 3
+                && own == precipitation
+            {
                 let new_state = block
                     .from_properties(&[pumpkin_data::Property::Level(level + 1)])
                     .to_state_id(block);

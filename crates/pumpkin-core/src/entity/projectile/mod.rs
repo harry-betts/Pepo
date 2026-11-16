@@ -49,7 +49,8 @@ pub fn lerp_rotation(mut old: f32, new: f32) -> f32 {
 pub fn update_rotation_towards_motion(entity: &Entity, delta: Vector3<f64>) {
     let pitch = lerp_rotation(
         entity.pitch.load(),
-        (pumpkin_util::math::atan2(delta.y, delta.horizontal_length()) * 57.295_776_367_187_5) as f32,
+        (pumpkin_util::math::atan2(delta.y, delta.horizontal_length()) * 57.295_776_367_187_5)
+            as f32,
     );
     let yaw = lerp_rotation(
         entity.yaw.load(),

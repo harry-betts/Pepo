@@ -58,6 +58,7 @@ pub(crate) mod debug_profiler;
 pub mod enchantment;
 mod key_store;
 pub mod recipe;
+mod saved_data;
 pub mod scheduler;
 pub mod seasonal_events;
 pub mod server_test_manager;
@@ -250,6 +251,10 @@ impl Server {
             if let Err(err) = AnvilLevelInfo.write_world_info(&level_info, &world_path) {
                 error!("Failed to persist hardcore difficulty fix: {err}");
             }
+        } else {
+            // `DedicatedServer.forceDifficulty`: the configured difficulty replaces the saved one on every start,
+            // even when the difficulty is locked.
+            level_info.difficulty = basic_config.default_difficulty;
         }
 
         let seed = level_info.world_gen_settings.seed;
@@ -474,6 +479,7 @@ impl Server {
         }
 
         server.worlds.store(Arc::new(worlds_vec));
+        server.load_saved_data(&world_path);
 
         info!("All worlds loaded successfully.");
 
@@ -588,6 +594,7 @@ impl Server {
         self.world_info_writer
             .write_world_info(&level_data, &world_path)?;
         self.save_random_sequences(&world_path, level_data.data_version);
+        self.save_saved_data(&world_path, level_data.data_version);
         Ok(())
     }
 
@@ -887,6 +894,7 @@ impl Server {
             error!("Failed to save level.dat: {err}");
         }
         self.save_random_sequences(&world_path, level_data.data_version);
+        self.save_saved_data(&world_path, level_data.data_version);
         info!("Completed worlds");
     }
 

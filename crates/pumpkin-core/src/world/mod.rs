@@ -45,8 +45,8 @@ pub mod random_sequences;
 pub mod stopwatches;
 pub mod time;
 pub mod village_siege;
-pub mod world_random;
 pub mod wandering_trader_spawner;
+pub mod world_random;
 
 use crate::block::RandomTickArgs;
 use crate::world::chunker::is_within_chebyshev_distance;
@@ -489,7 +489,11 @@ impl World {
     }
 
     fn load_forced_chunks(folder: &std::path::Path) -> FxHashSet<Vector2<i32>> {
-        let path = folder.join("data").join("chunk_tickets.dat");
+        // Vanilla keeps `TicketStorage` in `data/minecraft/`; older Pumpkin builds wrote `data/`.
+        let mut path = Self::chunk_tickets_path(folder);
+        if !path.exists() {
+            path = folder.join("data").join("chunk_tickets.dat");
+        }
         let Ok(file) = std::fs::File::open(&path) else {
             return FxHashSet::default();
         };
@@ -516,13 +520,22 @@ impl World {
             .collect()
     }
 
+    fn chunk_tickets_path(folder: &std::path::Path) -> std::path::PathBuf {
+        folder
+            .join("data")
+            .join("minecraft")
+            .join("chunk_tickets.dat")
+    }
+
     fn save_forced_chunks(&self) {
         let chunks = self
             .forced_chunks
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let data_dir = self.level.level_folder.dim_folder.join("data");
-        let path = data_dir.join("chunk_tickets.dat");
+        let path = Self::chunk_tickets_path(&self.level.level_folder.dim_folder);
+        let Some(data_dir) = path.parent().map(std::path::Path::to_path_buf) else {
+            return;
+        };
         // TicketStorage also persists other ticket types (notably portal tickets). Preserve their
         // codec entries when replacing the forced-ticket set so an edit cannot erase vanilla data.
         let mut entries: Vec<pumpkin_nbt::tag::NbtTag> = if path.exists() {
@@ -6157,12 +6170,22 @@ impl World {
         let mut neighbour_update_flags = flags;
         neighbour_update_flags.remove(BlockFlags::NOTIFY_NEIGHBORS);
         neighbour_update_flags.remove(BlockFlags::SKIP_DROPS);
-        self.block_registry
-            .prepare(self, position, old_block, old_state_id, neighbour_update_flags);
+        self.block_registry.prepare(
+            self,
+            position,
+            old_block,
+            old_state_id,
+            neighbour_update_flags,
+        );
         self.block_registry
             .update_neighbors(self, position, neighbour_update_flags);
-        self.block_registry
-            .prepare(self, position, new_block, new_state_id, neighbour_update_flags);
+        self.block_registry.prepare(
+            self,
+            position,
+            new_block,
+            new_state_id,
+            neighbour_update_flags,
+        );
     }
 
     /// Runs the placed callbacks for a block and its fluid, like vanilla `BlockState.onPlace`.

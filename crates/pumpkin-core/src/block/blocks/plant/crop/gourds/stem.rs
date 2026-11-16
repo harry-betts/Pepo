@@ -10,9 +10,7 @@ use pumpkin_data::{
     block_properties::{HorizontalFacing, WallTorchLikeProperties, WheatLikeProperties},
     tag::{self, Taggable},
 };
-use pumpkin_util::{
-    math::position::BlockPos,
-};
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::{BlockAccessor, BlockFlags};
 
 type StemProperties = WheatLikeProperties;

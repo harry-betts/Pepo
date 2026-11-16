@@ -136,10 +136,7 @@ impl LockCode {
     /// `BaseContainerBlockEntity.sendChestLockedNotifications`: overlay message plus the locked sound.
     pub fn send_locked_notifications(player: &Player, center: Vector3<f64>, name: TextComponent) {
         player.send_system_message_raw(
-            &TextComponent::translate(
-                pumpkin_data::translation::java::CONTAINER_ISLOCKED,
-                [name],
-            ),
+            &TextComponent::translate(pumpkin_data::translation::java::CONTAINER_ISLOCKED, [name]),
             true,
         );
         player.world().play_sound_fine(
@@ -211,7 +208,10 @@ impl ContainerMeta {
     /// Returns `true` when the loot table was written (the items are then not saved).
     pub fn write_nbt(&self, nbt: &mut NbtCompound) -> bool {
         self.lock.write_nbt(nbt);
-        let table = self.loot_table.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let table = self
+            .loot_table
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(key) = table.as_ref() {
             nbt.put_string("LootTable", key.clone());
             let seed = self.loot_table_seed.load(Ordering::Relaxed);
@@ -225,7 +225,10 @@ impl ContainerMeta {
     }
 
     pub fn set_loot_table(&self, key: Option<String>, seed: i64) {
-        *self.loot_table.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = key;
+        *self
+            .loot_table
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = key;
         self.loot_table_seed.store(seed, Ordering::Relaxed);
     }
 

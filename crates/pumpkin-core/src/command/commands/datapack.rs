@@ -67,7 +67,11 @@ fn format_pack(name: &str) -> TextComponent {
     TextComponent::text(format!("[{name}]")).color_named(NamedColor::Green)
 }
 
-const EXPERIMENTAL_FEATURE_PACKS: [&str; 3] = ["minecart_improvements", "redstone_experiments", "trade_rebalance"];
+const EXPERIMENTAL_FEATURE_PACKS: [&str; 3] = [
+    "minecart_improvements",
+    "redstone_experiments",
+    "trade_rebalance",
+];
 
 /// Pumpkin's own game test pack; it is selected by default but vanilla has no such pack, so it is not suggested.
 const BUILTIN_TEST_PACK: &str = "pumpkin-unit-test";

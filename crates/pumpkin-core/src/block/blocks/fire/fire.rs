@@ -155,8 +155,7 @@ impl FireBlock {
                 }
             }
             let old_block = block;
-            if world.random_int(i32::from(age) + 10) < 5
-                && !Self::is_near_rain(world.as_ref(), pos)
+            if world.random_int(i32::from(age) + 10) < 5 && !Self::is_near_rain(world.as_ref(), pos)
             {
                 let new_age = (age + (world.random_int(5) as u8 / 4)).min(15);
                 let state_id = self.get_state_for_position(world.as_ref(), &Block::FIRE, pos);
@@ -431,8 +430,7 @@ impl BlockBehaviour for FireBlock {
                             let rate = if yy > 1 { 100 + (yy - 1) * 100 } else { 100 };
 
                             // Calculate odds of spreading
-                            let mut odds =
-                                (ignite_odds + 40 + difficulty * 7) / (age as i32 + 30);
+                            let mut odds = (ignite_odds + 40 + difficulty * 7) / (age as i32 + 30);
 
                             // Reduce spread odds in certain biomes
                             if Self::is_increased_burnout_biome(world, &offset_pos) {
@@ -443,8 +441,7 @@ impl BlockBehaviour for FireBlock {
                                 && world.random_int(rate) <= odds
                                 && !Self::is_near_rain(world.as_ref(), &offset_pos)
                             {
-                                let spread_age =
-                                    (age + world.random_int(5) as u8 / 4).min(15);
+                                let spread_age = (age + world.random_int(5) as u8 / 4).min(15);
                                 let fire_state_id =
                                     self.get_state_for_position(world.as_ref(), block, &offset_pos);
                                 let mut new_fire_props =

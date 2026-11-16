@@ -24,6 +24,9 @@ impl ClientPacket for CConfigDisconnect<'_> {
         version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
         // 26.3 sends the reason as a Component (network NBT), not a JSON string
-        write.write_component(&pumpkin_util::text::TextComponent::text(self.reason.to_string()), version)
+        write.write_component(
+            &pumpkin_util::text::TextComponent::text(self.reason.to_string()),
+            version,
+        )
     }
 }

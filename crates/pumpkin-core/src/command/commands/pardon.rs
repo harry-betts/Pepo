@@ -31,7 +31,11 @@ impl SuggestionProvider for PardonSuggestionProvider {
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
         let banned = context.server().data.banned_player_list.read().unwrap();
-        let names: Vec<String> = banned.banned_players.iter().map(|e| e.name.clone()).collect();
+        let names: Vec<String> = banned
+            .banned_players
+            .iter()
+            .map(|e| e.name.clone())
+            .collect();
         drop(banned);
         builder = builder.filter_and_suggest_iter(names);
         builder.build()
@@ -87,12 +91,10 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     ));
 
     dispatcher.register(
-        command("pardon", DESCRIPTION)
-            .requires(PERMISSION)
-            .then(
-                argument("targets", GameProfileArgumentType)
-                    .suggests(PardonSuggestionProvider)
-                    .executes(PardonExecutor),
-            ),
+        command("pardon", DESCRIPTION).requires(PERMISSION).then(
+            argument("targets", GameProfileArgumentType)
+                .suggests(PardonSuggestionProvider)
+                .executes(PardonExecutor),
+        ),
     );
 }

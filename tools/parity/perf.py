@@ -76,6 +76,8 @@ class Server(vanilla_world.Server):
         if not PUMPKIN_BIN.exists():
             raise SystemExit(f"{PUMPKIN_BIN} missing: CARGO_TARGET_DIR=target-perf cargo build --release -p pumpkin")
         subprocess.run([str(PUMPKIN_BIN)], cwd=self.dir, input="stop\n", capture_output=True, text=True, timeout=120)
+        # The first boot already created a world with a random seed; drop it so the patched seed is used.
+        shutil.rmtree(self.dir / "world", ignore_errors=True)
         self._patch_config(seed, vd, sd, gamemode)
         self.p = subprocess.Popen([str(PUMPKIN_BIN)], cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)

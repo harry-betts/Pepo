@@ -31,7 +31,7 @@ impl OwnedRecipeIngredient {
 /// same `&'static` data to the built-in result machinery).
 #[derive(Clone, Copy, Default)]
 pub struct StaticComponents(
-    pub &'static [(
+    pub  &'static [(
         pumpkin_data::data_component::DataComponent,
         &'static dyn pumpkin_data::data_component_impl::DataComponentImpl,
     )],

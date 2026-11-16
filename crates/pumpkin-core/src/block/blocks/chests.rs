@@ -272,17 +272,17 @@ fn get_chest_screen_handler_factory(
         }
     }
 
-    let inventory = if let Some(second_inventory) = second_chest.and_then(BlockEntity::get_inventory)
-    {
-        // Vanilla: chestType == ChestType.RIGHT ? DoubleBlockProperties.Type.FIRST : DoubleBlockProperties.Type.SECOND;
-        if matches!(chest_props.r#type, ChestType::Right) {
-            DoubleInventory::new(first_inventory, second_inventory)
+    let inventory =
+        if let Some(second_inventory) = second_chest.and_then(BlockEntity::get_inventory) {
+            // Vanilla: chestType == ChestType.RIGHT ? DoubleBlockProperties.Type.FIRST : DoubleBlockProperties.Type.SECOND;
+            if matches!(chest_props.r#type, ChestType::Right) {
+                DoubleInventory::new(first_inventory, second_inventory)
+            } else {
+                DoubleInventory::new(second_inventory, first_inventory)
+            }
         } else {
-            DoubleInventory::new(second_inventory, first_inventory)
-        }
-    } else {
-        first_inventory
-    };
+            first_inventory
+        };
 
     Some(Box::new(ChestScreenFactory {
         inventory,

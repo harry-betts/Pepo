@@ -1,6 +1,7 @@
 use rustc_hash::FxHashMap;
 
 use pumpkin_data::scoreboard::ScoreboardDisplaySlot;
+use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_protocol::{
     BClientPacket, ClientPacket, NumberFormat,
     bedrock::client::{
@@ -15,9 +16,12 @@ use pumpkin_protocol::{
     },
 };
 use pumpkin_util::text::{TextComponent, color::NamedColor};
+use pumpkin_util::version::JavaMinecraftVersion;
+use serde::Deserialize;
 use tracing::warn;
 
 use super::World;
+use crate::command::commands::scoreboard::DISPLAY_SLOTS;
 use crate::entity::EntityBase;
 use crate::entity::player::Player;
 
@@ -502,7 +506,9 @@ impl Scoreboard {
         let entity_s = entity_name.into();
         let obj_s = objective_name.into();
         let existing = self.get_score(&entity_s, &obj_s).cloned();
-        let mut display_name = existing.as_ref().and_then(|score| score.display_name.clone());
+        let mut display_name = existing
+            .as_ref()
+            .and_then(|score| score.display_name.clone());
         if self
             .get_objective(&obj_s)
             .is_some_and(|objective| objective.display_auto_update)
@@ -853,6 +859,213 @@ impl Scoreboard {
             };
             player.try_send_client_packet(&je_packet);
         }
+    }
+}
+
+/// `ScoreboardSaveData` (`data/minecraft/scoreboard.dat`) codec. Number formats are not persisted yet.
+impl Scoreboard {
+    const SAVE_VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
+    const SEE_FRIENDLY_INVISIBLES: i8 = 0x02;
+
+    fn text_to_nbt(text: &TextComponent) -> NbtTag {
+        text.to_nbt_tag_for_version(&Self::SAVE_VERSION)
+    }
+
+    #[must_use]
+    pub fn to_nbt(&self) -> NbtCompound {
+        let mut data = NbtCompound::new();
+        let mut objective_names: Vec<&String> = self.objectives.keys().collect();
+        objective_names.sort();
+        let objectives = objective_names
+            .into_iter()
+            .map(|name| {
+                let objective = &self.objectives[name];
+                let mut c = NbtCompound::new();
+                c.put_string("Name", objective.name.clone());
+                c.put_string("CriteriaName", objective.criterion.clone());
+                c.put("DisplayName", Self::text_to_nbt(&objective.display_name));
+                c.put_string(
+                    "RenderType",
+                    match objective.render_type {
+                        RenderType::Integer => "integer",
+                        RenderType::Hearts => "hearts",
+                    }
+                    .to_string(),
+                );
+                c.put_bool("display_auto_update", objective.display_auto_update);
+                NbtTag::Compound(c)
+            })
+            .collect();
+        data.put_list("Objectives", objectives);
+
+        let mut scores = Vec::new();
+        for (objective, holders) in &self.scores {
+            for score in holders.values() {
+                let mut c = NbtCompound::new();
+                c.put_string("Name", score.entity_name.clone());
+                c.put_string("Objective", objective.clone());
+                c.put_int("Score", score.value.0);
+                c.put_bool("Locked", score.locked);
+                if let Some(display) = &score.display_name {
+                    c.put("display", Self::text_to_nbt(display));
+                }
+                scores.push(NbtTag::Compound(c));
+            }
+        }
+        data.put_list("PlayerScores", scores);
+
+        let mut slots = NbtCompound::new();
+        for (slot, objective) in &self.display_slots {
+            if let Some((name, _)) = DISPLAY_SLOTS.iter().find(|(_, s)| s == slot) {
+                slots.put_string(name, objective.clone());
+            }
+        }
+        data.put_compound("DisplaySlots", slots);
+
+        let teams = self
+            .teams
+            .values()
+            .map(|team| {
+                let mut c = NbtCompound::new();
+                c.put_string("Name", team.name.clone());
+                c.put("DisplayName", Self::text_to_nbt(&team.display_name));
+                c.put_string("TeamColor", team.color.name().to_string());
+                c.put_bool("AllowFriendlyFire", team.is_allow_friendly_fire());
+                c.put_bool(
+                    "SeeFriendlyInvisibles",
+                    team.options & Self::SEE_FRIENDLY_INVISIBLES != 0,
+                );
+                c.put("MemberNamePrefix", Self::text_to_nbt(&team.player_prefix));
+                c.put("MemberNameSuffix", Self::text_to_nbt(&team.player_suffix));
+                c.put_string(
+                    "NameTagVisibility",
+                    team.nametag_visibility.to_str().to_string(),
+                );
+                c.put_string("CollisionRule", team.collision_rule.to_str().to_string());
+                c.put_list(
+                    "Players",
+                    team.players
+                        .iter()
+                        .map(|p| NbtTag::String(p.clone().into_boxed_str()))
+                        .collect(),
+                );
+                NbtTag::Compound(c)
+            })
+            .collect();
+        data.put_list("Teams", teams);
+        data
+    }
+
+    /// Reads the `data` compound of `scoreboard.dat`; malformed entries are skipped.
+    #[must_use]
+    pub fn from_nbt(data: &NbtCompound) -> Self {
+        let mut board = Self::new();
+        let compounds = |key: &str| {
+            data.get_list(key)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(NbtTag::extract_compound)
+                .collect::<Vec<_>>()
+        };
+        for c in compounds("Objectives") {
+            let Some(name) = c.get_string("Name") else {
+                continue;
+            };
+            let display_name = c.get("DisplayName").map_or_else(
+                || TextComponent::text(name.to_string()),
+                TextComponent::from_nbt,
+            );
+            let render_type = if c.get_string("RenderType") == Some("hearts") {
+                RenderType::Hearts
+            } else {
+                RenderType::Integer
+            };
+            let mut objective = ScoreboardObjective::new(
+                name,
+                display_name,
+                render_type,
+                None,
+                c.get_string("CriteriaName").unwrap_or("dummy"),
+            );
+            objective.display_auto_update = c.get_bool("display_auto_update").unwrap_or(false);
+            board.objectives.insert(objective.name.clone(), objective);
+        }
+        for c in compounds("PlayerScores") {
+            let (Some(holder), Some(objective)) = (c.get_string("Name"), c.get_string("Objective"))
+            else {
+                continue;
+            };
+            let mut score = ScoreboardScore::new(
+                holder,
+                objective,
+                VarInt(c.get_int("Score").unwrap_or(0)),
+                c.get("display").map(TextComponent::from_nbt),
+                None,
+            );
+            score.locked = c.get_bool("Locked").unwrap_or(false);
+            board
+                .scores
+                .entry(objective.to_string())
+                .or_default()
+                .insert(holder.to_string(), score);
+        }
+        if let Some(slots) = data.get_compound("DisplaySlots") {
+            for (name, slot) in DISPLAY_SLOTS {
+                if let Some(objective) = slots.get_string(name) {
+                    board.display_slots.insert(slot, objective.to_string());
+                }
+            }
+        }
+        for c in compounds("Teams") {
+            let Some(name) = c.get_string("Name") else {
+                continue;
+            };
+            let text = |key: &str| c.get(key).map(TextComponent::from_nbt);
+            let mut options = 0;
+            if c.get_bool("AllowFriendlyFire").unwrap_or(true) {
+                options |= Team::ALLOW_FRIENDLY_FIRE;
+            }
+            if c.get_bool("SeeFriendlyInvisibles").unwrap_or(true) {
+                options |= Self::SEE_FRIENDLY_INVISIBLES;
+            }
+            let team = Team {
+                name: name.to_string(),
+                display_name: text("DisplayName")
+                    .unwrap_or_else(|| TextComponent::text(name.to_string())),
+                options,
+                nametag_visibility: match c.get_string("NameTagVisibility") {
+                    Some("never") => NameTagVisibility::Never,
+                    Some("hideForOtherTeams") => NameTagVisibility::HideForOtherTeams,
+                    Some("hideForOwnTeam") => NameTagVisibility::HideForOwnTeam,
+                    _ => NameTagVisibility::Always,
+                },
+                collision_rule: match c.get_string("CollisionRule") {
+                    Some("never") => CollisionRule::Never,
+                    Some("pushOtherTeams") => CollisionRule::PushOtherTeams,
+                    Some("pushOwnTeam") => CollisionRule::PushOwnTeam,
+                    _ => CollisionRule::Always,
+                },
+                color: c
+                    .get_string("TeamColor")
+                    .and_then(|color| {
+                        NamedColor::deserialize(serde::de::value::StrDeserializer::<
+                            serde::de::value::Error,
+                        >::new(color))
+                        .ok()
+                    })
+                    .unwrap_or(NamedColor::White),
+                player_prefix: text("MemberNamePrefix").unwrap_or_else(TextComponent::empty),
+                player_suffix: text("MemberNameSuffix").unwrap_or_else(TextComponent::empty),
+                players: c
+                    .get_list("Players")
+                    .unwrap_or_default()
+                    .iter()
+                    .filter_map(|p| p.extract_string().map(str::to_string))
+                    .collect(),
+            };
+            board.teams.insert(team.name.clone(), team);
+        }
+        board
     }
 }
 
@@ -1475,13 +1688,7 @@ mod tests {
         let mut objective = scoreboard.get_objective("objective").unwrap().clone();
         objective.display_auto_update = true;
         scoreboard.update_objective(&target, objective);
-        scoreboard.set_score_value_with_display_name(
-            &target,
-            "fake holder",
-            "objective",
-            1,
-            None,
-        );
+        scoreboard.set_score_value_with_display_name(&target, "fake holder", "objective", 1, None);
         assert_eq!(
             scoreboard
                 .get_score("fake holder", "objective")

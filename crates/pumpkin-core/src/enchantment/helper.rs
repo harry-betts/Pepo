@@ -327,7 +327,8 @@ impl EnchantmentHelper {
             }
             let pick = candidates[random.next_bounded_i32(candidates.len() as i32) as usize];
             let stack = &mut slots[pick];
-            let modified = (Self::modify_durability_to_repair_from_xp(stack, amount as f32) as i32).max(0);
+            let modified =
+                (Self::modify_durability_to_repair_from_xp(stack, amount as f32) as i32).max(0);
             let damage = stack.get_damage();
             let repair = modified.min(damage);
             if repair > 0 {
