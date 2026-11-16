@@ -3,8 +3,6 @@ use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::translation;
 use pumpkin_inventory::Inventory;
 use pumpkin_inventory::screen_handler::InventoryPlayer;
-use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;
-use pumpkin_protocol::java::client::play::CSetContainerSlot;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
@@ -222,12 +220,9 @@ impl CommandExecutor for EntityReplaceExecutor {
                         if let Some(slot) = mapped_slot
                             && slot < inventory.size()
                         {
+                            // The inventory menu's change sync sends the slot (vanilla `broadcastChanges`); a
+                            // packet here used the inventory index as a menu slot (0 is the crafting result)
                             player_arc.inventory().set_stack(slot, item_stack.clone());
-
-                            let stack_serializer = ItemStackSerializer::from(item_stack.clone());
-                            let packet =
-                                CSetContainerSlot::new(0, 0, slot as i16, &stack_serializer);
-                            player_arc.enqueue_slot_packet(&packet, None, 0);
 
                             let eq_slot = if slot == 36 {
                                 Some(EquipmentSlot::FEET)
@@ -904,17 +899,8 @@ fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i3
             } else if let Some(mapped) = player_inventory_slot(player, slot)
                 && mapped < player.inventory().size()
             {
+                // the inventory menu's change sync sends the slot with its menu index
                 player_arc.inventory().set_stack(mapped, stack.clone());
-                player_arc.enqueue_slot_packet(
-                    &CSetContainerSlot::new(
-                        0,
-                        0,
-                        mapped as i16,
-                        &ItemStackSerializer::from(stack.clone()),
-                    ),
-                    None,
-                    0,
-                );
                 let equipment_slot = match mapped {
                     36 => Some(EquipmentSlot::FEET),
                     37 => Some(EquipmentSlot::LEGS),
