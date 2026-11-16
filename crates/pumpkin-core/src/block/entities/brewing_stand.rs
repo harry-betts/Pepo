@@ -12,7 +12,9 @@ use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::potion::Potion;
 use pumpkin_data::potion_brewing::BREWING_RECIPES;
 use pumpkin_inventory::{Inventory, sync_read_items_from_nbt, sync_write_items_to_nbt};
+use crate::block::container_meta::LockCode;
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::tag::NbtTag;
 use pumpkin_protocol::codec::recipe::DynamicRecipe;
 use pumpkin_util::math::position::BlockPos;
 
@@ -28,6 +30,11 @@ pub struct BrewingStandBlockEntity {
     /// `f32` bits of vanilla's `speedMultiplier`.
     pub speed_multiplier: AtomicU32,
     pub last_potion_count: StdMutex<Option<[bool; 3]>>,
+    /// Vanilla `BaseContainerBlockEntity.lockKey`.
+    pub lock: LockCode,
+    /// Raw `CustomName` and `components` tags (vanilla `BaseContainerBlockEntity` / `BlockEntity`), kept so they survive save/load.
+    custom_name: StdMutex<Option<NbtTag>>,
+    components: StdMutex<Option<NbtCompound>>,
     pub ingredient_item: StdMutex<Option<&'static pumpkin_data::item::Item>>,
 }
 
@@ -80,6 +87,9 @@ impl BrewingStandBlockEntity {
             total_fuel: AtomicI32::new(0),
             speed_multiplier: AtomicU32::new(1.0f32.to_bits()),
             last_potion_count: StdMutex::new(None),
+            lock: LockCode::NO_LOCK,
+            custom_name: StdMutex::new(None),
+            components: StdMutex::new(None),
             ingredient_item: StdMutex::new(None),
         }
     }
@@ -442,10 +452,14 @@ impl crate::block::entities::BlockEntity for BrewingStandBlockEntity {
         let mut entity = Self::new(position);
 
         // Vanilla `loadAdditional` (`getIntOr`: any numeric tag type is accepted)
-        let numeric = |name: &str| {
-            nbt.get_int(name)
-                .or_else(|| nbt.get_short(name).map(i32::from))
-                .or_else(|| nbt.get_byte(name).map(i32::from))
+        let numeric = |name: &str| match nbt.get(name)? {
+            NbtTag::Byte(v) => Some(i32::from(*v)),
+            NbtTag::Short(v) => Some(i32::from(*v)),
+            NbtTag::Int(v) => Some(*v),
+            NbtTag::Long(v) => Some(*v as i32),
+            NbtTag::Float(v) => Some(v.floor() as i32),
+            NbtTag::Double(v) => Some(v.floor() as i32),
+            _ => None,
         };
         let brew_time = numeric("BrewTime").unwrap_or(0);
         entity.brew_time.store(brew_time, Ordering::Relaxed);
@@ -466,6 +480,16 @@ impl crate::block::entities::BlockEntity for BrewingStandBlockEntity {
                 .to_bits(),
             Ordering::Relaxed,
         );
+
+        entity.lock = LockCode::from_nbt(nbt);
+        *entity
+            .custom_name
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = nbt.get("CustomName").cloned();
+        *entity
+            .components
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = nbt.get_compound("components").cloned();
 
         // Load inventory items from NBT
         let items = entity
@@ -488,9 +512,30 @@ impl crate::block::entities::BlockEntity for BrewingStandBlockEntity {
 
     fn write_nbt(&self, nbt: &mut NbtCompound) {
         self.write_brew_state(nbt);
+        self.lock.write_nbt(nbt);
+        if let Some(name) = self
+            .custom_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+        {
+            nbt.put("CustomName", name);
+        }
+        if let Some(components) = self
+            .components
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+        {
+            nbt.put_compound("components", components);
+        }
 
         // Save inventory contents to NBT
         self.write_inventory_nbt(nbt, true);
+    }
+
+    fn container_lock(&self) -> LockCode {
+        self.lock.clone()
     }
 
     fn get_inventory(self: Arc<Self>) -> Option<Arc<dyn Inventory>> {

@@ -192,12 +192,12 @@ public final class StationFixtures {
             int colon = id.indexOf(':');
             sources.add(new String[] {id.substring(0, colon), id.substring(colon + 1), pe.getAsJsonArray().get(1).getAsString()});
         }
-        if (custom != 0 && custom != 100) for (String[] c : customRecipes(custom)) sources.add(new String[] {c[0], c[1], c[2]});
+        if (custom != 0 && custom != 100 && custom != 200) for (String[] c : customRecipes(custom)) sources.add(new String[] {c[0], c[1], c[2]});
         for (String[] src : sources) {
             JsonElement json = com.google.gson.JsonParser.parseString(src[2]);
             String type = json.getAsJsonObject().get("type").getAsString();
             // only the station recipe types (crafting recipes are not needed by these menus)
-            boolean station = custom == 100 || type.equals("minecraft:stonecutting") || type.equals("minecraft:smithing_transform") || type.equals("minecraft:smithing_trim");
+            boolean station = custom == 100 || (custom == 200 && type.equals("minecraft:brewing")) || type.equals("minecraft:stonecutting") || type.equals("minecraft:smithing_transform") || type.equals("minecraft:smithing_trim");
             // a data pack file replaces a jar recipe with the same identifier whatever its type
             if (!station) { out.remove(src[1] + "\u0000" + src[0]); continue; }
             var recipe = net.minecraft.world.item.crafting.Recipe.DIRECT_CODEC.parse(ops, json).getOrThrow();
