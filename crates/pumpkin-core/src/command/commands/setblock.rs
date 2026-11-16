@@ -215,15 +215,22 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     );
 }
 
-/// Loads `tag` into the block entity at `pos` (vanilla `BlockEntity.loadWithComponents` over its own saved data).
+/// Loads `tag` into the block entity at `pos` (vanilla `BlockEntity.loadWithComponents`): keys absent from `tag` take the
+/// entity's own load defaults, they are not kept from its previous state (e.g. a brewing stand's `total_brew_time` becomes 400).
 fn apply_block_entity_nbt(
     world: &crate::world::World,
     pos: &pumpkin_util::math::position::BlockPos,
     tag: &NbtCompound,
 ) {
     if let Some(block_entity) = world.get_block_entity(pos) {
+        let mut saved = NbtCompound::new();
+        block_entity.write_internal(&mut saved);
         let mut full = NbtCompound::new();
-        block_entity.write_internal(&mut full);
+        for key in ["id", "x", "y", "z"] {
+            if let Some(value) = saved.child_tags.get(key) {
+                full.put(key, value.clone());
+            }
+        }
         for (key, value) in &tag.child_tags {
             if !matches!(&**key, "id" | "x" | "y" | "z") {
                 full.put(&**key, value.clone());
