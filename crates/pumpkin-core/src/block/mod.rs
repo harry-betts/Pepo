@@ -542,6 +542,15 @@ pub fn drop_loot(
             .is_some_and(|e| tool.get_enchantment_level(e) > 0)
     });
 
+    // Vanilla `InfestedBlock.spawnAfterBreak`, part of every `dropResources` (player, command, explosion).
+    // Silk touch is the only `prevents_infested_spawns` enchantment.
+    if blocks::infested::is_infested(block)
+        && world.level_info.load().game_rules.block_drops
+        && !has_silk_touch
+    {
+        blocks::infested::spawn_infestation(world, pos);
+    }
+
     if experience
         && !has_silk_touch
         && let Some(experience) = &block.experience

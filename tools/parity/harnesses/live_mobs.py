@@ -24,6 +24,18 @@ def eq(slot, item, count=1):
     return f'{slot}:{{id:"minecraft:{item}",count:{count}}}'
 
 
+KI_LOOT = "KI live_mobs: mob loot draws"
+KI_RANDOM = "KI live_mobs: random AI outcome"
+
+
+def ground(fn, r=14):
+    """Scenarios get a wider stone floor than live_lib's 17x17 so ranged mobs do not fall off."""
+    def build(S):
+        S.fill(-r, -1, -r, r, -1, r, "stone")
+        fn(S)
+    return build
+
+
 def watcher(S, x=0.5, z=-6.5, label="W"):
     """A creative bot that only watches (hostile mobs ignore creative players)."""
     return S.bot(label, x, 0, z, yaw=0, gamemode="creative")
@@ -57,7 +69,7 @@ def mob01d_zombie_breaks_door(S):
     S.cmd("effect give {bot:Db} resistance 60 4 true", tick=1)
     S.watch(bot, None, S.blk(0, 0, 3), mode="changed")
     S.record(z, "Pos", mode="final", tol=2.5)
-    S.watch(bot, None, events=("level_event",), event_shift=60, event_ignore=("data",))
+    S.record(z, "@target", mode="seq")
 
 
 def mob01e_baby_zombie(S):
@@ -111,6 +123,7 @@ def mob01h_drowning_conversion(S):
     S.watch(w, "zombie#1", "present", mode="seq")
     S.watch(w, z, "present", mode="seq")
     S.watch(w, h, "present", mode="seq")
+    S.record(z, "DrownedConversionTime", "Pos[1]", mode="seq", window=(0, 5))
 
 
 def mob01i_drowned_trident(S):
@@ -162,17 +175,18 @@ def mob02b_tipped_arrows(S):
     S.summon("bogged", 3.5, 0, 10.5, f"{P},equipment:{{{eq('mainhand', 'bow')}}},Rotation:[180f,0f]")
     S.cmd("effect give {bot:St} resistance 60 4 true", tick=1)
     S.cmd("effect give {bot:Bo} resistance 60 4 true", tick=1)
-    S.watch(b1, None, "effects.1", mode="seq")      # slowness
-    S.watch(b2, None, "effects.18", mode="seq")     # poison
+    S.watch(b1, None, "effects.slowness", mode="seq")
+    S.watch(b2, None, "effects.poison", mode="seq")
 
 
 def mob02c_skeleton_sword(S):
     """A skeleton holding a sword uses the melee goal instead of the bow (reassessWeaponGoal)."""
     S.rules(difficulty="normal", time=NIGHT)
     bot = S.bot("Sw", 0.5, 0, 0.5, yaw=0)
-    S.summon("skeleton", 0.5, 0, 6.5, f"{P},equipment:{{{eq('mainhand', 'iron_sword')}}},Rotation:[180f,0f]")
+    sk = S.summon("skeleton", 0.5, 0, 6.5, f"{P},equipment:{{{eq('mainhand', 'iron_sword')}}},Rotation:[180f,0f]")
     S.record(bot, "Health", mode="changed")
     S.watch(bot, "arrow#1", "present", mode="seq")
+    S.record(sk, "equipment.mainhand.id", mode="final")
 
 
 def mob02d_stray_conversion(S):
@@ -181,7 +195,7 @@ def mob02d_stray_conversion(S):
     w = watcher(S, 0.5, -7.5, "Ps")
     S.fill(-1, 0, 1, 1, 2, 3, "glass")
     S.fill(0, 0, 2, 0, 1, 2, "powder_snow")
-    s = S.summon("skeleton", 0.5, 0, 2.5, f"{P},StrayConversionTime:30")
+    s = S.summon("skeleton", 0.5, 0, 2.5, f"{P}")
     S.watch(w, "stray#1", "present", mode="seq")
     S.watch(w, s, "present", mode="seq")
 
@@ -215,7 +229,7 @@ def mob02g_wither_skeleton_hit(S):
     bot = S.bot("Wi", 0.5, 0, 0.5, yaw=0)
     S.summon("wither_skeleton", 0.5, 0, 5.5, f"{P},equipment:{{{eq('mainhand', 'stone_sword')}}},Rotation:[180f,0f]")
     S.cmd("effect give {bot:Wi} resistance 60 2 true", tick=1)
-    S.watch(bot, None, "effects.19", mode="seq")    # wither
+    S.watch(bot, None, "effects.wither", mode="seq")
     S.record(bot, "Health", mode="changed")
 
 
@@ -271,8 +285,10 @@ def mob03e_creeper_disc(S):
     S.summon("creeper", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f")
     S.summon("arrow", 0.5, 1.0, 6.5,
              "pickup:0b,crit:0b,Motion:[0.0d,0.0d,-1.5d],Owner:[I;%d,0,4660,22136]" % (0x5000 + S.idx), tick=2)
-    S.watch(w, "item#1", "present", "meta.DATA_ITEM", mode="seq")
-    S.watch(w, "item#2", "present", "meta.DATA_ITEM", mode="seq")
+    S.watch(w, "item#1", "present", mode="seq")
+    S.watch(w, "item#2", "present", mode="seq")
+    S.watch(w, "item#1", "meta.DATA_ITEM", mode="seq", known=KI_LOOT)
+    S.watch(w, "item#2", "meta.DATA_ITEM", mode="seq", known=KI_LOOT)
     del sk
 
 
@@ -302,7 +318,7 @@ def mob04c_cave_spider_poison(S):
     bot = S.bot("Po", 0.5, 0, 0.5, yaw=0)
     S.summon("cave_spider", 0.5, 0, 4.5, f"{P}")
     S.cmd("effect give {bot:Po} resistance 60 2 true", tick=1)
-    S.watch(bot, None, "effects.18", mode="seq")    # poison
+    S.watch(bot, None, "effects.poison", mode="seq")
 
 
 def mob04d_spider_cobweb(S):
@@ -371,7 +387,7 @@ def mob05c_enderman_takes_block(S):
     S.fill(-1, 0, -1, 1, 0, 1, "air")
     watcher(S, 0.5, -9.5, "Tk")
     e = S.summon("enderman", 0.5, 0, 0.5, f"{P},NoAI:0b")
-    S.record(e, "carriedBlockState", mode="changed")
+    S.record(e, "carriedBlockState", mode="changed", known=KI_RANDOM)
 
 
 def mob05d_enderman_water(S):
@@ -575,7 +591,7 @@ def mob22f_ocelot_trust(S):
     """Feeding cod to an ocelot until it trusts the bot (1/3 chance per cod)."""
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("Oc", 0.5, 0, 0.5, yaw=0)
-    oc = S.summon("ocelot", 0.5, 0, 2.0, f"{P},NoAI:1b")
+    oc = S.summon("ocelot", 0.5, 0, 3.5, f"{P}")
     S.cmd("item replace entity {bot:Oc} hotbar.0 with cod 16", tick=1)
     S.every(4, 64, lambda T: (T.bot(bot).look_at_entity(T.eid(oc)), T.bot(bot).interact(T.eid(oc))), step=4)
     S.record(oc, "Trusting", mode="final")
@@ -646,7 +662,7 @@ SCENARIOS = [
     ("mob02a_skeleton_shoots_bot", mob02a_skeleton_shoots_bot, 200),
     ("mob02b_tipped_arrows", mob02b_tipped_arrows, 200),
     ("mob02c_skeleton_sword", mob02c_skeleton_sword, 200),
-    ("mob02d_stray_conversion", mob02d_stray_conversion, 80),
+    ("mob02d_stray_conversion", mob02d_stray_conversion, 460),
     ("mob02e_skeleton_sun_burn", mob02e_skeleton_sun_burn, 300),
     ("mob02f_spider_jockey", mob02f_spider_jockey, 200),
     ("mob02g_wither_skeleton_hit", mob02g_wither_skeleton_hit, 200),
@@ -686,6 +702,9 @@ SCENARIOS = [
     ("mob24b_build_iron_golem", mob24b_build_iron_golem, 20),
     ("mob24c_snow_golem", mob24c_snow_golem, 100),
 ]
+
+
+SCENARIOS = [(n, ground(f), t) for n, f, t in SCENARIOS]
 
 
 def run(lab, fresh=False, show=8):

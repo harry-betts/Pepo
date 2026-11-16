@@ -71,7 +71,8 @@ impl Mob for SkeletonEntity {
         false
     }
 
-    fn post_tick(&self) {
+    // Vanilla ticks the tracker before `super.tick()`, so it sees last tick's `isInPowderSnow`.
+    fn mob_tick(&self, _caller: &dyn EntityBase) {
         self.freezing.tick(self, self.afflicted(), || {
             let world = self.get_entity().world.load_full();
             convert_to(

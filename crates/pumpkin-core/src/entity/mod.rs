@@ -1546,6 +1546,8 @@ pub struct Entity {
     pub fire_immune: AtomicBool,
     pub fire_ticks: AtomicI32,
     pub has_visual_fire: AtomicBool,
+    /// Vanilla `Entity.hasVisualFire`: only the saved `HasVisualFire` tag, never set by burning.
+    visual_fire_tag: AtomicBool,
     /// The number of ticks the entity has been frozen (in powder snow)
     /// Max is 140 ticks (7 seconds). Increases by 1/tick in powder snow, decreases by 2/tick outside.
     pub frozen_ticks: AtomicI32,
@@ -1855,6 +1857,7 @@ impl Entity {
             fire_immune: AtomicBool::new(false),
             fire_ticks: AtomicI32::new(-1),
             has_visual_fire: AtomicBool::new(false),
+            visual_fire_tag: AtomicBool::new(false),
             frozen_ticks: AtomicI32::new(0),
             is_in_powder_snow: AtomicBool::new(false),
             was_in_powder_snow: AtomicBool::new(false),
@@ -6081,7 +6084,7 @@ impl Entity {
         if frozen_ticks > 0 {
             nbt.put_int("TicksFrozen", frozen_ticks);
         }
-        if self.has_visual_fire.load(Relaxed) {
+        if self.visual_fire_tag.load(Relaxed) {
             nbt.put_bool("HasVisualFire", true);
         }
 
@@ -6205,8 +6208,9 @@ impl Entity {
         self.set_glowing(nbt.get_bool("Glowing").unwrap_or(false));
         self.frozen_ticks
             .store(nbt.get_int("TicksFrozen").unwrap_or(0), Relaxed);
-        self.has_visual_fire
-            .store(nbt.get_bool("HasVisualFire").unwrap_or(false), Relaxed);
+        let visual_fire = nbt.get_bool("HasVisualFire").unwrap_or(false);
+        self.visual_fire_tag.store(visual_fire, Relaxed);
+        self.has_visual_fire.store(visual_fire, Relaxed);
 
         let custom_data = nbt
             .get_compound("data")
