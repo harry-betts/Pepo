@@ -183,9 +183,10 @@ impl BlockBehaviour for PitcherCropBlock {
     fn random_tick(&self, args: RandomTickArgs<'_>) {
         let state_id = args.world.get_block_state_id(args.position);
         let props = PitcherCropLikeProperties::from_state_id(state_id);
-        if props.half == DoubleBlockHalf::Lower && props.age < MAX_AGE {
+        // vanilla draws `nextInt(25 / speed + 1)` for every sampled lower half, grow() checks the rest
+        if props.half == DoubleBlockHalf::Lower {
             let f = get_available_moisture(args.world, args.position, args.block);
-            if rand::rng().random_range(0..=(25.0 / f).floor() as i32) == 0 {
+            if args.world.random_int((25.0 / f) as i32 + 1) == 0 && props.age < MAX_AGE {
                 Self::grow(args.world, args.position, props, 1);
             }
         }
