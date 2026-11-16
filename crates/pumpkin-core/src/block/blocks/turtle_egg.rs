@@ -150,9 +150,6 @@ impl BlockBehaviour for TurtleEggBlock {
     }
 
     fn random_tick(&self, args: RandomTickArgs<'_>) {
-        if !Self::on_sand(args.world.as_ref(), args.position) {
-            return;
-        }
         let time_of_day = (args
             .world
             .level_time
@@ -164,9 +161,10 @@ impl BlockBehaviour for TurtleEggBlock {
         let should_update = if (0.65..=0.69).contains(&time_of_day) {
             true
         } else {
-            rand::rng().random_range(0..500) == 0
+            args.world.random_int(500) == 0
         };
-        if !should_update {
+        // vanilla evaluates `shouldUpdateHatchLevel` (which draws) before `onSand`
+        if !should_update || !Self::on_sand(args.world.as_ref(), args.position) {
             return;
         }
 

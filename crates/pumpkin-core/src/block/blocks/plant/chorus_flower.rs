@@ -27,9 +27,9 @@ pub const DEAD_AGE: u8 = 5;
 
 const HORIZONTAL_DIRECTIONS: [BlockDirection; 4] = [
     BlockDirection::North,
+    BlockDirection::East,
     BlockDirection::South,
     BlockDirection::West,
-    BlockDirection::East,
 ];
 
 #[pumpkin_block("minecraft:chorus_flower")]
@@ -93,7 +93,7 @@ impl BlockBehaviour for ChorusFlowerBlock {
                     }
 
                     let max_chance = if pillar_on_support_block { 5 } else { 4 };
-                    if height < 2 || height <= rand::rng().random_range(0..max_chance) {
+                    if height < 2 || height <= args.world.random_int(max_chance) {
                         grow_upwards = true;
                     }
                 } else if below_block.default_state.is_air() {
@@ -117,7 +117,7 @@ impl BlockBehaviour for ChorusFlowerBlock {
                     );
                     place_grown_flower(args.world, &above, current_age);
                 } else if current_age < 4 {
-                    let mut num_branch_attempts = rand::rng().random_range(0..4);
+                    let mut num_branch_attempts = args.world.random_int(4);
                     if pillar_on_support_block {
                         num_branch_attempts += 1;
                     }
@@ -125,7 +125,7 @@ impl BlockBehaviour for ChorusFlowerBlock {
                     let mut created_branch = false;
 
                     for _ in 0..num_branch_attempts {
-                        let direction = HORIZONTAL_DIRECTIONS[rand::rng().random_range(0..4)];
+                        let direction = HORIZONTAL_DIRECTIONS[args.world.random_int(4) as usize];
                         let target = args.position.offset(direction.to_offset());
                         let target_below = target.down();
 

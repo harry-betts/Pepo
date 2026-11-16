@@ -41,6 +41,16 @@ pub fn run(args: &[String]) {
                         eprintln!("command failed: {rest}: {e:?}");
                     }
                 }
+                "light" => {
+                    // debug: `light x y z` prints block/sky light of a position to stderr
+                    let v: Vec<i32> = rest.split(' ').map(|x| x.parse().unwrap()).collect();
+                    let p = pumpkin_util::math::position::BlockPos::new(v[0], v[1], v[2]);
+                    eprintln!(
+                        "[light] {} {} {} block={:?} sky={} state={}",
+                        v[0], v[1], v[2], world.get_block_light_level(&p), world.get_sky_light_level(&p),
+                        world.get_block(&p).name
+                    );
+                }
                 "tick" => {
                     for _ in 0..rest.parse::<u32>().unwrap() {
                         let s = server.clone();

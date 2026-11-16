@@ -66,6 +66,92 @@ FAMILIES = {
         f"fill 4 {Y+3} 26 27 {Y+3} 26 lava",
         f"fill 4 {Y} 26 27 {Y+2} 26 oak_planks",
     ],
+    "nether_wart": [
+        f"fill 0 {Y-1} 3 31 {Y-1} 3 soul_sand",
+        f"fill 0 {Y} 3 31 {Y} 3 nether_wart[age=0]",
+    ],
+    "kelp": [
+        f"fill 0 {Y-1} 9 31 {Y-1} 9 dirt",
+        f"fill 0 {Y} 9 31 {Y+9} 9 water",
+        f"fill 0 {Y} 9 31 {Y} 9 kelp[age=0]",
+    ],
+    "cocoa_berries": [
+        f"fill 0 {Y} 12 31 {Y+2} 12 jungle_log",
+        f"fill 0 {Y} 11 31 {Y} 11 cocoa[age=0,facing=south]",
+        f"fill 0 {Y-1} 13 31 {Y-1} 13 grass_block",
+        f"fill 0 {Y} 13 31 {Y} 13 sweet_berry_bush[age=0]",
+    ],
+    "farmland": [
+        f"fill 0 {Y-1} 15 31 {Y-1} 15 farmland[moisture=7]",
+        f"fill 0 {Y-1} 16 31 {Y-1} 16 farmland[moisture=3]",
+        f"fill 0 {Y} 16 31 {Y} 16 wheat[age=0]",
+        f"fill 0 {Y-1} 18 31 {Y-1} 18 farmland[moisture=0]",
+        f"fill 0 {Y-1} 19 31 {Y-1} 19 farmland[moisture=0]",
+        f"fill 0 {Y} 19 31 {Y} 19 carrots[age=0]",
+        f"setblock 5 {Y-1} 17 water", f"setblock 20 {Y-1} 17 water",
+    ],
+    "vines": [
+        # sparse: vanilla vines stop spreading once 5 vines are within 4 blocks (canSpread)
+        f"fill 0 {Y} 3 31 {Y+4} 3 stone",
+        *[f"setblock {x} {Y+1} 4 vine[north=true]" for x in range(1, 32, 9)],
+    ],
+    "mushroom": [
+        f"fill 0 {Y-1} 6 31 {Y-1} 6 podzol",
+        f"fill 0 {Y-1} 7 31 {Y-1} 7 mycelium",
+        *[f"setblock {x} {Y} 6 brown_mushroom" for x in range(0, 32, 4)],
+        *[f"setblock {x} {Y} 7 red_mushroom" for x in range(2, 32, 4)],
+    ],
+    "nether_plants": [
+        f"fill 0 {Y+6} 10 31 {Y+6} 10 netherrack",
+        f"fill 0 {Y+5} 10 31 {Y+5} 10 weeping_vines[age=0]",
+        f"fill 0 {Y-1} 11 31 {Y-1} 11 netherrack",
+        f"fill 0 {Y} 11 31 {Y} 11 twisting_vines[age=0]",
+        f"fill 0 {Y+6} 12 31 {Y+6} 12 stone",
+        f"fill 0 {Y+5} 12 31 {Y+5} 12 cave_vines[age=0,berries=false]",
+    ],
+    "gem_crops": [
+        f"fill 0 {Y-1} 14 31 {Y-1} 14 farmland[moisture=7]",
+        f"fill 0 {Y} 14 15 {Y} 14 torchflower_crop[age=0]",
+        f"fill 16 {Y} 14 31 {Y} 14 pitcher_crop[age=0,half=lower]",
+    ],
+    "decay": [
+        f"fill 0 {Y-1} 15 15 {Y-1} 15 grass_block",
+        f"fill 0 {Y} 15 15 {Y} 15 stone",
+        f"fill 16 {Y-1} 15 31 {Y-1} 15 crimson_nylium",
+        f"fill 16 {Y} 15 31 {Y} 15 stone",
+        f"fill 0 {Y-1} 17 31 {Y-1} 17 netherrack",
+        f"fill 0 {Y-1} 18 31 {Y-1} 18 crimson_nylium",
+    ],
+    "spread": [
+        f"fill 0 {Y-1} 5 31 {Y-1} 5 mycelium",
+        f"fill 10 {Y-1} 5 12 {Y-1} 5 dirt",
+    ],
+    "ice": [
+        f"fill 0 {Y-1} 22 31 {Y-1} 22 ice",
+        f"fill 0 {Y} 22 31 {Y} 22 torch",
+    ],
+    "snow": [
+        f"fill 0 {Y-1} 24 31 {Y-1} 24 stone",
+        f"fill 0 {Y} 24 31 {Y} 24 snow[layers=3]",
+        f"fill 0 {Y} 25 31 {Y} 25 torch",
+    ],
+    "chorus": [
+        f"fill 0 {Y-1} 18 31 {Y-1} 18 end_stone",
+        f"fill 0 {Y} 18 31 {Y} 18 chorus_flower[age=0]",
+    ],
+    "amethyst": [
+        f"fill 0 {Y-1} 20 31 {Y-1} 20 stone",
+        f"fill 0 {Y} 20 31 {Y} 20 budding_amethyst",
+    ],
+    "precip": [
+        # dry ground that collects snow layers, a pond that freezes from the edge, cauldrons filling
+        f"fill 0 {Y-1} 0 31 {Y-1} 31 dirt",
+        f"fill 6 {Y-1} 6 13 {Y-1} 13 water",
+        f"setblock 20 {Y} 6 cauldron", f"setblock 22 {Y} 6 water_cauldron[level=1]",
+        f"setblock 24 {Y} 6 powder_snow_cauldron[level=1]", f"setblock 26 {Y} 6 water_cauldron[level=2]",
+        f"setblock 20 {Y} 10 snow[layers=2]", f"fill 20 {Y} 14 24 {Y} 14 stone_slab[type=bottom]",
+        f"setblock 28 {Y} 28 torch",
+    ],
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
     "bamboo": [f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
@@ -101,20 +187,26 @@ def settle_wait(srv, n):
     raise TimeoutError("tick step did not finish")
 
 
-FLAT = {"level-type": "minecraft:flat", "generate-structures": "false",
-        "generator-settings": '{"layers":[{"block":"minecraft:stone","height":1}],"biome":"minecraft:plains","structure_overrides":[]}'}
+def flat_props():
+    biome = os.environ.get("RT_BIOME", "plains")
+    return {"level-type": "minecraft:flat", "generate-structures": "false",
+            "generator-settings": '{"layers":[{"block":"minecraft:stone","height":1}],"biome":"minecraft:%s","structure_overrides":[]}' % biome}
 
 
 def vanilla_run(label, ticks, speed, lab):
     root = Path(lab.LOCAL) / "random_tick_world" / f"vanilla-{label}"
     shutil.rmtree(root, ignore_errors=True)
-    srv = vanilla_world.Server(root, 4242, seeded_random=SEED, extra_props=dict(FLAT))
+    srv = vanilla_world.Server(root, 4242, seeded_random=SEED, extra_props=flat_props())
     try:
         srv.wait_for("Done (", 300)
         srv.cmd("gamerule random_tick_speed 0")
         srv.wait_for("is now set to", 30)
         srv.cmd("execute in minecraft:overworld run forceload add 0 0 31 31")
         srv.wait_for("force loaded", 120)
+        if os.environ.get("RT_WEATHER"):
+            # explicit duration: no draw from the world stream; the 40 settle ticks let the rain level ramp past 0.2
+            srv.cmd(f"weather {os.environ['RT_WEATHER']} 1000000")
+            srv.wait_for("Changed the weather", 30)
         srv.cmd("tick freeze")
         for _ in range(int(os.environ.get("RT_SETTLE", "40"))):
             settle_wait(srv, 1)
@@ -143,9 +235,11 @@ def pumpkin_run(label, vroot, ticks, speed, lab):
     shutil.copy(vroot / "level.dat", root / "level.dat")
     if (vroot / "data").exists():
         shutil.copytree(vroot / "data", root / "data")
-    lines = ["chunk 0 0", "cmd gamerule random_tick_speed 0", "cmd forceload add 0 0 31 31",
-             f"tick {os.environ.get('RT_SETTLE', '40')}", f"cmd gamerule random_tick_speed {speed}",
-             "cmd gamerule fire_spread_radius_around_player -1"]
+    lines = ["chunk 0 0", "cmd gamerule random_tick_speed 0", "cmd forceload add 0 0 31 31"]
+    if os.environ.get("RT_WEATHER"):
+        lines.append(f"cmd weather {os.environ['RT_WEATHER']} 1000000")
+    lines += [f"tick {os.environ.get('RT_SETTLE', '40')}", f"cmd gamerule random_tick_speed {speed}",
+              "cmd gamerule fire_spread_radius_around_player -1"]
     lines += [f"cmd {c}" for c in build_commands()]
     lines.append(f"tick {ticks}")
     sp = Path(lab.LOCAL) / "random_tick_world" / f"script-{label}.txt"
@@ -219,7 +313,7 @@ def trace_diff(vroot, perr, show=6):
         print(f"    traces agree on the common prefix of {min(len(v), len(p))}; lengths differ")
 
 
-def run(lab_, fresh=False, show=8):
+def run(lab_, fresh=False, show=int(os.environ.get("RT_SHOW", "8"))):
     empty = Path(lab_.LOCAL) / "empty.txt"
     empty.parent.mkdir(parents=True, exist_ok=True)
     empty.write_text("\n")
