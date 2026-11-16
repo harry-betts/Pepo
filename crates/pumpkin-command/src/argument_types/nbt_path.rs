@@ -760,9 +760,13 @@ fn parse_node(
                 Some(c) => c,
                 // Vanilla's `peek` throws past the end; Brigadier wraps it as a generic command error.
                 None => {
+                    // `StringIndexOutOfBoundsException` text: the failing index is the end of the whole input
+                    let length = reader.string().encode_utf16().count();
                     return Err(crate::errors::error_types::DISPATCHER_PARSE_EXCEPTION.create(
                         reader,
-                        TextComponent::text("Index out of bounds"),
+                        TextComponent::text(format!(
+                            "Index {length} out of bounds for length {length}"
+                        )),
                     ));
                 }
             };

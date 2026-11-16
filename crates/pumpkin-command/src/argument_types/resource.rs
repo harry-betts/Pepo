@@ -420,7 +420,7 @@ impl ResourceArgument {
             Ok(val)
         } else {
             Err(ERROR_NOT_SUMMONABLE_ENTITY
-                .create_without_context(TextComponent::text(val.resource_name)))
+                .create_without_context(TextComponent::text(format!("minecraft:{}", val.resource_name))))
         }
     }
 }

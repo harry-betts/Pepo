@@ -418,7 +418,8 @@ impl EntitySelectorOption {
                 let mut advancements = std::collections::HashMap::new();
                 while parser.reader.can_read_char() && parser.reader.peek() != Some('}') {
                     parser.reader.skip_whitespace();
-                    let advancement_id = parser.reader.read_unquoted_string();
+                    // advancement ids are resource locations (`minecraft:story/root`)
+                    let advancement_id = Identifier::from_reader(parser.reader)?.to_string();
                     parser.reader.skip_whitespace();
                     parser.reader.expect('=')?;
                     parser.reader.skip_whitespace();

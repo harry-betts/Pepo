@@ -33,6 +33,12 @@ const ERROR_UNKNOWN_BOSSBAR: CommandErrorType<1> = CommandErrorType::new(
     translation::bedrock::COMMANDS_BOSSBAR_NOTFOUND,
 );
 
+/// Identity of the "nothing changed" errors; their message is the per-property translation key.
+static ERROR_NO_CHANGES: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_BOSSBAR_SET_COLOR_UNCHANGED,
+    translation::java::COMMANDS_BOSSBAR_SET_COLOR_UNCHANGED,
+);
+
 const ERROR_CREATE_FAILED: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_BOSSBAR_CREATE_FAILED,
     translation::bedrock::COMMANDS_BOSSBAR_ADD_FAILURE_EXISTS,
@@ -127,8 +133,10 @@ fn handle_bossbar_error(error: BossbarUpdateError) -> CommandSyntaxError {
                 |var| format!("commands.bossbar.set.{value}.unchanged.{var}"),
             );
 
-            crate::command::errors::error_types::DISPATCHER_PARSE_EXCEPTION
-                .create_without_context(TextComponent::translate_cross(key.clone(), key, []))
+            CommandSyntaxError::create_without_context(
+                &ERROR_NO_CHANGES,
+                TextComponent::translate_cross(key.clone(), key, []),
+            )
         }
     }
 }
