@@ -219,8 +219,10 @@ class Bot:
         self.look(yaw, pitch)
 
     def look_at_entity(self, eid, height=0.9):
-        x, y, z = self.entities[eid]
-        self.look_at(x, y + height, z)
+        """Look at an entity this bot has seen (no-op for one it has not)."""
+        if eid in self.entities:
+            x, y, z = self.entities[eid]
+            self.look_at(x, y + height, z)
 
     def swing(self):
         self.send("punch")

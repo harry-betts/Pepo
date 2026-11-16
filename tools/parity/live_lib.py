@@ -169,9 +169,14 @@ class TickCtx:
         return self.run.bots[h.label]
 
     def eid(self, h):
+        """Entity id on this server: from the bots' add_entity packets, else the aligned id (Pumpkin runs use vanilla's)."""
         if h.kind == "bot":
             return self.run.bots[h.label].entity_id
-        return self.run.eid_of(h.uuid)
+        e = self.run.eid_of(h.uuid)
+        if e is None and h.uuid in self.run.id_plan:
+            self.run.notes.append(f"tick {self.tick}: {h.label} not seen by any bot, using aligned id {self.run.id_plan[h.uuid]}")
+            e = self.run.id_plan[h.uuid]
+        return e
 
     def pos(self, h):
         """Position of `h` as the scenario's first bot last saw it (bots: their own client position)."""
@@ -483,7 +488,7 @@ class Run:
         for (u, root), h, flat in zip(pairs, keys, got):
             for p, v in (flat or {}).items():
                 row[(h.label, p)] = v
-            if flat is None:
+            if not flat:                          # missing and empty compounds/lists compare equal
                 row[(h.label, root)] = "<absent>"
         for s in self.scens:
             if t > s.ticks:
@@ -594,12 +599,15 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
         elif name == "container_set_slot" and d["container"] == 0:
             state[f"slot.{d['slot']}"] = json.dumps(d["item"], sort_keys=True)
         elif name == "set_player_inventory":
-            state[f"slot.{d['slot']}"] = json.dumps(d["item"], sort_keys=True)
+            # inventory index -> inventory-menu (container 0) slot, the numbering container_set_slot uses
+            i = d["slot"]
+            menu = 36 + i if i < 9 else i if i < 36 else 8 - (i - 36) if i < 40 else 45
+            state[f"slot.{menu}"] = json.dumps(d["item"], sort_keys=True)
         elif name == "container_set_content" and d["container"] == 0:
             for i, it in enumerate(d["items"]):
                 state[f"slot.{i}"] = json.dumps(it, sort_keys=True)
         # events: canonical tuple with entity ids replaced by labels
-        ev = {k: (lab(v) if k in ("entity", "item", "collector", "player") else v) for k, v in d.items() if k not in SKIP_EVENT_KEYS}
+        ev = {k: (lab(v) if k in ("entity", "item", "collector", "player") and isinstance(v, int) else v) for k, v in d.items() if k not in SKIP_EVENT_KEYS}
         if "cause" in ev:
             ev["cause"] = lab(ev["cause"]) if ev["cause"] >= 0 else None
             ev["direct"] = lab(ev["direct"]) if ev["direct"] >= 0 else None
@@ -752,7 +760,7 @@ def _label_in(s, u):
 # ------------------------------------------------------------------------------------------------ corpus runner
 # Bump when Run/VanillaDriver change what the vanilla run records (the comparison and the packet decoders do not
 # invalidate cached vanilla runs: logs keep the raw payload and are decoded again at comparison time).
-RUN_REV = 1
+RUN_REV = 2
 
 
 def _source_key(module):
@@ -833,6 +841,8 @@ def _run_group(lab, module, scens, fresh):
             pk, eids = r.packets()
         finally:
             pdrv.close()
+        for n in r.notes:
+            print(f"  pumpkin run: {n}")
         pcache.write_text(json.dumps({"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
                                       "self_eids": eids, "ids": {}}, default=str))
     return V, _load_cache(pcache)
