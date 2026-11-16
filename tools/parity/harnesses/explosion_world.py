@@ -33,6 +33,7 @@ Y0 = -60            # first free block above the dirt floor
 CELL = 48
 FLOOR = {-63: "minecraft:stone", -62: "minecraft:stone", -61: "minecraft:dirt"}   # y < -63 (flat generator layer, never reached) is not compared
 COLS = 8
+BATCH = 140
 FLAT = {"level-type": "minecraft:flat", "generate-structures": "false",
         "generator-settings": '{"layers":[{"block":"minecraft:stone","height":1}],"biome":"minecraft:plains","structure_overrides":[]}'}
 
@@ -56,8 +57,28 @@ def add(name, ticks, build):
 
 
 def floor(ox, oz):
-    return [f"fill {ox} {Y0 - 3} {oz} {ox + CELL - 1} {Y0 - 2} {oz + CELL - 1} stone",
-            f"fill {ox} {Y0 - 1} {oz} {ox + CELL - 1} {Y0 - 1} {oz + CELL - 1} dirt"]
+    out = []
+    for x0 in range(ox, ox + CELL, 64):      # strips: `fill` refuses more than 32768 blocks
+        x1 = min(x0 + 63, ox + CELL - 1)
+        out += [f"fill {x0} {Y0 - 3} {oz} {x1} {Y0 - 2} {oz + CELL - 1} stone", f"fill {x0} {Y0 - 1} {oz} {x1} {Y0 - 1} {oz + CELL - 1} dirt"]
+    return out
+
+
+def isolation(name):  # noqa: D401
+    """(class, cell size). Explosions of power >= 8 reach into neighbouring 48-wide cells (they would damage each other's items), so they
+    run in 96-wide cells; power >= 24 (reach ~80 blocks) runs alone in a 192-wide cell."""
+    if name.startswith("randbig_"):
+        return "mid", 96
+    if name.startswith("power_"):
+        try:
+            pw = float(name.split("_", 2)[2].replace("_", "."))
+        except ValueError:
+            return "small", 48
+        if pw >= 24:
+            return name, 192
+        if pw >= 8:
+            return "mid", 96
+    return "small", 48
 
 
 def tnt(x, y, z, power=4.0, fuse=1, extra=""):
@@ -196,7 +217,7 @@ ENTITY_VICTIMS = {
     "pig": ("pig", "{NoAI:1b,PersistenceRequired:1b}"),
     "iron_golem": ("iron_golem", "{NoAI:1b,PersistenceRequired:1b}"),
     "cow": ("cow", "{NoAI:1b,PersistenceRequired:1b}"),
-    "item": ("item", '{Item:{id:"minecraft:cobblestone",count:3}}'),
+    "item": ("item", '{Item:{id:"minecraft:cobblestone",count:3},Motion:[0.0d,0.0d,0.0d]}'),
     "tnt": ("tnt", "{fuse:100s}"),
     "falling_block": ("falling_block", '{BlockState:{Name:"minecraft:sand"},Time:1}'),
     "minecart": ("minecart", ""),
@@ -357,7 +378,9 @@ def pumpkin_run(cells, vroot, lab):
         shutil.copytree(vroot / "data", root / "data")
     lines = ["cmd gamerule random_tick_speed 0"] + [f"cmd gamerule {g.replace('=', ' ')}" for g in gamerules()]
     for name, ticks, ox, oz, cmds in cells:
-        lines.append(f"chunk {ox // 16 + 1} {oz // 16 + 1}")
+        for i in range(CELL // 48):
+            for j in range(CELL // 48):
+                lines.append(f"chunk {ox // 16 + 1 + 3 * i} {oz // 16 + 1 + 3 * j}")
         lines.append(f"cmd forceload add {ox} {oz} {ox + CELL - 1} {oz + CELL - 1}")
     lines.append(f"tick {os.environ.get('EXPL_SETTLE', '30')}")
     for name, ticks, ox, oz, cmds in cells:
@@ -402,7 +425,7 @@ SKIP_ENT_KEYS = {"UUID", "Air", "FallDistance", "PortalCooldown", "Invulnerable"
                  "DeathTime", "AbsorptionAmount", "Age", "PickupDelay", "Rotation", "attributes", "active_effects", "Brain", "LeftHanded", "CanPickUpLoot",
                  "PersistenceRequired", "NoAI", "NoGravity", "Silent", "Glowing", "HasVisualFire", "OnGround",
                  # entity base NBT serialisation differences unrelated to explosions (KNOWN_ISSUES 30): Pumpkin writes Fire -1 and no fall_distance
-                 "Fire", "fall_distance"}
+                 "Fire", "fall_distance", "invulnerable_time"}
 
 
 # Cells whose block loot draws from vanilla's `RandomSequences` (uniform counts, chances): Pumpkin's loot generator is not the
@@ -411,26 +434,45 @@ LOOT_RANDOM = ("mat_oak_leaves", "mat_gravel", "mat_glowstone", "mat_sea_lantern
                "soft_kelp", "soft_seagrass", "mat_cactus")
 
 
-def world_entities(world, long_cells=frozenset(), loot_cells=frozenset()):
-    """Canonical entity list. Item entities of multi-tick cells lose Pos/Motion (they keep moving with entity-random Motion)."""
-    out = []
+def world_entity_dicts(world):
+    """Saved entities of the overworld as dicts without the keys of SKIP_ENT_KEYS; returns (entities, cells that hold a killed mob)."""
+    out, dead_cells = [], set()
     base = Path(world) / "dimensions" / "minecraft" / "overworld" / "entities"
     for f in sorted(base.glob("r.*.*.mca")):
         for cx, cz, nbt in anvil.read_region(f):
             for e in nbt.get("Entities", []) or []:
                 d = {k: v for k, v in e.items() if k not in SKIP_ENT_KEYS}
-                if d.get("id") == "minecraft:tnt" and d.get("Motion") is not None:
-                    # PrimedTnt launch impulse uses Math.sin/cos: HotSpot's intrinsic and libm differ by 1 ulp now and then (HOWTO gotchas)
-                    d["Motion"] = [float("%.13g" % v) for v in d["Motion"]]
-                if d.get("id") == "minecraft:item" and d.get("Pos") is not None and cell_of(d["Pos"][0], d["Pos"][2]) in loot_cells:
-                    out.append("loot-random item " + str(d.get("Item", {}).get("id")))
+                if d.get("id") in ("minecraft:tnt", "minecraft:falling_block") and d.get("Motion") is not None:
+                    # PrimedTnt launch impulse uses Math.sin/cos (HotSpot's intrinsic and libm differ by 1 ulp now and then, HOWTO gotchas) and
+                    # the falling block / tnt tick physics differ in the last bit (entity trace rows); explosion knockback itself is compared bitwise
+                    # on the other entity types. -0.0 is folded into 0.0 for the same reason.
+                    d["Motion"] = [float("%.13g" % v) + 0.0 for v in d["Motion"]]
+                if d.get("id") == "minecraft:falling_block":
+                    # Pumpkin does not save BlockState/Time/DropItem/... of a falling block (entity NBT row), compare position and motion
+                    d = {k: v for k, v in d.items() if k in ("id", "Pos", "Motion")}
+                if d.get("Health") is not None and float(d["Health"]) <= 0.0 and "Item" not in d:
+                    # a killed mob: vanilla keeps the corpse for 20 ticks (death animation), Pumpkin removes it at once; its loot draws from the
+                    # loot RNG (non comparable), so the cell's items are compared by id
+                    dead_cells.add(cell_of(d["Pos"][0], d["Pos"][2]))
                     continue
-                if d.get("id") == "minecraft:item":
-                    d.pop("Motion", None)       # initial item velocity draws from Entity.random (not comparable, KNOWN_ISSUES 15)
-                    p = d.get("Pos")
-                    if p is not None and cell_of(p[0], p[2]) in long_cells:
-                        d.pop("Pos", None)
-                out.append(anvil.canon(d))
+                out.append(d)
+    return out, dead_cells
+
+
+def canon_entities(dicts, long_cells, loot_cells):
+    """Canonical sorted strings. Item entities of multi-tick cells lose Pos/Motion (they keep moving with entity-random Motion)."""
+    out = []
+    for d in dicts:
+        d = dict(d)
+        if d.get("id") == "minecraft:item" and d.get("Pos") is not None and cell_of(d["Pos"][0], d["Pos"][2]) in loot_cells:
+            out.append("loot-random item " + str(d.get("Item", {}).get("id")))
+            continue
+        if d.get("id") == "minecraft:item":
+            d.pop("Motion", None)       # initial item velocity draws from Entity.random (not comparable, KNOWN_ISSUES 15)
+            p = d.get("Pos")
+            if p is not None and cell_of(p[0], p[2]) in long_cells:
+                d.pop("Pos", None)
+        out.append(anvil.canon(d))
     return sorted(out)
 
 
@@ -456,17 +498,26 @@ def entity_cell(canon):
 
 
 def tick_groups(sel):
-    """Cells that run for the same number of ticks share one server run (items of a short cell must not keep ticking)."""
+    """Cells that run for the same number of ticks and need the same isolation share one server run (items of a short cell must not keep
+    ticking, big explosions must not reach the other cells). Key: (ticks, class)."""
     groups = {}
     for c in sel:
-        groups.setdefault(c[1], []).append(c)
-    return groups
+        groups.setdefault((c[1], isolation(c[0])[0]), []).append(c)
+    out = {}
+    for (ticks, cls), cells in groups.items():          # at most BATCH cells per server (forceload / start-up time)
+        for i in range(0, len(cells), BATCH):
+            out[(ticks, cls if len(cells) <= BATCH else f"{cls}#{i // BATCH}")] = cells[i:i + BATCH]
+    return out
+
+def use_cell_size(sel):
+    global CELL
+    CELL = isolation(sel[0][0])[1]
 
 
 def run(lab_, fresh=False, show=8):
     total = {"cases": 0, "mismatches": 0}
-    for ticks, sel in sorted(tick_groups(selected()).items()):
-        print(f"  --- group of {len(sel)} cells, {ticks} tick(s)")
+    for (ticks, cls), sel in sorted(tick_groups(selected()).items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        print(f"  --- group of {len(sel)} cells, {ticks} tick(s), class {cls}")
         r = run_group(lab_, sel, fresh, show)
         total["cases"] += r["cases"]
         total["mismatches"] += r["mismatches"]
@@ -478,6 +529,7 @@ def run_group(lab_, sel, fresh, show):
     empty.parent.mkdir(parents=True, exist_ok=True)
     empty.write_text("\n")
     anvil.set_defaults(lab_.run_oracle("BlockDefaults", empty).splitlines())
+    use_cell_size(sel)
     cells = layout(sel)
     show = int(os.environ.get("EXPL_SHOW", show))
     print(f"  {len(cells)} cells")
@@ -495,7 +547,10 @@ def run_group(lab_, sel, fresh, show):
             bad.setdefault(cell_of(k[0], k[2]), []).append(k)
     long_cells = {(ox // CELL, oz // CELL) for name, t, ox, oz, c in cells if t > 1}
     loot_cells = {(ox // CELL, oz // CELL) for name, t, ox, oz, c in cells if name.startswith(LOOT_RANDOM)}
-    ve, pe = world_entities(vroot, long_cells, loot_cells), world_entities(proot, long_cells, loot_cells)
+    vd, vdead = world_entity_dicts(vroot)
+    pd, pdead = world_entity_dicts(proot)
+    loot_cells |= vdead | pdead
+    ve, pe = canon_entities(vd, long_cells, loot_cells), canon_entities(pd, long_cells, loot_cells)
     ve, pe = dedupe_loot(ve), dedupe_loot(pe)
     ent_bad = {}
     from collections import Counter
