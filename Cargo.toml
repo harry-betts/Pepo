@@ -164,6 +164,14 @@ inherits = "release"
 debug = true
 strip = false
 
+# Parity harness probes: release speed without fat LTO or single codegen unit, so rebuilds take minutes, not tens of
+# minutes. Benchmarks (MSPT/RSS) must still use `release`.
+[profile.parity]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
 [profile.dev]
 debug = false
 
