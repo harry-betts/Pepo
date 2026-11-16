@@ -83,11 +83,14 @@ impl World {
         let below = above.down();
         if super::world_random::parity_trace() {
             eprintln!(
-                "[parity-prec] {x} {z} top={top} raining={} snow={} light={:?} below={}",
+                "[parity-prec] {x} {z} top={top} raining={} snow={} light={:?} below={} at_top={} opaque_at_top={} opaque_below={}",
                 self.is_raining(),
                 self.should_snow(&above),
                 self.get_block_light_level(&above),
-                self.get_block(&below).name
+                self.get_block(&below).name,
+                self.get_block(&above).name,
+                MotionBlocking.is_opaque(self.get_block_state(&above)),
+                MotionBlocking.is_opaque(self.get_block_state(&below))
             );
         }
         if self.should_freeze(&below) {

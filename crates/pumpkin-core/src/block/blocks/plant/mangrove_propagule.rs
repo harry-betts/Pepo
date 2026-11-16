@@ -79,15 +79,10 @@ impl MangrovePropaguleBlock {
                     return;
                 }
             }
-            let mut random =
-                RandomGenerator::Xoroshiro(Xoroshiro::from_seed(rand::random::<u64>()));
-            TreeGrower::MANGROVE.grow_tree(
-                world,
-                pos,
-                block,
-                props.to_state_id(block),
-                &mut random,
-            );
+            // vanilla `growTree(level, generator, pos, state, level.random)`: the tree draws from the world stream
+            world.with_world_random_generator(|random| {
+                TreeGrower::MANGROVE.grow_tree(world, pos, block, props.to_state_id(block), random);
+            });
         }
     }
 }
@@ -130,7 +125,7 @@ impl BlockBehaviour for MangrovePropaguleBlock {
         let state_id = args.world.get_block_state_id(args.position);
         let mut props = MangrovePropaguleLikeProperties::from_state_id(state_id);
         if !props.hanging {
-            if rand::random::<u8>().is_multiple_of(7) {
+            if args.world.random_int(7) == 0 {
                 Self::advance_tree(args.world, args.position, args.block, props, false);
             }
         } else if props.age < MAX_AGE {

@@ -174,6 +174,11 @@ def build_commands():
     return c
 
 
+def extra_rules():
+    """RT_RULES="max_snow_accumulation_height 8;spread_vines false": extra gamerules applied on both sides before the scenario."""
+    return [r.strip() for r in os.environ.get("RT_RULES", "").split(";") if r.strip()]
+
+
 def settle_wait(srv, n):
     srv.cmd("time query gametime")
     start = int(srv.wait_for("game time is", 30).split("game time is")[1].split()[0])
@@ -215,6 +220,9 @@ def vanilla_run(label, ticks, speed, lab):
         srv.wait_for("is now set to", 30)
         srv.cmd("gamerule fire_spread_radius_around_player -1")     # fire/lava only act near a player otherwise
         srv.wait_for("is now set to", 30)
+        for rule in extra_rules():
+            srv.cmd(f"gamerule {rule}")
+            srv.wait_for("is now set to", 30)
         for line in build_commands():
             srv.cmd(f"execute in minecraft:overworld run {line}")
             srv.wait_for("block", 30)
@@ -240,11 +248,14 @@ def pumpkin_run(label, vroot, ticks, speed, lab):
         lines.append(f"cmd weather {os.environ['RT_WEATHER']} 1000000")
     lines += [f"tick {os.environ.get('RT_SETTLE', '40')}", f"cmd gamerule random_tick_speed {speed}",
               "cmd gamerule fire_spread_radius_around_player -1"]
+    lines += [f"cmd gamerule {r}" for r in extra_rules()]
     lines += [f"cmd {c}" for c in build_commands()]
     lines.append(f"tick {ticks}")
     sp = Path(lab.LOCAL) / "random_tick_world" / f"script-{label}.txt"
     sp.write_text("\n".join(lines) + "\n")
-    env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED))
+    env = dict(os.environ)
+    if os.environ.get("RT_PROD") != "1":
+        env["PUMPKIN_PARITY_SEED"] = str(SEED)      # RT_PROD=1: production path (parallel callbacks, entropy-seeded stream)
     if os.environ.get("PARITY_RTRACE"):
         env["PUMPKIN_PARITY_TRACE"] = "1"
     r = subprocess.run([str(lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True, env=env)
@@ -331,6 +342,24 @@ def run(lab_, fresh=False, show=int(os.environ.get("RT_SHOW", "8"))):
                 print("    pumpkin:", l[:200])
         v, p = blocks(vroot), blocks(proot / "")
         cases += 1
+        if os.environ.get("RT_PROD") == "1":
+            # statistical comparison (M6): per-state counts, tolerance 5 sigma of the Poisson difference + 2
+            from collections import Counter
+            cv, cp = Counter(v.values()), Counter(p.values())
+            worst = 0.0
+            outliers = []
+            for st in sorted(set(cv) | set(cp)):
+                a, b = cv.get(st, 0), cp.get(st, 0)
+                z = abs(a - b) / max(1.0, (a + b) ** 0.5)
+                worst = max(worst, z)
+                if abs(a - b) > 5 * (a + b) ** 0.5 + 2:
+                    outliers.append((st, a, b))
+            n_states = len(set(cv) | set(cp))
+            print(f"  ticks={t}: STATISTICAL {n_states} distinct states, vanilla {sum(cv.values())} blocks, pumpkin {sum(cp.values())}, worst |a-b|/sqrt(a+b)={worst:.2f}, outliers(>5 sigma+2)={len(outliers)}")
+            for o in outliers[:show]:
+                print(f"     outlier {o}")
+            bad += bool(outliers)
+            continue
         diff = sorted((k for k in set(v) | set(p) if v.get(k) != p.get(k)), key=lambda k: (k[1], k[2], k[0]))
         print(f"  ticks={t}: vanilla {len(v)} blocks, pumpkin {len(p)} blocks, {len(diff)} differ")
         if os.environ.get("PARITY_RTRACE"):
