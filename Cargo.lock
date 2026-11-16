@@ -3199,7 +3199,7 @@ dependencies = [
 
 [[package]]
 name = "pumpkin-parity"
-version = "0.2.2+26.3-26.60"
+version = "0.2.2+26.3-26.63"
 dependencies = [
  "pumpkin-command",
  "pumpkin-config",
