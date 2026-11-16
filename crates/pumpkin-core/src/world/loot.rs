@@ -417,8 +417,17 @@ fn generate_with(
     rng: &mut RandomGenerator,
     params: &LootContextParameters<'_>,
 ) -> Vec<ItemStack> {
+    generate_with_empty(table, rng, params, false)
+}
+
+fn generate_with_empty(
+    table: generation::Table<'_>,
+    rng: &mut RandomGenerator,
+    params: &LootContextParameters<'_>,
+    keep_empty: bool,
+) -> Vec<ItemStack> {
     let taken = std::mem::replace(rng, RandomGenerator::Legacy(LegacyRand::from_seed(0)));
-    let (items, back) = generation::generate(table, taken, params);
+    let (items, back) = generation::generate(table, taken, params, keep_empty);
     *rng = back;
     items
 }
@@ -644,6 +653,20 @@ pub fn generate_loot_from_handle(
     params: &LootContextParameters,
 ) -> Vec<ItemStack> {
     generate_seeded(handle.table(), seed, params)
+}
+
+/// [`generate_loot_from_handle`] that keeps stacks whose count dropped to 0 as empty stacks (vanilla block drops:
+/// `Block.popResource` draws the spawn offsets before it skips an empty stack).
+#[must_use]
+pub fn generate_loot_from_handle_with_empty(
+    handle: &LootTableHandle,
+    seed: i64,
+    params: &LootContextParameters,
+) -> Vec<ItemStack> {
+    let table = handle.table();
+    with_loot_random(table.random_sequence(), seed, params, |rng| {
+        generate_with_empty(table, rng, params, true)
+    })
 }
 
 /// Vanilla `LootTable.getRandomItems(params, random)`: generates with the given stream, which advances.

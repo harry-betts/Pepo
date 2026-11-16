@@ -6673,10 +6673,6 @@ impl World {
     }
 
     pub fn drop_stack(self: &Arc<Self>, pos: &BlockPos, stack: ItemStack) {
-        if stack.is_empty() {
-            return;
-        }
-
         let half_height = f64::from(EntityType::ITEM.dimension[1]) / 2.0;
         // vanilla `Block.popResource`: three `Mth.nextDouble(level.random, -0.25, 0.25)` draws, x then y then z.
         let spawn_pos = {
@@ -6699,6 +6695,10 @@ impl World {
                 f64::from(pos.0.z) + 0.5 + dz,
             )
         };
+        // vanilla draws the offsets before it skips an empty stack
+        if stack.is_empty() {
+            return;
+        }
 
         let entity = Entity::new(self.clone(), spawn_pos, &EntityType::ITEM);
         let mut item_event = crate::plugin::api::events::entity::item_spawn::ItemSpawnEvent::new(
