@@ -122,7 +122,7 @@ SOFT = {
     "oak_sign[rotation=0]": ("stone", None), "wheat[age=7]": ("farmland[moisture=7]", None),
     "short_grass": ("dirt", None), "kelp": ("stone", None), "seagrass": ("stone", None),
 }
-# Known open gaps, only with EXPL_OPEN=1 (KNOWN_ISSUES 31): a double-height block removed by an explosion (the other half's shape update and
+# Known open gaps, only with EXPL_OPEN=1 (KNOWN_ISSUES "explosions"): a double-height block removed by an explosion (the other half's shape update and
 # its drops), a hopper under dropped items (block entities tick after entities in vanilla, items are sucked in the same tick), the snow layer loot.
 OPEN_SOFT = {
     "tall_grass[half=lower]": ("dirt", "tall_grass[half=upper]"), "oak_door[half=lower,facing=north]": ("stone", "oak_door[half=upper,facing=north]"),
@@ -437,7 +437,7 @@ def world_blocks(world, bounds=None):
 SKIP_ENT_KEYS = {"UUID", "Air", "FallDistance", "PortalCooldown", "Invulnerable", "CustomNameVisible", "TicksFrozen", "HurtTime", "HurtByTimestamp",
                  "DeathTime", "AbsorptionAmount", "Age", "PickupDelay", "Rotation", "attributes", "active_effects", "Brain", "LeftHanded", "CanPickUpLoot",
                  "PersistenceRequired", "NoAI", "NoGravity", "Silent", "Glowing", "HasVisualFire", "OnGround",
-                 # entity base NBT serialisation differences unrelated to explosions (KNOWN_ISSUES 30): Pumpkin writes Fire -1 and no fall_distance
+                 # entity base NBT serialisation differences unrelated to explosions (KNOWN_ISSUES "explosions" 7): Pumpkin writes Fire -1 and no fall_distance
                  "Fire", "fall_distance", "invulnerable_time"}
 
 
@@ -475,7 +475,6 @@ def world_entity_dicts(world):
 def canon_entities(dicts, long_cells, loot_cells):
     """Canonical sorted strings. Item entities of multi-tick cells lose Pos/Motion (they keep moving with entity-random Motion)."""
     out = []
-    merged = {}
     for d in dicts:
         d = dict(d)
         if d.get("id") == "minecraft:item" and d.get("Pos") is not None and cell_of(d["Pos"][0], d["Pos"][2]) in loot_cells:
@@ -485,12 +484,10 @@ def canon_entities(dicts, long_cells, loot_cells):
             d.pop("Motion", None)       # initial item velocity draws from Entity.random (not comparable, KNOWN_ISSUES 15)
             p = d.get("Pos")
             if p is not None and cell_of(p[0], p[2]) in long_cells:
-                # multi-tick cell: the items keep moving (entity random Motion) and merge on contact, so only the total per item id is compared
-                key = (cell_of(p[0], p[2]), str(d["Item"].get("id")))
-                merged[key] = merged.get(key, 0) + int(d["Item"].get("count", 1))
+                # multi-tick cell: items keep moving with entity-random Motion, merge on contact and are hit by later explosions of the
+                # cell depending on where they ended up (a chaotic function of that Motion), so no item of a multi-tick cell is compared
                 continue
         out.append(anvil.canon(d))
-    out += [f"merged items {k[0]} {k[1]} x{n}" for k, n in sorted(merged.items())]
     return sorted(out)
 
 
