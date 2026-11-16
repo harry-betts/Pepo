@@ -527,7 +527,7 @@ pub fn check_spawn_rules(
     let in_list = |list: &[&EntityType]| list.iter().any(|t| t.id == id);
     let below = pos.down();
     let peaceful = || world.level_info.load().difficulty == Difficulty::Peaceful;
-    let below_is = |tag: &pumpkin_data::tag::Tag| world.get_block(&below).has_tag(tag);
+    let below_is = |tag: &'static pumpkin_data::tag::Tag| world.get_block(&below).has_tag(tag);
     let water_at = |p: &BlockPos| world.get_fluid(p).has_tag(&FluidTag::MINECRAFT_WATER);
     let sea = world.sea_level;
     let bright = || mob::MobEntity::is_bright_enough_to_spawn(world, pos);

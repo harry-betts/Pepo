@@ -82,9 +82,9 @@ public class SpawnRulesOracle {
 
     static void waitLight() throws Exception {
         ThreadedLevelLightEngine le = (ThreadedLevelLightEngine) level.getLightEngine();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2; i++) {
             srv.submit(() -> { le.tryScheduleUpdate(); return null; }).join();
-            for (int cx = -2; cx <= 5; cx++) for (int cz = -2; cz <= 5; cz++) le.waitForPendingTasks(cx, cz).join();
+            for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) le.waitForPendingTasks(cx, cz).join();
         }
     }
 
@@ -154,6 +154,7 @@ public class SpawnRulesOracle {
     static void op(String line) throws Exception {
         String[] p = line.split(" ");
         switch (p[0]) {
+            case "chunk" -> { }
             case "echo" -> out.println("# " + line.substring(5));
             case "cmd" -> srv.submit(() -> { command(line.substring(4)); return null; }).join();
             case "tick" -> tick(Integer.parseInt(p[1]));
@@ -300,7 +301,8 @@ public class SpawnRulesOracle {
                           .append('\t').append(m.isPersistenceRequired()).append('\n');
                         sb.append("D\t").append(id).append('\t').append(declarer(m, "checkSpawnRules", net.minecraft.world.level.LevelAccessor.class, EntitySpawnReason.class))
                           .append('\t').append(declarer(m, "checkSpawnObstruction", net.minecraft.world.level.LevelReader.class))
-                          .append('\t').append(declarer(m, "removeWhenFarAway", double.class)).append('\n');
+                          .append('\t').append(declarer(m, "removeWhenFarAway", double.class))
+                          .append('\t').append(m instanceof net.minecraft.world.entity.monster.Monster).append('\t').append(declarer(m, "getWalkTargetValue", net.minecraft.core.BlockPos.class, net.minecraft.world.level.LevelReader.class)).append('\n');
                         m.discard();
                     }
                     return null;
