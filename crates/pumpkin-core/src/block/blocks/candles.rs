@@ -26,6 +26,29 @@ use crate::{
 pub struct CandleBlock;
 
 impl BlockBehaviour for CandleBlock {
+    /// Vanilla `AbstractCandleBlock.onExplosionHit`: a wind charge puts a lit candle out.
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        let mut properties =
+            CandleLikeProperties::from_state_id(args.world.get_block_state_id(args.position));
+        if properties.lit {
+            properties.lit = false;
+            args.world.set_block_state(
+                args.position,
+                properties.to_state_id(args.block),
+                BlockFlags::NOTIFY_ALL,
+            );
+            args.world.play_sound(
+                Sound::BlockCandleExtinguish,
+                SoundCategory::Blocks,
+                &args.position.to_centered_f64(),
+            );
+            args.world.emit_game_event(
+                GameEvent::BlockChange.name(),
+                args.position.to_centered_f64(),
+            );
+        }
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         if let BlockIsReplacing::Itself(state_id) = args.replacing {
             let mut properties = CandleLikeProperties::from_state_id(state_id);

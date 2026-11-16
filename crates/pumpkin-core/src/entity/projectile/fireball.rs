@@ -253,6 +253,14 @@ impl EntityBase for FireballEntity {
 
         let hit_pos = hit.hit_pos();
         let power = self.get_explosion_power();
-        world.explode(hit_pos, power, crate::world::ExplosionInteraction::Mob);
+        // Vanilla `LargeFireball.onHit`: `fire` = mob griefing
+        let fire = world.level_info.load().game_rules.mob_griefing;
+        world.explode_full(
+            hit_pos,
+            power,
+            fire,
+            crate::world::ExplosionInteraction::Mob,
+            None,
+        );
     }
 }

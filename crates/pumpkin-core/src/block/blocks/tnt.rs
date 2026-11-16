@@ -176,8 +176,9 @@ impl BlockBehaviour for TNTBlock {
         if !args.world.level_info.load().game_rules.tnt_explodes {
             return;
         }
-        let fuse = TNTEntity::random_short_fuse(TNTEntity::DEFAULT_FUSE);
-        let tnt = TNTEntity::primed(args.world, args.position, fuse);
+        // `PrimedTnt` constructor draw first (launch impulse), then `getRandomShortFuse(getFuse(), level.getRandom())`
+        let tnt = TNTEntity::primed(args.world, args.position, TNTEntity::DEFAULT_FUSE);
+        tnt.set_fuse(TNTEntity::random_short_fuse_in(args.world, TNTEntity::DEFAULT_FUSE));
         args.world.spawn_entity(tnt);
     }
 

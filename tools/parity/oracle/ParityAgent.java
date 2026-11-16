@@ -40,6 +40,15 @@ public class ParityAgent {
                     if (RTRACE && "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase".equals(name)) {
                         return prologue(b, "randomTick", 1, 2, "rt", "ServerLevel");
                     }
+                    if (EXPL != null && "net/minecraft/world/level/ServerExplosion".equals(name)) {
+                        return prologueThis(b, "explode", "explosion");
+                    }
+                    if (EXPL != null && System.getProperty("parity.expl.detail") != null && "net/minecraft/util/Util".equals(name)) {
+                        return prologue(b, "shuffle", 0, 1, "shuffle");
+                    }
+                    if (EXPL != null && System.getProperty("parity.expl.detail") != null && "net/minecraft/world/level/block/Block".equals(name)) {
+                        return prologue(b, "popResource", 0, 1, "pop", "BlockPos;Lnet/minecraft/world/item/ItemStack");
+                    }
                     if (RTRACE && "net/minecraft/world/level/block/FireBlock".equals(name)) {
                         byte[] t = prologue(b, "tick", 2, 3, "fire");
                         t = prologue(t, "checkBurnOut", 1, 2, "fireburn");
@@ -92,6 +101,11 @@ public class ParityAgent {
                     };
                 })));
     }
+
+    /** -Dparity.expl=trace|reseed (BLOCK-17): log every ServerExplosion.explode (centre bits, radius bits, Level.random state);
+     *  `reseed` also sets Level.random to a hash of the centre first, so every explosion is independent of the global stream
+     *  position (Pumpkin: PUMPKIN_PARITY_EXPLOSION_RESEED=1 does the same). */
+    static final String EXPL = System.getProperty("parity.expl");
 
     static final boolean RTRACE = System.getProperty("parity.rtrace") != null;
 
@@ -225,6 +239,49 @@ public class ParityAgent {
         static String randomState(Object level) {
             try {
                 Object rs = ((net.minecraft.world.level.Level) level).getRandom();
+                java.lang.reflect.Field f = rs.getClass().getDeclaredField("seed");
+                f.setAccessible(true);
+                return Long.toHexString(((java.util.concurrent.atomic.AtomicLong) f.get(rs)).get());
+            } catch (Throwable t) {
+                return "?" + t;
+            }
+        }
+
+        public static void explosion(Object se) {
+            net.minecraft.world.level.ServerExplosion ex = (net.minecraft.world.level.ServerExplosion) se;
+            net.minecraft.world.phys.Vec3 c = ex.center();
+            net.minecraft.server.level.ServerLevel level = ex.level();
+            if ("reseed".equals(EXPL)) {
+                long h = mix(Double.doubleToLongBits(c.x) ^ mix(Double.doubleToLongBits(c.y) ^ mix(Double.doubleToLongBits(c.z))));
+                level.getRandom().setSeed(h);
+            }
+            System.err.println("[parity-expl] " + Long.toHexString(Double.doubleToLongBits(c.x)) + " " + Long.toHexString(Double.doubleToLongBits(c.y))
+                    + " " + Long.toHexString(Double.doubleToLongBits(c.z)) + " r=" + Integer.toHexString(Float.floatToIntBits(ex.radius()))
+                    + " random=" + randomState(level));
+        }
+
+        public static void shuffle(Object list, Object random) {
+            java.util.List<?> l = (java.util.List<?>) list;
+            if (l.isEmpty() || !(l.get(0) instanceof net.minecraft.core.BlockPos)) {
+                return;
+            }
+            long h = 0;
+            for (Object o : l) {
+                net.minecraft.core.BlockPos p = (net.minecraft.core.BlockPos) o;
+                h = h * 31 + (p.getX() * 73856093L ^ p.getY() * 19349663L ^ p.getZ() * 83492791L);
+            }
+            net.minecraft.core.BlockPos f = (net.minecraft.core.BlockPos) l.get(0);
+            System.err.println("[parity-shuf] n=" + l.size() + " hash=" + Long.toHexString(h) + " first=" + f.getX() + "," + f.getY() + "," + f.getZ()
+                    + " random=" + randomStateOf(random));
+        }
+
+        public static void pop(Object level, Object pos) {
+            net.minecraft.core.BlockPos p = (net.minecraft.core.BlockPos) pos;
+            System.err.println("[parity-pop] " + p.getX() + "," + p.getY() + "," + p.getZ() + " random=" + randomState(level));
+        }
+
+        static String randomStateOf(Object rs) {
+            try {
                 java.lang.reflect.Field f = rs.getClass().getDeclaredField("seed");
                 f.setAccessible(true);
                 return Long.toHexString(((java.util.concurrent.atomic.AtomicLong) f.get(rs)).get());
