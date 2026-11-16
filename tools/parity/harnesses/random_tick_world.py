@@ -152,6 +152,10 @@ FAMILIES = {
         f"setblock 20 {Y} 10 snow[layers=2]", f"fill 20 {Y} 14 24 {Y} 14 stone_slab[type=bottom]",
         f"setblock 28 {Y} 28 torch",
     ],
+    "propagule": [
+        f"fill 0 {Y-1} 11 31 {Y-1} 11 dirt",
+        f"fill 2 {Y} 11 30 {Y} 11 mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false]",
+    ],
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
     "bamboo": [f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
