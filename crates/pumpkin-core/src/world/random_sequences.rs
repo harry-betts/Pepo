@@ -225,7 +225,7 @@ impl RandomSequences {
                 continue;
             };
             sequences.insert(
-                key.to_string(),
+                sequence_key(key),
                 RandomSequence {
                     source: Xoroshiro::from_state(lo as u64, hi as u64),
                 },
