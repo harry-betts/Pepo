@@ -23,8 +23,6 @@ use pumpkin_util::{
     version::{BedrockMinecraftVersion, JavaMinecraftVersion},
 };
 use serde::{Deserialize, Deserializer};
-use sha1::Digest;
-use sha2::Sha256;
 use tokio::task::JoinHandle;
 
 use thiserror::Error;
@@ -71,8 +69,11 @@ where
     Ok(ArcSwap::new(Arc::new(v)))
 }
 
+/// Offline-mode profile id, vanilla `UUIDUtil.createOfflinePlayerUUID`:
+/// `UUID.nameUUIDFromBytes("OfflinePlayer:" + name)` (MD5, version 3, no namespace).
 pub fn offline_uuid(username: &str) -> Result<Uuid, uuid::Error> {
-    Uuid::from_slice(&Sha256::digest(username)[..16])
+    let digest = md5::compute(format!("OfflinePlayer:{username}"));
+    Ok(uuid::Builder::from_md5_bytes(digest.0).into_uuid())
 }
 
 /// Represents a player's configuration settings.
