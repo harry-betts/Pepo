@@ -49,7 +49,7 @@ impl ClientPacket for CDisguisedChatMessage<'_> {
         version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
         write.write_component(self.message, version)?;
-        write.write_var_int(&self.chat_type)?;
+        crate::java::client::play::write_chat_type_holder(&mut write, self.chat_type)?;
         write.write_component(self.sender_name, version)?;
         if let Some(target) = self.target_name {
             write.write_bool(true)?;
@@ -59,4 +59,28 @@ impl ClientPacket for CDisguisedChatMessage<'_> {
         }
         Ok(())
     }
+}
+
+/// Writes a `Holder<ChatType>` (registry id + 1). Pumpkin's synthetic `RAW` type is not in the
+/// registry the client has, so it goes inline: `%s` of the content, unstyled, for chat and narration.
+pub fn write_chat_type_holder(
+    write: &mut impl std::io::Write,
+    chat_type: crate::VarInt,
+) -> Result<(), crate::ser::WritingError> {
+    use crate::ser::NetworkWriteExt as _;
+    if chat_type.0 != i32::from(pumpkin_data::world::RAW) + 1 {
+        return write.write_var_int(&chat_type);
+    }
+    // ChatTypeDecoration parameter id of `content`.
+    const CONTENT: i32 = 2;
+    write.write_var_int(&crate::VarInt(0))?;
+    for _ in 0..2 {
+        write.write_string("%s")?;
+        write.write_var_int(&crate::VarInt(1))?;
+        write.write_var_int(&crate::VarInt(CONTENT))?;
+        // Empty style: an empty network NBT compound.
+        write.write_u8(10)?;
+        write.write_u8(0)?;
+    }
+    Ok(())
 }

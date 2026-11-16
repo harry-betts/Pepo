@@ -31,6 +31,44 @@ fn item_component_counts(stack: &ItemStack) -> (u8, u8) {
     (to_add, to_remove)
 }
 
+/// Component patch (added, then removed) with the client's component ids; components an older
+/// client doesn't have are left out.
+fn write_patch(
+    stack: &ItemStack,
+    version: JavaMinecraftVersion,
+    write: &mut impl NetworkWriteExt,
+) -> Result<(), WritingError> {
+    let wire_id = |id: &DataComponent| {
+        crate::java::multiversion::registry(version, "data_component_type", i32::from(id.to_id()))
+    };
+    let added = stack
+        .patch
+        .iter()
+        .filter(|(id, data)| data.is_some() && wire_id(id) >= 0)
+        .count();
+    let removed = stack
+        .patch
+        .iter()
+        .filter(|(id, data)| data.is_none() && wire_id(id) >= 0)
+        .count();
+    write.put_var_int(&VarInt(added as i32))?;
+    write.put_var_int(&VarInt(removed as i32))?;
+    for (id, data) in &stack.patch {
+        if let Some(data) = data
+            && wire_id(id) >= 0
+        {
+            write.put_var_int(&VarInt(wire_id(id)))?;
+            serialize(*id, data.as_ref(), write)?;
+        }
+    }
+    for (id, data) in &stack.patch {
+        if data.is_none() && wire_id(id) >= 0 {
+            write.put_var_int(&VarInt(wire_id(id)))?;
+        }
+    }
+    Ok(())
+}
+
 fn serialize_item_stack_with_id(
     stack: &ItemStack,
     item_id: u16,
@@ -40,6 +78,12 @@ fn serialize_item_stack_with_id(
     if version >= JavaMinecraftVersion::V_1_20_5 {
         if stack.is_empty() {
             write.put_var_int(&VarInt(0))
+        } else if pumpkin_data::multiversion::tables(version).is_some() {
+            write.put_var_int(&VarInt::from(stack.item_count))?;
+            write.put_var_int(&VarInt::from(crate::java::multiversion::item(
+                version, item_id,
+            )))?;
+            write_patch(stack, version, write)
         } else {
             let (to_add, to_remove) = item_component_counts(stack);
             write.put_var_int(&VarInt::from(stack.item_count))?;
@@ -247,7 +291,19 @@ impl ItemStackSerializer<'_> {
     pub fn read(
         read: &mut impl NetworkReadExt,
     ) -> Result<ItemStackSerializer<'static>, ReadingError> {
+        Self::read_for(read, JavaMinecraftVersion::V_26_3)
+    }
+
+    /// Reads a 1.20.5+ item stack written by a client of `version`, mapping its item and
+    /// component ids to the current ones.
+    fn read_for(
+        read: &mut impl NetworkReadExt,
+        version: JavaMinecraftVersion,
+    ) -> Result<ItemStackSerializer<'static>, ReadingError> {
         const MAX_COMPONENTS: i32 = 256;
+        let component_id = |raw: i32| {
+            crate::java::multiversion::registry_to_current(version, "data_component_type", raw)
+        };
 
         let item_count = read.get_var_int()?;
         if item_count.0 == 0 {
@@ -275,7 +331,7 @@ impl ItemStackSerializer<'_> {
         let mut patch = Vec::with_capacity((num_to_add + num_to_remove) as usize);
 
         for _ in 0..num_to_add {
-            let id_val = read.get_var_int()?.0;
+            let id_val = component_id(read.get_var_int()?.0);
             let id = DataComponent::try_from_id(id_val as u8)
                 .ok_or_else(|| ReadingError::Message(format!("Unknown component ID: {id_val}")))?;
 
@@ -288,7 +344,7 @@ impl ItemStackSerializer<'_> {
         }
 
         for _ in 0..num_to_remove {
-            let id_val = read.get_var_int()?.0;
+            let id_val = component_id(read.get_var_int()?.0);
             let id = DataComponent::try_from_id(id_val as u8)
                 .ok_or_else(|| ReadingError::Message("Unknown component ID".into()))?;
             patch.push((id, None));
@@ -298,6 +354,7 @@ impl ItemStackSerializer<'_> {
             .0
             .try_into()
             .map_err(|_| ReadingError::Message("Invalid item id!".into()))?;
+        let item_id_u16 = crate::java::multiversion::item_to_current(version, item_id_u16);
 
         Ok(ItemStackSerializer(Cow::Owned(
             ItemStack::new_with_component(
@@ -313,14 +370,7 @@ impl ItemStackSerializer<'_> {
         version: &JavaMinecraftVersion,
     ) -> Result<ItemStackSerializer<'static>, ReadingError> {
         if *version >= JavaMinecraftVersion::V_1_20_5 {
-            let serializer = Self::read(read)?;
-            if *version < JavaMinecraftVersion::V_26_3 {
-                Ok(ItemStackSerializer(Cow::Owned(
-                    serializer.to_stack_for_version(version),
-                )))
-            } else {
-                Ok(serializer)
-            }
+            Self::read_for(read, *version)
         } else if *version >= JavaMinecraftVersion::V_1_13_2 {
             let present = read.get_bool()?;
             if !present {
@@ -399,9 +449,13 @@ impl ItemStackSerializer<'_> {
 
     pub fn read_template0(
         read: &mut impl NetworkReadExt,
-        _version: &JavaMinecraftVersion,
+        version: &JavaMinecraftVersion,
     ) -> Result<ItemStackSerializer<'static>, ReadingError> {
         const MAX_COMPONENTS: i32 = 256;
+        let version = *version;
+        let component_id = |raw: i32| {
+            crate::java::multiversion::registry_to_current(version, "data_component_type", raw)
+        };
 
         let raw_item_id = read.get_var_int()?;
         let item_count = read.get_var_int()?;
@@ -410,6 +464,7 @@ impl ItemStackSerializer<'_> {
             .0
             .try_into()
             .map_err(|_| ReadingError::Message("Invalid item id!".into()))?;
+        let item_id_u16 = crate::java::multiversion::item_to_current(version, item_id_u16);
         let item = Item::from_id(item_id_u16).unwrap_or(&Item::AIR);
 
         let num_to_add = read.get_var_int()?.0;
@@ -432,7 +487,7 @@ impl ItemStackSerializer<'_> {
         let mut patch = Vec::with_capacity(total_components as usize);
 
         for _ in 0..num_to_add {
-            let id_val = read.get_var_int()?.0;
+            let id_val = component_id(read.get_var_int()?.0);
             let id = DataComponent::try_from_id(id_val as u8)
                 .ok_or_else(|| ReadingError::Message(format!("Unknown component ID: {id_val}")))?;
 
@@ -445,7 +500,7 @@ impl ItemStackSerializer<'_> {
         }
 
         for _ in 0..num_to_remove {
-            let id_val = read.get_var_int()?.0;
+            let id_val = component_id(read.get_var_int()?.0);
             let id = DataComponent::try_from_id(id_val as u8)
                 .ok_or_else(|| ReadingError::Message("Unknown component ID".into()))?;
             patch.push((id, None));
@@ -598,33 +653,19 @@ impl ItemStackSerializer<'_> {
     pub fn write_template0(
         &self,
         write: &mut impl NetworkWriteExt,
-        _version: &JavaMinecraftVersion,
+        version: &JavaMinecraftVersion,
     ) -> Result<(), WritingError> {
         if self.0.is_empty() {
             return Err(WritingError::Message(
                 "Can't write empty item stack template".into(),
             ));
         }
-        let (to_add, to_remove) = item_component_counts(self.0.as_ref());
-        write.put_var_int(&VarInt::from(self.0.item.id))?;
+        write.put_var_int(&VarInt::from(crate::java::multiversion::item(
+            *version,
+            self.0.item.id,
+        )))?;
         write.put_var_int(&VarInt::from(self.0.item_count))?;
-        write.put_var_int(&VarInt::from(to_add))?;
-        write.put_var_int(&VarInt::from(to_remove))?;
-
-        for (id, data) in &self.0.patch {
-            if let Some(data) = data {
-                write.put_var_int(&VarInt(i32::from(id.to_id())))?;
-                serialize(*id, data.as_ref(), write)?;
-            }
-        }
-
-        for (id, data) in &self.0.patch {
-            if data.is_none() {
-                write.put_var_int(&VarInt(i32::from(id.to_id())))?;
-            }
-        }
-
-        Ok(())
+        write_patch(self.0.as_ref(), *version, write)
     }
 
     #[must_use]

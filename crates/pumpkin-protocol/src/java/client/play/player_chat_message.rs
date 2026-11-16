@@ -116,7 +116,7 @@ impl ClientPacket for CPlayerChatMessage {
                 bit_set.encode_with_version(&mut write, version)?;
             }
         }
-        write.write_var_int(&self.chat_type)?;
+        crate::java::client::play::write_chat_type_holder(&mut write, self.chat_type)?;
         write.write_component(&self.sender_name, version)?;
         write.write_option(&self.target_name, |p, v| p.write_component(v, version))?;
         Ok(())

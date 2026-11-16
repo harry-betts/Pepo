@@ -28,11 +28,15 @@ impl ClientPacket for CUpdateTags<'_> {
         mut write: impl Write,
         version: &JavaMinecraftVersion,
     ) -> Result<(), WritingError> {
+        let old_tables = pumpkin_data::multiversion::tables(*version);
         let valid_keys: Vec<_> = self
             .tags
             .iter()
             .copied()
             .filter(|key| key.is_valid_for_version(*version))
+            .filter(|key| {
+                old_tables.is_none_or(|t| crate::java::multiversion::has_tag_registry(t, *key))
+            })
             .collect();
 
         write.write_list(&valid_keys, |p, &registry_key| {
@@ -51,7 +55,16 @@ impl ClientPacket for CUpdateTags<'_> {
             for (key, values) in values.entries() {
                 // This is technically a `ResourceLocation` but same thing
                 p.write_string_bounded(key, u16::MAX as usize)?;
-                p.write_list(values.1, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                if let Some(t) = old_tables {
+                    let ids: Vec<u16> = values
+                        .1
+                        .iter()
+                        .filter_map(|&id| crate::java::multiversion::tag_entry(t, registry_key, id))
+                        .collect();
+                    p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                } else {
+                    p.write_list(values.1, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                }
             }
 
             Ok(())
