@@ -472,7 +472,8 @@ pub struct BlockEvent {
     pub data: u8,
 }
 
-/// Generates the loot of `block` at `pos` without spawning it (vanilla `BlockState.getDrops`).
+/// Generates the loot of `block` at `pos` without spawning it (vanilla `BlockState.getDrops`; stacks whose count ended
+/// at 0 stay in the list as empty stacks).
 pub fn block_loot_stacks(
     world: &Arc<World>,
     block: &Block,
@@ -505,7 +506,7 @@ pub fn block_loot_stacks(
         ),
         ..params.clone()
     };
-    crate::world::loot::generate_loot_from_handle(&loot_table, 0, &params)
+    crate::world::loot::generate_loot_from_handle_with_empty(&loot_table, 0, &params)
 }
 
 pub fn drop_loot(

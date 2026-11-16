@@ -13,7 +13,8 @@ output of both servers, see the README); `@e`/`@e[]` without filters are not in 
 count differs between the servers). Setup commands run before the observed one; world effects are compared as blocks and block
 entity items (the existing redstone_world comparison).
 
-Exclusions (documented, never compared): anything drawing random numbers (`random`, `loot`, `spreadplayers`, `fillbiome`
+Exclusions (documented, never compared): anything drawing random numbers (`random` without a named sequence, `random reset *`,
+`loot`, `spreadplayers`, `fillbiome`
 without an explicit biome is deterministic but is not here), wall-clock/timing (`time query gametime`), player-only
 commands that fail identically without a player are only included where the failure code itself is the thing under test.
 Run: REDSTONE_ONLY=cmdx_ REDSTONE_SHARDS=2 python3 tools/parity/parity.py [--fresh] redstone_world
@@ -257,6 +258,30 @@ def register(add_real, ctx):
     case("cmdx_worldborder_set_neg", [], "worldborder set -1")
     case("cmdx_worldborder_set_too_big", [], "worldborder set 60000001")
     case("cmdx_difficulty_bogus", [], "difficulty bogus")
+
+    # --- /random with a named sequence (RandomSequences: world seed + id, deterministic; each instance has its own id so the
+    # shard-global sequence table is not shared). Not here: `random value|roll <range>` without a sequence (Level.random, needs the
+    # seeded harness), `random reset *` (count and defaults are shard-global; compared by the random_sequences M1 harness).
+    def rseq(ox):
+        return f"parity:r{ox}"
+    for rng_ in ("1..6", "-5..5", "0..2147483646", "-2147483648..-2", "1000000..1000001", "-1..0", "7..7", "..5", "3..", "..",
+                 "-2147483648..2147483646", "-2147483647..2147483647", "6..1"):
+        tag = rng_.replace("..", "_").replace("-", "m") or "all"
+        for pre in (0, 1, 7):
+            case(f"cmdx_random_value_{tag}_pre{pre}", lambda ox, pre=pre: [f"random value 1..100 {rseq(ox)}"] * pre,
+                 lambda ox, r=rng_: f"random value {r} {rseq(ox)}")
+    case("cmdx_random_roll_seq", [], lambda ox: f"random roll 1..20 {rseq(ox)}")
+    case("cmdx_random_roll_seq_pre", lambda ox: [f"random roll 1..20 {rseq(ox)}"] * 3, lambda ox: f"random roll -3..3 {rseq(ox)}")
+    case("cmdx_random_value_seq_nonamespace", [], lambda ox: f"random value 1..1000 r{ox}")
+    case("cmdx_random_reset_seq", lambda ox: [f"random value 1..6 {rseq(ox)}"] * 2, lambda ox: f"random reset {rseq(ox)}")
+    case("cmdx_random_reset_unused", [], lambda ox: f"random reset {rseq(ox)}")
+    for salt in ("0", "5", "-7", "2147483647"):
+        for flags in ("", " false", " true", " false false", " false true", " true false", " true true"):
+            tag = f"{salt.replace('-', 'm')}{flags.replace(' ', '_')}"
+            case(f"cmdx_random_reset_opts_{tag}", lambda ox, salt=salt, flags=flags: [f"random value 1..6 {rseq(ox)}", f"random reset {rseq(ox)} {salt}{flags}"],
+                 lambda ox: f"random value -1000000..1000000 {rseq(ox)}")
+    case("cmdx_random_reset_then_value", lambda ox: [f"random value 1..6 {rseq(ox)}"] * 4 + [f"random reset {rseq(ox)}"],
+         lambda ox: f"random value 1..6 {rseq(ox)}")
 
     # --- tags / entities with deterministic counts ----------------------------------------------------------------------
     def markers(n, tag="m"):

@@ -222,10 +222,13 @@ pub(super) struct Stack {
     pub(super) patch: Vec<(DataComponent, Option<Box<dyn DataComponentImpl>>)>,
 }
 
+/// `keep_empty`: a stack whose count ended at 0 or below stays in the output as an empty stack, like vanilla's
+/// `getRandomItems` (callers that pop each stack, `Block.popResource`, still draw its spawn offsets).
 pub(super) fn generate(
     table: Table<'_>,
     rng: RandomGenerator,
     params: &LootContextParameters<'_>,
+    keep_empty: bool,
 ) -> (Vec<ItemStack>, RandomGenerator) {
     let has_silk_touch = params
         .tool
@@ -247,6 +250,10 @@ pub(super) fn generate(
     let mut result = Vec::new();
     for mut stack in stacks {
         normalize_patch(&mut stack);
+        if stack.count <= 0 && keep_empty {
+            result.push(ItemStack::EMPTY.clone());
+            continue;
+        }
         let max_count = i32::from(ItemStack::new(1, stack.item).get_max_stack_size());
         let mut count = stack.count;
         while count > 0 {
