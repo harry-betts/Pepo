@@ -49,6 +49,33 @@ impl Xoroshiro {
         (self.lo, self.hi)
     }
 
+    /// Vanilla `new Xoroshiro128PlusPlus(lo, hi)`: a generator with exactly these state words (all-zero replaced).
+    #[must_use]
+    pub const fn from_state(lo: u64, hi: u64) -> Self {
+        Self::new(lo, hi)
+    }
+
+    /// Vanilla `RandomSupport.upgradeSeedTo128bitUnmixed(seed)`.
+    #[must_use]
+    pub const fn upgrade_seed_to_128bit_unmixed(seed: u64) -> (u64, u64) {
+        Self::mix_u64(seed)
+    }
+
+    /// Vanilla `RandomSupport.seedFromHashOf(string)`: the MD5 of the UTF-8 bytes as two big-endian words.
+    #[must_use]
+    pub fn seed_from_hash_of(string: &str) -> (u64, u64) {
+        let bytes = md5::compute(string.as_bytes());
+        let lo = u64::from_be_bytes(bytes[0..8].try_into().unwrap_or([0; 8]));
+        let hi = u64::from_be_bytes(bytes[8..16].try_into().unwrap_or([0; 8]));
+        (lo, hi)
+    }
+
+    /// Vanilla `new XoroshiroRandomSource(seed128.mixed())`.
+    #[must_use]
+    pub const fn from_unmixed_seed128(lo: u64, hi: u64) -> Self {
+        Self::new(mix_stafford_13(lo), mix_stafford_13(hi))
+    }
+
     /// Creates a new Xoroshiro generator with the given state words.
     ///
     /// If both state words are zero, they are replaced with default values

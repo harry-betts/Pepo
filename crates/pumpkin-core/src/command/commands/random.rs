@@ -1,6 +1,7 @@
 use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
+use pumpkin_util::random::RandomImpl;
 use pumpkin_util::text::TextComponent;
 
 use crate::command::argument_builder::{
@@ -45,7 +46,11 @@ impl SuggestionProvider for RandomSequenceSuggestionProvider {
         context: &CommandContext,
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
-        let sequences = context.server().random_sequences.lock().unwrap();
+        let sequences = context
+            .server()
+            .random_sequences
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for key in sequences.get_sequence_keys() {
             builder = builder.suggest(key);
         }
@@ -61,6 +66,21 @@ struct RandomExecutor {
 impl CommandExecutor for RandomExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let bounds = IntRangeArgumentType::get(context, ARG_RANGE)?;
+        // vanilla `randomSample`: the sequence is fetched (and created) before the range checks
+        let sequence = if self.has_sequence {
+            Some(IdentifierArgumentType::get(context, ARG_SEQUENCE)?.to_string())
+        } else {
+            None
+        };
+        let world_seed = context.server().level_info.load().world_gen_settings.seed;
+        if let Some(sequence) = &sequence {
+            context
+                .server()
+                .random_sequences
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(sequence, world_seed);
+        }
         let min = bounds.min().unwrap_or(i32::MIN);
         let max = bounds.max().unwrap_or(i32::MAX);
 
@@ -72,16 +92,20 @@ impl CommandExecutor for RandomExecutor {
             return Err(RANGE_TOO_LARGE_ERROR_TYPE.create_without_context());
         }
 
-        let value = if self.has_sequence {
-            let sequence = IdentifierArgumentType::get(context, ARG_SEQUENCE)?;
-            let world_seed = context.server().level_info.load().world_gen_settings.seed;
-            let mut sequences = context.server().random_sequences.lock().unwrap();
-            sequences
-                .get_or_create(&sequence, world_seed)
-                .random_between_inclusive(min, max)
+        // `Mth.randomBetweenInclusive(random, min, max)` = `random.nextInt(max - min + 1) + min`
+        let bound = (max - min).wrapping_add(1);
+        let value = if let Some(sequence) = &sequence {
+            context
+                .server()
+                .random_sequences
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(sequence, world_seed)
+                .next_bounded_i32(bound)
         } else {
-            rand::random_range(min..=max)
-        };
+            context.source.world().random_int(bound)
+        }
+        .wrapping_add(min);
 
         if self.roll {
             let msg = TextComponent::translate_cross(
@@ -123,9 +147,13 @@ struct ResetSequenceExecutor {
 
 impl CommandExecutor for ResetSequenceExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let sequence = IdentifierArgumentType::get(context, ARG_SEQUENCE)?;
+        let sequence = IdentifierArgumentType::get(context, ARG_SEQUENCE)?.to_string();
         let world_seed = context.server().level_info.load().world_gen_settings.seed;
-        let mut sequences = context.server().random_sequences.lock().unwrap();
+        let mut sequences = context
+            .server()
+            .random_sequences
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if self.has_seed {
             let seed = IntegerArgumentType::get(context, ARG_SEED)?;
@@ -154,7 +182,7 @@ impl CommandExecutor for ResetSequenceExecutor {
             TextComponent::translate_cross(
                 translation::java::COMMANDS_RANDOM_RESET_SUCCESS,
                 translation::java::COMMANDS_RANDOM_RESET_SUCCESS,
-                [TextComponent::text(sequence.to_string())],
+                [TextComponent::text(sequence.clone())],
             ),
             false,
         );
@@ -171,7 +199,11 @@ struct ResetAllSequencesExecutor {
 
 impl CommandExecutor for ResetAllSequencesExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let mut sequences = context.server().random_sequences.lock().unwrap();
+        let mut sequences = context
+            .server()
+            .random_sequences
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if self.has_seed {
             let seed = IntegerArgumentType::get(context, ARG_SEED)?;

@@ -482,7 +482,6 @@ pub fn block_loot_stacks(
     let Some(loot_table) = block.loot_table.and_then(|key| world.get_loot_table(key)) else {
         return Vec::new();
     };
-    let seed: i64 = rand::random();
     // Vanilla exposes the block entity's components to the loot function before
     // evaluating drops. Applying them afterwards would bypass include/exclude
     // filters (for example, decorated pots copy decorations, not contents).
@@ -506,7 +505,7 @@ pub fn block_loot_stacks(
         ),
         ..params.clone()
     };
-    crate::world::loot::generate_loot_from_handle(&loot_table, seed, &params)
+    crate::world::loot::generate_loot_from_handle(&loot_table, 0, &params)
 }
 
 pub fn drop_loot(

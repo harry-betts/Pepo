@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use super::{
     DynamicLootCondition, DynamicLootEntry, DynamicLootEntryKind, DynamicLootFunction,
-    DynamicLootPool, DynamicLootTable, Item, ItemStack, LegacyRand, LootCondition,
+    DynamicLootPool, DynamicLootTable, Item, ItemStack, LootCondition,
     LootContextParameters, LootEntry, LootEntryKind, LootFunction, LootFunctionKind,
     LootNumberProvider, LootPool, LootTable, LootTableHandle, RandomImpl, Taggable,
     add_stew_effect, apply_bonus_formula, check_condition, check_dynamic_condition, get_loot_table,
@@ -11,6 +11,7 @@ use super::{
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::data_component_impl::DataComponentImpl;
 use pumpkin_data::effect::StatusEffect;
+use pumpkin_util::random::RandomGenerator;
 
 #[derive(Clone, Copy)]
 pub(super) enum Table<'a> {
@@ -70,6 +71,14 @@ impl<'a> Table<'a> {
         match self {
             Self::Static(table) => Functions::Static(table.functions),
             Self::Dynamic(table) => Functions::Dynamic(&table.functions),
+        }
+    }
+    /// The table's `random_sequence`: built-in tables use their own id (true for every 26.3 table), datapack tables
+    /// the optional field.
+    pub(super) fn random_sequence(self) -> Option<&'a str> {
+        match self {
+            Self::Static(table) => super::static_table_id(table),
+            Self::Dynamic(table) => table.random_sequence.as_deref(),
         }
     }
     const fn identity(self) -> *const () {
@@ -215,19 +224,9 @@ pub(super) struct Stack {
 
 pub(super) fn generate(
     table: Table<'_>,
-    seed: i64,
+    rng: RandomGenerator,
     params: &LootContextParameters<'_>,
-) -> Vec<ItemStack> {
-    generate_continuing(table, seed, params).0
-}
-
-/// Like [`generate`] but also returns the random stream after generation: vanilla `LootTable.fill` keeps drawing
-/// from the same `LootContext` random for the container slot shuffle and stack splitting.
-pub(super) fn generate_continuing(
-    table: Table<'_>,
-    seed: i64,
-    params: &LootContextParameters<'_>,
-) -> (Vec<ItemStack>, LegacyRand) {
+) -> (Vec<ItemStack>, RandomGenerator) {
     let has_silk_touch = params
         .tool
         .as_ref()
@@ -238,7 +237,7 @@ pub(super) fn generate_continuing(
         .is_some_and(|tool| tool.item == &Item::SHEARS);
     let mut generator = Generator {
         params,
-        rng: LegacyRand::from_seed(seed as u64),
+        rng,
         visited: HashSet::new(),
         has_silk_touch,
         has_shears,
@@ -269,11 +268,11 @@ pub(super) fn generate_continuing(
 pub(super) fn apply_dynamic_item_modifier(
     mut stack: ItemStack,
     functions: &[DynamicLootFunction],
-    seed: i64,
+    rng: RandomGenerator,
     params: &LootContextParameters<'_>,
-) -> ItemStack {
+) -> (ItemStack, RandomGenerator) {
     if stack.is_empty() {
-        return stack;
+        return (stack, rng);
     }
     let has_silk_touch = params
         .tool
@@ -285,7 +284,7 @@ pub(super) fn apply_dynamic_item_modifier(
         .is_some_and(|tool| tool.item == &Item::SHEARS);
     let mut generator = Generator {
         params,
-        rng: LegacyRand::from_seed(seed as u64),
+        rng,
         visited: HashSet::new(),
         has_silk_touch,
         has_shears,
@@ -302,17 +301,17 @@ pub(super) fn apply_dynamic_item_modifier(
     let mut output = Vec::new();
     generator.emit(initial, &[Functions::Dynamic(functions)], &mut output);
     let Some(output) = output.pop().filter(|output| output.count > 0) else {
-        return ItemStack::EMPTY.clone();
+        return (ItemStack::EMPTY.clone(), generator.rng);
     };
     stack.item = output.item;
     stack.item_count = output.count.min(i32::from(u8::MAX)) as u8;
     stack.patch = output.patch;
-    stack
+    (stack, generator.rng)
 }
 
 pub(super) struct Generator<'a, 'b> {
     pub(super) params: &'a LootContextParameters<'b>,
-    pub(super) rng: LegacyRand,
+    pub(super) rng: RandomGenerator,
     visited: HashSet<*const ()>,
     has_silk_touch: bool,
     has_shears: bool,

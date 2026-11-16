@@ -6330,7 +6330,6 @@ impl World {
         let Some(loot_table) = block.loot_table.and_then(|key| self.get_loot_table(key)) else {
             return Vec::new();
         };
-        let seed: i64 = rand::random();
         let params = crate::world::loot::LootContextParameters {
             world: Some(self),
             tool: Some(tool.unwrap_or_else(|| ItemStack::EMPTY.clone())),
@@ -6339,7 +6338,7 @@ impl World {
             this_entity: entity,
             ..Default::default()
         };
-        let mut items = crate::world::loot::generate_loot_from_handle(&loot_table, seed, &params);
+        let mut items = crate::world::loot::generate_loot_from_handle(&loot_table, 0, &params);
         if !items.is_empty()
             && let Some(block_entity) = self.get_block_entity(position)
         {

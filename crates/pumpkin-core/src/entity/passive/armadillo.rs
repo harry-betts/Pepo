@@ -249,7 +249,7 @@ impl ArmadilloEntity {
                 ..Default::default()
             };
             for drop_stack in
-                crate::world::loot::generate_loot_from_handle(&table, rand::random(), &params)
+                crate::world::loot::generate_loot_from_handle(&table, 0, &params)
             {
                 let item_entity = Arc::new(ItemEntity::new(
                     Entity::new(world.clone(), pos, &EntityType::ITEM),

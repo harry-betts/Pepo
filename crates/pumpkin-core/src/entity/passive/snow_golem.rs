@@ -167,7 +167,7 @@ impl Mob for SnowGolemEntity {
                         };
                         crate::world::loot::generate_loot_from_handle(
                             &handle,
-                            rand::random(),
+                            0,
                             &params,
                         )
                     },
