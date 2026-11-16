@@ -596,7 +596,11 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
             continue
         if name == "add_entity":
             lb = label_of_uuid(d["uuid"])
-            if lb == d["uuid"]:
+            px, py, pz = d["pos"]
+            near = abs(py - Y0) < 24 and abs(px - scen.ox) < 48 and abs(pz - scen.oz) < 48
+            if lb == d["uuid"] and not near:
+                lb = f"{d['type']}@{d['entity']}"      # not the scenario's (terrain far below, other scenarios)
+            elif lb == d["uuid"]:
                 counts[d["type"]] += 1
                 lb = f"{d['type']}#{counts[d['type']]}"
             labels[d["entity"]] = lb
