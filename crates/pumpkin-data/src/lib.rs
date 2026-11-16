@@ -33,6 +33,11 @@ pub mod item_stack;
 #[path = "generated/packet.rs"]
 pub mod packet;
 
+#[cfg(feature = "packet")]
+#[rustfmt::skip]
+#[path = "generated/multiversion.rs"]
+pub mod multiversion;
+
 #[cfg(feature = "jukebox_song")]
 #[rustfmt::skip]
 #[path = "generated/jukebox_song.rs"]

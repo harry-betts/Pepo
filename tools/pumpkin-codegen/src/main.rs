@@ -72,6 +72,7 @@ mod material_rule;
 mod message_type;
 mod meta_data_type;
 mod mob_variant;
+mod multiversion;
 mod noise_parameter;
 mod noise_router;
 mod noise_settings;
@@ -161,6 +162,7 @@ pub fn main() {
         (bedrock_recipe::build, "bedrock_recipe.rs"),
         (bedrock_voxel_shape::build, "bedrock_voxel_shape.rs"),
         (packet::build, "packet.rs"),
+        (multiversion::build, "multiversion.rs"),
         (screen::build, "screen.rs"),
         (particle::build, "particle.rs"),
         (sound::build, "sound.rs"),
