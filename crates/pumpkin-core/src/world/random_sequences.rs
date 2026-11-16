@@ -83,13 +83,12 @@ impl RandomSequences {
         RandomSequence::new(seed, include_sequence_id.then_some(key))
     }
 
-    /// Vanilla `RandomSequences.get(id, worldSeed)`: the sequence, created on first use with the current defaults.
+    /// Vanilla `RandomSequences.get(id, worldSeed)`: the sequence, created on first use with the current defaults. Creating
+    /// it does not mark the data dirty (vanilla's `DirtyMarkingRandomSource` does that on a draw: use [`Self::mark_dirty`]).
     pub fn get(&mut self, sequence: &str, world_seed: i64) -> &mut Xoroshiro {
         let key = sequence_key(sequence);
         let (salt, include_world_seed, include_sequence_id) =
             (self.salt, self.include_world_seed, self.include_sequence_id);
-        // Every draw through vanilla's `DirtyMarkingRandomSource` marks the data dirty.
-        self.dirty = true;
         self.sequences
             .entry(key)
             .or_insert_with_key(|key| {
@@ -112,13 +111,24 @@ impl RandomSequences {
         f: impl FnOnce(&mut RandomGenerator) -> R,
     ) -> R {
         let source = self.get(sequence, world_seed);
+        let before = source.state();
         let mut generator =
             RandomGenerator::Xoroshiro(std::mem::replace(source, Xoroshiro::from_state(0, 0)));
         let result = f(&mut generator);
+        let mut drew = false;
         if let RandomGenerator::Xoroshiro(x) = generator {
+            drew = x.state() != before;
             *source = x;
         }
+        if drew {
+            self.dirty = true;
+        }
         result
+    }
+
+    /// Vanilla `SavedData.setDirty` (a draw from a sequence).
+    pub const fn mark_dirty(&mut self) {
+        self.dirty = true;
     }
 
     /// Vanilla `reset(id, worldSeed)`.
@@ -145,14 +155,12 @@ impl RandomSequences {
             include_sequence_id,
         );
         self.sequences.insert(key, created);
-        self.dirty = true;
     }
 
     /// Vanilla `clear()`: removes every sequence, returns how many there were.
     pub fn clear(&mut self) -> usize {
         let count = self.sequences.len();
         self.sequences.clear();
-        self.dirty = true;
         count
     }
 
@@ -166,7 +174,6 @@ impl RandomSequences {
         self.salt = salt;
         self.include_world_seed = include_world_seed;
         self.include_sequence_id = include_sequence_id;
-        self.dirty = true;
     }
 
     #[must_use]

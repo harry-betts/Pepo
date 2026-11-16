@@ -503,7 +503,7 @@ def random_sequences(world):
     import gzip
     f = Path(world) / "data" / "minecraft" / "random_sequences.dat"
     if not f.exists():
-        return {}
+        return {"#defaults": (0, None, None)}     # vanilla writes the file only once a sequence was drawn from (Pumpkin writes a stub)
     d = anvil.parse_nbt(gzip.decompress(f.read_bytes())).get("data", {})
     out = {k: tuple(v.get("source", [])) for k, v in (d.get("sequences") or {}).items()}
     out["#defaults"] = (d.get("salt"), d.get("include_world_seed"), d.get("include_sequence_id"))
@@ -612,7 +612,7 @@ def run_group(lab_, sel, fresh, show):
             trace_bad.append((l, cvt[l], cpt[l]))
     vs, ps = random_sequences(vroot), random_sequences(proot)
     seq_bad = sorted(k for k in set(vs) | set(ps) if vs.get(k) != ps.get(k))
-    print(f"  random sequences: vanilla {len(vs) - 1 if vs else 0} pumpkin {len(ps) - 1 if ps else 0}, differing {len(seq_bad)}")
+    print(f"  random sequences: vanilla {len(vs) - 1} pumpkin {len(ps) - 1}, differing {len(seq_bad)}")
     for k in seq_bad[:8]:
         print(f"   sequence {k}: vanilla {vs.get(k)} pumpkin {ps.get(k)}")
     failing = set(bad) | set(ent_bad)
