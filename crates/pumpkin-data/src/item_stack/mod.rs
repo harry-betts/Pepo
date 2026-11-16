@@ -969,7 +969,16 @@ impl ItemStack {
         // Try to get item by registry key
         let item = Item::from_registry_key(registry_key)?;
 
-        let count = u8::try_from(compound.get_int("count")?).ok()?;
+        // vanilla's `count` codec reads any numeric tag (`Items[0].count` stored as a byte) and defaults to 1
+        let count = match compound.get("count") {
+            None => 1,
+            Some(NbtTag::Byte(v)) => i32::from(*v),
+            Some(NbtTag::Short(v)) => i32::from(*v),
+            Some(NbtTag::Int(v)) => *v,
+            Some(NbtTag::Long(v)) => i32::try_from(*v).ok()?,
+            Some(_) => return None,
+        };
+        let count = u8::try_from(count).ok()?;
 
         // Create the item stack
         let mut item_stack = Self::new(count, item);
