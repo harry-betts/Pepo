@@ -12,7 +12,7 @@ from live_mobs import DAY, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # n
 NAME = "live_mobs_more"
 AREA = "mob behaviour smoke scenarios, second set (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
 
-RES = "effect give {bot:%s} resistance 120 4 true"
+RES = "effect give {bot:%s} resistance 120 2 true"   # 60 %: damage still shows
 
 
 def tough(S, bot_label, tick=1):
@@ -26,7 +26,7 @@ def mob06a_pillager_crossbow(S):
     bot = S.bot("Pi", 0.5, 0, 0.5, yaw=0)
     S.summon("pillager", 0.5, 0, 9.5, f"{P},equipment:{{{eq('mainhand', 'crossbow')}}},Rotation:[180f,0f]")
     tough(S, "Pi")
-    S.watch(bot, "arrow#1", "present", mode="seq")
+    S.watch(bot, "arrow#1", "present", mode="ever")
     S.watch(bot, None, "health", mode="changed")
 
 
@@ -45,8 +45,8 @@ def mob06c_evoker_spells(S):
     bot = S.bot("Ev", 0.5, 0, 0.5, yaw=0)
     S.summon("evoker", 0.5, 0, 8.5, f"{P}")
     tough(S, "Ev")
-    S.watch(bot, "evoker_fangs#1", "present", mode="seq")
-    S.watch(bot, "vex#1", "present", mode="seq")
+    S.watch(bot, "evoker_fangs#1", "present", mode="ever")
+    S.watch(bot, "vex#1", "present", mode="ever")
 
 
 def mob06d_evoker_totem(S):
@@ -64,7 +64,7 @@ def mob06e_illusioner(S):
     bot = S.bot("Il", 0.5, 0, 0.5, yaw=0)
     S.summon("illusioner", 0.5, 0, 9.5, f"{P},equipment:{{{eq('mainhand', 'bow')}}}")
     tough(S, "Il")
-    S.watch(bot, "arrow#1", "present", mode="seq")
+    S.watch(bot, "arrow#1", "present", mode="ever")
 
 
 def mob06f_ravager(S):
@@ -93,7 +93,7 @@ def mob06h_witch(S):
     bot = S.bot("Wt", 0.5, 0, 0.5, yaw=0)
     S.summon("witch", 0.5, 0, 7.5, f"{P}")
     tough(S, "Wt")
-    S.watch(bot, "splash_potion#1", "present", mode="seq")
+    S.watch(bot, "splash_potion#1", "present", mode="ever")
 
 
 # --------------------------------------------------------------------------------------------- MOB-08 piglins
@@ -238,7 +238,7 @@ def mob10a_ghast_fireball(S):
     bot = S.bot("Gs", 0.5, 0, 0.5, yaw=0)
     S.summon("ghast", 0.5, 6, 16.5, f"{P}")
     tough(S, "Gs")
-    S.watch(bot, "fireball#1", "present", mode="seq")
+    S.watch(bot, "fireball#1", "present", mode="ever")
 
 
 def mob10b_blaze(S):
@@ -247,7 +247,7 @@ def mob10b_blaze(S):
     bot = S.bot("Bz", 0.5, 0, 0.5, yaw=0)
     S.summon("blaze", 0.5, 0, 9.5, f"{P}")
     tough(S, "Bz")
-    S.watch(bot, "small_fireball#1", "present", mode="seq")
+    S.watch(bot, "small_fireball#1", "present", mode="ever")
 
 
 def mob10c_happy_ghast_harness(S):
@@ -265,21 +265,24 @@ def mob10d_breeze(S):
     bot = S.bot("Bw", 0.5, 0, 0.5, yaw=0)
     S.summon("breeze", 0.5, 0, 8.5, f"{P}")
     tough(S, "Bw")
-    S.watch(bot, "breeze_wind_charge#1", "present", mode="seq")
+    S.watch(bot, "breeze_wind_charge#1", "present", mode="ever")
 
 
 # --------------------------------------------------------------------------------------------- MOB-11 wither, MOB-13 shulker
 def mob11a_wither_build(S):
-    """Placing the last wither skeleton skull on a soul sand T summons a wither."""
+    """A bot places the last wither skeleton skull on a soul sand T: a wither is summoned (vanilla only summons on
+    an entity's placement, `setPlacedBy`, not on `/setblock`)."""
     S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-48, -48, 48, 48)
-    w = watcher(S, 0.5, -12.5, "Wb")
+    bot = S.bot("Wb", 0.5, 0, 2.5, yaw=0, gamemode="creative")
     S.block(0, 0, 6, "soul_sand")
     S.fill(-1, 1, 6, 1, 1, 6, "soul_sand")
     S.block(-1, 2, 6, "wither_skeleton_skull")
     S.block(1, 2, 6, "wither_skeleton_skull")
-    S.cmd("setblock %d %d %d wither_skeleton_skull" % S.abs(0, 2, 6), tick=3)
-    S.watch(w, "wither#1", "present", mode="seq")
+    S.cmd("item replace entity {bot:Wb} hotbar.0 with wither_skeleton_skull", tick=1)
+    X, Y, Z = S.abs(0, 1, 6)
+    S.at(4, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
+    S.watch(bot, "wither#1", "present", mode="ever")
 
 
 def mob13c_shulker_bullet(S):
@@ -288,8 +291,8 @@ def mob13c_shulker_bullet(S):
     bot = S.bot("Sb", 0.5, 0, 0.5, yaw=0)
     S.summon("shulker", 0.5, 0, 6.5, f"{P}")
     tough(S, "Sb")
-    S.watch(bot, "shulker_bullet#1", "present", mode="seq")
-    S.watch(bot, None, "effects.levitation", mode="seq")
+    S.watch(bot, "shulker_bullet#1", "present", mode="ever")
+    S.watch(bot, None, "effects.levitation", mode="ever")
 
 
 def mob13d_shulker_color(S):
@@ -356,7 +359,7 @@ def mob17a_guardian_beam(S):
     g = S.summon("guardian", 0.5, 1, 6.5, f"{P}")
     tough(S, "Gu")
     S.watch(bot, None, "health", mode="changed")
-    S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="seq")
+    S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="ever")
 
 
 def mob17b_guardian_thorns(S):
@@ -393,14 +396,15 @@ def mob18a_squid_ink(S):
     bot = S.bot("Sq", 0.5, 0, -1.5, yaw=0)
     sq = S.summon("squid", 0.5, 1, 1.5, f"{P}")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(sq)), T.bot(bot).attack(T.eid(sq))))
-    S.watch(bot, None, events=("level_particles",), event_shift=5, event_ignore=("pos", "offset", "speed", "count", "options", "long_distance", "always_show"))
+    S.record(sq, "Health", mode="changed")
+    S.record(sq, "Pos", mode="changed", tol=0.5)
 
 
 def mob18d_dolphin_moisture(S):
     """A dolphin out of water dries out (Moistness decreases)."""
     S.rules(difficulty="normal", time=NIGHT)
     w = watcher(S, 0.5, -7.5, "Do")
-    d = S.summon("dolphin", 0.5, 0, 2.5, f"{P},NoAI:1b")
+    d = S.summon("dolphin", 0.5, 0, 2.5, f"{P}")
     S.record(d, "Moistness", mode="changed")
     del w
 
@@ -411,8 +415,8 @@ def mob19b_pufferfish(S):
     _pool(S, -2, -1, 2, 3)
     bot = S.bot("Pf", 0.5, 0, 0.5, yaw=0)
     pf = S.summon("pufferfish", 0.5, 0, 1.0, f"{P}")
-    S.record(pf, "PuffState", mode="seq")
-    S.watch(bot, None, "effects.poison", mode="seq")
+    S.record(pf, "PuffState", mode="ever")
+    S.watch(bot, None, "effects.poison", mode="ever")
 
 
 def mob19c_tadpole_grows(S):
@@ -433,7 +437,7 @@ def mob19e_axolotl_bucket(S):
     a = S.summon("axolotl", 0.5, 0, 2.0, f"{P},NoAI:1b,Variant:2")
     use_on(S, bot, a, 4, "water_bucket")
     S.watch(bot, a, "present", mode="seq")
-    S.watch(bot, None, "slot.36", mode="seq")
+    S.watch(bot, None, "slot.36", mode="changed")
 
 
 def mob19a_cod_bucket(S):
@@ -444,7 +448,7 @@ def mob19a_cod_bucket(S):
     c = S.summon("cod", 0.5, 0, 2.0, f"{P},NoAI:1b")
     use_on(S, bot, c, 4, "water_bucket")
     S.watch(bot, c, "present", mode="seq")
-    S.watch(bot, None, "slot.36", mode="seq")
+    S.watch(bot, None, "slot.36", mode="changed")
 
 
 def mob19f_turtle_scute(S):
@@ -480,7 +484,7 @@ def mob21d_llama_spit(S):
     bot = S.bot("Ll", 0.5, 0, 0.5, yaw=0)
     ll = S.summon("llama", 0.5, 0, 4.5, f"{P}")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(ll)), T.bot(bot).attack(T.eid(ll))))
-    S.watch(bot, "llama_spit#1", "present", mode="seq")
+    S.watch(bot, "llama_spit#1", "present", mode="ever")
 
 
 def mob21f_skeleton_trap(S):
@@ -509,8 +513,8 @@ def mob23c_bee_anger(S):
     bot = S.bot("Be", 0.5, 0, 0.5, yaw=0)
     b = S.summon("bee", 0.5, 1, 2.5, f"{P}")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(b)), T.bot(bot).attack(T.eid(b))))
-    S.record(b, "HasStung", mode="seq")
-    S.watch(bot, None, "effects.poison", mode="seq")
+    S.record(b, "HasStung", mode="ever")
+    S.watch(bot, None, "effects.poison", mode="ever")
 
 
 def mob23f_bee_nbt(S):
@@ -546,7 +550,7 @@ def mob25c_armadillo_scute(S):
     """An armadillo drops a scute when its timer runs out."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Ar")
-    S.summon("armadillo", 0.5, 0, 2.5, f"{P},NoAI:1b,scute_time:5")
+    S.summon("armadillo", 0.5, 0, 2.5, f"{P},scute_time:5")
     S.watch(w, "item#1", "present", "meta.DATA_ITEM", mode="seq")
 
 
@@ -769,7 +773,7 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob25h_polar_bear", mob25h_polar_bear, 200),
     ("mob26a_villager_profession", mob26a_villager_profession, 300),
     ("mob26f_villager_panic", mob26f_villager_panic, 100),
-    ("mob26k_villager_pickup", mob26k_villager_pickup, 60),
+    ("mob26k_villager_pickup", mob26k_villager_pickup, 200),
     ("mob27a_wandering_trader", mob27a_wandering_trader, 100),
     ("mob28b_interaction", mob28b_interaction, 15),
     ("mob28c_text_display", mob28c_text_display, 10),

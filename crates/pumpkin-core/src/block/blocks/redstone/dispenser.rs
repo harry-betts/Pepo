@@ -1153,6 +1153,9 @@ impl DispenserBlock {
             let _ = item.split(1);
             ctx.world
                 .set_block_state(&target, state_id, BlockFlags::NOTIFY_ALL);
+            if block == &Block::WITHER_SKELETON_SKULL {
+                crate::block::blocks::wither_skull::check_spawn(ctx.world, &target);
+            }
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         } else if Self::dispense_equipment(ctx, item) {
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
