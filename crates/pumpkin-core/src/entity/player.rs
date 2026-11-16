@@ -4928,6 +4928,11 @@ impl Player {
                 self.send_bedrock_teleport(client);
             }
         }
+        // Vanilla moves the player in the chunk map right away (`ChunkMap.move` on the next tick); the client's
+        // confirming move has no delta, so waiting for a client move would leave a far teleport without chunks.
+        if let Some(player) = self.world().get_player_by_uuid(self.gameprofile.id) {
+            crate::world::chunker::update_position(&player);
+        }
     }
 
     /// `MovePlayer` at the current position and rotation, for the own client and watchers
