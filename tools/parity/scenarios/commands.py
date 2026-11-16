@@ -8,8 +8,9 @@ and the two scores are written into the instance as marker blocks (so the redsto
   * result: diamond_block at (ox+1, Y0+5, 11) when negative, emerald_block at (ox+2, ...) when the score was never written;
     digits of |result| as copper_block at (ox + digit, Y0 + position, 12). Scores are 32 bit, so 10 digits are encoded
     (the instance's `top` is raised).
-The command feedback *text* is not compared by this corpus (console output is not captured on the Pumpkin side); see the
-CMD-03 / GAME-02 rows. Setup commands run before the observed one; world effects are compared as blocks and block
+The command feedback *text* of the observed command is compared too (markers `#fbb`/`#fbe` bracket it in the console
+output of both servers, see the README); `@e`/`@e[]` without filters are not in the corpus (the shard-global entity
+count differs between the servers). Setup commands run before the observed one; world effects are compared as blocks and block
 entity items (the existing redstone_world comparison).
 
 Exclusions (documented, never compared): anything drawing random numbers (`random`, `loot`, `spreadplayers`, `fillbiome`
