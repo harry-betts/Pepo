@@ -48,7 +48,7 @@ impl CaveSpiderEntity {
             goal_selector.add_goal(1, Box::new(SwimGoal::default()));
             fleeing::apply(goal_selector, SPIDER_FLEES);
             goal_selector.add_goal(3, Box::new(LeapAtTargetGoal::new(0.4)));
-            goal_selector.add_goal(4, SpiderAttackGoal::new(1.0, false));
+            goal_selector.add_goal(4, SpiderAttackGoal::new(1.0, true));
             goal_selector.add_goal(5, Box::new(WanderAroundGoal::water_avoiding(0.8)));
             goal_selector.add_goal(
                 6,

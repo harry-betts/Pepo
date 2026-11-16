@@ -704,6 +704,16 @@ def compare_series(series_v, series_p, f, ticks, where):
         ticks = [t for t in ticks if f.window[0] <= t <= f.window[1]]
     if f.mode == "final":
         ticks = [ticks[-1]]
+    if f.mode == "ever":
+        # headline outcome only: did the value differ from its first value at any tick (an effect applied, an
+        # entity appeared), however often and whenever it happened
+        def ever(series):
+            a = series.get(ticks[0], {})
+            return any(series.get(t, {}) != a for t in ticks)
+        cv, cp = ever(series_v), ever(series_p)
+        if cv != cp:
+            return [f"{where} ever changed in ticks {ticks[0]}..{ticks[-1]}: vanilla={cv} pumpkin={cp}"]
+        return []
     if f.mode == "changed":
         # headline outcome only: did the value change between the first and the last tick (numbers: by more than tol)?
         def moved(series):
