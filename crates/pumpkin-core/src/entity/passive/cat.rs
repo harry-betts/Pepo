@@ -721,6 +721,7 @@ impl CatRelaxOnOwnerGoal {
                     f64::from(goal_pos.0.z),
                 ),
                 speed: RELAX_SPEED,
+                reach: 1,
             });
     }
 

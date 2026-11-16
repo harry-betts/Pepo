@@ -1,0 +1,755 @@
+"""Mob smoke scenarios, second set (Pass A, L1): illagers, nether mobs, bosses, aquatic mobs, horses, bees, misc
+animals, villagers, wandering traders and other entities. Same method as `live_mobs.py` (headline outcome compared on
+vanilla 26.3 and Pumpkin with a bot; see METHODS.md "Writing a live scenario"). `LIVE_ONLY=<name,...>` selects."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import live_lib as L  # noqa: E402
+from live_mobs import DAY, NIGHT, P, eq, use_on, uuid_ints, watcher  # noqa: E402
+
+NAME = "live_mobs_more"
+AREA = "mob behaviour smoke scenarios, second set (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
+
+RES = "effect give {bot:%s} resistance 120 4 true"
+
+
+def tough(S, bot_label, tick=1):
+    S.cmd(RES % bot_label, tick=tick)
+
+
+# --------------------------------------------------------------------------------------------- MOB-06 illagers
+def mob06a_pillager_crossbow(S):
+    """A pillager with a crossbow shoots the bot."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Pi", 0.5, 0, 0.5, yaw=0)
+    S.summon("pillager", 0.5, 0, 9.5, f"{P},equipment:{{{eq('mainhand', 'crossbow')}}},Rotation:[180f,0f]")
+    tough(S, "Pi")
+    S.watch(bot, "arrow#1", "present", mode="seq")
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob06b_vindicator(S):
+    """A vindicator with an iron axe walks to the bot and hits it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Vi", 0.5, 0, 0.5, yaw=0)
+    S.summon("vindicator", 0.5, 0, 6.5, f"{P},equipment:{{{eq('mainhand', 'iron_axe')}}}")
+    tough(S, "Vi")
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob06c_evoker_spells(S):
+    """An evoker attacks the bot with fangs and summons vexes."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Ev", 0.5, 0, 0.5, yaw=0)
+    S.summon("evoker", 0.5, 0, 8.5, f"{P}")
+    tough(S, "Ev")
+    S.watch(bot, "evoker_fangs#1", "present", mode="seq")
+    S.watch(bot, "vex#1", "present", mode="seq")
+
+
+def mob06d_evoker_totem(S):
+    """A killed evoker drops a totem of undying."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "To")
+    S.summon("evoker", 0.5, 0, 2.5, f"{P},NoAI:1b")
+    S.cmd("kill @e[type=evoker,x={x0},y={y0},z={z0},distance=..5]", tick=3)
+    S.watch(w, "item#1", "present", "meta.DATA_ITEM", mode="seq")
+
+
+def mob06e_illusioner(S):
+    """An illusioner shoots the bot with its bow."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Il", 0.5, 0, 0.5, yaw=0)
+    S.summon("illusioner", 0.5, 0, 9.5, f"{P},equipment:{{{eq('mainhand', 'bow')}}}")
+    tough(S, "Il")
+    S.watch(bot, "arrow#1", "present", mode="seq")
+
+
+def mob06f_ravager(S):
+    """A ravager charges the bot and hits it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Ra", 0.5, 0, 0.5, yaw=0)
+    S.summon("ravager", 0.5, 0, 7.5, f"{P}")
+    tough(S, "Ra")
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob06g_vex(S):
+    """A vex flies through walls at the bot; a vex at the end of its life takes damage and dies."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Vx", 0.5, 0, 0.5, yaw=0)
+    S.summon("vex", 0.5, 1, 6.5, f"{P}")
+    v2 = S.summon("vex", 6.5, 1, 6.5, f"{P},NoAI:1b,life_ticks:5")
+    tough(S, "Vx")
+    S.watch(bot, None, "health", mode="changed")
+    S.record(v2, "Health", mode="changed")
+
+
+def mob06h_witch(S):
+    """A witch throws splash potions at the bot."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Wt", 0.5, 0, 0.5, yaw=0)
+    S.summon("witch", 0.5, 0, 7.5, f"{P}")
+    tough(S, "Wt")
+    S.watch(bot, "splash_potion#1", "present", mode="seq")
+
+
+# --------------------------------------------------------------------------------------------- MOB-08 piglins
+def mob08a_piglin_barter(S):
+    """A piglin given a gold ingot admires it and throws out barter loot."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Ba", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    pg = S.summon("piglin", 0.5, 0, 2.5, f"{P},IsImmuneToZombification:1b")
+    use_on(S, bot, pg, 4, "gold_ingot")
+    S.record(pg, "equipment.offhand.id", mode="seq")
+    S.watch(bot, "item#1", "present", mode="seq")
+
+
+def mob08b_piglin_gold_armor(S):
+    """A piglin attacks a bot without gold armor and ignores one wearing a golden helmet."""
+    S.rules(difficulty="normal", time=DAY)
+    b1 = S.bot("Ng", -3.5, 0, 0.5, yaw=0)
+    b2 = S.bot("Gh", 3.5, 0, 0.5, yaw=0)
+    S.fill(-1, 0, -2, 1, 3, 10, "stone")
+    p1 = S.summon("piglin", -3.5, 0, 6.5, f"{P},IsImmuneToZombification:1b,equipment:{{{eq('mainhand', 'golden_sword')}}}")
+    p2 = S.summon("piglin", 3.5, 0, 6.5, f"{P},IsImmuneToZombification:1b,equipment:{{{eq('mainhand', 'golden_sword')}}}")
+    S.cmd("item replace entity {bot:Gh} armor.head with golden_helmet", tick=0)
+    tough(S, "Ng")
+    tough(S, "Gh")
+    S.record(p1, "@target", mode="seq")
+    S.record(p2, "@target", mode="seq")
+
+
+def mob08c_piglin_anger_sharing(S):
+    """Hitting one piglin makes the nearby piglins angry at the bot too."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("As", 0.5, 0, 0.5, yaw=0)
+    S.cmd("item replace entity {bot:As} armor.head with golden_helmet", tick=0)
+    p1 = S.summon("piglin", 0.5, 0, 2.5, f"{P},IsImmuneToZombification:1b")
+    p2 = S.summon("piglin", 4.5, 0, 6.5, f"{P},IsImmuneToZombification:1b")
+    tough(S, "As")
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(p1)), T.bot(bot).attack(T.eid(p1))))
+    S.record(p1, "@target", mode="seq")
+    S.record(p2, "@target", mode="seq")
+
+
+def mob08d_piglin_pickup(S):
+    """A piglin picks up a gold ingot lying near it."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Pp")
+    pg = S.summon("piglin", 0.5, 0, 2.5, f"{P},IsImmuneToZombification:1b,CanPickUpLoot:1b")
+    S.summon("item", 2.5, 0, 2.5, 'Item:{id:"minecraft:gold_ingot",count:1},PickupDelay:0', tick=2)
+    S.record(pg, "equipment.offhand.id", mode="seq")
+    del w
+
+
+def mob08e_piglin_hunts_hoglin(S):
+    """An adult piglin hunts a baby hoglin."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -9.5, "Hh")
+    pg = S.summon("piglin", 0.5, 0, 0.5, f"{P},IsImmuneToZombification:1b,equipment:{{{eq('mainhand', 'golden_sword')}}}")
+    hg = S.summon("hoglin", 0.5, 0, 5.5, f"{P},IsImmuneToZombification:1b,Age:-24000,NoAI:1b")
+    S.record(hg, "Health", mode="changed")
+    del w, pg
+
+
+def mob08f_piglin_zombification(S):
+    """A piglin in the overworld turns into a zombified piglin after 300 ticks."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Zo")
+    pg = S.summon("piglin", 0.5, 0, 2.5, f"{P},NoAI:0b,TimeInOverworld:280")
+    S.watch(w, pg, "present", mode="seq")
+    S.watch(w, "zombified_piglin#1", "present", mode="seq")
+
+
+def mob08g_piglin_brute(S):
+    """A piglin brute with a golden axe attacks the bot (gold armor does not help)."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Bt", 0.5, 0, 0.5, yaw=0)
+    S.cmd("item replace entity {bot:Bt} armor.head with golden_helmet", tick=0)
+    S.summon("piglin_brute", 0.5, 0, 6.5, f"{P},IsImmuneToZombification:1b,equipment:{{{eq('mainhand', 'golden_axe')}}}")
+    tough(S, "Bt")
+    S.watch(bot, None, "health", mode="changed")
+
+
+# --------------------------------------------------------------------------------------------- MOB-09 hoglin, strider
+def mob09a_hoglin_repellent(S):
+    """A hoglin attacks the bot, but not when a warped fungus is next to it (repellent)."""
+    S.rules(difficulty="normal", time=DAY)
+    b1 = S.bot("Ho", -4.5, 0, 0.5, yaw=0)
+    b2 = S.bot("Rp", 4.5, 0, 0.5, yaw=0)
+    S.fill(-1, 0, -2, 1, 3, 10, "stone")
+    S.fill(3, -1, 6, 6, -1, 9, "crimson_nylium")
+    S.block(5, 0, 8, "warped_fungus")
+    h1 = S.summon("hoglin", -4.5, 0, 6.5, f"{P},IsImmuneToZombification:1b")
+    h2 = S.summon("hoglin", 4.5, 0, 6.5, f"{P},IsImmuneToZombification:1b")
+    tough(S, "Ho")
+    tough(S, "Rp")
+    S.record(h1, "@target", mode="seq")
+    S.record(h2, "@target", mode="seq")
+
+
+def mob09b_hoglin_zoglin(S):
+    """A hoglin in the overworld becomes a zoglin after 300 ticks."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Zg")
+    hg = S.summon("hoglin", 0.5, 0, 2.5, f"{P},TimeInOverworld:280")
+    S.watch(w, hg, "present", mode="seq")
+    S.watch(w, "zoglin#1", "present", mode="seq")
+
+
+def mob09c_strider_lava(S):
+    """A strider stands on lava (does not sink) and shivers out of it."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Sd")
+    S.fill(-2, -1, 1, 2, -1, 5, "lava")
+    s1 = S.summon("strider", 0.5, 0, 3.5, f"{P},NoAI:1b")
+    s2 = S.summon("strider", 5.5, 0, 3.5, f"{P},NoAI:1b")
+    S.record(s1, "Pos[1]", mode="final", tol=0.2)
+    S.record(s1, "Health", mode="changed")
+    S.watch(w, s2, "meta.DATA_SUFFOCATING", mode="seq")
+
+
+def mob09d_strider_saddle(S):
+    """A bot saddles a strider."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Ss", 0.5, 0, 0.5, yaw=0)
+    s = S.summon("strider", 0.5, 0, 2.5, f"{P},NoAI:1b")
+    use_on(S, bot, s, 4, "saddle")
+    S.record(s, "equipment.saddle.id", mode="final")
+
+
+def mob09e_strider_jockey(S):
+    """A strider jockey: a zombified piglin riding a strider (summoned with a passenger)."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Sj")
+    s = S.summon("strider", 0.5, 0, 2.5, f'{P},Passengers:[{{id:"minecraft:zombified_piglin",{P}}}]')
+    S.record(s, "Passengers[0].id", mode="final")
+    del w
+
+
+# --------------------------------------------------------------------------------------------- MOB-10 ghast, blaze, breeze
+def mob10a_ghast_fireball(S):
+    """A ghast shoots a fireball at the bot."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-48, -48, 48, 48)
+    bot = S.bot("Gs", 0.5, 0, 0.5, yaw=0)
+    S.summon("ghast", 0.5, 6, 16.5, f"{P}")
+    tough(S, "Gs")
+    S.watch(bot, "fireball#1", "present", mode="seq")
+
+
+def mob10b_blaze(S):
+    """A blaze shoots small fireballs at the bot."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Bz", 0.5, 0, 0.5, yaw=0)
+    S.summon("blaze", 0.5, 0, 9.5, f"{P}")
+    tough(S, "Bz")
+    S.watch(bot, "small_fireball#1", "present", mode="seq")
+
+
+def mob10c_happy_ghast_harness(S):
+    """A bot puts a harness on a happy ghast."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Hg", 0.5, 0, 0.5, yaw=0)
+    g = S.summon("happy_ghast", 0.5, 0, 4.5, f"{P},NoAI:1b")
+    use_on(S, bot, g, 4, "white_harness")
+    S.record(g, "equipment.body.id", mode="final")
+
+
+def mob10d_breeze(S):
+    """A breeze shoots wind charges at the bot."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Bw", 0.5, 0, 0.5, yaw=0)
+    S.summon("breeze", 0.5, 0, 8.5, f"{P}")
+    tough(S, "Bw")
+    S.watch(bot, "breeze_wind_charge#1", "present", mode="seq")
+
+
+# --------------------------------------------------------------------------------------------- MOB-11 wither, MOB-13 shulker
+def mob11a_wither_build(S):
+    """Placing the last wither skeleton skull on a soul sand T summons a wither."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-48, -48, 48, 48)
+    w = watcher(S, 0.5, -12.5, "Wb")
+    S.block(0, 0, 6, "soul_sand")
+    S.fill(-1, 1, 6, 1, 1, 6, "soul_sand")
+    S.block(-1, 2, 6, "wither_skeleton_skull")
+    S.block(1, 2, 6, "wither_skeleton_skull")
+    S.cmd("setblock %d %d %d wither_skeleton_skull" % S.abs(0, 2, 6), tick=3)
+    S.watch(w, "wither#1", "present", mode="seq")
+
+
+def mob13c_shulker_bullet(S):
+    """A shulker fires a homing bullet at the bot that gives it Levitation."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Sb", 0.5, 0, 0.5, yaw=0)
+    S.summon("shulker", 0.5, 0, 6.5, f"{P}")
+    tough(S, "Sb")
+    S.watch(bot, "shulker_bullet#1", "present", mode="seq")
+    S.watch(bot, None, "effects.24", mode="seq")
+
+
+def mob13d_shulker_color(S):
+    """Shulker color and attach face are kept."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "Sc")
+    sh = S.summon("shulker", 0.5, 0, 2.5, f"{P},NoAI:1b,Color:3b")
+    S.record(sh, "Color", "AttachFace", mode="final")
+    S.watch(w, sh, "meta.DATA_COLOR", mode="seq")
+
+
+# --------------------------------------------------------------------------------------------- MOB-14 warden, 15 creaking, 16 phantom
+def mob14b_warden_attack(S):
+    """A warden next to the bot attacks it (and Darkness pulses)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Wd", 0.5, 0, 0.5, yaw=0)
+    S.summon("warden", 0.5, 0, 4.5, f"{P}")
+    tough(S, "Wd")
+    S.cmd("item replace entity {bot:Wd} hotbar.0 with snowball 16", tick=1)
+    S.every(10, 100, lambda T: T.bot(bot).use_item(), step=10)
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob15a_creaking_frozen(S):
+    """A creaking does not move while the bot looks at it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Cg", 0.5, 0, 0.5, yaw=0)
+    c = S.summon("creaking", 0.5, 0, 8.5, f"{P}")
+    tough(S, "Cg")
+    S.every(1, 120, lambda T: T.bot(bot).look_at(*(lambda p: (p[0], p[1] + 2.0, p[2]) if p[0] is not None else (0.0, 0.0, 0.0))(T.pos(c))))
+    S.record(c, "Pos", mode="changed", tol=0.5)
+
+
+def mob16b_phantom(S):
+    """A phantom swoops at the bot and bites it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-48, -48, 48, 48)
+    bot = S.bot("Ph", 0.5, 0, 0.5, yaw=0)
+    S.summon("phantom", 0.5, 10, 6.5, f"{P}")
+    tough(S, "Ph")
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob16c_phantom_sun(S):
+    """A phantom burns in daylight."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Pn")
+    ph = S.summon("phantom", 0.5, 3, 2.5, f"{P},NoAI:1b")
+    S.record(ph, "Health", mode="changed")
+    del w
+
+
+# --------------------------------------------------------------------------------------------- MOB-17 guardians, 18 squid/dolphin, 19 small aquatics
+def _pool(S, x0, z0, x1, z1, depth=3):
+    S.fill(x0 - 1, -1, z0 - 1, x1 + 1, depth, z1 + 1, "glass")
+    S.fill(x0, 0, z0, x1, depth, z1, "water")
+
+
+def mob17a_guardian_beam(S):
+    """A guardian locks its beam onto a bot in the water and damages it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    _pool(S, -3, -1, 3, 8)
+    bot = S.bot("Gu", 0.5, 0, 0.5, yaw=0)
+    g = S.summon("guardian", 0.5, 1, 6.5, f"{P}")
+    tough(S, "Gu")
+    S.watch(bot, None, "health", mode="changed")
+    S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="seq")
+
+
+def mob17b_guardian_thorns(S):
+    """Hitting a guardian whose spikes are out hurts the attacker (thorns)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    _pool(S, -2, -1, 2, 4)
+    bot = S.bot("Th", 0.5, 0, 0.5, yaw=0)
+    g = S.summon("guardian", 0.5, 0, 2.5, f"{P},NoAI:1b")
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(g)), T.bot(bot).attack(T.eid(g))))
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob17c_elder_fatigue(S):
+    """An elder guardian gives nearby players Mining Fatigue."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Mf", 0.5, 0, 0.5, yaw=0)
+    S.summon("elder_guardian", 0.5, 0, 8.5, f"{P},NoAI:1b")
+    S.watch(bot, None, "effects.3", mode="seq")
+
+
+def mob17e_guardian_flop(S):
+    """A guardian on land flops (jumps)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "Gf")
+    g = S.summon("guardian", 0.5, 0, 2.5, f"{P}")
+    S.record(g, "Pos[1]", mode="changed", tol=0.2, window=(0, 100))
+    del w
+
+
+def mob18a_squid_ink(S):
+    """A squid hit by the bot squirts ink."""
+    S.rules(difficulty="normal", time=NIGHT)
+    _pool(S, -2, 1, 2, 5)
+    bot = S.bot("Sq", 0.5, 0, -1.5, yaw=0)
+    sq = S.summon("squid", 0.5, 1, 1.5, f"{P}")
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(sq)), T.bot(bot).attack(T.eid(sq))))
+    S.watch(bot, None, events=("level_particles",), event_shift=5, event_ignore=("pos", "offset", "speed", "count", "options", "long_distance", "always_show"))
+
+
+def mob18d_dolphin_moisture(S):
+    """A dolphin out of water dries out (Moistness decreases)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "Do")
+    d = S.summon("dolphin", 0.5, 0, 2.5, f"{P},NoAI:1b")
+    S.record(d, "Moistness", mode="changed")
+    del w
+
+
+def mob19b_pufferfish(S):
+    """A pufferfish puffs up when the bot is near and poisons it on contact."""
+    S.rules(difficulty="normal", time=NIGHT)
+    _pool(S, -2, -1, 2, 3)
+    bot = S.bot("Pf", 0.5, 0, 0.5, yaw=0)
+    pf = S.summon("pufferfish", 0.5, 0, 1.0, f"{P}")
+    S.record(pf, "PuffState", mode="seq")
+    S.watch(bot, None, "effects.18", mode="seq")
+
+
+def mob19c_tadpole_grows(S):
+    """A tadpole about to grow up becomes a frog."""
+    S.rules(difficulty="normal", time=NIGHT)
+    _pool(S, -1, 1, 1, 3, depth=1)
+    w = watcher(S, 0.5, -7.5, "Tp")
+    t = S.summon("tadpole", 0.5, 0, 2.5, f"{P},Age:23990")
+    S.watch(w, t, "present", mode="seq")
+    S.watch(w, "frog#1", "present", mode="seq")
+
+
+def mob19e_axolotl_bucket(S):
+    """A bot scoops an axolotl into a water bucket."""
+    S.rules(difficulty="normal", time=NIGHT)
+    _pool(S, -1, 1, 1, 3, depth=1)
+    bot = S.bot("Ax", 0.5, 0, -1.5, yaw=0)
+    a = S.summon("axolotl", 0.5, 0, 2.0, f"{P},NoAI:1b,Variant:2")
+    use_on(S, bot, a, 4, "water_bucket")
+    S.watch(bot, a, "present", mode="seq")
+    S.watch(bot, None, "slot.36", mode="seq")
+
+
+def mob19a_cod_bucket(S):
+    """A bot scoops a cod into a water bucket."""
+    S.rules(difficulty="normal", time=NIGHT)
+    _pool(S, -1, 1, 1, 3, depth=1)
+    bot = S.bot("Co", 0.5, 0, -1.5, yaw=0)
+    c = S.summon("cod", 0.5, 0, 2.0, f"{P},NoAI:1b")
+    use_on(S, bot, c, 4, "water_bucket")
+    S.watch(bot, c, "present", mode="seq")
+    S.watch(bot, None, "slot.36", mode="seq")
+
+
+def mob19f_turtle_scute(S):
+    """A baby turtle growing up drops a turtle scute."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "Tu")
+    S.summon("turtle", 0.5, 0, 2.5, f"{P},NoAI:1b,Age:-2")
+    S.watch(w, "item#1", "present", "meta.DATA_ITEM", mode="seq")
+
+
+# --------------------------------------------------------------------------------------------- MOB-21 horses
+def mob21c_donkey_chest(S):
+    """A bot puts a chest on its tame donkey."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Dk", 0.5, 0, 0.5, yaw=0)
+    d = S.summon("donkey", 0.5, 0, 2.5, f"{P},NoAI:1b,Tame:1b,Owner:{uuid_ints(bot)}")
+    use_on(S, bot, d, 4, "chest")
+    S.record(d, "ChestedHorse", mode="final")
+
+
+def mob21a_horse_feed(S):
+    """Feeding an untamed horse golden carrots raises its temper (taming progress)."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Hf", 0.5, 0, 0.5, yaw=0)
+    h = S.summon("horse", 0.5, 0, 2.5, f"{P},NoAI:1b,Temper:0")
+    use_on(S, bot, h, 4, "golden_carrot", 4)
+    S.record(h, "Temper", mode="final")
+
+
+def mob21d_llama_spit(S):
+    """A llama hit by the bot spits at it."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Ll", 0.5, 0, 0.5, yaw=0)
+    ll = S.summon("llama", 0.5, 0, 4.5, f"{P}")
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(ll)), T.bot(bot).attack(T.eid(ll))))
+    S.watch(bot, "llama_spit#1", "present", mode="seq")
+
+
+def mob21f_skeleton_trap(S):
+    """A skeleton trap horse near a player strikes lightning and spawns skeleton horsemen."""
+    S.rules(difficulty="hard", time=NIGHT)
+    bot = S.bot("Tp", 0.5, 0, 0.5, yaw=0)
+    tough(S, "Tp")
+    S.summon("skeleton_horse", 0.5, 0, 6.5, f"{P},SkeletonTrap:1b")
+    S.watch(bot, "lightning_bolt#1", "present", mode="seq")
+    S.watch(bot, "skeleton#1", "present", mode="seq")
+
+
+def mob21e_camel(S):
+    """A camel exists, sits/stands (pose) and keeps its saddle."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Cm", 0.5, 0, 0.5, yaw=0)
+    c = S.summon("camel", 0.5, 0, 3.5, f"{P},NoAI:1b,Tame:1b,Owner:{uuid_ints(bot)}")
+    use_on(S, bot, c, 4, "saddle")
+    S.record(c, "equipment.saddle.id", mode="final")
+
+
+# --------------------------------------------------------------------------------------------- MOB-23 bees
+def mob23c_bee_anger(S):
+    """A bee hit by the bot gets angry, stings it (Poison) and loses its stinger."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Be", 0.5, 0, 0.5, yaw=0)
+    b = S.summon("bee", 0.5, 1, 2.5, f"{P}")
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(b)), T.bot(bot).attack(T.eid(b))))
+    S.record(b, "HasStung", mode="seq")
+    S.watch(bot, None, "effects.18", mode="seq")
+
+
+def mob23f_bee_nbt(S):
+    """Bee NBT fields are kept (nectar, stung, cannot-enter-hive ticks)."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Bn")
+    b = S.summon("bee", 0.5, 1, 2.5, f"{P},NoAI:1b,HasNectar:1b,CannotEnterHiveTicks:400")
+    S.record(b, "HasNectar", "HasStung", mode="final")
+    S.record(b, "CannotEnterHiveTicks", mode="changed")
+    del w
+
+
+# --------------------------------------------------------------------------------------------- MOB-25 misc animals
+def mob25a_allay_item(S):
+    """A bot gives an allay an item; the allay holds it."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Al", 0.5, 0, 0.5, yaw=0)
+    a = S.summon("allay", 0.5, 1, 2.5, f"{P},NoAI:1b")
+    use_on(S, bot, a, 4, "diamond")
+    S.record(a, "equipment.mainhand.id", mode="final")
+
+
+def mob25b_bat(S):
+    """A bat flies around (and roosts under a ceiling)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "Bb")
+    b = S.summon("bat", 0.5, 2, 2.5, f"{P}")
+    S.record(b, "Pos", mode="changed", tol=0.5)
+    del w
+
+
+def mob25c_armadillo_scute(S):
+    """An armadillo drops a scute when its timer runs out."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Ar")
+    S.summon("armadillo", 0.5, 0, 2.5, f"{P},NoAI:1b,scute_time:5")
+    S.watch(w, "item#1", "present", "meta.DATA_ITEM", mode="seq")
+
+
+def mob25f_killer_rabbit(S):
+    """The killer bunny attacks the bot."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Kr", 0.5, 0, 0.5, yaw=0)
+    S.summon("rabbit", 0.5, 0, 5.5, f"{P},RabbitType:99")
+    tough(S, "Kr")
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob25g_panda_aggressive(S):
+    """An aggressive panda hit by the bot hits back."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Pd", 0.5, 0, 0.5, yaw=0)
+    pd = S.summon("panda", 0.5, 0, 2.5, f'{P},MainGene:"aggressive",HiddenGene:"aggressive"')
+    tough(S, "Pd")
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(pd)), T.bot(bot).attack(T.eid(pd))))
+    S.record(pd, "@target", mode="seq")
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob25h_polar_bear(S):
+    """A polar bear with a cub nearby attacks the bot."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Pb", 0.5, 0, 0.5, yaw=0)
+    S.summon("polar_bear", 0.5, 0, 6.5, f"{P}")
+    S.summon("polar_bear", 2.5, 0, 6.5, f"{P},Age:-24000,NoAI:1b")
+    tough(S, "Pb")
+    S.watch(bot, None, "health", mode="changed")
+
+
+def mob25e_goat_horns(S):
+    """Goat horn flags are kept."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Gt")
+    g = S.summon("goat", 0.5, 0, 2.5, f"{P},NoAI:1b,HasLeftHorn:0b,IsScreamingGoat:1b")
+    S.record(g, "HasLeftHorn", "HasRightHorn", "IsScreamingGoat", mode="final")
+    del w
+
+
+# --------------------------------------------------------------------------------------------- MOB-26 villagers, MOB-27 trader
+def mob26f_villager_panic(S):
+    """A villager flees from a zombie."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -9.5, "Vp")
+    v = S.summon("villager", 0.5, 0, 2.5, f"{P}")
+    S.summon("zombie", 0.5, 0, 5.5, f"{P},NoAI:1b")
+    S.record(v, "Pos", mode="changed", tol=1.5)
+    del w
+
+
+def mob26k_villager_pickup(S):
+    """A villager picks up bread lying next to it into its inventory."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Vb")
+    v = S.summon("villager", 0.5, 0, 2.5, f"{P},NoAI:0b")
+    S.summon("item", 0.5, 0, 2.5, 'Item:{id:"minecraft:bread",count:3},PickupDelay:0', tick=2)
+    S.record(v, "Inventory", mode="final")
+    del w
+
+
+def mob26a_villager_profession(S):
+    """An unemployed villager next to a lectern becomes a librarian."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Lb")
+    S.block(2, 0, 2, "lectern")
+    v = S.summon("villager", 0.5, 0, 2.5, f"{P}")
+    S.record(v, "VillagerData.profession", mode="seq")
+    del w
+
+
+def mob27a_wandering_trader(S):
+    """A wandering trader at night drinks an invisibility potion; one with a short DespawnDelay despawns."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "Wn")
+    t1 = S.summon("wandering_trader", -2.5, 0, 2.5, f"{P}")
+    t2 = S.summon("wandering_trader", 3.5, 0, 2.5, "DespawnDelay:10")
+    S.watch(w, t1, "meta.DATA_SHARED_FLAGS_ID", mode="seq")
+    S.watch(w, t2, "present", mode="seq")
+
+
+# --------------------------------------------------------------------------------------------- MOB-28 misc entities
+def mob28b_interaction(S):
+    """An interaction entity records the bot's attack and its use."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("In", 0.5, 0, 0.5, yaw=0)
+    i = S.summon("interaction", 0.5, 0, 2.5, "width:1f,height:2f,response:1b")
+    S.at(4, lambda T: (T.bot(bot).look_at_entity(T.eid(i)), T.bot(bot).attack(T.eid(i))))
+    S.at(8, lambda T: T.bot(bot).interact(T.eid(i)))
+    S.record(i, "attack.player", "interaction.player", mode="final")
+
+
+def mob28c_text_display(S):
+    """A text display keeps its text and is sent to the client."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Td")
+    t = S.summon("text_display", 0.5, 1, 2.5, 'text:"hello",billboard:"center"')
+    S.record(t, "text", "billboard", mode="final")
+    S.watch(w, t, "present", mode="seq")
+
+
+def mob28d_leash_knot(S):
+    """A bot leashes a cow to a fence: a leash knot appears."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Le", 0.5, 0, 0.5, yaw=0)
+    cow = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b")
+    S.block(2, 0, 1, "oak_fence")
+    use_on(S, bot, cow, 4, "lead")
+    X, Y, Z = S.abs(2, 0, 1)
+    S.at(8, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
+    S.record(cow, "leash", mode="changed")
+    S.watch(bot, "leash_knot#1", "present", mode="seq")
+
+
+def mob28e_item_frame(S):
+    """A bot puts an item into an item frame."""
+    S.rules(difficulty="normal", time=DAY)
+    S.fill(-1, 0, 3, 1, 2, 3, "stone")
+    bot = S.bot("If", 0.5, 0, 0.5, yaw=0)
+    f = S.summon("item_frame", 0.5, 1, 2.5, "Facing:2b,Invisible:0b")
+    use_on(S, bot, f, 4, "diamond")
+    S.record(f, "Item.id", mode="final")
+
+
+def mob28f_mannequin(S):
+    """A mannequin exists and keeps its fields."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Mn")
+    m = S.summon("mannequin", 0.5, 0, 2.5, 'immovable:1b,description:"test"')
+    S.record(m, "Health", "immovable", mode="final")
+    S.watch(w, m, "present", mode="seq")
+
+
+SCENARIOS = [(n, f, t) for n, f, t in [
+    ("mob06a_pillager_crossbow", mob06a_pillager_crossbow, 200),
+    ("mob06b_vindicator", mob06b_vindicator, 160),
+    ("mob06c_evoker_spells", mob06c_evoker_spells, 300),
+    ("mob06d_evoker_totem", mob06d_evoker_totem, 20),
+    ("mob06e_illusioner", mob06e_illusioner, 200),
+    ("mob06f_ravager", mob06f_ravager, 160),
+    ("mob06g_vex", mob06g_vex, 160),
+    ("mob06h_witch", mob06h_witch, 200),
+    ("mob08a_piglin_barter", mob08a_piglin_barter, 260),
+    ("mob08b_piglin_gold_armor", mob08b_piglin_gold_armor, 200),
+    ("mob08c_piglin_anger_sharing", mob08c_piglin_anger_sharing, 100),
+    ("mob08d_piglin_pickup", mob08d_piglin_pickup, 100),
+    ("mob08e_piglin_hunts_hoglin", mob08e_piglin_hunts_hoglin, 300),
+    ("mob08f_piglin_zombification", mob08f_piglin_zombification, 60),
+    ("mob08g_piglin_brute", mob08g_piglin_brute, 160),
+    ("mob09a_hoglin_repellent", mob09a_hoglin_repellent, 200),
+    ("mob09b_hoglin_zoglin", mob09b_hoglin_zoglin, 60),
+    ("mob09c_strider_lava", mob09c_strider_lava, 40),
+    ("mob09d_strider_saddle", mob09d_strider_saddle, 20),
+    ("mob09e_strider_jockey", mob09e_strider_jockey, 20),
+    ("mob10a_ghast_fireball", mob10a_ghast_fireball, 200),
+    ("mob10b_blaze", mob10b_blaze, 200),
+    ("mob10c_happy_ghast_harness", mob10c_happy_ghast_harness, 20),
+    ("mob10d_breeze", mob10d_breeze, 200),
+    ("mob11a_wither_build", mob11a_wither_build, 20),
+    ("mob13c_shulker_bullet", mob13c_shulker_bullet, 200),
+    ("mob13d_shulker_color", mob13d_shulker_color, 10),
+    ("mob14b_warden_attack", mob14b_warden_attack, 200),
+    ("mob15a_creaking_frozen", mob15a_creaking_frozen, 120),
+    ("mob16b_phantom", mob16b_phantom, 300),
+    ("mob16c_phantom_sun", mob16c_phantom_sun, 100),
+    ("mob17a_guardian_beam", mob17a_guardian_beam, 200),
+    ("mob17b_guardian_thorns", mob17b_guardian_thorns, 20),
+    ("mob17c_elder_fatigue", mob17c_elder_fatigue, 60),
+    ("mob17e_guardian_flop", mob17e_guardian_flop, 100),
+    ("mob18a_squid_ink", mob18a_squid_ink, 20),
+    ("mob18d_dolphin_moisture", mob18d_dolphin_moisture, 20),
+    ("mob19a_cod_bucket", mob19a_cod_bucket, 20),
+    ("mob19b_pufferfish", mob19b_pufferfish, 100),
+    ("mob19c_tadpole_grows", mob19c_tadpole_grows, 30),
+    ("mob19e_axolotl_bucket", mob19e_axolotl_bucket, 20),
+    ("mob19f_turtle_scute", mob19f_turtle_scute, 20),
+    ("mob21a_horse_feed", mob21a_horse_feed, 20),
+    ("mob21c_donkey_chest", mob21c_donkey_chest, 20),
+    ("mob21d_llama_spit", mob21d_llama_spit, 100),
+    ("mob21e_camel", mob21e_camel, 20),
+    ("mob21f_skeleton_trap", mob21f_skeleton_trap, 60),
+    ("mob23c_bee_anger", mob23c_bee_anger, 200),
+    ("mob23f_bee_nbt", mob23f_bee_nbt, 20),
+    ("mob25a_allay_item", mob25a_allay_item, 20),
+    ("mob25b_bat", mob25b_bat, 60),
+    ("mob25c_armadillo_scute", mob25c_armadillo_scute, 20),
+    ("mob25e_goat_horns", mob25e_goat_horns, 10),
+    ("mob25f_killer_rabbit", mob25f_killer_rabbit, 200),
+    ("mob25g_panda_aggressive", mob25g_panda_aggressive, 160),
+    ("mob25h_polar_bear", mob25h_polar_bear, 200),
+    ("mob26a_villager_profession", mob26a_villager_profession, 300),
+    ("mob26f_villager_panic", mob26f_villager_panic, 100),
+    ("mob26k_villager_pickup", mob26k_villager_pickup, 60),
+    ("mob27a_wandering_trader", mob27a_wandering_trader, 100),
+    ("mob28b_interaction", mob28b_interaction, 15),
+    ("mob28c_text_display", mob28c_text_display, 10),
+    ("mob28d_leash_knot", mob28d_leash_knot, 20),
+    ("mob28e_item_frame", mob28e_item_frame, 15),
+    ("mob28f_mannequin", mob28f_mannequin, 10),
+]]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)

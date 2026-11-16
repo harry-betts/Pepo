@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "bot"))
 import etrace_lib as et  # noqa: E402
 import vanilla_world  # noqa: E402
 from client import Bot  # noqa: E402
-from proto import hyphen, offline_uuid  # noqa: E402
+from proto import W, hyphen, offline_uuid  # noqa: E402
 
 Y0 = 200
 SEED = 12345
@@ -93,6 +93,10 @@ class Scenario:
     # coordinates are relative to the scenario origin (ox, Y0, oz)
     def abs(self, x, y, z):
         return self.ox + x, Y0 + y, self.oz + z
+
+    def blk(self, x, y, z):
+        """Watch path of the block at a relative position as the bot sees it (block_update/section_blocks_update)."""
+        return "block.%d,%d,%d" % self.abs(x, y, z)
 
     def rules(self, difficulty=None, time=None, **gamerules):
         self.difficulty, self.time = difficulty, time
@@ -272,6 +276,33 @@ class VanillaDriver:
     def settle_bot(self, bot):
         bot.sync_stats()
 
+    def settle_bots(self, bots):
+        """All bots' REQUEST_STATS round trips at once (each one still proves its earlier packets were handled)."""
+        bots = list(bots)
+        seen = [b.stats_seen for b in bots]
+        for b in bots:
+            b.send("client_command", W().varint(1).bytes())
+        end = time.time() + 10
+        while time.time() < end and any(b.stats_seen <= n for b, n in zip(bots, seen)):
+            time.sleep(0.002)
+
+    def feedback_many(self, commands):
+        """Feedback lines of several commands, one gametime round trip after each (replies stay in order)."""
+        for c in commands:
+            self.srv.cmd(c)
+            self.srv.cmd("time query gametime")
+        out = []
+        for _ in commands:
+            lines = []
+            while True:
+                line = self.srv.q.get(timeout=60)
+                if "game time is" in line:
+                    break
+                if "[Server thread/INFO]: " in line:
+                    lines.append(line.split("[Server thread/INFO]: ", 1)[1].rstrip())
+            out.append(lines)
+        return out
+
     def close(self):
         self.srv.stop()
 
@@ -342,6 +373,13 @@ class PumpkinDriver:
 
     def settle_bot(self, bot):
         time.sleep(0.02)
+
+    def settle_bots(self, bots):
+        if bots:
+            time.sleep(0.02)
+
+    def feedback_many(self, commands):
+        return [self.feedback(c) for c in commands]
 
     def close(self):
         try:
@@ -456,16 +494,16 @@ class Run:
                         if d.side == "pumpkin" and h.uuid in self.id_plan:
                             d.op(f"ids {self.id_plan[h.uuid]}")
                         d.cmd(c)
-                d.cmds([s.expand(c) for c in s.cmds.get(t, [])])
+                if s.cmds.get(t):
+                    d.cmds([s.expand(c) for c in s.cmds[t]])
                 for fn in s.actions.get(t, []):
                     fn(TickCtx(self, s, t))
             for b in self.bots.values():
                 b.tick_end()
-                d.settle_bot(b)
+            d.settle_bots(self.bots.values())
             if t > 0:
                 d.step(1)
-            for b in self.bots.values():
-                d.settle_bot(b)
+            d.settle_bots(self.bots.values())
             self._dump(t)
         for b in self.bots.values():
             b.mark(ticks + 1)
@@ -490,18 +528,15 @@ class Run:
                 row[(h.label, p)] = v
             if not flat:                          # missing and empty compounds/lists compare equal
                 row[(h.label, root)] = "<absent>"
-        for s in self.scens:
-            if t > s.ticks:
-                continue
-            for h, f in s.records:
-                if f.path == "@target":
-                    lines = self.d.feedback(f"execute as {hyphen(h.uuid)} on target run data get entity @s UUID")
-                    v = "<none>"
-                    for line in lines:
-                        if et.ENT_LINE in line:
-                            flat = et.flatten(et.parse_snbt(line.split(et.ENT_LINE, 1)[1].strip()))
-                            v = self.label_of_uuid("".join(f"{int(flat[f'[{i}]'][2:]) & 0xffffffff:08x}" for i in range(4)))
-                    row[(h.label, "@target")] = v
+        targets = [h for s in self.scens if t <= s.ticks for h, f in s.records if f.path == "@target"]
+        replies = self.d.feedback_many([f"execute as {hyphen(h.uuid)} on target run data get entity @s UUID" for h in targets])
+        for h, lines in zip(targets, replies):
+            v = "<none>"
+            for line in lines:
+                if et.ENT_LINE in line:
+                    flat = et.flatten(et.parse_snbt(line.split(et.ENT_LINE, 1)[1].strip()))
+                    v = self.label_of_uuid("".join(f"{int(flat[f'[{i}]'][2:]) & 0xffffffff:08x}" for i in range(4)))
+            row[(h.label, "@target")] = v
 
     def label_of_uuid(self, u):
         for s in self.scens:
@@ -590,6 +625,11 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
         elif name == "set_equipment":
             for slot, it in d["slots"]:
                 ents[d["entity"]][f"equipment.{slot}"] = json.dumps(it, sort_keys=True)
+        elif name == "block_update":
+            state["block.%d,%d,%d" % tuple(d["pos"])] = d["state"]
+        elif name == "section_blocks_update":
+            for pos, st in d["blocks"]:
+                state["block.%d,%d,%d" % tuple(pos)] = st
         elif name == "set_health":
             state.update(health=d["health"], food=d["food"], saturation=d["saturation"])
         elif name == "set_experience":
@@ -656,6 +696,16 @@ def compare_series(series_v, series_p, f, ticks, where):
         ticks = [t for t in ticks if f.window[0] <= t <= f.window[1]]
     if f.mode == "final":
         ticks = [ticks[-1]]
+    if f.mode == "changed":
+        # headline outcome only: did the value change between the first and the last tick (numbers: by more than tol)?
+        def moved(series):
+            a, b = series.get(ticks[0], {}), series.get(ticks[-1], {})
+            return set(a) != set(b) or not all(close(a[k], b[k], f.tol) for k in a)
+        cv, cp = moved(series_v), moved(series_p)
+        if cv != cp:
+            return [f"{where} changed between tick {ticks[0]} and {ticks[-1]}: vanilla={cv} pumpkin={cp} "
+                    f"(vanilla {str(series_v.get(ticks[-1], {}))[:120]} / pumpkin {str(series_p.get(ticks[-1], {}))[:120]})"]
+        return []
     if f.mode in ("tick", "final"):
         for t in ticks:
             a, b = series_v.get(t, {}), series_p.get(t, {})
