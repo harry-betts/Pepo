@@ -136,8 +136,8 @@ FAMILIES = {
         f"fill 0 {Y} 25 31 {Y} 25 torch",
     ],
     "chorus": [
-        f"fill 0 {Y-1} 18 31 {Y-1} 18 end_stone",
-        f"fill 0 {Y} 18 31 {Y} 18 chorus_flower[age=0]",
+        f"fill 0 {Y-1} 18 31 {Y-1} 18 end_stone",   # flowers only on x 3..28: the chunk-2 edge is not loaded the same way (KNOWN_ISSUES 15f)
+        f"fill 3 {Y} 18 28 {Y} 18 chorus_flower[age=0]",
     ],
     "amethyst": [
         f"fill 0 {Y-1} 20 31 {Y-1} 20 stone",
@@ -206,7 +206,7 @@ def vanilla_run(label, ticks, speed, lab):
         if os.environ.get("RT_WEATHER"):
             # explicit duration: no draw from the world stream; the 40 settle ticks let the rain level ramp past 0.2
             srv.cmd(f"weather {os.environ['RT_WEATHER']} 1000000")
-            srv.wait_for("Changed the weather", 30)
+            srv.wait_for("the weather to", 30)
         srv.cmd("tick freeze")
         for _ in range(int(os.environ.get("RT_SETTLE", "40"))):
             settle_wait(srv, 1)

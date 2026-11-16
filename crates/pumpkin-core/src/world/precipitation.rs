@@ -81,6 +81,15 @@ impl World {
         let top = self.get_heightmap_height(MotionBlocking, x, z) + 1;
         let above = BlockPos::new(x, top, z);
         let below = above.down();
+        if super::world_random::parity_trace() {
+            eprintln!(
+                "[parity-prec] {x} {z} top={top} raining={} snow={} light={:?} below={}",
+                self.is_raining(),
+                self.should_snow(&above),
+                self.get_block_light_level(&above),
+                self.get_block(&below).name
+            );
+        }
         if self.should_freeze(&below) {
             self.set_block_state(&below, Block::ICE.default_state.id, BlockFlags::NOTIFY_ALL);
         }

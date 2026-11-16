@@ -1,16 +1,15 @@
 use crate::chunk::format::LightContainer;
 use crate::tick::scheduler::ChunkTickScheduler;
 use palette::{BiomePalette, BlockPalette, has_random_ticking_fluid};
-use pumpkin_data::block_properties::{blocks_movement, has_random_ticks, is_air};
+use pumpkin_data::block_properties::{has_random_ticks, is_air};
 use pumpkin_data::chunk::ChunkStatus;
 use pumpkin_data::fluid::Fluid;
-use pumpkin_data::tag::Block::MINECRAFT_LEAVES;
 use pumpkin_data::{Block, BlockState, BlockStateId};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use std::sync::RwLock;
+use std::sync::{LazyLock, RwLock};
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicU64;
 use thiserror::Error;
@@ -174,16 +173,42 @@ impl TryFrom<usize> for ChunkHeightmapType {
     }
 }
 
+/// Bitmap over block registry ids of a block tag (one lookup per block instead of a scan of the tag list).
+fn tag_bitmap(tag: &'static pumpkin_data::tag::Tag) -> Box<[u64]> {
+    let max = tag.1.iter().copied().max().map_or(0, usize::from);
+    let mut bits = vec![0u64; max / 64 + 1];
+    for &id in tag.1 {
+        bits[usize::from(id) / 64] |= 1 << (id % 64);
+    }
+    bits.into_boxed_slice()
+}
+
+#[inline]
+fn bitmap_contains(bits: &[u64], id: u16) -> bool {
+    bits.get(usize::from(id) / 64)
+        .is_some_and(|w| w & (1 << (id % 64)) != 0)
+}
+
+/// Vanilla 26.3 `Heightmap.Types.MOTION_BLOCKING`: `state.is(#blocks_motion_in_heightmap)` (= `#blocks_motion`, leaves
+/// included) or a non-empty fluid state. The older `blocksMotion()` rule misses cauldrons, hoppers, etc.
+static MOTION_BLOCKING_BLOCKS: LazyLock<Box<[u64]>> =
+    LazyLock::new(|| tag_bitmap(&pumpkin_data::tag::Block::MINECRAFT_BLOCKS_MOTION_IN_HEIGHTMAP));
+static MOTION_BLOCKING_NO_LEAVES_BLOCKS: LazyLock<Box<[u64]>> = LazyLock::new(|| {
+    tag_bitmap(&pumpkin_data::tag::Block::MINECRAFT_BLOCKS_MOTION_IN_HEIGHTMAP_NO_LEAVES)
+});
+
 impl ChunkHeightmapType {
     #[must_use]
     pub fn is_opaque(&self, block_state: &BlockState) -> bool {
         let block = block_state.id.to_block_id();
         match self {
             Self::WorldSurface => !block_state.is_air(),
-            Self::MotionBlocking => blocks_movement(block_state, block) || block_state.is_liquid(),
+            Self::MotionBlocking => {
+                bitmap_contains(&MOTION_BLOCKING_BLOCKS, block.as_u16()) || block_state.is_liquid()
+            }
             Self::MotionBlockingNoLeaves => {
-                (blocks_movement(block_state, block) || block_state.is_liquid())
-                    && !block.has_tag(MINECRAFT_LEAVES)
+                bitmap_contains(&MOTION_BLOCKING_NO_LEAVES_BLOCKS, block.as_u16())
+                    || block_state.is_liquid()
             }
         }
     }
