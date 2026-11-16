@@ -188,7 +188,8 @@ impl CommandExecutor for CloneExecutor {
             || dest_max_z < min_z
             || dest_min_z > max_z);
 
-        if same_world && overlap && self.clone_mode != CloneMode::Force {
+        // vanilla `CloneCommands.Mode`: FORCE and MOVE may overlap, NORMAL may not
+        if same_world && overlap && !matches!(self.clone_mode, CloneMode::Force | CloneMode::Move) {
             return Err(OVERLAP_ERROR.create_without_context());
         }
 
@@ -298,14 +299,11 @@ impl CommandExecutor for CloneExecutor {
             return Err(FAILED_ERROR.create_without_context());
         }
 
-        let is_dest_pos = |pos: &BlockPos| {
-            pos.0.x >= dest_min_x
-                && pos.0.x <= dest_max_x
-                && pos.0.y >= dest_min_y
-                && pos.0.y <= dest_max_y
-                && pos.0.z >= dest_min_z
-                && pos.0.z <= dest_max_z
-        };
+        // vanilla clears every source position first and then places the destinations: only a source that some
+        // placement wrote to keeps its new block (not merely a source inside the destination box)
+        let written: std::collections::HashSet<BlockPos> =
+            blocks_to_clone.iter().map(|b| b.dest_pos).collect();
+        let is_dest_pos = |pos: &BlockPos| written.contains(pos);
 
         if self.clone_mode == CloneMode::Move {
             for block in &blocks_to_clone {

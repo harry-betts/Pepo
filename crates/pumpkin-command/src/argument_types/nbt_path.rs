@@ -629,6 +629,34 @@ impl NbtPath {
                             modified_count += 1;
                         }
                     }
+                    NbtTag::ByteArray(_) | NbtTag::IntArray(_) | NbtTag::LongArray(_) => {
+                        // vanilla `CollectionTag.addTag`: typed arrays take any numeric tag, converted to the element type
+                        let mut modified = false;
+                        for source_tag in to_insert {
+                            let Some(value) = numeric_value(source_tag) else {
+                                continue;
+                            };
+                            let inserted = match target_tag {
+                                NbtTag::ByteArray(arr) => {
+                                    let mut v = arr.to_vec();
+                                    let ok = insert_at(&mut v, index, value as i8);
+                                    *arr = v.into_boxed_slice();
+                                    ok
+                                }
+                                NbtTag::IntArray(arr) => insert_at(arr, index, value as i32),
+                                NbtTag::LongArray(arr) => insert_at(arr, index, value),
+                                _ => false,
+                            };
+                            if !inserted {
+                                return Err(ERROR_INVALID_INDEX
+                                    .create_without_context(TextComponent::text(index.to_string())));
+                            }
+                            modified = true;
+                        }
+                        if modified {
+                            modified_count += 1;
+                        }
+                    }
                     _ => {
                         return Err(ERROR_EXPECTED_LIST.create_without_context(
                             TextComponent::text(format!("{target_tag:?}")),
@@ -804,4 +832,29 @@ fn parse_compound_pattern(reader: &mut StringReader) -> Result<NbtCompound, Comm
         NbtTag::Compound(compound) => Ok(compound),
         _ => Err(ERROR_INVALID_NODE.create(reader)),
     }
+}
+
+
+/// A numeric tag as the integer a typed array stores (vanilla `NumericTag.longValue()`: floating values floor).
+fn numeric_value(tag: &NbtTag) -> Option<i64> {
+    Some(match tag {
+        NbtTag::Byte(v) => i64::from(*v),
+        NbtTag::Short(v) => i64::from(*v),
+        NbtTag::Int(v) => i64::from(*v),
+        NbtTag::Long(v) => *v,
+        NbtTag::Float(v) => f64::from(*v).floor() as i64,
+        NbtTag::Double(v) => v.floor() as i64,
+        _ => return None,
+    })
+}
+
+/// `list.add(index, value)` with vanilla's negative-index convention (-1 appends); false when out of range.
+fn insert_at<T>(list: &mut Vec<T>, index: i32, value: T) -> bool {
+    let size = list.len() as i32;
+    let at = if index < 0 { size + index + 1 } else { index };
+    if at < 0 || at > size {
+        return false;
+    }
+    list.insert(at as usize, value);
+    true
 }
