@@ -125,7 +125,8 @@ class Scenario:
         ints = [0x5000 + self.idx, self.n, 0x1234, 0x5678]
         self.n += 1
         u = "".join(f"{i & 0xffffffff:08x}" for i in ints)
-        h = Handle(label or f"{etype}{self.n - 1}", u, "entity", etype)
+        # labels key the trace rows of every scenario in a server run, so the default one carries the scenario index
+        h = Handle(label or f"{etype}{self.n - 1}_{self.idx}", u, "entity", etype)
         X, Y, Z = self.abs(x, y, z)
         tag = "{UUID:[I;" + ",".join(str(i) for i in ints) + "]" + ("," + nbt if nbt else "") + "}"
         self.spawns.append((tick, h, f"summon {etype} {X} {Y} {Z} {tag}"))
@@ -723,6 +724,11 @@ def compare_series(series_v, series_p, f, ticks, where):
                 last = v
         return out
     sa, sb = seq(series_v), seq(series_p)
+    if f.path.startswith("meta.") and sa and sa[0][1] == {} and sb and sb[0][1] != {}:
+        # vanilla sends no value for a field still at its default, Pumpkin sends the default with the spawn
+        sa = sa[1:]
+        if len(sb) > len(sa) and (not sa or sb[0][1] != sa[0][1]):
+            sb = sb[1:]
     for i in range(max(len(sa), len(sb))):
         if i >= len(sa) or i >= len(sb):
             extra = sa[i] if i < len(sa) else sb[i]
@@ -810,7 +816,7 @@ def _label_in(s, u):
 # ------------------------------------------------------------------------------------------------ corpus runner
 # Bump when Run/VanillaDriver change what the vanilla run records (the comparison and the packet decoders do not
 # invalidate cached vanilla runs: logs keep the raw payload and are decoded again at comparison time).
-RUN_REV = 2
+RUN_REV = 3
 
 
 def _source_key(module):
@@ -912,8 +918,15 @@ def run_corpus(lab, module, fresh=False, show=8):
         return {"cases": 0, "mismatches": 0}
     t0 = time.time()
     groups = collections.defaultdict(list)
+    # One server run per rule set, at most LIVE_BATCH scenarios each: with dozens of scenarios (hundreds of forced
+    # chunks) Pumpkin's runs lost scenario floors, and a vanilla tick costs one round trip per bot.
+    batch = int(os.environ.get("LIVE_BATCH", "8"))
     for s in scens:
-        groups[(s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True))].append(s)
+        rk = (s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True))
+        n = 0
+        while len(groups[rk + (n,)]) >= batch:
+            n += 1
+        groups[rk + (n,)].append(s)
     nbad, dump = 0, {}
     for gk, group in groups.items():
         V, P = _run_group(lab, module, group, fresh)

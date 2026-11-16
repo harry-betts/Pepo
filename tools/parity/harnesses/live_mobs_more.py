@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_lib as L  # noqa: E402
-from live_mobs import DAY, NIGHT, P, eq, use_on, uuid_ints, watcher  # noqa: E402
+from live_mobs import DAY, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # noqa: E402
 
 NAME = "live_mobs_more"
 AREA = "mob behaviour smoke scenarios, second set (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
@@ -289,7 +289,7 @@ def mob13c_shulker_bullet(S):
     S.summon("shulker", 0.5, 0, 6.5, f"{P}")
     tough(S, "Sb")
     S.watch(bot, "shulker_bullet#1", "present", mode="seq")
-    S.watch(bot, None, "effects.24", mode="seq")
+    S.watch(bot, None, "effects.levitation", mode="seq")
 
 
 def mob13d_shulker_color(S):
@@ -374,7 +374,7 @@ def mob17c_elder_fatigue(S):
     S.rules(difficulty="normal", time=NIGHT)
     bot = S.bot("Mf", 0.5, 0, 0.5, yaw=0)
     S.summon("elder_guardian", 0.5, 0, 8.5, f"{P},NoAI:1b")
-    S.watch(bot, None, "effects.3", mode="seq")
+    S.watch(bot, None, "effects.mining_fatigue", mode="seq")
 
 
 def mob17e_guardian_flop(S):
@@ -412,7 +412,7 @@ def mob19b_pufferfish(S):
     bot = S.bot("Pf", 0.5, 0, 0.5, yaw=0)
     pf = S.summon("pufferfish", 0.5, 0, 1.0, f"{P}")
     S.record(pf, "PuffState", mode="seq")
-    S.watch(bot, None, "effects.18", mode="seq")
+    S.watch(bot, None, "effects.poison", mode="seq")
 
 
 def mob19c_tadpole_grows(S):
@@ -510,7 +510,7 @@ def mob23c_bee_anger(S):
     b = S.summon("bee", 0.5, 1, 2.5, f"{P}")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(b)), T.bot(bot).attack(T.eid(b))))
     S.record(b, "HasStung", mode="seq")
-    S.watch(bot, None, "effects.18", mode="seq")
+    S.watch(bot, None, "effects.poison", mode="seq")
 
 
 def mob23f_bee_nbt(S):
@@ -682,7 +682,7 @@ def mob28f_mannequin(S):
     S.watch(w, m, "present", mode="seq")
 
 
-SCENARIOS = [(n, f, t) for n, f, t in [
+SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob06a_pillager_crossbow", mob06a_pillager_crossbow, 200),
     ("mob06b_vindicator", mob06b_vindicator, 160),
     ("mob06c_evoker_spells", mob06c_evoker_spells, 300),

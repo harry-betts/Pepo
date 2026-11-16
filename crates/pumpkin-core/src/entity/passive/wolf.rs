@@ -3,6 +3,7 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
 };
 
+use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::BlockState;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
@@ -406,6 +407,18 @@ impl Mob for WolfEntity {
                     && dye.color.id() != self.get_collar_color()
                 {
                     self.set_collar_color(dye.color.id());
+                    item_stack.decrement_unless_creative(player.gamemode.load(), 1);
+                    return true;
+                }
+
+                // Vanilla: the owner puts wolf armor on an adult wolf without armor.
+                if self.is_equippable_in_slot(item_stack, &EquipmentSlot::BODY)
+                    && self.mob_entity.is_slot_empty(&EquipmentSlot::BODY)
+                    && !self.is_baby()
+                {
+                    let armor = item_stack.copy_with_count(1);
+                    self.mob_entity
+                        .set_item_slot_and_drop_when_killed(&EquipmentSlot::BODY, armor);
                     item_stack.decrement_unless_creative(player.gamemode.load(), 1);
                     return true;
                 }
