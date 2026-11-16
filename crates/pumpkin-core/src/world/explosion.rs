@@ -534,7 +534,7 @@ impl Explosion {
             } else {
                 entity.get_eye_pos()
             };
-            let direction = (dir_pos - self.pos).normalize();
+            let direction = vanilla_normalize(dir_pos - self.pos);
 
             let should_damage = calc.should_damage_entity(self, entity_base.as_ref());
             let knockback_multiplier = calc.get_knockback_multiplier(entity_base.as_ref());
@@ -787,6 +787,9 @@ impl Explosion {
 
     /// Vanilla `ServerExplosion.explode`: returns the number of affected blocks and the knockback applied to each hit player.
     pub fn explode(&self, world: &Arc<World>) -> ExplosionOutcome {
+        // Parity harness only: projectile hits can run on several threads, and two explosions drawing from the one world stream at once
+        // cannot be compared with single-threaded vanilla. Serialise them (nested explosions on the same thread pass).
+        let _parity_guard = world_random::parity_explosion_reseed().then(parity_explosion_guard);
         world.emit_game_event(GameEvent::Explode.name(), self.pos);
         if world_random::parity_explosion_reseed() {
             world
@@ -796,9 +799,9 @@ impl Explosion {
         if world_random::parity_trace() {
             eprintln!(
                 "[parity-expl] {:x} {:x} {:x} r={:x} random={:x}",
-                self.pos.x.to_bits(),
-                self.pos.y.to_bits(),
-                self.pos.z.to_bits(),
+                world_random::quantize_explosion_coord(self.pos.x),
+                world_random::quantize_explosion_coord(self.pos.y),
+                world_random::quantize_explosion_coord(self.pos.z),
                 self.power.to_bits(),
                 world.world_random().random.state()
             );
@@ -838,6 +841,48 @@ impl Explosion {
             block_count: list.len() as u32,
             hit_players,
         }
+    }
+}
+
+thread_local! {
+    static PARITY_EXPLOSION_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+static PARITY_EXPLOSION_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+struct ParityExplosionGuard(Option<std::sync::MutexGuard<'static, ()>>);
+
+impl Drop for ParityExplosionGuard {
+    fn drop(&mut self) {
+        PARITY_EXPLOSION_DEPTH.with(|d| d.set(d.get() - 1));
+    }
+}
+
+fn parity_explosion_guard() -> ParityExplosionGuard {
+    let nested = PARITY_EXPLOSION_DEPTH.with(|d| {
+        let nested = d.get() > 0;
+        d.set(d.get() + 1);
+        nested
+    });
+    ParityExplosionGuard(if nested {
+        None
+    } else {
+        Some(
+            PARITY_EXPLOSION_LOCK
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    })
+}
+
+/// Vanilla `Vec3.normalize`: divides by the length (`Vector3::normalize` multiplies by the reciprocal, which differs in the last bit)
+/// and returns zero below `1.0E-5f`.
+fn vanilla_normalize(v: Vector3<f64>) -> Vector3<f64> {
+    let d = (v.x * v.x + v.y * v.y + v.z * v.z).sqrt();
+    if d < f64::from(1.0E-5_f32) {
+        Vector3::new(0.0, 0.0, 0.0)
+    } else {
+        Vector3::new(v.x / d, v.y / d, v.z / d)
     }
 }
 

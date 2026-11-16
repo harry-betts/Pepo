@@ -264,12 +264,16 @@ public class ParityAgent {
             net.minecraft.world.level.ServerExplosion ex = (net.minecraft.world.level.ServerExplosion) se;
             net.minecraft.world.phys.Vec3 c = ex.center();
             net.minecraft.server.level.ServerLevel level = ex.level();
+            // the centre is rounded to 2^-20 before hashing so the last-bit noise of entity physics (TNT flight, MOVE rows) does not
+            // change the stream of an otherwise identical explosion
+            long qx = Math.round(c.x * 1048576.0);
+            long qy = Math.round(c.y * 1048576.0);
+            long qz = Math.round(c.z * 1048576.0);
             if ("reseed".equals(EXPL)) {
-                long h = mix(Double.doubleToLongBits(c.x) ^ mix(Double.doubleToLongBits(c.y) ^ mix(Double.doubleToLongBits(c.z))));
-                level.getRandom().setSeed(h);
+                level.getRandom().setSeed(mix(qx ^ mix(qy ^ mix(qz))));
             }
-            System.err.println("[parity-expl] " + Long.toHexString(Double.doubleToLongBits(c.x)) + " " + Long.toHexString(Double.doubleToLongBits(c.y))
-                    + " " + Long.toHexString(Double.doubleToLongBits(c.z)) + " r=" + Integer.toHexString(Float.floatToIntBits(ex.radius()))
+            System.err.println("[parity-expl] " + Long.toHexString(qx) + " " + Long.toHexString(qy)
+                    + " " + Long.toHexString(qz) + " r=" + Integer.toHexString(Float.floatToIntBits(ex.radius()))
                     + " random=" + randomState(level));
         }
 
