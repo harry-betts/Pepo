@@ -86,7 +86,7 @@ impl TntMinecart {
             self.explosion_power.load(),
             self.explosion_speed_factor.load(),
             horizontal_speed_squared,
-            rand::rng().random_range(0.0..1.0),
+            world.random_double(),
         );
         let pos = entity.pos.load();
         let primed = self.fuse.load(Ordering::Relaxed) > -1;
@@ -129,14 +129,15 @@ impl TntMinecart {
         );
     }
 
+    /// Vanilla `MinecartTNT.explode`: `(float) (power + factor * level.random.nextDouble() * 1.5 * min(sqrt(speed), 5.0))` in double math.
     fn explosion_strength(
         base: f32,
         speed_factor: f32,
         horizontal_speed_squared: f64,
-        random: f32,
+        random: f64,
     ) -> f32 {
-        let speed = horizontal_speed_squared.sqrt().min(5.0) as f32;
-        base + speed_factor * random * 1.5 * speed
+        let speed = horizontal_speed_squared.sqrt().min(5.0);
+        (f64::from(base) + f64::from(speed_factor) * random * 1.5 * speed) as f32
     }
 }
 
