@@ -20,7 +20,7 @@ from proto import CB_NAME, PROTOCOL, SB, Buf, Framer, W, offline_uuid
 
 # packets logged by size only (the rest keep their raw payload, so traces can be decoded again offline)
 BULK = {"level_chunk_with_light", "light_update", "chunks_biomes", "update_recipes", "update_tags", "commands",
-        "update_advancements", "recipe_book_add", "player_info_update", "section_blocks_update", "registry_data"}
+        "update_advancements", "recipe_book_add", "player_info_update", "registry_data"}
 
 
 class Bot:
