@@ -285,7 +285,8 @@ impl MobEntity {
     #[must_use]
     pub fn new(entity: Entity) -> Self {
         // vanilla constructors that call setPersistenceRequired(): copper golem, elder guardian
-        let initially_persistent = entity.entity_type.id == pumpkin_data::entity::EntityType::COPPER_GOLEM.id
+        let initially_persistent = entity.entity_type.id
+            == pumpkin_data::entity::EntityType::COPPER_GOLEM.id
             || entity.entity_type.id == pumpkin_data::entity::EntityType::ELDER_GUARDIAN.id;
         Self {
             living_entity: LivingEntity::new(entity),
@@ -932,7 +933,9 @@ impl MobEntity {
             world.get_max_local_raw_brightness(pos)
         };
 
-        brightness <= crate::entity::spawn_rand::sample_int_provider(&dimension.monster_spawn_light_level) as u8
+        brightness
+            <= crate::entity::spawn_rand::sample_int_provider(&dimension.monster_spawn_light_level)
+                as u8
     }
 
     pub fn check_mob_spawn_rules(
@@ -1278,8 +1281,7 @@ pub(crate) fn drop_from_gift_loot_table(
         this_entity: Some(this_entity),
         ..Default::default()
     };
-    let drops =
-        crate::world::loot::generate_loot_from_handle(&table, 0, &params);
+    let drops = crate::world::loot::generate_loot_from_handle(&table, 0, &params);
     let mut dropped = false;
     for stack in drops {
         let mut drop_event =
@@ -2284,19 +2286,36 @@ pub trait Mob: EntityBase + Send + Sync {
             return 0.0;
         }
         if id == T::BEE.id {
-            return if world.get_block_state(pos).is_air() { 10.0 } else { 0.0 };
+            return if world.get_block_state(pos).is_air() {
+                10.0
+            } else {
+                0.0
+            };
         }
         if id == T::STRIDER.id {
-            if world.get_fluid(pos).has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_LAVA) {
+            if world
+                .get_fluid(pos)
+                .has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_LAVA)
+            {
                 return 10.0;
             }
-            return if self.get_entity().touching_lava.load(std::sync::atomic::Ordering::SeqCst) { f32::NEG_INFINITY } else { 0.0 };
+            return if self
+                .get_entity()
+                .touching_lava
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                f32::NEG_INFINITY
+            } else {
+                0.0
+            };
         }
         if id == T::HAPPY_GHAST.id {
             if !world.get_block_state(pos).is_air() {
                 return 0.0;
             }
-            if world.get_block_state(&pos.down()).is_air() && !world.get_block_state(&pos.down_height(2)).is_air() {
+            if world.get_block_state(&pos.down()).is_air()
+                && !world.get_block_state(&pos.down_height(2)).is_air()
+            {
                 return 10.0;
             }
             return 5.0;
@@ -2305,7 +2324,10 @@ pub trait Mob: EntityBase + Send + Sync {
             return cost();
         }
         if id == T::GUARDIAN.id || id == T::ELDER_GUARDIAN.id {
-            if world.get_fluid(pos).has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_WATER) {
+            if world
+                .get_fluid(pos)
+                .has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_WATER)
+            {
                 return 10.0 + cost();
             }
             return monster_default();
@@ -2328,7 +2350,11 @@ pub trait Mob: EntityBase + Send + Sync {
             return monster_default();
         }
         if id == T::HOGLIN.id {
-            return if world.get_block(&pos.down()).id == pumpkin_data::Block::CRIMSON_NYLIUM.id { 10.0 } else { 0.0 };
+            return if world.get_block(&pos.down()).id == pumpkin_data::Block::CRIMSON_NYLIUM.id {
+                10.0
+            } else {
+                0.0
+            };
         }
         if let Some(animal) = self.as_animal() {
             return animal.animal_walk_target_value(pos);

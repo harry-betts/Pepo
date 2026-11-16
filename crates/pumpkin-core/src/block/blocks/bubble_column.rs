@@ -225,7 +225,8 @@ impl BlockBehaviour for BubbleColumnBlock {
             Fluid::WATER.flow_speed as u8,
             TickPriority::Normal,
         );
-        let below_block = Block::from_state_id(args.world.get_block_state_id(&args.position.down()));
+        let below_block =
+            Block::from_state_id(args.world.get_block_state_id(&args.position.down()));
         let can_survive = below_block == &Block::BUBBLE_COLUMN
             || enables_push_up(below_block)
             || enables_drag_down(below_block);

@@ -22,7 +22,7 @@ use crate::{
         SaveJSONConfiguration,
         banlist_serializer::{BannedIpEntry, BannedPlayerEntry},
     },
-    net::{DisconnectReason, GameProfile},
+    net::{DisconnectReason, GameProfile, offline_uuid},
     server::Server,
 };
 
@@ -127,6 +127,18 @@ pub async fn dispatch(request: RpcRequest, server: &Arc<Server>) -> Option<RpcRe
     })
 }
 
+/// Player id of a management request entry: the given id, else the offline-mode profile of the name
+/// (`UUIDUtil.createOfflinePlayerUUID`). Online name lookups are not done here yet.
+fn dto_uuid(server: &Server, player: &PlayerDto) -> Uuid {
+    match (player.id, player.name.as_deref()) {
+        (Some(id), _) => id,
+        (None, Some(name)) if !server.advanced_config.networking.java.online_mode => {
+            offline_uuid(name)
+        }
+        _ => Uuid::new_v4(),
+    }
+}
+
 fn normalize_method(method: &str) -> String {
     if method == "rpc.discover" || method.contains(':') {
         method.to_string()
@@ -164,7 +176,7 @@ async fn execute_method(
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for p in &to_add {
-                    let uuid = p.id.unwrap_or_else(Uuid::new_v4);
+                    let uuid = dto_uuid(server, p);
                     let name = p.name.clone().unwrap_or_default();
                     if !whitelist_guard.whitelist.iter().any(|e| e.uuid == uuid) {
                         whitelist_guard
@@ -243,7 +255,7 @@ async fn execute_method(
 
                 let mut final_entries = Vec::new();
                 for p in &new_list {
-                    let uuid = p.id.unwrap_or_else(Uuid::new_v4);
+                    let uuid = dto_uuid(server, p);
                     let name = p.name.clone().unwrap_or_default();
                     if !whitelist_guard.whitelist.iter().any(|e| e.uuid == uuid) {
                         server.management_hub.broadcast_player_added_to_allowlist(p);
@@ -274,7 +286,7 @@ async fn execute_method(
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for ban in &add_bans {
-                    let uuid = ban.player.id.unwrap_or_else(Uuid::new_v4);
+                    let uuid = dto_uuid(server, &ban.player);
                     let name = ban.player.name.clone().unwrap_or_default();
                     let profile = GameProfile {
                         id: uuid,
@@ -372,7 +384,7 @@ async fn execute_method(
 
                 let mut final_bans = Vec::new();
                 for ban in &new_bans {
-                    let uuid = ban.player.id.unwrap_or_else(Uuid::new_v4);
+                    let uuid = dto_uuid(server, &ban.player);
                     let name = ban.player.name.clone().unwrap_or_default();
                     let profile = GameProfile {
                         id: uuid,
@@ -647,7 +659,7 @@ async fn execute_method(
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for op in &add_ops {
-                    let uuid = op.player.id.unwrap_or_else(Uuid::new_v4);
+                    let uuid = dto_uuid(server, &op.player);
                     let name = op.player.name.clone().unwrap_or_default();
                     let level = op
                         .permission_level
@@ -755,7 +767,7 @@ async fn execute_method(
 
                 let mut final_ops = Vec::new();
                 for op in &new_ops {
-                    let uuid = op.player.id.unwrap_or_else(Uuid::new_v4);
+                    let uuid = dto_uuid(server, &op.player);
                     let name = op.player.name.clone().unwrap_or_default();
                     let level = op
                         .permission_level
@@ -1259,7 +1271,9 @@ async fn execute_method(
         }
         "minecraft:gamerules/update" => {
             let update: UntypedGameRule = parse_param(params, "gamerule")?;
-            let Some(rule) = GameRule::all().iter().find(|r| r.to_string() == update.key) else {
+            // Game rule keys are identifiers (`minecraft:keep_inventory`); the namespace defaults to `minecraft`.
+            let rule_name = update.key.strip_prefix("minecraft:").unwrap_or(&update.key);
+            let Some(rule) = GameRule::all().iter().find(|r| r.to_string() == rule_name) else {
                 return Err(RpcError::invalid_params(Some(format!(
                     "Unknown gamerule: {}",
                     update.key
@@ -1372,14 +1386,14 @@ fn get_gamerules(server: &Server) -> Vec<TypedGameRule> {
         match level_data.game_rules.get(rule) {
             GameRuleValue::Int(v) => {
                 rules.push(TypedGameRule {
-                    key: rule.to_string(),
+                    key: format!("minecraft:{rule}"),
                     type_name: "integer".to_string(),
                     value: json!(v),
                 });
             }
             GameRuleValue::Bool(v) => {
                 rules.push(TypedGameRule {
-                    key: rule.to_string(),
+                    key: format!("minecraft:{rule}"),
                     type_name: "boolean".to_string(),
                     value: json!(v),
                 });
@@ -1409,7 +1423,7 @@ fn update_gamerule(
                 world.set_game_rule(rule, GameRuleValue::Int(int_val));
             }
             Ok(TypedGameRule {
-                key: rule.to_string(),
+                key: format!("minecraft:{rule}"),
                 type_name: "integer".to_string(),
                 value: json!(int_val),
             })
@@ -1427,7 +1441,7 @@ fn update_gamerule(
                 world.set_game_rule(rule, GameRuleValue::Bool(bool_val));
             }
             Ok(TypedGameRule {
-                key: rule.to_string(),
+                key: format!("minecraft:{rule}"),
                 type_name: "boolean".to_string(),
                 value: json!(bool_val),
             })

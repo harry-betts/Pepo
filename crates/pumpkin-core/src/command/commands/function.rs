@@ -12,12 +12,12 @@ use crate::command::argument_types::nbt::NbtCompoundArgumentType;
 use crate::command::argument_types::nbt_path::{NbtPath, NbtPathArgumentType};
 use crate::command::commands::data::{TargetKind, get_single_tag};
 use crate::command::context::command_context::CommandContext;
-use crate::data::datapack::FunctionExecutionError;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
 use crate::command::suggestion::suggestions::SuggestionsBuilder;
+use crate::data::datapack::FunctionExecutionError;
 use pumpkin_nbt::tag::NbtTag;
 
 const DESCRIPTION: &str = "Runs commands found in the corresponding function files.";
@@ -100,15 +100,19 @@ impl CommandExecutor for FunctionExecutor {
             }
         };
         if ids.is_empty() {
-            return Err(ERROR_NO_FUNCTIONS.create_without_context(TextComponent::text(
-                name_str.trim_start_matches('#').to_string(),
-            )));
+            return Err(
+                ERROR_NO_FUNCTIONS.create_without_context(TextComponent::text(
+                    name_str.trim_start_matches('#').to_string(),
+                )),
+            );
         }
         // vanilla evaluates the macro arguments first, then announces the scheduled functions, then instantiates and
         // runs them
         let arguments = match self.0 {
             FunctionArgs::None => None,
-            FunctionArgs::Inline => Some(NbtCompoundArgumentType::get(context, "arguments")?.clone()),
+            FunctionArgs::Inline => {
+                Some(NbtCompoundArgumentType::get(context, "arguments")?.clone())
+            }
             FunctionArgs::With { kind, has_path } => {
                 let accessor = kind.access(context, "source")?;
                 let tag = if has_path {

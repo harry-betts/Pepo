@@ -114,58 +114,60 @@ impl CommandExecutor for SetBlockExecutor {
             true
         } else {
             match mode {
-            Mode::Destroy => {
-                // vanilla `destroyBlock` leaves the fluid's legacy block behind (a liquid block stays as it is), and
-                // placing the state that is then already there fails
-                let old_block = Block::from_state_id(world.get_block_state_id(&pos));
-                if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
-                    world.break_block(
-                        &pos,
-                        None,
-                        BlockFlags::SKIP_DROPS | BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
-                    );
-                }
-                if world.get_block_state_id(&pos) == block_state_id {
-                    return Err(ERROR_FAILED.create_without_context());
-                }
-                world.set_block_state(
-                    &pos,
-                    block_state_id,
-                    BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
-                );
-                true
-            }
-            Mode::Replace => {
-                world.set_block_state(
-                    &pos,
-                    block_state_id,
-                    BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
-                );
-                true
-            }
-            Mode::Keep => {
-                let old_state = world.get_block_state(&pos);
-                if old_state.is_air() {
+                Mode::Destroy => {
+                    // vanilla `destroyBlock` leaves the fluid's legacy block behind (a liquid block stays as it is), and
+                    // placing the state that is then already there fails
+                    let old_block = Block::from_state_id(world.get_block_state_id(&pos));
+                    if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
+                        world.break_block(
+                            &pos,
+                            None,
+                            BlockFlags::SKIP_DROPS
+                                | BlockFlags::NOTIFY_ALL
+                                | BlockFlags::FORCE_STATE,
+                        );
+                    }
+                    if world.get_block_state_id(&pos) == block_state_id {
+                        return Err(ERROR_FAILED.create_without_context());
+                    }
                     world.set_block_state(
                         &pos,
                         block_state_id,
                         BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
                     );
                     true
-                } else {
-                    false
                 }
-            }
-            Mode::Strict => {
-                world.set_block_state(
-                    &pos,
-                    block_state_id,
-                    BlockFlags::NOTIFY_LISTENERS
-                        | BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
-                        | BlockFlags::FORCE_STATE,
-                );
-                true
-            }
+                Mode::Replace => {
+                    world.set_block_state(
+                        &pos,
+                        block_state_id,
+                        BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                    );
+                    true
+                }
+                Mode::Keep => {
+                    let old_state = world.get_block_state(&pos);
+                    if old_state.is_air() {
+                        world.set_block_state(
+                            &pos,
+                            block_state_id,
+                            BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                        );
+                        true
+                    } else {
+                        false
+                    }
+                }
+                Mode::Strict => {
+                    world.set_block_state(
+                        &pos,
+                        block_state_id,
+                        BlockFlags::NOTIFY_LISTENERS
+                            | BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
+                            | BlockFlags::FORCE_STATE,
+                    );
+                    true
+                }
             }
         };
 

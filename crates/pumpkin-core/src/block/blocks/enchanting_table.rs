@@ -54,10 +54,7 @@ impl BlockBehaviour for EnchantingTableBlock {
         });
 
         let seed = args.player.enchantment_seed();
-        Some(Box::new(EnchantingTableScreenFactory {
-            power,
-            seed,
-        }))
+        Some(Box::new(EnchantingTableScreenFactory { power, seed }))
     }
 
     fn is_pathfindable(&self, _state: &BlockState, _computation_type: PathComputationType) -> bool {

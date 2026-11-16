@@ -318,10 +318,11 @@ impl CommandExecutor for ObjectivesRemoveExecutor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let display_name =
-            bracket(ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name_owned)?
+        let display_name = bracket(
+            ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name_owned)?
                 .display_name
-                .clone());
+                .clone(),
+        );
 
         scoreboard.remove_objective(&world, &objective_name_owned);
 
@@ -376,7 +377,9 @@ impl CommandExecutor for ObjectivesListExecutor {
             if i > 0 {
                 list = list.add_child(TextComponent::text(", "));
             }
-            list = list.add_child(bracket(scoreboard.get_objectives()[*name].display_name.clone()));
+            list = list.add_child(bracket(
+                scoreboard.get_objectives()[*name].display_name.clone(),
+            ));
         }
         drop(scoreboard);
         context.source.send_feedback(
@@ -408,9 +411,13 @@ impl CommandExecutor for PlayersListExecutor {
             let mut entries: Vec<(String, i32, TextComponent)> = scores
                 .iter()
                 .filter_map(|(objective, score)| {
-                    scoreboard
-                        .get_objective(objective)
-                        .map(|o| (objective.clone(), score.value.0, bracket(o.display_name.clone())))
+                    scoreboard.get_objective(objective).map(|o| {
+                        (
+                            objective.clone(),
+                            score.value.0,
+                            bracket(o.display_name.clone()),
+                        )
+                    })
                 })
                 .collect();
             entries.sort_by(|a, b| a.0.cmp(&b.0));
@@ -482,7 +489,7 @@ impl CommandExecutor for PlayersListExecutor {
     }
 }
 
-const DISPLAY_SLOTS: [(&str, pumpkin_data::scoreboard::ScoreboardDisplaySlot); 19] = {
+pub(crate) const DISPLAY_SLOTS: [(&str, pumpkin_data::scoreboard::ScoreboardDisplaySlot); 19] = {
     use pumpkin_data::scoreboard::ScoreboardDisplaySlot as S;
     [
         ("list", S::List),
@@ -537,24 +544,84 @@ const TEAM_COLORS: [&str; 16] = [
 
 /// Vanilla custom stat ids (`minecraft:custom_stat` registry).
 const CUSTOM_STATS: [&str; 78] = [
-    "animals_bred", "aviate_one_cm", "bell_ring", "boat_one_cm", "clean_armor", "clean_banner",
-    "clean_shulker_box", "climb_one_cm", "crouch_one_cm", "damage_absorbed",
-    "damage_blocked_by_shield", "damage_dealt", "damage_dealt_absorbed", "damage_dealt_resisted",
-    "damage_resisted", "damage_taken", "deaths", "drop", "eat_cake_slice", "enchant_item",
-    "fall_one_cm", "fill_cauldron", "fish_caught", "fly_one_cm", "happy_ghast_one_cm",
-    "horse_one_cm", "inspect_dispenser", "inspect_dropper", "inspect_hopper",
-    "interact_with_anvil", "interact_with_beacon", "interact_with_blast_furnace",
-    "interact_with_brewingstand", "interact_with_campfire", "interact_with_cartography_table",
-    "interact_with_crafting_table", "interact_with_furnace", "interact_with_grindstone",
-    "interact_with_lectern", "interact_with_loom", "interact_with_smithing_table",
-    "interact_with_smoker", "interact_with_stonecutter", "jump", "leave_game", "minecart_one_cm",
-    "mob_kills", "nautilus_one_cm", "open_barrel", "open_chest", "open_enderchest",
-    "open_shulker_box", "pig_one_cm", "play_noteblock", "play_record", "play_time",
-    "player_kills", "pot_flower", "raid_trigger", "raid_win", "sleep_in_bed", "sleep_in_straw_bed", "sneak_time",
-    "sprint_one_cm", "strider_one_cm", "swim_one_cm", "talked_to_villager", "target_hit",
-    "time_since_death", "time_since_rest", "total_world_time", "traded_with_villager",
-    "trigger_trapped_chest", "tune_noteblock", "use_cauldron", "walk_on_water_one_cm",
-    "walk_one_cm", "walk_under_water_one_cm",
+    "animals_bred",
+    "aviate_one_cm",
+    "bell_ring",
+    "boat_one_cm",
+    "clean_armor",
+    "clean_banner",
+    "clean_shulker_box",
+    "climb_one_cm",
+    "crouch_one_cm",
+    "damage_absorbed",
+    "damage_blocked_by_shield",
+    "damage_dealt",
+    "damage_dealt_absorbed",
+    "damage_dealt_resisted",
+    "damage_resisted",
+    "damage_taken",
+    "deaths",
+    "drop",
+    "eat_cake_slice",
+    "enchant_item",
+    "fall_one_cm",
+    "fill_cauldron",
+    "fish_caught",
+    "fly_one_cm",
+    "happy_ghast_one_cm",
+    "horse_one_cm",
+    "inspect_dispenser",
+    "inspect_dropper",
+    "inspect_hopper",
+    "interact_with_anvil",
+    "interact_with_beacon",
+    "interact_with_blast_furnace",
+    "interact_with_brewingstand",
+    "interact_with_campfire",
+    "interact_with_cartography_table",
+    "interact_with_crafting_table",
+    "interact_with_furnace",
+    "interact_with_grindstone",
+    "interact_with_lectern",
+    "interact_with_loom",
+    "interact_with_smithing_table",
+    "interact_with_smoker",
+    "interact_with_stonecutter",
+    "jump",
+    "leave_game",
+    "minecart_one_cm",
+    "mob_kills",
+    "nautilus_one_cm",
+    "open_barrel",
+    "open_chest",
+    "open_enderchest",
+    "open_shulker_box",
+    "pig_one_cm",
+    "play_noteblock",
+    "play_record",
+    "play_time",
+    "player_kills",
+    "pot_flower",
+    "raid_trigger",
+    "raid_win",
+    "sleep_in_bed",
+    "sleep_in_straw_bed",
+    "sneak_time",
+    "sprint_one_cm",
+    "strider_one_cm",
+    "swim_one_cm",
+    "talked_to_villager",
+    "target_hit",
+    "time_since_death",
+    "time_since_rest",
+    "total_world_time",
+    "traded_with_villager",
+    "trigger_trapped_chest",
+    "tune_noteblock",
+    "use_cauldron",
+    "walk_on_water_one_cm",
+    "walk_one_cm",
+    "walk_under_water_one_cm",
 ];
 
 /// Vanilla `ObjectiveCriteria.byName`: simple criteria, team kill criteria and stat criteria.
@@ -586,7 +653,8 @@ fn criteria_is_valid(name: &str) -> bool {
     };
     let strip = |s: &str| {
         let s = s.replace('.', ":");
-        s.strip_prefix("minecraft:").map_or(s.clone(), str::to_owned)
+        s.strip_prefix("minecraft:")
+            .map_or(s.clone(), str::to_owned)
     };
     let (stat_type, value) = (strip(stat_type), strip(value));
     if stat_type.contains(':') || value.contains(':') {
@@ -614,15 +682,32 @@ impl SuggestionProvider for CriteriaSuggestionProvider {
         builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
         use crate::command::argument_types::registry_suggest::{block_ids, item_ids};
-        let mut names: Vec<String> = ["dummy", "trigger", "health", "food", "air", "armor", "level", "deathCount", "playerKillCount", "totalKillCount", "xp"]
-            .iter()
-            .map(|n| (*n).to_owned())
-            .collect();
+        let mut names: Vec<String> = [
+            "dummy",
+            "trigger",
+            "health",
+            "food",
+            "air",
+            "armor",
+            "level",
+            "deathCount",
+            "playerKillCount",
+            "totalKillCount",
+            "xp",
+        ]
+        .iter()
+        .map(|n| (*n).to_owned())
+        .collect();
         for color in TEAM_COLORS {
             names.push(format!("teamkill.{color}"));
             names.push(format!("killedByTeam.{color}"));
         }
-        let stat = |ty: &str, id: &str| format!("minecraft.{ty}:minecraft.{}", id.trim_start_matches("minecraft:").replace(':', "."));
+        let stat = |ty: &str, id: &str| {
+            format!(
+                "minecraft.{ty}:minecraft.{}",
+                id.trim_start_matches("minecraft:").replace(':', ".")
+            )
+        };
         for ty in ["broken", "crafted", "used", "picked_up", "dropped"] {
             names.extend(item_ids().iter().map(|id| stat(ty, id)));
         }
@@ -944,10 +1029,11 @@ impl CommandExecutor for PlayersSetExecutor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let display_name =
-            bracket(ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
+        let display_name = bracket(
+            ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
                 .display_name
-                .clone());
+                .clone(),
+        );
         for holder in &holders {
             scoreboard.set_score_value_with_display_name(
                 &world,
@@ -1054,10 +1140,11 @@ impl CommandExecutor for PlayersAddRemoveExecutor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let display_name =
-            bracket(ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
+        let display_name = bracket(
+            ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
                 .display_name
-                .clone());
+                .clone(),
+        );
         let mut result: i32 = 0;
         for holder in &holders {
             result = result.wrapping_add(scoreboard.add_score_with_display_name(
@@ -1125,10 +1212,11 @@ impl CommandExecutor for PlayersResetExecutor {
 
         if self.has_objective {
             let objective_name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
-            let display_name =
-                bracket(ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name)?
+            let display_name = bracket(
+                ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name)?
                     .display_name
-                    .clone());
+                    .clone(),
+            );
             for holder in &holders {
                 scoreboard.remove_score(&world, &holder.name, &objective_name);
             }
@@ -1195,10 +1283,11 @@ impl CommandExecutor for PlayersOperationExecutor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let display_name =
-            bracket(ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
+        let display_name = bracket(
+            ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
                 .display_name
-                .clone());
+                .clone(),
+        );
         ObjectiveArgumentType::objective_or_error(&scoreboard, &source_objective)?;
 
         let result = Self::apply(
@@ -1406,17 +1495,13 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                                 ),
                                             ),
                                         ))
-                                        .then(
-                                            literal("styled").then(
-                                                argument(
-                                                    "style",
-                                                    StyleArgumentType,
-                                                )
-                                                .executes(ObjectivesModifyExecutor(
+                                        .then(literal("styled").then(
+                                            argument("style", StyleArgumentType).executes(
+                                                ObjectivesModifyExecutor(
                                                     ModifyKind::NumberFormatStyled,
-                                                )),
+                                                ),
                                             ),
-                                        ),
+                                        )),
                                 ),
                         ),
                     )
@@ -1486,17 +1571,13 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                                         )),
                                                 ),
                                             )
-                                            .then(
-                                                literal("styled").then(
-                                                    argument(
-                                                        "style",
-                                                        StyleArgumentType,
-                                                    )
-                                                    .executes(PlayersDisplayExecutor(
+                                            .then(literal("styled").then(
+                                                argument("style", StyleArgumentType).executes(
+                                                    PlayersDisplayExecutor(
                                                         DisplayKind::FormatStyled,
-                                                    )),
+                                                    ),
                                                 ),
-                                            ),
+                                            )),
                                     ),
                                 ),
                             ),

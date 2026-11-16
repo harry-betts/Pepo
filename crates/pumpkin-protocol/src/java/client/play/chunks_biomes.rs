@@ -32,8 +32,8 @@ impl ClientPacket for CChunksBiomes<'_> {
         for chunk in self.chunks {
             // ChunkPos's StreamCodec writes pack(x, z): x in the low 32 bits,
             // z in the high 32 bits.
-            let packed_position = u64::from(chunk.chunk_x as u32)
-                | (u64::from(chunk.chunk_z as u32) << 32);
+            let packed_position =
+                u64::from(chunk.chunk_x as u32) | (u64::from(chunk.chunk_z as u32) << 32);
             write.write_i64_be(packed_position as i64)?;
             if chunk.data.len() > 2 * 1024 * 1024 {
                 return Err(WritingError::Message(format!(

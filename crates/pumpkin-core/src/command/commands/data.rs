@@ -97,9 +97,9 @@ pub fn java_hash_map_order<K: AsRef<str>>(keys: &mut [K]) {
         capacity *= 2;
     }
     let bucket = |key: &str| {
-        let hash = key
-            .encode_utf16()
-            .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)));
+        let hash = key.encode_utf16().fold(0i32, |h, unit| {
+            h.wrapping_mul(31).wrapping_add(i32::from(unit))
+        });
         let spread = (hash as u32) ^ ((hash as u32) >> 16);
         spread as usize & (capacity - 1)
     };
@@ -118,9 +118,9 @@ pub fn fastutil_hash_map_order<K: AsRef<str>>(keys: &mut [K]) {
         capacity *= 2;
     }
     let slot = |key: &str| {
-        let hash = key
-            .encode_utf16()
-            .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)));
+        let hash = key.encode_utf16().fold(0i32, |h, unit| {
+            h.wrapping_mul(31).wrapping_add(i32::from(unit))
+        });
         let mixed = (hash as u32).wrapping_mul(0x9E37_79B9);
         (mixed ^ (mixed >> 16)) as usize & (capacity - 1)
     };
@@ -358,8 +358,9 @@ impl DataAccessor for BlockDataAccessor {
                 }
             }
             // keys removed from the snapshot (`data remove`) must disappear from the entity too
-            full.child_tags
-                .retain(|k, _| matches!(&**k, "id" | "x" | "y" | "z") || tag.child_tags.contains_key(k));
+            full.child_tags.retain(|k, _| {
+                matches!(&**k, "id" | "x" | "y" | "z") || tag.child_tags.contains_key(k)
+            });
             if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
                 self.world.add_block_entity(new_entity);
             }
@@ -509,10 +510,11 @@ fn get_as_text(tag: &NbtTag) -> Result<String, CommandSyntaxError> {
         NbtTag::Long(l) => Ok(l.to_string()),
         NbtTag::Float(f) => Ok(f.to_string()),
         NbtTag::Double(d) => Ok(d.to_string()),
-        _ => {
-            Err(ERROR_EXPECTED_VALUE
-                .create_without_context(TextComponent::text(snbt_colorful_display(&tag, 0).get_text())))
-        }
+        _ => Err(
+            ERROR_EXPECTED_VALUE.create_without_context(TextComponent::text(
+                snbt_colorful_display(&tag, 0).get_text(),
+            )),
+        ),
     }
 }
 
@@ -724,9 +726,11 @@ fn resolve_source_tags(
             let val = NbtTagArgumentType::get(context, "value")?.clone();
             Ok(vec![val])
         }
-        SourceMode::Compute { target_type, float } => {
-            Ok(vec![super::compute::compute_value_tag(context, target_type, float)?])
-        }
+        SourceMode::Compute { target_type, float } => Ok(vec![super::compute::compute_value_tag(
+            context,
+            target_type,
+            float,
+        )?]),
         SourceMode::From { has_path } => {
             let source_accessor = source_kind.unwrap().access(context, "source")?;
             let data = source_accessor.get_data()?;
@@ -798,58 +802,61 @@ fn execute_modify(
     let mut root = NbtTag::Compound(target_data.clone());
     let source_tags = resolve_source_tags(context, source_kind, source_mode)?;
 
-    let result = match modify_mode {
-        ModifyMode::Insert(idx) => target_path.insert(idx, &mut root, &source_tags)?,
-        ModifyMode::Prepend => target_path.insert(0, &mut root, &source_tags)?,
-        ModifyMode::Append => target_path.insert(-1, &mut root, &source_tags)?,
-        ModifyMode::Set => {
-            let last_tag = source_tags.last().cloned().unwrap_or(NbtTag::End);
-            target_path.set(&mut root, last_tag)?
-        }
-        ModifyMode::Merge => {
-            let mut combined = NbtCompound::new();
-            for tag in &source_tags {
-                if is_too_deep(tag, 0) {
-                    return Err(ERROR_DATA_TOO_DEEP.create_without_context());
-                }
-                if let NbtTag::Compound(c) = tag {
-                    for (k, v) in &c.child_tags {
-                        combined.child_tags.insert(k.clone(), v.clone());
-                    }
-                } else {
-                    return Err(ERROR_EXPECTED_OBJECT
-                        .create_without_context(TextComponent::text(snbt_colorful_display(&tag, 0).get_text())));
-                }
+    let result =
+        match modify_mode {
+            ModifyMode::Insert(idx) => target_path.insert(idx, &mut root, &source_tags)?,
+            ModifyMode::Prepend => target_path.insert(0, &mut root, &source_tags)?,
+            ModifyMode::Append => target_path.insert(-1, &mut root, &source_tags)?,
+            ModifyMode::Set => {
+                let last_tag = source_tags.last().cloned().unwrap_or(NbtTag::End);
+                target_path.set(&mut root, last_tag)?
             }
+            ModifyMode::Merge => {
+                let mut combined = NbtCompound::new();
+                for tag in &source_tags {
+                    if is_too_deep(tag, 0) {
+                        return Err(ERROR_DATA_TOO_DEEP.create_without_context());
+                    }
+                    if let NbtTag::Compound(c) = tag {
+                        for (k, v) in &c.child_tags {
+                            combined.child_tags.insert(k.clone(), v.clone());
+                        }
+                    } else {
+                        return Err(ERROR_EXPECTED_OBJECT.create_without_context(
+                            TextComponent::text(snbt_colorful_display(&tag, 0).get_text()),
+                        ));
+                    }
+                }
 
-            // vanilla `ModifyMode.merge`: every compound the path leads to is deep-merged with the source (a missing
-            // target is created from it), other keys of the target stay
-            let existing = target_path.get(&root).unwrap_or_default();
-            if existing.is_empty() {
-                target_path.set(&mut root, NbtTag::Compound(combined))?
-            } else {
-                let mut merged = Vec::with_capacity(existing.len());
-                let mut changed = 0;
-                for tag in &existing {
-                    let NbtTag::Compound(old) = tag else {
-                        return Err(ERROR_EXPECTED_OBJECT
-                            .create_without_context(TextComponent::text(snbt_colorful_display(&tag, 0).get_text())));
-                    };
-                    let mut new = old.clone();
-                    merge_compound(&mut new, &combined);
-                    if new != *old {
-                        changed += 1;
+                // vanilla `ModifyMode.merge`: every compound the path leads to is deep-merged with the source (a missing
+                // target is created from it), other keys of the target stay
+                let existing = target_path.get(&root).unwrap_or_default();
+                if existing.is_empty() {
+                    target_path.set(&mut root, NbtTag::Compound(combined))?
+                } else {
+                    let mut merged = Vec::with_capacity(existing.len());
+                    let mut changed = 0;
+                    for tag in &existing {
+                        let NbtTag::Compound(old) = tag else {
+                            return Err(ERROR_EXPECTED_OBJECT.create_without_context(
+                                TextComponent::text(snbt_colorful_display(&tag, 0).get_text()),
+                            ));
+                        };
+                        let mut new = old.clone();
+                        merge_compound(&mut new, &combined);
+                        if new != *old {
+                            changed += 1;
+                        }
+                        merged.push(NbtTag::Compound(new));
                     }
-                    merged.push(NbtTag::Compound(new));
+                    if changed > 0 {
+                        // a single target is by far the common case; several targets all take the first merge result
+                        target_path.set(&mut root, merged.swap_remove(0))?;
+                    }
+                    changed
                 }
-                if changed > 0 {
-                    // a single target is by far the common case; several targets all take the first merge result
-                    target_path.set(&mut root, merged.swap_remove(0))?;
-                }
-                changed
             }
-        }
-    };
+        };
 
     if result == 0 {
         return Err(ERROR_MERGE_UNCHANGED.create_without_context());
@@ -951,14 +958,16 @@ fn modify_source_nodes<B: ArgumentBuilder>(
         (TargetKind::Block, "block"),
         (TargetKind::Storage, "storage"),
     ];
-    node = node.then(literal("value").then(
-        argument("value", NbtTagArgumentType).executes(ModifyExecutor {
-            target_kind,
-            modify_mode: mod_mode,
-            source_kind: None,
-            source_mode: SourceMode::Value,
-        }),
-    ));
+    node = node.then(
+        literal("value").then(
+            argument("value", NbtTagArgumentType).executes(ModifyExecutor {
+                target_kind,
+                modify_mode: mod_mode,
+                source_kind: None,
+                source_mode: SourceMode::Value,
+            }),
+        ),
+    );
     let mut from_node = literal("from");
     let mut string_node = literal("string");
     for &(source_kind, source_name) in &all_target_kinds {
@@ -971,12 +980,14 @@ fn modify_source_nodes<B: ArgumentBuilder>(
                         source_kind: Some(source_kind),
                         source_mode: SourceMode::From { has_path: false },
                     })
-                    .then(argument("sourcePath", NbtPathArgumentType).executes(ModifyExecutor {
-                        target_kind,
-                        modify_mode: mod_mode,
-                        source_kind: Some(source_kind),
-                        source_mode: SourceMode::From { has_path: true },
-                    })),
+                    .then(
+                        argument("sourcePath", NbtPathArgumentType).executes(ModifyExecutor {
+                            target_kind,
+                            modify_mode: mod_mode,
+                            source_kind: Some(source_kind),
+                            source_mode: SourceMode::From { has_path: true },
+                        }),
+                    ),
             ),
         );
         string_node = string_node.then(
@@ -1039,7 +1050,10 @@ fn modify_source_nodes<B: ArgumentBuilder>(
         target_kind,
         modify_mode: mod_mode,
         source_kind: None,
-        source_mode: SourceMode::Compute { target_type: t, float },
+        source_mode: SourceMode::Compute {
+            target_type: t,
+            float,
+        },
     };
     let compute_node = literal("compute")
         .then(provider_nodes_with(

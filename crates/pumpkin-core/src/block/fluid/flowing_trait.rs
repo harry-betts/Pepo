@@ -121,8 +121,13 @@ pub trait FlowingFluid: Send + Sync {
         neighbor_state_id: BlockStateId,
         neighbor_fluid: &Fl,
     ) -> bool {
-        self.can_maybe_pass_through(fluid, state_id, direction, neighbor_state_id, neighbor_fluid)
-            && self.can_hold_specific(neighbor_state_id)
+        self.can_maybe_pass_through(
+            fluid,
+            state_id,
+            direction,
+            neighbor_state_id,
+            neighbor_fluid,
+        ) && self.can_hold_specific(neighbor_state_id)
     }
 
     /// Vanilla `FlowingFluid.isWaterHole` (`below` is the position under the cell in question).
@@ -171,8 +176,7 @@ pub trait FlowingFluid: Send + Sync {
             BlockDirection::Down,
             below_id,
             &below_fluid,
-        )
-            && let Some(new_below) = self.get_new_liquid(world, fluid, &below)
+        ) && let Some(new_below) = self.get_new_liquid(world, fluid, &below)
             && self.can_be_replaced_with(&below_fluid, fluid, true)
             && self.can_hold_new(below_id, &new_below)
         {

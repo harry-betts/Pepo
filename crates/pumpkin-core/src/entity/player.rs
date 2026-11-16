@@ -3208,10 +3208,7 @@ impl Player {
         // Without this, 10 in-flight batches of up to 64 chunks each sit encoded in memory per slow client.
         let send_backlogged = match self.client.as_ref() {
             ClientPlatform::Java(java_client) => {
-                java_client
-                    .pending_bytes
-                    .load(Ordering::Relaxed)
-                    > CHUNK_SEND_PENDING_LIMIT
+                java_client.pending_bytes.load(Ordering::Relaxed) > CHUNK_SEND_PENDING_LIMIT
             }
             ClientPlatform::Bedrock(_) => false,
         };
@@ -6484,14 +6481,20 @@ impl Player {
         }
         // EquipmentSlot.VALUES order: main hand, off hand, feet, legs, chest, head
         let layout: [(usize, EquipmentSlot); 6] = [
-            (self.inventory.get_selected_slot() as usize, EquipmentSlot::MAIN_HAND),
+            (
+                self.inventory.get_selected_slot() as usize,
+                EquipmentSlot::MAIN_HAND,
+            ),
             (PlayerInventory::OFF_HAND_SLOT, EquipmentSlot::OFF_HAND),
             (36, EquipmentSlot::FEET),
             (37, EquipmentSlot::LEGS),
             (38, EquipmentSlot::CHEST),
             (39, EquipmentSlot::HEAD),
         ];
-        let before: Vec<ItemStack> = layout.iter().map(|(i, _)| self.inventory.get_slot(*i)).collect();
+        let before: Vec<ItemStack> = layout
+            .iter()
+            .map(|(i, _)| self.inventory.get_slot(*i))
+            .collect();
         let mut slots = before.clone();
         let player_arc = self.world().get_player_by_uuid(self.gameprofile.id);
         let server = self.world().server.upgrade();

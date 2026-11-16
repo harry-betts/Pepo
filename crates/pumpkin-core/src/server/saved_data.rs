@@ -1,0 +1,334 @@
+//! Server-wide saved data files that vanilla keeps next to `level.dat`: the scoreboard
+//! (`data/minecraft/scoreboard.dat`), custom boss bars (`data/minecraft/custom_boss_events.dat`),
+//! command storage (`data/<namespace>/command_storage.dat`) and each dimension's world border
+//! (`dimensions/<ns>/<path>/data/minecraft/world_border.dat`).
+
+use std::path::Path;
+
+use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
+use pumpkin_util::text::TextComponent;
+use pumpkin_util::version::JavaMinecraftVersion;
+use tracing::error;
+
+use super::Server;
+use crate::world::World;
+use crate::world::bossbar::{Bossbar, BossbarColor, BossbarDivisions, BossbarFlags};
+use crate::world::custom_bossbar::CustomBossbar;
+use crate::world::scoreboard::Scoreboard;
+
+const SCOREBOARD_FILE: &str = "scoreboard.dat";
+const BOSS_EVENTS_FILE: &str = "custom_boss_events.dat";
+const COMMAND_STORAGE_FILE: &str = "command_storage.dat";
+const WORLD_BORDER_FILE: &str = "world_border.dat";
+const DEFAULT_NAMESPACE: &str = "minecraft";
+
+/// The `data` compound of a `SavedData` file (`{DataVersion, data: {...}}`).
+fn read_saved_data(path: &Path) -> Option<NbtCompound> {
+    let file = std::fs::File::open(path).ok()?;
+    match pumpkin_nbt::nbt_compress::read_gzip_compound_tag(file) {
+        Ok(mut root) => match root.child_tags.remove("data") {
+            Some(NbtTag::Compound(data)) => Some(data),
+            _ => {
+                error!("Malformed {}", path.display());
+                None
+            }
+        },
+        Err(err) => {
+            error!("Failed to read {}: {err}", path.display());
+            None
+        }
+    }
+}
+
+fn write_saved_data(path: &Path, data_version: i32, data: NbtCompound) {
+    let result = (|| {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let mut root = NbtCompound::new();
+        root.put_int("DataVersion", data_version);
+        root.put_compound("data", data);
+        let temporary = path.with_extension("dat_new");
+        let file = std::fs::File::create(&temporary)?;
+        pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, std::io::BufWriter::new(file))
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        std::fs::rename(&temporary, path)
+    })();
+    if let Err(err) = result {
+        error!("Failed to save {}: {err}", path.display());
+    }
+}
+
+fn minecraft_data(world_path: &Path) -> std::path::PathBuf {
+    world_path.join("data").join(DEFAULT_NAMESPACE)
+}
+
+const BOSSBAR_COLORS: [(&str, BossbarColor); 7] = [
+    ("pink", BossbarColor::Pink),
+    ("blue", BossbarColor::Blue),
+    ("red", BossbarColor::Red),
+    ("green", BossbarColor::Green),
+    ("yellow", BossbarColor::Yellow),
+    ("purple", BossbarColor::Purple),
+    ("white", BossbarColor::White),
+];
+
+const BOSSBAR_OVERLAYS: [(&str, BossbarDivisions); 5] = [
+    ("progress", BossbarDivisions::NoDivision),
+    ("notched_6", BossbarDivisions::Notches6),
+    ("notched_10", BossbarDivisions::Notches10),
+    ("notched_12", BossbarDivisions::Notches12),
+    ("notched_20", BossbarDivisions::Notches20),
+];
+
+const BOSSBAR_FLAG_KEYS: [(&str, BossbarFlags); 3] = [
+    ("DarkenScreen", BossbarFlags::DARKEN_SKY),
+    ("PlayBossMusic", BossbarFlags::DRAGON_BAR),
+    ("CreateWorldFog", BossbarFlags::CREATE_FOG),
+];
+
+/// `CustomBossEvent.Packed`.
+fn bossbar_to_nbt(bar: &CustomBossbar) -> NbtCompound {
+    let mut c = NbtCompound::new();
+    c.put(
+        "Name",
+        bar.bossbar_data
+            .title
+            .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_3),
+    );
+    c.put_bool("Visible", bar.visible);
+    c.put_int("Value", bar.value);
+    c.put_int("Max", bar.max);
+    if let Some((name, _)) = BOSSBAR_COLORS
+        .iter()
+        .find(|(_, color)| *color == bar.bossbar_data.color)
+    {
+        c.put_string("Color", (*name).to_string());
+    }
+    if let Some((name, _)) = BOSSBAR_OVERLAYS
+        .iter()
+        .find(|(_, overlay)| *overlay == bar.bossbar_data.division)
+    {
+        c.put_string("Overlay", (*name).to_string());
+    }
+    for (key, flag) in BOSSBAR_FLAG_KEYS {
+        c.put_bool(key, bar.bossbar_data.flags.contains(flag));
+    }
+    c.put_list(
+        "Players",
+        bar.players.iter().map(|uuid| NbtTag::uuid(*uuid)).collect(),
+    );
+    c
+}
+
+fn bossbar_from_nbt(id: &str, c: &NbtCompound) -> CustomBossbar {
+    let title = c.get("Name").map_or_else(
+        || TextComponent::text(id.to_string()),
+        TextComponent::from_nbt,
+    );
+    let mut data = Bossbar::new(title);
+    let lookup = |key: &str| c.get_string(key);
+    if let Some(color) =
+        lookup("Color").and_then(|name| BOSSBAR_COLORS.iter().find(|(n, _)| *n == name))
+    {
+        data.color = color.1;
+    }
+    if let Some(overlay) =
+        lookup("Overlay").and_then(|name| BOSSBAR_OVERLAYS.iter().find(|(n, _)| *n == name))
+    {
+        data.division = overlay.1;
+    }
+    for (key, flag) in BOSSBAR_FLAG_KEYS {
+        if c.get_bool(key).unwrap_or(false) {
+            data.flags |= flag;
+        }
+    }
+    let mut bar = CustomBossbar::new(id.to_string(), data);
+    bar.visible = c.get_bool("Visible").unwrap_or(false);
+    bar.value = c.get_int("Value").unwrap_or(0);
+    bar.max = c.get_int("Max").unwrap_or(100);
+    bar.bossbar_data.health = if bar.max > 0 {
+        bar.value as f32 / bar.max as f32
+    } else {
+        0.0
+    };
+    bar.players = c
+        .get_list("Players")
+        .unwrap_or_default()
+        .iter()
+        .filter_map(NbtTag::extract_uuid)
+        .collect();
+    bar
+}
+
+/// `WorldBorder.Settings`.
+fn border_to_nbt(world: &World) -> NbtCompound {
+    let border = world
+        .worldborder
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut c = NbtCompound::new();
+    c.put_double("center_x", border.center_x);
+    c.put_double("center_z", border.center_z);
+    c.put_double("size", border.new_diameter);
+    c.put_long("lerp_time", 0);
+    c.put_double("lerp_target", border.new_diameter);
+    c.put_double("safe_zone", f64::from(border.buffer));
+    c.put_double("damage_per_block", f64::from(border.damage_per_block));
+    c.put_int("warning_blocks", border.warning_blocks);
+    c.put_int("warning_time", border.warning_time);
+    c
+}
+
+fn border_from_nbt(world: &World, c: &NbtCompound) {
+    let mut border = world
+        .worldborder
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let size = c
+        .get_double("lerp_target")
+        .or_else(|| c.get_double("size"))
+        .unwrap_or(border.new_diameter);
+    border.center_x = c.get_double("center_x").unwrap_or(border.center_x);
+    border.center_z = c.get_double("center_z").unwrap_or(border.center_z);
+    border.old_diameter = size;
+    border.new_diameter = size;
+    border.speed = 0;
+    border.buffer = c
+        .get_double("safe_zone")
+        .map_or(border.buffer, |v| v as f32);
+    border.damage_per_block = c
+        .get_double("damage_per_block")
+        .map_or(border.damage_per_block, |v| v as f32);
+    border.warning_blocks = c.get_int("warning_blocks").unwrap_or(border.warning_blocks);
+    border.warning_time = c.get_int("warning_time").unwrap_or(border.warning_time);
+}
+
+impl Server {
+    /// Loads the saved data files of a world folder into the freshly loaded worlds.
+    pub(crate) fn load_saved_data(&self, world_path: &Path) {
+        let worlds = self.worlds.load();
+        if let Some(overworld) = worlds.first()
+            && let Some(data) = read_saved_data(&minecraft_data(world_path).join(SCOREBOARD_FILE))
+        {
+            *overworld
+                .scoreboard
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Scoreboard::from_nbt(&data);
+        }
+        if let Some(data) = read_saved_data(&minecraft_data(world_path).join(BOSS_EVENTS_FILE)) {
+            let mut bars = self
+                .bossbars
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for (id, tag) in &data.child_tags {
+                if let NbtTag::Compound(c) = tag {
+                    bars.replace_bossbar(id.to_string(), bossbar_from_nbt(id, c));
+                }
+            }
+        }
+        if let Ok(namespaces) = std::fs::read_dir(world_path.join("data")) {
+            let mut storage = self
+                .command_storage
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for entry in namespaces.flatten() {
+                let namespace = entry.file_name().to_string_lossy().into_owned();
+                let Some(mut data) = read_saved_data(&entry.path().join(COMMAND_STORAGE_FILE))
+                else {
+                    continue;
+                };
+                let Some(NbtTag::Compound(contents)) = data.child_tags.remove("contents") else {
+                    continue;
+                };
+                for (path, tag) in contents.child_tags {
+                    if let NbtTag::Compound(value) = tag {
+                        storage.insert(format!("{namespace}:{path}"), value);
+                    }
+                }
+            }
+        }
+        for world in worlds.iter() {
+            let path = world
+                .level
+                .level_folder
+                .dim_folder
+                .join("data")
+                .join(DEFAULT_NAMESPACE)
+                .join(WORLD_BORDER_FILE);
+            if let Some(data) = read_saved_data(&path) {
+                border_from_nbt(world, &data);
+            }
+        }
+    }
+
+    /// Writes the scoreboard, custom boss bars, command storage and world borders.
+    pub(crate) fn save_saved_data(&self, world_path: &Path, data_version: i32) {
+        let worlds = self.worlds.load();
+        if let Some(overworld) = worlds.first() {
+            let data = overworld
+                .scoreboard
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .to_nbt();
+            write_saved_data(
+                &minecraft_data(world_path).join(SCOREBOARD_FILE),
+                data_version,
+                data,
+            );
+        }
+        let mut bars = NbtCompound::new();
+        for bar in self
+            .bossbars
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .custom_bossbars
+            .iter()
+        {
+            bars.put_compound(bar.0, bossbar_to_nbt(bar.1));
+        }
+        write_saved_data(
+            &minecraft_data(world_path).join(BOSS_EVENTS_FILE),
+            data_version,
+            bars,
+        );
+
+        let mut by_namespace: std::collections::BTreeMap<String, NbtCompound> =
+            std::collections::BTreeMap::new();
+        for (id, value) in self
+            .command_storage
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+        {
+            let (namespace, path) = id.split_once(':').unwrap_or((DEFAULT_NAMESPACE, id));
+            by_namespace
+                .entry(namespace.to_string())
+                .or_default()
+                .put_compound(path, value.clone());
+        }
+        for (namespace, contents) in by_namespace {
+            let mut data = NbtCompound::new();
+            data.put_compound("contents", contents);
+            write_saved_data(
+                &world_path
+                    .join("data")
+                    .join(namespace)
+                    .join(COMMAND_STORAGE_FILE),
+                data_version,
+                data,
+            );
+        }
+
+        for world in worlds.iter() {
+            let path = world
+                .level
+                .level_folder
+                .dim_folder
+                .join("data")
+                .join(DEFAULT_NAMESPACE)
+                .join(WORLD_BORDER_FILE);
+            write_saved_data(&path, data_version, border_to_nbt(world));
+        }
+    }
+}

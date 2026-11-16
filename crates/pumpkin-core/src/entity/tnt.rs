@@ -9,13 +9,11 @@ use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
-use std::{
-    sync::{
-        Arc,
-        atomic::{
-            AtomicU32,
-            Ordering::{self, Relaxed},
-        },
+use std::sync::{
+    Arc,
+    atomic::{
+        AtomicU32,
+        Ordering::{self, Relaxed},
     },
 };
 

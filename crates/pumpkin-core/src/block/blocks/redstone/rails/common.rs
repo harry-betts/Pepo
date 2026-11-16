@@ -219,12 +219,7 @@ impl<'a> RailState<'a> {
     /// Vanilla `RailState.place`.
     pub(super) fn place(&mut self, has_signal: bool, first: bool, default_shape: RailShape) {
         let p = self.pos;
-        let (np, sp, wp, ep) = (
-            off(&p, NORTH),
-            off(&p, SOUTH),
-            off(&p, WEST),
-            off(&p, EAST),
-        );
+        let (np, sp, wp, ep) = (off(&p, NORTH), off(&p, SOUTH), off(&p, WEST), off(&p, EAST));
         let n = self.has_neighbor_rail(&np);
         let s = self.has_neighbor_rail(&sp);
         let w = self.has_neighbor_rail(&wp);

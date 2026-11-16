@@ -331,13 +331,11 @@ macro_rules! impl_inventory_for_cooking {
             ) -> bool {
                 match slot {
                     2 => false,
-                    1 => {
-                        stack
-                            .get_data_component::<pumpkin_data::data_component_impl::CookingFuelImpl>()
-                            .is_some()
-                            || (stack.item == &pumpkin_data::item::Item::BUCKET
-                                && self.get_stack(1).item != &pumpkin_data::item::Item::BUCKET)
-                    }
+                    1 => stack
+                        .get_data_component::<pumpkin_data::data_component_impl::CookingFuelImpl>()
+                        .is_some()
+                        || (stack.item == &pumpkin_data::item::Item::BUCKET
+                            && self.get_stack(1).item != &pumpkin_data::item::Item::BUCKET),
                     _ => true,
                 }
             }

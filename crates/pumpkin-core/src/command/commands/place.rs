@@ -150,7 +150,10 @@ impl CommandExecutor for PlaceTemplateExecutor {
             );
         };
 
-        let rotation = match context.get_argument::<String>("rotation").map(String::as_str) {
+        let rotation = match context
+            .get_argument::<String>("rotation")
+            .map(String::as_str)
+        {
             Ok("clockwise_90") => Rotation::Clockwise90,
             Ok("180") => Rotation::Rotate180,
             Ok("counterclockwise_90") => Rotation::CounterClockwise90,
@@ -199,10 +202,11 @@ impl CommandExecutor for PlaceJigsawExecutor {
         let target = context.get_argument::<Identifier>("target")?.to_string();
         let max_depth = *context.get_argument::<i32>("max_depth")?;
 
-        let block_pos = BlockPosArgumentType::get_block_pos(context, "position").unwrap_or_else(|_| {
-            let p = context.source.position;
-            BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
-        });
+        let block_pos =
+            BlockPosArgumentType::get_block_pos(context, "position").unwrap_or_else(|_| {
+                let p = context.source.position;
+                BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
+            });
 
         let (_piece_count, placer) = {
             let seed = hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64;
@@ -548,12 +552,12 @@ impl CommandExecutor for PlaceFeatureExecutor {
         let feature_id = context.get_argument::<Identifier>("feature")?;
         let feature_name = feature_id.to_string();
 
-        let configured_key = pumpkin_data::configured_feature::ConfiguredFeature::from_name(
-            &feature_name,
-        )
-        .ok_or_else(|| {
-            FEATURE_INVALID.create_without_context(TextComponent::text(feature_name.clone()))
-        })?;
+        let configured_key =
+            pumpkin_data::configured_feature::ConfiguredFeature::from_name(&feature_name)
+                .ok_or_else(|| {
+                    FEATURE_INVALID
+                        .create_without_context(TextComponent::text(feature_name.clone()))
+                })?;
         let configured = CONFIGURED_FEATURES.get(&configured_key).ok_or_else(|| {
             FEATURE_INVALID.create_without_context(TextComponent::text(feature_name.clone()))
         })?;

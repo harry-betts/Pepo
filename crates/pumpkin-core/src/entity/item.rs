@@ -436,7 +436,11 @@ impl ItemEntity {
         self.pickup_delay
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |val| {
                 // vanilla: `if (pickupDelay > 0 && pickupDelay != 32767) --pickupDelay`
-                Some(if val > 0 && val != NEVER_PICKUP_DELAY { val - 1 } else { val })
+                Some(if val > 0 && val != NEVER_PICKUP_DELAY {
+                    val - 1
+                } else {
+                    val
+                })
             })
             .ok();
     }
@@ -452,9 +456,13 @@ impl ItemEntity {
                 velo.y += f64::from(5.0e-4_f32);
             }
         };
-        if entity.touching_water.load(Ordering::SeqCst) && entity.water_height.load() > f64::from(0.1_f32) {
+        if entity.touching_water.load(Ordering::SeqCst)
+            && entity.water_height.load() > f64::from(0.1_f32)
+        {
             fluid(&mut velo, 0.99);
-        } else if entity.touching_lava.load(Ordering::SeqCst) && entity.lava_height.load() > f64::from(0.1_f32) {
+        } else if entity.touching_lava.load(Ordering::SeqCst)
+            && entity.lava_height.load() > f64::from(0.1_f32)
+        {
             fluid(&mut velo, 0.95);
         } else {
             velo.y -= <Self as EntityBase>::get_gravity(self);
@@ -892,13 +900,14 @@ impl EntityBase for ItemEntity {
         }
 
         // Vanilla stores Age as a short
-        self.item_age
-            .store(i32::from(nbt.get_short("Age").unwrap_or(0)), Ordering::Relaxed);
+        self.item_age.store(
+            i32::from(nbt.get_short("Age").unwrap_or(0)),
+            Ordering::Relaxed,
+        );
 
         // Vanilla stores PickupDelay as a short
         if let Some(delay) = nbt.get_short("PickupDelay") {
-            self.pickup_delay
-                .store(i32::from(delay), Ordering::Relaxed);
+            self.pickup_delay.store(i32::from(delay), Ordering::Relaxed);
         }
 
         // Vanilla stores Health as a short

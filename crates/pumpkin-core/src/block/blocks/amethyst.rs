@@ -81,7 +81,8 @@ pub struct BuddingAmethystBlock;
 impl BlockBehaviour for BuddingAmethystBlock {
     fn random_tick(&self, args: RandomTickArgs<'_>) {
         if args.world.random_int(5) == 0 {
-            let grow_direction = ALL_DIRECTIONS[args.world.random_int(ALL_DIRECTIONS.len() as i32) as usize];
+            let grow_direction =
+                ALL_DIRECTIONS[args.world.random_int(ALL_DIRECTIONS.len() as i32) as usize];
             let grow_pos = args.position.offset(grow_direction.to_offset());
             let (relative_block, relative_state) = args.world.get_block_and_state(&grow_pos);
             let relative_state_id = relative_state.id;

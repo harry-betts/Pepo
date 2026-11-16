@@ -56,7 +56,9 @@ impl BatEntity {
         if crate::entity::spawn_rand::next_bool() {
             return false;
         }
-        if i32::from(world.get_max_local_raw_brightness(pos)) > crate::entity::spawn_rand::next_int(4) {
+        if i32::from(world.get_max_local_raw_brightness(pos))
+            > crate::entity::spawn_rand::next_int(4)
+        {
             return false;
         }
         let below_pos = BlockPos::new(pos.0.x, pos.0.y - 1, pos.0.z);
@@ -199,7 +201,8 @@ impl BatEntity {
 
 impl Mob for BatEntity {
     fn get_ambient_sound(&self) -> Option<Sound> {
-        (!self.is_roosting() || crate::entity::spawn_rand::next_int(4) == 0).then_some(Sound::EntityBatAmbient)
+        (!self.is_roosting() || crate::entity::spawn_rand::next_int(4) == 0)
+            .then_some(Sound::EntityBatAmbient)
     }
 
     fn should_check_fall_damage(&self) -> bool {

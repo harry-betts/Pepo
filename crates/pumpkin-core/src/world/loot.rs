@@ -393,10 +393,14 @@ fn with_loot_random<R>(
     f: impl FnOnce(&mut RandomGenerator) -> R,
 ) -> R {
     if seed != 0 {
-        return f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(seed as u64)));
+        return f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(
+            seed as u64,
+        )));
     }
     let Some(world) = params.world else {
-        return f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(get_seed())));
+        return f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(
+            get_seed(),
+        )));
     };
     if let Some(sequence) = random_sequence
         && let Some(server) = world.server.upgrade()
@@ -467,7 +471,8 @@ pub fn apply_dynamic_item_modifier(
 ) -> ItemStack {
     with_loot_random(None, seed, params, |rng| {
         let taken = std::mem::replace(rng, RandomGenerator::Legacy(LegacyRand::from_seed(0)));
-        let (stack, back) = generation::apply_dynamic_item_modifier(stack, functions, taken, params);
+        let (stack, back) =
+            generation::apply_dynamic_item_modifier(stack, functions, taken, params);
         *rng = back;
         stack
     })
