@@ -858,7 +858,7 @@ def full_script(instances):
 
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\")
-_FB = re.compile(r"#FB([BE])(\d+)")
+_FB = re.compile(r"for #fb([be]) to (\d+)")
 
 
 def extract_feedback(lines, vanilla):
@@ -870,10 +870,12 @@ def extract_feedback(lines, vanilla):
             m = re.match(r"^\[[^\]]*\] \[[^\]]*\]: (.*)$", line)
             if not m:
                 continue
+            if not m.group(1).startswith("System chat: "):
+                continue  # server log noise (serialization errors, ...), not command feedback
             line = m.group(1).removeprefix("System chat: ")
         mk = _FB.search(line)
         if mk:
-            if mk.group(1) == "B":
+            if mk.group(1) == "b":
                 cur = out.setdefault(int(mk.group(2)), [])
             else:
                 cur = None
@@ -943,6 +945,7 @@ def vanilla_run(root, seed, instances, fresh):
         srv.stop()
     marker.write_text("ok")
     (root / "feedback.json").write_text(json.dumps(extract_feedback(srv.log, vanilla=True)))
+    (root / "console.log").write_text("".join(srv.log))
     return root / "world"
 
 
@@ -1145,8 +1148,12 @@ def _shard_job(si):
         except Exception as e:
             vf, pf = {}, {}
             print(f"  note: no feedback files ({e!r})", flush=True)
+        dump = os.environ.get("CMDX_FEEDBACK_DUMP")
         for idx, (name, build, ticks) in enumerate(instances):
             ox = str(idx * 16 + 2)
+            if dump and name.startswith("cmdx_"):
+                with open(dump, "a") as fh:
+                    fh.write(json.dumps([name, vf.get(ox), pf.get(ox), next((c.split(" run ", 1)[1] for c in build(int(ox)) if c.startswith("execute store success score #s")), "")]) + "\n")
             if name.startswith("cmdx_") and (name, ticks) not in unstable and vf.get(ox, []) != pf.get(ox, []):
                 bad_list.append((name, ticks, [(("feedback",), " | ".join(vf.get(ox, [])) or "<none>", " | ".join(pf.get(ox, [])) or "<none>")]))
     return si, len(instances), bad_list, perr, sorted(unstable)

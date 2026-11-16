@@ -119,7 +119,7 @@ fn execute_at_modifier(context: &CommandContext) -> crate::command::node::Redire
         let entity = target.get_entity();
         let mut source = context.source.as_ref().clone();
         source.position = entity.pos.load();
-        source.rotation = Vector2::new(entity.yaw.load(), entity.pitch.load());
+        source.rotation = Vector2::new(entity.pitch.load(), entity.yaw.load());
         source.world = Some(entity.world.load().clone());
         sources.push(Arc::new(source));
     }
@@ -205,7 +205,7 @@ fn execute_rotated_as_modifier(
     for target in targets {
         let entity = target.get_entity();
         let mut source = context.source.as_ref().clone();
-        source.rotation = Vector2::new(entity.yaw.load(), entity.pitch.load());
+        source.rotation = Vector2::new(entity.pitch.load(), entity.yaw.load());
         sources.push(Arc::new(source));
     }
     Ok(sources)
@@ -340,17 +340,8 @@ fn execute_facing_modifier(
     context: &CommandContext,
 ) -> crate::command::node::RedirectModifierResult {
     let pos = Vec3ArgumentType::get_vector3(context, "pos")?;
-    let mut source = context.source.as_ref().clone();
-
-    let dx = pos.x - source.position.x;
-    let dy = pos.y - source.position.y;
-    let dz = pos.z - source.position.z;
-
-    let xz_dist = dx.hypot(dz);
-    let yaw = (dz.atan2(dx).to_degrees() as f32) - 90.0;
-    let pitch = -(dy.atan2(xz_dist).to_degrees() as f32);
-
-    source.rotation = Vector2::new(yaw, pitch);
+    // vanilla `CommandSourceStack.facing`: from the source's anchor, rotation is (pitch, yaw)
+    let source = context.source.as_ref().clone().with_looking_at_pos(pos);
     Ok(vec![Arc::new(source)])
 }
 
@@ -359,24 +350,18 @@ fn execute_facing_entity_modifier(
 ) -> crate::command::node::RedirectModifierResult {
     let targets = EntityArgumentType::get_optional_entities(context, "targets")?;
     let anchor = EntityAnchorArgumentType::get(context, "anchor")?;
-    let mut sources = Vec::new();
-
-    for target in targets {
-        let target_pos = anchor.position_at_entity(target.get_entity());
-        let mut source = context.source.as_ref().clone();
-
-        let dx = target_pos.x - source.position.x;
-        let dy = target_pos.y - source.position.y;
-        let dz = target_pos.z - source.position.z;
-
-        let xz_dist = dx.hypot(dz);
-        let yaw = (dz.atan2(dx).to_degrees() as f32) - 90.0;
-        let pitch = -(dy.atan2(xz_dist).to_degrees() as f32);
-
-        source.rotation = Vector2::new(yaw, pitch);
-        sources.push(Arc::new(source));
-    }
-    Ok(sources)
+    Ok(targets
+        .iter()
+        .map(|target| {
+            Arc::new(
+                context
+                    .source
+                    .as_ref()
+                    .clone()
+                    .with_looking_at_entity(target, anchor),
+            )
+        })
+        .collect())
 }
 
 fn execute_if_block_modifier(

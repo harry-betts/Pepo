@@ -103,6 +103,15 @@ fn nbt_to_json(tag: &NbtTag) -> Option<Value> {
 }
 
 /// Vanilla `StyleArgument`: SNBT decoded with the style codec at parse time.
+/// Vanilla `Objective.getFormattedDisplayName`: the display name in square brackets.
+fn bracket(display_name: TextComponent) -> TextComponent {
+    TextComponent::translate_cross(
+        translation::java::CHAT_SQUARE_BRACKETS,
+        translation::java::CHAT_SQUARE_BRACKETS,
+        [display_name],
+    )
+}
+
 struct StyleArgumentType;
 
 impl crate::command::argument_types::argument_type::ArgumentType<crate::command::CommandSource>
@@ -196,7 +205,7 @@ impl CommandExecutor for ObjectivesAddExecutor {
             TextComponent::translate_cross(
                 translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_ADD_SUCCESS,
                 translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_ADD_SUCCESS,
-                [display_name_clone],
+                [bracket(display_name_clone)],
             ),
             true,
         );
@@ -242,7 +251,7 @@ impl PlayersEnableExecutor {
             return Err(INVALID_ENABLE_ERROR.create_without_context());
         }
 
-        let objective_display_name = objective.display_name.clone();
+        let objective_display_name = bracket(objective.display_name.clone());
         let mut enabled_holders = Vec::new();
         for holder in holders {
             let player_name = &holder.name;
@@ -310,9 +319,9 @@ impl CommandExecutor for ObjectivesRemoveExecutor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let display_name =
-            ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name_owned)?
+            bracket(ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name_owned)?
                 .display_name
-                .clone();
+                .clone());
 
         scoreboard.remove_objective(&world, &objective_name_owned);
 
@@ -367,7 +376,7 @@ impl CommandExecutor for ObjectivesListExecutor {
             if i > 0 {
                 list = list.add_child(TextComponent::text(", "));
             }
-            list = list.add_child(scoreboard.get_objectives()[*name].display_name.clone());
+            list = list.add_child(bracket(scoreboard.get_objectives()[*name].display_name.clone()));
         }
         drop(scoreboard);
         context.source.send_feedback(
@@ -401,7 +410,7 @@ impl CommandExecutor for PlayersListExecutor {
                 .filter_map(|(objective, score)| {
                     scoreboard
                         .get_objective(objective)
-                        .map(|o| (objective.clone(), score.value.0, o.display_name.clone()))
+                        .map(|o| (objective.clone(), score.value.0, bracket(o.display_name.clone())))
                 })
                 .collect();
             entries.sort_by(|a, b| a.0.cmp(&b.0));
@@ -772,7 +781,7 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_RENDERTYPE,
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_RENDERTYPE,
-                    [objective.display_name.clone()],
+                    [bracket(objective.display_name.clone())],
                 )
             }
             ModifyKind::NumberFormatClear => {
@@ -780,7 +789,7 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_CLEAR,
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_CLEAR,
-                    [objective.display_name.clone()],
+                    [bracket(objective.display_name.clone())],
                 )
             }
             ModifyKind::NumberFormatBlank => {
@@ -788,7 +797,7 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
-                    [objective.display_name.clone()],
+                    [bracket(objective.display_name.clone())],
                 )
             }
             ModifyKind::NumberFormatFixed => {
@@ -797,7 +806,7 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
-                    [objective.display_name.clone()],
+                    [bracket(objective.display_name.clone())],
                 )
             }
             ModifyKind::NumberFormatStyled => {
@@ -806,7 +815,7 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_OBJECTIVEFORMAT_SET,
-                    [objective.display_name.clone()],
+                    [bracket(objective.display_name.clone())],
                 )
             }
         };
@@ -936,9 +945,9 @@ impl CommandExecutor for PlayersSetExecutor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let display_name =
-            ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
+            bracket(ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
                 .display_name
-                .clone();
+                .clone());
         for holder in &holders {
             scoreboard.set_score_value_with_display_name(
                 &world,
@@ -1017,7 +1026,7 @@ impl PlayersGetExecutor {
                 [
                     holder.display_name,
                     TextComponent::text(value.to_string()),
-                    objective.display_name.clone(),
+                    bracket(objective.display_name.clone()),
                 ],
             ),
         ))
@@ -1046,9 +1055,9 @@ impl CommandExecutor for PlayersAddRemoveExecutor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let display_name =
-            ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
+            bracket(ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
                 .display_name
-                .clone();
+                .clone());
         let mut result: i32 = 0;
         for holder in &holders {
             result = result.wrapping_add(scoreboard.add_score_with_display_name(
@@ -1117,9 +1126,9 @@ impl CommandExecutor for PlayersResetExecutor {
         if self.has_objective {
             let objective_name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
             let display_name =
-                ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name)?
+                bracket(ObjectiveArgumentType::objective_or_error(&scoreboard, &objective_name)?
                     .display_name
-                    .clone();
+                    .clone());
             for holder in &holders {
                 scoreboard.remove_score(&world, &holder.name, &objective_name);
             }
@@ -1187,9 +1196,9 @@ impl CommandExecutor for PlayersOperationExecutor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let display_name =
-            ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
+            bracket(ObjectiveArgumentType::writable_objective_or_error(&scoreboard, &objective_name)?
                 .display_name
-                .clone();
+                .clone());
         ObjectiveArgumentType::objective_or_error(&scoreboard, &source_objective)?;
 
         let result = Self::apply(

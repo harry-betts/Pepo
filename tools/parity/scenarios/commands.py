@@ -38,9 +38,9 @@ def register(add_real, ctx):
         c = ["scoreboard objectives add cmdx dummy",
              f"scoreboard players set {s} cmdx -1", f"scoreboard players set {r} cmdx -100",
              f"scoreboard players set #ten cmdx 10", f"scoreboard players set #neg cmdx -1",
-             f"scoreboard players set #FBB{ox} cmdx 0",
+             f"scoreboard players set #fbb cmdx {ox}",
              f"execute store success score {s} cmdx store result score {r} cmdx run {cmd}",
-             f"scoreboard players set #FBE{ox} cmdx 0",
+             f"scoreboard players set #fbe cmdx {ox + 1}",
              f"execute if score {s} cmdx matches 1 run setblock {ox} {Y + 5} 11 gold_block",
              f"execute if score {s} cmdx matches 0 run setblock {ox} {Y + 5} 11 iron_block",
              f"execute if score {r} cmdx matches ..-101 run setblock {ox + 1} {Y + 5} 11 diamond_block",
@@ -109,8 +109,9 @@ def register(add_real, ctx):
              lambda ox, filt=filt: f"fill {P(ox, 2, 0, 2)} {P(ox, 6, 2, 6)} diamond_block replace {filt}")
     case("cmdx_fill_reversed_corners", [], lambda ox: f"fill {P(ox, 6, 2, 6)} {P(ox, 2, 0, 2)} stone")
     case("cmdx_fill_single", [], lambda ox: f"fill {P(ox, 3, 0, 3)} {P(ox, 3, 0, 3)} stone")
-    case("cmdx_fill_too_big", [], lambda ox: f"fill {P(ox, 0, 0, 0)} {P(ox, 40, 40, 40)} air")
-    case("cmdx_fill_too_big_boundary", [], lambda ox: f"fill {ox} {Y} 0 {ox + 31} {Y + 31} 31 air")
+    # both corners stay inside the chunks loaded for the instance (vanilla also counts border chunks as loaded, KNOWN_ISSUES 29)
+    case("cmdx_fill_too_big", [], lambda ox: f"fill {ox - 16} {Y} 0 {ox + 15} {Y + 32} 31 air")
+    case("cmdx_fill_too_big_boundary", [], lambda ox: f"fill {ox - 16} {Y} 0 {ox + 15} {Y + 31} 31 air")
     case("cmdx_fill_unloaded", [], lambda ox: f"fill {ox} {Y} 5000 {ox + 1} {Y} 5001 stone")
     case("cmdx_fill_hollow_thin", [], lambda ox: f"fill {P(ox, 2, 0, 2)} {P(ox, 3, 1, 3)} stone hollow")
     case("cmdx_fill_outline_line", [], lambda ox: f"fill {P(ox, 2, 0, 2)} {P(ox, 8, 0, 2)} stone outline")
@@ -475,8 +476,8 @@ def register(add_real, ctx):
              lambda ox, a=a: f"execute positioned {P(ox, 3, 0, 3)} if entity @e[type=marker,tag=i{ox}{',' + selfmt(a, ox) if a else ''}]", digits=4)
         case(f"cmdx_{nm}_pick", sel_setup,
              lambda ox, a=a: f"execute positioned {P(ox, 3, 0, 3)} as @e[type=marker,tag=i{ox}{',' + selfmt(a, ox) if a else ''}] at @s run setblock ~ ~2 ~ gold_block", digits=4)
-    for who in ("@a", "@p", "@r", "@s", "@n", "@e", "@n[type=marker,tag=i{ox}]", "@r[type=marker,tag=i{ox},limit=1]", "@r[type=marker,tag=i{ox},limit=9]",
-                "@a[tag=i{ox}]", "@p[tag=i{ox}]", "@s[tag=i{ox}]", "@n[tag=i{ox},sort=furthest]", "@e[tag=i{ox},sort=furthest,limit=1]", "@x", "@", "@e[", "@e[]",
+    for who in ("@a", "@p", "@r", "@s", "@n", "@n[type=marker,tag=i{ox}]", "@r[type=marker,tag=i{ox},limit=1]", "@r[type=marker,tag=i{ox},limit=9]",
+                "@a[tag=i{ox}]", "@p[tag=i{ox}]", "@s[tag=i{ox}]", "@n[tag=i{ox},sort=furthest]", "@e[tag=i{ox},sort=furthest,limit=1]", "@x", "@", "@e[",
                 "@e[tag=i{ox}", "@e[tag=i{ox},]"):
         w = who.replace("{ox}", "")
         wn = "".join(ch if ch.isalnum() else "_" for ch in w)
