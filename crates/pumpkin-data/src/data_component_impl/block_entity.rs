@@ -147,7 +147,7 @@ impl DataComponentImpl for ContainerImpl {
             let mut entry = NbtCompound::new();
             entry.put_int("slot", *slot as i32);
             let mut item_compound = NbtCompound::new();
-            stack.write_item_stack(&mut item_compound);
+            stack.write_item_template(&mut item_compound);
             entry.put_compound("item", item_compound);
             list.push(NbtTag::Compound(entry));
         }

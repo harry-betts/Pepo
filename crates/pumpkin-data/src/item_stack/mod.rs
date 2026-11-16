@@ -931,6 +931,15 @@ impl ItemStack {
         false
     }
 
+    /// Writes the stack like vanilla's `ItemStackTemplate` codec (bundle and container contents), which always
+    /// writes `components`, unlike `ItemStack.CODEC`.
+    pub fn write_item_template(&self, compound: &mut NbtCompound) {
+        self.write_item_stack(compound);
+        if !compound.has("components") {
+            compound.put_compound("components", NbtCompound::new());
+        }
+    }
+
     pub fn write_item_stack(&self, compound: &mut NbtCompound) {
         // Minecraft 1.21.4 uses "id" as string with namespaced ID (minecraft:diamond_sword)
         compound.put_string("id", format!("minecraft:{}", self.item.registry_key));
