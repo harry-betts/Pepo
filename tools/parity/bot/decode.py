@@ -43,6 +43,29 @@ def _particle(b):
     return PARTICLES[pid] if pid < len(PARTICLES) else pid
 
 
+# particle types whose network options are a single int colour (ColorParticleOption); option-less types need
+# nothing; any other type stops the metadata decoder (its options are not modelled here)
+_COLOR_PARTICLES = {"entity_effect", "tinted_leaves"}
+_PLAIN_PARTICLES = {"angry_villager", "happy_villager", "heart", "smoke", "flame", "witch", "poof", "crit", "note",
+                    "portal", "enchant", "cloud", "end_rod", "bubble", "splash", "large_smoke", "explosion",
+                    "explosion_emitter", "firework", "fishing", "lava", "mycelium", "rain", "soul", "squid_ink",
+                    "glow_squid_ink", "totem_of_undying", "white_ash", "ash", "dripping_water", "falling_water"}
+
+
+def _particle_list(b):
+    out = []
+    for _ in range(b.varint()):
+        pid = b.varint()
+        name = PARTICLES[pid] if pid < len(PARTICLES) else pid
+        if name in _COLOR_PARTICLES:
+            out.append((name, b.i32()))
+        elif name in _PLAIN_PARTICLES:
+            out.append(name)
+        else:
+            raise ValueError(f"particle {name} options not decoded")
+    return tuple(out)
+
+
 def _meta_value(b, t):
     name = META_TYPES.get(t, t)
     if name == "byte":
@@ -77,6 +100,8 @@ def _meta_value(b, t):
         return b.blockpos() if b.bool() else None
     if name == "optional_living_entity_reference":
         return b.uuid() if b.bool() else None
+    if name == "particles":
+        return _particle_list(b)
     if name == "villager_data":
         return (b.varint(), b.varint(), b.varint())
     if name == "optional_global_pos":

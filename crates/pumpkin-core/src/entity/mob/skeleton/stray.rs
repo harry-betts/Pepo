@@ -33,4 +33,11 @@ impl Mob for StraySkeletonEntity {
     fn get_mob_entity(&self) -> &MobEntity {
         &self.entity.mob_entity
     }
+
+    fn get_arrow(
+        &self,
+        arrow: crate::entity::projectile::arrow::ArrowEntity,
+    ) -> crate::entity::projectile::arrow::ArrowEntity {
+        super::tip_arrow(arrow, "minecraft:slowness", 600)
+    }
 }
