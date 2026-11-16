@@ -466,7 +466,8 @@ fn binomial_stem_count_is_not_a_uniform_range() {
         ..Default::default()
     };
     let mut total = 0u32;
-    for seed in 0..2048 {
+    // seed 0 means "no explicit seed" (vanilla `withOptionalRandomSeed`)
+    for seed in 1..=2048 {
         let drops = table.generate_loot_with_context(seed, &params);
         let loaded = generate_dynamic_loot_with_context(&dynamic, seed, &params);
         let count: u32 = drops.iter().map(|stack| u32::from(stack.item_count)).sum();
@@ -716,7 +717,7 @@ async fn double_plants_keep_their_adjacent_half_location_checks() {
 #[test]
 fn negative_uniform_bonus_multiplier_keeps_the_base_count() {
     for seed in 0..32 {
-        let mut rng = LegacyRand::from_seed(seed);
+        let mut rng = RandomGenerator::Legacy(LegacyRand::from_seed(seed));
         assert_eq!(
             apply_bonus_formula(2, LootBonusFormula::UniformBonusCount(-3), 3, &mut rng),
             2

@@ -764,6 +764,11 @@ pub struct SuspiciousStewEffect {
     pub duration: i32,
 }
 
+impl SuspiciousStewEffect {
+    /// Vanilla `SuspiciousStewEffects.Entry` default `duration` (ticks).
+    pub const DEFAULT_DURATION: i32 = 160;
+}
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct SuspiciousStewEffectsImpl {
     pub effects: Cow<'static, [SuspiciousStewEffect]>,
@@ -782,7 +787,9 @@ impl SuspiciousStewEffectsImpl {
                         let effect = tag.extract_compound()?;
                         Some(SuspiciousStewEffect {
                             effect: Cow::Owned(effect.get_string("id")?.to_owned()),
-                            duration: effect.get_int("duration").unwrap_or(160),
+                            duration: effect
+                                .get_int("duration")
+                                .unwrap_or(SuspiciousStewEffect::DEFAULT_DURATION),
                         })
                     })
                     .collect(),
@@ -798,7 +805,10 @@ impl DataComponentImpl for SuspiciousStewEffectsImpl {
                 .map(|effect| {
                     let mut nbt = NbtCompound::new();
                     nbt.put_string("id", effect.effect.to_string());
-                    nbt.put_int("duration", effect.duration);
+                    // `lenientOptionalFieldOf("duration", 160)`: the default is not written
+                    if effect.duration != SuspiciousStewEffect::DEFAULT_DURATION {
+                        nbt.put_int("duration", effect.duration);
+                    }
                     NbtTag::Compound(nbt)
                 })
                 .collect(),

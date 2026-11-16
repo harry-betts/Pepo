@@ -135,7 +135,7 @@ fn handle_beehive(
                     tool: Some(item.clone()),
                     ..Default::default()
                 };
-                crate::world::loot::generate_loot_from_handle(&handle, rand::random(), &params)
+                crate::world::loot::generate_loot_from_handle(&handle, 0, &params)
             },
         );
     if let Some(player_arc) = world.get_player_by_uuid(player.gameprofile.id)
@@ -219,7 +219,7 @@ fn handle_pumpkin(
                     tool: Some(item.clone()),
                     ..Default::default()
                 };
-                crate::world::loot::generate_loot_from_handle(&handle, rand::random(), &params)
+                crate::world::loot::generate_loot_from_handle(&handle, 0, &params)
             },
         );
         for drop_stack in drops {

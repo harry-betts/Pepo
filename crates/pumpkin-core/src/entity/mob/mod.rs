@@ -1279,7 +1279,7 @@ pub(crate) fn drop_from_gift_loot_table(
         ..Default::default()
     };
     let drops =
-        crate::world::loot::generate_loot_from_handle(&table, mob.get_random().random(), &params);
+        crate::world::loot::generate_loot_from_handle(&table, 0, &params);
     let mut dropped = false;
     for stack in drops {
         let mut drop_event =

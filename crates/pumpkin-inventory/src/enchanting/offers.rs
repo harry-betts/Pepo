@@ -79,7 +79,7 @@ pub fn available_from(
 
 /// `WeightedRandom.getRandomItem`: `None` when the list is empty or all weights are zero.
 fn pick_weighted(
-    random: &mut LegacyRand,
+    random: &mut impl RandomImpl,
     list: &[(&'static Enchantment, i32)],
 ) -> Option<(&'static Enchantment, i32)> {
     let total: i32 = list.iter().map(|(e, _)| e.weight).sum();
@@ -98,7 +98,7 @@ fn pick_weighted(
 
 /// `EnchantmentHelper.selectEnchantment` (the random must already be seeded).
 pub fn select_enchantments(
-    random: &mut LegacyRand,
+    random: &mut impl RandomImpl,
     item: &ItemStack,
     cost: i32,
 ) -> Vec<(&'static Enchantment, i32)> {
@@ -107,7 +107,7 @@ pub fn select_enchantments(
 
 /// `EnchantmentHelper.selectEnchantments` with explicit candidates.
 pub fn select_enchantments_from(
-    random: &mut LegacyRand,
+    random: &mut impl RandomImpl,
     item: &ItemStack,
     cost: i32,
     candidate_pool: &[&'static Enchantment],

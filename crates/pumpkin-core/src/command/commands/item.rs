@@ -410,7 +410,7 @@ impl CommandExecutor for ItemSetExecutor {
                         crate::world::loot::apply_dynamic_item_modifier(
                             stack,
                             &functions,
-                            rand::random::<i64>(),
+                            0,
                             &params,
                         )
                     })
@@ -584,7 +584,7 @@ impl CommandExecutor for ItemModifyExecutor {
                     let modified = crate::world::loot::apply_dynamic_item_modifier(
                         stack,
                         &functions,
-                        rand::random::<i64>(),
+                        0,
                         &params,
                     );
                     changed += put_entity_slot(target.as_ref(), slot, modified);
@@ -645,7 +645,7 @@ impl CommandExecutor for ItemModifyExecutor {
                     crate::world::loot::apply_dynamic_item_modifier(
                         stack,
                         &functions,
-                        rand::random::<i64>(),
+                        0,
                         &params,
                     ),
                 );
@@ -707,7 +707,7 @@ impl CommandExecutor for ItemFromExecutor {
                 crate::world::loot::apply_dynamic_item_modifier(
                     stack,
                     &functions,
-                    rand::random::<i64>(),
+                    0,
                     &params,
                 )
             })

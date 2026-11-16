@@ -363,7 +363,7 @@ def run_pumpkin(script_path, out_path, vwork):
     root.mkdir(parents=True)
     shutil.copy(vwork / "world" / "level.dat", root / "level.dat")
     if (vwork / "world" / "data").exists():
-        shutil.copytree(vwork / "world" / "data", root / "data")
+        shutil.copytree(vwork / "world" / "data", root / "data", ignore=shutil.ignore_patterns("random_sequences.dat"))
     cmd = [str(lab.probe_binary()), "spawn_rules", str(root), str(script_path), str(out_path)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode or not Path(out_path).exists():

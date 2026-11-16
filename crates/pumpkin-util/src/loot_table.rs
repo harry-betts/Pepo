@@ -431,6 +431,8 @@ impl From<LootPool> for DynamicLootPool {
 pub struct DynamicLootTable {
     pub pools: Vec<DynamicLootPool>,
     pub functions: Vec<DynamicLootFunction>,
+    /// The table's `random_sequence` (vanilla `LootTable.randomSequence`).
+    pub random_sequence: Option<String>,
 }
 
 impl From<&LootTable> for DynamicLootTable {
@@ -448,6 +450,7 @@ impl From<&LootTable> for DynamicLootTable {
                 .cloned()
                 .map(DynamicLootFunction::from)
                 .collect(),
+            random_sequence: None,
         }
     }
 }
