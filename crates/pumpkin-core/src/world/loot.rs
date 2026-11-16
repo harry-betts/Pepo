@@ -605,24 +605,36 @@ fn shuffle_and_split_items(
     available_slots: usize,
     rng: &mut LegacyRand,
 ) {
+    // `iterator.remove()` keeps the order of the remaining stacks.
     let mut splittable: Vec<ItemStack> = Vec::new();
-    let mut i = 0;
-    while i < result.len() {
-        if result[i].is_empty() {
-            result.swap_remove(i);
-        } else if result[i].item_count > 1 {
-            splittable.push(result.swap_remove(i));
+    let mut kept = Vec::with_capacity(result.len());
+    for stack in result.drain(..) {
+        if stack.is_empty() {
+            continue;
+        }
+        if stack.item_count > 1 {
+            splittable.push(stack);
         } else {
-            i += 1;
+            kept.push(stack);
         }
     }
+    *result = kept;
 
     while available_slots > result.len() + splittable.len() && !splittable.is_empty() {
-        let idx = rng.next_bounded_i32(splittable.len() as i32) as usize;
-        let mut stack = splittable.swap_remove(idx);
+        // `Mth.nextInt(random, min, max)` returns `min` without drawing when `min >= max`.
+        let idx = if splittable.len() > 1 {
+            rng.next_bounded_i32(splittable.len() as i32) as usize
+        } else {
+            0
+        };
+        let mut stack = splittable.remove(idx);
 
         let count = stack.item_count as i32;
-        let split_off = 1 + rng.next_bounded_i32(count / 2);
+        let split_off = if count / 2 > 1 {
+            1 + rng.next_bounded_i32(count / 2)
+        } else {
+            1
+        };
         stack.item_count = (count - split_off) as u8;
         let mut copy = stack.clone();
         copy.item_count = split_off as u8;
