@@ -233,6 +233,7 @@ public class ClickOracle {
                 case "chest3" -> menu = ChestMenu.threeRows(1, inv);
                 case "ender" -> menu = ChestMenu.threeRows(1, inv, new net.minecraft.world.inventory.PlayerEnderChestContainer());
                 case "shulker" -> menu = new net.minecraft.world.inventory.ShulkerBoxMenu(1, inv, new net.minecraft.world.SimpleContainer(27));
+                case "brewing" -> menu = new net.minecraft.world.inventory.BrewingStandMenu(1, inv, new net.minecraft.world.SimpleContainer(5), new net.minecraft.world.inventory.SimpleContainerData(4));
                 case "hopper" -> menu = new net.minecraft.world.inventory.HopperMenu(1, inv, new net.minecraft.world.SimpleContainer(5));
                 case "dispenser" -> menu = new net.minecraft.world.inventory.DispenserMenu(1, inv, new net.minecraft.world.SimpleContainer(9));
                 default -> menu = ChestMenu.sixRows(1, inv);

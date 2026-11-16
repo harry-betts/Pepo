@@ -487,6 +487,11 @@ fn one(line: &str) -> Value {
             }
             "ender" => Box::new(create_generic_9x3(1, &inv, Arc::new(pumpkin_inventory::player::ender_chest_inventory::EnderChestInventory::new()), &player)),
             "shulker" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_shulker_box(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),
+            "brewing" => {
+                let stand = Arc::new(pumpkin_core::block::entities::brewing_stand::BrewingStandBlockEntity::new(pumpkin_util::math::position::BlockPos::new(0, 0, 0)));
+                let delegate: Arc<dyn pumpkin_inventory::window_property::PropertyDelegate> = stand.clone();
+                Box::new(pumpkin_inventory::brewing::create_brewing(1, &inv, stand, &delegate).unwrap())
+            }
             "hopper" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_hopper(1, &inv, Arc::new(SimpleInventory::new(5)), &player)),
             "dispenser" => Box::new(pumpkin_inventory::generic_container_screen_handler::create_generic_3x3(1, &inv, Arc::new(SimpleInventory::new(9)), &player)),
             "chest3" => Box::new(create_generic_9x3(1, &inv, Arc::new(SimpleInventory::new(27)), &player)),

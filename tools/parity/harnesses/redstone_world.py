@@ -999,7 +999,7 @@ def read_box(chunks, ox, build=None):
     return out
 
 
-FULL_BE = ("minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker", "minecraft:campfire", "minecraft:jukebox")
+FULL_BE = ("minecraft:brewing_stand", "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker", "minecraft:campfire", "minecraft:jukebox")
 BE_KEYS = ("TransferCooldown", "lit_time_remaining", "lit_total_time", "cooking_time_spent", "cooking_total_time")
 
 

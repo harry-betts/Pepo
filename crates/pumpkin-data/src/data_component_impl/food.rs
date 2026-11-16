@@ -655,11 +655,20 @@ impl DataComponentImpl for PotionContentsImpl {
             let mut effects_list = Vec::new();
             for effect in &self.custom_effects {
                 let mut effect_compound = NbtCompound::new();
+                // vanilla `MobEffectInstance.Details` codec: amplifier is a byte, defaults are omitted, `show_icon` is always written
                 effect_compound.put_string("id", effect.effect_id.to_string());
-                effect_compound.put_int("amplifier", effect.amplifier);
-                effect_compound.put_int("duration", effect.duration);
-                effect_compound.put_byte("ambient", effect.ambient as i8);
-                effect_compound.put_byte("show_particles", effect.show_particles as i8);
+                if effect.amplifier != 0 {
+                    effect_compound.put_byte("amplifier", effect.amplifier as i8);
+                }
+                if effect.duration != 0 {
+                    effect_compound.put_int("duration", effect.duration);
+                }
+                if effect.ambient {
+                    effect_compound.put_byte("ambient", 1);
+                }
+                if !effect.show_particles {
+                    effect_compound.put_byte("show_particles", 0);
+                }
                 effect_compound.put_byte("show_icon", effect.show_icon as i8);
                 effects_list.push(NbtTag::Compound(effect_compound));
             }
@@ -701,7 +710,7 @@ pub struct PotionDurationScaleImpl {
 }
 impl PotionDurationScaleImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        data.extract_float().map(|scale| Self { scale })
+        data.as_numeric_float().map(|scale| Self { scale })
     }
 }
 impl DataComponentImpl for PotionDurationScaleImpl {
