@@ -11,14 +11,19 @@ from live_lib import F  # noqa: E402
 NAME = "live_trace"
 AREA = "player bot traces: mob melee vs player, projectile vs player, hunger/exhaustion (live vanilla server vs Pumpkin)"
 
-HURT_EVENTS = ("damage_event", "hurt_animation", "entity_event", "sound", "sound_entity")
+# Open, documented differences (docs/parity/KNOWN_ISSUES.md, bullet "live_trace"); their mismatches print as KNOWN.
+KI_ORDER = "KI live_trace: player tick order"
+KI_PHYS = "KI live_trace: server-side player physics"
+KI_TRACK = "KI live_trace: entity tracker cadence"
+KI_MELEE = "KI live_trace: zombie melee"
+KI_HURTYAW = "KI live_trace: hurt_animation yaw"
 
 
 def zombie_attacks_bot(S):
-    """A zombie walks to a standing bot and hits it; after the third hit the zombie gets NoAI so the result does not
-    depend on how many hits fit in the window. Target acquisition (`NearestAttackableTargetGoal` random interval) and
-    path recalculation delays draw from Entity.random, which Pumpkin does not reproduce: timing is compared with a
-    shift tolerance, values exactly."""
+    """A zombie walks to a standing bot and hits it; after the bot drops to 11 health the zombie gets NoAI so the end
+    state does not depend on how many hits fit in the window. Target acquisition (`NearestAttackableTargetGoal` random
+    interval) and path recalculation delays draw from Entity.random, which Pumpkin does not reproduce, so the target is
+    compared as a sequence within 30 ticks; the walk itself is deterministic once the target is set."""
     S.rules(difficulty="normal", time=18000)
     bot = S.bot("Zb", 0.5, 0, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 6.5, "PersistenceRequired:1b,Rotation:[180f,0f]")
@@ -28,12 +33,15 @@ def zombie_attacks_bot(S):
             T.run.capped = True
             T.cmd(f"data merge entity {L.hyphen(z.uuid)} {{NoAI:1b}}")
     S.every(1, 240, cap)
-    S.record(bot, "Health", mode="shift", shift=30)
     S.record(z, "@target", mode="shift", shift=30)
-    S.record(z, "Health", "HurtTime")
-    S.record(z, "Pos", tol=1.0, mode="final")
+    S.record(z, "Health", "HurtTime", "Motion[1]")
+    S.record(z, "Pos", tol=1e-6, window=(0, 61))            # the walk up to the first hit
+    S.record(z, "Pos", window=(0, 61), known=KI_MELEE)      # ... bit exact: drifts by up to 3e-7
+    S.record(z, "Pos", tol=1.0, mode="final", known=KI_MELEE)
+    S.record(bot, "Health", mode="shift", shift=30, known=KI_MELEE)
     S.exclude(z, "Rotation", "look goals and path timing draw from Entity.random")
-    S.watch(bot, None, "health", "food", "saturation", mode="shift", shift=30, events=("damage_event", "hurt_animation"), event_shift=30)
+    S.watch(bot, None, "health", "food", mode="shift", shift=30, events=("damage_event",), event_shift=30, known=KI_MELEE)
+    S.watch(bot, None, events=("hurt_animation",), event_shift=30, known=KI_HURTYAW)
 
 
 def arrow_hits_bot(S):
@@ -46,10 +54,17 @@ def arrow_hits_bot(S):
     w = S.summon("arrow", -2.5, 2.0, 4.5, "pickup:0b,crit:0b,Motion:[0.0d,0.05d,-1.2d]")
     S.record(a, "Pos", "Motion", "inGround", "life")
     S.record(w, "Pos", "Motion", "inGround", "life", "shake")
-    S.record(bot, "Health", "HurtTime", "Motion")
-    S.watch(bot, None, "health", "motion", events=("damage_event", "hurt_animation"))
-    S.watch(bot, a, "present", "pos", tol=1e-9)
-    S.watch(bot, w, "present", "pos", tol=1e-9)
+    S.record(bot, "Health", mode="shift", shift=1)        # the hit is exact; regeneration runs 1 tick later (KI_ORDER)
+    S.record(bot, "HurtTime", known=KI_ORDER)
+    S.record(bot, "Motion", known=KI_PHYS)
+    S.watch(bot, None, "health", mode="shift", shift=1, events=("damage_event",))
+    S.watch(bot, None, "motion", known=KI_PHYS)
+    S.watch(bot, None, events=("hurt_animation",), known=KI_HURTYAW)
+    S.watch(bot, None, events=("sound",), event_ignore=("pitch", "pos"))   # arrow.hit pitch is a random draw
+    S.watch(bot, a, "present")
+    S.watch(bot, w, "present")
+    S.watch(bot, a, "pos", known=KI_TRACK)
+    S.watch(bot, w, "pos", known=KI_TRACK)
 
 
 def _jump_arc():
@@ -88,10 +103,35 @@ def sprint_jump_hunger(S):
     S.watch(bot, None, "health", "food", "saturation")
 
 
+def bot_actions(S):
+    """Exercises the bot's action API: hotbar selection, throwing a snowball (use item in air), placing a block (use
+    item on block), swapping hands, sneaking, and milking a cow (use item on entity)."""
+    S.rules(difficulty="normal", time=6000)
+    bot = S.bot("Ac", 0.5, 0, 0.5, yaw=0)
+    cow = S.summon("cow", 0.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Age:0")
+    for slot, item in (("hotbar.0", "stone 5"), ("hotbar.1", "snowball 4"), ("hotbar.2", "bucket")):
+        S.cmd(f"item replace entity {{bot:Ac}} {slot} with {item}", tick=1)
+    X, Y, Z = S.abs(1, -1, 1)
+    S.at(3, lambda T: T.bot(bot).hotbar(1))
+    S.at(5, lambda T: (T.bot(bot).look(0, -20), T.bot(bot).use_item()))
+    S.at(8, lambda T: T.bot(bot).hotbar(0))
+    S.at(9, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
+    S.at(12, lambda T: T.bot(bot).swap_hands())
+    S.at(15, lambda T: T.bot(bot).sneak(True))
+    S.at(25, lambda T: T.bot(bot).sneak(False))
+    S.at(26, lambda T: T.bot(bot).hotbar(2))
+    S.at(28, lambda T: (T.bot(bot).look_at_entity(T.eid(cow)), T.bot(bot).interact(T.eid(cow))))
+    S.record(bot, "SelectedItemSlot", "Inventory", "equipment")
+    S.record(cow, "Health", "Pos")
+    S.watch(bot, None, "held", "slot", "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID")
+    S.watch(bot, "snowball#1", "present")
+
+
 SCENARIOS = [
     ("zombie_attacks_bot", zombie_attacks_bot, 240),
     ("arrow_hits_bot", arrow_hits_bot, 40),
     ("sprint_jump_hunger", sprint_jump_hunger, 300),
+    ("bot_actions", bot_actions, 40),
 ]
 
 

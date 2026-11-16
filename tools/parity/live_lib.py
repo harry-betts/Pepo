@@ -49,17 +49,18 @@ WARMUP = 70            # steps after the bots joined (vanilla spawn invulnerabil
 class F:
     """A compared field. mode: "tick" (every tick, |a-b| <= tol), "final" (last tick only), "seq" (sequence of distinct
     values, timing ignored), "shift" (same sequence, each change within `shift` ticks), "random" (recorded, never
-    compared: an explicit exclusion that is printed with `reason`)."""
+    compared: an explicit exclusion that is printed with `reason`). `window=(t0, t1)` limits the ticks compared."""
 
-    def __init__(self, path, tol=0.0, mode="tick", shift=0, reason=""):
-        self.path, self.tol, self.mode, self.shift, self.reason = path, tol, mode, shift, reason
+    def __init__(self, path, tol=0.0, mode="tick", shift=0, reason="", known="", window=None):
+        self.path, self.tol, self.mode, self.shift, self.reason, self.known = path, tol, mode, shift, reason, known
+        self.window = window
 
     def __repr__(self):
         return f"F({self.path!r}, tol={self.tol}, mode={self.mode})"
 
 
-def _spec(f, tol, mode, shift, reason):
-    return f if isinstance(f, F) else F(f, tol, mode, shift, reason)
+def _spec(f, tol, mode, shift, reason, known="", window=None):
+    return f if isinstance(f, F) else F(f, tol, mode, shift, reason, known, window)
 
 
 class Handle:
@@ -135,21 +136,26 @@ class Scenario:
         for t in range(t0, t1 + 1, step):
             self.at(t, fn)
 
-    def record(self, handle, *fields, tol=0.0, mode="tick", shift=0, reason=""):
+    def record(self, handle, *fields, tol=0.0, mode="tick", shift=0, reason="", known="", window=None):
         """NBT paths of an entity or bot to compare each tick (`Pos`, `Motion[1]`, `Health`, `foodExhaustionLevel`,
         `active_effects`, `equipment`, ...; a path covers everything below it). `@target` = UUID of the mob's target."""
         for f in fields:
-            self.records.append((handle, _spec(f, tol, mode, shift, reason)))
+            self.records.append((handle, _spec(f, tol, mode, shift, reason, known, window)))
 
-    def watch(self, bot, target=None, *fields, tol=0.0, mode="tick", shift=0, reason="", events=(), event_shift=0):
+    def watch(self, bot, target=None, *fields, tol=0.0, mode="tick", shift=0, reason="", events=(), event_shift=0,
+              event_ignore=(), known="", window=None):
         """Client-visible state of `target` (default: the bot itself) folded from `bot`'s packets: `pos`, `motion`,
         `yaw`, `head_yaw`, `meta.<DATA_NAME>`, `effects`, `attributes.<id>`, `equipment.<slot>`, `present`, and for the
         bot itself `health`, `food`, `saturation`, `xp`, `held`, `slot.<n>`. `events` names packets compared per tick
         as multisets (sound, sound_entity, entity_event, damage_event, hurt_animation, animate, level_particles,
-        explode, take_item_entity, ...), each event may move by `event_shift` ticks."""
-        self.watches.append((bot, target or bot, [_spec(f, tol, mode, shift, reason) for f in fields]))
+        explode, take_item_entity, ...), each event may move by `event_shift` ticks; `event_ignore` drops decoded fields
+        from the comparison (e.g. `("pitch",)` for sounds whose pitch is a random draw). `known="KNOWN_ISSUES #n"` (also on
+        `record`) marks an open, documented difference: its mismatches are printed as KNOWN and not counted."""
+        if isinstance(target, str):              # an entity the bot saw but the scenario did not summon: "<type>#<n>"
+            target = Handle(target, None, "seen")
+        self.watches.append((bot, target or bot, [_spec(f, tol, mode, shift, reason, known, window) for f in fields]))
         if events:
-            self.events.append((bot, tuple(events), event_shift))
+            self.events.append((bot, tuple(events), event_shift, known, tuple(event_ignore)))
 
     def exclude(self, handle, path, reason):
         self.records.append((handle, F(path, mode="random", reason=reason)))
@@ -510,7 +516,7 @@ class Run:
 SKIP_EVENT_KEYS = {"seed"}
 
 
-def fold(scen, log, self_label, self_eid, label_of_uuid):
+def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
     """Fold one bot's packet log into {tick: {(target, field): value}} and {tick: Counter(events)}."""
     labels = {self_eid: self_label}
     counts = collections.Counter()
@@ -533,7 +539,7 @@ def fold(scen, log, self_label, self_eid, label_of_uuid):
 
     for t, name, d, _ in log:
         if t is None:
-            continue
+            t = -1                       # before tick 0 (join, warm-up): initial client state
         if last_t is not None and t != last_t:
             for tt in range(last_t, t):
                 snap(tt)
@@ -599,7 +605,8 @@ def fold(scen, log, self_label, self_eid, label_of_uuid):
             ev["direct"] = lab(ev["direct"]) if ev["direct"] >= 0 else None
         events[t][(name, json.dumps(ev, sort_keys=True, default=str))] += 1
     if last_t is not None:
-        snap(last_t)
+        for tt in range(last_t, max(last_t, tmax) + 1):
+            snap(tt)
     return out, events
 
 
@@ -637,6 +644,8 @@ def compare_series(series_v, series_p, f, ticks, where):
     """series: {tick: {subpath: value}} for one field. -> list of mismatch strings (first divergence only)."""
     if f.mode == "random":
         return []
+    if f.window:
+        ticks = [t for t in ticks if f.window[0] <= t <= f.window[1]]
     if f.mode == "final":
         ticks = [ticks[-1]]
     if f.mode in ("tick", "final"):
@@ -644,7 +653,7 @@ def compare_series(series_v, series_p, f, ticks, where):
             a, b = series_v.get(t, {}), series_p.get(t, {})
             for k in sorted(set(a) | set(b)):
                 if k not in a or k not in b or not close(a[k], b[k], f.tol):
-                    return [f"{where} {k} at tick {t}: vanilla={fmt(a[k])} pumpkin={fmt(b[k])}"]
+                    return [f"{where} {k} at tick {t}: vanilla={fmt(a.get(k))} pumpkin={fmt(b.get(k))}"]
         return []
     # sequence modes
     def seq(series):
@@ -674,10 +683,13 @@ def fmt(v):
     return repr(v)
 
 
-def compare_events(ev_v, ev_p, names, shift, ticks, where):
+def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
     """Per-tick event multisets; an event may be matched in the other trace up to `shift` ticks away."""
+    def canon(e):
+        return json.dumps({k: v for k, v in json.loads(e).items() if k not in ignore}, sort_keys=True) if ignore else e
+
     def flat(ev):
-        return [[t, n, e, False] for t in ticks for (n, e), c in ev.get(t, {}).items() if n in names for _ in range(c)]
+        return [[t, n, canon(e), False] for t in ticks for (n, e), c in ev.get(t, {}).items() if n in names for _ in range(c)]
     a, b = flat(ev_v), flat(ev_p)
     bad = []
     for x in a:
@@ -692,21 +704,22 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where):
 
 def compare(scens, V, P):
     """V/P: dict(trace=..., packets=..., self_eids=...). -> {scenario: [mismatch strings]}, excluded notes."""
-    report, excluded = {}, []
+    report, excluded, known = {}, [], {}
     for s in scens:
         ticks = list(range(0, s.ticks + 1))
-        bad = []
+        bad, kn = [], []
         for h, f in s.records:
             if f.mode == "random":
                 excluded.append(f"{s.name}: {h.label}.{f.path} not compared ({f.reason})")
                 continue
             sv = {t: _select(V["trace"].get(t, {}), h.label, f.path) for t in ticks}
             sp = {t: _select(P["trace"].get(t, {}), h.label, f.path) for t in ticks}
-            bad += compare_series(sv, sp, f, ticks, f"{h.label}.{f.path}")
+            r = compare_series(sv, sp, f, ticks, f"{h.label}.{f.path}")
+            (kn if f.known else bad).extend(f"[{f.known}] {x}" if f.known else x for x in r)
         folded = {}
         for side, D in (("v", V), ("p", P)):
             for bh, *_ in s.bots:
-                folded[(side, bh.label)] = fold(s, D["packets"].get(bh.label, []), bh.label, D["self_eids"].get(bh.label), lambda u, s=s: _label_in(s, u))
+                folded[(side, bh.label)] = fold(s, D["packets"].get(bh.label, []), bh.label, D["self_eids"].get(bh.label), lambda u, s=s: _label_in(s, u), s.ticks)
         for bh, target, fields in s.watches:
             (sv_all, _), (sp_all, _) = folded[("v", bh.label)], folded[("p", bh.label)]
             for f in fields:
@@ -715,12 +728,15 @@ def compare(scens, V, P):
                     continue
                 sv = {t: _select(sv_all.get(t, {}), target.label, f.path) for t in ticks}
                 sp = {t: _select(sp_all.get(t, {}), target.label, f.path) for t in ticks}
-                bad += compare_series(sv, sp, f, ticks, f"{bh.label} sees {target.label}.{f.path}")
-        for bh, names, shift in s.events:
+                r = compare_series(sv, sp, f, ticks, f"{bh.label} sees {target.label}.{f.path}")
+                (kn if f.known else bad).extend(f"[{f.known}] {x}" if f.known else x for x in r)
+        for bh, names, shift, k, ignore in s.events:
             (_, ev), (_, ep) = folded[("v", bh.label)], folded[("p", bh.label)]
-            bad += compare_events(ev, ep, names, shift, ticks, f"{bh.label} events")
+            r = compare_events(ev, ep, names, shift, ticks, f"{bh.label} events", ignore)
+            (kn if k else bad).extend(f"[{k}] {x}" if k else x for x in r)
         report[s.name] = bad
-    return report, excluded
+        known[s.name] = kn
+    return report, excluded, known
 
 
 def _label_in(s, u):
@@ -734,9 +750,15 @@ def _label_in(s, u):
 
 
 # ------------------------------------------------------------------------------------------------ corpus runner
+# Bump when Run/VanillaDriver change what the vanilla run records (the comparison and the packet decoders do not
+# invalidate cached vanilla runs: logs keep the raw payload and are decoded again at comparison time).
+RUN_REV = 1
+
+
 def _source_key(module):
-    h = hashlib.sha256()
-    for p in [Path(__file__), Path(inspect.getfile(module))] + sorted((Path(__file__).parent / "bot").glob("*.py")) + [Path(__file__).parent / "oracle" / "ParityAgent.java"]:
+    h = hashlib.sha256(str(RUN_REV).encode())
+    bot = Path(__file__).parent / "bot"
+    for p in [Path(inspect.getfile(module)), bot / "client.py", bot / "proto.py", Path(__file__).parent / "oracle" / "ParityAgent.java"]:
         h.update(p.read_bytes())
     return h.hexdigest()[:16]
 
@@ -761,10 +783,23 @@ def _tuplify(x):
     return x
 
 
+def redecode(log):
+    """Decode a packet log again from its raw payloads with the current decoders (cached vanilla runs stay valid)."""
+    import decode as D
+    ctx, out = {}, []
+    for t, n, d, raw in log:
+        if isinstance(raw, str):
+            d = D.decode(n, bytes.fromhex(raw), ctx)
+            if d is not None:
+                d = _tuplify(json.loads(json.dumps(d, default=str)))
+        out.append((t, n, d, raw))
+    return out
+
+
 def _load_cache(cache):
     V = json.loads(cache.read_text())
     V["trace"] = _unjson_trace(V["trace"])
-    V["packets"] = {k: [(t, n, _tuplify(d), sz) for t, n, d, sz in v] for k, v in V["packets"].items()}
+    V["packets"] = {k: redecode(v) for k, v in V["packets"].items()}
     return V
 
 
@@ -789,16 +824,18 @@ def _run_group(lab, module, scens, fresh):
         cache.write_text(json.dumps({"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
                                      "self_eids": eids, "ids": ids}, default=str))
     V = _load_cache(cache)
-    pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary())
-    try:
-        r = Run(pdrv, scens, id_plan=V["ids"])
-        r.go()
-        pk, eids = r.packets()
-    finally:
-        pdrv.close()
-    P = {"trace": r.trace, "packets": {k: _jsonable_log(v) for k, v in pk.items()}, "self_eids": eids}
-    P["packets"] = {k: [(t, n, _tuplify(json.loads(json.dumps(d, default=str))), sz) for t, n, d, sz in v] for k, v in P["packets"].items()}
-    return V, P
+    pcache = lab.LOCAL / "worlds" / f"pumpkin-live-{key}.json"
+    if not (os.environ.get("LIVE_REUSE_PUMPKIN") and pcache.exists()):
+        pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary())
+        try:
+            r = Run(pdrv, scens, id_plan=V["ids"])
+            r.go()
+            pk, eids = r.packets()
+        finally:
+            pdrv.close()
+        pcache.write_text(json.dumps({"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
+                                      "self_eids": eids, "ids": {}}, default=str))
+    return V, _load_cache(pcache)
 
 
 def run_corpus(lab, module, fresh=False, show=8):
@@ -825,12 +862,14 @@ def run_corpus(lab, module, fresh=False, show=8):
         for lbl, e in V["self_eids"].items():
             if P["self_eids"].get(lbl) != e:
                 print(f"  note: {lbl} entity id vanilla {e} / pumpkin {P['self_eids'].get(lbl)}")
-        report, excluded = compare(group, V, P)
+        report, excluded, known = compare(group, V, P)
         for s in group:
-            bad = report[s.name]
-            print(f"  {s.name}: " + ("ok" if not bad else f"{len(bad)} mismatch(es)"))
+            bad, kn = report[s.name], known[s.name]
+            print(f"  {s.name}: " + ("ok" if not bad else f"{len(bad)} mismatch(es)") + (f", {len(kn)} known open" if kn else ""))
             for b in bad[:show]:
                 print(f"      {b}")
+            for b in kn[:show]:
+                print(f"      KNOWN {b}")
             nbad += bool(bad)
         for e in excluded:
             print(f"  excluded: {e}")
