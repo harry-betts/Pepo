@@ -6,6 +6,7 @@
 mod biome_temperature;
 mod biome_zoom;
 mod block_flags;
+mod container_blocks;
 mod container_component;
 mod clientbound;
 mod clicks;
@@ -142,6 +143,7 @@ fn main() {
         "crafting" => crafting::run(&corpus, &mut out),
         "recipe_parse" => recipe_parse::run(&corpus, &mut out),
         "clock_marker" => clock_marker::run(&corpus, &mut out),
+        "container_blocks" => container_blocks::run(&corpus, &mut out),
         "container_component" => container_component::run(&corpus, &mut out),
         "command_tree" => command_tree::run(&corpus, &mut out),
         "command_parse" => command_parse::run(&corpus, &mut out),

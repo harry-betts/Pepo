@@ -218,6 +218,16 @@ pub(super) fn generate(
     seed: i64,
     params: &LootContextParameters<'_>,
 ) -> Vec<ItemStack> {
+    generate_continuing(table, seed, params).0
+}
+
+/// Like [`generate`] but also returns the random stream after generation: vanilla `LootTable.fill` keeps drawing
+/// from the same `LootContext` random for the container slot shuffle and stack splitting.
+pub(super) fn generate_continuing(
+    table: Table<'_>,
+    seed: i64,
+    params: &LootContextParameters<'_>,
+) -> (Vec<ItemStack>, LegacyRand) {
     let has_silk_touch = params
         .tool
         .as_ref()
@@ -253,7 +263,7 @@ pub(super) fn generate(
             count -= split;
         }
     }
-    result
+    (result, generator.rng)
 }
 
 pub(super) fn apply_dynamic_item_modifier(

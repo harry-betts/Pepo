@@ -22,6 +22,8 @@ pub struct HopperBlockEntity {
     pub items: RwLock<[ItemStack; Self::INVENTORY_SIZE]>,
     pub dirty: AtomicBool,
     pub comparator_dirty: AtomicBool,
+    /// Lock and deferred loot table (vanilla `RandomizableContainerBlockEntity`).
+    pub meta: crate::block::container_meta::ContainerMeta,
     pub facing: FacingHopper,
     pub cooldown_time: AtomicI32,
     pub ticked_game_time: AtomicI64,
@@ -62,30 +64,36 @@ impl BlockEntity for HopperBlockEntity {
             "TransferCooldown",
             NbtTag::Int(self.cooldown_time.load(Ordering::Relaxed)),
         );
-        self.write_inventory_nbt(nbt, true);
+        if !self.meta.write_nbt(nbt) {
+            self.write_inventory_nbt(nbt, true);
+        }
     }
 
     fn from_nbt(nbt: &pumpkin_nbt::compound::NbtCompound, position: BlockPos) -> Self
     where
         Self: Sized,
     {
+        let (meta, has_loot_table) = crate::block::container_meta::ContainerMeta::from_nbt(nbt);
         let mut hopper = Self {
             position,
             items: RwLock::new(from_fn(|_| ItemStack::EMPTY.clone())),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
+            meta,
             facing: FacingHopper::Down,
             cooldown_time: AtomicI32::from(nbt.get_int("TransferCooldown").unwrap_or(-1)),
             ticked_game_time: AtomicI64::new(0),
         };
 
-        pumpkin_inventory::sync_read_items_from_nbt(
-            nbt,
-            hopper
-                .items
-                .get_mut()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
+        if !has_loot_table {
+            pumpkin_inventory::sync_read_items_from_nbt(
+                nbt,
+                hopper
+                    .items
+                    .get_mut()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            );
+        }
 
         hopper
     }
@@ -119,6 +127,32 @@ impl BlockEntity for HopperBlockEntity {
 
     fn get_position(&self) -> BlockPos {
         self.position
+    }
+
+    /// Non-player access (comparator, hopper, dropper, dispenser): vanilla `getItem`/`removeItem`/`isEmpty` generate
+    /// the pending loot first (`unpackLootTable(null)`).
+    fn unpack_loot_for_access(&self, world: &crate::world::World) {
+        if self.meta.has_loot_table()
+            && let Some(entity) = world.get_block_entity(&self.position)
+        {
+            crate::block::container_meta::unpack_loot_table_for_access(
+                world,
+                &self.position,
+                &entity,
+            );
+        }
+    }
+
+    fn container_lock(&self) -> crate::block::container_meta::LockCode {
+        self.meta.lock.clone()
+    }
+
+    fn take_loot_table(&self) -> Option<(String, i64)> {
+        self.meta.take_loot_table()
+    }
+
+    fn has_loot_table(&self) -> bool {
+        self.meta.has_loot_table()
     }
 
     fn get_inventory(self: Arc<Self>) -> Option<Arc<dyn Inventory>> {
@@ -185,6 +219,7 @@ impl HopperBlockEntity {
             items: RwLock::new(from_fn(|_| ItemStack::EMPTY.clone())),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
+            meta: crate::block::container_meta::ContainerMeta::default(),
             facing,
             cooldown_time: AtomicI32::new(-1),
             ticked_game_time: AtomicI64::new(0),
@@ -239,6 +274,7 @@ impl HopperBlockEntity {
         if let Some(entity) = world.get_block_entity(pos_up)
             && {
                 entity.on_added_to_world(world);
+                entity.unpack_loot_for_access(world);
                 true
             }
             && let Some(container) = entity.clone().get_inventory()
@@ -422,6 +458,7 @@ impl HopperBlockEntity {
         let target = self.position.offset(to_offset(&self.facing));
         let block_container = world.get_block_entity(&target).and_then(|entity| {
             entity.on_added_to_world(world);
+                entity.unpack_loot_for_access(world);
             entity.get_inventory()
         });
         let (container, face) = match block_container {

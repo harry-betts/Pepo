@@ -55,6 +55,36 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             position: Some(Vector3::new(10.5, 64.0, -3.5)),
             ..Default::default()
         };
+        if c[0] == "fill" {
+            use pumpkin_inventory::inventory::{Inventory, SimpleInventory};
+            let size: usize = c[1].parse().unwrap();
+            let Some(handle) = get_loot_table(p[0]) else {
+                writeln!(out, "{line}|ERR no table").unwrap();
+                continue;
+            };
+            let inv: std::sync::Arc<dyn Inventory> = std::sync::Arc::new(SimpleInventory::new(size));
+            let mut i = 2;
+            while i + 1 < c.len() {
+                inv.set_stack(c[i].parse().unwrap(), ItemStack::new(1, Item::from_registry_key(c[i + 1]).expect("item")));
+                i += 2;
+            }
+            pumpkin_core::world::loot::fill_chest_inventory_handle(&inv, &handle, seed, &params);
+            let mut s = String::from("[");
+            for slot in 0..size {
+                let st = inv.get_stack(slot);
+                if st.is_empty() {
+                    continue;
+                }
+                let mut comp = NbtCompound::new();
+                st.write_item_stack(&mut comp);
+                s.push_str(&format!("[{slot},"));
+                compound(&comp, &mut s);
+                s.push_str("],");
+            }
+            s.push(']');
+            writeln!(out, "{line}|{s}").unwrap();
+            continue;
+        }
         if c[0] == "block" {
             let block = Block::from_name(c[1]).expect("block");
             params.block_state = Some(block.default_state);

@@ -12,6 +12,7 @@ use crate::world::loot::LootContextParameters;
 use std::sync::Arc;
 
 pub mod blocks;
+pub mod container_meta;
 pub mod entities;
 pub mod fluid;
 pub mod registry;
@@ -610,10 +611,9 @@ pub fn can_support_center(
 /// entity's own inventory as a comparator would.
 #[must_use]
 pub fn container_comparator_output(args: &GetComparatorOutputArgs<'_>) -> Option<u8> {
-    let inventory = args
-        .world
-        .get_block_entity(args.position)?
-        .get_inventory()?;
+    let entity = args.world.get_block_entity(args.position)?;
+    entity.unpack_loot_for_access(args.world);
+    let inventory = entity.get_inventory()?;
     Some(calculate_comparator_output(inventory.as_ref()))
 }
 

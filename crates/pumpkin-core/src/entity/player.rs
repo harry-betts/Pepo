@@ -6593,6 +6593,16 @@ impl Player {
         screen_handler_factory: &dyn ScreenHandlerFactory,
         block_pos: Option<BlockPos>,
     ) -> Option<u8> {
+        if let Some(position) = block_pos
+            && !crate::block::container_meta::can_open_container_block(
+                self,
+                &self.world(),
+                &position,
+                screen_handler_factory.get_display_name(),
+            )
+        {
+            return None;
+        }
         if !self
             .current_screen_handler
             .lock()
