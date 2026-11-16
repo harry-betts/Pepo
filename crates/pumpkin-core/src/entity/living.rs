@@ -1376,7 +1376,11 @@ impl LivingEntity {
         let effect = self.get_effect(effect.effect_type).unwrap_or(effect);
 
         let apply_sound = effect.effect_type.apply_sound;
-        self.refresh_effect_state(&effect);
+        // Vanilla `onEffectAdded` sends the update with blending, `onEffectUpdated` without.
+        self.refresh_effect_state(
+            &effect,
+            outcome == crate::entity::effect::active::AddOutcome::Added,
+        );
         // Upstream: a newly applied (not refreshed) effect plays its apply sound.
         if outcome == crate::entity::effect::active::AddOutcome::Added
             && let Some(sound) = apply_sound
@@ -1394,7 +1398,7 @@ impl LivingEntity {
 
     /// Applies the side effects of an effect having been added/updated/resumed from the hidden chain:
     /// attribute modifiers, absorption, invisibility, glowing and the client update.
-    fn refresh_effect_state(&self, effect: &Effect) {
+    fn refresh_effect_state(&self, effect: &Effect, blend: bool) {
         // Effects that modify attributes (ex. speed) should also update the
         // entity's attribute instances (server-side) and then notify clients.
         if !effect.effect_type.attribute_modifiers.is_empty() {
@@ -1461,11 +1465,7 @@ impl LivingEntity {
         if effect.show_icon {
             flag |= 4;
         }
-        if effect.blend
-            || effect.effect_type.fade_in_ticks != 0
-            || effect.effect_type.fade_out_ticks != 0
-            || effect.effect_type.fade_out_threshold_ticks != 0
-        {
+        if blend {
             flag |= 8;
         }
 
@@ -3033,7 +3033,7 @@ impl LivingEntity {
         // A hidden effect took over: refresh the attribute modifiers/clients with the resumed values.
         for effect_type in outcome.updated {
             if let Some(effect) = self.get_effect(effect_type) {
-                self.refresh_effect_state(&effect);
+                self.refresh_effect_state(&effect, false);
             }
         }
 

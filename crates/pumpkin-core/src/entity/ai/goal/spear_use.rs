@@ -113,6 +113,7 @@ impl SpearUseGoal {
             current_progress: mob.get_entity().pos.load(),
             destination,
             speed,
+            reach: 1,
         });
     }
 }

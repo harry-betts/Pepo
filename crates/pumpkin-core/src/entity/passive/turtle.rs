@@ -848,6 +848,7 @@ impl Goal for TurtleGoHomeGoal {
                 current_progress: mob.get_entity().pos.load(),
                 destination: next_pos,
                 speed: self.speed_modifier,
+                reach: 1,
             });
     }
 }
@@ -945,6 +946,7 @@ impl Goal for TurtleTravelGoal {
                 current_progress: mob.get_entity().pos.load(),
                 destination: next_pos,
                 speed: self.speed_modifier,
+                reach: 1,
             });
     }
 }

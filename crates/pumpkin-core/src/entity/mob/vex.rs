@@ -1,12 +1,15 @@
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
 use std::sync::{Arc, Weak};
 
+use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
+use pumpkin_nbt::compound::NbtCompound;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::mob::raider;
 use crate::entity::{
-    Entity,
+    Entity, EntityBase,
     ai::goal::{
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
         melee_attack::MeleeAttackGoal, swim::SwimGoal, wander_around::WanderAroundGoal,
@@ -16,14 +19,23 @@ use crate::entity::{
 
 const VEX_HUNTS: &[Hunt] = &[Hunt::new(3, TargetMatch::Type(&EntityType::PLAYER), true)];
 
+/// Vanilla `Vex.tick`: once the life runs out, a starve hit every 20 ticks.
+const LIFE_DAMAGE_INTERVAL: i32 = 20;
+
 pub struct VexEntity {
     pub mob_entity: MobEntity,
+    has_limited_life: AtomicBool,
+    limited_life_ticks: AtomicI32,
 }
 
 impl VexEntity {
     pub fn new(entity: Entity) -> Arc<Self> {
         let mob_entity = MobEntity::new(entity);
-        let vex = Self { mob_entity };
+        let vex = Self {
+            mob_entity,
+            has_limited_life: AtomicBool::new(false),
+            limited_life_ticks: AtomicI32::new(0),
+        };
         let mob_arc = Arc::new(vex);
         let mob_weak: Weak<dyn Mob> = {
             let mob_arc: Arc<dyn Mob> = mob_arc.clone();
@@ -55,5 +67,27 @@ impl VexEntity {
 impl Mob for VexEntity {
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
+    }
+
+    fn mob_tick(&self, caller: &dyn EntityBase) {
+        if self.has_limited_life.load(Relaxed)
+            && self.limited_life_ticks.fetch_sub(1, Relaxed) - 1 <= 0
+        {
+            self.limited_life_ticks.store(LIFE_DAMAGE_INTERVAL, Relaxed);
+            caller.damage(caller, 1.0, DamageType::STARVE);
+        }
+    }
+
+    fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
+        if self.has_limited_life.load(Relaxed) {
+            nbt.put_int("life_ticks", self.limited_life_ticks.load(Relaxed));
+        }
+    }
+
+    fn mob_read_nbt(&self, nbt: &NbtCompound) {
+        if let Some(ticks) = nbt.get_int("life_ticks") {
+            self.has_limited_life.store(true, Relaxed);
+            self.limited_life_ticks.store(ticks, Relaxed);
+        }
     }
 }
