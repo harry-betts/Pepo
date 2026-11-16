@@ -89,8 +89,9 @@ impl BlockEntity for ShulkerBoxBlockEntity {
     }
 
     fn write_nbt(&self, nbt: &mut NbtCompound) {
+        // `saveAllItems(output, items, false)`: an empty shulker box has no `Items` list
         if !self.meta.write_nbt(nbt) {
-            self.write_inventory_nbt(nbt, true);
+            self.write_inventory_nbt(nbt, false);
         }
     }
 
