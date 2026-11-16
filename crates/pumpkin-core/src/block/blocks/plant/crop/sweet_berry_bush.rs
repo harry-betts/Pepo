@@ -166,7 +166,10 @@ impl BlockBehaviour for SweetBerryBushBlock {
     }
 
     fn random_tick(&self, args: RandomTickArgs<'_>) {
-        if rand::rng().random_range(0..5) == 0 {
+        // vanilla: `age < 3 && random.nextInt(5) == 0 && light(above) >= 9` (the draw only happens while growing)
+        let (block, state) = args.world.get_block_and_state_id(args.position);
+        if <Self as CropBlockBase>::get_age(self, state, block) < 3 && args.world.random_int(5) == 0
+        {
             <Self as CropBlockBase>::random_tick(self, args.world, args.position);
         }
     }

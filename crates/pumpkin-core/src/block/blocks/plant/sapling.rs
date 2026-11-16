@@ -112,8 +112,8 @@ impl BlockBehaviour for SaplingBlock {
                 )
     }
 
-    fn is_bonemeal_success(&self, _args: BonemealArgs<'_>) -> bool {
-        rand::random::<f32>() < 0.45
+    fn is_bonemeal_success(&self, args: BonemealArgs<'_>) -> bool {
+        args.world.random_float() < 0.45
     }
 
     fn perform_bonemeal(&self, args: BonemealArgs<'_>) {

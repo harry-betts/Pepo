@@ -246,7 +246,7 @@ impl BlockBehaviour for MushroomPlantBlock {
     }
 
     fn random_tick(&self, args: RandomTickArgs<'_>) {
-        if rand::rng().random_range(0..25) != 0 {
+        if args.world.random_int(25) != 0 {
             return;
         }
         let pos = *args.position;
@@ -271,9 +271,9 @@ impl BlockBehaviour for MushroomPlantBlock {
 
         let mut current_pos = pos;
         let mut offset = current_pos.add(
-            rand::rng().random_range(0..3) - 1,
-            rand::rng().random_range(0..2) - rand::rng().random_range(0..2),
-            rand::rng().random_range(0..3) - 1,
+            world.random_int(3) - 1,
+            world.random_int(2) - world.random_int(2),
+            world.random_int(3) - 1,
         );
 
         for _ in 0..4 {
@@ -284,9 +284,9 @@ impl BlockBehaviour for MushroomPlantBlock {
                 current_pos = offset;
             }
             offset = current_pos.add(
-                rand::rng().random_range(0..3) - 1,
-                rand::rng().random_range(0..2) - rand::rng().random_range(0..2),
-                rand::rng().random_range(0..3) - 1,
+                world.random_int(3) - 1,
+                world.random_int(2) - world.random_int(2),
+                world.random_int(3) - 1,
             );
         }
 
@@ -309,8 +309,8 @@ impl BlockBehaviour for MushroomPlantBlock {
             .is_in_height_limit(args.position.0.y + min_height)
     }
 
-    fn is_bonemeal_success(&self, _args: BonemealArgs<'_>) -> bool {
-        rand::rng().random::<f32>() < 0.4
+    fn is_bonemeal_success(&self, args: BonemealArgs<'_>) -> bool {
+        args.world.random_float() < 0.4
     }
 
     fn perform_bonemeal(&self, args: BonemealArgs<'_>) {

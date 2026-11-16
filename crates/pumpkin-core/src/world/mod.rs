@@ -39,6 +39,7 @@ mod neighbor_updater;
 pub mod phantom_spawner;
 pub mod poi_scan;
 pub mod portal;
+mod precipitation;
 pub mod raid;
 pub mod random_sequences;
 pub mod stopwatches;
@@ -2636,7 +2637,11 @@ impl World {
                 let mut wr = self.world_random();
                 for _ in 0..speed {
                     if wr.random.next_bounded_i32(48) == 0 {
-                        wr.block_random_pos(chunk_x, 0, chunk_z, 15);
+                        let (px, _, pz) = wr.block_random_pos(chunk_x, 0, chunk_z, 15);
+                        // `tickPrecipitation` itself draws from the stream; run it between the draws like vanilla
+                        drop(wr);
+                        self.tick_precipitation(px, pz);
+                        wr = self.world_random();
                     }
                 }
             }
