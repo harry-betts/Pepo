@@ -66,9 +66,14 @@ impl WeatherState {
 
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Unaffected, Self::Exposed, Self::Weathered, Self::Oxidized]
-            .into_iter()
-            .find(|state| state.name() == name)
+        [
+            Self::Unaffected,
+            Self::Exposed,
+            Self::Weathered,
+            Self::Oxidized,
+        ]
+        .into_iter()
+        .find(|state| state.name() == name)
     }
 
     #[must_use]
@@ -236,7 +241,10 @@ impl Mob for CopperGolemEntity {
         if let Some(next) = nbt.get_long("next_weather_age") {
             self.next_weathering_tick.store(next, Ordering::Relaxed);
         }
-        if let Some(state) = nbt.get_string("weather_state").and_then(WeatherState::from_name) {
+        if let Some(state) = nbt
+            .get_string("weather_state")
+            .and_then(WeatherState::from_name)
+        {
             self.set_weather_state(state);
         }
     }
