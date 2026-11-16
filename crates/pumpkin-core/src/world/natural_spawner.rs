@@ -1142,6 +1142,26 @@ pub fn mob_check_spawn_obstruction(entity: &Arc<dyn EntityBase>, world: &Arc<Wor
     if t.id == EntityType::RAVAGER.id {
         return !liquid();
     }
+    if t.id == EntityType::IRON_GOLEM.id {
+        // IronGolem.checkSpawnObstruction: stand on a sturdy block with two clear blocks above, no entity inside
+        let pos = base.block_pos.load();
+        let below = world.get_block_state(&pos.down());
+        if !below.is_solid() {
+            return false;
+        }
+        for i in 1..3 {
+            let above = world.get_block_state(&pos.up_height(i));
+            if !is_valid_empty_spawn_block(above, &EntityType::IRON_GOLEM) {
+                return false;
+            }
+        }
+        let here = world.get_block_state(&pos);
+        let here_ok = !here.is_full_cube()
+            && !is_signal_source(Block::from_state_id(here.id))
+            && !Block::from_state_id(here.id).has_tag(&MINECRAFT_PREVENT_MOB_SPAWNING_INSIDE)
+            && !is_block_dangerous(&EntityType::IRON_GOLEM, here);
+        return here_ok && unobstructed();
+    }
     if t.id == EntityType::OCELOT.id {
         let below = world.get_block(&base.block_pos.load().down());
         return unobstructed()

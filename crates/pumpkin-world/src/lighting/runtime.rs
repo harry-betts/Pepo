@@ -174,7 +174,8 @@ impl DynamicLightEngine {
 
         // Only propagate decrease if this position hasn't already been reset to 0
         // This prevents positions that were intentionally set to 0 from propagating light
-        if current_level == 0 && removed_light_level > 0 {
+        // (a source replaced by a dimmer source keeps a non-zero level, so test against the removed level)
+        if current_level < removed_light_level {
             // This position was already darkened, so we propagate the darkness to neighbors
             for dir in BlockDirection::all() {
                 let neighbor_pos = pos.offset(dir.to_offset());
@@ -234,6 +235,10 @@ impl DynamicLightEngine {
             // Set to expected value immediately, then queue decrease to darken neighbors
             self.set_block_light_level(level, &pos, expected_light).ok();
             self.queue_block_light_decrease(pos, current_light);
+            if expected_light > 0 {
+                // a dimmer light source: darken what the old source lit, then spread the new level
+                self.queue_block_light_increase(pos, expected_light);
+            }
         } else if expected_light > current_light {
             // Handle light increase (placing light source)
             self.set_block_light_level(level, &pos, expected_light).ok();

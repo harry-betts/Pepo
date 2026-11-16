@@ -48,7 +48,8 @@ impl BatEntity {
         pos: &BlockPos,
         reason: EntitySpawnReason,
     ) -> bool {
-        if pos.0.y >= world.get_heightmap_height(ChunkHeightmapType::WorldSurface, pos.0.x, pos.0.z)
+        // `get_heightmap_height` is the topmost block; vanilla's `getHeightmapPos` is the first free block above it
+        if pos.0.y > world.get_heightmap_height(ChunkHeightmapType::WorldSurface, pos.0.x, pos.0.z)
         {
             return false;
         }

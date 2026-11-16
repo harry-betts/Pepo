@@ -284,6 +284,9 @@ impl MobEntity {
 
     #[must_use]
     pub fn new(entity: Entity) -> Self {
+        // vanilla constructors that call setPersistenceRequired(): copper golem, elder guardian
+        let initially_persistent = entity.entity_type.id == pumpkin_data::entity::EntityType::COPPER_GOLEM.id
+            || entity.entity_type.id == pumpkin_data::entity::EntityType::ELDER_GUARDIAN.id;
         Self {
             living_entity: LivingEntity::new(entity),
             goals_selector: GoalSelector::default(),
@@ -306,7 +309,7 @@ impl MobEntity {
             love_ticks: AtomicI32::new(0),
             breeding_cooldown: AtomicI32::new(0),
             breeder: AtomicCell::new(None),
-            persistence_required: AtomicBool::new(false),
+            persistence_required: AtomicBool::new(initially_persistent),
             death_loot_table: std::sync::Mutex::new(None),
             death_loot_table_seed: AtomicI64::new(0),
             ambient_sound_time: AtomicI32::new(0),
@@ -948,13 +951,10 @@ impl MobEntity {
         is_thundering: bool,
         reason: spawn::EntitySpawnReason,
     ) -> bool {
-        if world.level_info.load().difficulty == Difficulty::Peaceful {
-            return false;
-        }
-
-        if !reason.ignores_light_requirements()
-            && !Self::is_dark_enough_to_spawn(world, pos, is_thundering)
-        {
+        // vanilla evaluates the darkness test (which draws random numbers) before the difficulty test
+        let dark_enough = reason.ignores_light_requirements()
+            || Self::is_dark_enough_to_spawn(world, pos, is_thundering);
+        if !dark_enough || world.level_info.load().difficulty == Difficulty::Peaceful {
             return false;
         }
 
@@ -1584,6 +1584,24 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 
     fn remove_when_far_away(&self, _distance_sq: f64) -> bool {
+        use pumpkin_data::entity::EntityType as T;
+        let id = self.get_entity().entity_type.id;
+        // vanilla overrides (`return false` / `return true`) on classes Pumpkin models as plain mobs or animals
+        if [
+            T::SHULKER.id,
+            T::SNOW_GOLEM.id,
+            T::VILLAGER.id,
+            T::WANDERING_TRADER.id,
+            T::WARDEN.id,
+            T::COPPER_GOLEM.id,
+        ]
+        .contains(&id)
+        {
+            return false;
+        }
+        if [T::AXOLOTL.id, T::NAUTILUS.id, T::ZOMBIE_NAUTILUS.id].contains(&id) {
+            return true;
+        }
         self.as_animal().is_none()
     }
 
@@ -2245,14 +2263,78 @@ pub trait Mob: EntityBase + Send + Sync {
             .is_stable_destination(world, pos)
     }
 
+    /// `PathfinderMob.getWalkTargetValue(pos, level)` with the per-class overrides of 26.3.
     fn get_walk_target_value(&self, pos: &BlockPos) -> f32 {
+        use pumpkin_data::entity::EntityType as T;
+        let id = self.get_entity().entity_type.id;
+        let world = self.get_entity().world.load();
+        let cost = || world.get_pathfinding_cost_from_light_levels(pos);
+        let monster_default = || -cost();
+        if [
+            T::AXOLOTL.id,
+            T::NAUTILUS.id,
+            T::ZOMBIE_NAUTILUS.id,
+            T::CREAKING.id,
+            T::WARDEN.id,
+            T::PILLAGER.id,
+            T::ENDERMAN.id,
+        ]
+        .contains(&id)
+        {
+            return 0.0;
+        }
+        if id == T::BEE.id {
+            return if world.get_block_state(pos).is_air() { 10.0 } else { 0.0 };
+        }
+        if id == T::STRIDER.id {
+            if world.get_fluid(pos).has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_LAVA) {
+                return 10.0;
+            }
+            return if self.get_entity().touching_lava.load(std::sync::atomic::Ordering::SeqCst) { f32::NEG_INFINITY } else { 0.0 };
+        }
+        if id == T::HAPPY_GHAST.id {
+            if !world.get_block_state(pos).is_air() {
+                return 0.0;
+            }
+            if world.get_block_state(&pos.down()).is_air() && !world.get_block_state(&pos.down_height(2)).is_air() {
+                return 10.0;
+            }
+            return 5.0;
+        }
+        if id == T::GIANT.id {
+            return cost();
+        }
+        if id == T::GUARDIAN.id || id == T::ELDER_GUARDIAN.id {
+            if world.get_fluid(pos).has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_WATER) {
+                return 10.0 + cost();
+            }
+            return monster_default();
+        }
+        if id == T::SILVERFISH.id {
+            let below = world.get_block(&pos.down());
+            if [
+                pumpkin_data::Block::STONE.id,
+                pumpkin_data::Block::COBBLESTONE.id,
+                pumpkin_data::Block::STONE_BRICKS.id,
+                pumpkin_data::Block::MOSSY_STONE_BRICKS.id,
+                pumpkin_data::Block::CRACKED_STONE_BRICKS.id,
+                pumpkin_data::Block::CHISELED_STONE_BRICKS.id,
+                pumpkin_data::Block::DEEPSLATE.id,
+            ]
+            .contains(&below.id)
+            {
+                return 10.0;
+            }
+            return monster_default();
+        }
+        if id == T::HOGLIN.id {
+            return if world.get_block(&pos.down()).id == pumpkin_data::Block::CRIMSON_NYLIUM.id { 10.0 } else { 0.0 };
+        }
         if let Some(animal) = self.as_animal() {
             return animal.animal_walk_target_value(pos);
         }
         if self.is_monster_class() {
-            // Monster.getWalkTargetValue: monsters prefer dark places
-            let world = self.get_entity().world.load();
-            return -world.get_pathfinding_cost_from_light_levels(pos);
+            return monster_default();
         }
         0.0
     }
@@ -2727,16 +2809,48 @@ pub trait Mob: EntityBase + Send + Sync {
         result
     }
 
-    /// Vanilla `instanceof Monster`. No ageable mob is one, which keeps zombie horses
-    /// and camel husks out despite their category.
+    /// Vanilla `instanceof Monster` (the exact 26.3 class set; the ender dragon, ghast, phantom, slimes, shulker and
+    /// the raiders other than the pillager line are not `Monster`s).
     fn is_monster_class(&self) -> bool {
         use pumpkin_data::entity::EntityType as T;
         let id = self.get_entity().entity_type.id;
-        self.as_ageable().is_none()
-            && self.get_entity().entity_type.category == &pumpkin_data::entity::MobCategory::MONSTER
-            // category monster, but plain `Mob`s rather than `Monster`s in vanilla
-            && ![T::SLIME.id, T::MAGMA_CUBE.id, T::SULFUR_CUBE.id, T::GHAST.id, T::PHANTOM.id, T::ENDER_DRAGON.id]
-                .contains(&id)
+        [
+            T::BLAZE.id,
+            T::BOGGED.id,
+            T::BREEZE.id,
+            T::CAVE_SPIDER.id,
+            T::CREAKING.id,
+            T::CREEPER.id,
+            T::DROWNED.id,
+            T::ELDER_GUARDIAN.id,
+            T::ENDERMAN.id,
+            T::ENDERMITE.id,
+            T::EVOKER.id,
+            T::GIANT.id,
+            T::GUARDIAN.id,
+            T::HUSK.id,
+            T::ILLUSIONER.id,
+            T::PARCHED.id,
+            T::PIGLIN.id,
+            T::PIGLIN_BRUTE.id,
+            T::PILLAGER.id,
+            T::RAVAGER.id,
+            T::SILVERFISH.id,
+            T::SKELETON.id,
+            T::SPIDER.id,
+            T::STRAY.id,
+            T::VEX.id,
+            T::VINDICATOR.id,
+            T::WARDEN.id,
+            T::WITCH.id,
+            T::WITHER.id,
+            T::WITHER_SKELETON.id,
+            T::ZOGLIN.id,
+            T::ZOMBIE.id,
+            T::ZOMBIE_VILLAGER.id,
+            T::ZOMBIFIED_PIGLIN.id,
+        ]
+        .contains(&id)
     }
 
     /// Vanilla `shouldDropLoot`: monsters ignore the baby check.
