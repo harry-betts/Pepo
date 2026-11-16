@@ -55,6 +55,10 @@ class Server:
                 jvm.append("-Dparity.rtrace=1")
                 if os.environ.get("PARITY_RTRACE_AT"):
                     jvm.append("-Dparity.rtrace.at=" + os.environ["PARITY_RTRACE_AT"])
+            if os.environ.get("PARITY_EXPL"):
+                jvm.append("-Dparity.expl=" + os.environ["PARITY_EXPL"])
+                if os.environ.get("PARITY_EXPL_DETAIL"):
+                    jvm.append("-Dparity.expl.detail=1")
             if os.environ.get("PARITY_DRAW_LOG"):
                 jvm.append(f"-Dparity.draw.log={int(os.environ['PARITY_DRAW_LOG'])}")
         self.p = subprocess.Popen(["java", *jvm, "-cp", lab.classpath(), "net.minecraft.server.Main", "--nogui"],

@@ -10,7 +10,6 @@ use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use std::{
-    f64::consts::TAU,
     sync::{
         Arc,
         atomic::{
@@ -19,6 +18,9 @@ use std::{
         },
     },
 };
+
+/// `(double) (float) (2 * PI)` as written in `PrimedTnt` (`6.2831854820251465`).
+const TAU_F32_AS_F64: f64 = 6.283_185_482_025_146_5;
 
 /// Vanilla `Entity.getAirDrag`, applied every tick.
 const AIR_DRAG: f32 = 0.98;
@@ -58,17 +60,30 @@ impl TNTEntity {
             f64::from(position.0.z) + 0.5,
         );
         let entity = Entity::new(world.clone(), pos, &EntityType::TNT);
-        let rot = rand::random::<f64>() * TAU;
-        entity
-            .velocity
-            .store(Vector3::new(-rot.sin() * 0.02, 0.2, -rot.cos() * 0.02));
+        // Vanilla `PrimedTnt(Level, x, y, z, owner)`: `level.random.nextDouble() * 6.2831854820251465`, impulse y `0.2f`.
+        let rot = world.random_double() * TAU_F32_AS_F64;
+        entity.velocity.store(Vector3::new(
+            -rot.sin() * 0.02,
+            f64::from(0.2_f32),
+            -rot.cos() * 0.02,
+        ));
         Arc::new(Self::new(entity, Self::DEFAULT_POWER, fuse))
     }
 
-    /// Vanilla `PrimedTnt.getRandomShortFuse`.
+    /// Vanilla `PrimedTnt.getRandomShortFuse` with its own random source.
     #[must_use]
     pub fn random_short_fuse(fuse: u32) -> u32 {
         rand::random_range(0..(fuse / 4).max(1)) + fuse / 8
+    }
+
+    /// Vanilla `PrimedTnt.getRandomShortFuse(fuse, level.getRandom())`: one `nextInt` of the world stream.
+    #[must_use]
+    pub fn random_short_fuse_in(world: &World, fuse: u32) -> u32 {
+        world.random_int((fuse / 4).max(1) as i32) as u32 + fuse / 8
+    }
+
+    pub fn set_fuse(&self, fuse: u32) {
+        self.fuse.store(fuse, Relaxed);
     }
 }
 

@@ -73,6 +73,32 @@ fn get_sound(block: &Block, open: bool) -> Sound {
 pub struct TrapDoorBlock;
 
 impl BlockBehaviour for TrapDoorBlock {
+    /// Vanilla `TrapDoorBlock.onExplosionHit`.
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        let mut props =
+            TrapDoorProperties::from_state_id(args.world.get_block_state_id(args.position));
+        if can_open_trapdoor(args.block) && !props.powered {
+            props.open = !props.open;
+            args.world.play_block_sound(
+                get_sound(args.block, props.open),
+                SoundCategory::Blocks,
+                *args.position,
+            );
+            let game_event = if props.open {
+                pumpkin_data::game_event::GameEvent::BlockOpen
+            } else {
+                pumpkin_data::game_event::GameEvent::BlockClose
+            };
+            args.world
+                .emit_game_event(game_event.name(), args.position.to_centered_f64());
+            args.world.set_block_state(
+                args.position,
+                props.to_state_id(args.block),
+                BlockFlags::NOTIFY_LISTENERS,
+            );
+        }
+    }
+
     fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
         {
             if !can_open_trapdoor(args.block) {
