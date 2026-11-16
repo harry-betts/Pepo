@@ -6,7 +6,7 @@ use std::sync::{
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
@@ -288,28 +288,43 @@ impl Mob for AxolotlEntity {
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
         let item = item_stack.get_item();
 
+        // Vanilla `Bucketable.bucketMobPickup`: the water bucket becomes an axolotl bucket.
         if item == &Item::WATER_BUCKET {
-            let entity = self.get_entity();
-            let world = entity.world.load();
-            if let Some(server) = world.server.upgrade() {
-                let mut event = crate::plugin::api::events::player::player_bucket_entity::PlayerBucketEntityEvent {
-                    player: player.clone(),
-                    entity_id: entity.entity_id,
-                    bucket_item: "axolotl_bucket".to_string(),
-                    cancelled: false,
-                };
-                server.plugin_manager.fire_blocking(&server, &mut event);
-                if event.cancelled {
-                    return false;
-                }
-            }
-            item_stack.decrement_unless_creative(player.gamemode.load(), 1);
-            let pos = entity.pos.load();
-            world.play_sound(Sound::ItemBucketFillAxolotl, SoundCategory::Neutral, &pos);
-            entity.remove();
-            return true;
+            return crate::entity::bucketable::bucket_mob_pickup(player, item_stack, self)
+                .unwrap_or(false);
         }
 
         self.animal_interact(player, item_stack)
+    }
+}
+
+impl crate::entity::bucketable::Bucketable for AxolotlEntity {
+    fn is_from_bucket(&self) -> bool {
+        Self::is_from_bucket(self)
+    }
+
+    fn set_from_bucket(&self, from_bucket: bool) {
+        Self::set_from_bucket(self, from_bucket);
+    }
+
+    fn bucket_item(&self) -> &'static Item {
+        &Item::AXOLOTL_BUCKET
+    }
+
+    fn pickup_sound(&self) -> Sound {
+        Sound::ItemBucketFillAxolotl
+    }
+
+    // Vanilla `Axolotl.saveToBucketTag`: the default data plus `Age` (the variant travels as the
+    // `axolotl/variant` component, not written here yet).
+    fn save_to_bucket_tag(&self, bucket: &mut ItemStack) {
+        use pumpkin_data::data_component_impl::BucketEntityDataImpl;
+        self.save_default_data_to_bucket_tag(bucket);
+        let mut nbt = bucket
+            .get_data_component::<BucketEntityDataImpl>()
+            .and_then(|data| data.nbt.clone())
+            .unwrap_or_default();
+        nbt.put_int("Age", self.get_age());
+        bucket.set_data_component(BucketEntityDataImpl { nbt: Some(nbt) });
     }
 }
