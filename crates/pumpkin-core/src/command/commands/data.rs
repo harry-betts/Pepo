@@ -1161,3 +1161,24 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
 
     dispatcher.register(data_cmd);
 }
+
+#[cfg(test)]
+mod order_tests {
+    use super::{fastutil_hash_map_order, java_hash_map_order};
+
+    #[test]
+    fn compound_keys_follow_java_hash_map_order() {
+        // order printed by vanilla 26.3 for this compound
+        let mut keys = vec!["ba", "c", "ia", "l", "la", "a", "b"];
+        java_hash_map_order(&mut keys);
+        assert_eq!(keys, ["a", "b", "c", "la", "ia", "l", "ba"]);
+    }
+
+    #[test]
+    fn scoreboard_names_follow_fastutil_order() {
+        // `team list` of 26.3 for these three teams
+        let mut names = vec!["t1378", "t1394", "t1410"];
+        fastutil_hash_map_order(&mut names);
+        assert_eq!(names, ["t1410", "t1378", "t1394"]);
+    }
+}
