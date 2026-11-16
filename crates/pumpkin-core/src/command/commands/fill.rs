@@ -253,6 +253,19 @@ fn fill_blocks(
         return Err(ERROR_FAILED.create_without_context());
     }
 
+    // The batch write bypasses `World::set_block_state`, so the light engine must be told about every change
+    // (otherwise a filled roof never darkens the sky light below it and removed light sources keep glowing).
+    for &(pos, old_id, new_id) in &changed_positions {
+        let (old_state, new_state) = (old_id.to_state(), new_id.to_state());
+        if pumpkin_world::lighting::LightEngine::has_different_light_properties(old_state, new_state)
+        {
+            world
+                .level
+                .light_engine
+                .defer_lighting_at(pos, old_state, new_state);
+        }
+    }
+
     // Queued before the callbacks so blocks they change, such as a golem clearing its
     // pattern, reach clients in their final state.
     let client_updates = changed_positions

@@ -6569,6 +6569,28 @@ impl World {
             && self.get_sky_light_level(position) >= MAX_LIGHT_LEVEL
     }
 
+    /// `LevelReader.canSeeSkyFromBelowWater`: below sea level the sky is visible when the sea-level block sees the sky
+    /// and every block between is transparent to light or liquid.
+    #[must_use]
+    pub fn can_see_sky_from_below_water(&self, position: &BlockPos) -> bool {
+        if position.0.y >= self.sea_level {
+            return self.can_see_sky(position);
+        }
+        let mut pos = BlockPos::new(position.0.x, self.sea_level, position.0.z);
+        if !self.can_see_sky(&pos) {
+            return false;
+        }
+        pos = pos.down();
+        while pos.0.y > position.0.y {
+            let state = self.get_block_state(&pos);
+            if state.opacity > 0 && !state.is_liquid() {
+                return false;
+            }
+            pos = pos.down();
+        }
+        true
+    }
+
     /// [`Self::can_see_sky`] for a sky light the caller already read.
     #[must_use]
     pub const fn can_see_sky_with_light(&self, position: &BlockPos, sky_light: u8) -> bool {
