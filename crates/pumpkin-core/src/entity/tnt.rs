@@ -92,6 +92,8 @@ impl EntityBase for TNTEntity {
     /// nearly-detonated fuse and the TNT explodes late.
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_short("fuse", self.fuse.load(Relaxed) as i16);
+        // `PrimedTnt.addAdditionalSaveData`: the default state is written by name
+        nbt.put_string("block_state", "minecraft:tnt".to_string());
         let power = self.power.load();
         if (power - Self::DEFAULT_POWER).abs() > f32::EPSILON {
             nbt.put_float("explosion_power", power);

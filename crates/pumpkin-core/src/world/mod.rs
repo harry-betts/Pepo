@@ -6837,20 +6837,28 @@ impl World {
         let half_width = width / 2.0;
         let spawn_area = 1.0 - width;
 
-        let mut rng = Xoroshiro::from_seed(get_seed());
-
-        // TODO: Use world random here: world.random.nextDouble()
-        let x = rng.next_f64().mul_add(spawn_area, x.floor()) + half_width;
-        let y = rng.next_f64().mul_add(spawn_area, y.floor());
-        let z = rng.next_f64().mul_add(spawn_area, z.floor()) + half_width;
+        // vanilla `Containers.dropItemStack`: the three spawn-offset draws happen before the loop (so even an empty stack
+        // advances `Level.random`), then `nextInt(21)` and three `triangle` draws per split stack, all from `level.random`.
+        let (x, y, z) = {
+            let mut wr = self.world_random();
+            let x = x.floor() + wr.random.next_f64() * spawn_area + half_width;
+            let y = y.floor() + wr.random.next_f64() * spawn_area;
+            let z = z.floor() + wr.random.next_f64() * spawn_area + half_width;
+            (x, y, z)
+        };
 
         while !stack.is_empty() {
-            let item = stack.split((rng.next_bounded_i32(21) + 10) as u8);
-            let velocity = Vector3::new(
-                rng.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
-                rng.next_triangular(Y_MODE, TRIANGULAR_DEVIATION),
-                rng.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
-            );
+            let (count, velocity) = {
+                let mut wr = self.world_random();
+                let count = (wr.random.next_bounded_i32(21) + 10) as u8;
+                let velocity = Vector3::new(
+                    wr.random.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
+                    wr.random.next_triangular(Y_MODE, TRIANGULAR_DEVIATION),
+                    wr.random.next_triangular(XZ_MODE, TRIANGULAR_DEVIATION),
+                );
+                (count, velocity)
+            };
+            let item = stack.split(count);
 
             let entity = Entity::new(self.clone(), Vector3::new(x, y, z), &EntityType::ITEM);
             let entity = Arc::new(ItemEntity::new_with_velocity(entity, item, velocity, 10));
