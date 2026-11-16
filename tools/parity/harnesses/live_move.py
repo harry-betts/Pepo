@@ -1,0 +1,212 @@
+"""Live movement / non-mob entity smoke traces (pass A, L1): mob physics per environment (floors, fluids, cobweb,
+powder snow), climbing, fall damage, minecarts on powered rails, riding and dismounting, teleports, entity lifecycle and
+NBT persistence, tamed wolf sitting, item frames, armor stands, display entities. NoAI mobs keep their physics
+(`travel`), so their motion is deterministic. Day, normal difficulty. `tools/parity/live_lib.py`, METHODS.md "Writing a
+live scenario"; `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`, `LIVE_DUMP=<file>` as for live_trace."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_lib as L  # noqa: E402
+
+NAME = "live_move"
+AREA = "entity movement per environment, climbing, vehicles, riding, teleports, hanging/display entities (live, bot)"
+
+RULES = dict(difficulty="normal", time=6000)
+NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[0f,0f]"
+
+
+def give(S, bot, slot, item, tick=1):
+    S.cmd(f"item replace entity {{bot:{bot.label[:-len(str(S.idx))]}}} {slot} with {item}", tick=tick)
+
+
+def uuid_ints(h):
+    out = []
+    for i in range(0, 32, 8):
+        v = int(h.uuid[i:i + 8], 16)
+        out.append(str(v - (1 << 32) if v >= 1 << 31 else v))
+    return ",".join(out)
+
+
+def floors(S):
+    """MOVE-01/ENTITY-02: NoAI pigs pushed along +x (Motion 0.6) over stone, ice, soul sand, honey, slime and into a
+    stone wall (collision); a falling pig onto a slime block (bounce)."""
+    S.rules(**RULES)
+    bot = S.bot("Fl", -7.5, 0, -7.5)
+    lanes = ("stone", "ice", "soul_sand", "honey_block", "slime_block", "blue_ice")
+    pigs = []
+    for i, fl in enumerate(lanes):
+        z = -6 + 2 * i
+        S.fill(-7, -1, z, 7, -1, z, fl)
+        pigs.append(S.summon("pig", -6.5, 0, z + 0.5, NOAI + ",Motion:[0.6d,0.0d,0.0d]", tick=1))
+    S.fill(5, 0, -6, 5, 1, -6, "stone")                     # wall in the stone lane
+    S.block(3, -1, 7, "slime_block")
+    drop = S.summon("pig", 3.5, 6, 7.5, NOAI, tick=1)
+    for p in pigs + [drop]:
+        S.record(p, "Pos", "Motion", "OnGround")
+    S.watch(bot, pigs[0], "pos", mode="final", tol=1e-3)
+
+
+def fluids_climb(S):
+    """MOVE-01/MOVE-07/MOVE-15: NoAI pigs falling into water (2 deep), into lava, into cobweb, into powder snow, down a
+    ladder column, a vine column and a scaffolding column."""
+    S.rules(**RULES)
+    bot = S.bot("Fc", -7.5, 0, -7.5)
+    S.fill(-6, 0, -6, -4, 1, -4, "water")
+    S.fill(-6, 0, 4, -4, 0, 6, "lava")
+    S.fill(0, 0, -6, 0, 3, -6, "cobweb")
+    S.fill(0, 0, 4, 0, 2, 4, "powder_snow")
+    S.fill(5, 0, -6, 5, 6, -6, "stone")
+    S.fill(5, 0, -5, 5, 6, -5, "ladder[facing=south]")
+    S.fill(5, 0, 0, 5, 6, 0, "stone")
+    S.fill(5, 0, 1, 5, 6, 1, "vine[north=true]")
+    S.fill(5, 0, 5, 5, 6, 5, "scaffolding[distance=0]")
+    ents = [S.summon("pig", x, y, z, NOAI, tick=1) for x, y, z in
+            ((-4.5, 5, -4.5), (-4.5, 3, 5.5), (0.5, 6, -5.5), (0.5, 5, 4.5), (5.5, 6, -4.5), (5.5, 6, 1.5), (5.5, 7.5, 5.5))]
+    for e in ents:
+        S.record(e, "Pos", "Motion")
+    S.record(ents[1], "Fire", "Health", mode="seq")
+    S.record(ents[0], "Air", mode="seq")
+
+
+def fall_damage(S):
+    """MOVE-14: NoAI zombies dropped from 5, 10 and 23 blocks (3, 8, 21 damage... minus none: fall damage ignores armour),
+    and onto a hay bale (x0.2)."""
+    S.rules(**RULES)
+    bot = S.bot("Fd", -7.5, 0, -7.5)
+    S.block(4, -1, 4, "hay_block")
+    zs = [S.summon("zombie", x, y, z, NOAI, tick=1) for x, y, z in ((-4.5, 5, 0.5), (0.5, 10, 0.5), (4.5, 23, 0.5), (4.5, 10, 4.5))]
+    for z in zs:
+        S.record(z, "Health", "Pos", "fall_distance")
+
+
+def minecart_ride(S):
+    """MOVE-09/MOVE-10/ENTITY-12: a minecart on a powered-rail line (redstone block underneath) with a NoAI zombie
+    passenger, and an empty cart that the bot right-clicks to ride, then dismounts by sneaking."""
+    S.rules(**RULES)
+    S.extent = (-32, -32, 64, 32)
+    S.fill(-7, -1, 0, 7, -1, 0, "redstone_block")
+    S.fill(-7, 0, 0, 7, 0, 0, "powered_rail[shape=east_west,powered=true]")
+    S.fill(-7, 0, 4, 7, 0, 4, "rail[shape=east_west]")
+    bot = S.bot("Mr", 0.5, 0, 2.5)
+    c1 = S.summon("minecart", -6.5, 0, 0.5, 'Motion:[0.1d,0.0d,0.0d],Passengers:[{id:"minecraft:zombie",NoAI:1b,PersistenceRequired:1b}]')
+    c2 = S.summon("minecart", 0.5, 0, 4.5, "")
+    S.at(3, lambda T: T.bot(bot).interact(T.eid(c2)))
+    S.at(20, lambda T: T.bot(bot).sneak(True))
+    S.at(22, lambda T: T.bot(bot).sneak(False))
+    S.record(c1, "Pos", "Motion")
+    S.record(c2, "Pos", "Motion")
+    S.watch(bot, None, events=("set_passengers",))
+    S.watch(bot, c1, "pos", tol=0.05, mode="final")
+
+
+def teleports(S):
+    """MOVE-11: `/tp` of an entity to coordinates with rotation, relative, to another entity, facing; `/tp` of the bot
+    (teleport packet and position after the confirm)."""
+    S.rules(**RULES)
+    bot = S.bot("Tp", 0.5, 0, 0.5)
+    p = S.summon("pig", 3.5, 0, 3.5, NOAI)
+    q = S.summon("pig", -3.5, 0, 3.5, NOAI)
+    u, v = L.hyphen(p.uuid), L.hyphen(q.uuid)
+    S.cmd(f"tp {u} {{x0}} 203 {{z0}} 45 10", tick=2)
+    S.cmd(f"tp {u} ~1 ~ ~-1", tick=5)
+    S.cmd(f"tp {u} {v}", tick=8)
+    S.cmd(f"tp {v} ~ ~ ~ facing entity {u}", tick=11)
+    S.cmd("tp {bot:Tp} ~2 ~ ~2 90 0", tick=14)
+    S.record(p, "Pos", "Rotation")
+    S.record(q, "Rotation")
+    S.record(bot, "Pos", "Rotation")
+    S.watch(bot, None, events=("player_position",))
+    S.watch(bot, p, "pos", "yaw", mode="final")
+
+
+def lifecycle_nbt(S):
+    """ENTITY-01/ENTITY-16: summon with common entity NBT (CustomName, Tags, Silent, Glowing, NoGravity, Invulnerable,
+    Fire, CustomNameVisible) is kept by the entity; `/kill` gives a 20-tick death animation and removal; `/data merge`
+    changes are visible on the next read."""
+    S.rules(**RULES)
+    bot = S.bot("Lc", 0.5, 0, 0.5)
+    z = S.summon("zombie", 0.5, 0, 4.5, NOAI + ',CustomName:"Bob",CustomNameVisible:1b,Tags:["a","b"],Glowing:1b,'
+                 'NoGravity:1b,Invulnerable:1b,PortalCooldown:40')
+    p = S.summon("pig", 3.5, 0, 4.5, NOAI, tick=2)
+    S.cmd(f"data merge entity {L.hyphen(z.uuid)} {{Invulnerable:0b,Tags:[\"c\"]}}", tick=4)
+    S.cmd(f"kill {L.hyphen(p.uuid)}", tick=6)
+    S.record(z, "CustomName", "CustomNameVisible", "Tags", "Glowing", "NoGravity", "Invulnerable", "Silent", "PortalCooldown",
+             "PersistenceRequired", "Pos")
+    S.record(p, "Health", "DeathTime")
+    S.watch(bot, p, "present")
+    S.watch(bot, z, "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_CUSTOM_NAME_VISIBLE", "meta.DATA_NO_GRAVITY")
+
+
+def wolf_sit(S):
+    """ENTITY-17: a wolf owned by the bot (Owner set by summon) is ordered to sit and to stand by the owner's empty-hand
+    right click; a stranger wolf ignores it."""
+    S.rules(**RULES)
+    bot = S.bot("Wf", 0.5, 0, 0.5)
+    w = S.summon("wolf", 0.5, 0, 2.5, f"PersistenceRequired:1b,Owner:[I;{uuid_ints(bot)}]")
+    s = S.summon("wolf", -2.5, 0, 2.5, "PersistenceRequired:1b")
+    S.at(3, lambda T: T.bot(bot).interact(T.eid(w)))
+    S.at(10, lambda T: T.bot(bot).interact(T.eid(s)))
+    S.at(15, lambda T: T.bot(bot).interact(T.eid(w)))
+    S.record(w, "Sitting", "Owner")
+    S.record(s, "Sitting")
+    S.watch(bot, w, "meta.DATA_FLAGS_ID", "meta.DATA_POSE", mode="seq")
+
+
+def item_frame(S):
+    """ENTITY-18: a bot puts a diamond into a wall item frame, rotates it, knocks it out (item entity), then breaks the
+    frame (item frame dropped)."""
+    S.rules(**RULES)
+    S.fill(-1, 0, 3, 1, 2, 3, "stone")
+    bot = S.bot("Fr", 0.5, 0, 0.5, yaw=0)
+    f = S.summon("item_frame", 0.5, 1.5, 2.96875, "Facing:2b")
+    give(S, bot, "hotbar.0", "diamond 2")
+    S.at(3, lambda T: T.bot(bot).interact(T.eid(f)))
+    S.at(6, lambda T: T.bot(bot).interact(T.eid(f)))
+    S.at(9, lambda T: T.bot(bot).attack(T.eid(f)))
+    S.at(20, lambda T: T.bot(bot).attack(T.eid(f)))
+    S.record(f, "Item", "ItemRotation", "Facing", "Pos")
+    S.record(bot, "Inventory")
+    S.watch(bot, f, "present", "meta.DATA_ITEM", "meta.DATA_ROTATION")
+    S.watch(bot, "item#1", "present", mode="seq", reason="drop motion is a random draw")
+    S.watch(bot, "item#2", "present", mode="seq", reason="drop motion is a random draw")
+
+
+def armor_stand(S):
+    """ENTITY-19: the bot equips an iron helmet on an armor stand by right click, then breaks it with two punches inside
+    5 ticks (drops). A block display gets a new transformation and interpolation via `/data merge`; a text display
+    keeps its text."""
+    S.rules(**RULES)
+    bot = S.bot("As", 0.5, 0, 0.5, yaw=0)
+    a = S.summon("armor_stand", 0.5, 0, 2.5, "ShowArms:1b,Rotation:[180f,0f]")
+    d = S.summon("block_display", 3.5, 0, 3.5, 'block_state:{Name:"minecraft:stone"}')
+    t = S.summon("text_display", -3.5, 1, 3.5, 'text:"hi",billboard:"center"')
+    give(S, bot, "hotbar.0", "iron_helmet")
+    S.at(3, lambda T: T.bot(bot).interact(T.eid(a)))
+    S.at(10, lambda T: T.bot(bot).attack(T.eid(a)))
+    S.at(12, lambda T: T.bot(bot).attack(T.eid(a)))
+    S.cmd(f"data merge entity {L.hyphen(d.uuid)} {{transformation:{{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+          f"translation:[0f,1f,0f],scale:[2f,2f,2f]}},interpolation_duration:10,start_interpolation:0}}", tick=4)
+    S.record(a, "equipment", "ShowArms", "Pose")
+    S.record(bot, "Inventory")
+    S.record(d, "transformation", "interpolation_duration", "block_state")
+    S.record(t, "text", "billboard")
+    S.watch(bot, a, "present", "equipment.5")
+    S.watch(bot, d, "meta.DATA_SCALE_ID", "meta.DATA_TRANSLATION_ID", "meta.DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID")
+
+
+SCENARIOS = [
+    ("floors", floors, 30),
+    ("fluids_climb", fluids_climb, 50),
+    ("fall_damage", fall_damage, 50),
+    ("minecart_ride", minecart_ride, 40),
+    ("teleports", teleports, 20),
+    ("lifecycle_nbt", lifecycle_nbt, 30),
+    ("wolf_sit", wolf_sit, 20),
+    ("item_frame", item_frame, 30),
+    ("armor_stand", armor_stand, 20),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)
