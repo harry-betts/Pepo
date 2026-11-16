@@ -105,6 +105,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     .then(
                         literal("*").then(
                             argument("sound", IdentifierArgumentType)
+                                .suggests(super::playsound::SoundSuggestions)
                                 .executes(StopSoundExecutor(StopSoundMode::Sound)),
                         ),
                     ),
@@ -112,9 +113,11 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                     targets.then(
                         literal(name)
                             .executes(StopSoundExecutor(StopSoundMode::Category(category)))
-                            .then(argument("sound", IdentifierArgumentType).executes(
-                                StopSoundExecutor(StopSoundMode::CategoryAndSound(category)),
-                            )),
+                            .then(
+                                argument("sound", IdentifierArgumentType)
+                                    .suggests(super::playsound::SoundSuggestions)
+                                    .executes(StopSoundExecutor(StopSoundMode::CategoryAndSound(category))),
+                            ),
                     )
                 },
             ),

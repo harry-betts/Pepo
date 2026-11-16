@@ -77,7 +77,8 @@ pub enum EntitySelectorOption {
 }
 
 impl EntitySelectorOption {
-    pub const VALUES: [Self; 20] = [
+    pub const VALUES: [Self; 21] = [
+        Self::Name,
         Self::Distance,
         Self::Level,
         Self::X,

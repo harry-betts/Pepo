@@ -89,6 +89,35 @@ fn fill_blocks(
     let target_state_id = target_state.unwrap_or(target_block.default_state.id);
     let mut changed_positions = Vec::new();
 
+    // vanilla `destroyBlock` runs for every position before it is placed over. It must happen here: the chunk closure
+    // below holds the section read lock, and breaking a block there needs the write lock (deadlock).
+    let mut destroyed_unplaced = 0i32;
+    if matches!(mode, FillMode::Destroy) {
+        for y in min_y..=max_y {
+            for z in min_z..=max_z {
+                for x in min_x..=max_x {
+                    let pos = BlockPos(Vector3::new(x, y, z));
+                    let old_id = world.get_block_state_id(&pos);
+                    let old_block = Block::from_state_id(old_id);
+                    if !old_block.is_air()
+                        && old_block.id != Block::WATER.id
+                        && old_block.id != Block::LAVA.id
+                    {
+                        world.break_block(
+                            &pos,
+                            None,
+                            BlockFlags::SKIP_DROPS | BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                        );
+                        // placing air on the air that is now there changes nothing, but the destroyed block still counts
+                        if target_state_id == BlockStateId::AIR {
+                            destroyed_unplaced += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     let min_chunk_x = min_x >> 4;
     let max_chunk_x = max_x >> 4;
     let min_chunk_z = min_z >> 4;
@@ -169,23 +198,17 @@ fn fill_blocks(
                                             Some(BlockStateId::AIR)
                                         }
                                     }
-                                    FillMode::Destroy => {
-                                        if current_state_id != target_state_id {
-                                            world.break_block(
-                                                &pos,
-                                                None,
-                                                BlockFlags::SKIP_DROPS
-                                                    | BlockFlags::NOTIFY_ALL
-                                                    | BlockFlags::FORCE_STATE,
-                                            );
-                                        }
+                                    FillMode::Replace | FillMode::Keep | FillMode::Destroy => {
                                         Some(target_state_id)
                                     }
-                                    FillMode::Replace | FillMode::Keep => Some(target_state_id),
                                 };
 
                                 if let Some(state_id) = block_to_place {
-                                    if current_block.default_state.block_entity_type != u16::MAX {
+                                    // vanilla `LevelChunk.setBlockState` keeps the block entity when the block stays the same
+                                    // block (and returns early, changing nothing, for an identical state)
+                                    if current_block.default_state.block_entity_type != u16::MAX
+                                        && current_block.id != Block::from_state_id(state_id).id
+                                    {
                                         block_entities_to_remove.push(pos);
                                     }
                                     updates_for_chunk.push((rel_x, y, rel_z, state_id, pos));
@@ -209,6 +232,8 @@ fn fill_blocks(
                     .into_iter()
                     .zip(replaced)
                     .map(|((_, _, _, new_id, pos), (_, _, _, old_id))| (pos, old_id, new_id))
+                    // vanilla only counts (and updates) the positions whose state really changed
+                    .filter(|&(_, old_id, new_id)| old_id != new_id)
                     .collect::<Vec<_>>();
 
                 (chunk_changed, block_entities_to_remove)
@@ -223,7 +248,7 @@ fn fill_blocks(
         }
     }
 
-    let count = changed_positions.len() as i32;
+    let count = changed_positions.len() as i32 + destroyed_unplaced;
     if count == 0 {
         return Err(ERROR_FAILED.create_without_context());
     }

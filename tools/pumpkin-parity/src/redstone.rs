@@ -30,6 +30,9 @@ pub fn run(args: &[String]) {
                     }
                 }
                 "cmd" => {
+                    if std::env::var("PARITY_CMD_TRACE").is_ok() {
+                        eprintln!("> {rest}");
+                    }
                     let dispatcher = server.command_dispatcher.load();
                     if let Err(e) = dispatcher.execute_input(rest, &source) {
                         eprintln!("command failed: {rest}: {e:?}");

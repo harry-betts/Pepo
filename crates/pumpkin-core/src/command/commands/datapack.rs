@@ -67,6 +67,11 @@ fn format_pack(name: &str) -> TextComponent {
     TextComponent::text(format!("[{name}]")).color_named(NamedColor::Green)
 }
 
+const EXPERIMENTAL_FEATURE_PACKS: [&str; 3] = ["minecart_improvements", "redstone_experiments", "trade_rebalance"];
+
+/// Pumpkin's own game test pack; it is selected by default but vanilla has no such pack, so it is not suggested.
+const BUILTIN_TEST_PACK: &str = "pumpkin-unit-test";
+
 struct AvailablePackSuggestionProvider;
 
 impl SuggestionProvider for AvailablePackSuggestionProvider {
@@ -77,16 +82,21 @@ impl SuggestionProvider for AvailablePackSuggestionProvider {
     ) -> SuggestionProviderResult {
         let server = context.server();
         for pack in get_available_packs(server) {
+            // vanilla `UNSELECTED_PACKS` only offers packs whose requested features are enabled; Pumpkin has no feature
+            // flags, so the experimental feature packs (still enable-able by name) are not suggested
+            if EXPERIMENTAL_FEATURE_PACKS.contains(&pack.as_str()) || pack == BUILTIN_TEST_PACK {
+                continue;
+            }
             if pack.contains(' ') || pack.contains('/') {
-                builder = builder.suggest(format!("\"{pack}\""));
+                builder = builder.filter_and_suggest_one(format!("\"{pack}\""));
             } else {
-                builder = builder.suggest(pack.clone());
+                builder = builder.filter_and_suggest_one(pack.clone());
             }
             if let Some(short) = pack.strip_prefix("file/") {
                 if short.contains(' ') {
-                    builder = builder.suggest(format!("\"{short}\""));
+                    builder = builder.filter_and_suggest_one(format!("\"{short}\""));
                 } else {
-                    builder = builder.suggest(short.to_string());
+                    builder = builder.filter_and_suggest_one(short.to_string());
                 }
             }
         }
@@ -104,16 +114,19 @@ impl SuggestionProvider for EnabledPackSuggestionProvider {
     ) -> SuggestionProviderResult {
         let server = context.server();
         for pack in get_enabled_packs(server) {
+            if pack == BUILTIN_TEST_PACK {
+                continue;
+            }
             if pack.contains(' ') || pack.contains('/') {
-                builder = builder.suggest(format!("\"{pack}\""));
+                builder = builder.filter_and_suggest_one(format!("\"{pack}\""));
             } else {
-                builder = builder.suggest(pack.clone());
+                builder = builder.filter_and_suggest_one(pack.clone());
             }
             if let Some(short) = pack.strip_prefix("file/") {
                 if short.contains(' ') {
-                    builder = builder.suggest(format!("\"{short}\""));
+                    builder = builder.filter_and_suggest_one(format!("\"{short}\""));
                 } else {
-                    builder = builder.suggest(short.to_string());
+                    builder = builder.filter_and_suggest_one(short.to_string());
                 }
             }
         }
