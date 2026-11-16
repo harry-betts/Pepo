@@ -403,7 +403,7 @@ def pumpkin_run(cells, vroot, lab):
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
     if (vroot / "data").exists():
-        shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns("random_sequences.dat"))   # the saved world data, except vanilla's final loot RNG state (Pumpkin starts like vanilla did: no sequences)
+        shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))   # the saved world data, except vanilla's final loot RNG state (Pumpkin starts like vanilla did: no sequences)
     lines = ["cmd gamerule random_tick_speed 0"] + [f"cmd gamerule {g.replace('=', ' ')}" for g in gamerules(cells)]
     for name, ticks, ox, oz, cmds in cells:
         for i in range(CELL // 48):
