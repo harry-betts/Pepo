@@ -351,6 +351,10 @@ impl Mob for DolphinEntity {
         self.mob_entity.living_entity.tick_air_supply(self);
     }
 
+    fn air_supply_managed(&self) -> bool {
+        true
+    }
+
     fn post_tick(&self) {
         let entity = self.get_entity();
         if self.mob_entity.is_no_ai() {

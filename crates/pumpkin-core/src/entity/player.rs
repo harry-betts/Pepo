@@ -4978,6 +4978,18 @@ impl Player {
     /// Rarly used, for example when waking up the player from a bed or their first time spawn. Otherwise, the `teleport` method should be used.
     /// The player should respond with the `SConfirmTeleport` packet.
     pub fn request_teleport(&self, position: Vector3<f64>, yaw: f32, pitch: f32) {
+        self.request_teleport_ext(position, yaw, pitch, true);
+    }
+
+    /// `update_chunks == false` skips the immediate chunk-map update (the join sequence sends the center chunk later,
+    /// after server data / level info, as vanilla does).
+    pub fn request_teleport_ext(
+        &self,
+        position: Vector3<f64>,
+        yaw: f32,
+        pitch: f32,
+        update_chunks: bool,
+    ) {
         // This is the ultra special magic code used to create the teleport id
         // This returns the old value
         // This operation wraps around on overflow.
@@ -5035,7 +5047,9 @@ impl Player {
         }
         // Vanilla moves the player in the chunk map right away (`ChunkMap.move` on the next tick); the client's
         // confirming move has no delta, so waiting for a client move would leave a far teleport without chunks.
-        if let Some(player) = self.world().get_player_by_uuid(self.gameprofile.id) {
+        if update_chunks
+            && let Some(player) = self.world().get_player_by_uuid(self.gameprofile.id)
+        {
             crate::world::chunker::update_position(&player);
         }
     }

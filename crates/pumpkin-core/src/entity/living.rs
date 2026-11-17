@@ -2766,7 +2766,7 @@ impl LivingEntity {
             // keepInventory is off (done in `Player::handle_killed`); the mob drop chances must not touch a player's
             // armor (with keepInventory a chestplate was lost 8.5% of the deaths).
             if should_drop_loot && dyn_self.get_player().is_none() {
-                self.drop_equipment(looting_level);
+                self.drop_equipment(looting_level, has_player_kill);
             }
             if perished && let Some(mob) = dyn_self.get_mob() {
                 mob.drop_inventory();
@@ -2796,7 +2796,7 @@ impl LivingEntity {
         }
     }
 
-    fn drop_equipment(&self, looting_level: u32) {
+    fn drop_equipment(&self, looting_level: u32, killed_by_player: bool) {
         let world = self.entity.world.load();
         let block_pos = self.entity.block_pos.load();
 
@@ -2822,6 +2822,10 @@ impl LivingEntity {
                 .unwrap_or(DEFAULT_EQUIPMENT_DROP_CHANCE);
             // A chance above 1.0 marks a guaranteed, undamaged drop.
             let preserved = chance > 1.0;
+            // Vanilla `Mob.dropCustomDeathLoot`: `(killedByPlayer || preserve)`.
+            if !killed_by_player && !preserved {
+                continue;
+            }
             // Vanilla approximation: EnchantmentHelper.processEquipmentDropChance
             // adds lootingLevel * 0.01 to the per-slot equipment drop chance.
             chance += looting_level as f32 * 0.01;
@@ -4286,6 +4290,13 @@ impl EntityBase for LivingEntity {
         if let Some(mob) = caller.get_mob() {
             mob.tick_ambient_sound();
             mob.base_tick();
+            // Vanilla `Entity.baseTick` air handling (regen out of water, drowning); skipped when nothing can change.
+            if !mob.air_supply_managed()
+                && (self.entity.air_supply.load(Relaxed) < mob.get_max_air_supply()
+                    || self.entity.is_in_water())
+            {
+                self.tick_air_supply(mob);
+            }
         }
 
         // Only tick movement if the entity is alive. This prevents a dead "corpse"

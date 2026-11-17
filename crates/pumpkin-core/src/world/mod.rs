@@ -4220,7 +4220,7 @@ impl World {
 
         debug!("Sending player teleport to {}", player.gameprofile.name);
         // The teleport packet goes out before the center chunk and chunk batch, as in vanilla.
-        player.request_teleport(position, yaw, pitch);
+        player.request_teleport_ext(position, yaw, pitch, false);
 
         // Vanilla `placeNewPlayer`: server data, then `sendLevelInfo` (border, time, spawn) right after the teleport.
         if let crate::net::ClientPlatform::Java(java_client) = player.client.as_ref() {

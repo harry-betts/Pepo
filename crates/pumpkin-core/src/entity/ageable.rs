@@ -246,7 +246,14 @@ pub trait AgeableMob: Mob {
 
     fn write_ageable_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
         if self.can_be_a_baby() {
-            nbt.put_int("Age", self.get_age());
+            // Vanilla's `Age` is the growth timer of a baby and the breeding cooldown of an adult.
+            let age = self.get_age();
+            let cooldown = self
+                .get_mob_entity()
+                .breeding_cooldown
+                .load(Relaxed)
+                .max(0);
+            nbt.put_int("Age", if age >= 0 { cooldown } else { age });
             nbt.put_int(
                 "ForcedAge",
                 self.get_ageable_data().forced_age.load(Relaxed),
@@ -257,7 +264,13 @@ pub trait AgeableMob: Mob {
 
     fn read_ageable_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
         if self.can_be_a_baby() {
-            self.set_age(nbt.get_int("Age").unwrap_or(0));
+            let age = nbt.get_int("Age").unwrap_or(0);
+            if age > 0 {
+                self.set_age(0);
+                self.get_mob_entity().breeding_cooldown.store(age, Relaxed);
+            } else {
+                self.set_age(age);
+            }
             self.get_ageable_data()
                 .forced_age
                 .store(nbt.get_int("ForcedAge").unwrap_or(0), Relaxed);
