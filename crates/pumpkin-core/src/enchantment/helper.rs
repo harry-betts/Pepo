@@ -1,3 +1,4 @@
+use pumpkin_data::tag::Taggable as _;
 use crate::enchantment::effects::EnchantmentEntityEffectExt;
 use crate::entity::projectile::arrow::ArrowEntity;
 use crate::entity::{Entity, EntityBase};
@@ -120,6 +121,25 @@ impl EnchantmentHelper {
                     && let EnchantmentEntityEffect::Ignite { duration } = &targeted_effect.effect
                 {
                     victim.set_on_fire_for_ticks((duration.calculate(level) * 20.0) as u32);
+                } else if targeted_effect.enchanted == Some(EnchantmentTarget::Attacker)
+                    && targeted_effect.affected == Some(EnchantmentTarget::Victim)
+                    && matches!(
+                        &targeted_effect.effect,
+                        EnchantmentEntityEffect::ApplyMobEffect { .. }
+                    )
+                    && enchantment.registry_key == "bane_of_arthropods"
+                    && victim
+                        .entity_type
+                        .has_tag(&pumpkin_data::tag::EntityType::MINECRAFT_SENSITIVE_TO_BANE_OF_ARTHROPODS)
+                {
+                    // Bane of Arthropods: slowness for arthropod victims (the data's `requirements` are not carried).
+                    targeted_effect.effect.apply(
+                        &world,
+                        level,
+                        owner.as_ref(),
+                        Some(victim),
+                        victim.pos.load(),
+                    );
                 } else if targeted_effect.enchanted == Some(EnchantmentTarget::Attacker)
                     && targeted_effect.affected == Some(EnchantmentTarget::Attacker)
                     && let EnchantmentEntityEffect::Explode { .. } = &targeted_effect.effect

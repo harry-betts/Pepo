@@ -129,6 +129,15 @@ impl JavaClient {
             if current_equipped.are_items_and_components_equal(held) {
                 return;
             }
+            // `Equippable.swapWithEquipmentSlot`: curse of binding blocks the swap outside creative.
+            if !current_equipped.is_empty()
+                && player.gamemode.load() != pumpkin_util::GameMode::Creative
+                && current_equipped
+                    .get_enchantment_level(&pumpkin_data::Enchantment::BINDING_CURSE)
+                    > 0
+            {
+                return;
+            }
 
             player.enqueue_equipment_change(&slot, held);
 
