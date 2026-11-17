@@ -162,8 +162,12 @@ def honey_slide(S):
     bot cannot overlap the wall this scenario only checks that nothing is awarded on either server."""
     S.rules(**RULES)
     S.cmd("fill 0 0 1 0 14 1 honey_block", tick=0)
-    bot = S.bot("Hs", 0.5, 12, 0.76)
+    bot = S.bot("Hs", 0.5, 0, 0.76)
     S.cmd("advancement revoke {bot:Hs} only minecraft:adventure/honey_block_slide", tick=1)
+    X, Y, Z = S.abs(0.5, 6, 0.76)
+    # client-side fall along the wall (bots do no physics), landing on the ground at the end
+    S.every(3, 20, lambda T: T.bot(bot).move(x=X, y=Y - 0.3 * (T.tick - 3), z=Z, on_ground=False))
+    S.at(22, lambda T: T.bot(bot).move(x=X, y=Y - 6.0, z=Z, on_ground=True))
     S.watch(bot, None, events=("system_chat",))
     S.record(bot, "Health", mode="final")
 

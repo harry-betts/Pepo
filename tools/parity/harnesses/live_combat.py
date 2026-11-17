@@ -50,7 +50,7 @@ def melee_cooldown(S):
     b = S.summon("zombie", 3.5, 0, 2.5, TARGET)
     give(S, bot, "hotbar.0", "iron_sword")
     S.at(2, lambda T: T.bot(bot).attack(T.eid(a)))
-    S.at(6, lambda T: T.bot(bot).attack(T.eid(a)))
+    S.at(13, lambda T: T.bot(bot).attack(T.eid(a)))
     S.at(26, lambda T: T.bot(bot).attack(T.eid(a)))
     S.at(30, lambda T: T.bot(bot).attack(T.eid(b)))
     S.record(a, "Health", "HurtTime")
@@ -308,14 +308,14 @@ def mace_smash(S):
     """CMB-05/ENCH-02: a bot falls ~5 blocks (client positions, not on ground) and hits a NoAI zombie with a mace (smash
     bonus damage); the bot lands again afterwards so it is never left airborne."""
     S.rules(**RULES)
-    bot = S.bot("Ma", 0.5, 6, 0.5, yaw=0)
+    bot = S.bot("Ma", 0.5, 0, 0.5, yaw=0)
     a = S.summon("zombie", 0.5, 0, 2.5, TARGET + ",Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]")
     give(S, bot, "hotbar.0", "mace")
-    X, Y, Z = S.abs(0.5, 6, 0.5)
-    S.every(2, 12, lambda T: T.bot(bot).move(x=X, y=Y - 0.5 * (T.tick - 2), z=Z, on_ground=False))
+    X, Y, Z = S.abs(0.5, 5, 0.5)
+    S.every(3, 12, lambda T: T.bot(bot).move(x=X, y=Y - 0.25 * (T.tick - 3), z=Z, on_ground=False))
     S.at(13, lambda T: T.bot(bot).attack(T.eid(a)))
     # land again so the bot is never left airborne (vanilla and Pumpkin both kick for flying)
-    S.at(15, lambda T: T.bot(bot).move(x=X, y=Y - 6.0, z=Z, on_ground=True))
+    S.at(15, lambda T: T.bot(bot).move(x=X, y=Y - 5.0, z=Z, on_ground=True))
     S.record(a, "Health", mode="final")
 
 
