@@ -6127,7 +6127,8 @@ impl Entity {
             nbt.put(
                 "Tags",
                 NbtTag::List(
-                    tags.iter()
+                    java_hash_set_order(&tags)
+                        .into_iter()
                         .map(|tag| NbtTag::String(tag.as_str().into()))
                         .collect(),
                 ),
@@ -6635,4 +6636,26 @@ mod velocity_sync_tests {
         world.level.shutdown().await;
         Ok(())
     }
+}
+
+/// Orders strings the way a `java.util.HashSet<String>` iterates them (bucket index of the spread
+/// `String.hashCode`, default table 16 growing at a 0.75 load factor), so serialised `Tags` lists match vanilla.
+fn java_hash_set_order(set: &HashSet<String>) -> Vec<&String> {
+    let mut capacity = 16usize;
+    while set.len() * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    let mut items: Vec<(usize, &String)> = set
+        .iter()
+        .map(|tag| {
+            let mut hash: i32 = 0;
+            for unit in tag.encode_utf16() {
+                hash = hash.wrapping_mul(31).wrapping_add(i32::from(unit));
+            }
+            let spread = (hash as u32) ^ ((hash as u32) >> 16);
+            (spread as usize & (capacity - 1), tag)
+        })
+        .collect();
+    items.sort();
+    items.into_iter().map(|(_, tag)| tag).collect()
 }

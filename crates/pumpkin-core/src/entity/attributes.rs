@@ -202,6 +202,18 @@ pub fn pack_attributes(living: &LivingEntity) -> Vec<NbtTag> {
     let mut packed: Vec<(u8, NbtCompound)> = attributes
         .iter()
         .filter_map(|(id, instance)| {
+            // Vanilla creates attribute instances lazily and saves only those it created; approximate
+            // that by skipping instances that still hold their default base and carry no modifier.
+            let default_base = living
+                .entity
+                .entity_type
+                .attributes
+                .iter()
+                .find(|(attr, _)| attr.id == *id)
+                .map(|(_, base)| *base);
+            if instance.modifiers.is_empty() && default_base == Some(instance.base_value) {
+                return None;
+            }
             attributes_by_id(*id).map(|attribute| (*id, instance.pack(attribute)))
         })
         .collect();

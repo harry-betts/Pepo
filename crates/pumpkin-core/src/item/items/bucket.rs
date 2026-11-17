@@ -570,7 +570,36 @@ impl ItemBehaviour for FilledBucketItem {
         self.normal_use_with_hand(item, player, yaw, pitch, Hand::Right);
     }
 
+    fn use_on_block(
+        &self,
+        item: &mut ItemStack,
+        player: &Player,
+        location: BlockPos,
+        face: BlockDirection,
+        _cursor_pos: Vector3<f32>,
+        _block: &Block,
+        _server: &crate::server::Server,
+    ) -> crate::block::registry::BlockActionResult {
+        use crate::block::registry::BlockActionResult;
+        // vanilla `SolidBucketItem` places only through `useOn` (a block target), never `use` in the air
+        if item.item.id != Item::POWDER_SNOW_BUCKET.id {
+            return BlockActionResult::Pass;
+        }
+        let world = player.world();
+        if try_place_powder_snow(&world, location, face).is_none() {
+            return BlockActionResult::Fail;
+        }
+        player.increment_stat(StatisticCategory::Used, i32::from(item.item.id), 1);
+        if player.gamemode.load() != GameMode::Creative {
+            give_filled_bucket_stack(item, player, ItemStack::new(1, &Item::BUCKET), false);
+        }
+        BlockActionResult::SuccessServer
+    }
+
     fn normal_use_with_hand(&self, item: &Item, player: &Player, yaw: f32, pitch: f32, hand: Hand) {
+        if item.id == Item::POWDER_SNOW_BUCKET.id {
+            return;
+        }
         let world = player.world();
         let (start_pos, end_pos) = self.get_start_and_end_pos_with_rotation(player, yaw, pitch);
         let hit = world.clip(&pumpkin_world::clip::ClipContext::new(

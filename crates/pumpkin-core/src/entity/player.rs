@@ -2264,19 +2264,23 @@ impl Player {
         let (block, state_id) = world.get_block_and_state_id(pos);
 
         // If force is set (from /spawnpoint command), validate position is safe
-        if respawn_point.force {
+        let is_spawn_block =
+            block.has_tag(&tag::Block::MINECRAFT_BEDS) || block == &Block::RESPAWN_ANCHOR;
+        // Vanilla tries a bed or anchor at the position first, even for a forced point.
+        if respawn_point.force && !is_spawn_block {
             // For forced spawn, check if both the block and block above allow mob spawn
             let block_state = world.get_block_state(pos);
             let above_state = world.get_block_state(&pos.up());
 
             // Check if blocks are passable (non-solid or air)
-            let block_safe = block_state.is_air() || !block_state.is_solid();
-            let above_safe = above_state.is_air() || !above_state.is_solid();
+            // Vanilla `Block.isPossibleToRespawnInThis`: neither solid nor liquid.
+            let block_safe = block_state.is_air() || (!block_state.is_solid() && !block_state.is_liquid());
+            let above_safe = above_state.is_air() || (!above_state.is_solid() && !above_state.is_liquid());
 
             if block_safe && above_safe {
                 let position = Vector3::new(
                     f64::from(pos.0.x) + 0.5,
-                    f64::from(pos.0.y) + 0.1,
+                    f64::from(pos.0.y),
                     f64::from(pos.0.z) + 0.5,
                 );
                 debug!(

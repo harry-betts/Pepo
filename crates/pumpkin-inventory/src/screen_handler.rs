@@ -639,11 +639,16 @@ pub trait ScreenHandler: Send + Sync {
     fn send_content_updates(&mut self) {
         let slots_len = self.get_behaviour().slots.len();
 
+        // Two passes: slot listeners (the crafting result refill) run for every slot first, so a derived slot
+        // listed before its inputs is diffed once against its fresh value (vanilla sends it once per change)
         for i in 0..slots_len {
             let slot = self.get_behaviour().slots[i].clone();
             let stack = slot.get_cloned_stack();
-
-            self.update_tracked_slot(i, stack.clone());
+            self.update_tracked_slot(i, stack);
+        }
+        for i in 0..slots_len {
+            let slot = self.get_behaviour().slots[i].clone();
+            let stack = slot.get_cloned_stack();
             self.check_slot_updates(i, stack);
         }
 

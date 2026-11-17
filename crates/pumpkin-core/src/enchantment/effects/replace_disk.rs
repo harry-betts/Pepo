@@ -41,10 +41,16 @@ impl ReplaceDiskPredicateExt for ReplaceDiskPredicate {
             }
             Self::MatchingFluids { offset, fluids } => {
                 let test_pos = pos.offset(*offset);
-                let (_, fluid) = world.get_block_and_fluid(&test_pos);
+                let (fluid, state) = world.get_fluid_and_fluid_state(&test_pos);
+                // Vanilla: a source is the still fluid ("water"), a non-source the flowing one.
+                let name = if state.is_source {
+                    fluid.name.strip_prefix("flowing_").unwrap_or(fluid.name)
+                } else {
+                    fluid.name
+                };
                 fluids.iter().any(|f| {
                     let stripped = f.strip_prefix("minecraft:").unwrap_or(f);
-                    stripped == fluid.name
+                    stripped == name
                 })
             }
             Self::Unobstructed => true,

@@ -181,6 +181,13 @@ pub fn set_enchantments(result: &mut ItemStack, enchantments: Vec<(&'static Ench
     if result.is_empty() {
         return;
     }
+    if enchantments.is_empty() {
+        // `ItemStack.set` of the prototype's default (empty) enchantments leaves no patch entry; storing it
+        // put an empty `enchantments` component on the result
+        let id = get_component_type(result);
+        result.patch.retain(|(c, _)| *c != id);
+        return;
+    }
     if result.item == &Item::ENCHANTED_BOOK {
         let stored = StoredEnchantmentsImpl {
             enchantment: Cow::Owned(enchantments),
