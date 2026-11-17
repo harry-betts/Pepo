@@ -32,9 +32,10 @@ impl ClientPacket for CServerData<'_> {
                 if let Ok(bytes) =
                     base64::Engine::decode(&base64::engine::general_purpose::STANDARD, raw_b64)
                 {
+                    write.write_var_int(&crate::codec::var_int::VarInt(bytes.len() as i32))?;
                     write.write_slice(&bytes)?;
                 } else {
-                    write.write_slice(&[])?;
+                    write.write_var_int(&crate::codec::var_int::VarInt(0))?;
                 }
             } else {
                 write.write_bool(false)?;

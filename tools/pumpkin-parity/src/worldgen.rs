@@ -37,7 +37,7 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         adv.networking.bedrock.enabled = false;
         adv.networking.bedrock.online_mode = false;
         adv.networking.bedrock.authentication.enabled = false;
-        adv.player_data.save_player_data = false;
+        adv.player_data.save_player_data = true;
         adv.advancement.save_advancements = false;
         adv.update_checker.enabled = false;
         adv.world.chunk = ChunkConfig::Anvil(AnvilChunkConfig {
