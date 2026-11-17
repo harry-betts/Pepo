@@ -187,7 +187,7 @@ def m_protection_types(S):
              ("Pe", "armor.chest", "iron_chestplate[enchantments={protection:4}]", "10 minecraft:mob_attack"),
              ("Pf", "armor.chest", "iron_chestplate", "10 minecraft:mob_attack")]
     for i, (name, slot, item, dmg) in enumerate(cases):
-        b = S.bot(name, 0.5 + 2 * i, 0, 0.5)
+        b = S.bot(name, 0.5 + 1.2 * i, 0, 0.5)
         give(S, b, slot, item)
         S.cmd(f"damage {{bot:{name}}} {dmg}", tick=3)
         S.record(b, "Health", mode="shift", shift=1)
