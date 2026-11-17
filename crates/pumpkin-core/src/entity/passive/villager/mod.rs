@@ -1602,9 +1602,10 @@ impl Mob for VillagerEntity {
             .inventory
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !inventory.is_empty() {
+        {
+            // Vanilla `SimpleContainer.createTag` lists only the non-empty stacks.
             let mut inventory_list = Vec::new();
-            for item in inventory.iter() {
+            for item in inventory.iter().filter(|item| !item.is_empty()) {
                 let mut item_compound = NbtCompound::new();
                 item.write_item_stack(&mut item_compound);
                 inventory_list.push(NbtTag::Compound(item_compound));

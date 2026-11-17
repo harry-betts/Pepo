@@ -2054,7 +2054,11 @@ pub trait Mob: EntityBase + Send + Sync {
     fn on_removed(&self) {}
 
     /// Runs when the mob dies, before the death effects, where vanilla subclasses override `die`.
-    fn on_die(&self, _source: Option<&dyn EntityBase>) {}
+    fn on_die(&self, source: Option<&dyn EntityBase>) {
+        if let Some(raider) = self.as_raider() {
+            raider.on_raider_die(source);
+        }
+    }
 
     fn get_preferred_weapon_type(&self) -> Option<&'static pumpkin_data::tag::Tag> {
         None

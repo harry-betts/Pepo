@@ -1488,11 +1488,15 @@ impl LivingEntity {
             ambient: effect.ambient,
         };
 
-        let chunk_pos = self.entity.chunk_pos.load();
-        self.entity
+        // Vanilla only sends the effect to the affected player (`ServerPlayer.onEffectAdded`/`onEffectUpdated`).
+        if let Some(player) = self
+            .entity
             .world
             .load()
-            .broadcast_to_chunk_editioned(chunk_pos, &je_packet, &be_packet);
+            .get_player_by_uuid(self.entity.entity_uuid)
+        {
+            player.try_enqueue_packet_editioned(&je_packet, &be_packet);
+        }
         self.sync_effect_particles();
     }
 
@@ -3881,6 +3885,9 @@ impl LivingEntity {
                         StatisticCategory::Custom,
                         CustomStatistic::DamageBlockedByShield as i32,
                         (amount * 10.0).round() as i32,
+                    );
+                    player.trigger_advancement(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::DeflectedDamage,
                     );
                 }
 

@@ -325,7 +325,7 @@ def mob15a_creaking_frozen(S):
     c = S.summon("creaking", 0.5, 0, 8.5, f"{P}")
     tough(S, "Cg")
     S.every(1, 120, lambda T: T.bot(bot).look_at(*(lambda p: (p[0], p[1] + 2.0, p[2]) if p[0] is not None else (0.0, 0.0, 0.0))(T.pos(c))))
-    S.record(c, "Pos", mode="changed", tol=0.5, known=KI_GAP)
+    S.record(c, "Pos", mode="changed", tol=0.5)
 
 
 def mob16b_phantom(S):
@@ -612,7 +612,7 @@ def mob26k_villager_pickup(S):
     w = watcher(S, 0.5, -7.5, "Vb")
     v = S.summon("villager", 0.5, 0, 2.5, f"{P},NoAI:0b")
     S.summon("item", 0.5, 0, 2.5, 'Item:{id:"minecraft:bread",count:3},PickupDelay:0', tick=2)
-    S.record(v, "Inventory", mode="final", known=KI_GAP)
+    S.record(v, "Inventory", mode="final")
     del w
 
 
@@ -716,6 +716,123 @@ def mob24e_copper_golem_scrape(S):
     S.record(g2, "next_weather_age", mode="final", known=KI_GAP)
 
 
+# --------------------------------------------------------------------------------------------- round 3 (MOB-06i, 11, 12, 13)
+OMINOUS_BANNER = ('{id:"minecraft:white_banner",count:1,components:{"minecraft:item_name":{translate:'
+                  '"block.minecraft.ominous_banner"},"minecraft:rarity":"uncommon","minecraft:banner_patterns":['
+                  '{pattern:"minecraft:rhombus",color:"cyan"},{pattern:"minecraft:stripe_bottom",color:"light_gray"},'
+                  '{pattern:"minecraft:stripe_center",color:"gray"},{pattern:"minecraft:border",color:"light_gray"},'
+                  '{pattern:"minecraft:stripe_middle",color:"black"},{pattern:"minecraft:half_horizontal",color:"light_gray"},'
+                  '{pattern:"minecraft:circle",color:"light_gray"},{pattern:"minecraft:border",color:"black"}]}}')
+
+
+def mob06i_captain_bad_omen(S):
+    """A patrol captain wearing the ominous banner is killed by the bot outside a raid: the bot gets Bad Omen."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Cp", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("pillager", 0.5, 0, 2.5, f"{P},NoAI:1b,PatrolLeader:1b,Patrolling:1b,Health:1f,"
+                                         f"equipment:{{head:{OMINOUS_BANNER}}}")
+    S.cmd("item replace entity {bot:Cp} hotbar.0 with diamond_sword 1", tick=1)
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(z)), T.bot(bot).attack(T.eid(z))))
+    S.record(z, "PatrolLeader", mode="final")
+    S.watch(bot, None, "effects.bad_omen", mode="ever")
+
+
+def mob11b_wither_spawn_explosion(S):
+    """A freshly summoned wither is invulnerable for Invul ticks, then explodes (power 7) destroying nearby blocks;
+    a creative bot observes."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    bot = S.bot("Wx", 0.5, 0, 12.5, yaw=180, gamemode="creative")
+    S.block(0, 0, 3, "dirt")
+    S.block(2, 1, 3, "glass")
+    w = S.summon("wither", 0.5, 1, 6.5, f"{P},Invul:20")
+    S.record(w, "Invul", mode="seq")
+    S.watch(bot, None, S.blk(0, 0, 3), mode="final")
+    S.watch(bot, None, S.blk(2, 1, 3), mode="final")
+
+
+def mob11c_wither_armor(S):
+    """Below half health the wither is immune to arrows; at full health an arrow hurts it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    w1 = S.summon("wither", -6.5, 1, 6.5, f"{P},NoAI:1b,Health:100f")
+    w2 = S.summon("wither", 6.5, 1, 6.5, f"{P},NoAI:1b")
+    S.summon("arrow", -6.5, 2.0, 3.5, "Motion:[0.0d,0.0d,3.0d],pickup:0b", tick=2)
+    S.summon("arrow", 6.5, 2.0, 3.5, "Motion:[0.0d,0.0d,3.0d],pickup:0b", tick=2)
+    S.record(w1, "Health", mode="final", tol=3.0)
+    S.record(w2, "Health", mode="final", tol=3.0)
+
+
+def mob11d_wither_skulls(S):
+    """An awake wither shoots wither skulls at a survival bot, which gets the Wither effect."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    bot = S.bot("Ws", 0.5, 0, 0.5, yaw=0)
+    S.summon("wither", 0.5, 1, 12.5, f"{P}")
+    tough(S, "Ws")
+    S.watch(bot, "wither_skull#1", "present", mode="ever")
+    S.watch(bot, None, "effects.wither", mode="ever")
+
+
+def mob11g_wither_nether_star(S):
+    """A killed wither drops a nether star."""
+    S.rules(difficulty="normal", time=NIGHT)
+    w = watcher(S, 0.5, -7.5, "Ns")
+    S.summon("wither", 0.5, 1, 2.5, f"{P},NoAI:1b")
+    S.cmd("kill @e[type=wither,x={x0},y={y0},z={z0},distance=..6]", tick=3)
+    S.watch(w, "item#1", "present", "meta.DATA_ITEM", mode="seq")
+
+
+def mob12a_dragon_phase(S):
+    """An ender dragon summoned in the overworld flies (position changes) and keeps its phase."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    w = watcher(S, 0.5, -7.5, "Dp")
+    d = S.summon("ender_dragon", 0.5, 20, 20.5, f"{P}")
+    S.record(d, "DragonPhase", mode="final")
+    S.watch(w, d, "present", mode="seq")
+
+
+def mob12b_crystal_healing(S):
+    """A damaged ender dragon near an end crystal heals (1 health per 10 ticks)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    d = S.summon("ender_dragon", 0.5, 20, 20.5, f"{P},Health:100f")
+    S.summon("end_crystal", 0.5, 20, 30.5, f"{P},ShowBottom:0b")
+    S.record(d, "Health", mode="final", tol=4.0)
+
+
+def mob12c_dragon_death(S):
+    """A killed ender dragon plays its death sequence and is removed after 200 ticks."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    w = watcher(S, 0.5, -7.5, "Dd")
+    d = S.summon("ender_dragon", 0.5, 20, 20.5, f"{P}")
+    S.cmd("kill @e[type=ender_dragon,x={x0},y={y0},z={z0},distance=..80]", tick=5)
+    S.watch(w, d, "present", mode="seq")
+
+
+def mob13a_shulker_closed_armor(S):
+    """A closed shulker takes less damage than a peeking one (covered armor modifier)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    s1 = S.summon("shulker", -3.5, 0, 2.5, f"{P},NoAI:1b,Peek:0b,Tags:[\"pa\"]")
+    s2 = S.summon("shulker", 3.5, 0, 2.5, f"{P},NoAI:1b,Peek:100b,Tags:[\"pb\"]")
+    S.cmd("damage @e[type=shulker,tag=pa,x={x0},y={y0},z={z0},distance=..10] 10", tick=3)
+    S.cmd("damage @e[type=shulker,tag=pb,x={x0},y={y0},z={z0},distance=..10] 10", tick=3)
+    S.record(s1, "Health", "Peek", mode="final", tol=0.01)
+    S.record(s2, "Health", "Peek", mode="final", tol=0.01)
+
+
+def mob13b_shulker_attachment(S):
+    """Shulkers keep their attach face; one whose block is removed finds a new place (teleports) and survives."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.fill(-1, 0, 4, 1, 2, 4, "stone")
+    s1 = S.summon("shulker", 0.5, 0, 3.5, f"{P},NoAI:1b,AttachFace:2b")
+    s2 = S.summon("shulker", 4.5, 0, 2.5, f"{P},NoAI:1b")
+    S.record(s1, "AttachFace", mode="final")
+    S.record(s2, "AttachFace", mode="final")
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob06a_pillager_crossbow", mob06a_pillager_crossbow, 200),
     ("mob06b_vindicator", mob06b_vindicator, 160),
@@ -723,7 +840,7 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob06d_evoker_totem", mob06d_evoker_totem, 20),
     ("mob06e_illusioner", mob06e_illusioner, 200),
     ("mob06f_ravager", mob06f_ravager, 160),
-    ("mob06g_vex", mob06g_vex, 160),
+    ("mob06g_vex", mob06g_vex, 400),
     ("mob06h_witch", mob06h_witch, 200),
     ("mob08a_piglin_barter", mob08a_piglin_barter, 260),
     ("mob08b_piglin_gold_armor", mob08b_piglin_gold_armor, 200),
@@ -784,7 +901,60 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob28f_mannequin", mob28f_mannequin, 10),
     ("mob01c_zombie_reinforcements", mob01c_zombie_reinforcements, 40),
     ("mob24e_copper_golem_scrape", mob24e_copper_golem_scrape, 15),
+    ("mob06i_captain_bad_omen", mob06i_captain_bad_omen, 40),
+    ("mob11b_wither_spawn_explosion", mob11b_wither_spawn_explosion, 60),
+    ("mob11c_wither_armor", mob11c_wither_armor, 40),
+    ("mob11d_wither_skulls", mob11d_wither_skulls, 300),
+    ("mob11g_wither_nether_star", mob11g_wither_nether_star, 40),
+    ("mob12a_dragon_phase", mob12a_dragon_phase, 100),
+    ("mob12b_crystal_healing", mob12b_crystal_healing, 200),
+    ("mob12c_dragon_death", mob12c_dragon_death, 260),
+    ("mob13a_shulker_closed_armor", mob13a_shulker_closed_armor, 20),
+    ("mob13b_shulker_attachment", mob13b_shulker_attachment, 20),
+    ("mob29e_cow_loot_xp", mob29e_cow_loot_xp, 30),
+    ("mob29f_baby_cow_no_xp", mob29f_baby_cow_no_xp, 30),
+    ("mob28j_evoker_fangs", mob28j_evoker_fangs, 30),
+    ("mob28n_furnace_minecart", mob28n_furnace_minecart, 10),
 ]]
+
+
+# --------------------------------------------------------------------------------------------- round 3 additions
+def mob29e_cow_loot_xp(S):
+    """A cow killed by the bot drops loot and an experience orb."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Lc", 0.5, 0, 0.5, yaw=0)
+    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f")
+    S.cmd("item replace entity {bot:Lc} hotbar.0 with diamond_sword 1", tick=1)
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
+    S.watch(bot, "item#1", "present", mode="ever")
+    S.watch(bot, "experience_orb#1", "present", mode="ever")
+
+
+def mob29f_baby_cow_no_xp(S):
+    """A baby cow killed by the bot drops no experience orb (loot only if the table allows)."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Lb", 0.5, 0, 0.5, yaw=0)
+    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f,Age:-24000")
+    S.cmd("item replace entity {bot:Lb} hotbar.0 with diamond_sword 1", tick=1)
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
+    S.watch(bot, "experience_orb#1", "present", mode="ever")
+
+
+def mob28j_evoker_fangs(S):
+    """Evoker fangs summoned on the bot hurt it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Ef", 0.5, 0, 0.5, yaw=0)
+    S.summon("evoker_fangs", 0.5, 0, 0.5, "Warmup:0", tick=2)
+    S.watch(bot, None, "health", mode="ever")
+
+
+def mob28n_furnace_minecart(S):
+    """A furnace minecart keeps its fuel."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Fm")
+    m = S.summon("furnace_minecart", 0.5, 0, 2.5, "Fuel:200s")
+    S.record(m, "Fuel", mode="final")
+    del w
 
 
 def run(lab, fresh=False, show=8):

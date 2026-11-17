@@ -408,13 +408,14 @@ impl Goal for SlimeAttackGoal {
             let my_pos = slime.entity.living_entity.entity.pos.load();
             let dx = pos.x - my_pos.x;
             let dz = pos.z - my_pos.z;
-            let yaw = dx.atan2(dz).to_degrees() as f32;
+            // Minecraft yaw: forward is (-sin yaw, cos yaw), so yaw = atan2(dz, dx) - 90 = -atan2(dx, dz).
+            let yaw = (-dx.atan2(dz)).to_degrees() as f32;
             slime.cube_data().target_yaw.store(yaw);
         }
         slime
             .cube_data()
             .is_aggressive
-            .store(true, Ordering::Relaxed);
+            .store(!slime.is_tiny(), Ordering::Relaxed);
     }
 
     fn should_run_every_tick(&self) -> bool {

@@ -304,6 +304,119 @@ def bed_sleep(S):
     S.watch(bot, bot, "meta.DATA_POSE", mode="seq")
 
 
+def mace_smash(S):
+    """CMB-05/ENCH-02: a bot falls ~5 blocks (client positions, not on ground) and hits a NoAI zombie with a mace (smash
+    bonus damage, fall distance reset), then a density V mace hit from the same fall on a second zombie."""
+    S.rules(**RULES)
+    bot = S.bot("Ma", 0.5, 6, 0.5, yaw=0)
+    a = S.summon("zombie", 0.5, 0, 2.5, TARGET + ",Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]")
+    give(S, bot, "hotbar.0", "mace")
+    X, Y, Z = S.abs(0.5, 6, 0.5)
+    S.every(2, 12, lambda T: T.bot(bot).move(x=X, y=Y - 0.5 * (T.tick - 2), z=Z, on_ground=False))
+    S.at(13, lambda T: T.bot(bot).attack(T.eid(a)))
+    S.record(a, "Health", "HurtTime")
+    S.watch(bot, None, "health", events=("sound",), event_ignore=("pitch",))
+
+
+def spear_lunge(S):
+    """CMB-06/ENCH-02 lunge: a lunge II iron spear jabs a NoAI zombie 3 blocks away (attack, damage by weapon), then is
+    used (charge attack) while held."""
+    S.rules(**RULES)
+    bot = S.bot("Sp", 0.5, 0, 0.5, yaw=0)
+    a = S.summon("zombie", 0.5, 0, 2.5, TARGET + ",Health:60f,attributes:[{id:\"minecraft:max_health\",base:60d}]")
+    give(S, bot, "hotbar.0", "iron_spear[enchantments={lunge:2}]")
+    S.at(3, lambda T: T.bot(bot).attack(T.eid(a)))
+    S.at(20, lambda T: T.bot(bot).use_item())
+    S.at(45, lambda T: T.bot(bot).release_use())
+    S.record(a, "Health", "HurtTime")
+    S.record(bot, "Pos", mode="final")
+
+
+def wind_charges(S):
+    """CMB-10e/10d: a wind charge and a breeze wind charge fly into the bot (knockback/velocity packets, burst
+    particles, projectile removed)."""
+    S.rules(**RULES)
+    bot = S.bot("Wc", 0.5, 0, 0.5, yaw=0)
+    S.summon("wind_charge", 0.5, 1.0, 5.5, "Motion:[0.0d,0.0d,-0.5d]", tick=2)
+    S.summon("breeze_wind_charge", 0.5, 1.0, 12.5, "Motion:[0.0d,0.0d,-0.5d]", tick=2)
+    S.record(bot, "Health")
+    S.watch(bot, None, "velocity", events=("level_particles", "sound"), event_ignore=("pitch", "pos"))
+
+
+def fire_projectiles(S):
+    """CMB-10b/10f/10c: a small fireball (fire charge) hits a NoAI zombie (5 damage, burning), a dragon fireball lands
+    on the floor (area effect cloud with instant damage)."""
+    S.rules(**RULES)
+    bot = S.bot("Fp", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 5.5, TARGET)
+    S.summon("small_fireball", 0.5, 1.0, 9.5, "Motion:[0.0d,0.0d,-0.5d]", tick=2)
+    S.summon("dragon_fireball", -4.5, 3.0, 4.5, "Motion:[0.0d,-0.5d,0.0d]", tick=2)
+    S.record(z, "Health", "Fire")
+    S.watch(bot, "area_effect_cloud#1", "present", mode="seq")
+    S.watch(bot, None, events=("sound",), event_ignore=("pitch", "pos"))
+
+
+def firework_damage(S):
+    """CMB-10g: a firework rocket with a large ball explosion detonates beside a NoAI zombie (explosion damage)."""
+    S.rules(**RULES)
+    bot = S.bot("Fw2", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 4.5, TARGET)
+    S.summon("firework_rocket", 0.5, 1.0, 4.5,
+             "LifeTime:2,FireworksItem:{id:\"minecraft:firework_rocket\",count:1,components:{\"minecraft:fireworks\":"
+             "{explosions:[{shape:\"large_ball\",colors:[I;255]}]}}}", tick=2)
+    S.record(z, "Health", "HurtTime")
+    S.watch(bot, None, events=("sound", "level_particles"), event_ignore=("pitch", "pos"))
+
+
+def projectile_redirect(S):
+    """CMB-10i: the bot punches a fireball flying at it (owner redirected to the bot, motion reversed)."""
+    S.rules(**RULES)
+    bot = S.bot("Pr", 0.5, 0, 0.5, yaw=0)
+    f = S.summon("fireball", 0.5, 1.0, 4.5, "Motion:[0.0d,0.0d,-0.05d],acceleration_power:0.0d", tick=2)
+    S.at(6, lambda T: T.bot(bot).attack(T.eid(f)))
+    S.record(f, "Motion", "Pos", tol=1e-6, mode="seq")
+
+
+def effect_attributes(S):
+    """EFFX-03: attribute effects on a bot (speed, slowness, strength, jump boost, resistance, health boost, luck): effect
+    packets and active effect state, health boost max health."""
+    S.rules(**RULES)
+    bot = S.bot("Ea", 0.5, 0, 0.5, yaw=0)
+    for i, e in enumerate(("speed 30 1", "slowness 30 0", "strength 30 2", "jump_boost 30 1", "resistance 30 0",
+                           "health_boost 30 1", "luck 30 0", "slow_falling 30 0")):
+        S.cmd(f"effect give {{bot:Ea}} minecraft:{e} true", tick=2 + i)
+    S.cmd("effect clear {bot:Ea} minecraft:speed", tick=20)
+    S.record(bot, "Health")
+    for n in ("speed", "slowness", "strength", "jump_boost", "health_boost", "luck"):
+        S.watch(bot, None, f"effects.{n}", mode="seq")
+
+
+def effect_sensory(S):
+    """EFFX-04: invisibility, glowing, night vision, blindness, darkness, nausea, fire resistance, water breathing on a
+    bot and on a NoAI zombie (effect state, glowing/invisible entity flags)."""
+    S.rules(**RULES)
+    bot = S.bot("Es", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 3.5, TARGET)
+    for i, e in enumerate(("invisibility", "glowing", "night_vision", "blindness", "darkness", "nausea",
+                           "fire_resistance", "water_breathing")):
+        S.cmd(f"effect give {{bot:Es}} minecraft:{e} 30 0 true", tick=2 + i)
+    S.cmd("effect give @e[type=zombie,x={x0},y={y0},z={z0},distance=..8] minecraft:glowing 30 0 true", tick=3)
+    S.cmd("effect give @e[type=zombie,x={x0},y={y0},z={z0},distance=..8] minecraft:invisibility 30 0 true", tick=4)
+    for n in ("invisibility", "glowing", "night_vision", "blindness", "darkness", "nausea"):
+        S.watch(bot, None, f"effects.{n}", mode="seq")
+    S.watch(bot, z, "meta.DATA_SHARED_FLAGS", mode="seq")
+
+
+def enchant_loot(S):
+    """ENCH-05/09 (deterministic part): a binding-curse helmet and an enchanted book given to a bot end up in the
+    armour slot and inventory with their enchantment components (random enchant_randomly loot is not compared)."""
+    S.rules(**RULES)
+    bot = S.bot("El", 0.5, 0, 0.5, yaw=0)
+    give(S, bot, "armor.head", "iron_helmet[enchantments={binding_curse:1}]")
+    give(S, bot, "hotbar.1", "enchanted_book[stored_enchantments={sharpness:3}]")
+    S.record(bot, "Inventory", mode="final")
+
+
 SCENARIOS = [
     ("melee_cooldown", melee_cooldown, 40),
     ("melee_crit", melee_crit, 45),
@@ -320,6 +433,15 @@ SCENARIOS = [
     ("enchanted_melee", enchanted_melee, 50),
     ("frost_walker", frost_walker, 35),
     ("bed_sleep", bed_sleep, 20),
+    ("mace_smash", mace_smash, 30),
+    ("spear_lunge", spear_lunge, 60),
+    ("wind_charges", wind_charges, 40),
+    ("fire_projectiles", fire_projectiles, 40),
+    ("firework_damage", firework_damage, 20),
+    ("projectile_redirect", projectile_redirect, 20),
+    ("effect_attributes", effect_attributes, 40),
+    ("effect_sensory", effect_sensory, 30),
+    ("enchant_loot", enchant_loot, 10),
 ]
 
 
