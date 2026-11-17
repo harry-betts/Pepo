@@ -2094,6 +2094,9 @@ impl World {
         // pickup delay and an orb's attraction have already advanced this tick. One player after another.
         for player in players.iter() {
             touch_entities(self, player);
+            // vanilla `doTick` also syncs health/food after the level tick: damage dealt by an entity this tick is sent now
+            player.hunger_manager.tick(player);
+            player.tick_health();
         }
         let entity_elapsed = t_entities.elapsed();
 
@@ -4177,6 +4180,41 @@ impl World {
                 .await;
         }
         player.send_permission_lvl_update();
+        // Vanilla `placeNewPlayer` sends the player's syncable attributes (in the player attribute map's order).
+        if matches!(player.client.as_ref(), crate::net::ClientPlatform::Java(_)) {
+            use pumpkin_data::attributes::Attributes;
+            use pumpkin_protocol::java::client::play::{AttributeModifier, CUpdateAttributes, Property};
+            let living = &player.living_entity;
+            let props: Vec<Property> = [
+                Attributes::ENTITY_INTERACTION_RANGE,
+                Attributes::BLOCK_INTERACTION_RANGE,
+                Attributes::MOVEMENT_SPEED,
+            ]
+            .iter()
+            .map(|a| {
+                let modifiers = living
+                    .attributes
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&a.id)
+                    .map(|inst| {
+                        inst.modifiers
+                            .iter()
+                            .map(|m| AttributeModifier::new(m.id.clone(), m.amount, m.operation as i8))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Property::new(
+                    pumpkin_protocol::codec::var_int::VarInt(i32::from(a.id)),
+                    living.get_attribute_base(a),
+                    modifiers,
+                )
+            })
+            .collect();
+            client
+                .send_packet(&CUpdateAttributes::new(player.living_entity.entity.entity_id.into(), props))
+                .await;
+        }
         {
             let command_dispatcher = server.command_dispatcher.load();
 
@@ -4656,14 +4694,20 @@ impl World {
                 .iter()
                 .find(|(id, _)| *id == player.entity_id())
                 .map(|(_, k)| *k);
-            player.try_send_client_packet(&CExplosion::new(
+            let mut packet = CExplosion::new(
                 position,
                 power,
                 block_count as i32,
                 knockback,
                 VarInt(particle as i32),
                 sound.clone(),
-            ));
+            );
+            packet.default_block_particles = matches!(
+                particle,
+                pumpkin_data::particle::Particle::Explosion
+                    | pumpkin_data::particle::Particle::ExplosionEmitter
+            );
+            player.try_send_client_packet(&packet);
         }
     }
 

@@ -611,6 +611,8 @@ pub struct Player {
     pub camera_target_id: AtomicCell<Option<i32>>,
     /// The player's spawnpoint
     pub respawn_point: std::sync::Mutex<Option<RespawnPoint>>,
+    /// Relative flags (vanilla `Relative`) the next `request_teleport` packet carries (set by `/tp` with `~` coordinates).
+    pub pending_teleport_relatives: std::sync::Mutex<Option<Vec<pumpkin_protocol::PositionFlag>>>,
     /// The player's last death location (vanilla `ServerPlayer.lastDeathLocation`).
     pub last_death_location: std::sync::Mutex<Option<(ResourceLocation, BlockPos)>>,
     /// Where the player left the overworld for the nether (vanilla `enteredNetherPosition`), for `nether_travel`.
@@ -1017,6 +1019,7 @@ impl Player {
             is_movement_locked: AtomicBool::new(false),
             // TODO: Send the CPlayerSpawnPosition packet when the client connects with proper values
             respawn_point: std::sync::Mutex::new(None),
+            pending_teleport_relatives: std::sync::Mutex::new(None),
             last_death_location: std::sync::Mutex::new(None),
             entered_nether_position: std::sync::Mutex::new(None),
             levitation_start_y: AtomicCell::new(None),
@@ -3407,7 +3410,7 @@ impl Player {
         self.breath_manager.tick(self);
 
         // 26.3 has no Peaceful-only health/food regeneration in Player.aiStep; FoodData::tick covers everything.
-        self.hunger_manager.tick(self);
+        // (vanilla `ServerPlayer.doTick`, i.e. after the level tick: moved to World::tick, next to `tick_health`)
 
         self.tick_fall_flying();
         // Vanilla updates pose in PlayerEntity#tick after super.tick().
@@ -3443,7 +3446,7 @@ impl Player {
 
         // experience handling
         self.tick_experience();
-        self.tick_health();
+        // `tick_health` (vanilla `ServerPlayer.doTick`) runs after the level tick, see World::tick
         self.tick_raid_omen();
         self.tick_maps(server);
 
@@ -5012,6 +5015,15 @@ impl Player {
         let i = self.teleport_id_count.fetch_add(1, Ordering::Relaxed);
         self.chunk_send_epoch.fetch_add(1, Ordering::Relaxed);
         let teleport_id = i + 1;
+        let old_pos = self.living_entity.entity.pos.load();
+        let old_yaw = self.living_entity.entity.yaw.load();
+        let old_pitch = self.living_entity.entity.pitch.load();
+        let relatives = self
+            .pending_teleport_relatives
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .unwrap_or_default();
         self.living_entity.entity.set_pos(position);
         let entity = &self.living_entity.entity;
         entity.set_rotation(yaw, pitch);
@@ -5028,14 +5040,31 @@ impl Player {
         }
         match self.client.as_ref() {
             ClientPlatform::Java(client) => {
+                // Vanilla sends the offset from the player's previous state on every relative component
+                use pumpkin_protocol::PositionFlag;
+                let rel = |flag: PositionFlag| relatives.contains(&flag);
+                let packet_pos = Vector3::new(
+                    if rel(PositionFlag::X) { position.x - old_pos.x } else { position.x },
+                    if rel(PositionFlag::Y) { position.y - old_pos.y } else { position.y },
+                    if rel(PositionFlag::Z) { position.z - old_pos.z } else { position.z },
+                );
+                let packet_yaw = if rel(PositionFlag::YRot) {
+                    pumpkin_util::math::wrap_degrees(yaw - old_yaw)
+                } else {
+                    yaw
+                };
+                let packet_pitch = if rel(PositionFlag::XRot) {
+                    pumpkin_util::math::wrap_degrees(pitch - old_pitch)
+                } else {
+                    pitch
+                };
                 let packet = CPlayerPosition::new(
                     teleport_id.into(),
-                    position,
+                    packet_pos,
                     Vector3::new(0.0, 0.0, 0.0),
-                    yaw,
-                    pitch,
-                    // TODO
-                    Vec::new(),
+                    packet_yaw,
+                    packet_pitch,
+                    relatives,
                 );
                 if let Ok(data) = client.serialize_packet(&packet) {
                     client.try_enqueue_packet(data);

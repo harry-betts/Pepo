@@ -183,7 +183,9 @@ def crossbow_shot(S):
     S.at(55, lambda T: T.bot(bot).release_use())
     S.at(58, lambda T: T.bot(bot).use_item())
     S.record(bot, "Inventory")
-    S.watch(bot, None, "slot.36", "slot.37", "slot.44")
+    # slot changes land one tick apart (vanilla handles packets at the end of the tick); the enchantment map order of slot 37
+    # is a hash order of vanilla's holders (debug16: not compared by index)
+    S.watch(bot, None, "slot.36", "slot.44", mode="shift", shift=1)
     for i in (1, 2, 3, 4):
         S.watch(bot, f"arrow#{i}", "present", mode="seq", reason="flight time depends on the inaccuracy draw")
 
@@ -284,12 +286,15 @@ def frost_walker(S):
     """ENCH-10 location_changed: a bot with frost walker II boots walks (client positions, on ground) over a water
     pool: frosted ice is placed around it (block updates)."""
     S.rules(**RULES)
+    S.fill(-6, -2, 2, 6, -2, 8, "stone")        # floor: no water flowing off the pool (debug16)
     S.fill(-6, -1, 2, 6, -1, 8, "water")
     bot = S.bot("Fw", 0.5, 0, 0.5, yaw=0)
     give(S, bot, "armor.feet", "iron_boots[enchantments={frost_walker:2}]")
     X, Y, Z = S.abs(0.5, 0, 0.5)
     S.every(5, 30, lambda T: T.bot(bot).move(x=X, y=Y, z=Z + 0.2 * (T.tick - 4), on_ground=True))
-    S.watch(bot, None, events=("block_update",))
+    # the updates arrive as section_blocks_update (far-away terrain noise arrives as block_update): watch the client's view of
+    # the blocks around the walked path instead (scenario fix, debug16)
+    S.watch(bot, bot, *[S.blk(x, y, z) for x in range(-3, 4) for z in range(2, 8) for y in (-1,)], mode="final")
 
 
 def bed_sleep(S):

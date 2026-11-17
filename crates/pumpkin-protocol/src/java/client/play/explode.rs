@@ -29,6 +29,8 @@ pub struct CExplosion {
     pub sound: IdOr<SoundEvent>,
     /// The size of the block particles pool, used for debris visuals in 1.21.9+.
     pub block_particles_pool_size: VarInt,
+    /// Send vanilla's `Level.DEFAULT_EXPLOSION_BLOCK_PARTICLES` pool (poof 0.5/1.0 and smoke 1.0/1.0, weight 1 each) on 26.3.
+    pub default_block_particles: bool,
 }
 
 impl CExplosion {
@@ -49,6 +51,7 @@ impl CExplosion {
             particle,
             sound,
             block_particles_pool_size: VarInt(0),
+            default_block_particles: false,
         }
     }
 }
@@ -89,7 +92,17 @@ impl ClientPacket for CExplosion {
                 w.write_option(&e.range, |w2, r| w2.write_f32_be(*r))
             })?;
 
-            if *version >= JavaMinecraftVersion::V_1_21_9 {
+            if *version >= JavaMinecraftVersion::V_26_3 && self.default_block_particles {
+                write.write_var_int(&VarInt(2))?;
+                write.write_var_int(&VarInt(pumpkin_data::particle::Particle::Poof as i32))?;
+                write.write_f32_be(0.5)?;
+                write.write_f32_be(1.0)?;
+                write.write_var_int(&VarInt(1))?;
+                write.write_var_int(&VarInt(pumpkin_data::particle::Particle::Smoke as i32))?;
+                write.write_f32_be(1.0)?;
+                write.write_f32_be(1.0)?;
+                write.write_var_int(&VarInt(1))?;
+            } else if *version >= JavaMinecraftVersion::V_1_21_9 {
                 write.write_var_int(&self.block_particles_pool_size)?;
             }
 

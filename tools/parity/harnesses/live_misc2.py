@@ -15,7 +15,7 @@ import live_lib as L  # noqa: E402
 NAME = "live_misc2"
 AREA = "entity/move/game/world/dimension/combat headline smoke scenarios (live, bot), round miscD"
 
-RULES = dict(difficulty="normal", time=18000, keep_inventory=True, spawn_radius=0)
+RULES = dict(difficulty="normal", time=18000, keep_inventory=True, respawn_radius=0)
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f]"
 BIG = NOAI + ',Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
 ITEM = 'Item:{id:"minecraft:%s",count:1},PickupDelay:32767s'

@@ -152,12 +152,15 @@ pub fn intersects_aabb_with_hit(
     let mut hit_axis = None;
     let mut hit_is_min = false;
 
-    let is_inside = from.x >= min.x
-        && from.x <= max.x
-        && from.y >= min.y
-        && from.y <= max.y
-        && from.z >= min.z
-        && from.z <= max.z;
+    // Vanilla `VoxelShape.clip`: the start counts as inside when a probe 0.001 along the ray is in the box, so a ray
+    // starting on a face and leaving the box is not a hit.
+    let probe = from + dir * 0.001;
+    let is_inside = probe.x >= min.x
+        && probe.x <= max.x
+        && probe.y >= min.y
+        && probe.y <= max.y
+        && probe.z >= min.z
+        && probe.z <= max.z;
 
     macro_rules! check_axis {
         ($axis:ident, $dir_axis:ident, $min_axis:ident, $max_axis:ident) => {{
@@ -194,6 +197,10 @@ pub fn intersects_aabb_with_hit(
     check_axis!(z, z, z, z);
 
     if tmax < 0.0 || tmin > 1.0 {
+        return None;
+    }
+    // Vanilla `AABB.clip` needs a face crossed at t > 0; a start on the boundary that is not inside is no hit.
+    if !is_inside && hit_axis.is_none() {
         return None;
     }
 

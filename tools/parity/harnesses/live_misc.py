@@ -18,7 +18,7 @@ import live_lib as L  # noqa: E402
 NAME = "live_misc"
 AREA = "enchantment effects, effects, tab list, playsound/particle, dimension rules, spawn, /tick, selectors (live, bot)"
 
-RULES = dict(difficulty="normal", time=18000, keep_inventory=True, spawn_radius=0)
+RULES = dict(difficulty="normal", time=18000, keep_inventory=True, respawn_radius=0)
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f]"
 BIG = NOAI + ',Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
 
@@ -315,7 +315,7 @@ def m_nether_ultrawarm(S):
 def m_respawn_anchor(S):
     """DIMN-05: using a charged respawn anchor in the overworld (not the nether) explodes it: the block is removed, the
     explosion packet is sent and the bot (resistance IV) takes damage."""
-    S.rules(**RULES)
+    S.rules(**{**RULES, "fire_damage": False})       # the explosion's fire is placed by random draws: no in_fire noise (debug16)
     bot = S.bot("Ra", 0.5, 0, 0.5, yaw=0)
     S.block(0, 0, 4, "respawn_anchor[charges=2]")
     X, Y, Z = S.abs(0, 0, 4)
@@ -323,7 +323,7 @@ def m_respawn_anchor(S):
     S.at(4, lambda T: T.bot(bot).use_item_on(X, Y, Z, face=1, cursor=(0.5, 1.0, 0.5)))
     S.record(bot, "Health", mode="final")
     S.watch(bot, None, S.blk(0, 0, 4), mode="final")
-    S.watch(bot, None, "health", mode="final", events=("explode",))
+    S.watch(bot, None, "health", mode="final", events=("explode",), event_ignore=("blocks",))  # block count: random rays (debug16)
 
 
 def m_world_spawn(S):

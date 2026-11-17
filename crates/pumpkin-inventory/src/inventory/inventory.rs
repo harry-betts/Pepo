@@ -170,7 +170,8 @@ impl Eq for ComparableInventory {}
 
 impl Hash for ComparableInventory {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        let ptr = Arc::as_ptr(&self.0);
+        // address only: the vtable half of a `dyn` pointer can differ between coercion sites for the same object
+        let ptr = Arc::as_ptr(&self.0).cast::<()>();
         ptr.hash(state);
     }
 }
