@@ -4136,16 +4136,33 @@ impl World {
         // Send the current ticking state to the new player so they are in sync.
         server.tick_rate_manager.update_joining_player(player).await;
 
-        // Permissions
-        player.send_permission_lvl_update();
-
-        // Difficulty of the world
+        // Vanilla `PlayerList.placeNewPlayer` order: login, difficulty, abilities, held slot, (recipes),
+        // entity event (permission level), commands, recipe book, player position, then chunks.
         player.send_difficulty_update();
+        player.send_abilities_update();
+        player.enqueue_set_held_item_packet(&CSetSelectedSlot::new(
+            player.get_inventory().get_selected_slot() as i8,
+        ));
+        player.send_permission_lvl_update();
         {
             let command_dispatcher = server.command_dispatcher.load();
 
             client_suggestions::send_c_commands_packet(player, server, &command_dispatcher);
         };
+        if let crate::net::ClientPlatform::Java(java_client) = player.client.as_ref()
+            && server.advanced_config.recipe.send_recipes
+            && java_client.version.load() >= JavaMinecraftVersion::V_1_21_2
+        {
+            let settings_packet = CRecipeBookSettings::default_closed();
+            if let Ok(data) = java_client.serialize_packet(&settings_packet) {
+                java_client.send_packet_now(data).await;
+            }
+            let dynamic_recipes = server.recipe_manager.get_dynamic_recipes();
+            let add_packet = CRecipeBookAdd::new(true, &dynamic_recipes);
+            if let Ok(data) = java_client.serialize_packet(&add_packet) {
+                java_client.send_packet_now(data).await;
+            }
+        }
         if client.version.load() < JavaMinecraftVersion::V_1_20_2
             && client.version.load() >= JavaMinecraftVersion::V_1_13
         {
@@ -4192,11 +4209,12 @@ impl World {
         player.living_entity.entity.set_pos(position);
         player.living_entity.entity.set_rotation(yaw, pitch);
         player.living_entity.entity.last_pos.store(position);
-        chunker::update_position(player);
-        self.send_center_chunk(player).await;
 
         debug!("Sending player teleport to {}", player.gameprofile.name);
+        // The teleport packet goes out before the center chunk and chunk batch, as in vanilla.
         player.request_teleport(position, yaw, pitch);
+        chunker::update_position(player);
+        self.send_center_chunk(player).await;
 
         // Vanilla pairs after the teleport; range, watched section and chunk readiness need the spawn position.
         self.pair_new_player_with_tracked_entities(player);
@@ -4301,13 +4319,6 @@ impl World {
         }
         player.send_client_information();
 
-        player.send_abilities_update();
-
-        // Sync selected slot
-        player.enqueue_set_held_item_packet(&CSetSelectedSlot::new(
-            player.get_inventory().get_selected_slot() as i8,
-        ));
-
         if client.version.load() >= JavaMinecraftVersion::V_1_20_2 {
             // Start waiting for level chunks. Sets the "Loading Terrain" screen (Added in 1.20.2)
             debug!("Sending waiting chunks to {}", player.gameprofile.name);
@@ -4399,20 +4410,6 @@ impl World {
             .living_entity
             .send_current_equipment_attribute_modifiers();
 
-        if let crate::net::ClientPlatform::Java(java_client) = player.client.as_ref()
-            && server.advanced_config.recipe.send_recipes
-            && java_client.version.load() >= JavaMinecraftVersion::V_1_21_2
-        {
-            let settings_packet = CRecipeBookSettings::default_closed();
-            if let Ok(data) = java_client.serialize_packet(&settings_packet) {
-                java_client.send_packet_now(data).await;
-            }
-            let dynamic_recipes = server.recipe_manager.get_dynamic_recipes();
-            let add_packet = CRecipeBookAdd::new(true, &dynamic_recipes);
-            if let Ok(data) = java_client.serialize_packet(&add_packet) {
-                java_client.send_packet_now(data).await;
-            }
-        }
         let msg_comp = TextComponent::translate_cross(
             translation::java::MULTIPLAYER_PLAYER_JOINED,
             translation::bedrock::MULTIPLAYER_PLAYER_JOINED,

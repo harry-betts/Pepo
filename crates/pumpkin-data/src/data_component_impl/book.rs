@@ -24,8 +24,11 @@ fn read_text(tag: &NbtTag) -> Option<String> {
     read_component(tag).map(TextComponent::get_text)
 }
 
+/// Vanilla `Filterable<String>` (writable book pages, written book title): `raw` is a plain string.
 fn text_tag(value: &str) -> NbtTag {
-    text_component_tag(&TextComponent::text(value.to_string()))
+    let mut compound = NbtCompound::new();
+    compound.put("raw", NbtTag::String(value.to_string().into_boxed_str()));
+    NbtTag::Compound(compound)
 }
 
 fn text_component_tag(component: &TextComponent) -> NbtTag {

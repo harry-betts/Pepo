@@ -14,7 +14,7 @@ use crate::command::argument_types::coordinates::vec3::Vec3ArgumentType;
 use crate::command::argument_types::core::float::FloatArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
-use crate::command::argument_types::particle::ParticleArgumentType;
+use crate::command::argument_types::particle::{ParticleArgumentType, ParticleWithOptions};
 use crate::command::context::command_context::CommandContext;
 use crate::command::context::command_source::CommandSource;
 use crate::command::errors::command_syntax_error::CommandSyntaxError;
@@ -35,6 +35,7 @@ const ERROR_FAILED: CommandErrorType<0> = CommandErrorType::new(
 fn send_particles(
     source: &CommandSource,
     particle: Particle,
+    data: &[u8],
     pos: Vector3<f64>,
     delta: Vector3<f64>,
     speed: f32,
@@ -55,7 +56,7 @@ fn send_particles(
         speed,
         count,
         VarInt(i32::from(particle.to_id())),
-        &[],
+        data,
     );
 
     let max_dist_sq = if force { 512.0 * 512.0 } else { 32.0 * 32.0 };
@@ -106,7 +107,8 @@ struct ParticleExecutor {
 
 impl CommandExecutor for ParticleExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let particle = ParticleArgumentType::get(context, "name")?;
+        let ParticleWithOptions { particle, data } = ParticleArgumentType::get(context, "name")?;
+        let data = data.as_slice();
 
         match self.mode {
             ParticleMode::Simple => {
@@ -114,6 +116,7 @@ impl CommandExecutor for ParticleExecutor {
                 send_particles(
                     &context.source,
                     particle,
+                    data,
                     pos,
                     Vector3::new(0.0, 0.0, 0.0),
                     0.0,
@@ -127,6 +130,7 @@ impl CommandExecutor for ParticleExecutor {
                 send_particles(
                     &context.source,
                     particle,
+                    data,
                     pos,
                     Vector3::new(0.0, 0.0, 0.0),
                     0.0,
@@ -149,6 +153,7 @@ impl CommandExecutor for ParticleExecutor {
                 send_particles(
                     &context.source,
                     particle,
+                    data,
                     pos,
                     delta,
                     speed,

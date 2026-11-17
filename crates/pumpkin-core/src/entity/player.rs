@@ -5353,10 +5353,6 @@ impl Player {
     }
 
     pub fn send_health(&self) {
-        if !self.has_client_loaded() {
-            return;
-        }
-
         let max_health = self.living_entity.get_max_health();
         let attribute = |name: &str, current_value, max_value, default_value| BedrockAttribute {
             min_value: 0.0,
@@ -5415,10 +5411,8 @@ impl Player {
     }
 
     pub fn tick_health(&self) {
-        if !self.has_client_loaded() {
-            return;
-        }
-
+        // vanilla `ServerPlayer.doTick` sends the health packet whenever it differs from the last sent one, whether or not
+        // the client has reported `player_loaded` (a respawned client gets it on the next tick)
         // vanilla compares the float health (`getHealth() != lastSentHealth`), so fractional regeneration is sent
         let health = self.living_entity.health.load().to_bits().cast_signed();
         let food = self.hunger_manager.level.load();

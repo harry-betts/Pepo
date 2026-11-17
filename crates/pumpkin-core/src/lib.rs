@@ -263,6 +263,7 @@ pub async fn serve_java_connection(server: Arc<Server>, mut pending: PendingConn
                     client.close();
                     client.await_tasks().await;
                 }
+                server.player_data_storage.mark_leaving(player.gameprofile.id);
                 player.remove().await;
                 server.remove_player(&player);
                 if let Err(e) = server.player_data_storage.handle_player_leave(&player) {
@@ -763,6 +764,7 @@ impl PumpkinServer {
                         client.progress_player_packets(&player).await;
                         client.close().await;
                         client.await_tasks().await;
+                        server.player_data_storage.mark_leaving(player.gameprofile.id);
                         player.remove().await;
                         server.remove_player(&player);
                         if let Err(error) = server.player_data_storage.handle_player_leave(&player)

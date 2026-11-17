@@ -27,10 +27,17 @@ impl JavaClient {
             );
             self.wait_for_keep_alive.store(false, Ordering::Relaxed);
         } else {
+            // Vanilla `ServerCommonPacketListenerImpl.handleKeepAlive`: a keep alive that is not the pending
+            // challenge disconnects with the timeout message.
             debug!(
-                "Ignored unexpected or duplicate keep alive id {} from player {}",
+                "Unexpected keep alive id {} from player {}, disconnecting",
                 keep_alive.keep_alive_id, player.gameprofile.name
             );
+            drop(pending);
+            self.try_kick(&pumpkin_macros::translate_cross!(
+                translation::java::DISCONNECT_TIMEOUT,
+                translation::bedrock::DISCONNECT_TIMEOUT
+            ));
         }
     }
 }

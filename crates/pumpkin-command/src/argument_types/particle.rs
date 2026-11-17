@@ -89,12 +89,75 @@ fn options_valid(path: &str, tag: &NbtTag) -> bool {
     }
 }
 
+/// Colour as an ARGB int: an int is taken as is, a list of 3 (or 4) floats is `ARGB.colorFromFloat` (alpha 1 when absent).
+fn argb(tag: &NbtTag) -> i32 {
+    if let NbtTag::List(l) = tag {
+        let ch = |i: usize, d: f64| {
+            let v = l.get(i).and_then(num).unwrap_or(d) as f32;
+            ((v * 255.0).floor() as i32) & 0xFF
+        };
+        (ch(3, 1.0) << 24) | (ch(0, 0.0) << 16) | (ch(1, 0.0) << 8) | ch(2, 0.0)
+    } else {
+        num(tag).unwrap_or(0.0) as i64 as i32
+    }
+}
+
+fn varint(out: &mut Vec<u8>, value: i32) {
+    let mut v = value as u32;
+    loop {
+        if v & !0x7F == 0 {
+            out.push(v as u8);
+            return;
+        }
+        out.push((v & 0x7F) as u8 | 0x80);
+        v >>= 7;
+    }
+}
+
+/// Wire bytes of the particle options (the `data` of `level_particles`), as the type's stream codec writes them.
+fn options_bytes(path: &str, tag: &NbtTag) -> Vec<u8> {
+    let NbtTag::Compound(c) = tag else { return Vec::new() };
+    let mut out = Vec::new();
+    match path {
+        "block" | "block_marker" | "falling_dust" | "dust_pillar" => {
+            if let Some(NbtTag::String(s)) = c.get("block_state") {
+                let name = s.split('[').next().unwrap_or(s);
+                if let Some(block) = Block::from_name(name) {
+                    varint(&mut out, i32::from(block.default_state.id.as_u16()));
+                }
+            }
+        }
+        "dust" => {
+            out.extend(c.get("color").map_or(0, argb).to_be_bytes());
+            out.extend((c.get("scale").and_then(num).unwrap_or(1.0) as f32).to_be_bytes());
+        }
+        "dust_color_transition" => {
+            out.extend(c.get("from_color").map_or(0, argb).to_be_bytes());
+            out.extend(c.get("to_color").map_or(0, argb).to_be_bytes());
+            out.extend((c.get("scale").and_then(num).unwrap_or(1.0) as f32).to_be_bytes());
+        }
+        "entity_effect" | "tinted_leaves" | "flash" => {
+            out.extend(c.get("color").map_or(0, argb).to_be_bytes());
+        }
+        _ => {}
+    }
+    out
+}
+
+/// A parsed particle with its encoded options.
+#[derive(Clone, Debug)]
+pub struct ParticleWithOptions {
+    pub particle: Particle,
+    pub data: Vec<u8>,
+}
+
 pub struct ParticleArgumentType;
 
 impl<S: crate::source::CommandSource> ArgumentType<S> for ParticleArgumentType {
-    type Item = Particle;
+    type Item = ParticleWithOptions;
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
+        let mut data = Vec::new();
         let identifier = Identifier::from_reader(reader)?;
         let particle = Particle::from_name(identifier.path())
             .or_else(|| Particle::from_name(&identifier.to_string()))
@@ -109,6 +172,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ParticleArgumentType {
                 return Err(ERROR_INVALID_OPTIONS
                     .create_without_context(TextComponent::text("Invalid particle options")));
             }
+            data = options_bytes(identifier.path(), &tag);
         } else if matches!(
             identifier.path(),
             "dust"
@@ -131,7 +195,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ParticleArgumentType {
             return Err(ERROR_INVALID_OPTIONS
                 .create_without_context(TextComponent::text("Missing required options")));
         }
-        Ok(particle)
+        Ok(ParticleWithOptions { particle, data })
     }
 
     fn client_side_parser(&self) -> JavaClientArgumentType {
@@ -163,7 +227,7 @@ impl ParticleArgumentType {
     pub fn get<S: crate::source::CommandSource>(
         context: &CommandContext<S>,
         name: &str,
-    ) -> Result<Particle, CommandSyntaxError> {
-        Ok(*context.get_argument::<Particle>(name)?)
+    ) -> Result<ParticleWithOptions, CommandSyntaxError> {
+        Ok(context.get_argument::<ParticleWithOptions>(name)?.clone())
     }
 }
