@@ -1729,6 +1729,7 @@ mod matching_tests {
             author: "Author".to_string(),
             generation: 0,
             pages: vec![TextComponent::text("page")],
+            resolved: false,
         });
         inventory.set_stack(0, source);
         inventory.set_stack(1, ItemStack::new(64, &Item::WRITABLE_BOOK));
@@ -1757,6 +1758,7 @@ mod matching_tests {
             author: "Author".to_string(),
             generation: 2,
             pages: vec![TextComponent::text("page")],
+            resolved: false,
         });
         inventory.set_stack(0, source);
         inventory.set_stack(1, ItemStack::new(1, &Item::WRITABLE_BOOK));
@@ -1768,6 +1770,7 @@ mod matching_tests {
             author: "Author".to_string(),
             generation: 0,
             pages: vec![TextComponent::text("page")],
+            resolved: false,
         });
         inventory.set_stack(0, source);
         inventory.set_stack(2, ItemStack::new(1, &Item::DIAMOND));

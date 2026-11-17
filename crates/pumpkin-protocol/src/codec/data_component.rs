@@ -2465,7 +2465,7 @@ impl DataComponentCodec<Self> for WrittenBookContentImpl {
             seq.write_slice(&page.encode_for_version(&JavaMinecraftVersion::V_26_2))?;
             seq.write_bool(false)?;
         }
-        seq.write_bool(true)
+        seq.write_bool(self.resolved)
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
@@ -2488,12 +2488,13 @@ impl DataComponentCodec<Self> for WrittenBookContentImpl {
             }
             pages.push(comp);
         }
-        let _resolved = seq.get_bool()?;
+        let resolved = seq.get_bool()?;
         Ok(Self {
             title,
             author,
             generation,
             pages,
+            resolved,
         })
     }
 }
@@ -3500,6 +3501,7 @@ mod tests {
             author: "Author".to_string(),
             generation: 1,
             pages: vec![pumpkin_util::text::TextComponent::text("page")],
+            resolved: true,
         };
         let mut encoded = Vec::new();
         content.serialize(&mut encoded).unwrap();

@@ -33,7 +33,15 @@ fn text_tag(value: &str) -> NbtTag {
 
 fn text_component_tag(component: &TextComponent) -> NbtTag {
     let mut compound = NbtCompound::new();
-    compound.put("raw", NbtTag::Compound(component.0.to_nbt_compound()));
+    // vanilla's component codec writes an unstyled plain text component as a bare string
+    let base = &component.0;
+    let raw = match &*base.content {
+        pumpkin_util::text::TextContent::Text { text } if base.style.is_empty() && base.extra.is_empty() => {
+            NbtTag::String(text.to_string().into_boxed_str())
+        }
+        _ => NbtTag::Compound(base.to_nbt_compound()),
+    };
+    compound.put("raw", raw);
     NbtTag::Compound(compound)
 }
 
@@ -75,6 +83,9 @@ pub struct WrittenBookContentImpl {
     /// Copy generation (0 original, up to 2 copy of a copy).
     pub generation: i32,
     pub pages: Vec<TextComponent>,
+    /// Vanilla `resolved`: the pages' selectors/scores were resolved (set when the book is signed, opened or put on a
+    /// lectern); written as the last field of the network form.
+    pub resolved: bool,
 }
 impl WrittenBookContentImpl {
     pub fn read_data(tag: &NbtTag) -> Option<Self> {
@@ -82,7 +93,11 @@ impl WrittenBookContentImpl {
         let mut title = String::new();
         let mut author = String::new();
         let mut generation = 0;
+        let mut resolved = false;
         if let NbtTag::Compound(c) = tag {
+            if let Some(value) = c.get_bool("resolved") {
+                resolved = value;
+            }
             if let Some(value) = c.get("title").and_then(read_text) {
                 title = value;
             }
@@ -105,6 +120,7 @@ impl WrittenBookContentImpl {
             author,
             generation,
             pages,
+            resolved,
         })
     }
 }
@@ -119,6 +135,10 @@ impl DataComponentImpl for WrittenBookContentImpl {
         }
         let pages_tags: Vec<NbtTag> = self.pages.iter().map(text_component_tag).collect();
         compound.put("pages", NbtTag::List(pages_tags));
+        // `optionalFieldOf("resolved", false)` leaves out the default
+        if self.resolved {
+            compound.put_bool("resolved", true);
+        }
         NbtTag::Compound(compound)
     }
     default_impl!(WrittenBookContent);
@@ -244,6 +264,7 @@ mod tests {
             author: "Author".to_string(),
             generation: 1,
             pages: vec![TextComponent::text("one"), TextComponent::text("two")],
+            resolved: false,
         };
         let tag = content.write_data();
         let written_compound = match &tag {

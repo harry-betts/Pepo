@@ -40,6 +40,8 @@ impl JavaClient {
                 author: player.gameprofile.name.clone(),
                 generation: 0,
                 pages: pages.into_iter().map(TextComponent::text).collect(),
+                // `signBook` creates the content as resolved
+                resolved: true,
             };
             written_book
                 .patch

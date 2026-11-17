@@ -1946,6 +1946,18 @@ impl World {
         players.par_iter().for_each(|player| {
             player.process_inbound_packets();
         });
+        // Vanilla handles the packets (server tasks) before the level tick, so a block event a packet queued (note
+        // block, chest lid, ...) runs in the same tick; here the packets run after it, so run the queue again now.
+        let has_block_events = !self
+            .synced_block_event_queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty();
+        if has_block_events {
+            self.handling_tick.store(true, Ordering::Release);
+            self.flush_synced_block_events();
+            self.handling_tick.store(false, Ordering::Release);
+        }
         players.par_iter().for_each(|player| {
             player.tick(server);
         });
@@ -4261,6 +4273,7 @@ impl World {
             let spawn_position = Vector2::new(info.spawn_x, info.spawn_z);
             let chunk_pos = Vector2::new(info.spawn_x >> 4, info.spawn_z >> 4);
             self.level.get_or_fetch_chunk(chunk_pos, |_| ()).await;
+            let radius = info.game_rules.respawn_radius.clamp(0, 64);
             let top = self.get_top_block(spawn_position);
             let pos_y = if top > self.dimension.min_y {
                 top + 1
@@ -4268,11 +4281,25 @@ impl World {
                 info.spawn_y
             };
 
-            let position = Vector3::new(
+            let mut position = Vector3::new(
                 f64::from(info.spawn_x) + 0.5,
                 f64::from(pos_y),
                 f64::from(info.spawn_z) + 0.5,
             );
+            if radius > 0 {
+                // vanilla `respawn_radius` (default 10): a new player starts at a random column around the world spawn
+                let reach = radius as i32 + 1;
+                for cx in (info.spawn_x - reach) >> 4..=(info.spawn_x + reach) >> 4 {
+                    for cz in (info.spawn_z - reach) >> 4..=(info.spawn_z + reach) >> 4 {
+                        self.level
+                            .get_or_fetch_chunk(Vector2::new(cx, cz), |_| ())
+                            .await;
+                    }
+                }
+                let (x, y, z) =
+                    self.find_level_spawn_in_radius(info.spawn_x, info.spawn_y, info.spawn_z, radius);
+                position = Vector3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5);
+            }
             (position, info.spawn_yaw, info.spawn_pitch)
         };
 
@@ -4778,6 +4805,53 @@ impl World {
         None
     }
 
+    /// Vanilla `PlayerSpawnFinder.findSpawn` for a `respawn_radius` above 0: the (2r+1)^2 candidate columns around the
+    /// world spawn are tried from a random start with a stride coprime to their count (`getCoprime`), the radius is
+    /// clamped to the border distance. Falls back to the radius-0 search.
+    pub(crate) fn find_level_spawn_in_radius(
+        &self,
+        sx: i32,
+        sy: i32,
+        sz: i32,
+        radius: i64,
+    ) -> (i32, i32, i32) {
+        let mut r = radius.clamp(0, i64::from(i32::MAX / 4)) as i32;
+        if r > 0 {
+            let dist = self
+                .worldborder
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get_distance_to_border(f64::from(sx), f64::from(sz))
+                .floor() as i32;
+            if dist < r {
+                r = dist;
+            }
+            if dist <= 1 {
+                r = 1;
+            }
+        }
+        if r <= 0 {
+            return self.find_level_spawn(sx, sy, sz);
+        }
+        let side = i64::from(r) * 2 + 1;
+        let k = (side * side).min(i64::from(i32::MAX));
+        let stride = if k <= 16 { k - 1 } else { 17 };
+        let start = rand::rng().random_range(0..k);
+        for p in 0..k {
+            let q = (start + stride * p) % k;
+            let (x, z) = (
+                sx + (q % side) as i32 - r,
+                sz + (q / side) as i32 - r,
+            );
+            if let Some(y) = self.level_respawn_y(x, z)
+                && self.spot_is_clear(&BlockPos::new(x, y, z))
+            {
+                return (x, y, z);
+            }
+        }
+        self.find_level_spawn(sx, sy, sz)
+    }
+
     /// Spawn column for a player without a respawn point of their own (vanilla `PlayerSpawnFinder`, radius 1).
     fn find_level_spawn(&self, sx: i32, sy: i32, sz: i32) -> (i32, i32, i32) {
         for (dx, dz) in [
@@ -4872,15 +4946,18 @@ impl World {
 
             // Vanilla `PlayerSpawnFinder.findSpawn` with respawn radius 0 (radius clamped to 1): the 3x3 candidate
             // columns around the world spawn, then `fixupSpawnHeight` on the suggestion itself.
-            for cx in (spawn_x - 1) >> 4..=(spawn_x + 1) >> 4 {
-                for cz in (spawn_z - 1) >> 4..=(spawn_z + 1) >> 4 {
+            let radius = default_world.level_info.load().game_rules.respawn_radius.max(0);
+            let reach = radius.min(64) as i32 + 1;
+            for cx in (spawn_x - reach) >> 4..=(spawn_x + reach) >> 4 {
+                for cz in (spawn_z - reach) >> 4..=(spawn_z + reach) >> 4 {
                     default_world
                         .level
                         .get_or_fetch_chunk(Vector2::new(cx, cz), |_| ())
                         .await;
                 }
             }
-            let (spawn_x, pos_y, spawn_z) = default_world.find_level_spawn(spawn_x, spawn_y, spawn_z);
+            let (spawn_x, pos_y, spawn_z) =
+                default_world.find_level_spawn_in_radius(spawn_x, spawn_y, spawn_z, radius.min(64));
             (
                 Vector3::new(
                     f64::from(spawn_x) + 0.5,

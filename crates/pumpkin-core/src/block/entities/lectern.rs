@@ -223,7 +223,15 @@ impl Inventory for LecternBlockEntity {
         res
     }
 
-    fn set_stack(&self, _slot: usize, stack: ItemStack) {
+    fn set_stack(&self, _slot: usize, mut stack: ItemStack) {
+        // vanilla `LecternBlockEntity.setBook` resolves the book's components (marks the content resolved)
+        if let Some(content) = stack.get_data_component::<WrittenBookContentImpl>()
+            && !content.resolved
+        {
+            let mut content = content.clone();
+            content.resolved = true;
+            stack.set_data_component(content);
+        }
         *self
             .book
             .lock()
