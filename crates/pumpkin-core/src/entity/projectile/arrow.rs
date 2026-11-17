@@ -931,6 +931,7 @@ impl EntityBase for ArrowEntity {
                 let is_enderman =
                     target.get_entity().entity_type == &pumpkin_data::entity::EntityType::ENDERMAN;
                 let is_on_fire = entity.is_on_fire() || self.is_flame.load(Ordering::Relaxed);
+                let old_fire_ticks = target.get_entity().fire_ticks.load(Ordering::Relaxed);
                 if is_on_fire && !is_enderman {
                     target.get_entity().set_on_fire_for(5.0);
                 }
@@ -958,6 +959,36 @@ impl EntityBase for ArrowEntity {
 
                 if is_enderman && !damage_succeeded {
                     self.has_hit.store(false, Ordering::Relaxed);
+                    return;
+                }
+
+                // Vanilla `AbstractArrow.onHitEntity`, hurt refused (shield, invulnerable ...): the fire is undone, the
+                // arrow is deflected (`ProjectileDeflection.REVERSE` with scale 0.2: motion * -0.1, yaw + 170..190), makes no
+                // hit sound and keeps flying until it stops.
+                if !damage_succeeded && target.get_living_entity().is_some() {
+                    target
+                        .get_entity()
+                        .fire_ticks
+                        .store(old_fire_ticks, Ordering::Relaxed);
+                    // (the target stays in the ignore list: the slow arrow drifting inside its box must not hit it again)
+                    // The arrow stops at the target's box (vanilla sets its position to the hit location)
+                    let start_pos = entity.pos.load().sub(&velocity);
+                    let target_box = target.get_entity().bounding_box.load();
+                    if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &target_box) {
+                        entity.set_pos(start_pos.add(&velocity.multiply(t, t, t)));
+                    }
+                    let v = entity.velocity.load();
+                    entity
+                        .velocity
+                        .store(Vector3::new(v.x * -0.1, v.y * -0.1, v.z * -0.1));
+                    entity.set_rotation(
+                        entity.yaw.load() + rand::random::<f32>().mul_add(20.0, 170.0),
+                        entity.pitch.load(),
+                    );
+                    self.has_hit.store(false, Ordering::Relaxed);
+                    if entity.velocity.load().length_squared() < 1.0E-7 {
+                        entity.remove();
+                    }
                     return;
                 }
 

@@ -144,6 +144,12 @@ def add_entity(b, ctx):
 def entity_position_sync(b, ctx):
     eid = b.varint()
     path = b.varint()            # 26.3 PositionPath: type 0 = a single position
+    if path == 1:                # (debug16) a position with an interpolation tick count (vanilla's usual form)
+        n = b.varint()
+        for _ in range(n):
+            pos = (b.f64(), b.f64(), b.f64())
+        b.varint()
+        return {"entity": eid, "pos": pos, "yaw": b.f32(), "pitch": b.f32(), "on_ground": b.bool()}
     if path != 0:
         return {"entity": eid, "path": path, "raw": b.rest().hex()}
     return {"entity": eid, "pos": (b.f64(), b.f64(), b.f64()), "yaw": b.f32(), "pitch": b.f32(), "on_ground": b.bool()}

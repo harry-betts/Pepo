@@ -73,7 +73,9 @@ def player_effects(S):
                  (6, "glowing 30 0"), (7, "slowness 30 0"), (8, "strength 30 1")):
         S.cmd(f"effect give {{bot:Ef}} {e}", tick=t)
     S.cmd("effect clear {bot:Ef}", tick=20)
-    S.record(bot, "attributes", "AbsorptionAmount", "Health", "active_effects")
+    # NBT `attributes`/`active_effects` lists come out in HashMap order (identity hashes of the registry holders): not
+    # comparable by index; the client view below is keyed by id (scenario fix, debug16)
+    S.record(bot, "AbsorptionAmount", "Health")
     S.watch(bot, None, "health", "effects", "attributes")
     S.watch(bot, bot, "meta.DATA_SHARED_FLAGS_ID")
 
@@ -83,7 +85,8 @@ def mob_effects(S):
     modifier add/remove, invisibility/glowing flags as the bot sees them."""
     S.rules(**RULES)
     bot = S.bot("Me", 0.5, 0, 0.5)
-    z = S.summon("zombie", 0.5, 0, 4.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b")
+    # a (non damageable) helmet: no random sun burn at noon (the burn draw is random on both sides; debug16)
+    z = S.summon("zombie", 0.5, 0, 4.5, 'PersistenceRequired:1b,NoAI:1b,Silent:1b,equipment:{head:{id:"minecraft:stone",count:1}}')
     u = L.hyphen(z.uuid)
     S.cmd(f"effect give {u} speed 30 2", tick=2)
     S.cmd(f"effect give {u} weakness 30 0", tick=3)
@@ -93,7 +96,8 @@ def mob_effects(S):
     S.cmd(f"attribute {u} minecraft:max_health modifier add parity:hp 10 add_value", tick=7)
     S.cmd(f"attribute {u} minecraft:max_health modifier remove parity:hp", tick=12)
     S.cmd(f"effect clear {u} minecraft:speed", tick=14)
-    S.record(z, "attributes", "active_effects", "Health")
+    # NBT attribute/effect lists are in HashMap (identity hash) order, not comparable by index; client view is keyed by id
+    S.record(z, "Health")
     S.watch(bot, z, "meta.DATA_SHARED_FLAGS_ID", "attributes", "effects")
 
 

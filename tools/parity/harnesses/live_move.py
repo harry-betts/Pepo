@@ -75,7 +75,9 @@ def fall_damage(S):
     S.rules(**RULES)
     bot = S.bot("Fd", -7.5, 0, -7.5)
     S.block(4, -1, 4, "hay_block")
-    zs = [S.summon("zombie", x, y, z, NOAI, tick=1) for x, y, z in ((-4.5, 5, 0.5), (0.5, 10, 0.5), (4.5, 23, 0.5), (4.5, 10, 4.5))]
+    # a non damageable helmet: no (random) sun burn at noon, which would add 1 damage at a random tick on either side (debug16)
+    HELM = NOAI + ',equipment:{head:{id:"minecraft:stone",count:1}}'
+    zs = [S.summon("zombie", x, y, z, HELM, tick=1) for x, y, z in ((-4.5, 5, 0.5), (0.5, 10, 0.5), (4.5, 23, 0.5), (4.5, 10, 4.5))]
     for z in zs:
         S.record(z, "Health", "Pos", "fall_distance")
 
@@ -109,10 +111,10 @@ def teleports(S):
     q = S.summon("pig", -3.5, 0, 3.5, NOAI)
     u, v = L.hyphen(p.uuid), L.hyphen(q.uuid)
     S.cmd(f"tp {u} {{x0}} 203 {{z0}} 45 10", tick=2)
-    S.cmd(f"tp {u} ~1 ~ ~-1", tick=5)
+    S.cmd(f"execute as {u} at @s run tp @s ~1 ~ ~-1", tick=5)   # (a console-relative ~ would tp to the world spawn, unloaded)
     S.cmd(f"tp {u} {v}", tick=8)
-    S.cmd(f"tp {v} ~ ~ ~ facing entity {u}", tick=11)
-    S.cmd("tp {bot:Tp} ~2 ~ ~2 90 0", tick=14)
+    S.cmd(f"execute as {v} at @s run tp @s ~ ~ ~ facing entity {u}", tick=11)
+    S.cmd("execute as {bot:Tp} at @s run tp @s ~2 ~ ~2 90 0", tick=14)
     S.record(p, "Pos", "Rotation")
     S.record(q, "Rotation")
     S.record(bot, "Pos", "Rotation")

@@ -670,6 +670,41 @@ impl TrackedEntity {
             }
         }
 
+        // Vanilla `ServerEntity.sendPairingData`: a living entity's syncable attribute instances (a mob's movement speed)
+        if self.entity.get_player().is_none()
+            && let Some(living) = self.entity.get_living_entity()
+            && let ClientPlatform::Java(client) = player.client.as_ref()
+        {
+            use pumpkin_data::attributes::Attributes;
+            use pumpkin_protocol::java::client::play::{
+                AttributeModifier, CUpdateAttributes, Property,
+            };
+            let guard = living
+                .attributes
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(inst) = guard.get(&Attributes::MOVEMENT_SPEED.id) {
+                let modifiers = inst
+                    .modifiers
+                    .iter()
+                    .map(|m| AttributeModifier::new(m.id.clone(), m.amount, m.operation as i8))
+                    .collect();
+                let packet = CUpdateAttributes::new(
+                    self.entity_id.into(),
+                    vec![Property::new(
+                        pumpkin_protocol::codec::var_int::VarInt(i32::from(
+                            Attributes::MOVEMENT_SPEED.id,
+                        )),
+                        inst.base_value,
+                        modifiers,
+                    )],
+                );
+                if let Ok(data) = client.serialize_packet(&packet) {
+                    client.try_enqueue_packet(data);
+                }
+            }
+        }
+
         if let Some(living) = self.entity.get_living_entity() {
             if let Ok(equipment_guard) = living.entity_equipment.try_lock() {
                 let mut equipment_list = Vec::new();

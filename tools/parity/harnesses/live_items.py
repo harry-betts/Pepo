@@ -261,7 +261,8 @@ def eat_foods_hungry(S):
     S.at(80, lambda T: T.bot(bot).use_item())
     hotbar(S, bot, 114, 2)
     S.at(115, lambda T: T.bot(bot).use_item())
-    S.record(bot, "Inventory", "foodLevel", "foodSaturationLevel", "active_effects")
+    # (NBT `active_effects` is in HashMap order, not comparable by index: the client view `effects` is keyed by id; debug16)
+    S.record(bot, "Inventory", "foodLevel", "foodSaturationLevel")
     S.watch(bot, None, "food", "saturation", "effects", "slot.36", "slot.37", "slot.38", "health",
             events=("entity_event",))
 

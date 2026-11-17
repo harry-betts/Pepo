@@ -10,6 +10,7 @@ use pumpkin_util::text::TextComponent;
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::coordinates::rotation::RotationArgumentType;
 use crate::command::argument_types::coordinates::vec3::Vec3ArgumentType;
+use crate::command::argument_types::coordinates::Coordinates;
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::entity_anchor::{
     EntityAnchor, EntityAnchorArgumentType, EntityAnchorExt,
@@ -29,19 +30,76 @@ const ERROR_INVALID_POSITION: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_TELEPORT_INVALIDPOSITION,
 );
 
+/// Vanilla `TeleportCommand.relatives`: the `Relative` flags a `/tp` to coordinates sends to a player (the position
+/// offsets, the matching delta flags and, without a rotation argument, relative rotation).
+fn relative_flags(
+    location: &Coordinates,
+    rotation: Option<&Coordinates>,
+) -> Vec<pumpkin_protocol::PositionFlag> {
+    use pumpkin_protocol::PositionFlag;
+    let (rx, ry, rz) = match location {
+        Coordinates::World(v) => (
+            v.x.is_relative(),
+            v.y.is_relative(),
+            v.z.is_relative(),
+        ),
+        Coordinates::Local { .. } => (true, true, true),
+    };
+    let mut flags = Vec::new();
+    for (rel, pos, delta) in [
+        (rx, PositionFlag::X, PositionFlag::DeltaX),
+        (ry, PositionFlag::Y, PositionFlag::DeltaY),
+        (rz, PositionFlag::Z, PositionFlag::DeltaZ),
+    ] {
+        if rel {
+            flags.push(pos);
+            flags.push(delta);
+        }
+    }
+    match rotation {
+        None => {
+            flags.push(PositionFlag::YRot);
+            flags.push(PositionFlag::XRot);
+        }
+        Some(Coordinates::World(v)) => {
+            if v.y.is_relative() {
+                flags.push(PositionFlag::YRot);
+            }
+            if v.x.is_relative() {
+                flags.push(PositionFlag::XRot);
+            }
+        }
+        Some(Coordinates::Local { .. }) => {}
+    }
+    flags
+}
+
+/// Arms the relative flags for the next teleport packet of a player target.
+fn arm_relatives(target: &Arc<dyn EntityBase>, flags: Vec<pumpkin_protocol::PositionFlag>) {
+    if let Some(player) = target.get_player() {
+        *player
+            .pending_teleport_relatives
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(flags);
+    }
+}
+
+/// Vanilla `Entity.lookAt(anchor, target)`: `Mth.atan2` and the `57.2957763671875` degree factor.
 fn yaw_pitch_facing_position(
     looking_from: &Vector3<f64>,
     looking_towards: &Vector3<f64>,
 ) -> (f32, f32) {
-    let direction_vector = (looking_towards.sub(looking_from)).normalize();
-
-    let yaw_radians = -direction_vector.x.atan2(direction_vector.z);
-    let pitch_radians = (-direction_vector.y).asin();
-
-    let yaw_degrees = yaw_radians.to_degrees();
-    let pitch_degrees = pitch_radians.to_degrees();
-
-    (yaw_degrees as f32, pitch_degrees as f32)
+    let dx = looking_towards.x - looking_from.x;
+    let dy = looking_towards.y - looking_from.y;
+    let dz = looking_towards.z - looking_from.z;
+    let horizontal = (dx * dx + dz * dz).sqrt();
+    let pitch = pumpkin_util::math::wrap_degrees(
+        (-(pumpkin_util::math::atan2(dy, horizontal) * 57.295_776_367_187_5)) as f32,
+    );
+    let yaw = pumpkin_util::math::wrap_degrees(
+        (pumpkin_util::math::atan2(dz, dx) * 57.295_776_367_187_5) as f32 - 90.0,
+    );
+    (yaw, pitch)
 }
 
 fn success_key_and_arg(
@@ -168,7 +226,8 @@ struct EntitiesToPosExecutor;
 impl CommandExecutor for EntitiesToPosExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_entities(context, "targets")?;
-        let pos = Vec3ArgumentType::get_coordinates(context, "location")?.resolve(&context.source);
+        let location = Vec3ArgumentType::get_coordinates(context, "location")?;
+        let pos = location.resolve(&context.source);
 
         if !World::is_valid(BlockPos(pos.floor_to_i32())) {
             return Err(ERROR_INVALID_POSITION.create_without_context());
@@ -178,6 +237,7 @@ impl CommandExecutor for EntitiesToPosExecutor {
         for target in &targets {
             let yaw = target.get_entity().yaw.load();
             let pitch = target.get_entity().pitch.load();
+            arm_relatives(target, relative_flags(&location, None));
             target.teleport(pos, Some(yaw), Some(pitch), world.clone());
         }
 
@@ -209,18 +269,21 @@ struct EntitiesToPosWithRotationExecutor;
 impl CommandExecutor for EntitiesToPosWithRotationExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_entities(context, "targets")?;
-        let pos = Vec3ArgumentType::get_coordinates(context, "location")?.resolve(&context.source);
+        let location = Vec3ArgumentType::get_coordinates(context, "location")?;
+        let pos = location.resolve(&context.source);
 
         if !World::is_valid(BlockPos(pos.floor_to_i32())) {
             return Err(ERROR_INVALID_POSITION.create_without_context());
         }
 
-        let rot = RotationArgumentType::get(context, "rotation")?.rotation(&context.source);
+        let rotation = RotationArgumentType::get(context, "rotation")?;
+        let rot = rotation.rotation(&context.source);
         let yaw = rot.y;
         let pitch = rot.x;
         let world = context.source.world();
 
         for target in &targets {
+            arm_relatives(target, relative_flags(&location, Some(&rotation)));
             target.teleport(pos, Some(yaw), Some(pitch), world.clone());
         }
 
@@ -252,7 +315,8 @@ struct EntitiesToPosFacingPosExecutor;
 impl CommandExecutor for EntitiesToPosFacingPosExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_entities(context, "targets")?;
-        let pos = Vec3ArgumentType::get_coordinates(context, "location")?.resolve(&context.source);
+        let location = Vec3ArgumentType::get_coordinates(context, "location")?;
+        let pos = location.resolve(&context.source);
 
         if !World::is_valid(BlockPos(pos.floor_to_i32())) {
             return Err(ERROR_INVALID_POSITION.create_without_context());
@@ -269,6 +333,7 @@ impl CommandExecutor for EntitiesToPosFacingPosExecutor {
             };
             let looking_from = Vector3::new(pos.x, pos.y + eye_offset, pos.z);
             let (yaw, pitch) = yaw_pitch_facing_position(&looking_from, &facing_pos);
+            arm_relatives(target, relative_flags(&location, None));
             target.teleport(pos, Some(yaw), Some(pitch), world.clone());
         }
 
@@ -302,7 +367,8 @@ struct EntitiesToPosFacingEntityExecutor {
 impl CommandExecutor for EntitiesToPosFacingEntityExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_entities(context, "targets")?;
-        let pos = Vec3ArgumentType::get_coordinates(context, "location")?.resolve(&context.source);
+        let location = Vec3ArgumentType::get_coordinates(context, "location")?;
+        let pos = location.resolve(&context.source);
 
         if !World::is_valid(BlockPos(pos.floor_to_i32())) {
             return Err(ERROR_INVALID_POSITION.create_without_context());
@@ -325,6 +391,7 @@ impl CommandExecutor for EntitiesToPosFacingEntityExecutor {
             };
             let looking_from = Vector3::new(pos.x, pos.y + eye_offset, pos.z);
             let (yaw, pitch) = yaw_pitch_facing_position(&looking_from, &facing_pos);
+            arm_relatives(target, relative_flags(&location, None));
             target.teleport(pos, Some(yaw), Some(pitch), world.clone());
         }
 
