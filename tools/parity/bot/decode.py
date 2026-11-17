@@ -371,13 +371,39 @@ def cooldown(b, ctx):
     return {"group": b.string(), "ticks": b.varint()}
 
 
+def player_info_update(b, ctx):
+    """Tab list updates (PROG-06). Entries of ADD_PLAYER/INITIALIZE_CHAT (join) are not modelled; latency is a measured
+    value and is not kept."""
+    mask = b.u8()
+    n = b.varint()
+    if mask & 3:
+        return {"actions": mask, "n": n}
+    ents = []
+    for _ in range(n):
+        e = {"uuid": b.uuid()}
+        if mask & 4:
+            e["gamemode"] = b.varint()
+        if mask & 8:
+            e["listed"] = b.bool()
+        if mask & 16:
+            b.varint()
+        if mask & 32:
+            e["display"] = b.nbt() if b.bool() else None
+        if mask & 64:
+            e["order"] = b.varint()
+        if mask & 128:
+            e["hat"] = b.bool()
+        ents.append(e)
+    return {"actions": mask & ~16, "entries": ents}
+
+
 DECODERS = {f.__name__: f for f in (
     entity_data, add_entity, entity_position_sync, teleport_entity, move_entity_pos, move_entity_pos_rot, move_entity_rot,
     rotate_head, set_entity_motion, remove_entities, set_health, set_experience, update_attributes, update_mob_effect,
     remove_mob_effect, damage_event, hurt_animation, entity_event, animate, swing_animation, take_item_entity, set_equipment,
     container_set_slot, container_set_content, set_player_inventory, set_held_slot, sound, sound_entity, level_particles,
     explode, level_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
-    projectile_power, set_passengers, cooldown, disconnect)}
+    projectile_power, set_passengers, cooldown, disconnect, player_info_update)}
 DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
 
 

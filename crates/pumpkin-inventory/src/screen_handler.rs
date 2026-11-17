@@ -453,12 +453,11 @@ pub trait ScreenHandler: Send + Sync {
         let other_behaviour = other_binding.get_behaviour();
 
         for (i, other_slot) in other_behaviour.slots.iter().enumerate() {
-            let mut hash_map = HashMap::new();
-            hash_map.insert(other_slot.get_index(), i);
-            table.insert(
-                ComparableInventory(other_slot.get_inventory().clone()),
-                hash_map,
-            );
+            // Vanilla `transferState` keys a (container, index) table; every slot must be kept, not only the last.
+            table
+                .entry(ComparableInventory(other_slot.get_inventory().clone()))
+                .or_default()
+                .insert(other_slot.get_index(), i);
         }
 
         for i in 0..self.get_behaviour().slots.len() {
@@ -648,6 +647,17 @@ pub trait ScreenHandler: Send + Sync {
         }
         for i in 0..slots_len {
             let slot = self.get_behaviour().slots[i].clone();
+            // `ResultSlot` take flow: vanilla sends the result slot on every grid change (before the diff pass)
+            for pending in slot.take_pending_updates() {
+                let behaviour = self.get_behaviour_mut();
+                if !behaviour.disable_sync {
+                    behaviour.previous_tracked_stacks[i].set_received_stack(pending.clone());
+                    let next_revision = behaviour.next_revision();
+                    if let Some(sync_handler) = behaviour.sync_handler.as_ref() {
+                        sync_handler.update_slot(behaviour, i, &pending, next_revision);
+                    }
+                }
+            }
             let stack = slot.get_cloned_stack();
             self.check_slot_updates(i, stack);
         }
