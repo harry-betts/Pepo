@@ -134,6 +134,16 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemStackArgumentType 
 
         if reader.peek() == Some('[') {
             stack.patch = read_components(reader)?;
+            // vanilla `applyComponents` goes through `set`/`remove`: a value equal to the prototype's default (or a
+            // removal of an absent component) leaves no patch entry (`goat_horn[instrument=ponder_goat_horn]`)
+            stack.patch.retain(|(id, value)| {
+                let proto = item.components.iter().find(|(pid, _)| pid == id);
+                match (value, proto) {
+                    (Some(data), Some((_, default))) => !default.equal(data.as_ref()),
+                    (None, None) => false,
+                    _ => true,
+                }
+            });
         }
 
         Ok(stack)

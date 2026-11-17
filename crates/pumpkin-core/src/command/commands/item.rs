@@ -252,6 +252,8 @@ impl CommandExecutor for EntityReplaceExecutor {
                             }
 
                             modified_count += 1;
+                            // vanilla `ItemCommands` calls `containerMenu.broadcastChanges()` after every replace
+                            player_arc.sync_inventory_to_client();
                         }
                     }
                 }

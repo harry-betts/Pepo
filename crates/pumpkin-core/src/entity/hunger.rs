@@ -111,7 +111,9 @@ impl HungerManager {
         self.level.store(new_level);
         self.saturation.store(new_sat);
 
-        player.send_health();
+        // vanilla `FoodData.eat` sends nothing; `tick_health` syncs only a food/health/zero-saturation change
+        // (a golden apple at full food leaves the client's saturation stale)
+        let _ = player;
     }
 
     /// Add exhaustion to trigger hunger decrease

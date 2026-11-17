@@ -136,14 +136,15 @@ fn get_hinge(
         if (!has_right_door || has_left_door) && score >= 0 {
             let offset = facing.to_offset();
             let hit = use_item.cursor_pos;
-            if (offset.x >= 0 || hit.z > 0.5)
-                && (offset.x <= 0 || hit.z < 0.5)
-                && (offset.z >= 0 || hit.x < 0.5)
-                && (offset.z <= 0 || hit.x > 0.5)
+            // vanilla `DoorBlock.getHinge`: RIGHT only on a strict side of the centre (0.5 exactly is LEFT)
+            if (offset.x < 0 && hit.z < 0.5)
+                || (offset.x > 0 && hit.z > 0.5)
+                || (offset.z < 0 && hit.x > 0.5)
+                || (offset.z > 0 && hit.x < 0.5)
             {
-                DoorHinge::Left
-            } else {
                 DoorHinge::Right
+            } else {
+                DoorHinge::Left
             }
         } else {
             DoorHinge::Left

@@ -57,7 +57,9 @@ impl ItemBehaviour for GoatHornItem {
         let pos = player.position();
 
         player.living_entity.set_active_hand(hand, stack, duration);
-        world.play_sound_raw(
+        // vanilla `InstrumentItem.play`: the sound excludes the player playing it
+        world.play_sound_raw_expect(
+            player,
             instrument.sound() as u16,
             SoundCategory::Records,
             &pos,
@@ -66,6 +68,8 @@ impl ItemBehaviour for GoatHornItem {
         );
         world.emit_game_event(GameEvent::InstrumentPlay.name(), pos);
         player.increment_stat(StatisticCategory::Used, i32::from(item.id), 1);
+        // vanilla `addCooldown(stack, floor(useDuration * 20))` under the stack's cooldown group (the item id)
+        player.start_cooldown(item.registry_key.to_string(), duration);
     }
 
     fn get_use_duration(&self) -> i32 {

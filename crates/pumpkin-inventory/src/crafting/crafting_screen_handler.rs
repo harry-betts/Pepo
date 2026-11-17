@@ -1501,15 +1501,18 @@ impl Slot for ResultSlot {
 }
 
 impl ScreenHandlerListener for ResultSlot {
-    fn on_slot_update(&self, screen_handler: &ScreenHandlerBehaviour, slot: u8, _stack: ItemStack) {
+    fn on_slot_update(
+        &self,
+        _screen_handler: &ScreenHandlerBehaviour,
+        slot: u8,
+        _stack: ItemStack,
+    ) {
+        // Only refill: the result slot is diffed and sent once by `send_content_updates` (it used to be sent here
+        // too, so the client got every result update twice)
         if (0..=(self.inventory.get_width() * self.inventory.get_height()))
             .contains(&(slot as usize))
         {
-            let result = self.refill_output();
-            let next_revision = screen_handler.next_revision();
-            if let Some(sync_handler) = screen_handler.sync_handler.as_ref() {
-                sync_handler.update_slot(screen_handler, 0, &result, next_revision);
-            }
+            self.refill_output();
         }
     }
 }

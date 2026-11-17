@@ -168,6 +168,16 @@ impl JavaClient {
                 if matches!(result, BlockActionResult::SuccessServer) {
                     player.swing_hand(hand, true);
                 }
+                // the block's own handler may have consumed the held stack (honeycomb/dye on a sign)
+                if !item.are_equal(&before) {
+                    let slot_index = if matches!(hand, Hand::Right) {
+                        inventory.get_selected_slot() as usize
+                    } else {
+                        PlayerInventory::OFF_HAND_SLOT
+                    };
+                    player.sync_hand_slot(slot_index, item.clone());
+                    inventory.set_stack_in_hand(hand, item);
+                }
                 return Ok(());
             }
         }
