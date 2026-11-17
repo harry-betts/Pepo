@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::entity::player::Player;
 use crate::entity::{Entity, EntityBase, living::LivingEntity};
+use crate::server::Server;
 use pumpkin_data::BlockDirection;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::item::Item;
@@ -187,6 +188,45 @@ impl PaintingEntity {
         fitting_variants.choose(&mut rng).copied()
     }
 
+    /// Vanilla `HangingEntity.survives` for a painting: every cell of the wall behind it must still
+    /// be solid and nothing solid may sit in front of it.
+    fn survives(&self) -> bool {
+        let index = self.entity.data.load(Ordering::Relaxed) as u8;
+        let Some(face) = BlockDirection::from_index(index) else {
+            return true;
+        };
+        if !face.is_horizontal() {
+            return true;
+        }
+        let variant = self.variant();
+        let pos = self.entity.pos.load();
+        let ccw = face.rotate_counter_clockwise().to_offset();
+        let step = face.to_offset();
+        let width_offset = if variant.width().is_multiple_of(2) {
+            0.5
+        } else {
+            0.0
+        };
+        let height_offset = if variant.height().is_multiple_of(2) {
+            0.5
+        } else {
+            0.0
+        };
+        // Inverse of `calculate_center_pos`: the block in front of the wall cell.
+        let target = BlockPos(Vector3::new(
+            (pos.x + f64::from(step.x) * 0.46875 - width_offset * f64::from(ccw.x)).floor() as i32,
+            (pos.y - height_offset).floor() as i32,
+            (pos.z + f64::from(step.z) * 0.46875 - width_offset * f64::from(ccw.z)).floor() as i32,
+        ));
+        let location = BlockPos(Vector3::new(
+            target.0.x - step.x,
+            target.0.y - step.y,
+            target.0.z - step.z,
+        ));
+        let world = self.entity.world.load();
+        Self::painting_fits(&world, location, face, variant)
+    }
+
     fn drop_and_remove(&self, caused_by: Option<&dyn EntityBase>) {
         let entity = &self.entity;
         let world = entity.world.load();
@@ -295,6 +335,17 @@ impl EntityBase for PaintingEntity {
 
     fn can_hit(&self) -> bool {
         self.entity.is_alive()
+    }
+
+    fn tick(&self, caller: &dyn EntityBase, server: &Server) {
+        self.entity.tick(caller, server);
+        // Vanilla `HangingEntity.tick`: re-check support every 100 ticks.
+        if self.entity.tick_count.load(Ordering::Relaxed) % 100 == 0
+            && self.entity.is_alive()
+            && !self.survives()
+        {
+            self.drop_and_remove(None);
+        }
     }
 
     fn cast_any(&self) -> &dyn std::any::Any {

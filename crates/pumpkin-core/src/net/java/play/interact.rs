@@ -151,6 +151,7 @@ impl JavaClient {
                                         item_id as i32,
                                         1,
                                     );
+                                    player.play_item_break_sound(&before);
                                     player.world().send_entity_status(
                                         player.get_entity(),
                                         equipment_break_status(&EquipmentSlot::MAIN_HAND),

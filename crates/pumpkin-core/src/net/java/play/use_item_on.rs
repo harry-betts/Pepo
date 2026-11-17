@@ -258,6 +258,7 @@ impl JavaClient {
             };
             if before.is_damageable() {
                 player.increment_stat(StatisticCategory::Broken, before.item.id as i32, 1);
+                player.play_item_break_sound(&before);
             }
             player.world().send_entity_status(
                 player.get_entity(),

@@ -2744,10 +2744,12 @@ impl LivingEntity {
             }
 
             // Award experience
+            // Vanilla `dropExperience`: players always drop; everything else needs a recent player hit.
             if perished
-                && params.killed_by_player.unwrap_or(false)
-                && world.level_info.load().game_rules.mob_drops
-                && dyn_self.should_drop_experience()
+                && (dyn_self.get_player().is_some()
+                    || (params.killed_by_player.unwrap_or(false)
+                        && world.level_info.load().game_rules.mob_drops
+                        && dyn_self.should_drop_experience()))
             {
                 let amount = dyn_self.get_experience_reward(killer);
                 if amount > 0 {
@@ -2879,8 +2881,24 @@ impl LivingEntity {
             }
 
             if show_death_messages && let Some(server) = world.server.upgrade() {
+                use crate::world::scoreboard::NameTagVisibility;
+                let victim_team = dyn_self.get_team();
+                let visibility = victim_team
+                    .as_ref()
+                    .map_or(NameTagVisibility::Always, |team| team.death_message_visibility);
+                let victim_team_name = victim_team.map(|team| team.name);
                 for player in server.get_all_players() {
-                    player.send_system_message(&final_death_message);
+                    let same_team = victim_team_name.is_some()
+                        && player.get_team_name() == victim_team_name;
+                    let show = match visibility {
+                        NameTagVisibility::Always => true,
+                        NameTagVisibility::Never => false,
+                        NameTagVisibility::HideForOtherTeams => same_team,
+                        NameTagVisibility::HideForOwnTeam => !same_team,
+                    };
+                    if show {
+                        player.send_system_message(&final_death_message);
+                    }
                 }
             }
         } else if self.entity.custom_name.load().is_some() {
@@ -3847,7 +3865,7 @@ impl LivingEntity {
         // Check for shield blocking before armor/magic/cooldown
         if self.is_blocking()
             && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_SHIELD)
-            && let Some(pos) = position
+            && let Some(pos) = position.or_else(|| source.map(|s| s.get_entity().pos.load()))
         {
             let player_pos = self.entity.pos.load();
             let look_vec = Vector3::rotation_vector(0.0, self.entity.yaw.load() as f64);

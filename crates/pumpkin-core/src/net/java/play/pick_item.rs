@@ -22,7 +22,15 @@ impl JavaClient {
         let Some(item) = Item::from_id(block.item_id) else {
             return;
         };
-        let stack = ItemStack::new(1, item);
+        let mut stack = ItemStack::new(1, item);
+        // Vanilla `addBlockDataToItem`: the pick-block-with-data key (ctrl) copies the block
+        // entity components (container contents, sign text, skull profile, ...) in creative.
+        if pick_item.include_data
+            && player.gamemode.load() == GameMode::Creative
+            && let Some(block_entity) = world.get_block_entity(&pick_item.pos)
+        {
+            block_entity.collect_item_components(&mut stack);
+        }
 
         let slot_with_stack = player.inventory().get_slot_with_stack(&stack);
 

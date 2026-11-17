@@ -375,6 +375,10 @@ impl BlockBehaviour for CauldronBlock {
         BlockActionResult::PassToDefaultBlockAction
     }
 
+    fn on_scheduled_tick(&self, args: crate::block::OnScheduledTickArgs<'_>) {
+        super::dripstone::receive_stalactite_drip(args.world, args.position);
+    }
+
     fn get_comparator_output(&self, args: GetComparatorOutputArgs<'_>) -> Option<u8> {
         match args.block.id {
             BlockId::WATER_CAULDRON | BlockId::POWDER_SNOW_CAULDRON => {

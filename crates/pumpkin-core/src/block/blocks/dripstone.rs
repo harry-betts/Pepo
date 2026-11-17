@@ -4,6 +4,7 @@ use crate::{
     block::{
         BlockBehaviour, BrokenArgs, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
         OnLandedUponArgs, OnPlaceArgs, OnScheduledTickArgs, PathComputationType, PlacedArgs,
+        RandomTickArgs,
     },
     entity::player::Player,
     world::World,
@@ -12,6 +13,7 @@ use pumpkin_data::{
     Block, BlockDirection, BlockState, BlockStateId,
     block_properties::{PointedDripstoneLikeProperties, SpeleothemThickness, VerticalDirection},
     fluid::Fluid,
+    world::WorldEvent,
 };
 use pumpkin_macros::pumpkin_block_from_tag;
 use pumpkin_util::math::position::BlockPos;
@@ -161,6 +163,47 @@ impl BlockBehaviour for DripstoneBlock {
             }
         }
         args.state_id
+    }
+
+    fn random_tick(&self, args: RandomTickArgs<'_>) {
+        // Vanilla `PointedDripstoneBlock.maybeTransferFluid`: a stalactite under water/lava drips into a
+        // cauldron below its tip, or turns the mud it hangs from into clay.
+        let world = args.world;
+        let state_id = world.get_block_state_id(args.position);
+        let props = PointedDripstoneLikeProperties::from_state_id(state_id);
+        if props.vertical_direction != VerticalDirection::Down {
+            return;
+        }
+        let rand_chance = world.random_float();
+        let Some((fluid_id, source_pos, over_mud)) = fluid_above_stalactite(world, args.block, args.position)
+        else {
+            return;
+        };
+        let chance = if fluid_id == Fluid::WATER.id {
+            0.175_781_25_f32
+        } else {
+            0.058_593_75_f32
+        };
+        if rand_chance >= chance {
+            return;
+        }
+        let tip_pos = find_stalactite_tip(world, args.block, args.position);
+        if over_mud {
+            world.set_block_state(
+                &source_pos,
+                Block::CLAY.default_state.id,
+                BlockFlags::NOTIFY_ALL,
+            );
+            world.sync_world_event(WorldEvent::DripstoneDrip, tip_pos, 0);
+            return;
+        }
+        let Some(cauldron_pos) = find_fillable_cauldron_below(world, &tip_pos, fluid_id) else {
+            return;
+        };
+        world.sync_world_event(WorldEvent::DripstoneDrip, tip_pos, 0);
+        let fall = (tip_pos.0.y - cauldron_pos.0.y).clamp(0, 100) as u8;
+        let cauldron_block = world.get_block(&cauldron_pos);
+        world.schedule_block_tick(cauldron_block, cauldron_pos, 50 + fall, TickPriority::Normal);
     }
 
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
@@ -602,4 +645,139 @@ fn flip_dir(dir: VerticalDirection) -> VerticalDirection {
         return VerticalDirection::Down;
     }
     VerticalDirection::Up
+}
+
+/// Walks down a stalactite column (max 11 blocks) and returns its lowest block.
+fn find_stalactite_tip(world: &Arc<World>, speleothem: &Block, from: &BlockPos) -> BlockPos {
+    let mut pos = *from;
+    for _ in 0..11 {
+        let next = pos.down();
+        let (block, state_id) = world.get_block_and_state_id(&next);
+        if block != speleothem
+            || PointedDripstoneLikeProperties::from_state_id(state_id).vertical_direction
+                != VerticalDirection::Down
+        {
+            break;
+        }
+        pos = next;
+    }
+    pos
+}
+
+/// Vanilla `getFluidAboveStalactite`: the fluid above the column root as `(fluid id, source pos, is_mud)`.
+fn fluid_above_stalactite(
+    world: &Arc<World>,
+    speleothem: &Block,
+    from: &BlockPos,
+) -> Option<(u16, BlockPos, bool)> {
+    let mut root = from.up();
+    let mut steps = 0;
+    while steps < 11 {
+        let (block, state_id) = world.get_block_and_state_id(&root);
+        if block != speleothem
+            || PointedDripstoneLikeProperties::from_state_id(state_id).vertical_direction
+                != VerticalDirection::Down
+        {
+            break;
+        }
+        root = root.up();
+        steps += 1;
+    }
+    let above = root.up();
+    let (block, _) = world.get_block_and_state_id(&above);
+    if block.id == Block::MUD.id {
+        return Some((Fluid::WATER.id, above, true));
+    }
+    let fluid = world.get_fluid(&above);
+    if fluid.id == Fluid::WATER.id || fluid.id == Fluid::LAVA.id {
+        Some((fluid.id, above, false))
+    } else {
+        None
+    }
+}
+
+/// Whether the cauldron at `pos` can take one drip of the fluid.
+fn cauldron_accepts_drip(world: &Arc<World>, pos: &BlockPos, fluid_id: u16) -> bool {
+    let (block, state_id) = world.get_block_and_state_id(pos);
+    if block.id == Block::CAULDRON.id {
+        return true;
+    }
+    if block.id == Block::WATER_CAULDRON.id && fluid_id == Fluid::WATER.id {
+        return pumpkin_data::block_properties::WaterCauldronLikeProperties::from_state_id(state_id)
+            .level
+            < 3;
+    }
+    false
+}
+
+/// Vanilla `findFillableCauldronBelowStalactiteTip` (stops at the first non-air block).
+fn find_fillable_cauldron_below(
+    world: &Arc<World>,
+    tip: &BlockPos,
+    fluid_id: u16,
+) -> Option<BlockPos> {
+    let mut pos = tip.down();
+    for _ in 0..11 {
+        if cauldron_accepts_drip(world, &pos, fluid_id) {
+            return Some(pos);
+        }
+        if !world.get_block_state(&pos).is_air() {
+            return None;
+        }
+        pos = pos.down();
+    }
+    None
+}
+
+/// Vanilla `receiveStalactiteDrip`, run from the cauldron's scheduled tick: finds the stalactite above and
+/// fills the cauldron by one step. Returns true if the cauldron changed.
+pub(crate) fn receive_stalactite_drip(world: &Arc<World>, cauldron_pos: &BlockPos) -> bool {
+    let mut pos = cauldron_pos.up();
+    let mut tip = None;
+    for _ in 0..12 {
+        let (block, state_id) = world.get_block_and_state_id(&pos);
+        if block.id == Block::POINTED_DRIPSTONE.id {
+            let props = PointedDripstoneLikeProperties::from_state_id(state_id);
+            if props.vertical_direction == VerticalDirection::Down {
+                tip = Some((pos, block));
+            }
+            break;
+        }
+        if !block.default_state.is_air() {
+            break;
+        }
+        pos = pos.up();
+    }
+    let Some((tip_pos, speleothem)) = tip else {
+        return false;
+    };
+    let Some((fluid_id, _, _)) = fluid_above_stalactite(world, speleothem, &tip_pos) else {
+        return false;
+    };
+    if !cauldron_accepts_drip(world, cauldron_pos, fluid_id) {
+        return false;
+    }
+    let (block, state_id) = world.get_block_and_state_id(cauldron_pos);
+    if fluid_id == Fluid::LAVA.id {
+        world.set_block_state(
+            cauldron_pos,
+            Block::LAVA_CAULDRON.default_state.id,
+            BlockFlags::NOTIFY_ALL,
+        );
+        world.sync_world_event(WorldEvent::SoundDripLavaIntoCauldron, *cauldron_pos, 0);
+    } else {
+        let level = if block.id == Block::WATER_CAULDRON.id {
+            pumpkin_data::block_properties::WaterCauldronLikeProperties::from_state_id(state_id)
+                .level
+                + 1
+        } else {
+            1
+        };
+        let new_state = Block::WATER_CAULDRON
+            .from_properties(&[pumpkin_data::Property::Level(level)])
+            .to_state_id(&Block::WATER_CAULDRON);
+        world.set_block_state(cauldron_pos, new_state, BlockFlags::NOTIFY_ALL);
+        world.sync_world_event(WorldEvent::SoundDripWaterIntoCauldron, *cauldron_pos, 0);
+    }
+    true
 }

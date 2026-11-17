@@ -2,6 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
 use pumpkin_data::Block;
+use pumpkin_data::damage::DamageType;
+use pumpkin_data::environment_attribute::EnvironmentAttribute;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::game_event::GameEvent;
 use pumpkin_util::math::position::BlockPos;
@@ -134,6 +136,13 @@ impl Mob for SnowGolemEntity {
     fn mob_ai_step(&self) {
         let entity = self.get_entity();
         let world = entity.world.load_full();
+        // Vanilla `SnowGolem.aiStep`: the `snow_golem_melts` attribute (hot biomes / nether) burns it.
+        if world.environment_attributes().get_value_bool(
+            EnvironmentAttribute::GameplaySnowGolemMelts,
+            &entity.block_pos.load(),
+        ) {
+            self.damage(self, 1.0, DamageType::ON_FIRE);
+        }
         if !world.level_info.load().game_rules.mob_griefing {
             return;
         }

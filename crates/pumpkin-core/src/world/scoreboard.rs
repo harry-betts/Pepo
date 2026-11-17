@@ -942,6 +942,10 @@ impl Scoreboard {
                     team.nametag_visibility.to_str().to_string(),
                 );
                 c.put_string("CollisionRule", team.collision_rule.to_str().to_string());
+                c.put_string(
+                    "DeathMessageVisibility",
+                    team.death_message_visibility.to_str().to_string(),
+                );
                 c.put_list(
                     "Players",
                     team.players
@@ -1034,6 +1038,12 @@ impl Scoreboard {
                     .unwrap_or_else(|| TextComponent::text(name.to_string())),
                 options,
                 nametag_visibility: match c.get_string("NameTagVisibility") {
+                    Some("never") => NameTagVisibility::Never,
+                    Some("hideForOtherTeams") => NameTagVisibility::HideForOtherTeams,
+                    Some("hideForOwnTeam") => NameTagVisibility::HideForOwnTeam,
+                    _ => NameTagVisibility::Always,
+                },
+                death_message_visibility: match c.get_string("DeathMessageVisibility") {
                     Some("never") => NameTagVisibility::Never,
                     Some("hideForOtherTeams") => NameTagVisibility::HideForOtherTeams,
                     Some("hideForOwnTeam") => NameTagVisibility::HideForOwnTeam,
@@ -1177,6 +1187,7 @@ pub struct Team {
     pub options: i8,
     pub nametag_visibility: NameTagVisibility,
     pub collision_rule: CollisionRule,
+    pub death_message_visibility: NameTagVisibility,
     pub color: NamedColor,
     pub player_prefix: TextComponent,
     pub player_suffix: TextComponent,

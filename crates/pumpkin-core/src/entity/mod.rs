@@ -926,7 +926,10 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         if entity.fire_ticks.load(Ordering::Relaxed) < ticks as i32 {
             entity.fire_ticks.store(ticks as i32, Ordering::Relaxed);
         }
-        // TODO: defrost
+        // Vanilla `igniteForTicks` ends with `clearFreeze()`.
+        if entity.get_frozen_ticks() > 0 {
+            entity.set_frozen_ticks(0);
+        }
     }
 
     /// Called when a player collides with an entity
@@ -1205,10 +1208,24 @@ pub trait EntityBase: Send + Sync + std::any::Any {
             ))
     }
 
+    /// Vanilla `PlayerTeam.formatNameForTeam`: team prefix, name, team suffix, in the team color.
+    fn format_name_for_team(&self, name: TextComponent) -> TextComponent {
+        let Some(team) = self.get_team() else {
+            return name;
+        };
+        let mut out = TextComponent::empty()
+            .add_child(team.player_prefix.clone())
+            .add_child(name)
+            .add_child(team.player_suffix.clone());
+        if team.color != pumpkin_util::text::color::NamedColor::White {
+            out = out.color_named(team.color);
+        }
+        out
+    }
+
     fn get_display_name(&self) -> TextComponent {
-        // TODO: team color
         let entity = self.get_entity();
-        let mut name =
+        let mut name = self.format_name_for_team(
             entity
                 .custom_name
                 .load()
@@ -1218,7 +1235,8 @@ pub trait EntityBase: Send + Sync + std::any::Any {
                     format!("entity.minecraft.{}", entity.entity_type.resource_name),
                     format!("entity.minecraft.{}", entity.entity_type.resource_name),
                     [],
-                ));
+                )),
+        );
         let name_clone = name.clone();
         name = name.hover_event(HoverEvent::show_entity(
             entity.entity_uuid.to_string(),
@@ -5403,6 +5421,14 @@ impl Entity {
             .vehicle
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::downgrade(&vehicle));
+        // Vanilla `startRiding` emits ENTITY_MOUNT at the vehicle position.
+        self.world.load().emit_game_event_with_context(
+            GameEvent::EntityMount.name(),
+            self.pos.load(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(passenger.as_ref()),
+            },
+        );
 
         let mut passengers = self
             .passengers
@@ -5652,7 +5678,13 @@ impl Entity {
 
             // Vanilla: ridingCooldown = 60 (prevents immediate re-mount)
             passenger_entity.riding_cooldown.store(60, Relaxed);
-            // TODO: world.emitGameEvent(passenger, GameEvent.ENTITY_DISMOUNT, vehicle.pos)
+            self.world.load().emit_game_event_with_context(
+                GameEvent::EntityDismount.name(),
+                self.pos.load(),
+                &crate::world::game_event::GameEventContext {
+                    source_entity: Some(passenger.as_ref()),
+                },
+            );
 
             passenger_entity
                 .bedrock_flags
@@ -6283,6 +6315,7 @@ pub fn applies_block_effects_after_tick(entity_type: &EntityType) -> bool {
         || entity_type == &EntityType::LINGERING_POTION
         || entity_type == &EntityType::FIREBALL
         || entity_type == &EntityType::SMALL_FIREBALL
+        || entity_type == &EntityType::DRAGON_FIREBALL
         || entity_type == &EntityType::WITHER_SKULL
         || entity_type == &EntityType::WIND_CHARGE
         || entity_type == &EntityType::SHULKER_BULLET

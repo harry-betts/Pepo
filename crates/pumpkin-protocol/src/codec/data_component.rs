@@ -2390,12 +2390,15 @@ impl DataComponentCodec<Self> for MapPostProcessingImpl {
 
 impl DataComponentCodec<Self> for ChargedProjectilesImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_var_int(&VarInt::from(self.projectiles.len() as i32))?;
-        for _ in &self.projectiles {
-            seq.write_var_int(&VarInt(0))?;
-            seq.write_var_int(&VarInt(0))?;
-            seq.write_var_int(&VarInt(0))?;
-            seq.write_var_int(&VarInt(0))?;
+        // Vanilla `ChargedProjectiles` streams a list of `ItemStackTemplate`s.
+        let stacks: Vec<_> = self
+            .projectiles
+            .iter()
+            .filter_map(pumpkin_data::item_stack::ItemStack::read_item_stack)
+            .collect();
+        seq.write_var_int(&VarInt::from(stacks.len() as i32))?;
+        for stack in &stacks {
+            serialize_item_stack_template(stack, seq)?;
         }
         Ok(())
     }
