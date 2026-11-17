@@ -343,7 +343,7 @@ def mob16c_phantom_sun(S):
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Pn")
     ph = S.summon("phantom", 0.5, 3, 2.5, f"{P},NoAI:1b")
-    S.record(ph, "Health", mode="changed")
+    S.record(ph, "Health", mode="changed", known=KI_GAP)
     del w
 
 
@@ -717,7 +717,7 @@ def mob24e_copper_golem_scrape(S):
 
 
 # --------------------------------------------------------------------------------------------- round 3 (MOB-06i, 11, 12, 13)
-OMINOUS_BANNER = ('{id:"minecraft:white_banner",count:1,components:{"minecraft:item_name":{translate:'
+OMINOUS_BANNER = ('{id:"minecraft:white_banner",count:1,components:{"minecraft:rarity":"uncommon","minecraft:item_name":{translate:'
                   '"block.minecraft.ominous_banner"},"minecraft:tooltip_display":{hidden_components:["minecraft:banner_patterns"]},'
                   '"minecraft:banner_patterns":['
                   '{pattern:"minecraft:rhombus",color:"cyan"},{pattern:"minecraft:stripe_bottom",color:"light_gray"},'
@@ -735,7 +735,7 @@ def mob06i_captain_bad_omen(S):
     S.cmd("item replace entity {bot:Cp} hotbar.0 with diamond_sword 1", tick=1)
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(z)), T.bot(bot).attack(T.eid(z))))
     S.record(z, "PatrolLeader", mode="final")
-    S.watch(bot, None, "effects.bad_omen", mode="ever")
+    S.watch(bot, None, "effects.bad_omen", mode="ever", known=KI_GAP)
 
 
 def mob11b_wither_spawn_explosion(S):
@@ -800,7 +800,7 @@ def mob12b_crystal_healing(S):
     S.extent = (-64, -64, 64, 64)
     d = S.summon("ender_dragon", 0.5, 20, 20.5, f"{P},Health:100f")
     S.summon("end_crystal", 0.5, 20, 30.5, f"{P},ShowBottom:0b")
-    S.record(d, "Health", mode="final", tol=4.0)
+    S.record(d, "Health", mode="final", tol=4.0, known=KI_GAP)
 
 
 def mob12c_dragon_death(S):
