@@ -1240,7 +1240,7 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         let name_clone = name.clone();
         name = name.hover_event(HoverEvent::show_entity(
             entity.entity_uuid.to_string(),
-            entity.entity_type.resource_name.into(),
+            format!("minecraft:{}", entity.entity_type.resource_name),
             Some(name_clone),
         ));
         name = name.insertion(entity.entity_uuid.to_string());

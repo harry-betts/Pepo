@@ -613,6 +613,10 @@ pub struct Player {
     pub respawn_point: std::sync::Mutex<Option<RespawnPoint>>,
     /// The player's last death location (vanilla `ServerPlayer.lastDeathLocation`).
     pub last_death_location: std::sync::Mutex<Option<(ResourceLocation, BlockPos)>>,
+    /// Where the player left the overworld for the nether (vanilla `enteredNetherPosition`), for `nether_travel`.
+    pub entered_nether_position: std::sync::Mutex<Option<Vector3<f64>>>,
+    /// Y where the current levitation started (vanilla `levitationStartPos`), for the `levitation` trigger.
+    pub levitation_start_y: AtomicCell<Option<f64>>,
     /// The player's sleep status
     pub sleeping_since: AtomicCell<Option<u8>>,
     /// Head position of the bed the player is currently sleeping in.
@@ -1015,6 +1019,8 @@ impl Player {
             // TODO: Send the CPlayerSpawnPosition packet when the client connects with proper values
             respawn_point: std::sync::Mutex::new(None),
             last_death_location: std::sync::Mutex::new(None),
+            entered_nether_position: std::sync::Mutex::new(None),
+            levitation_start_y: AtomicCell::new(None),
             sleeping_since: AtomicCell::new(None),
             sleeping_bed_pos: AtomicCell::new(None),
             sleeping_ignored: AtomicBool::new(false),
@@ -3390,6 +3396,18 @@ impl Player {
         // Vanilla updates pose in PlayerEntity#tick after super.tick().
         self.update_player_pose();
         self.check_inventory_advancements();
+        if self.living_entity.has_effect(&StatusEffect::LEVITATION) {
+            let y = self.living_entity.entity.pos.load().y;
+            let start_y = self.levitation_start_y.load().unwrap_or(y);
+            self.levitation_start_y.store(Some(start_y));
+            self.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::Levitation {
+                    distance_y: (y - start_y).abs(),
+                },
+            );
+        } else if self.levitation_start_y.load().is_some() {
+            self.levitation_start_y.store(None);
+        }
         if self.tick_counter.load(Ordering::Relaxed) % 20 == 0 {
             self.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::Location,
@@ -3397,6 +3415,10 @@ impl Player {
             self.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::Tick,
             );
+        }
+        // Vanilla PlayerList.tick: tab list latency column is refreshed every 600 ticks from the keep-alive ping.
+        if self.tick_counter.load(Ordering::Relaxed) % 600 == 599 {
+            self.set_tab_list_latency(i32::try_from(self.ping.load(Ordering::Relaxed)).unwrap_or(i32::MAX));
         }
         if let Ok(mut adv) = self.advancements.try_lock() {
             adv.flush_dirty(self, true);
@@ -4815,6 +4837,31 @@ impl Player {
 
                 self.change_world_chunks(&current_world.level, &new_world);
                 self.living_entity.entity.set_world(new_world.clone());
+
+                if new_world.dimension == pumpkin_data::dimension::Dimension::THE_NETHER
+                    && current_world.dimension == pumpkin_data::dimension::Dimension::OVERWORLD
+                {
+                    if let Ok(mut entered) = self.entered_nether_position.lock() {
+                        *entered = Some(self.living_entity.entity.pos.load());
+                    }
+                } else if new_world.dimension == pumpkin_data::dimension::Dimension::OVERWORLD
+                    && current_world.dimension == pumpkin_data::dimension::Dimension::THE_NETHER
+                {
+                    let entered = self
+                        .entered_nether_position
+                        .lock()
+                        .ok()
+                        .and_then(|mut entered| entered.take());
+                    if let Some(entered) = entered {
+                        let dx = entered.x - position.x;
+                        let dz = entered.z - position.z;
+                        self.trigger_advancement(
+                            crate::entity::player::advancement::trigger::AdvancementTrigger::NetherTravel {
+                                distance_horizontal: dx.hypot(dz),
+                            },
+                        );
+                    }
+                }
 
                 if new_world.dimension == pumpkin_data::dimension::Dimension::THE_NETHER {
                     self.trigger_advancement(crate::entity::player::advancement::trigger::AdvancementTrigger::EnterDimension {
@@ -8127,7 +8174,10 @@ impl EntityBase for Player {
         });
         name = name.hover_event(HoverEvent::show_entity(
             self.living_entity.entity.entity_uuid.to_string(),
-            self.living_entity.entity.entity_type.resource_name.into(),
+            format!(
+                "minecraft:{}",
+                self.living_entity.entity.entity_type.resource_name
+            ),
             Some(name_clone),
         ));
         name.insertion(self.gameprofile.name.clone())

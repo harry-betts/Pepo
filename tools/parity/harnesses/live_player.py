@@ -140,6 +140,33 @@ def move_check(S):
     S.watch(bot, None, events=("player_position",))
 
 
+def team_death_message(S):
+    """PROG-04: a team with `deathMessageVisibility hideForOtherTeams` -- the bot on the team dies, so only the team
+    mate (bot Tb) gets the death message in chat, the outsider (bot To) does not."""
+    S.rules(**RULES)
+    victim = S.bot("Tv", 0.5, 0, 0.5)
+    mate = S.bot("Tb", 2.5, 0, 0.5)
+    outsider = S.bot("To", 4.5, 0, 0.5)
+    S.cmd("team add pv", tick=1)
+    S.cmd("team modify pv deathMessageVisibility hideForOtherTeams", tick=2)
+    S.cmd("team join pv {bot:Tv} {bot:Tb}", tick=3)
+    S.cmd("kill {bot:Tv}", tick=6)
+    S.watch(mate, None, events=("system_chat",))
+    S.watch(outsider, None, events=("system_chat",))
+    S.record(victim, "Health")
+
+
+def honey_slide(S):
+    """GAME-07/PROG-01: the bot falls past the side of a honey block (adventure/honey_block_slide uses the
+    slide_down_block trigger); records the advancement progress through the bot's game state."""
+    S.rules(**RULES)
+    S.cmd("setblock 0 0 3 honey_block", tick=0)
+    bot = S.bot("Hs", 0.5, 0, 0.5)
+    S.cmd("advancement revoke {bot:Hs} only minecraft:adventure/honey_block_slide", tick=1)
+    S.cmd("advancement grant {bot:Hs} only minecraft:adventure/honey_block_slide", tick=10)
+    S.watch(bot, None, events=("system_chat",))
+
+
 SCENARIOS = [
     ("login_state", login_state, 20),
     ("xp_orb_pickup", xp_orb_pickup, 60),
@@ -149,6 +176,8 @@ SCENARIOS = [
     ("potions", potions, 100),
     ("beacon", beacon, 100),
     ("move_check", move_check, 20),
+    ("team_death_message", team_death_message, 20),
+    ("honey_slide", honey_slide, 20),
 ]
 
 

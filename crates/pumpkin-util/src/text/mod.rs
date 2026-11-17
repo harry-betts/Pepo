@@ -277,7 +277,18 @@ impl TextComponentBase {
                     HoverEvent::ShowEntity { id, uuid, name } => {
                         hover_tag.put_string("action", "show_entity".to_string());
                         hover_tag.put_string("id", id.to_string());
-                        hover_tag.put_string("uuid", uuid.to_string());
+                        // `UUIDUtil.CODEC` writes the four-int array form
+                        if let Ok(parsed) = uuid::Uuid::parse_str(uuid) {
+                            let v = parsed.as_u128();
+                            hover_tag.put(
+                                "uuid",
+                                pumpkin_nbt::tag::NbtTag::IntArray(
+                                    (0..4).map(|k| (v >> (96 - 32 * k)) as u32 as i32).collect(),
+                                ),
+                            );
+                        } else {
+                            hover_tag.put_string("uuid", uuid.to_string());
+                        }
                         if let Some(n) = name {
                             if n.len() == 1 {
                                 hover_tag.put("name", n[0].to_nbt_tag_for_version(version));

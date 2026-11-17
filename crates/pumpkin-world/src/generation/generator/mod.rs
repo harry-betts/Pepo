@@ -23,6 +23,7 @@ use std::sync::Arc;
 use crate::chunk_system::StagedChunkEnum;
 use crate::generation::proto_chunk::ProtoChunk;
 
+pub mod debug;
 pub mod flat;
 
 #[derive(Clone, Debug)]

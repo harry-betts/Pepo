@@ -265,13 +265,16 @@ impl Level {
         let mut generator_settings_name: Option<String> = None;
         let mut biome_source: Option<crate::world_info::BiomeSource> = None;
         let mut structure_overrides: Option<Vec<String>> = None;
+        let mut is_debug = false;
 
         if let Some(wgs) = crate::world_info::data_files::read_world_gen_settings(main_folder)
             && let Some(dim_settings) = wgs.dimensions.get(dimension.minecraft_name)
         {
             biome_source.clone_from(&dim_settings.generator.biome_source);
 
-            if dim_settings.generator.generator_type == "minecraft:flat" {
+            if dim_settings.generator.generator_type == "minecraft:debug" {
+                is_debug = true;
+            } else if dim_settings.generator.generator_type == "minecraft:flat" {
                 is_flat = true;
                 let flat_settings = dim_settings
                     .generator
@@ -297,16 +300,22 @@ impl Level {
         let dim_min_y = dimension.min_y;
         let dim_height = dimension.height;
         let seed = Seed(seed as u64);
-        let world_gen: Arc<WorldGenerator> = Arc::from(get_world_gen_with_all_settings(
-            seed,
-            dimension,
-            is_flat,
-            flat_layers,
-            flat_biome,
-            generator_settings_name.as_deref(),
-            biome_source.as_ref(),
-            structure_overrides.as_deref(),
-        ));
+        let world_gen: Arc<WorldGenerator> = if is_debug {
+            Arc::new(WorldGenerator::Custom(Arc::new(
+                crate::generation::generator::debug::DebugGenerator::new(seed, dimension),
+            )))
+        } else {
+            Arc::from(get_world_gen_with_all_settings(
+                seed,
+                dimension,
+                is_flat,
+                flat_layers,
+                flat_biome,
+                generator_settings_name.as_deref(),
+                biome_source.as_ref(),
+                structure_overrides.as_deref(),
+            ))
+        };
         if let Some(cache) = world_gen.global_structure_cache() {
             cache.ensure_strongholds_generated();
         }

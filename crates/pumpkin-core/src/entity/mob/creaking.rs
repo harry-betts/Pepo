@@ -411,6 +411,11 @@ impl Mob for CreakingEntity {
         &self.mob_entity
     }
 
+    /// Vanilla `CreakingMoveControl`/`canMove`: no movement input while a player watches it.
+    fn is_mob_immobile(&self) -> bool {
+        self.mob_entity.living_entity.is_dead_or_dying() || !self.can_move()
+    }
+
     fn mob_tick(&self, _caller: &dyn EntityBase) {
         let entity = &self.mob_entity.living_entity.entity;
         if !entity.is_alive() {

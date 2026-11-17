@@ -195,6 +195,67 @@ def armor_stand(S):
     S.watch(bot, d, "meta.DATA_SCALE_ID", "meta.DATA_TRANSLATION_ID", "meta.DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID")
 
 
+def item_despawn(S):
+    """MOVE-12e/12f: item entities with Age 5990 despawn at 6000 (and Age -32768 never), a stone with PickupDelay and
+    fixed Motion keeps its spawn velocity and drag; the bot stands far away so nothing is picked up."""
+    S.rules(**RULES)
+    bot = S.bot("Id", -7.5, 0, -7.5)
+    a = S.summon("item", 0.5, 0, 0.5, 'Item:{id:"minecraft:stone",count:1},Age:5990s,PickupDelay:32767s')
+    b = S.summon("item", 2.5, 0, 0.5, 'Item:{id:"minecraft:stone",count:1},Age:-32768s,PickupDelay:32767s')
+    c = S.summon("item", 4.5, 1, 0.5, 'Item:{id:"minecraft:dirt",count:1},Motion:[0.2d,0.3d,0.1d],PickupDelay:32767s')
+    S.record(a, "Age", "Pos")
+    S.record(b, "Age")
+    S.record(c, "Pos", "Motion", "OnGround", "Age")
+    S.watch(bot, a, "present")
+    S.watch(bot, c, "pos", mode="final", tol=1e-3)
+
+
+def xp_orbs(S):
+    """MOVE-13/MOVE-12g: xp orbs near the bot move toward it and are absorbed (XpTotal, level), an orb with Age 5990
+    despawns at 6000, two orbs of the same value spawned together merge (Count) while a different value does not."""
+    S.rules(**RULES)
+    bot = S.bot("Xp", 0.5, 0, 0.5)
+    near = S.summon("experience_orb", 4.5, 0, 0.5, "Value:7s,Age:0s")
+    old = S.summon("experience_orb", 9.5, 0, 9.5, "Value:3s,Age:5990s")
+    m1 = S.summon("experience_orb", -6.5, 0, 6.5, "Value:2s")
+    m2 = S.summon("experience_orb", -6.5, 0, 6.5, "Value:2s", tick=1)
+    o = S.summon("experience_orb", -6.5, 0, 8.5, "Value:5s", tick=1)
+    S.record(near, "Pos", "Value", "Age")
+    S.record(old, "Age")
+    S.record(m1, "Value", "Count")
+    S.record(m2, "Value", "Count")
+    S.record(o, "Value")
+    S.record(bot, "XpTotal", "XpLevel", "XpP")
+    S.watch(bot, near, "present", "pos")
+    S.watch(bot, old, "present")
+    S.watch(bot, None, "xp")
+
+
+def poses(S):
+    """MOVE-04: the bot's pose and eye height while sneaking (crouching) and un-sneaking, and a ceiling placed one block
+    above the sneaking bot's head level (forced crawl pose when it no longer fits standing)."""
+    S.rules(**RULES)
+    bot = S.bot("Po", 0.5, 0, 0.5)
+    S.at(3, lambda T: T.bot(bot).sneak(True))
+    S.at(10, lambda T: T.bot(bot).sneak(False))
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~1 ~ stone", tick=14)
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~1 ~ air", tick=24)
+    S.record(bot, "Pos")
+    S.watch(bot, None, "meta.DATA_POSE", "meta.DATA_FLAGS_ID", mode="seq")
+
+
+def elytra_fall(S):
+    """MOVE-06: NoAI zombies with an elytra equipped fall from 20 blocks; fall damage and position per tick (no glide
+    without a client input, so this checks the equipment and fall path only); firework entity with Life/Motion."""
+    S.rules(**RULES)
+    bot = S.bot("El", -7.5, 0, -7.5)
+    z = S.summon("zombie", 0.5, 20, 0.5, NOAI + ',equipment:{chest:{id:"minecraft:elytra",count:1}}')
+    f = S.summon("firework_rocket", 3.5, 0, 0.5, "LifeTime:20,FireworksItem:{id:\"minecraft:firework_rocket\",count:1}")
+    S.record(z, "Health", "Pos", "fall_distance", "equipment")
+    S.record(f, "Life", "LifeTime", "Pos", "Motion")
+    S.watch(bot, f, "present", "pos")
+
+
 SCENARIOS = [
     ("floors", floors, 30),
     ("fluids_climb", fluids_climb, 50),
@@ -205,6 +266,10 @@ SCENARIOS = [
     ("wolf_sit", wolf_sit, 20),
     ("item_frame", item_frame, 30),
     ("armor_stand", armor_stand, 20),
+    ("item_despawn", item_despawn, 30),
+    ("xp_orbs", xp_orbs, 50),
+    ("poses", poses, 30),
+    ("elytra_fall", elytra_fall, 50),
 ]
 
 
