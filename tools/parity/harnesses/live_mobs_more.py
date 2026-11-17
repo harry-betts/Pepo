@@ -833,6 +833,45 @@ def mob13b_shulker_attachment(S):
     S.record(s2, "AttachFace", mode="final")
 
 
+# --------------------------------------------------------------------------------------------- round 3 additions
+def mob29e_cow_loot_xp(S):
+    """A cow killed by the bot drops loot and an experience orb."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Lc", 0.5, 0, 0.5, yaw=0)
+    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f")
+    S.cmd("item replace entity {bot:Lc} hotbar.0 with diamond_sword 1", tick=1)
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
+    S.watch(bot, "item#1", "present", mode="ever")
+    S.watch(bot, "experience_orb#1", "present", mode="ever")
+
+
+def mob29f_baby_cow_no_xp(S):
+    """A baby cow killed by the bot drops no experience orb (loot only if the table allows)."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Lb", 0.5, 0, 0.5, yaw=0)
+    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f,Age:-24000")
+    S.cmd("item replace entity {bot:Lb} hotbar.0 with diamond_sword 1", tick=1)
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
+    S.watch(bot, "experience_orb#1", "present", mode="ever")
+
+
+def mob28j_evoker_fangs(S):
+    """Evoker fangs summoned on the bot hurt it."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Ef", 0.5, 0, 0.5, yaw=0)
+    S.summon("evoker_fangs", 0.5, 0, 0.5, "Warmup:0", tick=2)
+    S.watch(bot, None, "health", mode="ever")
+
+
+def mob28n_furnace_minecart(S):
+    """A furnace minecart keeps its fuel."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Fm")
+    m = S.summon("furnace_minecart", 0.5, 0, 2.5, "Fuel:200s")
+    S.record(m, "Fuel", mode="final")
+    del w
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob06a_pillager_crossbow", mob06a_pillager_crossbow, 200),
     ("mob06b_vindicator", mob06b_vindicator, 160),
@@ -916,45 +955,6 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob28j_evoker_fangs", mob28j_evoker_fangs, 30),
     ("mob28n_furnace_minecart", mob28n_furnace_minecart, 10),
 ]]
-
-
-# --------------------------------------------------------------------------------------------- round 3 additions
-def mob29e_cow_loot_xp(S):
-    """A cow killed by the bot drops loot and an experience orb."""
-    S.rules(difficulty="normal", time=DAY)
-    bot = S.bot("Lc", 0.5, 0, 0.5, yaw=0)
-    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f")
-    S.cmd("item replace entity {bot:Lc} hotbar.0 with diamond_sword 1", tick=1)
-    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
-    S.watch(bot, "item#1", "present", mode="ever")
-    S.watch(bot, "experience_orb#1", "present", mode="ever")
-
-
-def mob29f_baby_cow_no_xp(S):
-    """A baby cow killed by the bot drops no experience orb (loot only if the table allows)."""
-    S.rules(difficulty="normal", time=DAY)
-    bot = S.bot("Lb", 0.5, 0, 0.5, yaw=0)
-    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f,Age:-24000")
-    S.cmd("item replace entity {bot:Lb} hotbar.0 with diamond_sword 1", tick=1)
-    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
-    S.watch(bot, "experience_orb#1", "present", mode="ever")
-
-
-def mob28j_evoker_fangs(S):
-    """Evoker fangs summoned on the bot hurt it."""
-    S.rules(difficulty="normal", time=NIGHT)
-    bot = S.bot("Ef", 0.5, 0, 0.5, yaw=0)
-    S.summon("evoker_fangs", 0.5, 0, 0.5, "Warmup:0", tick=2)
-    S.watch(bot, None, "health", mode="ever")
-
-
-def mob28n_furnace_minecart(S):
-    """A furnace minecart keeps its fuel."""
-    S.rules(difficulty="normal", time=DAY)
-    w = watcher(S, 0.5, -7.5, "Fm")
-    m = S.summon("furnace_minecart", 0.5, 0, 2.5, "Fuel:200s")
-    S.record(m, "Fuel", mode="final")
-    del w
 
 
 def run(lab, fresh=False, show=8):
