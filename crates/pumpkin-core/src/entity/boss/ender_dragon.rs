@@ -272,7 +272,13 @@ impl EnderDragonEntity {
             nodes_initialized: Mutex::new(false),
             fight_origin: Mutex::new(BlockPos::new(0, 128, 0)),
             phase_manager: PhaseManager::new(),
-            phase: Mutex::new(EnderDragonPhase::Circling),
+            // Vanilla starts HOVERING; the End fight sets the holding pattern itself, so outside a
+            // fight (overworld summon) the dragon hovers.
+            phase: Mutex::new(if world.dragon_fight.is_some() {
+                EnderDragonPhase::Circling
+            } else {
+                EnderDragonPhase::Hovering
+            }),
             growl_time: Mutex::new(GROWL_COOLDOWN_BASE),
             yaw_rot_accel: Mutex::new(0.0),
             holding_pattern_clockwise: Mutex::new(true),
@@ -655,9 +661,12 @@ impl EnderDragonEntity {
             }
         }
 
+        // Vanilla `checkCrystals`: one health every 10 ticks while a crystal beam is attached.
         if let Some(_crystal) = nearest_crystal {
             let living = &self.mob_entity.living_entity;
-            if living.health.load() < living.get_max_health() {
+            if living.entity.tick_count.load(Ordering::Relaxed) % 10 == 0
+                && living.health.load() < living.get_max_health()
+            {
                 living.heal(1.0);
             }
         }
@@ -871,6 +880,23 @@ impl Mob for EnderDragonEntity {
 
     fn mob_tick(&self, _caller: &dyn EntityBase) {
         self.ai_step();
+    }
+
+    fn mob_write_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        let phase = *self
+            .phase
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        nbt.put_int("DragonPhase", phase.vanilla_id());
+    }
+
+    fn mob_read_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(phase) = nbt
+            .get_int("DragonPhase")
+            .and_then(EnderDragonPhase::from_vanilla_id)
+        {
+            self.set_phase(phase);
+        }
     }
 
     fn on_damage(&self, _damage_type: DamageType, _source: Option<&dyn EntityBase>) {

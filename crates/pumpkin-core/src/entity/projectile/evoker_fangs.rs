@@ -59,7 +59,14 @@ impl EntityBase for EvokerFangsEntity {
         if warmup < 0 {
             if warmup == -8 {
                 let bb = entity.bounding_box.load().expand(0.2, 0.0, 0.2);
-                let candidates = world.get_entities_at_box(&bb);
+                let mut candidates = world.get_entities_at_box(&bb);
+                // Players are not in the entity index.
+                candidates.extend(
+                    world
+                        .get_players_at_box(&bb)
+                        .into_iter()
+                        .map(|player| player as std::sync::Arc<dyn EntityBase>),
+                );
 
                 let owner = self.owner.get(&world);
 

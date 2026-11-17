@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crossbeam::atomic::AtomicCell;
-use pumpkin_data::data_component_impl::EquipmentSlot;
+use pumpkin_data::data_component_impl::{BannerPatternsImpl, EquipmentSlot};
+use pumpkin_data::dye_color::DyeColor;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
@@ -46,7 +47,9 @@ pub const fn flee_creaking(priority: u8, walk_speed: f64, sprint_speed: f64) -> 
 #[must_use]
 pub fn create_ominous_banner() -> ItemStack {
     use pumpkin_data::data_component::DataComponent;
-    use pumpkin_data::data_component_impl::{CustomNameImpl, DataComponentImpl};
+    use pumpkin_data::data_component_impl::{
+        BannerPatternLayer, BannerPatternsImpl, CustomNameImpl, DataComponentImpl,
+    };
     let mut stack = ItemStack::new(1, &Item::WHITE_BANNER);
     stack.patch.push((
         DataComponent::CustomName,
@@ -57,12 +60,56 @@ pub fn create_ominous_banner() -> ItemStack {
             .to_dyn(),
         ),
     ));
+    stack.patch.push((
+        DataComponent::BannerPatterns,
+        Some(
+            BannerPatternsImpl {
+                layers: OMINOUS_BANNER_LAYERS
+                    .iter()
+                    .map(|(pattern, color)| BannerPatternLayer {
+                        pattern: (*pattern).to_string(),
+                        color: *color,
+                    })
+                    .collect(),
+            }
+            .to_dyn(),
+        ),
+    ));
     stack
 }
 
+const OMINOUS_BANNER_LAYERS: [(&str, DyeColor); 8] = [
+    ("minecraft:rhombus", DyeColor::Cyan),
+    ("minecraft:stripe_bottom", DyeColor::LightGray),
+    ("minecraft:stripe_center", DyeColor::Gray),
+    ("minecraft:border", DyeColor::LightGray),
+    ("minecraft:stripe_middle", DyeColor::Black),
+    ("minecraft:half_horizontal", DyeColor::LightGray),
+    ("minecraft:circle", DyeColor::LightGray),
+    ("minecraft:border", DyeColor::Black),
+];
+
+/// Vanilla compares the whole stack with `Raid.getOminousBannerInstance`; here the white banner must
+/// carry the ominous pattern layers.
 #[must_use]
-pub const fn is_ominous_banner(stack: &ItemStack) -> bool {
-    stack.item.id == Item::WHITE_BANNER.id
+pub fn is_ominous_banner(stack: &ItemStack) -> bool {
+    if stack.item.id != Item::WHITE_BANNER.id {
+        return false;
+    }
+    stack
+        .get_data_component::<BannerPatternsImpl>()
+        .is_some_and(|patterns| {
+            patterns.layers.len() == OMINOUS_BANNER_LAYERS.len()
+                && patterns
+                    .layers
+                    .iter()
+                    .zip(OMINOUS_BANNER_LAYERS.iter())
+                    .all(|(layer, (pattern, color))| {
+                        layer.pattern.trim_start_matches("minecraft:")
+                            == pattern.trim_start_matches("minecraft:")
+                            && layer.color == *color
+                    })
+        })
 }
 
 pub struct RaiderData {

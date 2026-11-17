@@ -344,7 +344,8 @@ def mob04f_spider_leap(S):
     bot = S.bot("Lp", 0.5, 0, 0.5, yaw=0)
     sp = S.summon("spider", 0.5, 0, 6.5, f"{P}")
     S.cmd("effect give {bot:Lp} resistance 60 2 true", tick=1)
-    S.record(sp, "Pos[1]", mode="changed", tol=0.3, window=(0, 60))
+    # headline: the spider leaves the ground at some tick (leap timing is random, so not a sequence)
+    S.record(sp, "Pos[1]", mode="ever", tol=0.3, window=(0, 150))
     S.record(bot, "Health", mode="changed")
 
 

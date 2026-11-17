@@ -4886,7 +4886,7 @@ impl Player {
                                 biome::hash_seed(new_world.level.seed.0), // seed
                                 self.gamemode.load() as u8,
                                 self.previous_gamemode.load().unwrap_or(self.gamemode.load()) as i8,
-                                false,
+                                new_world.is_debug(),
                                 new_world.is_flat(),
                                 last_death_location,
                                 VarInt(self.get_entity().portal_cooldown.load(Ordering::Relaxed) as i32),

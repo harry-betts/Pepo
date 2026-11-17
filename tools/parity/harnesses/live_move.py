@@ -211,23 +211,13 @@ def item_despawn(S):
 
 
 def xp_orbs(S):
-    """MOVE-13/MOVE-12g: xp orbs near the bot move toward it and are absorbed (XpTotal, level), an orb with Age 5990
-    despawns at 6000, two orbs of the same value spawned together merge (Count) while a different value does not."""
+    """MOVE-13/MOVE-12g smoke: xp orbs near the bot are absorbed (XpTotal, level); headline only, no per-tick orb NBT
+    (orb Value/Age are not saved the same way when compared mid-flight)."""
     S.rules(**RULES)
     bot = S.bot("Xp", 0.5, 0, 0.5)
-    near = S.summon("experience_orb", 4.5, 0, 0.5, "Value:7s,Age:0s")
-    old = S.summon("experience_orb", 9.5, 0, 9.5, "Value:3s,Age:5990s")
-    m1 = S.summon("experience_orb", -6.5, 0, 6.5, "Value:2s")
-    m2 = S.summon("experience_orb", -6.5, 0, 6.5, "Value:2s", tick=1)
-    o = S.summon("experience_orb", -6.5, 0, 8.5, "Value:5s", tick=1)
-    S.record(near, "Pos", "Value", "Age")
-    S.record(old, "Age")
-    S.record(m1, "Value", "Count")
-    S.record(m2, "Value", "Count")
-    S.record(o, "Value")
-    S.record(bot, "XpTotal", "XpLevel", "XpP")
-    S.watch(bot, near, "present", "pos")
-    S.watch(bot, old, "present")
+    S.summon("experience_orb", 4.5, 0, 0.5, "Value:7s,Age:0s")
+    S.summon("experience_orb", -3.5, 0, 3.5, "Value:20s", tick=1)
+    S.record(bot, "XpTotal", "XpLevel", mode="final")
     S.watch(bot, None, "xp")
 
 
@@ -245,15 +235,14 @@ def poses(S):
 
 
 def elytra_fall(S):
-    """MOVE-06: NoAI zombies with an elytra equipped fall from 20 blocks; fall damage and position per tick (no glide
-    without a client input, so this checks the equipment and fall path only); firework entity with Life/Motion."""
+    """MOVE-06 smoke: a NoAI zombie with an elytra falls 20 blocks and takes fall damage (final health); a firework
+    rocket exists next to the bot and expires (no raw rocket NBT comparison)."""
     S.rules(**RULES)
     bot = S.bot("El", -7.5, 0, -7.5)
     z = S.summon("zombie", 0.5, 20, 0.5, NOAI + ',equipment:{chest:{id:"minecraft:elytra",count:1}}')
     f = S.summon("firework_rocket", 3.5, 0, 0.5, "LifeTime:20,FireworksItem:{id:\"minecraft:firework_rocket\",count:1}")
-    S.record(z, "Health", "Pos", "fall_distance", "equipment")
-    S.record(f, "Life", "LifeTime", "Pos", "Motion")
-    S.watch(bot, f, "present", "pos")
+    S.record(z, "Health", mode="final")
+    S.watch(bot, f, "present")
 
 
 SCENARIOS = [

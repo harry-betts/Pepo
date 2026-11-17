@@ -157,13 +157,47 @@ def team_death_message(S):
 
 
 def honey_slide(S):
-    """GAME-07/PROG-01: the bot falls past the side of a honey block (adventure/honey_block_slide uses the
-    slide_down_block trigger); records the advancement progress through the bot's game state."""
+    """GAME-07/PROG-01: the bot falls from 12 blocks along the side of a honey block wall, which should award
+    adventure/honey_block_slide (slide_down_block trigger) -- the announcement shows up as a chat message. If the
+    bot cannot overlap the wall this scenario only checks that nothing is awarded on either server."""
     S.rules(**RULES)
-    S.cmd("setblock 0 0 3 honey_block", tick=0)
-    bot = S.bot("Hs", 0.5, 0, 0.5)
+    S.cmd("fill 0 0 1 0 14 1 honey_block", tick=0)
+    bot = S.bot("Hs", 0.5, 12, 0.76)
     S.cmd("advancement revoke {bot:Hs} only minecraft:adventure/honey_block_slide", tick=1)
-    S.cmd("advancement grant {bot:Hs} only minecraft:adventure/honey_block_slide", tick=10)
+    S.watch(bot, None, events=("system_chat",))
+    S.record(bot, "Health", mode="final")
+
+
+def advancement_grant(S):
+    """PLAYER-09/PROG-01: `/advancement grant` of a criteria-free-ish advancement and a revoke; announcement chat."""
+    S.rules(**RULES)
+    bot = S.bot("Ag", 0.5, 0, 0.5)
+    S.cmd("advancement grant {bot:Ag} only minecraft:story/mine_stone", tick=3)
+    S.cmd("advancement revoke {bot:Ag} only minecraft:story/mine_stone", tick=8)
+    S.watch(bot, None, events=("system_chat",))
+
+
+def sleep_respawn(S):
+    """PLAYER-07: `/spawnpoint` sets the respawn point, `/kill` then respawn: position, health, food after respawn."""
+    S.rules(**RULES)
+    bot = S.bot("Sr", 0.5, 0, 0.5)
+    S.cmd("spawnpoint {bot:Sr} 5 0 5", tick=2)
+    S.cmd("kill {bot:Sr}", tick=5)
+    S.at(10, lambda T: T.bot(bot).respawn())
+    S.record(bot, "Health", "foodLevel", "Pos", mode="final")
+    S.watch(bot, None, events=("player_combat_kill",))
+
+
+def titles(S):
+    """PROG-08: `/title` times, title, subtitle, actionbar and clear produce the same packets (system_chat for
+    the action bar)."""
+    S.rules(**RULES)
+    bot = S.bot("Ti", 0.5, 0, 0.5)
+    S.cmd("title {bot:Ti} times 5 20 5", tick=2)
+    S.cmd('title {bot:Ti} title {"text":"Hello"}', tick=3)
+    S.cmd('title {bot:Ti} subtitle {"text":"Sub"}', tick=3)
+    S.cmd('title {bot:Ti} actionbar {"text":"Bar"}', tick=4)
+    S.cmd("title {bot:Ti} clear", tick=15)
     S.watch(bot, None, events=("system_chat",))
 
 
@@ -177,7 +211,10 @@ SCENARIOS = [
     ("beacon", beacon, 100),
     ("move_check", move_check, 20),
     ("team_death_message", team_death_message, 20),
-    ("honey_slide", honey_slide, 20),
+    ("honey_slide", honey_slide, 40),
+    ("advancement_grant", advancement_grant, 20),
+    ("sleep_respawn", sleep_respawn, 25),
+    ("titles", titles, 25),
 ]
 
 
