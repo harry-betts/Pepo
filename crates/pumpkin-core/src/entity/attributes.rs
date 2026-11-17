@@ -211,7 +211,25 @@ pub fn pack_attributes(living: &LivingEntity) -> Vec<NbtTag> {
                 .iter()
                 .find(|(attr, _)| attr.id == *id)
                 .map(|(_, base)| *base);
-            if instance.modifiers.is_empty() && default_base == Some(instance.base_value) {
+            // A player's server tick reads these instances (vanilla creates them on first read), so they are always
+            // saved: max health, speed, armor, step height, scale, interaction ranges and the waypoint ranges.
+            let touched_by_player_tick = living.entity.entity_type == &EntityType::PLAYER
+                && [
+                    Attributes::MAX_HEALTH.id,
+                    Attributes::MOVEMENT_SPEED.id,
+                    Attributes::ARMOR.id,
+                    Attributes::STEP_HEIGHT.id,
+                    Attributes::SCALE.id,
+                    Attributes::BLOCK_INTERACTION_RANGE.id,
+                    Attributes::ENTITY_INTERACTION_RANGE.id,
+                    Attributes::WAYPOINT_TRANSMIT_RANGE.id,
+                    Attributes::WAYPOINT_RECEIVE_RANGE.id,
+                ]
+                .contains(id);
+            if !touched_by_player_tick
+                && instance.modifiers.is_empty()
+                && default_base == Some(instance.base_value)
+            {
                 return None;
             }
             attributes_by_id(*id).map(|attribute| (*id, instance.pack(attribute)))

@@ -259,6 +259,21 @@ pub async fn serve_java_connection(server: Arc<Server>, mut pending: PendingConn
                 if let ClientPlatform::Java(client) = player.client.as_ref() {
                     client.progress_player_packets(&player, &server).await;
 
+                    // Vanilla handles a dropped connection (`Connection.handleDisconnection`) at the start of
+                    // the next server tick, so the leave message and removal land there, not mid-tick.
+                    // Server-side kicks already closed the connection and keep their timing.
+                    if !client.is_closed() {
+                        let tick = server.tick_count.load(Ordering::Relaxed);
+                        for _ in 0..100 {
+                            if server.tick_count.load(Ordering::Relaxed) != tick
+                                || server.stop_token.is_cancelled()
+                            {
+                                break;
+                            }
+                            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                        }
+                    }
+
                     // Close when done
                     client.close();
                     client.await_tasks().await;

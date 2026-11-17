@@ -2762,7 +2762,10 @@ impl LivingEntity {
             }
             self.entity.pose.store(EntityPose::Dying);
 
-            if should_drop_loot {
+            // Vanilla `LivingEntity.dropEquipment` is empty and `Player.dropEquipment` only drops the inventory when
+            // keepInventory is off (done in `Player::handle_killed`); the mob drop chances must not touch a player's
+            // armor (with keepInventory a chestplate was lost 8.5% of the deaths).
+            if should_drop_loot && dyn_self.get_player().is_none() {
                 self.drop_equipment(looting_level);
             }
             if perished && let Some(mob) = dyn_self.get_mob() {

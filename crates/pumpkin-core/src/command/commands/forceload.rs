@@ -119,6 +119,11 @@ fn change_force_load(context: &CommandContext, add: bool) -> CommandExecutorResu
         update_force_tickets(world, &[], &changed);
     }
     world.update_active_chunks();
+    if add {
+        world.spawn_forced_entity_chunks(changed.clone());
+    } else {
+        world.unload_unforced_entity_chunks(changed.clone());
+    }
 
     let dimension_name = TextComponent::text(world.dimension.minecraft_name.to_string());
     let text = if let [only] = changed.as_slice() {
@@ -176,7 +181,7 @@ impl CommandExecutor for ForceloadRemoveAllExecutor {
             .as_ref()
             .ok_or_else(|| ERROR_FAILED_REMOVE.create_without_context())?;
 
-        {
+        let unforced: Vec<_> = {
             let mut forced = world
                 .forced_chunks
                 .lock()
@@ -184,9 +189,11 @@ impl CommandExecutor for ForceloadRemoveAllExecutor {
             let unforced: Vec<_> = forced.drain().collect();
             drop(forced);
             update_force_tickets(world, &[], &unforced);
-        }
+            unforced
+        };
 
         world.update_active_chunks();
+        world.unload_unforced_entity_chunks(unforced);
 
         let dimension_name = world.dimension.minecraft_name.to_string();
 

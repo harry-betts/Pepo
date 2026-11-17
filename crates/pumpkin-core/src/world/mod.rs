@@ -2372,7 +2372,7 @@ impl World {
             // Auto-save logic
             if level_time.world_age % 100 == 0 {
                 self.level.should_unload.store(true, Relaxed);
-                let cleaned_chunks = self.level.clean_memory();
+                let cleaned_chunks = self.without_forced(&self.level.clean_memory());
                 if !cleaned_chunks.is_empty() {
                     let world_clone = self.clone();
                     if let Some(server) = self.server.upgrade() {
@@ -4268,6 +4268,43 @@ impl World {
             ))
             .await;
 
+        // Vanilla `sendLevelInfo`: weather, then LEVEL_CHUNKS_LOAD_START, all before any chunk work.
+        // Send initial weather state
+        let (is_raining, rain_level, thunder_level) = {
+            let weather = self
+                .weather
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            (
+                weather.raining,
+                weather.rain_level.clamp(0.0, 1.0),
+                weather.thunder_level.clamp(0.0, 1.0),
+            )
+        };
+        if is_raining {
+            client
+                .send_packet(&CGameEvent::new(GameEvent::BeginRaining, 0.0))
+                .await;
+
+            client
+                .send_packet(&CGameEvent::new(GameEvent::RainLevelChange, rain_level))
+                .await;
+            client
+                .send_packet(&CGameEvent::new(
+                    GameEvent::ThunderLevelChange,
+                    thunder_level,
+                ))
+                .await;
+        }
+
+        if client.version.load() >= JavaMinecraftVersion::V_1_20_2 {
+            // Start waiting for level chunks. Sets the "Loading Terrain" screen (Added in 1.20.2)
+            debug!("Sending waiting chunks to {}", player.gameprofile.name);
+            client
+                .send_packet(&CGameEvent::new(GameEvent::StartWaitingChunks, 0.0))
+                .await;
+        }
+
         chunker::update_position(player);
         self.send_center_chunk(player).await;
 
@@ -4374,44 +4411,8 @@ impl World {
         }
         player.send_client_information();
 
-        if client.version.load() >= JavaMinecraftVersion::V_1_20_2 {
-            // Start waiting for level chunks. Sets the "Loading Terrain" screen (Added in 1.20.2)
-            debug!("Sending waiting chunks to {}", player.gameprofile.name);
-            client
-                .send_packet(&CGameEvent::new(GameEvent::StartWaitingChunks, 0.0))
-                .await;
-        }
-
         // Sends initial scoreboard state
         player.send_scoreboard();
-
-        // Send initial weather state
-        let (is_raining, rain_level, thunder_level) = {
-            let weather = self
-                .weather
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            (
-                weather.raining,
-                weather.rain_level.clamp(0.0, 1.0),
-                weather.thunder_level.clamp(0.0, 1.0),
-            )
-        };
-        if is_raining {
-            client
-                .enqueue_client_packet(&CGameEvent::new(GameEvent::BeginRaining, 0.0))
-                .await;
-
-            client
-                .enqueue_client_packet(&CGameEvent::new(GameEvent::RainLevelChange, rain_level))
-                .await;
-            client
-                .enqueue_client_packet(&CGameEvent::new(
-                    GameEvent::ThunderLevelChange,
-                    thunder_level,
-                ))
-                .await;
-        }
 
         let player_bossbars = server
             .bossbars
@@ -5123,36 +5124,7 @@ impl World {
                     // truth, so the chunk's NBT is taken (cleared) to avoid keeping
                     // a duplicate copy that would be re-appended on the next unload
                     // and doubled on every reload.
-                    let entity_nbts = std::mem::take(
-                        &mut *chunk
-                            .data
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner),
-                    );
-                    chunk.live.store(true, Relaxed);
-                    for entity_nbt in &entity_nbts {
-                        let Some(root) =
-                            load_entity_from_nbt(entity_nbt, Vector3::default(), &world)
-                        else {
-                            continue;
-                        };
-                        for entity in self_and_passengers(&root) {
-                            match entity.get_mob() {
-                                Some(mob) => mob.mob_init_data_tracker(),
-                                None => entity.init_data_tracker(),
-                            }
-
-                            // Clear velocity so the client does not replay the drop
-                            // animation; residual velocity from the original drop is
-                            // stale data.
-                            entity.get_entity().velocity.store(Vector3::default());
-
-                            // UUID-dedupes if another watcher already loaded this entity.
-                            // Tracker owns pairing (spawn packets + vehicle restore).
-                            world.add_entity_silent(entity.clone());
-                            player.try_restore_vehicle(&entity);
-                        }
-                    }
+                    world.make_entity_chunk_live(&chunk, Some(&player));
                 } else {
                     // Already live for other watchers: pair this player now so
                     // spawn packets and vehicle restore do not wait on a tracker tick.
@@ -5164,6 +5136,105 @@ impl World {
 
             #[cfg(debug_assertions)]
             debug!("Chunks queued after {}ms", inst.elapsed().as_millis());
+        });
+    }
+
+    /// Turns the serialized entities of a freshly loaded entity chunk into live entities (the chunk's NBT is taken so
+    /// it is not re-appended on the next unload). `player` restores a vehicle the player was riding.
+    fn make_entity_chunk_live(
+        self: &Arc<Self>,
+        chunk: &pumpkin_world::chunk::ChunkEntityData,
+        player: Option<&Arc<Player>>,
+    ) {
+        let world = self;
+        let entity_nbts = std::mem::take(
+            &mut *chunk
+                .data
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        chunk.live.store(true, Relaxed);
+        for entity_nbt in &entity_nbts {
+            let Some(root) = load_entity_from_nbt(entity_nbt, Vector3::default(), world) else {
+                continue;
+            };
+            for entity in self_and_passengers(&root) {
+                match entity.get_mob() {
+                    Some(mob) => mob.mob_init_data_tracker(),
+                    None => entity.init_data_tracker(),
+                }
+                entity.get_entity().velocity.store(Vector3::default());
+                world.add_entity_silent(entity.clone());
+                if let Some(player) = player {
+                    player.try_restore_vehicle(&entity);
+                }
+            }
+        }
+    }
+
+    /// Chunks of `chunks` that no `/forceload` keeps loaded: forced chunks keep their entities without a watching player.
+    #[must_use]
+    pub fn without_forced(&self, chunks: &[Vector2<i32>]) -> Vec<Vector2<i32>> {
+        let forced = self
+            .forced_chunks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        chunks
+            .iter()
+            .copied()
+            .filter(|pos| !forced.contains(pos))
+            .collect()
+    }
+
+    /// Makes the saved entities of newly force-loaded chunks live (vanilla loads the entities of every loaded chunk,
+    /// not only of chunks a player watches).
+    pub fn spawn_forced_entity_chunks(self: &Arc<Self>, chunks: Vec<Vector2<i32>>) {
+        if chunks.is_empty() {
+            return;
+        }
+        let mut receiver = self.level.receive_entity_chunks(chunks);
+        let world = self.clone();
+        let Some(server) = self.server.upgrade() else {
+            return;
+        };
+        server.spawn_task(async move {
+            while let Some((chunk_weak, first_load)) = receiver.recv().await {
+                let Some(chunk) = chunk_weak.upgrade() else {
+                    continue;
+                };
+                if !first_load {
+                    continue;
+                }
+                let pos = Vector2::new(chunk.x, chunk.z);
+                if !world
+                    .forced_chunks
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .contains(&pos)
+                {
+                    continue;
+                }
+                world.make_entity_chunk_live(&chunk, None);
+            }
+        });
+    }
+
+    /// Saves and unloads the entities of chunks that lost their last force ticket, unless a player still watches them.
+    pub fn unload_unforced_entity_chunks(self: &Arc<Self>, chunks: Vec<Vector2<i32>>) {
+        let chunks: Vec<_> = chunks
+            .into_iter()
+            .filter(|pos| !self.level.is_chunk_watched(pos))
+            .collect();
+        if chunks.is_empty() {
+            return;
+        }
+        let world = self.clone();
+        let Some(server) = self.server.upgrade() else {
+            return;
+        };
+        server.spawn_task(async move {
+            world.remove_entities_in_chunks(&chunks).await;
+            world.level.clean_entity_chunks(&chunks);
         });
     }
 
