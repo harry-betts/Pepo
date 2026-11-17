@@ -113,7 +113,10 @@ impl DataComponentImpl for WrittenBookContentImpl {
         let mut compound = NbtCompound::new();
         compound.put("title", text_tag(&self.title));
         compound.put_string("author", self.author.clone());
-        compound.put_int("generation", self.generation);
+        // `optionalFieldOf("generation", 0)` leaves out the default
+        if self.generation != 0 {
+            compound.put_int("generation", self.generation);
+        }
         let pages_tags: Vec<NbtTag> = self.pages.iter().map(text_component_tag).collect();
         compound.put("pages", NbtTag::List(pages_tags));
         NbtTag::Compound(compound)
