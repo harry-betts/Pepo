@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
+use pumpkin_data::block_properties::HorizontalAxis;
 use pumpkin_data::dimension::Dimension;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::world::WorldEvent;
-use pumpkin_data::block_properties::HorizontalAxis;
 use pumpkin_data::{Block, BlockDirection, tag};
-use pumpkin_world::world::BlockFlags;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::random::RandomGenerator;
 use pumpkin_util::random::xoroshiro128::Xoroshiro;
+use pumpkin_world::world::BlockFlags;
 use rand::RngExt;
 use soul_fire::SoulFireBlock;
 

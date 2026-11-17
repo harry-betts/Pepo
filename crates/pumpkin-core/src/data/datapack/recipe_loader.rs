@@ -1,18 +1,19 @@
-use pumpkin_data::data_component::DataComponent;
 use super::context_provider_loader::json_value_to_nbt;
+use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::item::Item;
-use pumpkin_data::potion::Potion;
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_data::potion::Potion;
 use pumpkin_data::recipes::{
-    RecipeCategoryTypes, RecipeIngredientTypes, RecipeResultStruct, SpecialRecipe, SpecialRecipeKind,
+    RecipeCategoryTypes, RecipeIngredientTypes, RecipeResultStruct, SpecialRecipe,
+    SpecialRecipeKind,
 };
 use pumpkin_data::tag::{RegistryKey, get_tag_values};
+use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::recipe::{
     DynamicRecipe, OwnedBrewingRecipe, OwnedCookingRecipe, OwnedCookingRecipeType,
-    OwnedCraftingRecipe, OwnedRecipeIngredient, OwnedRecipeResult, OwnedSmithingTransformRecipe,
-    OwnedSmithingTrimRecipe, OwnedSpecialCraftingRecipe, OwnedStonecutterRecipe, OwnedTransmuteRecipe,
-    OwnedDecoratedPotRecipe, StaticComponents,
+    OwnedCraftingRecipe, OwnedDecoratedPotRecipe, OwnedRecipeIngredient, OwnedRecipeResult,
+    OwnedSmithingTransformRecipe, OwnedSmithingTrimRecipe, OwnedSpecialCraftingRecipe,
+    OwnedStonecutterRecipe, OwnedTransmuteRecipe, StaticComponents,
 };
 use serde_json::Value;
 
@@ -70,7 +71,10 @@ fn leak_ingredient(i: &OwnedRecipeIngredient) -> RecipeIngredientTypes {
         OwnedRecipeIngredient::Simple(s) => RecipeIngredientTypes::Simple(leak_str(s)),
         OwnedRecipeIngredient::Tagged(s) => RecipeIngredientTypes::Tagged(leak_str(s)),
         OwnedRecipeIngredient::OneOf(l) => RecipeIngredientTypes::OneOf(Box::leak(
-            l.iter().map(|x| leak_str(x)).collect::<Vec<_>>().into_boxed_slice(),
+            l.iter()
+                .map(|x| leak_str(x))
+                .collect::<Vec<_>>()
+                .into_boxed_slice(),
         )),
     }
 }
@@ -179,16 +183,22 @@ const SPECIAL_TYPES: &[&str] = &[
 ];
 
 /// Parses a special recipe (fixed behaviour, the file supplies the ingredients) into the built-in table shape.
-fn parse_special(recipe_id: &str, type_name: &str, value: &Value) -> Option<&'static SpecialRecipe> {
+fn parse_special(
+    recipe_id: &str,
+    type_name: &str,
+    value: &Value,
+) -> Option<&'static SpecialRecipe> {
     let (kind, roles): (SpecialRecipeKind, &[&str]) = match type_name {
         "crafting_special_bannerduplicate" => (SpecialRecipeKind::BannerDuplicate, &["banner"]),
         "crafting_special_bookcloning" => (SpecialRecipeKind::BookCloning, &["source", "material"]),
-        "crafting_special_firework_rocket" => {
-            (SpecialRecipeKind::FireworkRocket, &["shell", "fuel", "star"])
-        }
-        "crafting_special_firework_star" => {
-            (SpecialRecipeKind::FireworkStar, &["trail", "twinkle", "fuel", "dye"])
-        }
+        "crafting_special_firework_rocket" => (
+            SpecialRecipeKind::FireworkRocket,
+            &["shell", "fuel", "star"],
+        ),
+        "crafting_special_firework_star" => (
+            SpecialRecipeKind::FireworkStar,
+            &["trail", "twinkle", "fuel", "dye"],
+        ),
         "crafting_special_firework_star_fade" => {
             (SpecialRecipeKind::FireworkStarFade, &["target", "dye"])
         }
@@ -310,16 +320,24 @@ fn parse_result_rest(
             // the component values must decode (the same reader the item stack loader uses)
             let mut compound = NbtCompound::new();
             // (a transmute result without an id keeps the input item: validate the components against any item)
-            compound.put_string("id", if item_id.is_empty() { "minecraft:stone".to_owned() } else { item_id.clone() });
+            compound.put_string(
+                "id",
+                if item_id.is_empty() {
+                    "minecraft:stone".to_owned()
+                } else {
+                    item_id.clone()
+                },
+            );
             compound.put_int("count", 1);
             let mut tags = NbtCompound::new();
             for (k, v) in obj {
                 check_component_value(k, v)?;
                 // integer components accept JSON floats (Gson truncates)
                 let v = match (k.as_str(), v) {
-                    ("minecraft:damage" | "damage" | "minecraft:repair_cost" | "repair_cost", Value::Number(_)) => {
-                        Value::from(json_int(v)?)
-                    }
+                    (
+                        "minecraft:damage" | "damage" | "minecraft:repair_cost" | "repair_cost",
+                        Value::Number(_),
+                    ) => Value::from(json_int(v)?),
                     _ => v.clone(),
                 };
                 tags.put(k, json_value_to_nbt(&v));
@@ -389,7 +407,17 @@ fn check_component_value(key: &str, v: &Value) -> Option<()> {
 }
 
 const TRIM_MATERIALS: &[&str] = &[
-    "amethyst", "copper", "diamond", "emerald", "gold", "iron", "lapis", "netherite", "quartz", "redstone", "resin",
+    "amethyst",
+    "copper",
+    "diamond",
+    "emerald",
+    "gold",
+    "iron",
+    "lapis",
+    "netherite",
+    "quartz",
+    "redstone",
+    "resin",
 ];
 
 /// `TransmuteResult`: like a result but the item `id` is optional (absent = keep the input item).
@@ -796,8 +824,24 @@ fn parse_smithing_trim(recipe_id: String, value: &Value) -> Option<OwnedSmithing
 }
 
 const TRIM_PATTERNS: &[&str] = &[
-    "sentry", "dune", "coast", "wild", "ward", "eye", "vex", "tide", "snout", "rib", "spire", "wayfinder", "shaper", "silence", "raiser",
-    "host", "flow", "bolt",
+    "sentry",
+    "dune",
+    "coast",
+    "wild",
+    "ward",
+    "eye",
+    "vex",
+    "tide",
+    "snout",
+    "rib",
+    "spire",
+    "wayfinder",
+    "shaper",
+    "silence",
+    "raiser",
+    "host",
+    "flow",
+    "bolt",
 ];
 
 #[cfg(test)]

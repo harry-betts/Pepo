@@ -532,9 +532,7 @@ impl BlockBehaviour for VineBlock {
                         BlockDirection::South,
                         BlockDirection::West,
                     ] {
-                        if args.world.random_bool()
-                            && has_face_property(&state_props, direction)
-                        {
+                        if args.world.random_bool() && has_face_property(&state_props, direction) {
                             set_face_property(&mut after_props, direction, true);
                         }
                     }

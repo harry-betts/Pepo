@@ -359,7 +359,7 @@ def pumpkin_trace(lab, vroot, ops, tag, probe):
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vroot / "world" / "level.dat", root / "level.dat")
-    shutil.copytree(vroot / "world" / "data", root / "data", ignore=shutil.ignore_patterns("random_sequences.dat"))
+    shutil.copytree(vroot / "world" / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))
     sp = lab.LOCAL / "corpus" / f"etrace_script{tag}.txt"
     sp.parent.mkdir(parents=True, exist_ok=True)
     sp.write_text("\n".join(pumpkin_script(ops)) + "\n")

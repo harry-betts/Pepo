@@ -68,7 +68,9 @@ const FUNCTION_STACK_BYTES: usize = 64 * 1024 * 1024;
 const DEFAULT_MAX_COMMAND_SEQUENCE_LENGTH: usize = 65_536;
 
 /// `CommandSyntaxException.getMessage()`: the message plus ` at position N: ...context<--[HERE]` when it has a context.
-fn brigadier_exception_message(error: &crate::command::errors::command_syntax_error::CommandSyntaxError) -> String {
+fn brigadier_exception_message(
+    error: &crate::command::errors::command_syntax_error::CommandSyntaxError,
+) -> String {
     let message = error.message.clone().get_text();
     let Some(context) = &error.context else {
         return message;
@@ -102,8 +104,13 @@ fn function_command_limit(source: &CommandSource) -> usize {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FunctionExecutionError {
     UnknownFunction(String),
-    MissingMacroArguments { function: String },
-    MissingMacroArgument { function: String, argument: String },
+    MissingMacroArguments {
+        function: String,
+    },
+    MissingMacroArgument {
+        function: String,
+        argument: String,
+    },
     /// A macro line that does not parse once its arguments are filled in.
     InvalidMacroCommand {
         function: String,
@@ -1400,9 +1407,9 @@ impl DatapackManager {
             let returned = source.pop_function_return_frame();
             if let Some(value) = returned {
                 return_value = Some(match (member_count > 1, return_value) {
-                    (true, Some(sum)) => {
-                        ReturnValue::Success(sum.result_value().saturating_add(value.result_value()))
-                    }
+                    (true, Some(sum)) => ReturnValue::Success(
+                        sum.result_value().saturating_add(value.result_value()),
+                    ),
                     (true, None) => ReturnValue::Success(value.result_value()),
                     (false, _) => value,
                 });

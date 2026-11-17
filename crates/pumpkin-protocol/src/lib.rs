@@ -331,8 +331,13 @@ pub struct StatusResponse {
     /// The description displayed, also called MOTD (Message of the Day). (Optional)
     pub description: TextComponent,
     /// The icon displayed. (Optional)
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub favicon: Option<String>,
-    /// Whether players are forced to use secure chat.
+    /// Whether players are forced to use secure chat (`enforcesSecureChat`, omitted when false like vanilla).
+    #[serde(
+        rename = "enforcesSecureChat",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub enforce_secure_chat: bool,
 }
 #[derive(Clone, serde::Serialize)]

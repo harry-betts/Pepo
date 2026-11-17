@@ -32,6 +32,11 @@ impl ArgumentType<CommandSource> for MessageArgumentType {
     }
 
     fn examples(&self) -> Vec<String> {
-        vec!["Hello world!".into(), "foo".into(), "@e".into(), "Hello @p :)".into()]
+        vec![
+            "Hello world!".into(),
+            "foo".into(),
+            "@e".into(),
+            "Hello @p :)".into(),
+        ]
     }
 }

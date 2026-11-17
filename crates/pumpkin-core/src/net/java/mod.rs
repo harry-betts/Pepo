@@ -15,15 +15,15 @@ use pumpkin_protocol::java::server::play::{
     SClientCommand, SClientInformationPlay, SClientTickEnd, SCloseContainer, SCommandSuggestion,
     SConfigurationAcknowledged, SConfirmTeleport, SContainerButtonClick,
     SContainerSlotStateChanged, SCookieResponse as SPCookieResponse, SCustomPayload,
-    SDebugSubscriptionRequest, SEditBook, SEntityTagQuery, SInteract,
-    SJigsawGenerate, SLockDifficulty, SMoveVehicle, SPaddleBoat, SPickItemFromBlock, SPlaceRecipe,
-    SPlayPingRequest, SPlayPong, SPlayResourcePack, SPlayerAbilities, SPlayerAction,
-    SPlayerCommand, SPlayerInput, SPlayerLoaded, SPlayerPosition, SPlayerPositionRotation,
-    SPlayerRotation, SPlayerSession, SRecipeBookChangeSettings, SRecipeBookSeenRecipe, SRenameItem,
-    SSeenAdvancement, SSelectTrade, SSetBeacon, SSetCommandBlock, SSetCommandMinecart,
-    SSetCreativeSlot, SSetGameRule, SSetHeldItem, SSetJigsawBlock, SSetPlayerGround,
-    SSetStructureBlock, SSetTestBlock, SSpectateEntity, SSwingArm, STeleportToEntity,
-    STestInstanceBlockAction, SUpdateSign, SUseItem, SUseItemOn,
+    SDebugSubscriptionRequest, SEditBook, SEntityTagQuery, SInteract, SJigsawGenerate,
+    SLockDifficulty, SMoveVehicle, SPaddleBoat, SPickItemFromBlock, SPlaceRecipe, SPlayPingRequest,
+    SPlayPong, SPlayResourcePack, SPlayerAbilities, SPlayerAction, SPlayerCommand, SPlayerInput,
+    SPlayerLoaded, SPlayerPosition, SPlayerPositionRotation, SPlayerRotation, SPlayerSession,
+    SRecipeBookChangeSettings, SRecipeBookSeenRecipe, SRenameItem, SSeenAdvancement, SSelectTrade,
+    SSetBeacon, SSetCommandBlock, SSetCommandMinecart, SSetCreativeSlot, SSetGameRule,
+    SSetHeldItem, SSetJigsawBlock, SSetPlayerGround, SSetStructureBlock, SSetTestBlock,
+    SSpectateEntity, SSwingArm, STeleportToEntity, STestInstanceBlockAction, SUpdateSign, SUseItem,
+    SUseItemOn,
 };
 use pumpkin_protocol::packet::MultiVersionJavaPacket;
 use pumpkin_protocol::{
@@ -59,6 +59,7 @@ pub type JavaWriteHalf = Box<dyn AsyncWrite + Send + Sync + Unpin>;
 
 pub mod chunk_data;
 pub mod handshake;
+pub mod legacy_ping;
 pub mod login;
 mod outgoing;
 pub mod pending;

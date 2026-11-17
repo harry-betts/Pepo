@@ -1,4 +1,3 @@
-use crate::command::commands::data::{fastutil_hash_map_order, java_hash_map_order};
 use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, argument, command, literal,
 };
@@ -8,6 +7,7 @@ use crate::command::argument_types::core::string::StringArgumentType;
 use crate::command::argument_types::score_holder::ScoreHolderArgumentType;
 use crate::command::argument_types::team::TeamArgumentType;
 use crate::command::argument_types::team_color::TeamColorArgumentType;
+use crate::command::commands::data::{fastutil_hash_map_order, java_hash_map_order};
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
@@ -439,11 +439,7 @@ impl CommandExecutor for TeamListExecutor {
                 ordered.sort_by(|a, b| a.name.cmp(&b.name));
                 let mut names: Vec<&str> = ordered.iter().map(|t| t.name.as_str()).collect();
                 fastutil_hash_map_order(&mut names);
-                for (i, team) in names
-                    .iter()
-                    .filter_map(|name| teams.get(*name))
-                    .enumerate()
-                {
+                for (i, team) in names.iter().filter_map(|name| teams.get(*name)).enumerate() {
                     if i > 0 {
                         list_comp = list_comp.add_child(TextComponent::text(", "));
                     }

@@ -5013,7 +5013,10 @@ fn write_hidden_effect_nbt(
     let mut nbt = pumpkin_nbt::compound::NbtCompound::new();
     state.effect.write_nbt(&mut nbt);
     if let Some(next) = &state.hidden {
-        nbt.put("hidden_effect", NbtTag::Compound(write_hidden_effect_nbt(next)));
+        nbt.put(
+            "hidden_effect",
+            NbtTag::Compound(write_hidden_effect_nbt(next)),
+        );
     }
     nbt
 }

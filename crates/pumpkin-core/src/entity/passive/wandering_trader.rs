@@ -316,7 +316,12 @@ impl WanderingTraderEntity {
                 &mut rng,
             );
         } else {
-            add_offers_from_trade_set(&mut offers, TRADES_WANDERING_TRADER_BUYING, BUYING_TRADES, &mut rng);
+            add_offers_from_trade_set(
+                &mut offers,
+                TRADES_WANDERING_TRADER_BUYING,
+                BUYING_TRADES,
+                &mut rng,
+            );
         }
 
         if let Some(uncommon) = datapack_manager
@@ -330,7 +335,12 @@ impl WanderingTraderEntity {
                 &mut rng,
             );
         } else {
-            add_offers_from_trade_set(&mut offers, TRADES_WANDERING_TRADER_UNCOMMON, UNCOMMON_TRADES, &mut rng);
+            add_offers_from_trade_set(
+                &mut offers,
+                TRADES_WANDERING_TRADER_UNCOMMON,
+                UNCOMMON_TRADES,
+                &mut rng,
+            );
         }
 
         if let Some(common) = datapack_manager
@@ -344,7 +354,12 @@ impl WanderingTraderEntity {
                 &mut rng,
             );
         } else {
-            add_offers_from_trade_set(&mut offers, TRADES_WANDERING_TRADER_COMMON, COMMON_TRADES, &mut rng);
+            add_offers_from_trade_set(
+                &mut offers,
+                TRADES_WANDERING_TRADER_COMMON,
+                COMMON_TRADES,
+                &mut rng,
+            );
         }
     }
 
@@ -1111,9 +1126,24 @@ mod tests {
     async fn generate_trades_creates_expected_trade_count() {
         let mut offers = Vec::new();
         let mut rng = rand::rng();
-        add_offers_from_trade_set(&mut offers, TRADES_WANDERING_TRADER_BUYING, BUYING_TRADES, &mut rng);
-        add_offers_from_trade_set(&mut offers, TRADES_WANDERING_TRADER_UNCOMMON, UNCOMMON_TRADES, &mut rng);
-        add_offers_from_trade_set(&mut offers, TRADES_WANDERING_TRADER_COMMON, COMMON_TRADES, &mut rng);
+        add_offers_from_trade_set(
+            &mut offers,
+            TRADES_WANDERING_TRADER_BUYING,
+            BUYING_TRADES,
+            &mut rng,
+        );
+        add_offers_from_trade_set(
+            &mut offers,
+            TRADES_WANDERING_TRADER_UNCOMMON,
+            UNCOMMON_TRADES,
+            &mut rng,
+        );
+        add_offers_from_trade_set(
+            &mut offers,
+            TRADES_WANDERING_TRADER_COMMON,
+            COMMON_TRADES,
+            &mut rng,
+        );
 
         assert_eq!(offers.len(), 9);
     }

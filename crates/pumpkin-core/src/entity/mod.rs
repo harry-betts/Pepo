@@ -88,13 +88,13 @@ pub mod effect;
 pub mod experience_orb;
 pub mod falling;
 pub mod hunger;
-pub mod mining;
 pub mod interaction;
 pub mod item;
 pub mod item_steerable;
 pub mod lightning;
 pub mod living;
 pub mod marker;
+pub mod mining;
 pub mod mob;
 pub mod passive;
 pub mod player;
@@ -3289,7 +3289,8 @@ impl Entity {
             // Vanilla `Entity.move`: the delta keeps its value, collided axes are restituted, then the
             // block speed factor scales x/z (`restituteMovementAfterCollisions`, `getBlockSpeedFactor`).
             let (_, restitution_block, _) = self.get_block_with_y_offset(0.2);
-            let mut delta = self.restitute_after_collisions(caller, restitution_block, motion, final_move);
+            let mut delta =
+                self.restitute_after_collisions(caller, restitution_block, motion, final_move);
             delta.x *= velocity_multiplier;
             delta.z *= velocity_multiplier;
             self.velocity.store(delta);
@@ -3327,7 +3328,8 @@ impl Entity {
         let x_collision = (motion.x - final_move.x).abs() >= EQ;
         let z_collision = (motion.z - final_move.z).abs() >= EQ;
         let horizontal = x_collision || z_collision;
-        self.horizontal_collision.store(horizontal, Ordering::Relaxed);
+        self.horizontal_collision
+            .store(horizontal, Ordering::Relaxed);
         let vertical = motion.y != final_move.y;
         self.vertical_collision.store(vertical, Ordering::Relaxed);
 
@@ -3356,10 +3358,7 @@ impl Entity {
             }
             let (target, drag) = if bounciness > 0.0 {
                 let ratio = final_move.y / original.y;
-                (
-                    ratio * gravity,
-                    1.0 + ratio * (f64::from(0.98_f32) - 1.0),
-                )
+                (ratio * gravity, 1.0 + ratio * (f64::from(0.98_f32) - 1.0))
             } else {
                 (0.0, 1.0)
             };

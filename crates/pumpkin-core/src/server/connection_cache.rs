@@ -217,9 +217,9 @@ impl CachedStatus {
             }),
             description: TextComponent::text(motd.to_string()),
             favicon,
-            // This should stay true even when reports are disabled.
-            // It prevents the annoying popup when joining the server.
-            enforce_secure_chat: true,
+            // Vanilla sends `enforce-secure-profile`; chat reports need it. The field used to be misspelled,
+            // so clients always saw `false` here.
+            enforce_secure_chat: config.allow_chat_reports,
         }
     }
 }

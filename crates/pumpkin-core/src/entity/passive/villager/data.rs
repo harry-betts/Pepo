@@ -102,8 +102,12 @@ impl RestockState {
 
     /// `Villager.needsToRestock`.
     #[must_use]
-    pub fn needs_to_restock(offers: &[pumpkin_protocol::java::client::play::MerchantOffer]) -> bool {
-        offers.iter().any(pumpkin_protocol::java::client::play::MerchantOffer::needs_restock)
+    pub fn needs_to_restock(
+        offers: &[pumpkin_protocol::java::client::play::MerchantOffer],
+    ) -> bool {
+        offers
+            .iter()
+            .any(pumpkin_protocol::java::client::play::MerchantOffer::needs_restock)
     }
 
     /// `Villager.updateDemand`.
@@ -114,7 +118,10 @@ impl RestockState {
     }
 
     /// `Villager.catchUpDemand` + `restocksToday = 0` (`resetNumberOfRestocks`).
-    pub fn reset_number_of_restocks(&mut self, offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer]) {
+    pub fn reset_number_of_restocks(
+        &mut self,
+        offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer],
+    ) {
         let missed_updates = 2 - self.restocks_today;
         if missed_updates > 0 {
             for offer in offers.iter_mut() {
@@ -145,7 +152,11 @@ impl RestockState {
     }
 
     /// `Villager.restock`.
-    pub fn restock(&mut self, offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer], game_time: i64) {
+    pub fn restock(
+        &mut self,
+        offers: &mut [pumpkin_protocol::java::client::play::MerchantOffer],
+        game_time: i64,
+    ) {
         Self::update_demand(offers);
         for offer in offers.iter_mut() {
             offer.reset_uses();

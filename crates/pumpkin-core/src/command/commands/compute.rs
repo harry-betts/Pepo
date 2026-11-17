@@ -1121,7 +1121,11 @@ impl SuggestionProvider for ContextIntProviderSuggestionProvider {
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
         if let Some(server) = context.source.server.as_ref() {
-            let names: Vec<_> = server.datapack_manager.get_context_int_provider_names().into_iter().collect();
+            let names: Vec<_> = server
+                .datapack_manager
+                .get_context_int_provider_names()
+                .into_iter()
+                .collect();
             builder = builder.filter_and_suggest_iter(names);
         }
         builder.build()
@@ -1137,7 +1141,11 @@ impl SuggestionProvider for ContextFloatProviderSuggestionProvider {
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
         if let Some(server) = context.source.server.as_ref() {
-            let names: Vec<_> = server.datapack_manager.get_context_float_provider_names().into_iter().collect();
+            let names: Vec<_> = server
+                .datapack_manager
+                .get_context_float_provider_names()
+                .into_iter()
+                .collect();
             builder = builder.filter_and_suggest_iter(names);
         }
         builder.build()
@@ -1169,28 +1177,42 @@ pub(crate) fn compute_value_tag(
 }
 
 /// `integer <provider>` / `float <provider>` nodes with a custom executor per kind (used by `data modify`).
-pub(crate) fn provider_nodes_with<B: ArgumentBuilder, E1, E2>(builder: B, int_executor: E1, float_executor: E2) -> B
+pub(crate) fn provider_nodes_with<B: ArgumentBuilder, E1, E2>(
+    builder: B,
+    int_executor: E1,
+    float_executor: E2,
+) -> B
 where
     E1: CommandExecutor + 'static,
     E2: CommandExecutor + 'static,
 {
     builder
-        .then(literal("integer").then(
-            argument(
-                ARG_INT_PROVIDER,
-                ClientParsed::new(ProviderArgumentType, JavaClientArgumentType::ContextIntProvider),
-            )
-            .suggests(ContextIntProviderSuggestionProvider)
-            .executes(int_executor),
-        ))
-        .then(literal("float").then(
-            argument(
-                ARG_FLOAT_PROVIDER,
-                ClientParsed::new(ProviderArgumentType, JavaClientArgumentType::ContextFloatProvider),
-            )
-            .suggests(ContextFloatProviderSuggestionProvider)
-            .executes(float_executor),
-        ))
+        .then(
+            literal("integer").then(
+                argument(
+                    ARG_INT_PROVIDER,
+                    ClientParsed::new(
+                        ProviderArgumentType,
+                        JavaClientArgumentType::ContextIntProvider,
+                    ),
+                )
+                .suggests(ContextIntProviderSuggestionProvider)
+                .executes(int_executor),
+            ),
+        )
+        .then(
+            literal("float").then(
+                argument(
+                    ARG_FLOAT_PROVIDER,
+                    ClientParsed::new(
+                        ProviderArgumentType,
+                        JavaClientArgumentType::ContextFloatProvider,
+                    ),
+                )
+                .suggests(ContextFloatProviderSuggestionProvider)
+                .executes(float_executor),
+            ),
+        )
 }
 
 fn add_provider_nodes<B: ArgumentBuilder>(builder: B, target_type: TargetType) -> B {
@@ -1222,13 +1244,12 @@ fn add_provider_nodes<B: ArgumentBuilder>(builder: B, target_type: TargetType) -
                     target_type,
                     has_scale: false,
                 })
-                .then(
-                    argument(ARG_SCALE, FloatArgumentType::any())
-                    .executes(ComputeFloatExecutor {
+                .then(argument(ARG_SCALE, FloatArgumentType::any()).executes(
+                    ComputeFloatExecutor {
                         target_type,
                         has_scale: true,
-                    }),
-                ),
+                    },
+                )),
             ),
         )
 }

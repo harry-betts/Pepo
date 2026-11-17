@@ -178,7 +178,10 @@ impl BlockBehaviour for TNTBlock {
         }
         // `PrimedTnt` constructor draw first (launch impulse), then `getRandomShortFuse(getFuse(), level.getRandom())`
         let tnt = TNTEntity::primed(args.world, args.position, TNTEntity::DEFAULT_FUSE);
-        tnt.set_fuse(TNTEntity::random_short_fuse_in(args.world, TNTEntity::DEFAULT_FUSE));
+        tnt.set_fuse(TNTEntity::random_short_fuse_in(
+            args.world,
+            TNTEntity::DEFAULT_FUSE,
+        ));
         args.world.spawn_entity(tnt);
     }
 

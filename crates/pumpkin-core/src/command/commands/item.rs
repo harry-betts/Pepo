@@ -12,9 +12,7 @@ use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{
-    ClientParsed, ResourceOrIdStringArgumentType,
-};
+use crate::command::argument_types::client_parsed::{ClientParsed, ResourceOrIdStringArgumentType};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::core::string::StringArgumentType;
@@ -134,9 +132,14 @@ impl CommandExecutor for BlockReplaceExecutor {
             }
         }
         if changed == 0 {
-            return Err(ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
-                context.argument_input("slots").unwrap_or_default().to_string(),
-            )));
+            return Err(
+                ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
+                    context
+                        .argument_input("slots")
+                        .unwrap_or_default()
+                        .to_string(),
+                )),
+            );
         }
 
         let item_name = item.registry_key;
@@ -284,8 +287,14 @@ impl CommandExecutor for EntityReplaceExecutor {
         }
 
         if modified_count == 0 {
-            return Err(ERROR_NO_SUCH_SLOT
-                .create_without_context(TextComponent::text(context.argument_input("slots").unwrap_or_default().to_string())));
+            return Err(
+                ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
+                    context
+                        .argument_input("slots")
+                        .unwrap_or_default()
+                        .to_string(),
+                )),
+            );
         }
 
         let item_name = item.registry_key;
@@ -403,10 +412,7 @@ impl CommandExecutor for ItemSetExecutor {
                     .into_iter()
                     .map(|stack| {
                         crate::world::loot::apply_dynamic_item_modifier(
-                            stack,
-                            &functions,
-                            0,
-                            &params,
+                            stack, &functions, 0, &params,
                         )
                     })
                     .collect();
@@ -577,10 +583,7 @@ impl CommandExecutor for ItemModifyExecutor {
                         continue;
                     }
                     let modified = crate::world::loot::apply_dynamic_item_modifier(
-                        stack,
-                        &functions,
-                        0,
-                        &params,
+                        stack, &functions, 0, &params,
                     );
                     changed += put_entity_slot(target.as_ref(), slot, modified);
                 }
@@ -637,12 +640,7 @@ impl CommandExecutor for ItemModifyExecutor {
                 }
                 inventory.set_stack(
                     slot,
-                    crate::world::loot::apply_dynamic_item_modifier(
-                        stack,
-                        &functions,
-                        0,
-                        &params,
-                    ),
+                    crate::world::loot::apply_dynamic_item_modifier(stack, &functions, 0, &params),
                 );
                 changed += 1;
             }
@@ -699,12 +697,7 @@ impl CommandExecutor for ItemFromExecutor {
         let stack = source_stacks
             .into_iter()
             .map(|stack| {
-                crate::world::loot::apply_dynamic_item_modifier(
-                    stack,
-                    &functions,
-                    0,
-                    &params,
-                )
+                crate::world::loot::apply_dynamic_item_modifier(stack, &functions, 0, &params)
             })
             .find(|stack| !stack.is_empty())
             .ok_or_else(|| ERROR_SOURCE_NO_SLOTS.create_without_context())?;
@@ -717,8 +710,14 @@ impl CommandExecutor for ItemFromExecutor {
                 modified += put_entity_slot(target.as_ref(), destination_slot, stack.clone());
             }
             if modified == 0 {
-                return Err(ERROR_NO_SUCH_SLOT
-                    .create_without_context(TextComponent::text(context.argument_input("slots").unwrap_or_default().to_string())));
+                return Err(
+                    ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
+                        context
+                            .argument_input("slots")
+                            .unwrap_or_default()
+                            .to_string(),
+                    )),
+                );
             }
             let (translation_key, fallback_key, args) = if targets.len() == 1 {
                 (
@@ -761,8 +760,14 @@ impl CommandExecutor for ItemFromExecutor {
                 )
             })?;
             if destination_slot >= inventory.size() {
-                return Err(ERROR_NO_SUCH_SLOT
-                    .create_without_context(TextComponent::text(context.argument_input("slots").unwrap_or_default().to_string())));
+                return Err(
+                    ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
+                        context
+                            .argument_input("slots")
+                            .unwrap_or_default()
+                            .to_string(),
+                    )),
+                );
             }
             inventory.set_stack(destination_slot, stack.clone());
             context.source.send_feedback(
@@ -975,7 +980,10 @@ fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgu
     .then(
         argument(
             "modifier",
-            ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootModifier),
+            ClientParsed::new(
+                ResourceOrIdStringArgumentType,
+                JavaClientArgumentType::LootModifier,
+            ),
         )
         .suggests(ItemModifierSuggestions)
         .executes(ItemFromExecutor {
@@ -1004,7 +1012,10 @@ fn item_from_sources(destination_entity: bool) -> LiteralArgumentBuilder {
 fn item_modifier_argument(target_entity: bool) -> RequiredArgumentBuilder {
     argument(
         "modifier",
-        ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootModifier),
+        ClientParsed::new(
+            ResourceOrIdStringArgumentType,
+            JavaClientArgumentType::LootModifier,
+        ),
     )
     .suggests(ItemModifierSuggestions)
     .executes(ItemModifyExecutor { target_entity })
@@ -1059,7 +1070,10 @@ fn item_set_from_node(
     .then(
         argument(
             "modifier",
-            ClientParsed::new(ResourceOrIdStringArgumentType, JavaClientArgumentType::LootModifier),
+            ClientParsed::new(
+                ResourceOrIdStringArgumentType,
+                JavaClientArgumentType::LootModifier,
+            ),
         )
         .suggests(ItemModifierSuggestions)
         .executes(ItemSetExecutor {

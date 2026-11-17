@@ -75,10 +75,8 @@ pub fn quantize_explosion_coord(c: f64) -> i64 {
 impl WorldRandom {
     /// The agent's `ParityAgent.Seed.explosion` reseed: `setSeed(mix(qx ^ mix(qy ^ mix(qz))))` over the quantised centre.
     pub fn reseed_for_explosion(&mut self, x: f64, y: f64, z: f64) {
-        let h = mix(
-            quantize_explosion_coord(x) as u64
-                ^ mix(quantize_explosion_coord(y) as u64 ^ mix(quantize_explosion_coord(z) as u64)),
-        );
+        let h = mix(quantize_explosion_coord(x) as u64
+            ^ mix(quantize_explosion_coord(y) as u64 ^ mix(quantize_explosion_coord(z) as u64)));
         self.random = LegacyRand::from_seed(h);
     }
 }
@@ -101,8 +99,7 @@ impl WorldRandom {
             } else {
                 (9, 10)
             };
-            let rand_value =
-                LegacyRand::from_seed(parity_server_draw(base, value_draw)).next_i32();
+            let rand_value = LegacyRand::from_seed(parity_server_draw(base, value_draw)).next_i32();
             let mut random = LegacyRand::from_seed(parity_server_draw(base, random_draw));
             // Vanilla consumes a few `Level.random` steps between level creation and the first tick (measured: 5 LCG
             // steps in the flat overworld harness world, constant over the settle ticks; the consumer was not
@@ -138,9 +135,18 @@ mod tests {
     /// Values printed by the vanilla agent (`-Dparity.seed=123456789 -Dparity.draw.log=200`, Server thread draws #1..#3).
     #[test]
     fn matches_vanilla_agent_draws() {
-        assert_eq!(parity_server_draw(123_456_789, 1) as i64, 4_846_476_556_905_900_975);
-        assert_eq!(parity_server_draw(123_456_789, 2) as i64, -1_236_795_673_449_517_235);
-        assert_eq!(parity_server_draw(123_456_789, 3) as i64, -453_612_064_847_621_035);
+        assert_eq!(
+            parity_server_draw(123_456_789, 1) as i64,
+            4_846_476_556_905_900_975
+        );
+        assert_eq!(
+            parity_server_draw(123_456_789, 2) as i64,
+            -1_236_795_673_449_517_235
+        );
+        assert_eq!(
+            parity_server_draw(123_456_789, 3) as i64,
+            -453_612_064_847_621_035
+        );
     }
 
     #[test]

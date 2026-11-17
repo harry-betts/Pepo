@@ -357,10 +357,7 @@ impl Explosion {
         {
             return self.source_in_water || !self.should_affect_blocklike_entities(world);
         }
-        if name.ends_with("minecart")
-            || name.ends_with("boat")
-            || name.ends_with("raft")
-        {
+        if name.ends_with("minecart") || name.ends_with("boat") || name.ends_with("raft") {
             return self.mob_source && !world.level_info.load().game_rules.mob_griefing;
         }
         false
@@ -550,7 +547,9 @@ impl Explosion {
             }
 
             let knockback_resistance = entity_base.get_living_entity().map_or(0.0, |living| {
-                living.get_attribute_value(&pumpkin_data::attributes::Attributes::EXPLOSION_KNOCKBACK_RESISTANCE)
+                living.get_attribute_value(
+                    &pumpkin_data::attributes::Attributes::EXPLOSION_KNOCKBACK_RESISTANCE,
+                )
             });
             let knockback_power = (1.0 - distance)
                 * f64::from(exposure)
@@ -775,8 +774,13 @@ impl Explosion {
             if world.random_int(3) != 0 {
                 continue;
             }
-            if world.get_block_state(pos).is_air() && world.get_block_state(&pos.down()).is_solid_render() {
-                let fire = if world.get_block(&pos.down()).has_tag(&pumpkin_data::tag::Block::MINECRAFT_SOUL_FIRE_BASE_BLOCKS) {
+            if world.get_block_state(pos).is_air()
+                && world.get_block_state(&pos.down()).is_solid_render()
+            {
+                let fire = if world
+                    .get_block(&pos.down())
+                    .has_tag(&pumpkin_data::tag::Block::MINECRAFT_SOUL_FIRE_BASE_BLOCKS)
+                {
                     &Block::SOUL_FIRE
                 } else {
                     &Block::FIRE

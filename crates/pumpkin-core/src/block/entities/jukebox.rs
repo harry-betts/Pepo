@@ -121,7 +121,8 @@ impl BlockEntity for JukeboxBlockEntity {
                 self.position.to_centered_f64(),
             );
         }
-        self.ticks_since_song_started.fetch_add(1, Ordering::Relaxed);
+        self.ticks_since_song_started
+            .fetch_add(1, Ordering::Relaxed);
     }
 
     fn is_comparator_dirty(&self) -> bool {
@@ -263,7 +264,8 @@ impl JukeboxBlockEntity {
 
     /// Length in ticks of the song a record plays (`jukebox_playable`), if it is a playable record.
     fn song_length_of(stack: &ItemStack) -> Option<u64> {
-        let playable = stack.get_data_component::<pumpkin_data::data_component_impl::JukeboxPlayableImpl>()?;
+        let playable =
+            stack.get_data_component::<pumpkin_data::data_component_impl::JukeboxPlayableImpl>()?;
         let name = playable.song.split(':').nth(1)?;
         pumpkin_data::jukebox_song::JukeboxSong::from_name(name).map(|song| song.length_in_ticks())
     }
@@ -338,7 +340,8 @@ impl Inventory for JukeboxBlockEntity {
         if let Some(world) = self.world.get().and_then(Weak::upgrade) {
             let (block, state) = world.get_block_and_state(&self.position);
             if block == &pumpkin_data::Block::JUKEBOX {
-                let mut props = pumpkin_data::block_properties::JukeboxLikeProperties::from_state_id(state.id);
+                let mut props =
+                    pumpkin_data::block_properties::JukeboxLikeProperties::from_state_id(state.id);
                 if props.has_record != has_record {
                     props.has_record = has_record;
                     world.set_block_state(

@@ -570,57 +570,54 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
     let Some(predicate) = predicate.as_object() else {
         return false;
     };
-    predicate.iter().all(
-        |(key, expected)| match key.as_str() {
-            "items" => holder_set_matches(expected, |name| {
-                let actual_item = if tool.is_empty() {
-                    &pumpkin_data::item::Item::AIR
-                } else {
-                    tool.item
+    predicate.iter().all(|(key, expected)| match key.as_str() {
+        "items" => holder_set_matches(expected, |name| {
+            let actual_item = if tool.is_empty() {
+                &pumpkin_data::item::Item::AIR
+            } else {
+                tool.item
+            };
+            name.strip_prefix('#').map_or_else(
+                || actual_item.registry_key == name.strip_prefix("minecraft:").unwrap_or(name),
+                |tag| actual_item.is_tagged_with(tag) == Some(true),
+            )
+        }),
+        "count" => integer_matches(
+            if tool.is_empty() {
+                0
+            } else {
+                i32::from(tool.item_count)
+            },
+            expected,
+        ),
+        "components" => expected.as_object().is_some_and(|components| {
+            components.iter().all(|(key, expected)| {
+                let Some(component) = DataComponent::try_from_name(key) else {
+                    return false;
                 };
-                name.strip_prefix('#').map_or_else(
-                    || actual_item.registry_key == name.strip_prefix("minecraft:").unwrap_or(name),
-                    |tag| actual_item.is_tagged_with(tag) == Some(true),
-                )
-            }),
-            "count" => integer_matches(
-                if tool.is_empty() {
-                    0
-                } else {
-                    i32::from(tool.item_count)
-                },
-                expected,
-            ),
-            "components" => expected.as_object().is_some_and(|components| {
-                components.iter().all(|(key, expected)| {
-                    let Some(component) = DataComponent::try_from_name(key) else {
-                        return false;
-                    };
-                    let Some(actual) = get_item_data_component(tool, component) else {
-                        return false;
-                    };
-                    let Some(tag) = json_to_nbt(expected) else {
-                        return false;
-                    };
-                    read_data(component, &tag)
-                        .is_some_and(|expected| actual.equal(expected.as_ref()))
-                })
-            }),
-            "predicates" => expected.as_object().is_some_and(|predicates| {
-                predicates.iter().all(|(key, requirements)| {
-                    match key.strip_prefix("minecraft:").unwrap_or(key) {
-                        "enchantments" => match_enchantments(tool, requirements, false),
-                        "stored_enchantments" => match_enchantments(tool, requirements, true),
-                        "damage" => match_damage(tool, requirements),
-                        "custom_data" => match_custom_data(tool, requirements),
-                        _ => false,
-                    }
-                })
-            }),
-            // The vanilla `ItemPredicate` codec ignores unknown fields.
-            _ => true,
-        },
-    )
+                let Some(actual) = get_item_data_component(tool, component) else {
+                    return false;
+                };
+                let Some(tag) = json_to_nbt(expected) else {
+                    return false;
+                };
+                read_data(component, &tag).is_some_and(|expected| actual.equal(expected.as_ref()))
+            })
+        }),
+        "predicates" => expected.as_object().is_some_and(|predicates| {
+            predicates.iter().all(|(key, requirements)| {
+                match key.strip_prefix("minecraft:").unwrap_or(key) {
+                    "enchantments" => match_enchantments(tool, requirements, false),
+                    "stored_enchantments" => match_enchantments(tool, requirements, true),
+                    "damage" => match_damage(tool, requirements),
+                    "custom_data" => match_custom_data(tool, requirements),
+                    _ => false,
+                }
+            })
+        }),
+        // The vanilla `ItemPredicate` codec ignores unknown fields.
+        _ => true,
+    })
 }
 
 /// Whether vanilla's `ItemPredicate.CODEC` would accept this predicate (used by container locks: a lock the codec
@@ -648,13 +645,15 @@ pub(super) fn item_predicate_valid(predicate: &Value) -> bool {
             name.as_str().is_some_and(|name| {
                 name.strip_prefix('#').map_or(false, |tag| {
                     pumpkin_data::item::Item::AIR.is_tagged_with(tag).is_some()
-                }) || (!name.starts_with('#') && pumpkin_data::item::Item::from_registry_key(
+                }) || (!name.starts_with('#')
+                    && pumpkin_data::item::Item::from_registry_key(
                         name.strip_prefix("minecraft:").unwrap_or(name),
                     )
                     .is_some())
             })
         };
-        v.as_array().map_or_else(|| one(v), |names| names.iter().all(one))
+        v.as_array()
+            .map_or_else(|| one(v), |names| names.iter().all(one))
     }
     const PREDICATE_TYPES: &[&str] = &[
         "damage",
@@ -686,9 +685,9 @@ pub(super) fn item_predicate_valid(predicate: &Value) -> bool {
             })
         }),
         "predicates" => expected.as_object().is_some_and(|predicates| {
-            predicates.keys().all(|key| {
-                PREDICATE_TYPES.contains(&key.strip_prefix("minecraft:").unwrap_or(key))
-            })
+            predicates
+                .keys()
+                .all(|key| PREDICATE_TYPES.contains(&key.strip_prefix("minecraft:").unwrap_or(key)))
         }),
         _ => true,
     })

@@ -152,6 +152,12 @@ mod tests {
     fn backslash_continues_a_command_on_the_next_line() {
         // vanilla: the next line's leading whitespace is dropped, the text before the backslash is kept
         let lines = join_function_lines("setblock ~ ~ ~ \\\n   gold_block\nsay hi\n");
-        assert_eq!(lines, vec!["setblock ~ ~ ~ gold_block".to_string(), "say hi".to_string()]);
+        assert_eq!(
+            lines,
+            vec![
+                "setblock ~ ~ ~ gold_block".to_string(),
+                "say hi".to_string()
+            ]
+        );
     }
 }

@@ -61,13 +61,14 @@ impl BlockBehaviour for CampfireBlock {
 
             let mut cooking_time = recipe.cookingtime;
             if let Some(server) = args.world.server.upgrade() {
-                let mut event = crate::plugin::api::events::block::campfire_start::CampfireStartEvent::new(
-                    *args.position,
-                    args.world.clone(),
-                    args.item_stack.copy_with_count(1),
-                    slot as u8,
-                    cooking_time,
-                );
+                let mut event =
+                    crate::plugin::api::events::block::campfire_start::CampfireStartEvent::new(
+                        *args.position,
+                        args.world.clone(),
+                        args.item_stack.copy_with_count(1),
+                        slot as u8,
+                        cooking_time,
+                    );
                 server.plugin_manager.fire_blocking(&server, &mut event);
                 if event.cancelled {
                     return BlockActionResult::PassToDefaultBlockAction;

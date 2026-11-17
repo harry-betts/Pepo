@@ -492,7 +492,11 @@ pub fn block_loot_stacks(
         let mut source = ItemStack::new(1, item);
         entity.collect_item_components(&mut source);
         Some(Arc::new(
-            source.patch.into_iter().filter_map(|(id, value)| value.map(|v| (id, v))).collect(),
+            source
+                .patch
+                .into_iter()
+                .filter_map(|(id, value)| value.map(|v| (id, v)))
+                .collect(),
         ))
     });
     let params = LootContextParameters {

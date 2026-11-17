@@ -203,11 +203,7 @@ impl Mob for SnowGolemEntity {
                             tool: Some(item_stack.clone()),
                             ..Default::default()
                         };
-                        crate::world::loot::generate_loot_from_handle(
-                            &handle,
-                            0,
-                            &params,
-                        )
+                        crate::world::loot::generate_loot_from_handle(&handle, 0, &params)
                     },
                 );
             for drop_stack in drops {

@@ -143,9 +143,18 @@ impl BoatEntity {
             Vector3::new(bb.min.x, bb.min.y - 0.001, bb.min.z),
             Vector3::new(bb.max.x, bb.min.y, bb.max.z),
         );
-        let (i, j) = (under.min.x.floor() as i32 - 1, under.max.x.ceil() as i32 + 1);
-        let (k, l) = (under.min.y.floor() as i32 - 1, under.max.y.ceil() as i32 + 1);
-        let (i1, j1) = (under.min.z.floor() as i32 - 1, under.max.z.ceil() as i32 + 1);
+        let (i, j) = (
+            under.min.x.floor() as i32 - 1,
+            under.max.x.ceil() as i32 + 1,
+        );
+        let (k, l) = (
+            under.min.y.floor() as i32 - 1,
+            under.max.y.ceil() as i32 + 1,
+        );
+        let (i1, j1) = (
+            under.min.z.floor() as i32 - 1,
+            under.max.z.ceil() as i32 + 1,
+        );
         let mut sum = 0.0_f32;
         let mut count = 0;
         for x in i..j {
@@ -234,9 +243,13 @@ impl BoatEntity {
             && status != BoatStatus::OnLand
         {
             self.water_level.store(entity.get_y(1.0));
-            let height = f64::from(self.water_level_above() - entity.entity_dimension.load().height) + 0.101;
+            let height =
+                f64::from(self.water_level_above() - entity.entity_dimension.load().height) + 0.101;
             let pos = entity.pos.load();
-            let shifted = entity.bounding_box.load().shift(Vector3::new(0.0, height - pos.y, 0.0));
+            let shifted = entity
+                .bounding_box
+                .load()
+                .shift(Vector3::new(0.0, height - pos.y, 0.0));
             if entity.world.load().is_space_empty(shifted) {
                 entity.set_pos(Vector3::new(pos.x, height, pos.z));
                 let v = entity.velocity.load();
