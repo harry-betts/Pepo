@@ -211,22 +211,30 @@ pub fn pack_attributes(living: &LivingEntity) -> Vec<NbtTag> {
                 .iter()
                 .find(|(attr, _)| attr.id == *id)
                 .map(|(_, base)| *base);
-            // A player's server tick reads these instances (vanilla creates them on first read), so they are always
-            // saved: max health, speed, armor, step height, scale, interaction ranges and the waypoint ranges.
+            // Vanilla `ServerPlayer.updatePlayerAttributes` creates the block/entity interaction and waypoint transmit
+            // instances on the first tick and `setSprinting` the movement speed one; max health, armor, scale etc.
+            // are only read through `AttributeMap.getValue` (no instance) until a modifier touches them.
             let touched_by_player_tick = living.entity.entity_type == &EntityType::PLAYER
                 && [
-                    Attributes::MAX_HEALTH.id,
                     Attributes::MOVEMENT_SPEED.id,
-                    Attributes::ARMOR.id,
-                    Attributes::STEP_HEIGHT.id,
-                    Attributes::SCALE.id,
                     Attributes::BLOCK_INTERACTION_RANGE.id,
                     Attributes::ENTITY_INTERACTION_RANGE.id,
                     Attributes::WAYPOINT_TRANSMIT_RANGE.id,
-                    Attributes::WAYPOINT_RECEIVE_RANGE.id,
                 ]
                 .contains(id);
+            // `Zombie.setBaby` (finalizeSpawn / readAdditionalSaveData) creates the movement speed instance.
+            let touched_by_zombie = id == &Attributes::MOVEMENT_SPEED.id
+                && [
+                    &EntityType::ZOMBIE,
+                    &EntityType::HUSK,
+                    &EntityType::DROWNED,
+                    &EntityType::ZOMBIE_VILLAGER,
+                    &EntityType::ZOMBIFIED_PIGLIN,
+                    &EntityType::GIANT,
+                ]
+                .contains(&living.entity.entity_type);
             if !touched_by_player_tick
+                && !touched_by_zombie
                 && instance.modifiers.is_empty()
                 && default_base == Some(instance.base_value)
             {
@@ -278,6 +286,14 @@ pub fn send_attribute_updates_for_living(
     use pumpkin_protocol::java::client::play::AttributeModifier as JeAttrMod;
     use pumpkin_protocol::java::client::play::CUpdateAttributes as JePacket;
     use pumpkin_protocol::java::client::play::Property as JeProperty;
+
+    // Vanilla `LivingEntity.onAttributeUpdated`: shrinking max health clamps the current health.
+    if attributes.iter().any(|a| a.id == Attributes::MAX_HEALTH.id) {
+        let max_health = living.get_max_health();
+        if living.health.load() > max_health {
+            living.set_health(max_health);
+        }
+    }
 
     let mut je_properties: Vec<JeProperty> = Vec::with_capacity(attributes.len());
     let mut be_attributes: Vec<BeAttribute> = Vec::with_capacity(attributes.len());

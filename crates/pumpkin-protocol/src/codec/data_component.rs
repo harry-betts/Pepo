@@ -2909,7 +2909,10 @@ impl DataComponentCodec<Self> for BannerPatternsImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
         seq.write_var_int(&VarInt::from(self.layers.len() as i32))?;
         for layer in &self.layers {
-            seq.write_var_int(&VarInt(0))?;
+            // Holder<BannerPattern>: registry id + 1 (0 would mean an inline definition follows).
+            let pattern_id = pumpkin_data::banner_pattern::BannerPattern::from_name(&layer.pattern)
+                .map_or(0, |p| p.id() as i32);
+            seq.write_var_int(&VarInt(pattern_id + 1))?;
             seq.write_var_int(&VarInt::from(layer.color.id() as i32))?;
         }
         Ok(())
@@ -2919,11 +2922,16 @@ impl DataComponentCodec<Self> for BannerPatternsImpl {
         let len = read_count(seq, usize::MAX)?;
         let mut layers = Vec::with_capacity(len.min(MAX_INITIAL_COLLECTION_SIZE));
         for _ in 0..len {
-            let _pattern = seq.get_var_int()?.0;
+            let pattern_holder = seq.get_var_int()?.0;
             let color_id = seq.get_var_int()?.0 as u8;
             let color = pumpkin_data::dye_color::DyeColor::by_id(color_id).unwrap_or_default();
+            let pattern = usize::try_from(pattern_holder - 1)
+                .ok()
+                .and_then(|i| pumpkin_data::banner_pattern::BannerPattern::all().get(i))
+                .map(|p| p.to_name().to_string())
+                .unwrap_or_default();
             layers.push(pumpkin_data::data_component_impl::BannerPatternLayer {
-                pattern: String::new(),
+                pattern,
                 color,
             });
         }

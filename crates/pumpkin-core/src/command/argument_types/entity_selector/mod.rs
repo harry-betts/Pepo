@@ -569,7 +569,9 @@ impl EntitySelectorPredicate {
                     return false;
                 };
                 for (adv_id, expected_done) in advancements_map {
-                    if let Some(advancement) = Advancement::from_name(adv_id) {
+                    if let Some(advancement) =
+                        Advancement::from_name(adv_id.strip_prefix("minecraft:").unwrap_or(adv_id))
+                    {
                         let is_done = player.has_advancement(advancement);
                         if is_done != *expected_done {
                             return false;

@@ -60,25 +60,25 @@ impl Weather {
         raining: bool,
         thundering: bool,
     ) {
-        let was_raining = self.raining;
-
         self.clear_weather_time = clear_time;
         self.rain_time = rain_time;
         self.thunder_time = rain_time;
         self.raining = raining;
         self.thundering = thundering;
-
-        if was_raining != raining {
-            if was_raining {
-                world.broadcast_packet_all(&CGameEvent::new(GameEvent::EndRaining, 0.0));
-            } else {
-                world.broadcast_packet_all(&CGameEvent::new(GameEvent::BeginRaining, 0.0));
-            }
-        }
+        // Vanilla only flips the flags here; START/STOP_RAINING follow from `rainLevel` crossing 0.2 in `tick_weather`.
+        let _ = world;
     }
 
-    pub fn tick_weather(&mut self, world: &World) {
-        if !self.weather_cycle_enabled {
+    /// Vanilla `Level.isRaining()`: the smoothed rain level, not the raw flag.
+    #[must_use]
+    pub fn is_raining_level(&self) -> bool {
+        self.rain_level > 0.2
+    }
+
+    /// Vanilla `ServerLevel.advanceWeatherCycle` (only called for dimensions that can have weather).
+    pub fn tick_weather(&mut self, world: &World, advance_cycle: bool) {
+        let was_raining = self.is_raining_level();
+        if advance_cycle {
             self.advance_weather_cycle();
         }
 
@@ -87,26 +87,43 @@ impl Weather {
         self.old_thunder_level = self.thunder_level;
 
         if self.raining {
-            self.rain_level = (self.rain_level + WEATHER_TRANSITION_SPEED).min(1.0);
+            self.rain_level += WEATHER_TRANSITION_SPEED;
         } else {
-            self.rain_level = (self.rain_level - WEATHER_TRANSITION_SPEED).max(0.0);
+            self.rain_level -= WEATHER_TRANSITION_SPEED;
         }
+        self.rain_level = self.rain_level.clamp(0.0, 1.0);
 
         if self.thundering {
-            self.thunder_level = (self.thunder_level + WEATHER_TRANSITION_SPEED).min(1.0);
+            self.thunder_level += WEATHER_TRANSITION_SPEED;
         } else {
-            self.thunder_level = (self.thunder_level - WEATHER_TRANSITION_SPEED).max(0.0);
+            self.thunder_level -= WEATHER_TRANSITION_SPEED;
         }
+        self.thunder_level = self.thunder_level.clamp(0.0, 1.0);
 
-        // Broadcast level changes if needed
-        if (self.old_rain_level - self.rain_level).abs() > f32::EPSILON {
+        if self.old_rain_level != self.rain_level {
             world.broadcast_packet_all(&CGameEvent::new(
                 GameEvent::RainLevelChange,
                 self.rain_level,
             ));
         }
+        if self.old_thunder_level != self.thunder_level {
+            world.broadcast_packet_all(&CGameEvent::new(
+                GameEvent::ThunderLevelChange,
+                self.thunder_level,
+            ));
+        }
 
-        if (self.old_thunder_level - self.thunder_level).abs() > f32::EPSILON {
+        let now_raining = self.is_raining_level();
+        if was_raining != now_raining {
+            if was_raining {
+                world.broadcast_packet_all(&CGameEvent::new(GameEvent::EndRaining, 0.0));
+            } else {
+                world.broadcast_packet_all(&CGameEvent::new(GameEvent::BeginRaining, 0.0));
+            }
+            world.broadcast_packet_all(&CGameEvent::new(
+                GameEvent::RainLevelChange,
+                self.rain_level,
+            ));
             world.broadcast_packet_all(&CGameEvent::new(
                 GameEvent::ThunderLevelChange,
                 self.thunder_level,

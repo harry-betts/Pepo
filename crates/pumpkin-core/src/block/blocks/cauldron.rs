@@ -49,12 +49,23 @@ fn fire_cauldron_change(
     !event.cancelled
 }
 
-fn give_item_or_drop(
+/// Vanilla `ItemUtils.createFilledResult`: creative keeps the held stack; otherwise one is consumed and the result
+/// replaces the held stack when it ran out, else goes to the inventory (or is dropped).
+fn fill_result(
+    held: &mut ItemStack,
     player: &crate::entity::player::Player,
     world: &std::sync::Arc<crate::world::World>,
-    item: &'static Item,
+    result: ItemStack,
 ) {
-    give_stack_or_drop(player, world, ItemStack::new(1, item));
+    if player.gamemode.load() == pumpkin_util::GameMode::Creative {
+        return;
+    }
+    held.decrement_unless_creative(player.gamemode.load(), 1);
+    if held.is_empty() {
+        *held = result;
+    } else {
+        give_stack_or_drop(player, world, result);
+    }
 }
 
 fn give_stack_or_drop(
@@ -73,7 +84,6 @@ impl BlockBehaviour for CauldronBlock {
     fn use_with_item(&self, args: UseWithItemArgs<'_>) -> BlockActionResult {
         let item_id = args.item_stack.item.id;
         let block_id = args.block.id;
-        let gamemode = args.player.gamemode.load();
 
         if block_id == BlockId::CAULDRON {
             if item_id == Item::WATER_BUCKET.id {
@@ -97,8 +107,7 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                args.item_stack.decrement_unless_creative(gamemode, 1);
-                give_item_or_drop(args.player, args.world, &Item::BUCKET);
+                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::BUCKET));
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::FillCauldron as i32,
@@ -116,8 +125,7 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                args.item_stack.decrement_unless_creative(gamemode, 1);
-                give_item_or_drop(args.player, args.world, &Item::BUCKET);
+                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::BUCKET));
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::FillCauldron as i32,
@@ -135,8 +143,7 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                args.item_stack.decrement_unless_creative(gamemode, 1);
-                give_item_or_drop(args.player, args.world, &Item::BUCKET);
+                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::BUCKET));
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::FillCauldron as i32,
@@ -154,8 +161,7 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                args.item_stack.decrement_unless_creative(gamemode, 1);
-                give_item_or_drop(args.player, args.world, &Item::GLASS_BOTTLE);
+                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::GLASS_BOTTLE));
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,
@@ -198,8 +204,7 @@ impl BlockBehaviour for CauldronBlock {
                 );
                 args.world
                     .play_sound(sound, SoundCategory::Blocks, &args.position.to_f64());
-                args.item_stack.decrement_unless_creative(gamemode, 1);
-                give_item_or_drop(args.player, args.world, result_item);
+                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, result_item));
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,
@@ -225,8 +230,7 @@ impl BlockBehaviour for CauldronBlock {
                         SoundCategory::Blocks,
                         &args.position.to_f64(),
                     );
-                    args.item_stack.decrement_unless_creative(gamemode, 1);
-                    give_item_or_drop(args.player, args.world, &Item::GLASS_BOTTLE);
+                    fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::GLASS_BOTTLE));
                     args.player.increment_stat(
                         pumpkin_data::statistic::StatisticCategory::Custom,
                         pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,
@@ -258,12 +262,7 @@ impl BlockBehaviour for CauldronBlock {
                         SoundCategory::Blocks,
                         &args.position.to_f64(),
                     );
-                    args.item_stack.decrement_unless_creative(gamemode, 1);
-                    give_stack_or_drop(
-                        args.player,
-                        args.world,
-                        crate::item::items::glass_bottle::water_bottle(),
-                    );
+                    fill_result(args.item_stack, args.player, args.world, crate::item::items::glass_bottle::water_bottle());
                     args.player.increment_stat(
                         pumpkin_data::statistic::StatisticCategory::Custom,
                         pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,
