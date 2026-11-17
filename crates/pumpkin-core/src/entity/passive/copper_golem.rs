@@ -164,6 +164,43 @@ impl CopperGolemEntity {
         mob_arc
     }
 
+    fn turn_to_statue(&self, world: &Arc<crate::world::World>, pos: &BlockPos) {
+        use pumpkin_data::Block;
+        use pumpkin_data::block_properties::{
+            CopperGolemPose, CopperGolemStatueLikeProperties, HorizontalFacing,
+        };
+        let entity = self.get_entity();
+        let mut props = CopperGolemStatueLikeProperties::default(&Block::OXIDIZED_COPPER_GOLEM_STATUE);
+        props.copper_golem_pose = match rand::random_range(0..4) {
+            0 => CopperGolemPose::Standing,
+            1 => CopperGolemPose::Sitting,
+            2 => CopperGolemPose::Running,
+            _ => CopperGolemPose::Star,
+        };
+        props.facing = match ((entity.yaw.load() / 90.0 + 0.5).floor() as i32).rem_euclid(4) {
+            0 => HorizontalFacing::South,
+            1 => HorizontalFacing::West,
+            2 => HorizontalFacing::North,
+            _ => HorizontalFacing::East,
+        };
+        world.set_block_state(
+            pos,
+            props.to_state_id(&Block::OXIDIZED_COPPER_GOLEM_STATUE),
+            pumpkin_world::world::BlockFlags::NOTIFY_ALL,
+        );
+        if world.get_block_entity(pos).is_none() {
+            world.add_block_entity(Arc::new(
+                crate::block::entities::copper_golem_statue::CopperGolemStatueBlockEntity::new(*pos),
+            ));
+        }
+        entity.remove();
+        world.play_sound(
+            Sound::EntityCopperGolemBecomeStatue,
+            SoundCategory::Neutral,
+            &entity.pos.load(),
+        );
+    }
+
     #[must_use]
     pub fn get_weather_state(&self) -> WeatherState {
         WeatherState::from_id(self.weather_state.load(Ordering::Relaxed))
@@ -227,6 +264,45 @@ impl Mob for CopperGolemEntity {
 
     fn as_custom_sound(&self) -> Option<&dyn crate::entity::custom_sound::CustomSound> {
         Some(self)
+    }
+
+    /// Vanilla `CopperGolem.updateWeathering`: -2 is waxed, -1 starts the timer, afterwards one oxidation stage per
+    /// 504000..552000 ticks; an oxidized golem standing in air may turn into a statue (0.58% per tick).
+    fn mob_tick(&self, _caller: &dyn EntityBase) {
+        let next = self.next_weathering_tick.load(Ordering::Relaxed);
+        if next == -2 {
+            return;
+        }
+        let entity = self.get_entity();
+        let world = entity.world.load();
+        let now = world.get_world_age();
+        if next == -1 {
+            self.next_weathering_tick.store(
+                now + i64::from(rand::random_range(504_000..=552_000)),
+                Ordering::Relaxed,
+            );
+            return;
+        }
+        let state = self.get_weather_state();
+        let oxidized = state == WeatherState::Oxidized;
+        if now >= next && !oxidized {
+            let new_state = state.next();
+            self.set_weather_state(new_state);
+            self.next_weathering_tick.store(
+                if new_state == WeatherState::Oxidized {
+                    0
+                } else {
+                    now + i64::from(rand::random_range(504_000..=552_000))
+                },
+                Ordering::Relaxed,
+            );
+        }
+        if oxidized {
+            let block_pos = entity.block_pos.load();
+            if world.get_block_state(&block_pos).is_air() && rand::random::<f32>() <= 0.0058 {
+                self.turn_to_statue(&world, &block_pos);
+            }
+        }
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {

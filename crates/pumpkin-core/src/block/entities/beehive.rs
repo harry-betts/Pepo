@@ -1,8 +1,23 @@
 use super::BlockEntity;
+use crate::world::World;
+use pumpkin_data::HorizontalFacingExt as _;
+use pumpkin_data::block_properties::BeeNestLikeProperties;
+use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
-use std::sync::Mutex;
+use pumpkin_util::math::vector3::Vector3;
+use pumpkin_world::world::BlockFlags;
+use std::sync::{Arc, Mutex};
+use uuid::Uuid;
+
+/// Vanilla `BeehiveBlockEntity.BeeReleaseStatus`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BeeReleaseStatus {
+    HoneyDelivered,
+    BeeReleased,
+    Emergency,
+}
 
 pub struct BeehiveBlockEntity {
     pub position: BlockPos,
@@ -45,6 +60,78 @@ impl BlockEntity for BeehiveBlockEntity {
             position,
             bees: Mutex::new(bees),
             flower_pos: Mutex::new(flower_pos),
+        }
+    }
+
+    /// Vanilla `BeehiveBlockEntity.serverTick` / `tickOccupants`: occupants age and leave once past their minimum time
+    /// (unless bees stay in the hive, or the front is blocked).
+    fn tick(&self, world: &Arc<World>) {
+        // Only the lock-protected list is touched here; world access happens after it is released.
+        let stay = world.bees_stay_in_hive(&self.position);
+        let mut due: Vec<(NbtCompound, i32)> = Vec::new();
+        let mut released_idx: Vec<usize> = Vec::new();
+        {
+            let mut guard = self
+                .bees
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(bees) = guard.as_mut() else {
+                return;
+            };
+            if bees.is_empty() {
+                return;
+            }
+            for (i, bee) in bees.iter_mut().enumerate() {
+                let NbtTag::Compound(c) = bee else {
+                    continue;
+                };
+                let ticks = c.get_int("ticks_in_hive").unwrap_or(0);
+                let min = c.get_int("min_ticks_in_hive").unwrap_or(0);
+                c.put_int("ticks_in_hive", ticks.saturating_add(1));
+                if ticks > min
+                    && !stay
+                    && let Some(data) = c.get_compound("entity_data")
+                {
+                    due.push((data.clone(), ticks));
+                    released_idx.push(i);
+                }
+            }
+        }
+        if due.is_empty() {
+            return;
+        }
+        let block = world.get_block(&self.position);
+        if !(block.id == pumpkin_data::Block::BEEHIVE.id || block.id == pumpkin_data::Block::BEE_NEST.id) {
+            return;
+        }
+        let flower_pos = *self
+            .flower_pos
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut removed: Vec<usize> = Vec::new();
+        for ((data, ticks), idx) in due.into_iter().zip(released_idx) {
+            let status = if data.get_bool("HasNectar").unwrap_or(false) {
+                BeeReleaseStatus::HoneyDelivered
+            } else {
+                BeeReleaseStatus::BeeReleased
+            };
+            if Self::release_occupant(world, &self.position, &data, ticks, status, flower_pos, None)
+            {
+                removed.push(idx);
+            }
+        }
+        if !removed.is_empty() {
+            let mut guard = self
+                .bees
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(bees) = guard.as_mut() {
+                for idx in removed.into_iter().rev() {
+                    if idx < bees.len() {
+                        bees.remove(idx);
+                    }
+                }
+            }
         }
     }
 
@@ -111,6 +198,111 @@ impl BlockEntity for BeehiveBlockEntity {
 }
 
 impl BeehiveBlockEntity {
+    /// Vanilla `BeehiveBlockEntity.releaseOccupant`. Returns whether the bee left the hive.
+    /// `angry_at` makes the released bee hostile to that player (emergency release by a bottle/shears user).
+    pub fn release_occupant(
+        world: &Arc<World>,
+        pos: &BlockPos,
+        entity_data: &NbtCompound,
+        ticks_in_hive: i32,
+        status: BeeReleaseStatus,
+        flower_pos: Option<BlockPos>,
+        angry_at: Option<Uuid>,
+    ) -> bool {
+        if status != BeeReleaseStatus::Emergency && world.bees_stay_in_hive(pos) {
+            return false;
+        }
+        let state_id = world.get_block_state_id(pos);
+        let block = world.get_block(pos);
+        if !(block.id == pumpkin_data::Block::BEEHIVE.id || block.id == pumpkin_data::Block::BEE_NEST.id) {
+            return false;
+        }
+        let mut props = BeeNestLikeProperties::from_state_id(state_id);
+        let offset = props.facing.to_block_direction().to_offset();
+        let front = pos.offset(offset);
+        let front_blocked = !world.get_block_state(&front).collision_shapes.is_empty();
+        if front_blocked && status != BeeReleaseStatus::Emergency {
+            return false;
+        }
+        let mut data = entity_data.clone();
+        for key in ["Air", "drowned", "FallDistance", "fall_distance", "Brain", "Passengers", "Leash"] {
+            data.child_tags.remove(key);
+        }
+        if status == BeeReleaseStatus::HoneyDelivered {
+            data.put_bool("HasNectar", false);
+        }
+        if let Some(target) = angry_at {
+            let end = world.get_world_age() + rand::random_range(400..=780);
+            data.put_long("anger_end_time", end);
+            data.put_uuid("angry_at", target);
+        }
+        if let Some(fp) = flower_pos
+            && !data.has("flower_pos")
+            && rand::random::<f32>() < 0.9
+        {
+            data.put("flower_pos", NbtTag::IntArray(vec![fp.0.x, fp.0.y, fp.0.z]));
+        }
+        let center = pos.to_centered_f64();
+        let Some(entity) = crate::entity::r#type::load_entity_from_nbt(&data, center, world)
+        else {
+            return false;
+        };
+        let width = f64::from(entity.get_entity().entity_type.dimension[0]);
+        let height = f64::from(entity.get_entity().entity_type.dimension[1]);
+        let d = if front_blocked { 0.0 } else { 0.55 + width / 2.0 };
+        let position = Vector3::new(
+            center.x + f64::from(offset.x) * d,
+            center.y - height / 2.0,
+            center.z + f64::from(offset.z) * d,
+        );
+        entity.get_entity().set_pos(position);
+        if status == BeeReleaseStatus::HoneyDelivered
+            && block.id == pumpkin_data::BlockId::BEEHIVE
+            && props.honey_level < 5
+        {
+            let mut increase: u8 = if rand::random_range(0..100) == 0 { 2 } else { 1 };
+            if props.honey_level + increase > 5 {
+                increase -= 1;
+            }
+            props.honey_level += increase;
+            world.set_block_state(pos, props.to_state_id(block), BlockFlags::NOTIFY_ALL);
+        }
+        world.play_sound(Sound::BlockBeehiveExit, SoundCategory::Blocks, &pos.to_f64());
+        world.spawn_entity(entity)
+    }
+
+    /// Vanilla `BeehiveBlockEntity.emptyAllLivingFromHive` with `EMERGENCY`: every occupant leaves, hostile to `player`.
+    pub fn release_all_emergency(&self, world: &Arc<World>, player: Option<Uuid>) {
+        let taken: Vec<NbtTag> = self
+            .bees
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
+        let flower_pos = *self
+            .flower_pos
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for bee in taken {
+            let NbtTag::Compound(c) = bee else {
+                continue;
+            };
+            let ticks = c.get_int("ticks_in_hive").unwrap_or(0);
+            if let Some(data) = c.get_compound("entity_data") {
+                Self::release_occupant(
+                    world,
+                    &self.position,
+                    data,
+                    ticks,
+                    BeeReleaseStatus::Emergency,
+                    flower_pos,
+                    player,
+                );
+            }
+        }
+    }
+
     pub const ID: &'static str = "minecraft:beehive";
     #[must_use]
     pub const fn new(position: BlockPos) -> Self {

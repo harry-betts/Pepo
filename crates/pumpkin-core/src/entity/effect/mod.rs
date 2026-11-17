@@ -134,10 +134,9 @@ impl NBTStorageInit for pumpkin_data::potion::Effect {
             warn!("Unable to read effect. Unknown effect type: {effect_id}");
             return None;
         };
-        let Some(show_icon) = nbt.get_byte("show_icon") else {
-            warn!("Unable to read effect. Show icon is not present");
-            return None;
-        };
+        // vanilla `MobEffectInstance.Details` codec: `show_icon` is optional and defaults to the particle flag.
+        let show_particles_flag = nbt.get_byte("show_particles").unwrap_or(1);
+        let show_icon = nbt.get_byte("show_icon").unwrap_or(show_particles_flag);
         let amplifier = nbt
             .get_byte("amplifier")
             .map(|b| b as u8)

@@ -407,6 +407,29 @@ impl Mob for ArmadilloEntity {
             }
         }
 
+        // Vanilla `ArmadilloScareDetector` sensor + `ArmadilloRollUp` behavior: an undead, sprinting player or mounted
+        // player within 7x2x7 makes an idle armadillo roll up (checked every 20 ticks here, vanilla scans every 80).
+        if self.get_state() == ArmadilloState::Idle
+            && entity.tick_count.load(Ordering::Relaxed) % 20 == 1
+            && self.can_stay_rolled_up()
+        {
+            let area = entity.bounding_box.load().expand(
+                SCARE_DISTANCE_HORIZONTAL,
+                SCARE_DISTANCE_VERTICAL,
+                SCARE_DISTANCE_HORIZONTAL,
+            );
+            let scared = world.get_entities_at_box(&area).iter().any(|other| {
+                other.get_entity().entity_id != entity.entity_id
+                    && other.get_living_entity().is_some()
+                    && self.is_scared_by(other.as_ref())
+            });
+            if scared {
+                self.danger_detected_recently_ticks
+                    .store(SCARE_CHECK_INTERVAL, Ordering::Relaxed);
+                self.roll_up();
+            }
+        }
+
         let state = self.get_state();
         let ticks_in_state = self.in_state_ticks.load(Ordering::Relaxed);
 

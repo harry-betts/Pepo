@@ -1960,6 +1960,11 @@ pub trait Mob: EntityBase + Send + Sync {
 
     fn base_tick(&self) {}
 
+    /// True when the mob runs its own air supply logic in `base_tick` (water animals), so the generic one is skipped.
+    fn air_supply_managed(&self) -> bool {
+        false
+    }
+
     fn travel(&self, _caller: &dyn EntityBase) -> bool {
         false
     }

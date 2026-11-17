@@ -114,11 +114,63 @@ impl CreeperEntity {
             .store(true, Ordering::Relaxed);
         let world = entity.world.load();
         let pos = entity.pos.load();
+        let charged = self.charged.load(Ordering::Relaxed);
+        // Vanilla `Creeper.canDropMobsSkull` (one head per charged creeper): remember who is already dead.
+        let reach = f64::from(radius * multiplier) + 1.0;
+        let area = pumpkin_util::math::boundingbox::BoundingBox::new(
+            pumpkin_util::math::vector3::Vector3::new(pos.x - reach, pos.y - reach, pos.z - reach),
+            pumpkin_util::math::vector3::Vector3::new(pos.x + reach, pos.y + reach, pos.z + reach),
+        );
+        let already_dead: Vec<i32> = if charged {
+            world
+                .get_entities_at_box(&area)
+                .iter()
+                .filter(|e| {
+                    e.get_living_entity()
+                        .is_some_and(|l| l.health.load() <= 0.0)
+                })
+                .map(|e| e.get_entity().entity_id)
+                .collect()
+        } else {
+            Vec::new()
+        };
         world.explode(
             pos,
             radius * multiplier,
             crate::world::ExplosionInteraction::Mob,
         );
+        if charged {
+            for victim in world.get_entities_at_box(&area) {
+                let victim_entity = victim.get_entity();
+                if victim_entity.entity_id == entity.entity_id
+                    || already_dead.contains(&victim_entity.entity_id)
+                    || !victim.get_living_entity().is_some_and(|l| l.health.load() <= 0.0)
+                {
+                    continue;
+                }
+                let t = victim_entity.entity_type;
+                let head = if t == &EntityType::ZOMBIE
+                    || t == &EntityType::HUSK
+                    || t == &EntityType::DROWNED
+                    || t == &EntityType::ZOMBIE_VILLAGER
+                    || t == &EntityType::ZOMBIFIED_PIGLIN
+                {
+                    &Item::ZOMBIE_HEAD
+                } else if t == &EntityType::SKELETON {
+                    &Item::SKELETON_SKULL
+                } else if t == &EntityType::WITHER_SKELETON {
+                    &Item::WITHER_SKELETON_SKULL
+                } else if t == &EntityType::CREEPER {
+                    &Item::CREEPER_HEAD
+                } else if t == &EntityType::PIGLIN {
+                    &Item::PIGLIN_HEAD
+                } else {
+                    continue;
+                };
+                world.drop_stack(&victim_entity.block_pos.load(), ItemStack::new(1, head));
+                break;
+            }
+        }
         // TODO: spawn area effect cloud with potion effects
         entity.remove();
     }
