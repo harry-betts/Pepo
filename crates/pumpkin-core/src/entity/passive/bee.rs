@@ -309,6 +309,35 @@ impl Mob for BeeEntity {
         &self.mob_entity
     }
 
+    /// Vanilla `Bee.doHurtTarget`: a successful sting poisons a living target and spends the stinger.
+    fn do_hurt_target(&self, target: &dyn EntityBase) -> bool {
+        let hit = self.mob_entity.try_attack(self.get_entity(), target);
+        if hit {
+            let world = self.get_entity().world.load_full();
+            let seconds = match world.level_info.load().difficulty {
+                pumpkin_util::Difficulty::Normal => 10,
+                pumpkin_util::Difficulty::Hard => 18,
+                _ => 0,
+            };
+            if seconds > 0
+                && let Some(living) = target.get_living_entity()
+            {
+                living.add_effect(pumpkin_data::potion::Effect {
+                    effect_type: &pumpkin_data::effect::StatusEffect::POISON,
+                    duration: seconds * 20,
+                    amplifier: 0,
+                    ambient: false,
+                    show_particles: true,
+                    show_icon: true,
+                    blend: false,
+                });
+            }
+            self.set_has_stung(true);
+            self.stop_being_angry();
+        }
+        hit
+    }
+
     fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
         if self.has_stung() {
             let time = self.time_since_sting.fetch_add(1, Ordering::Relaxed) + 1;

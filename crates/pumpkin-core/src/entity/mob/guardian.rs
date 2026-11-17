@@ -2,6 +2,8 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Weak};
 
 use pumpkin_data::entity::EntityType;
+use pumpkin_util::math::vector3::Vector3;
+use rand::RngExt;
 use pumpkin_data::{damage::DamageType, sound::Sound};
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
@@ -39,6 +41,24 @@ fn outside_melee_range(hunter: &dyn Mob, target: &LivingEntity, _world: &World) 
 pub const GUARDIAN_HUNTS: &[Hunt] =
     &[Hunt::new(1, GUARDIAN_PREY, true).matching(outside_melee_range)];
 
+/// Vanilla `Guardian.aiStep` for a guardian out of water: it flops with a random hop.
+pub fn flop_on_land(entity: &Entity) {
+    if !entity.is_alive()
+        || entity.touching_water.load(Ordering::Relaxed)
+        || !entity.on_ground.load(Ordering::Relaxed)
+    {
+        return;
+    }
+    let mut rng = rand::rng();
+    let velocity = entity.velocity.load();
+    entity.set_velocity(Vector3::new(
+        velocity.x + f64::from(rng.random::<f32>() * 2.0 - 1.0) * 0.4,
+        0.5,
+        velocity.z + f64::from(rng.random::<f32>() * 2.0 - 1.0) * 0.4,
+    ));
+    entity.on_ground.store(false, Ordering::Relaxed);
+}
+
 pub struct GuardianEntity {
     pub mob_entity: MobEntity,
 }
@@ -57,6 +77,10 @@ impl GuardianEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            goal_selector.add_goal(
+                3,
+                Box::new(crate::entity::ai::goal::guardian_attack::GuardianAttackGoal::new(false)),
+            );
             goal_selector.add_goal(4, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(
                 5,
@@ -97,6 +121,10 @@ impl CustomSound for GuardianEntity {
 impl Mob for GuardianEntity {
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
+    }
+
+    fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
+        flop_on_land(&self.mob_entity.living_entity.entity);
     }
 
     fn on_damage(&self, _damage_type: DamageType, source: Option<&dyn EntityBase>) {

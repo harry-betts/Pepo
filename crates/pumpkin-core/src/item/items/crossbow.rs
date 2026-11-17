@@ -201,6 +201,10 @@ impl CrossbowItem {
         for item in drawn {
             let mut arrow_nbt = pumpkin_nbt::compound::NbtCompound::new();
             item.write_item_stack(&mut arrow_nbt);
+            // `ItemStackTemplate.CODEC` leaves out a count of 1
+            if item.item_count == 1 {
+                arrow_nbt.child_tags.remove("count");
+            }
             charged_nbts.push(arrow_nbt);
         }
 

@@ -38,6 +38,10 @@ impl ElderGuardianEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            goal_selector.add_goal(
+                3,
+                Box::new(crate::entity::ai::goal::guardian_attack::GuardianAttackGoal::new(true)),
+            );
             goal_selector.add_goal(4, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(
                 5,
@@ -63,6 +67,7 @@ impl Mob for ElderGuardianEntity {
         if !entity.is_alive() {
             return;
         }
+        crate::entity::mob::guardian::flop_on_land(entity);
 
         if (entity.tick_count.load(Ordering::Relaxed) + entity.entity_id) % EFFECT_INTERVAL == 0 {
             let pos = entity.pos.load();

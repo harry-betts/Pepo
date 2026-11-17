@@ -25,21 +25,8 @@ impl ItemMetadata for LeadItem {
     }
 }
 
-impl ItemBehaviour for LeadItem {
-    fn use_on_block(
-        &self,
-        _item: &mut ItemStack,
-        player: &Player,
-        location: BlockPos,
-        _face: BlockDirection,
-        _cursor_pos: Vector3<f32>,
-        block: &Block,
-        _server: &Server,
-    ) -> BlockActionResult {
-        if !block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_FENCES) {
-            return BlockActionResult::Pass;
-        }
-
+/// Vanilla `LeadItem.bindPlayerMobs`: ties every mob the player leads to the fence knot.
+pub fn bind_player_mobs(player: &Player, location: BlockPos) -> bool {
         let world = player.world();
         let center = Vector3::new(
             f64::from(location.0.x) + 0.5,
@@ -87,9 +74,29 @@ impl ItemBehaviour for LeadItem {
             }
         }
 
-        if any_leashed {
-            world.play_sound(Sound::ItemLeadTied, SoundCategory::Neutral, &center);
-            world.emit_game_event(GameEvent::BlockAttach.name(), center);
+    if any_leashed {
+        world.play_sound(Sound::ItemLeadTied, SoundCategory::Neutral, &center);
+        world.emit_game_event(GameEvent::BlockAttach.name(), center);
+    }
+    any_leashed
+}
+
+impl ItemBehaviour for LeadItem {
+    fn use_on_block(
+        &self,
+        _item: &mut ItemStack,
+        player: &Player,
+        location: BlockPos,
+        _face: BlockDirection,
+        _cursor_pos: Vector3<f32>,
+        block: &Block,
+        _server: &Server,
+    ) -> BlockActionResult {
+        if !block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_FENCES) {
+            return BlockActionResult::Pass;
+        }
+
+        if bind_player_mobs(player, location) {
             BlockActionResult::SuccessServer
         } else {
             BlockActionResult::Pass

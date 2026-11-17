@@ -72,7 +72,16 @@ impl EntityBase for SnowballEntity {
             let is_blaze = entity.get_entity().entity_type.id == EntityType::BLAZE.id;
             let damage = if is_blaze { 3.0 } else { 0.0 }; // Only damage blazes
 
-            entity.damage(entity.as_ref(), damage, DamageType::THROWN);
+            // Vanilla `Snowball.onHitEntity`: `damageSources().thrown(this, getOwner())`.
+            let owner = self.get_owner_entity();
+            entity.damage_with_context(
+                entity.as_ref(),
+                damage,
+                DamageType::THROWN,
+                None,
+                Some(self),
+                owner.as_deref(),
+            );
         }
     }
 }

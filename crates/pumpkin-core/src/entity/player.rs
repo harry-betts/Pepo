@@ -674,6 +674,8 @@ pub struct Player {
     pub ping: AtomicU32,
     /// The amount of ticks since the player's last attack.
     pub last_attacked_ticks: AtomicU32,
+    /// Vanilla `Player.lastItemInMainHand`: a main-hand change to another item resets the attack strength ticker.
+    last_item_in_main_hand: std::sync::Mutex<ItemStack>,
     /// The player's last known experience level.
     pub last_sent_xp: AtomicI32,
     pub last_sent_health: AtomicI32,
@@ -1027,6 +1029,7 @@ impl Player {
             last_action_time: AtomicCell::new(std::time::Instant::now()),
             ping: AtomicU32::new(0),
             last_attacked_ticks: AtomicU32::new(0),
+            last_item_in_main_hand: std::sync::Mutex::new(ItemStack::EMPTY.clone()),
             client_loaded: AtomicBool::new(initially_loaded),
             bedrock_spawned: AtomicBool::new(false),
             client_loaded_timeout: AtomicU32::new(if initially_loaded { 0 } else { 60 }),
@@ -2008,6 +2011,23 @@ impl Player {
             server.plugin_manager.fire_blocking(&server, &mut event);
         }
         result
+    }
+
+    /// Plays the item's `break_sound` component (or the default item break sound) at the player.
+    /// Used by item paths that damage the stack directly (tools used on blocks and entities).
+    pub fn play_item_break_sound(&self, stack: &ItemStack) {
+        let sound = stack
+            .get_data_component::<pumpkin_data::data_component_impl::BreakSoundImpl>()
+            .and_then(|bs| match bs.sound {
+                pumpkin_data::data_component_impl::IdOr::Id(s) => Some(s),
+                pumpkin_data::data_component_impl::IdOr::Value(_) => None,
+            })
+            .unwrap_or(pumpkin_data::sound::Sound::EntityItemBreak);
+        self.world().play_sound(
+            sound,
+            pumpkin_data::sound::SoundCategory::Players,
+            &self.living_entity.entity.pos.load(),
+        );
     }
 
     /// Applies `amount` durability damage to the item in `slot`.
@@ -3345,6 +3365,19 @@ impl Player {
             }
         }
         self.last_attacked_ticks.fetch_add(1, Ordering::Relaxed);
+        {
+            let main_hand = self.inventory().held_item();
+            let mut last = self
+                .last_item_in_main_hand
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !main_hand.are_equal(&last) {
+                if main_hand.item.id != last.item.id {
+                    self.last_attacked_ticks.store(0, Ordering::Relaxed);
+                }
+                *last = main_hand;
+            }
+        }
 
         self.living_entity.tick(self, server);
 
@@ -5660,7 +5693,6 @@ impl Player {
             crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilled,
         );
         crate::entity::mob::neutral::tell_neutral_mobs_player_died(self, &self.world());
-        let block_pos = self.position().to_block_pos();
         // Vanilla `ServerPlayer` records the containing (floored) block
         // position on death for the recovery compass.
         *self
@@ -5671,17 +5703,36 @@ impl Player {
             BlockPos::floored_v(self.position()),
         ));
 
+        // A dead player must not keep a container open (items would stay locked to a menu
+        // the client can no longer see). The player's own menu is left alone.
+        let has_foreign_screen = !self
+            .current_screen_handler
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_any()
+            .is::<PlayerScreenHandler>();
+        if has_foreign_screen {
+            self.close_handled_screen();
+        }
+
         let keep_inventory = { self.world().level_info.load().game_rules.keep_inventory };
 
         if !keep_inventory {
-            let mut main_inv = self
-                .inventory()
-                .main_inventory
-                .write()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for item in main_inv.iter_mut() {
-                if !item.is_empty() {
-                    let stack = std::mem::replace(item, ItemStack::EMPTY.clone());
+            // Vanilla `Player.dropEquipment`: `destroyVanishingCursedItems` over every slot, then
+            // `Inventory.dropAll` (main slots, then armour and offhand), each thrown randomly.
+            let inventory = self.inventory();
+            let slots = Inventory::size(&**inventory);
+            for slot in 0..slots {
+                if crate::entity::living::prevents_equipment_drop(&inventory.get_slot(slot)) {
+                    inventory.set_slot(slot, ItemStack::EMPTY.clone());
+                }
+            }
+            for slot in 0..slots {
+                let stack = inventory.get_slot(slot);
+                if !stack.is_empty() {
+                    inventory.set_slot(slot, ItemStack::EMPTY.clone());
                     self.increment_stat(
                         statistics::StatisticCategory::Dropped,
                         stack.item.id as i32,
@@ -5691,7 +5742,7 @@ impl Player {
                         statistics::CustomStatistic::Drop,
                         stack.item_count as i32,
                     );
-                    self.world().drop_stack(&block_pos, stack);
+                    self.drop_item_randomly(stack);
                 }
             }
         }
@@ -5868,6 +5919,31 @@ impl Player {
                 | pumpkin_world::world::BlockFlags::NOTIFY_ALL
         };
 
+        // Vanilla BeehiveBlock.playerDestroy: silk-touch break of a nest fires bee_nest_destroyed.
+        if (block.id == pumpkin_data::Block::BEEHIVE.id || block.id == pumpkin_data::Block::BEE_NEST.id)
+            && held.get_enchantment_level(&pumpkin_data::Enchantment::SILK_TOUCH) > 0
+        {
+            let num_bees = world
+                .get_block_entity(position)
+                .and_then(|be| {
+                    be.as_any()
+                        .downcast_ref::<crate::block::entities::beehive::BeehiveBlockEntity>()
+                        .and_then(|hive| {
+                            hive.bees
+                                .lock()
+                                .ok()
+                                .and_then(|bees| bees.as_ref().map(Vec::len))
+                        })
+                })
+                .unwrap_or(0);
+            self.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::BeeNestDestroyed {
+                    block_id: format!("minecraft:{}", block.name),
+                    num_bees_inside: i32::try_from(num_bees).unwrap_or(0),
+                },
+            );
+        }
+
         let new_state = world.break_block(position, Some(self), flags);
         if new_state.is_some() {
             if let Some(server) = &server {
@@ -6027,6 +6103,20 @@ impl Player {
         );
 
         // TODO: Merge stacks together
+        let item_entity = Arc::new(ItemEntity::new_with_velocity(
+            entity, item_stack, velocity, 40,
+        ));
+        self.world().spawn_entity(item_entity);
+    }
+
+    /// Vanilla `LivingEntity.createItemStackToDrop(stack, true, false)`: thrown in a random direction.
+    fn drop_item_randomly(&self, item_stack: ItemStack) {
+        let item_pos = self.living_entity.entity.pos.load()
+            + Vector3::new(0.0, self.living_entity.entity.get_eye_height() - 0.3, 0.0);
+        let entity = Entity::new(self.world(), item_pos, &EntityType::ITEM);
+        let strength = f64::from(rand::random::<f32>() * 0.5);
+        let angle = f64::from(rand::random::<f32>()) * TAU;
+        let velocity = Vector3::new(-angle.sin() * strength, 0.2, angle.cos() * strength);
         let item_entity = Arc::new(ItemEntity::new_with_velocity(
             entity, item_stack, velocity, 40,
         ));
@@ -8030,7 +8120,7 @@ impl EntityBase for Player {
         {
             return display_name.clone();
         }
-        let name = self.get_name();
+        let name = EntityBase::format_name_for_team(self, self.get_name());
         let name_clone = name.clone();
         let mut name = name.click_event(ClickEvent::SuggestCommand {
             command: format!("/tell {} ", self.gameprofile.name.clone()).into(),
@@ -8339,7 +8429,12 @@ impl EntityBase for Player {
     }
 
     fn get_experience_reward(&self, _killer: Option<&dyn EntityBase>) -> u32 {
-        // vanilla: min(level * 7, 100)
+        // vanilla `getBaseExperienceReward`: min(level * 7, 100), nothing with keepInventory or in spectator
+        if self.world().level_info.load().game_rules.keep_inventory
+            || self.gamemode.load() == GameMode::Spectator
+        {
+            return 0;
+        }
         let level = self.experience_level.load(Ordering::Relaxed);
         (level * 7).min(100) as u32
     }

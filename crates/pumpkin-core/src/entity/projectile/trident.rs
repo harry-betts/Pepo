@@ -30,6 +30,11 @@ pub struct TridentEntity {
     pub shake_time: AtomicU8,
     pub has_hit: AtomicBool,
     pub last_block_pos: Arc<std::sync::RwLock<Option<BlockPos>>>,
+    /// Vanilla `ThrownTrident.dealtDamage`: set by an entity hit or after 4 ticks in the ground.
+    pub dealt_damage: AtomicBool,
+    /// Vanilla `AbstractArrow` no-physics flag, set while a loyal trident returns.
+    pub no_physics: AtomicBool,
+    return_ticks: AtomicU32,
 }
 
 impl TridentEntity {
@@ -52,6 +57,9 @@ impl TridentEntity {
             shake_time: AtomicU8::new(0),
             has_hit: AtomicBool::new(false),
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
+            dealt_damage: AtomicBool::new(false),
+            no_physics: AtomicBool::new(false),
+            return_ticks: AtomicU32::new(0),
         }
     }
 
@@ -77,6 +85,9 @@ impl TridentEntity {
             shake_time: AtomicU8::new(0),
             has_hit: AtomicBool::new(false),
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
+            dealt_damage: AtomicBool::new(false),
+            no_physics: AtomicBool::new(false),
+            return_ticks: AtomicU32::new(0),
         }
     }
 
@@ -132,6 +143,78 @@ impl TridentEntity {
         );
     }
 
+    /// Vanilla `EnchantmentHelper.getTridentReturnToOwnerAcceleration` (loyalty level).
+    fn loyalty(&self) -> u32 {
+        self.item_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_data_component::<pumpkin_data::data_component_impl::EnchantmentsImpl>()
+            .map_or(0, |enchantments| {
+                enchantments
+                    .enchantment
+                    .iter()
+                    .filter(|(e, _)| **e == pumpkin_data::Enchantment::LOYALTY)
+                    .map(|(_, level)| (*level).max(0) as u32)
+                    .sum()
+            })
+    }
+
+    /// Vanilla `ThrownTrident.tick` head: loyalty pulls the trident back to a valid owner.
+    /// Returns false when the trident was discarded.
+    fn tick_loyalty(&self, entity: &Entity) -> bool {
+        if self.in_ground_time.load(Ordering::Relaxed) > 4 {
+            self.dealt_damage.store(true, Ordering::Relaxed);
+        }
+        let loyalty = self.loyalty();
+        if loyalty == 0
+            || !(self.dealt_damage.load(Ordering::Relaxed) || self.no_physics.load(Ordering::Relaxed))
+        {
+            return true;
+        }
+        let world = entity.world.load();
+        let Some(owner) = self.owner.get(&world) else {
+            return true;
+        };
+        let owner_entity = owner.get_entity();
+        // `isAcceptibleReturnOwner`: alive, and a player owner must not be a spectator
+        let acceptable = owner_entity.is_alive()
+            && owner
+                .get_player()
+                .is_none_or(|p| p.gamemode.load() != pumpkin_util::GameMode::Spectator);
+        if !acceptable {
+            if matches!(self.pickup, ArrowPickup::Allowed) {
+                let stack = self
+                    .item_stack
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone();
+                entity.spawn_at_location(stack);
+            }
+            entity.remove();
+            return false;
+        }
+        let pos = entity.pos.load();
+        let to_owner = owner_entity.get_eye_pos().sub(&pos);
+        if owner.get_player().is_none()
+            && pos.sub(&owner_entity.get_eye_pos()).length()
+                < f64::from(owner_entity.entity_dimension.load().width) + 1.0
+        {
+            entity.remove();
+            return false;
+        }
+        self.no_physics.store(true, Ordering::Relaxed);
+        self.in_ground.store(false, Ordering::Relaxed);
+        let level = f64::from(loyalty);
+        entity.set_pos(Vector3::new(pos.x, to_owner.y.mul_add(0.015 * level, pos.y), pos.z));
+        let v = entity.velocity.load().multiply(0.95, 0.95, 0.95);
+        let pull = to_owner.normalize().multiply(0.05 * level, 0.05 * level, 0.05 * level);
+        entity.velocity.store(v.add(&pull));
+        if self.return_ticks.fetch_add(1, Ordering::Relaxed) == 0 {
+            world.play_sound(Sound::ItemTridentReturn, SoundCategory::Neutral, &entity.pos.load());
+        }
+        true
+    }
+
     fn should_skip_collision(&self, self_ent: &Entity, other: &Arc<dyn EntityBase>) -> bool {
         let other_ent = other.get_entity();
 
@@ -165,6 +248,9 @@ impl EntityBase for TridentEntity {
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
+        if !self.tick_loyalty(entity) {
+            return;
+        }
         self.owner.check_left_owner(entity);
 
         // Handle shake time
@@ -197,6 +283,7 @@ impl EntityBase for TridentEntity {
         // Move trident
         let new_pos = start_pos.add(&velocity);
         entity.set_pos(new_pos);
+        let no_physics = self.no_physics.load(Ordering::Relaxed);
 
         // Broadcast velocity update
         let packet = CEntityVelocity::new(entity.entity_id.into(), velocity);
@@ -267,8 +354,9 @@ impl EntityBase for TridentEntity {
             }
         }
 
-        // Handle hit
-        if let Some(h) = hit
+        // Handle hit (a returning trident has no physics: it moves without hits)
+        if !no_physics
+            && let Some(h) = hit
             && !self.has_hit.swap(true, Ordering::SeqCst)
         {
             caller.on_hit(h);
@@ -281,7 +369,7 @@ impl EntityBase for TridentEntity {
             Self::AIR_INERTIA
         });
         let mut v = entity.velocity.load().multiply(inertia, inertia, inertia);
-        if !self.in_ground.load(Ordering::Relaxed) {
+        if !no_physics && !self.in_ground.load(Ordering::Relaxed) {
             v.y -= Self::GRAVITY;
         }
         entity.velocity.store(v);
@@ -372,7 +460,17 @@ impl EntityBase for TridentEntity {
                 }
 
                 let damage_val = damage as f32;
-                target.damage(&*target, damage_val, DamageType::TRIDENT);
+                // vanilla `damageSources().trident(this, owner)`; the trident counts as having dealt damage
+                self.dealt_damage.store(true, Ordering::Relaxed);
+                let owner = self.owner.get(&world);
+                target.damage_with_context(
+                    &*target,
+                    damage_val,
+                    DamageType::TRIDENT,
+                    None,
+                    Some(self),
+                    owner.as_deref(),
+                );
 
                 // Play hit sound
                 let sound_packet = CSoundEffect::new(
@@ -386,8 +484,13 @@ impl EntityBase for TridentEntity {
                 let chunk_pos = entity.chunk_pos.load();
                 world.broadcast_to_chunk(chunk_pos, &sound_packet);
 
-                // Standard bounce/fall-back behavior
-                entity.velocity.store(Vector3::new(0.0, -0.1, 0.0));
+                // vanilla `deflect(ProjectileDeflection.REVERSE, .., (0.02, 0.2, 0.02))`: motion * -0.5 * that
+                let v = entity.velocity.load();
+                entity.velocity.store(Vector3::new(v.x * -0.01, v.y * -0.1, v.z * -0.01));
+                entity.set_rotation(
+                    entity.yaw.load() + rand::random::<f32>().mul_add(20.0, 170.0),
+                    entity.pitch.load(),
+                );
                 self.has_hit.store(false, Ordering::Relaxed); // Let it hit the ground
             }
         }
@@ -398,14 +501,28 @@ impl EntityBase for TridentEntity {
     }
 
     fn on_player_collision(&self, player: &Arc<Player>) {
-        // Can only pick up when on the ground
-        if !self.in_ground.load(Ordering::Relaxed) {
+        // vanilla `ThrownTrident.playerTouch`: only the owner (or anyone for an ownerless trident);
+        // `AbstractArrow.playerTouch`: in the ground or returning, and not shaking
+        let world = self.entity.world.load();
+        let owned_by_player = self
+            .owner
+            .get(&world)
+            .is_some_and(|o| o.get_entity().entity_uuid == player.gameprofile.id);
+        if !(owned_by_player || self.owner.get(&world).is_none()) {
+            return;
+        }
+        let no_physics = self.no_physics.load(Ordering::Relaxed);
+        if !(self.in_ground.load(Ordering::Relaxed) || no_physics)
+            || self.shake_time.load(Ordering::Relaxed) > 0
+        {
             return;
         }
 
+        // `ThrownTrident.tryPickup`: the pickup rule, or a returning trident reaching its owner
+        let returning_to_owner = no_physics && owned_by_player;
         match self.pickup {
-            ArrowPickup::Disallowed => return,
-            ArrowPickup::CreativeOnly if !player.is_creative() => return,
+            ArrowPickup::Disallowed if !returning_to_owner => return,
+            ArrowPickup::CreativeOnly if !player.is_creative() && !returning_to_owner => return,
             _ => {}
         }
 

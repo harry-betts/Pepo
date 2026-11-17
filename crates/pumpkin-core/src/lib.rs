@@ -616,7 +616,11 @@ impl PumpkinServer {
             error!("Error saving all players advancements during shutdown: {e}");
         }
 
-        let kick_message = TextComponent::text("Server stopped");
+        // Vanilla kicks with the translatable "Server closed" message.
+        let kick_message = TextComponent::translate(
+            pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_SERVER_SHUTDOWN,
+            Vec::<TextComponent>::new(),
+        );
         for player in self.server.get_all_players() {
             player.kick(DisconnectReason::Shutdown, &kick_message);
         }

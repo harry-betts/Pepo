@@ -17,9 +17,10 @@ use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
     ai::goal::{
-        breed::BreedGoal, escape_danger::EscapeDangerGoal, follow_parent::FollowParentGoal,
+        Controls, Goal, breed::BreedGoal, escape_danger::EscapeDangerGoal, follow_parent::FollowParentGoal,
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
-        tempt::TemptGoal, wander_around::WanderAroundGoal,
+        melee_attack::MeleeAttackGoal, revenge::RevengeGoal, tempt::TemptGoal,
+        wander_around::WanderAroundGoal,
     },
     mob::{Mob, MobEntity},
     passive::animal::Animal,
@@ -102,6 +103,51 @@ impl PandaGene {
     }
 }
 
+fn is_aggressive_panda(mob: &dyn Mob) -> bool {
+    mob.cast_any()
+        .downcast_ref::<PandaEntity>()
+        .is_some_and(|panda| panda.get_main_gene() == PandaGene::Aggressive)
+}
+
+/// Vanilla `PandaHurtByTargetGoal`: only an aggressive panda retaliates.
+struct PandaRevengeGoal {
+    inner: RevengeGoal,
+}
+
+impl Goal for PandaRevengeGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        is_aggressive_panda(mob) && self.inner.can_start(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.inner.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.inner.start(mob);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.inner.stop(mob);
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        self.inner.tick(mob);
+    }
+
+    fn should_run_every_tick(&self) -> bool {
+        self.inner.should_run_every_tick()
+    }
+
+    fn can_stop(&self) -> bool {
+        self.inner.can_stop()
+    }
+
+    fn controls(&self) -> Controls {
+        self.inner.controls()
+    }
+}
+
 pub struct PandaEntity {
     pub mob_entity: MobEntity,
     pub ageable_data: AgeableData,
@@ -148,6 +194,10 @@ impl PandaEntity {
                     false,
                 )),
             );
+            goal_selector.add_goal(
+                4,
+                Box::new(MeleeAttackGoal::new(1.2, true).gated_by(is_aggressive_panda)),
+            );
             goal_selector.add_goal(4, Box::new(FollowParentGoal::new(1.25)));
             goal_selector.add_goal(6, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(
@@ -155,6 +205,16 @@ impl PandaEntity {
                 LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 6.0),
             );
             goal_selector.add_goal(8, Box::new(RandomLookAroundGoal::default()));
+        };
+
+        {
+            let target_selector = &mob_arc.mob_entity.target_selector;
+            target_selector.add_goal(
+                1,
+                Box::new(PandaRevengeGoal {
+                    inner: RevengeGoal::new(true).alerting_others(),
+                }),
+            );
         };
 
         mob_arc

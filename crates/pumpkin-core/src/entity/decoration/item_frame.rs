@@ -3,6 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::entity::player::Player;
 use crate::entity::{Entity, EntityBase, living::LivingEntity};
+use crate::server::Server;
+use pumpkin_data::Block;
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::BlockDirection;
 use pumpkin_data::damage::DamageType;
@@ -227,6 +229,17 @@ impl ItemFrameEntity {
         }
     }
 
+    /// The block it hangs on must still be solid (or a repeater/comparator for wall frames).
+    fn survives(&self) -> bool {
+        let facing = self.get_facing();
+        let world = self.entity.world.load();
+        let pos = self.entity.block_pos.load();
+        let wall = pos.offset(facing.opposite().to_offset());
+        let (block, state) = world.get_block_and_state(&wall);
+        state.is_solid()
+            || (facing.is_horizontal() && (block == &Block::REPEATER || block == &Block::COMPARATOR))
+    }
+
     pub fn drop_item(&self, caused_by: Option<&dyn EntityBase>, with_frame: bool) {
         if self.is_fixed() {
             return;
@@ -437,6 +450,18 @@ impl EntityBase for ItemFrameEntity {
             self.entity.remove();
         }
         true
+    }
+
+    fn tick(&self, caller: &dyn EntityBase, server: &Server) {
+        self.entity.tick(caller, server);
+        // Vanilla `HangingEntity.tick`: re-check support every 100 ticks.
+        if self.entity.tick_count.load(Ordering::Relaxed) % 100 == 0
+            && self.entity.is_alive()
+            && !self.survives()
+        {
+            self.drop_item(None, true);
+            self.entity.remove();
+        }
     }
 
     fn cast_any(&self) -> &dyn std::any::Any {

@@ -5,11 +5,15 @@ use pumpkin_data::BlockState;
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::tag::{self, Taggable};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
 
+use crate::entity::ai::goal::{Controls, Goal};
+use crate::entity::ai::pathfinder::NavigatorGoal;
+use crate::entity::ai::util::default_random_pos;
 use crate::entity::mob::spawn::SpawnGroupData;
 use crate::entity::{
     Entity, EntityBase,
@@ -84,6 +88,7 @@ impl HoglinEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            goal_selector.add_goal(1, Box::new(HoglinRepelGoal::new()));
             goal_selector.add_goal(4, Box::new(MeleeAttackGoal::new(1.0, true)));
             goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(
@@ -282,4 +287,95 @@ pub fn throw_target(attacker: &Entity, target: &dyn EntityBase) {
         0.5,
         vel.z + (dz / dist) * 0.5,
     ));
+}
+
+/// Vanilla hoglin brain `NEAREST_REPELLENT` sensor plus the retreat activity: a hoglin within 8
+/// blocks (4 vertically) of a hoglin repellent (warped fungus, nether portal, respawn anchor)
+/// walks away from it instead of attacking.
+pub struct HoglinRepelGoal {
+    scan_cooldown: i32,
+    repellent: Option<BlockPos>,
+    target: Option<Vector3<f64>>,
+}
+
+impl HoglinRepelGoal {
+    const HORIZONTAL: i32 = 8;
+    const VERTICAL: i32 = 4;
+    const SCAN_INTERVAL: i32 = 10;
+
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            scan_cooldown: 0,
+            repellent: None,
+            target: None,
+        }
+    }
+
+    fn scan(mob: &dyn Mob) -> Option<BlockPos> {
+        let entity = mob.get_entity();
+        let world = entity.world.load();
+        let center = entity.block_pos.load();
+        let mut best: Option<(i32, BlockPos)> = None;
+        for dy in -Self::VERTICAL..=Self::VERTICAL {
+            for dx in -Self::HORIZONTAL..=Self::HORIZONTAL {
+                for dz in -Self::HORIZONTAL..=Self::HORIZONTAL {
+                    let pos = BlockPos::new(center.0.x + dx, center.0.y + dy, center.0.z + dz);
+                    let (block, _) = world.get_block_and_state(&pos);
+                    if !block.has_tag(&tag::Block::MINECRAFT_HOGLIN_REPELLENTS) {
+                        continue;
+                    }
+                    let dist = dx * dx + dy * dy + dz * dz;
+                    if best.is_none_or(|(d, _)| dist < d) {
+                        best = Some((dist, pos));
+                    }
+                }
+            }
+        }
+        best.map(|(_, pos)| pos)
+    }
+}
+
+impl Default for HoglinRepelGoal {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Goal for HoglinRepelGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        self.scan_cooldown -= 1;
+        if self.scan_cooldown <= 0 {
+            self.scan_cooldown = Self::SCAN_INTERVAL;
+            self.repellent = Self::scan(mob);
+        }
+        let Some(repellent) = self.repellent else {
+            return false;
+        };
+        let away = repellent.to_f64();
+        self.target = default_random_pos::get_pos_away(mob, 8, 4, away);
+        self.target.is_some()
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        !mob.is_navigator_idle()
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        if let Some(target) = self.target {
+            let pos = mob.get_entity().pos.load();
+            mob.get_mob_entity()
+                .steered()
+                .navigator()
+                .set_progress(NavigatorGoal::new(pos, target, 1.0));
+        }
+    }
+
+    fn stop(&mut self, _mob: &dyn Mob) {
+        self.target = None;
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::MOVE
+    }
 }
