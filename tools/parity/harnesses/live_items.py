@@ -400,6 +400,75 @@ def dye_wax_sign_copper(S):
     S.record(bot, "Inventory")
 
 
+def _raw_click(S, bot, tick, state, slot, button=0, mode=0, container=0):
+    """`container_click` with an explicit (possibly stale) state id and no changed-slot hashes."""
+    def go(T):
+        from proto import W
+        T.bot(bot).send("container_click", W().varint(container).varint(state).i16(slot).u8(button & 0xFF)
+                        .varint(mode).varint(0).bool(False).bytes())
+    S.at(tick, go)
+
+
+def container_click_stale(S):
+    """MENU-01b: container clicks with a stale state id (the server ignores the click and resyncs the whole menu) and
+    with invalid slot numbers (ignored without a reply), followed by a normal click that works again."""
+    S.rules(**RULES)
+    bot = S.bot("Cs", 0.5, 0, 0.5)
+    give(S, bot, "hotbar.0", "stone 10")
+    give(S, bot, "hotbar.1", "dirt 4")
+    _raw_click(S, bot, 4, 12345, 36)         # stale revision: pickup is rejected, full resync
+    _raw_click(S, bot, 5, 12345, 37, 1)
+    _raw_click(S, bot, 6, 0, 99)             # slot beyond the menu
+    _raw_click(S, bot, 7, 0, -5)             # invalid negative slot
+    click(S, bot, 9, 36)                     # normal click with the last known state: picked up
+    click(S, bot, 10, 12)
+    watch_inv(S, bot)
+
+
+def equipment_broadcast(S):
+    """MENU-01d: when a player puts armor into an armor slot with clicks (and takes it out with a shift-click), a second
+    watcher bot sees `set_equipment` for that player; swapping the offhand shows up as well."""
+    S.rules(**RULES)
+    a = S.bot("Ea", 0.5, 0, 0.5)
+    w = S.bot("Ew", 2.5, 0, 0.5)
+    give(S, a, "hotbar.0", "iron_helmet")
+    give(S, a, "hotbar.1", "iron_chestplate")
+    give(S, a, "hotbar.2", "shield")
+    click(S, a, 4, 36)
+    click(S, a, 5, 5)                        # helmet slot
+    click(S, a, 7, 37, 0, 1)                 # shift-click chestplate: equips
+    click(S, a, 9, 5, 0, 1)                  # shift-click the helmet out
+    click(S, a, 11, 38)
+    click(S, a, 12, 45)                      # shield into the offhand
+    S.record(a, "Inventory", "equipment")
+    S.watch(w, a, "present", "equipment.5", "equipment.4", "equipment.1", events=("set_equipment",))
+
+
+def written_book_edit(S):
+    """ITMS-05: a book and quill is edited with `edit_book` (pages only), then signed (title set): it becomes a
+    written book with title, author and pages; the stack in the hotbar slot is replaced. A second edit of the signed
+    book is ignored."""
+    S.rules(**RULES)
+    bot = S.bot("Wb", 0.5, 0, 0.5)
+    give(S, bot, "hotbar.0", "writable_book")
+
+    def edit(T, pages, title=None):
+        from proto import W
+        w = W().varint(0).varint(len(pages))
+        for pg in pages:
+            w.string(pg)
+        w.bool(title is not None)
+        if title is not None:
+            w.string(title)
+        T.bot(bot).send("edit_book", w.bytes())
+
+    S.at(3, lambda T: edit(T, ["Hello", "World"]))
+    S.at(6, lambda T: edit(T, ["Hello", "World", "Third"], "Tome"))
+    S.at(9, lambda T: edit(T, ["Changed"]))
+    S.record(bot, "Inventory")
+    S.watch(bot, None, "slot.36", events=("container_set_slot",), event_ignore=("state",))
+
+
 SCENARIOS = [
     ("inv_pickup_place", inv_pickup_place, 14),
     ("inv_quick_move", inv_quick_move, 14),
@@ -418,6 +487,9 @@ SCENARIOS = [
     ("tool_use_on", tool_use_on, 18),
     ("place_sign_banner_bed", place_sign_banner_bed, 20),
     ("dye_wax_sign_copper", dye_wax_sign_copper, 20),
+    ("container_click_stale", container_click_stale, 16),
+    ("equipment_broadcast", equipment_broadcast, 18),
+    ("written_book_edit", written_book_edit, 14),
 ]
 
 

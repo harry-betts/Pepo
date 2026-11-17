@@ -45,6 +45,12 @@ pub trait Slot: Send + Sync {
     /// Sets the protocol ID of this slot.
     fn set_id(&self, index: usize);
 
+    /// Intermediate stacks of a derived slot that vanilla sends to the client immediately (the crafting result is
+    /// re-sent on every grid change while it is taken). Drained by `send_content_updates`.
+    fn take_pending_updates(&self) -> Vec<ItemStack> {
+        Vec::new()
+    }
+
     /// Callback for when an item is quick-moved from this slot.
     ///
     /// Used to notify result slots (like crafting output) that they

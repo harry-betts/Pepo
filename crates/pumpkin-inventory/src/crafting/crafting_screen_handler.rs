@@ -65,6 +65,8 @@ pub struct ResultSlot {
     pub recipe_provider: Option<Arc<dyn RecipeProvider>>,
     /// Vanilla `ResultSlot.removeCount`: amount requested by `remove(amount)` since the last take (crafted stat).
     pub remove_count: std::sync::atomic::AtomicI32,
+    /// Result stacks vanilla sends while the result is taken (one per grid change), drained by the screen handler.
+    pub pending_updates: Mutex<Vec<ItemStack>>,
 }
 
 pub struct RecipeResult {
@@ -1344,11 +1346,24 @@ impl ResultSlot {
             result: Arc::new(Mutex::new(ItemStack::EMPTY.clone())),
             recipe_provider: provider,
             remove_count: std::sync::atomic::AtomicI32::new(0),
+            pending_updates: Mutex::new(Vec::new()),
         }
     }
 
     fn match_recipe(&self) -> Option<RecipeResult> {
         match_crafting_recipe(&*self.inventory, self.recipe_provider.as_deref())
+    }
+
+    /// Vanilla `slotChangedCraftingGrid` sends the recomputed result after every grid change; remember it.
+    fn queue_result_update(&self) {
+        let result = self.match_recipe().map_or_else(
+            || ItemStack::EMPTY.clone(),
+            |matched| matched.to_item_stack(),
+        );
+        self.pending_updates
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(result);
     }
 
     fn refill_output(&self) -> ItemStack {
@@ -1373,6 +1388,14 @@ impl Slot for ResultSlot {
     }
     fn set_id(&self, id: usize) {
         self.id.store(id as u8, Ordering::Relaxed);
+    }
+    fn take_pending_updates(&self) -> Vec<ItemStack> {
+        std::mem::take(
+            &mut *self
+                .pending_updates
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
     fn on_quick_move_crafted(&self, _stack: ItemStack, _stack_prev: ItemStack) {
         self.refill_output();
@@ -1408,12 +1431,17 @@ impl Slot for ResultSlot {
         );
         player.on_recipe_crafted(stack);
         for i in 0..self.inventory.size() {
+            if self.inventory.get_stack(i).is_empty() {
+                continue;
+            }
             self.inventory.remove_stack_specific(i, 1);
+            self.queue_result_update();
         }
         for (slot, mut remaining) in remaining_items {
             let current = self.inventory.get_stack(slot);
             if current.is_empty() {
                 self.inventory.set_stack(slot, remaining);
+                self.queue_result_update();
             } else if current.are_items_and_components_equal(&remaining) {
                 let count = current.item_count.saturating_add(remaining.item_count);
                 let max_count = current.get_max_stack_size();
