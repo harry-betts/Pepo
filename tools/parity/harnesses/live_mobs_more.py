@@ -361,7 +361,7 @@ def mob17a_guardian_beam(S):
     g = S.summon("guardian", 0.5, 1, 6.5, f"{P}")
     tough(S, "Gu")
     S.watch(bot, None, "health", mode="ever", known=KI_GAP)
-    S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="ever", known=KI_GAP)
+    S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="ever")
 
 
 def mob17b_guardian_thorns(S):
@@ -387,7 +387,7 @@ def mob17e_guardian_flop(S):
     S.rules(difficulty="normal", time=NIGHT)
     w = watcher(S, 0.5, -7.5, "Gf")
     g = S.summon("guardian", 0.5, 0, 2.5, f"{P}")
-    S.record(g, "Pos[1]", mode="changed", tol=0.2, window=(0, 100), known=KI_GAP)
+    S.record(g, "Pos[1]", mode="ever", tol=0.2)
     del w
 
 
@@ -515,8 +515,8 @@ def mob23c_bee_anger(S):
     bot = S.bot("Be", 0.5, 0, 0.5, yaw=0)
     b = S.summon("bee", 0.5, 1, 2.5, f"{P}")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(b)), T.bot(bot).attack(T.eid(b))))
-    S.record(b, "HasStung", mode="ever", known=KI_GAP)
-    S.watch(bot, None, "effects.poison", mode="ever", known=KI_GAP)
+    S.record(b, "HasStung", mode="ever")
+    S.watch(bot, None, "effects.poison", mode="ever")
 
 
 def mob23f_bee_nbt(S):

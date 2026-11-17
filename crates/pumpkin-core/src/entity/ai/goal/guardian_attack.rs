@@ -6,7 +6,6 @@ use pumpkin_util::Difficulty;
 /// Vanilla `Guardian.GuardianAttackGoal`: the beam charges while the guardian stands still and
 /// looks at a visible target, then hurts it with indirect magic damage plus a melee hit.
 ///
-/// Deviation: the client-side beam (attack target synched data) is not sent.
 pub struct GuardianAttackGoal {
     attack_time: i32,
     attack_duration: i32,
@@ -38,10 +37,21 @@ impl Goal for GuardianAttackGoal {
     fn start(&mut self, mob: &dyn Mob) {
         self.attack_time = -10;
         mob.get_mob_entity().steered().navigator().stop();
+        // Vanilla `Guardian.setActiveAttackTarget`: the client draws the beam from this id.
+        if let Some(target) = mob.get_mob_entity().get_target() {
+            mob.get_entity().set_synced_data(
+                pumpkin_data::tracked_data::guardian::DATA_ID_ATTACK_TARGET,
+                pumpkin_protocol::codec::var_int::VarInt(target.get_entity().entity_id),
+            );
+        }
     }
 
-    fn stop(&mut self, _mob: &dyn Mob) {
+    fn stop(&mut self, mob: &dyn Mob) {
         self.attack_time = 0;
+        mob.get_entity().set_synced_data(
+            pumpkin_data::tracked_data::guardian::DATA_ID_ATTACK_TARGET,
+            pumpkin_protocol::codec::var_int::VarInt(0),
+        );
     }
 
     fn should_run_every_tick(&self) -> bool {
