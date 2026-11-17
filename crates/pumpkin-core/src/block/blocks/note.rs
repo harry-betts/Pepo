@@ -53,7 +53,8 @@ impl NoteBlock {
         }
     }
     fn get_note_pitch(note: u16) -> f32 {
-        ((f32::from(note) - 12.0) / 12.0).exp2()
+        // vanilla `(float) Math.pow(2.0, (note - 12) / 12.0)`: evaluated in double, then narrowed
+        (2.0_f64.powf((f64::from(note) - 12.0) / 12.0)) as f32
     }
 
     fn get_state_with_instrument(

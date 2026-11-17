@@ -205,7 +205,7 @@ impl PistonBlock {
         world.set_block_state(
             pos,
             props.to_state_id(&Block::MOVING_PISTON),
-            BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+            BlockFlags::NOTIFY_NEIGHBORS | BlockFlags::FORCE_STATE,
         );
 
         let mut props = PistonProps::default(block);
@@ -401,11 +401,8 @@ fn move_piston(
         props.facing = dir.to_facing();
         let state = props.to_state_id(&Block::MOVING_PISTON);
 
-        world.set_block_state(
-            &target_pos,
-            state,
-            BlockFlags::NOTIFY_LISTENERS | BlockFlags::MOVED,
-        );
+        // vanilla flag 68 (`UPDATE_INVISIBLE | UPDATE_MOVE_BY_PISTON`): the clients are not told about the moving block
+        world.set_block_state(&target_pos, state, BlockFlags::MOVED);
 
         if let Some(moved_state) = moved_block_states.get(moved_blocks.len() - 1 - index) {
             world.add_block_entity(Arc::new(PistonBlockEntity {
@@ -435,7 +432,7 @@ fn move_piston(
         world.set_block_state(
             &extended_pos,
             props.to_state_id(&Block::MOVING_PISTON),
-            BlockFlags::NOTIFY_LISTENERS | BlockFlags::MOVED,
+            BlockFlags::MOVED,
         );
         let mut props = PistonHeadLikeProperties::default(&Block::PISTON_HEAD);
         props.facing = dir.to_facing();

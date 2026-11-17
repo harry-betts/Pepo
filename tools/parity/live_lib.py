@@ -482,13 +482,14 @@ class Run:
                         d.step(1)
                     time.sleep(0.02)
         d.step(WARMUP)
-        if d.side == "pumpkin":
-            # Pumpkin can unload a forced chunk while the bots are still joining and regenerate it without the
-            # scenario's blocks (scenarios lost their floors); the bots now hold every scenario's chunks, so the
-            # (idempotent) world setup is applied again.
-            for s in self.scens:
-                d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
-                        f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
+        # The world setup is applied again on BOTH servers once every bot holds its chunks. Pumpkin can unload a
+        # forced chunk while the bots are still joining and regenerate it without the scenario's blocks (scenarios
+        # lost their floors), and the pre-join ticks (scheduled ticks of the setup) must not run before the bot sees
+        # the scenario. Applying it on both sides makes the setup arrive as the same block updates (before tick 0,
+        # i.e. in the initial client state) instead of as chunk data on one side and block updates on the other.
+        for s in self.scens:
+            d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
+                    f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
         for b in self.bots.values():
             d.settle_bot(b)
         for t in range(0, ticks + 1):
@@ -843,7 +844,7 @@ RUN_REV = 3
 def _source_key(module):
     h = hashlib.sha256(str(RUN_REV).encode())
     bot = Path(__file__).parent / "bot"
-    for p in [Path(inspect.getfile(module)), bot / "client.py", bot / "proto.py", Path(__file__).parent / "oracle" / "ParityAgent.java"]:
+    for p in [Path(inspect.getfile(module)), Path(__file__), bot / "client.py", bot / "proto.py", Path(__file__).parent / "oracle" / "ParityAgent.java"]:
         h.update(p.read_bytes())
     return h.hexdigest()[:16]
 
