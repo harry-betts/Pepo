@@ -66,17 +66,11 @@ fn play_sound(
     let seed = rand::random::<i64>();
     let mut played_for = Vec::new();
 
-    let sound_event = Sound::from_name(sound.path())
-        .or_else(|| Sound::from_name(&sound.to_string()))
-        .map_or_else(
-            || {
-                IdOr::Value(pumpkin_protocol::SoundEvent {
-                    sound_name: sound.to_string(),
-                    range: None,
-                })
-            },
-            |sound_enum| IdOr::Id(sound_enum as u16),
-        );
+    // vanilla `/playsound` always sends a direct holder (the identifier as typed, variable range), never a registry id
+    let sound_event = IdOr::Value(pumpkin_protocol::SoundEvent {
+        sound_name: sound.to_string(),
+        range: None,
+    });
 
     for player in players {
         if player.world().uuid != world.uuid {

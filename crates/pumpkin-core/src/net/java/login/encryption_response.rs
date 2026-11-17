@@ -88,34 +88,6 @@ impl PendingConnection {
             return Some(PacketHandlerResult::Stop);
         };
 
-        if let Some(online_player) = &server.get_player_by_uuid(profile.id) {
-            debug!(
-                "Player (IP '{}', username '{}') tried to log in with the same UUID ('{}') as an online player (username '{}')",
-                &self.address, &profile.name, &profile.id, &online_player.gameprofile.name
-            );
-            self.kick(TextComponent::translate_cross(
-                translation::java::MULTIPLAYER_DISCONNECT_DUPLICATE_LOGIN,
-                translation::bedrock::DISCONNECTIONSCREEN_LOGGEDINOTHERLOCATION,
-                [],
-            ))
-            .await;
-            return Some(PacketHandlerResult::Stop);
-        }
-
-        if let Some(online_player) = &server.get_player_by_name(&profile.name) {
-            debug!(
-                "A player (IP '{}', attempted username '{}') tried to log in with the same username as an online player (UUID '{}', username '{}')",
-                &self.address, &profile.name, &profile.id, &online_player.gameprofile.name
-            );
-            self.kick(TextComponent::translate_cross(
-                translation::java::MULTIPLAYER_DISCONNECT_DUPLICATE_LOGIN,
-                translation::bedrock::DISCONNECTIONSCREEN_LOGGEDINOTHERLOCATION,
-                [],
-            ))
-            .await;
-            return Some(PacketHandlerResult::Stop);
-        }
-
         self.finish_login(server, &profile).await
     }
 
@@ -137,11 +109,47 @@ impl PendingConnection {
         self.set_compression(&compression);
     }
 
+    /// Vanilla `PlayerList.placeNewPlayer`: a second login with the same uuid (or name) disconnects the
+    /// player that is already online with `multiplayer.disconnect.duplicate_login` and the new login goes on.
+    /// Waits (bounded) until the old connection is gone and its data is saved.
+    async fn kick_duplicate_login(server: &Arc<Server>, profile: &GameProfile) {
+        let mut kicked = false;
+        for _ in 0..100 {
+            let Some(old) = server
+                .get_player_by_uuid(profile.id)
+                .or_else(|| server.get_player_by_name(&profile.name))
+            else {
+                if server.player_data_storage.is_leaving(&profile.id) {
+                    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                    continue;
+                }
+                return;
+            };
+            if !kicked {
+                kicked = true;
+                debug!(
+                    "Player '{}' ('{}') logged in again, disconnecting the old connection",
+                    profile.name, profile.id
+                );
+                old.client.try_kick(
+                    crate::net::DisconnectReason::Kicked,
+                    &TextComponent::translate_cross(
+                        translation::java::MULTIPLAYER_DISCONNECT_DUPLICATE_LOGIN,
+                        translation::bedrock::DISCONNECTIONSCREEN_LOGGEDINOTHERLOCATION,
+                        [],
+                    ),
+                );
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
+
     pub(super) async fn finish_login(
         &mut self,
         server: &Arc<Server>,
         profile: &GameProfile,
     ) -> Option<PacketHandlerResult> {
+        Self::kick_duplicate_login(server, profile).await;
         let mut pre_login_event =
             crate::plugin::api::events::player::async_player_pre_login::AsyncPlayerPreLoginEvent {
                 player_name: profile.name.clone(),

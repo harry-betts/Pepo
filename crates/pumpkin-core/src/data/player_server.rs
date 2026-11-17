@@ -21,6 +21,8 @@ pub struct ServerPlayerData {
     storage: Arc<PlayerDataStorage>,
     save_interval: Duration,
     last_save: AtomicCell<Instant>,
+    /// Players whose connection ended but whose data is not saved yet; a login of the same player waits for them.
+    leaving: std::sync::Mutex<std::collections::HashSet<uuid::Uuid>>,
 }
 
 impl ServerPlayerData {
@@ -30,7 +32,24 @@ impl ServerPlayerData {
             storage: Arc::new(PlayerDataStorage::new(data_path, enabled)),
             save_interval,
             last_save: AtomicCell::new(Instant::now()),
+            leaving: std::sync::Mutex::new(std::collections::HashSet::new()),
         }
+    }
+
+    /// Marks a player as disconnecting until `handle_player_leave` has saved its data.
+    pub fn mark_leaving(&self, uuid: uuid::Uuid) {
+        self.leaving
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(uuid);
+    }
+
+    /// Whether a disconnecting player's data is still being saved.
+    pub fn is_leaving(&self, uuid: &uuid::Uuid) -> bool {
+        self.leaving
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(uuid)
     }
 
     /// Handles a player leaving the server.
@@ -55,7 +74,12 @@ impl ServerPlayerData {
         let mut nbt = NbtCompound::new();
         player.write_nbt(&mut nbt);
 
-        self.storage.save_player_data(&player.gameprofile.id, nbt)?;
+        let result = self.storage.save_player_data(&player.gameprofile.id, nbt);
+        self.leaving
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&player.gameprofile.id);
+        result?;
         Ok(())
     }
 
