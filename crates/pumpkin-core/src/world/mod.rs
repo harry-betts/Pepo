@@ -3884,7 +3884,7 @@ impl World {
         let msg_comp = TextComponent::translate_cross(
             translation::java::MULTIPLAYER_PLAYER_JOINED,
             translation::bedrock::MULTIPLAYER_PLAYER_JOINED,
-            [TextComponent::text(player.gameprofile.name.clone())],
+            [EntityBase::get_display_name(player.as_ref())],
         )
         .color_named(NamedColor::Yellow);
 
@@ -4143,6 +4143,14 @@ impl World {
         player.enqueue_set_held_item_packet(&CSetSelectedSlot::new(
             player.get_inventory().get_selected_slot() as i8,
         ));
+        if client.version.load() >= JavaMinecraftVersion::V_1_21_2 {
+            // Vanilla `update_recipes`: empty property sets and no stonecutter recipes.
+            client
+                .send_packet(&pumpkin_protocol::java::client::play::CUpdateRecipes::new(&[
+                    0, 0,
+                ]))
+                .await;
+        }
         player.send_permission_lvl_update();
         {
             let command_dispatcher = server.command_dispatcher.load();
@@ -4213,6 +4221,53 @@ impl World {
         debug!("Sending player teleport to {}", player.gameprofile.name);
         // The teleport packet goes out before the center chunk and chunk batch, as in vanilla.
         player.request_teleport(position, yaw, pitch);
+
+        // Vanilla `placeNewPlayer`: server data, then `sendLevelInfo` (border, time, spawn) right after the teleport.
+        if let crate::net::ClientPlatform::Java(java_client) = player.client.as_ref() {
+            let (motd, favicon) = {
+                let status = server
+                    .get_status()
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                (
+                    status.status_response.description.clone(),
+                    status.status_response.favicon.clone(),
+                )
+            };
+            java_client
+                .send_packet(&pumpkin_protocol::java::client::play::CServerData::new(
+                    &motd,
+                    favicon.as_deref(),
+                ))
+                .await;
+        }
+        self.worldborder
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .init_client(client);
+        player.send_time(self);
+        let (spawn_block_pos, yaw, pitch) = {
+            let level_info_lock = self.level_info.load();
+            (
+                BlockPos::new(
+                    level_info_lock.spawn_x,
+                    level_info_lock.spawn_y,
+                    level_info_lock.spawn_z,
+                ),
+                level_info_lock.spawn_yaw,
+                level_info_lock.spawn_pitch,
+            )
+        };
+
+        client
+            .send_packet(&CPlayerSpawnPosition::new(
+                spawn_block_pos,
+                yaw,
+                pitch,
+                self.dimension.minecraft_name.to_owned(),
+            ))
+            .await;
+
         chunker::update_position(player);
         self.send_center_chunk(player).await;
 
@@ -4327,38 +4382,8 @@ impl World {
                 .await;
         }
 
-        self.worldborder
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .init_client(client);
-
-        // Sends initial time
-        player.send_time(self);
-
         // Sends initial scoreboard state
         player.send_scoreboard();
-
-        let (spawn_block_pos, yaw, pitch) = {
-            let level_info_lock = self.level_info.load();
-            (
-                BlockPos::new(
-                    level_info_lock.spawn_x,
-                    level_info_lock.spawn_y,
-                    level_info_lock.spawn_z,
-                ),
-                level_info_lock.spawn_yaw,
-                level_info_lock.spawn_pitch,
-            )
-        };
-
-        client
-            .send_packet(&CPlayerSpawnPosition::new(
-                spawn_block_pos,
-                yaw,
-                pitch,
-                self.dimension.minecraft_name.to_owned(),
-            ))
-            .await;
 
         // Send initial weather state
         let (is_raining, rain_level, thunder_level) = {
@@ -4413,7 +4438,7 @@ impl World {
         let msg_comp = TextComponent::translate_cross(
             translation::java::MULTIPLAYER_PLAYER_JOINED,
             translation::bedrock::MULTIPLAYER_PLAYER_JOINED,
-            [TextComponent::text(player.gameprofile.name.clone())],
+            [EntityBase::get_display_name(player.as_ref())],
         )
         .color_named(NamedColor::Yellow);
         let mut event = PlayerJoinEvent::new(player.clone(), msg_comp);
@@ -5691,7 +5716,7 @@ impl World {
                 let msg_comp = TextComponent::translate_cross(
                     translation::java::MULTIPLAYER_PLAYER_LEFT,
                     translation::bedrock::MULTIPLAYER_PLAYER_LEFT,
-                    [TextComponent::text(player.gameprofile.name.clone())],
+                    [EntityBase::get_display_name(player.as_ref())],
                 )
                 .color_named(NamedColor::Yellow);
                 let mut event = PlayerLeaveEvent::new(player.clone(), msg_comp);

@@ -77,7 +77,9 @@ impl PendingConnection {
                 ));
             }
 
-            self.send_packet_now(&CConfigServerLinks::new(&links)).await;
+            if !links.is_empty() {
+                self.send_packet_now(&CConfigServerLinks::new(&links)).await;
+            }
         }
 
         let resource_config = &server.advanced_config.resource_pack.java;
