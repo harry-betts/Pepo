@@ -225,6 +225,7 @@ impl CommandExecutor for EntityReplaceExecutor {
                         {
                             // The inventory menu's change sync sends the slot (vanilla `broadcastChanges`); a
                             // packet here used the inventory index as a menu slot (0 is the crafting result)
+                            let old_stack = player_arc.inventory().get_stack(slot);
                             player_arc.inventory().set_stack(slot, item_stack.clone());
 
                             let eq_slot = if slot == 36 {
@@ -244,6 +245,7 @@ impl CommandExecutor for EntityReplaceExecutor {
                             };
 
                             if let Some(eq) = eq_slot {
+                                play_equip_sound(player, &eq, &old_stack, &item_stack);
                                 player
                                     .living_entity
                                     .send_equipment_changes(&[(eq, item_stack.clone())]);
@@ -890,6 +892,28 @@ fn entity_equipment_slot(slot: usize) -> Option<EquipmentSlot> {
     }
 }
 
+/// Vanilla `LivingEntity.onEquipItem`: a changed equipment slot holding an equippable item plays its equip sound.
+fn play_equip_sound(
+    player: &crate::entity::player::Player,
+    slot: &EquipmentSlot,
+    old: &ItemStack,
+    new: &ItemStack,
+) {
+    if new.is_empty() || old.are_items_and_components_equal(new) {
+        return;
+    }
+    if let Some(equippable) =
+        new.get_data_component::<pumpkin_data::data_component_impl::EquippableImpl>()
+        && equippable.slot == slot
+    {
+        player.world().play_sound_event(
+            &equippable.equip_sound,
+            pumpkin_data::sound::SoundCategory::Players,
+            &player.position(),
+        );
+    }
+}
+
 fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i32 {
     if let Some(player) = target.get_player() {
         if let Some(player_arc) = player.world().get_player_by_uuid(player.gameprofile.id) {
@@ -905,6 +929,7 @@ fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i3
                 && mapped < player.inventory().size()
             {
                 // the inventory menu's change sync sends the slot with its menu index
+                let old_stack = player_arc.inventory().get_stack(mapped);
                 player_arc.inventory().set_stack(mapped, stack.clone());
                 let equipment_slot = match mapped {
                     36 => Some(EquipmentSlot::FEET),
@@ -918,6 +943,7 @@ fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i3
                     _ => None,
                 };
                 if let Some(equipment_slot) = equipment_slot {
+                    play_equip_sound(player, &equipment_slot, &old_stack, &stack);
                     player
                         .living_entity
                         .send_equipment_changes(&[(equipment_slot, stack)]);

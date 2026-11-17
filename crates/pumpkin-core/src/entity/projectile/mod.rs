@@ -166,9 +166,21 @@ impl ThrownItemEntity {
     }
 }
 
+/// Vanilla `ProjectileUtil.computeMargin`: the target box grows 0.05 per tick of age (after 2) up to 0.3.
+#[must_use]
+pub fn hit_margin(projectile: &Entity) -> f64 {
+    let age = projectile.tick_count.load(Ordering::Relaxed) - 2;
+    f64::from((age as f32 / 20.0).min(0.3).max(0.0))
+}
+
 impl ThrownItemEntity {
     /// Process a tick for projectile movement and collisions
     pub fn process_tick(&self, caller: &dyn EntityBase) {
+        self.process_tick_with_inertia(caller, None);
+    }
+
+    /// Like [`Self::process_tick`], with the velocity multiplier overridden (`Some(1.0)` for no drag).
+    pub fn process_tick_with_inertia(&self, caller: &dyn EntityBase, inertia_override: Option<f64>) {
         let entity = self.get_entity();
         let world = entity.world.load();
 
@@ -180,10 +192,12 @@ impl ThrownItemEntity {
         velocity.y -= self.get_gravity();
 
         // vanilla `ThrowableProjectile.applyInertia`: float 0.8F in water, `getAirDrag()` float 0.99F otherwise
-        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) {
-            0.8_f32
-        } else {
-            0.99_f32
+        let inertia = inertia_override.unwrap_or_else(|| {
+            f64::from(if entity.touching_water.load(Ordering::Relaxed) {
+                0.8_f32
+            } else {
+                0.99_f32
+            })
         });
         velocity = velocity.multiply(inertia, inertia, inertia);
 
@@ -258,7 +272,12 @@ impl ThrownItemEntity {
                 continue;
             }
 
-            let ebb = cand.get_entity().bounding_box.load().expand(0.3, 0.3, 0.3);
+            let margin = hit_margin(entity);
+            let ebb = cand
+                .get_entity()
+                .bounding_box
+                .load()
+                .expand(margin, margin, margin);
             if skips_hit_from_inside(cand.as_ref(), &ebb, &start_pos) {
                 continue;
             }

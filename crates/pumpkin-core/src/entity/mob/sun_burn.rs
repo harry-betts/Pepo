@@ -95,7 +95,8 @@ fn burn(mob: &dyn Mob) {
 /// Daylight burning, once per tick for every mob.
 pub fn tick(mob: &dyn Mob) {
     let entity = &mob.get_mob_entity().living_entity.entity;
-    if !entity.is_alive() || !mob.burns_in_daylight() {
+    // Vanilla skips the whole sunburn `aiStep` for NoAI mobs (they never burn in daylight)
+    if !entity.is_alive() || mob.get_mob_entity().is_no_ai() || !mob.burns_in_daylight() {
         return;
     }
     if is_sun_burn_tick(entity) {

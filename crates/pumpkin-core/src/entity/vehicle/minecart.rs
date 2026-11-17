@@ -230,15 +230,10 @@ impl EntityBase for MinecartEntity {
 
             if powered {
                 if is_powered_rail {
-                    let mut velocity = self.vehicle.entity.velocity.load();
+                    let velocity = self.vehicle.entity.velocity.load();
                     let speed = velocity.length();
-                    if speed > 0.01 {
-                        let new_speed = (speed + 0.06).min(0.4);
-                        velocity = velocity
-                            .normalize()
-                            .multiply(new_speed, new_speed, new_speed);
-                        self.vehicle.entity.velocity.store(velocity);
-                    } else {
+                    // Vanilla (legacy minecart) boosts a moving cart after its move and slowdown; see below.
+                    if speed <= 0.01 {
                         let yaw = self.vehicle.entity.yaw.load();
                         let push_dir = Vector3::new(
                             -f64::from((yaw.to_radians()).sin()),
@@ -450,7 +445,24 @@ impl EntityBase for MinecartEntity {
         }
 
         if velocity.length() > 0.001 {
-            self.move_entity(caller, velocity);
+            // Vanilla `moveAlongTrack`: a cart carrying a passenger moves at 0.75 of its speed, capped at max speed.
+            let has_passenger = is_on_rails
+                && self
+                    .vehicle
+                    .entity
+                    .passengers
+                    .try_lock()
+                    .is_ok_and(|p| !p.is_empty());
+            let move_velocity = if has_passenger {
+                Vector3::new(
+                    (velocity.x * 0.75).clamp(-0.4, 0.4),
+                    velocity.y,
+                    (velocity.z * 0.75).clamp(-0.4, 0.4),
+                )
+            } else {
+                velocity
+            };
+            self.move_entity(caller, move_velocity);
 
             if let MinecartKind::Tnt(minecart) = &self.kind
                 && self
@@ -477,7 +489,7 @@ impl EntityBase for MinecartEntity {
                     .passengers
                     .try_lock()
                     .is_ok_and(|p| !p.is_empty());
-                friction = if has_passengers { 0.99 } else { 0.96 };
+                friction = if has_passengers { 0.997 } else { 0.96 };
             } else {
                 let below_block_pos = BlockPos(Vector3::new(
                     block_pos.0.x,
@@ -507,6 +519,15 @@ impl EntityBase for MinecartEntity {
             } else {
                 velocity.multiply(friction, friction, friction)
             };
+            if is_powered_rail {
+                let powered = PoweredRailLikeProperties::from_state_id(state_id).powered;
+                let speed = next_vel.length();
+                if powered && speed > 0.01 {
+                    // Vanilla legacy powered-rail boost: +0.06 along the motion, after the move and slowdown.
+                    let boost = 0.06 / speed;
+                    next_vel = next_vel + next_vel * boost;
+                }
+            }
             if next_vel.length() < 0.005 {
                 next_vel = Vector3::new(0.0, 0.0, 0.0);
             }

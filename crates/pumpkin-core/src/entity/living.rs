@@ -3953,10 +3953,12 @@ impl LivingEntity {
                                 player.start_cooldown(blocking_key, cooldown_ticks);
                             }
                             self.clear_active_hand();
-                            world.play_sound(
-                                Sound::ItemShieldBreak,
+                            world.play_sound_raw(
+                                Sound::ItemShieldBreak as u16,
                                 SoundCategory::Players,
                                 &player_pos,
+                                0.8,
+                                0.8 + rand::random::<f32>() * 0.4,
                             );
                             world.play_bedrock_level_sound("item.shield.break", &player_pos, 0);
                         }
@@ -4069,8 +4071,9 @@ impl LivingEntity {
             world.broadcast_damage_event(
                 &self.entity,
                 i32::from(damage_type.id),
-                source.map(|e| e.get_entity().entity_id),
+                // Packet order is (cause, direct); `source` is the direct entity here.
                 cause.map(|e| e.get_entity().entity_id),
+                source.map(|e| e.get_entity().entity_id),
                 position.filter(|_| source.is_none() && cause.is_none()),
             );
         }
@@ -4216,7 +4219,7 @@ impl LivingEntity {
             });
         if caller.get_mob().is_some_and(|mob| {
             mob.mob_knockback(
-                0.4,
+                f64::from(0.4_f32),
                 dx,
                 dz,
                 cause.or(source).map(EntityBase::get_entity),
@@ -4228,7 +4231,7 @@ impl LivingEntity {
         }
         let resistance = self.get_attribute_value(&Attributes::KNOCKBACK_RESISTANCE);
         self.entity.apply_knockback(
-            knockback_after_resistance(0.4, resistance),
+            knockback_after_resistance(f64::from(0.4_f32), resistance),
             dx,
             dz,
             source.map(EntityBase::get_entity),

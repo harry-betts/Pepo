@@ -6362,6 +6362,9 @@ impl EntityBase for Entity {
 
                 self.fire_ticks.store(fire_ticks - 1, Ordering::Relaxed);
             }
+        } else if self.entity_type.id == EntityType::PLAYER.id {
+            // vanilla `Entity.baseTick`: `if (remainingFireTicks <= 0) setRemainingFireTicks(-getFireImmuneTicks())`
+            self.fire_ticks.store(-20, Ordering::Relaxed);
         }
 
         // Check if visual fire should be sent
