@@ -4603,11 +4603,16 @@ impl World {
             if player.position().squared_distance_to_vec(&position) > 4096.0 {
                 continue;
             }
+            let knockback = outcome
+                .hit_players
+                .iter()
+                .find(|(id, _)| *id == player.entity_id())
+                .map(|(_, k)| *k);
             player.try_send_client_packet(&CExplosion::new(
                 position,
                 power,
                 block_count as i32,
-                None,
+                knockback,
                 VarInt(particle as i32),
                 sound.clone(),
             ));
@@ -4649,6 +4654,70 @@ impl World {
     }
 
     #[allow(clippy::too_many_lines)]
+    /// `noCollisionNoLiquid` for a player-sized spot: feet and head blocks are neither solid nor liquid.
+    fn spot_is_clear(&self, pos: &BlockPos) -> bool {
+        let clear = |p: &BlockPos| {
+            let state = self.get_block_state(p);
+            state.is_air() || (!state.is_solid() && !state.is_liquid())
+        };
+        clear(pos) && clear(&pos.up())
+    }
+
+    /// Vanilla `PlayerSpawnFinder.getLevelRespawnPos`: the first non-fluid block with a sturdy top found going down
+    /// from the surface of the column; returns the feet Y above it.
+    fn level_respawn_y(&self, x: i32, z: i32) -> Option<i32> {
+        let top = self.get_top_block(Vector2::new(x, z));
+        if top < self.dimension.min_y {
+            return None;
+        }
+        let mut y = top + 1;
+        while y >= self.dimension.min_y {
+            let state = self.get_block_state(&BlockPos::new(x, y, z));
+            if !state.is_air() {
+                if state.is_liquid() {
+                    return None;
+                }
+                if state.is_side_solid(BlockDirection::Up) {
+                    return Some(y + 1);
+                }
+            }
+            y -= 1;
+        }
+        None
+    }
+
+    /// Spawn column for a player without a respawn point of their own (vanilla `PlayerSpawnFinder`, radius 1).
+    fn find_level_spawn(&self, sx: i32, sy: i32, sz: i32) -> (i32, i32, i32) {
+        for (dx, dz) in [
+            (0, 0),
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+            (-1, 0),
+            (1, 0),
+            (-1, 1),
+            (0, 1),
+            (1, 1),
+        ] {
+            let (x, z) = (sx + dx, sz + dz);
+            if let Some(y) = self.level_respawn_y(x, z)
+                && self.spot_is_clear(&BlockPos::new(x, y, z))
+            {
+                return (x, y, z);
+            }
+        }
+        // `fixupSpawnHeight`: up out of solid blocks, then down onto the ground.
+        let max_y = self.dimension.min_y + self.dimension.height;
+        let mut y = sy;
+        while !self.spot_is_clear(&BlockPos::new(sx, y, sz)) && y < max_y {
+            y += 1;
+        }
+        while y > self.dimension.min_y && self.spot_is_clear(&BlockPos::new(sx, y - 1, sz)) {
+            y -= 1;
+        }
+        (sx, y, sz)
+    }
+
     pub async fn respawn_player(self: &Arc<Self>, player: &Arc<Player>, alive: bool) {
         let last_death_location = player
             .last_death_location
@@ -4709,21 +4778,17 @@ impl World {
                 }
             }
 
-            // FIXME: This spawn position calculation is incorrect. Should use vanilla's
-            // proper spawn position calculation (see #1381). The y-level calculation
-            // needs to account for spawn radius and find a safe spawn position.
-            let chunk_pos = Vector2::new(spawn_x >> 4, spawn_z >> 4);
-            default_world
-                .level
-                .get_or_fetch_chunk(chunk_pos, |_| ())
-                .await;
-            let top = default_world.get_top_block(Vector2::new(spawn_x, spawn_z));
-            let pos_y = if top > default_world.dimension.min_y {
-                top + 1
-            } else {
-                spawn_y
-            };
-
+            // Vanilla `PlayerSpawnFinder.findSpawn` with respawn radius 0 (radius clamped to 1): the 3x3 candidate
+            // columns around the world spawn, then `fixupSpawnHeight` on the suggestion itself.
+            for cx in (spawn_x - 1) >> 4..=(spawn_x + 1) >> 4 {
+                for cz in (spawn_z - 1) >> 4..=(spawn_z + 1) >> 4 {
+                    default_world
+                        .level
+                        .get_or_fetch_chunk(Vector2::new(cx, cz), |_| ())
+                        .await;
+                }
+            }
+            let (spawn_x, pos_y, spawn_z) = default_world.find_level_spawn(spawn_x, spawn_y, spawn_z);
             (
                 Vector3::new(
                     f64::from(spawn_x) + 0.5,
@@ -4901,6 +4966,9 @@ impl World {
         // Vanilla `restartClientLoadTimerAfterRespawn`: invulnerable and still until loaded
         player.set_client_loaded(false);
         player.living_entity.reset_state();
+        // Vanilla `resetSentInfo`: health and food go out again once the client has loaded.
+        player.last_sent_health.store(-1, Ordering::Relaxed);
+        player.last_sent_food.store(u8::MAX, Ordering::Relaxed);
 
         player.send_permission_lvl_update();
 

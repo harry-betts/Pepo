@@ -79,7 +79,7 @@ fn play_sound(
         );
 
     for player in players {
-        if !Arc::ptr_eq(&player.world(), &world) {
+        if player.world().uuid != world.uuid {
             continue;
         }
 

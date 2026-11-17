@@ -546,6 +546,7 @@ impl Explosion {
                 entity.damage(entity_base.as_ref(), damage, self.damage_type);
             }
 
+            let mut sent_knockback = None;
             let knockback_resistance = entity_base.get_living_entity().map_or(0.0, |living| {
                 living.get_attribute_value(
                     &pumpkin_data::attributes::Attributes::EXPLOSION_KNOCKBACK_RESISTANCE,
@@ -570,7 +571,16 @@ impl Explosion {
                     Some(knockback)
                 };
                 if let Some(knockback) = knockback {
-                    entity.add_velocity(knockback);
+                    if entity_base
+                        .get_player()
+                        .is_some_and(|p| p.client.java().is_some())
+                    {
+                        // The explosion packet carries a player's knockback (vanilla); a separate motion packet would double it.
+                        entity.velocity.store(entity.velocity.load() + knockback);
+                        sent_knockback = Some(knockback);
+                    } else {
+                        entity.add_velocity(knockback);
+                    }
                 }
             }
 
@@ -582,7 +592,9 @@ impl Explosion {
                         player.position(),
                     );
                 if !creative_flyer {
-                    hit_players.push((entity.entity_id, knockback));
+                    if let Some(knockback) = sent_knockback {
+                        hit_players.push((entity.entity_id, knockback));
+                    }
                 }
             }
         }

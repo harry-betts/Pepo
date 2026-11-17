@@ -47,8 +47,9 @@ fn send_particles(
 
     let offset = Vector3::new(delta.x as f32, delta.y as f32, delta.z as f32);
     let packet = CParticle::new(
-        force,
+        // Vanilla `sendParticles(player, options, force, false, ..)`: `force` is the limiter override (wire field 1).
         false,
+        force,
         pos,
         offset,
         speed,
@@ -61,7 +62,7 @@ fn send_particles(
     let mut sent_count = 0;
 
     for player in &players {
-        if !Arc::ptr_eq(&player.world(), &world) {
+        if player.world().uuid != world.uuid {
             continue;
         }
         let player_pos = player.position();

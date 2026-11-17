@@ -62,11 +62,22 @@ impl BlockBehaviour for RespawnAnchorBlock {
         }
 
         if !args.world.dimension.respawn_anchor_works {
-            args.world
-                .break_block(args.position, None, BlockFlags::SKIP_DROPS);
+            // Vanilla `explode`: `removeBlock`, then a radius 5 fire explosion with `bad_respawn_point` damage.
+            let world = args.world;
+            world.set_block_state(
+                args.position,
+                pumpkin_data::Block::AIR.default_state.id,
+                BlockFlags::NOTIFY_ALL,
+            );
             let center_pos = args.position.to_centered_f64();
-            args.world
-                .explode(center_pos, 5.0, crate::world::ExplosionInteraction::Block);
+            let explosion = crate::world::explosion::Explosion::new(
+                5.0,
+                center_pos,
+                world.get_block_interaction(crate::world::ExplosionInteraction::Block),
+            )
+            .with_fire(true)
+            .with_damage_type(pumpkin_data::damage::DamageType::BAD_RESPAWN_POINT);
+            world.run_explosion(&explosion, center_pos, 5.0);
             return BlockActionResult::SuccessServer;
         }
 

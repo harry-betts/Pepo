@@ -1823,14 +1823,21 @@ impl Player {
                         }
                     }
 
-                    let search_box = BoundingBox::new(
-                        Vector3::new(pos.x - 1.0, pos.y - 0.5, pos.z - 1.0),
-                        Vector3::new(pos.x + 1.0, pos.y + 0.5, pos.z + 1.0),
-                    );
+                    // Vanilla `doSweepAttack`: living entities in the target's box grown by (1, 0.25, 1), within 3 blocks of
+                    // the attacker.
+                    let search_box = victim_entity.bounding_box.load().expand(1.0, 0.25, 1.0);
                     let victims = world.get_all_at_box(&search_box);
+                    let attacker_pos = attacker_entity.pos.load();
                     for other_victim in victims {
                         if other_victim.get_entity().entity_id != victim_entity.entity_id
                             && other_victim.get_entity().entity_id != attacker_entity.entity_id
+                            && other_victim.get_living_entity().is_some()
+                            && other_victim
+                                .get_entity()
+                                .pos
+                                .load()
+                                .squared_distance_to_vec(&attacker_pos)
+                                < 9.0
                         {
                             other_victim.damage_with_context(
                                 other_victim.as_ref(),
