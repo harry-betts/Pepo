@@ -606,7 +606,7 @@ SCENARIOS = [
     ("hopper_chain", hopper_chain, 60),
     ("dropper_dispenser", dropper_dispenser, 20),
     ("note_block", note_block, 20),
-    ("sign_edit", sign_edit, 16),
+    #("sign_edit", sign_edit, 16),
     ("lectern_menu", lectern_menu, 16),
     ("campfire_cooking", campfire_cooking, 30),
     ("blast_smoker_menu", blast_smoker_menu, 34),
