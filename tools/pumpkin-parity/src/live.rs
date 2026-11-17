@@ -74,7 +74,15 @@ pub fn run(args: &[String]) {
                         tokio::time::sleep(std::time::Duration::from_millis(4)).await;
                     }
                 }
-                "ids" => pumpkin_core::entity::Entity::set_next_entity_id(rest.parse().unwrap()),
+                "ids" => {
+                    // Alignment must not hand out an id a live entity already holds (e.g. a generated
+                    // mineshaft minecart): `get_entity_by_id` would then find the wrong entity.
+                    let mut next: i32 = rest.parse().unwrap();
+                    while world.get_entity_by_id(next).is_some() {
+                        next += 1;
+                    }
+                    pumpkin_core::entity::Entity::set_next_entity_id(next);
+                }
                 "players" => {
                     for p in world.players.load().iter() {
                         println!("P\t{}\t{:032x}\t{}", p.gameprofile.name, p.gameprofile.id.as_u128(), p.entity_id());
