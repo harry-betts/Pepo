@@ -39,6 +39,10 @@ impl BlockBehaviour for HoneyBlock {
         if dx + 1.0E-7 <= limit && dz + 1.0E-7 <= limit {
             return;
         }
+        // Vanilla `doSlideMovement` ends in `resetFallDistance()` for every entity sliding down the side.
+        if let Some(living) = args.entity.get_living_entity() {
+            living.fall_distance.store(0.0);
+        }
         if let Some(player) = args.entity.get_player() {
             player.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::SlideDownBlock {

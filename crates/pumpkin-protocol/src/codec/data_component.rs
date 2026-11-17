@@ -1887,11 +1887,13 @@ impl DataComponentCodec<Self> for EnchantmentGlintOverrideImpl {
 }
 
 impl DataComponentCodec<Self> for IntangibleProjectileImpl {
-    fn serialize(&self, _seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        Ok(())
+    // vanilla `ExtraCodecs.NBT_EMPTY`-style: an empty network compound (`0a 00`), not a zero-byte unit
+    fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
+        seq.write_slice(&[0x0a, 0x00])
     }
 
-    fn deserialize(_seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
+    fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
+        let _ = seq.get_compound_nbt_with_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_2)?;
         Ok(Self)
     }
 }
