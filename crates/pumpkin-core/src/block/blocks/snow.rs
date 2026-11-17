@@ -21,11 +21,9 @@ impl BlockBehaviour for LayeredSnowBlock {
 
     fn can_update_at(&self, args: CanUpdateAtArgs<'_>) -> bool {
         let props = SnowLikeProperties::from_state_id(args.state_id);
-        if props.layers < 8 {
-            args.direction == BlockDirection::Down
-        } else {
-            false
-        }
+        // Vanilla `SnowLayerBlock.canBeReplaced`: when the clicked snow itself is replaced the face must be up.
+        props.layers < 8
+            && (args.position != &args.use_item_on.position || args.direction == BlockDirection::Up)
     }
 
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {

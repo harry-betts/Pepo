@@ -1676,7 +1676,29 @@ impl World {
             pitch,
             seed,
         );
-        self.broadcast_packet_all(&packet);
+        self.broadcast_sound_in_range(&packet, position, volume, &[]);
+    }
+
+    /// Vanilla `PlayerList.broadcast(except, x, y, z, radius, ...)` for sounds: radius 16 (x volume above 1).
+    fn broadcast_sound_in_range(
+        &self,
+        packet: &CSoundEffect,
+        position: &Vector3<f64>,
+        volume: f32,
+        except: &[uuid::Uuid],
+    ) {
+        let radius = if volume > 1.0 {
+            f64::from(volume) * 16.0
+        } else {
+            16.0
+        };
+        let radius_sq = radius * radius;
+        let players = self.players.load();
+        let recipients = players.iter().filter(|p| {
+            !except.contains(&p.gameprofile.id) && p.position().squared_distance_to_vec(position) < radius_sq
+        });
+        let recipients_by_version = Self::collect_java_recipients_by_version(recipients);
+        Self::broadcast_java_grouped(packet, recipients_by_version);
     }
 
     pub fn play_sound_event_expect(
@@ -1697,7 +1719,7 @@ impl World {
             1.0,
             seed,
         );
-        self.broadcast_packet_except(&[player.gameprofile.id], &packet);
+        self.broadcast_sound_in_range(&packet, position, 1.0, &[player.gameprofile.id]);
     }
 
     pub fn play_sound_fine(
@@ -2407,10 +2429,13 @@ impl World {
                 .weather
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            weather.tick_weather(self);
+            if self.dimension.has_skylight {
+                let advance = self.level_info.load().game_rules.advance_weather;
+                weather.tick_weather(self, advance);
+            }
             (
-                weather.raining || weather.thundering,
-                weather.weather_cycle_enabled,
+                weather.is_raining_level(),
+                self.level_info.load().game_rules.advance_weather,
             )
         };
 
@@ -3298,7 +3323,7 @@ impl World {
         self.weather
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .raining
+            .is_raining_level()
     }
 
     pub fn is_raining_at(&self, pos: &BlockPos) -> bool {
@@ -4276,7 +4301,7 @@ impl World {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             (
-                weather.raining,
+                weather.is_raining_level(),
                 weather.rain_level.clamp(0.0, 1.0),
                 weather.thunder_level.clamp(0.0, 1.0),
             )
