@@ -756,7 +756,12 @@ impl EntityBase for ArrowEntity {
                 continue;
             }
 
-            let ebb = cand.get_entity().bounding_box.load().expand(0.3, 0.3, 0.3);
+            let margin = super::hit_margin(entity);
+            let ebb = cand
+                .get_entity()
+                .bounding_box
+                .load()
+                .expand(margin, margin, margin);
             if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
                 && t < closest_t
             {

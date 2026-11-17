@@ -76,6 +76,8 @@ fn read_enchantment_levels(data: &NbtTag) -> Option<Vec<(&'static Enchantment, i
         }
         enchantments.push((enchantment, level));
     }
+    // The compound is a `HashMap`: a fixed (registry) order keeps the encoded component stable.
+    enchantments.sort_unstable_by_key(|(enchantment, _)| enchantment.id);
     Some(enchantments)
 }
 

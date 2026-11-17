@@ -275,11 +275,23 @@ impl EntityBase for FireworkRocketEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
-        self.entity.process_tick(caller);
-
         let entity = self.get_entity();
         let world = entity.world.load();
         let mut velocity = entity.velocity.load();
+
+        // Vanilla `FireworkRocketEntity.tick` accelerates the rocket before it moves, and a rocket has no drag.
+        if self.attached_to_entity.is_none() && !self.shot_at_angle.load(Ordering::Relaxed) {
+            let boost = if entity.horizontal_collision.load(Ordering::Relaxed) {
+                1.0
+            } else {
+                1.15
+            };
+            velocity.x *= boost;
+            velocity.z *= boost;
+            velocity.y += 0.04;
+            entity.set_velocity(velocity);
+        }
+        self.entity.process_tick_with_inertia(caller, Some(1.0));
 
         if let Some(shooter_id) = self.attached_to_entity {
             if let Some(shooter) = world.get_entity_by_id(shooter_id) {
@@ -315,11 +327,6 @@ impl EntityBase for FireworkRocketEntity {
                     }
                 }
             }
-        } else if !self.shot_at_angle.load(Ordering::Relaxed) {
-            velocity.x *= 1.15;
-            velocity.z *= 1.15;
-            velocity.y += 0.04;
-            entity.set_velocity(velocity);
         }
 
         let current_life = self.life.fetch_add(1, Ordering::Relaxed);

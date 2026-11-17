@@ -924,10 +924,9 @@ impl Player {
             Vector3::new(0.0, 100.0, 0.0),
             &EntityType::PLAYER,
         ));
-        living_entity.entity.invulnerable.store(
-            matches!(gamemode, GameMode::Creative | GameMode::Spectator),
-            Ordering::Relaxed,
-        );
+        // Vanilla `Entity.invulnerable` stays false for creative/spectator (`abilities.invulnerable`
+        // covers damage), and the fire counter idles at `-getFireImmuneTicks()` (20 for players).
+        living_entity.entity.fire_ticks.store(-20, Ordering::Relaxed);
         living_entity
             .entity
             .no_physics
@@ -1211,7 +1210,13 @@ impl Player {
                 duration,
             },
         );
-        self.try_send_client_packet(&CItemCooldown::new(group, VarInt(duration)));
+        // Vanilla sends the group as a full identifier ("minecraft:shield").
+        let wire_group = if group.contains(':') {
+            group
+        } else {
+            format!("minecraft:{group}")
+        };
+        self.try_send_client_packet(&CItemCooldown::new(wire_group, VarInt(duration)));
     }
 
     pub fn get_cooldown(&self, group: &str) -> f32 {
@@ -1765,7 +1770,7 @@ impl Player {
             self.living_entity.fall_distance.store(0.0);
         }
 
-        player_attack_sound(&pos, &world, attack_type);
+        player_attack_sound(&attacker_entity.pos.load(), &world, attack_type);
 
         if matches!(attack_type, AttackType::Critical) {
             let je_packet =
@@ -2201,6 +2206,7 @@ impl Player {
             dimension,
             position: final_block_pos,
             yaw,
+            pitch,
             force: forced,
         });
         true
@@ -5797,11 +5803,12 @@ impl Player {
         // Reset air supply & drowning ticks on death
         self.breath_manager.reset(self);
 
+        // send_health() is a no-op once the client is marked unloaded, so the zero health must go out first.
+        self.send_health();
         if matches!(self.client.as_ref(), ClientPlatform::Java(_)) {
             self.set_client_loaded(false);
         }
         self.send_combat_death(death_msg);
-        self.send_health();
         self.send_bedrock_respawn_state(RespawnState::SearchingForSpawn);
     }
 
@@ -5871,10 +5878,6 @@ impl Player {
             self.try_send_client_packet(&CSetCamera::new(self.entity_id().into()));
         }
 
-        self.living_entity.entity.invulnerable.store(
-            matches!(gamemode, GameMode::Creative | GameMode::Spectator),
-            Ordering::Relaxed,
-        );
         self.living_entity
             .entity
             .no_physics
@@ -7775,34 +7778,13 @@ impl NBTStorage for PlayerInventory {
                 if !stack.is_empty() {
                     let mut item_compound = NbtCompound::new();
                     stack.write_item_stack(&mut item_compound);
-                    let vanilla_slot = match slot {
-                        EquipmentSlot::Feet(_) => {
-                            equipment_compound.put_compound("feet", item_compound.clone());
-                            Some(100i8)
-                        }
-                        EquipmentSlot::Legs(_) => {
-                            equipment_compound.put_compound("legs", item_compound.clone());
-                            Some(101i8)
-                        }
-                        EquipmentSlot::Chest(_) => {
-                            equipment_compound.put_compound("chest", item_compound.clone());
-                            Some(102i8)
-                        }
-                        EquipmentSlot::Head(_) => {
-                            equipment_compound.put_compound("head", item_compound.clone());
-                            Some(103i8)
-                        }
-                        EquipmentSlot::OffHand(_) => {
-                            equipment_compound.put_compound("offhand", item_compound.clone());
-                            Some(-106i8)
-                        }
-                        _ => None,
-                    };
-                    if let Some(slot_byte) = vanilla_slot {
-                        let mut inv_item_compound = NbtCompound::new();
-                        inv_item_compound.put_byte("Slot", slot_byte);
-                        stack.write_item_stack(&mut inv_item_compound);
-                        items.push(NbtTag::Compound(inv_item_compound));
+                    match slot {
+                        EquipmentSlot::Feet(_) => equipment_compound.put_compound("feet", item_compound),
+                        EquipmentSlot::Legs(_) => equipment_compound.put_compound("legs", item_compound),
+                        EquipmentSlot::Chest(_) => equipment_compound.put_compound("chest", item_compound),
+                        EquipmentSlot::Head(_) => equipment_compound.put_compound("head", item_compound),
+                        EquipmentSlot::OffHand(_) => equipment_compound.put_compound("offhand", item_compound),
+                        _ => {}
                     }
                 }
             }
@@ -8277,8 +8259,11 @@ impl EntityBase for Player {
                     respawn.position.0.z,
                 ]),
             );
-            respawn_compound.put_float("angle", respawn.yaw);
-            respawn_compound.put_bool("forced", respawn.force);
+            respawn_compound.put_float("yaw", respawn.yaw);
+            respawn_compound.put_float("pitch", respawn.pitch);
+            if respawn.force {
+                respawn_compound.put_bool("forced", true);
+            }
             nbt.put_compound("respawn", respawn_compound);
         }
 
@@ -8384,10 +8369,6 @@ impl EntityBase for Player {
             }
         }
 
-        self.living_entity.entity.invulnerable.store(
-            matches!(gamemode, GameMode::Creative | GameMode::Spectator),
-            Ordering::Relaxed,
-        );
         self.living_entity
             .entity
             .no_physics
@@ -8435,7 +8416,11 @@ impl EntityBase for Player {
             } else {
                 BlockPos(Vector3::new(0, 0, 0))
             };
-            let yaw = respawn_compound.get_float("angle").unwrap_or(0.0);
+            let yaw = respawn_compound
+                .get_float("yaw")
+                .or_else(|| respawn_compound.get_float("angle"))
+                .unwrap_or(0.0);
+            let pitch = respawn_compound.get_float("pitch").unwrap_or(0.0);
             let force = respawn_compound.get_bool("forced").unwrap_or(false);
             *self
                 .respawn_point
@@ -8444,6 +8429,7 @@ impl EntityBase for Player {
                 dimension: dim,
                 position: pos,
                 yaw,
+                pitch,
                 force,
             });
         } else if let (Some(x), Some(y), Some(z)) = (
@@ -8463,6 +8449,7 @@ impl EntityBase for Player {
                 dimension: dim,
                 position: BlockPos(Vector3::new(x, y, z)),
                 yaw: 0.0,
+                pitch: 0.0,
                 force,
             });
         }
@@ -8609,6 +8596,7 @@ pub struct RespawnPoint {
     pub dimension: Dimension,
     pub position: BlockPos,
     pub yaw: f32,
+    pub pitch: f32,
     pub force: bool,
 }
 

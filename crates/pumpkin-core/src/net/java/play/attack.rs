@@ -38,7 +38,7 @@ impl JavaClient {
             ));
             return;
         };
-        if !player.can_interact_with_entity(target.as_ref(), 1.0) {
+        if !player.can_interact_with_entity(target.as_ref(), 3.0) {
             return;
         }
         if let Some(player_victim) = &player_target {

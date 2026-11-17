@@ -691,13 +691,23 @@ impl BlockDisplayEntity {
 impl EntityBase for BlockDisplayEntity {
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         self.display.write_display_nbt(nbt);
-        nbt.put_int("block_state", self.block_state.load(Ordering::Relaxed));
+        // Vanilla saves `block_state` as a `{Name, Properties}` compound (air by default).
+        let state = pumpkin_data::BlockStateId::new_or_air(
+            self.block_state.load(Ordering::Relaxed).max(0) as u16,
+        );
+        nbt.put_compound(
+            "block_state",
+            pumpkin_world::block::BlockStateCodec::state_to_nbt(state),
+        );
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         self.display.read_display_nbt(nbt);
-        if let Some(state) = nbt.get_int("block_state") {
-            self.block_state.store(state, Ordering::Relaxed);
+        if let Some(state) = nbt
+            .get_compound("block_state")
+            .and_then(pumpkin_world::block::BlockStateCodec::state_from_nbt)
+        {
+            self.set_block_state(i32::from(state.as_u16()));
         }
     }
 

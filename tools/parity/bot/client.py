@@ -285,6 +285,55 @@ class Bot:
     def forward_input(self, on=True):
         self._input(1, on)
 
+    # ------------------------------------------------------------------ menus (inventory clicks, creative, pick block)
+    def open_container_id(self):
+        """Id of the menu the server last opened for this bot (`open_screen`) unless closed since, else 0 (inventory)."""
+        floor = getattr(self, "_menu_closed_at", 0)
+        for i in range(len(self.log) - 1, floor - 1, -1):
+            if self.log[i][1] == "open_screen":
+                raw = self.log[i][3]
+                try:
+                    return Buf(bytes.fromhex(raw) if isinstance(raw, str) else raw).varint()
+                except Exception:
+                    return 0
+        return 0
+
+    def _menu_state(self, cid):
+        for _, name, d, _r in reversed(self.log):
+            if name in ("container_set_content", "container_set_slot") and d and d.get("container") == cid:
+                return d.get("state", 0)
+        return 0
+
+    def container_click(self, slot, button=0, mode=0, container=None):
+        """`container_click` with no changed-slot hashes and an empty carried hash (the server resyncs). Modes: 0 pickup
+        (button 0 left, 1 right), 1 quick move, 2 swap (button = hotbar 0-8, 40 offhand), 3 clone, 4 throw (button 0 one,
+        1 stack), 5 quick craft (header = type << 2 | stage), 6 pickup all. Slot -999 = outside the window.
+        `container` None = the open menu (0 = player inventory menu)."""
+        cid = self.open_container_id() if container is None else container
+        self.send("container_click", W().varint(cid).varint(self._menu_state(cid)).i16(slot).u8(button & 0xFF).varint(mode)
+                  .varint(0).bool(False).bytes())
+
+    def close_container(self, container=None):
+        cid = self.open_container_id() if container is None else container
+        self.send("container_close", W().varint(cid).bytes())
+        self._menu_closed_at = len(self.log)
+
+    def set_creative_slot(self, slot, item=None, count=1):
+        """Creative inventory slot (menu numbering: 36-44 hotbar, 5-8 armor, 45 offhand; -1 = drop). item None clears."""
+        w = W().i16(slot)
+        if item is None:
+            w.varint(0)
+        else:
+            ident = {v: k for k, v in D.ITEMS.items()}[item]
+            w.varint(count).varint(ident).varint(0).varint(0)
+        self.send("set_creative_mode_slot", w.bytes())
+
+    def pick_block(self, x, y, z, include_data=False):
+        self.send("pick_item_from_block", W().blockpos(x, y, z).bool(include_data).bytes())
+
+    def rename_item(self, name):
+        self.send("rename_item", W().string(name).bytes())
+
     def respawn(self):
         self.send("client_command", W().varint(0).bytes())
 

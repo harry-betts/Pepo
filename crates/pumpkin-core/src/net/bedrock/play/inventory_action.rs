@@ -433,7 +433,7 @@ impl BedrockClient {
                 let Some(target) = world.get_entity_by_id(target_runtime_id) else {
                     return;
                 };
-                if !player.can_interact_with_entity(target.as_ref(), 1.0) {
+                if !player.can_interact_with_entity(target.as_ref(), 3.0) {
                     return;
                 }
                 let Some(server) = world.server.upgrade() else {

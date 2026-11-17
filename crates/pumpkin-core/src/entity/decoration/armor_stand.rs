@@ -214,6 +214,24 @@ impl ArmorStandEntity {
             .load()
             .drop_stack(&entity.block_pos.load(), armor_stand_item);
 
+        // Vanilla `ArmorStand.brokenByPlayer` drops every worn item with the stand.
+        let worn: Vec<ItemStack> = self
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .equipment
+            .drain()
+            .map(|(_, stack)| stack)
+            .filter(|stack| !stack.is_empty())
+            .collect();
+        for stack in worn {
+            entity
+                .world
+                .load()
+                .drop_stack(&entity.block_pos.load(), stack);
+        }
+
         Self::on_break(entity);
     }
 
@@ -264,7 +282,18 @@ impl EntityBase for ArmorStandEntity {
             nbt.put_bool("Marker", true);
         }
 
-        nbt.put("Pose", self.pack_rotation());
+        // Vanilla omits `Pose` while every part is at its default.
+        let pose = self.pack_rotation();
+        let default = PackedRotation::default();
+        if pose.head != default.head
+            || pose.body != default.body
+            || pose.left_arm != default.left_arm
+            || pose.right_arm != default.right_arm
+            || pose.left_leg != default.left_leg
+            || pose.right_leg != default.right_leg
+        {
+            nbt.put("Pose", pose);
+        }
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
@@ -327,6 +356,47 @@ impl EntityBase for ArmorStandEntity {
     fn kill(&self, _caller: &dyn EntityBase) {
         self.get_entity().remove();
         // TODO: emit GameEvent::ENTITY_DIE
+    }
+
+    /// Vanilla `ArmorStand.interactAt` (held item side): swap the held item into its equipment slot.
+    /// Taking an item off with an empty hand (hit-height slot selection) is not implemented.
+    fn interact(
+        &self,
+        player: &std::sync::Arc<crate::entity::player::Player>,
+        item_stack: &mut ItemStack,
+    ) -> bool {
+        if item_stack.is_empty() || self.is_marker() {
+            return false;
+        }
+        let slot = crate::entity::mob::equipment::get_equipment_slot_for_item(item_stack);
+        if !self.can_use_slot(&slot) {
+            return false;
+        }
+        let mut placed = item_stack.clone();
+        placed.item_count = 1;
+        let previous = self
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(&slot, placed.clone());
+        self.living_entity.send_equipment_changes(&[(slot, placed)]);
+        if !player.is_creative() {
+            item_stack.decrement(1);
+        }
+        if !previous.is_empty() {
+            if item_stack.is_empty() {
+                *item_stack = previous;
+            } else {
+                player.drop_item(previous);
+            }
+        }
+        self.get_entity().world.load().play_sound(
+            Sound::EntityArmorStandPlace,
+            SoundCategory::Neutral,
+            &self.get_entity().pos.load(),
+        );
+        true
     }
 
     fn damage_with_context(

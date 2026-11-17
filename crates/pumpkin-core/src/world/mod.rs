@@ -1933,11 +1933,6 @@ impl World {
                 player.push_entities();
             }
         }
-        // One player after another, before entities move, like vanilla `doTick` after the
-        // level tick
-        for player in players.iter() {
-            touch_entities(self, player);
-        }
         let player_elapsed = t_players.elapsed();
 
         let entities_to_tick = self.entities.load();
@@ -2073,6 +2068,11 @@ impl World {
             }
         });
         self.order_tick_spawns();
+        // Vanilla `ServerPlayer.doTick` (pickup in `Player.aiStep`) runs after the level tick, so an item's
+        // pickup delay and an orb's attraction have already advanced this tick. One player after another.
+        for player in players.iter() {
+            touch_entities(self, player);
+        }
         let entity_elapsed = t_entities.elapsed();
 
         // Like vanilla `sendChanges`: before the next tick's packets
