@@ -511,10 +511,17 @@ impl EntitySelectorPredicate {
                 (actual_type.id == expected_type.id) ^ invert
             }
             Self::EntityTypeTag(tag, invert) => {
-                let key = if tag.contains(':') { tag.clone() } else { format!("minecraft:{tag}") };
+                let key = if tag.contains(':') {
+                    tag.clone()
+                } else {
+                    format!("minecraft:{tag}")
+                };
                 let id = entity.get_entity().entity_type.id;
-                let has = pumpkin_data::tag::get_tag_ids(pumpkin_data::tag::RegistryKey::EntityType, &key)
-                    .is_some_and(|ids| ids.contains(&u16::from(id)));
+                let has = pumpkin_data::tag::get_tag_ids(
+                    pumpkin_data::tag::RegistryKey::EntityType,
+                    &key,
+                )
+                .is_some_and(|ids| ids.contains(&u16::from(id)));
                 has ^ invert
             }
             Self::Name(expected_name, invert) => {

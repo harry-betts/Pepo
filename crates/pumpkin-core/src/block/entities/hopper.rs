@@ -460,7 +460,7 @@ impl HopperBlockEntity {
         let target = self.position.offset(to_offset(&self.facing));
         let block_container = world.get_block_entity(&target).and_then(|entity| {
             entity.on_added_to_world(world);
-                entity.unpack_loot_for_access(world);
+            entity.unpack_loot_for_access(world);
             entity.get_inventory()
         });
         let (container, face) = match block_container {

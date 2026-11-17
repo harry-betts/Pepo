@@ -103,7 +103,8 @@ pub fn can_place_liquid(state_id: pumpkin_data::BlockStateId, water: bool) -> bo
         return false;
     }
     if block.has_tag(&tag::Block::MINECRAFT_SLABS) {
-        let props = pumpkin_data::block_properties::WhiteWoolSlabLikeProperties::from_state_id(state_id);
+        let props =
+            pumpkin_data::block_properties::WhiteWoolSlabLikeProperties::from_state_id(state_id);
         if props.r#type == pumpkin_data::block_properties::SlabType::Double {
             return false;
         }

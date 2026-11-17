@@ -8,11 +8,11 @@ use pumpkin_util::text::TextComponent;
 use crate::command::CommandSender;
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::function::FunctionArgumentType;
-use crate::data::datapack::FunctionExecutionError;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
+use crate::data::datapack::FunctionExecutionError;
 use crate::server::debug_profiler::{StartDebugProfileError, StopDebugProfileError};
 
 const DESCRIPTION: &str = "Starts or stops a tick profiling session.";
@@ -75,9 +75,8 @@ impl CommandExecutor for DebugFunctionExecutor {
             .datapack_manager
             .execute_function_with_outcome(server, &context.source, name)
             .map_err(|error| match error {
-                FunctionExecutionError::UnknownFunction(_) => {
-                    ERROR_FUNCTION_UNKNOWN.create_without_context(TextComponent::text(name.to_string()))
-                }
+                FunctionExecutionError::UnknownFunction(_) => ERROR_FUNCTION_UNKNOWN
+                    .create_without_context(TextComponent::text(name.to_string())),
                 _ => ERROR_FUNCTION_TRACE_FAILED.create_without_context(),
             })?;
         let count = outcome.executed_count;

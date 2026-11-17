@@ -234,7 +234,8 @@ impl Default for BasicConfiguration {
     fn default() -> Self {
         Self {
             seed: Seed(random::get_seed()),
-            default_difficulty: Difficulty::Normal,
+            // `server.properties` defaults to easy.
+            default_difficulty: Difficulty::Easy,
             op_permission_level: PermissionLvl::Four,
             allow_nether: true,
             allow_end: true,

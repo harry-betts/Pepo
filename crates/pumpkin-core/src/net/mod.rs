@@ -71,9 +71,10 @@ where
 
 /// Offline-mode profile id, vanilla `UUIDUtil.createOfflinePlayerUUID`:
 /// `UUID.nameUUIDFromBytes("OfflinePlayer:" + name)` (MD5, version 3, no namespace).
-pub fn offline_uuid(username: &str) -> Result<Uuid, uuid::Error> {
+#[must_use]
+pub fn offline_uuid(username: &str) -> Uuid {
     let digest = md5::compute(format!("OfflinePlayer:{username}"));
-    Ok(uuid::Builder::from_md5_bytes(digest.0).into_uuid())
+    uuid::Builder::from_md5_bytes(digest.0).into_uuid()
 }
 
 /// Represents a player's configuration settings.

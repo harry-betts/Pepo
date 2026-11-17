@@ -702,7 +702,10 @@ pub fn check_spawn_rules(
         let mut check_pos = *pos;
         loop {
             check_pos = check_pos.up();
-            if !world.get_fluid(&check_pos).has_tag(&FluidTag::MINECRAFT_LAVA) {
+            if !world
+                .get_fluid(&check_pos)
+                .has_tag(&FluidTag::MINECRAFT_LAVA)
+            {
                 break;
             }
         }
@@ -749,8 +752,7 @@ pub fn check_spawn_rules(
         if biome.has_tag(
             &pumpkin_data::tag::WorldgenBiome::MINECRAFT_POLAR_BEARS_SPAWN_ON_ALTERNATE_BLOCKS,
         ) {
-            return bright()
-                && below_is(&BlockTag::MINECRAFT_POLAR_BEARS_SPAWNABLE_ON_ALTERNATE);
+            return bright() && below_is(&BlockTag::MINECRAFT_POLAR_BEARS_SPAWNABLE_ON_ALTERNATE);
         }
         return mob::MobEntity::check_animal_spawn_rules(world, pos, reason);
     }
@@ -777,7 +779,8 @@ pub fn check_spawn_rules(
         return mob::MobEntity::check_surface_water_animal_spawn_rules(world, pos);
     }
     if is(&EntityType::TROPICAL_FISH) {
-        let valid_water = water_at(&below) && world.get_block(&pos.up()) == &pumpkin_data::Block::WATER;
+        let valid_water =
+            water_at(&below) && world.get_block(&pos.up()) == &pumpkin_data::Block::WATER;
         if !valid_water {
             return false;
         }
@@ -822,10 +825,7 @@ pub fn check_spawn_rules(
     if is(&EntityType::GUARDIAN) || is(&EntityType::ELDER_GUARDIAN) {
         // Guardian.checkGuardianSpawnRules: the random draw comes first
         let open = next_int(20) == 0 || !world.can_see_sky_from_below_water(pos);
-        return open
-            && !peaceful()
-            && (reason.is_spawner() || water_at(pos))
-            && water_at(&below);
+        return open && !peaceful() && (reason.is_spawner() || water_at(pos)) && water_at(&below);
     }
 
     // Types without a SpawnPlacements registration always pass.

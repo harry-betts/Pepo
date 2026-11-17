@@ -120,7 +120,7 @@ pub struct VersionDto {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ServerState {
     pub started: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub players: Vec<PlayerDto>,
     pub version: VersionDto,
 }

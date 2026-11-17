@@ -270,7 +270,7 @@ def pumpkin_run(label, vroot, ticks, speed, lab):
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
     if (vroot / "data").exists():
-        shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns("random_sequences.dat"))
+        shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))
     lines = ["chunk 0 0", "cmd gamerule random_tick_speed 0", "cmd forceload add 0 0 31 31"]
     if os.environ.get("RT_WEATHER"):
         lines.append(f"cmd weather {os.environ['RT_WEATHER']} 1000000")

@@ -1355,9 +1355,7 @@ fn is_block_dangerous(entity_type: &'static EntityType, state: &'static BlockSta
 
 /// `EntityType.immuneTo` (a block or tag per type in the vanilla registry).
 fn entity_immune_to(entity_type: &'static EntityType, block: &Block) -> bool {
-    if entity_type == &EntityType::WITHER
-        || entity_type == &EntityType::WITHER_SKELETON
-    {
+    if entity_type == &EntityType::WITHER || entity_type == &EntityType::WITHER_SKELETON {
         return block.id == Block::WITHER_ROSE.id;
     }
     if entity_type == &EntityType::STRAY

@@ -1604,12 +1604,12 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                 JavaClientArgumentType::LootPredicate,
                             ),
                         )
-                            .suggests(ExecutePredicateSuggestionProvider)
-                            .fork(
-                                Redirection::Root,
-                                RedirectModifier::Custom(Arc::new(execute_if_predicate_modifier)),
-                            )
-                            .executes(ConditionalExecutor(execute_if_predicate_modifier)),
+                        .suggests(ExecutePredicateSuggestionProvider)
+                        .fork(
+                            Redirection::Root,
+                            RedirectModifier::Custom(Arc::new(execute_if_predicate_modifier)),
+                        )
+                        .executes(ConditionalExecutor(execute_if_predicate_modifier)),
                     ),
                 )
                 .then(
@@ -1922,14 +1922,12 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                 JavaClientArgumentType::LootPredicate,
                             ),
                         )
-                            .suggests(ExecutePredicateSuggestionProvider)
-                            .fork(
-                                Redirection::Root,
-                                RedirectModifier::Custom(Arc::new(
-                                    execute_unless_predicate_modifier,
-                                )),
-                            )
-                            .executes(ConditionalExecutor(execute_unless_predicate_modifier)),
+                        .suggests(ExecutePredicateSuggestionProvider)
+                        .fork(
+                            Redirection::Root,
+                            RedirectModifier::Custom(Arc::new(execute_unless_predicate_modifier)),
+                        )
+                        .executes(ConditionalExecutor(execute_unless_predicate_modifier)),
                     ),
                 )
                 .then(

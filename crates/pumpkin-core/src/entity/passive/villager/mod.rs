@@ -48,8 +48,8 @@ pub mod gossip;
 pub mod reputation;
 pub mod sleep;
 pub use data::{
-    BREEDING_FOOD_THRESHOLD, GossipType, VillagerData, VillagerProfession, VillagerType,
-    RestockState, can_level_up, get_food_points, get_max_xp_per_level, special_price_diff,
+    BREEDING_FOOD_THRESHOLD, GossipType, RestockState, VillagerData, VillagerProfession,
+    VillagerType, can_level_up, get_food_points, get_max_xp_per_level, special_price_diff,
 };
 pub use gossip::GossipContainer;
 pub use reputation::ReputationEventType;

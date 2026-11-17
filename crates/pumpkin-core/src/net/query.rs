@@ -171,7 +171,7 @@ async fn handle_packet(
                             num_players: server.get_player_count(),
                             max_players: server.advanced_config.networking.java.max_players
                                 as usize,
-                            host_port: bound_addr.port(),
+                            host_port: server.advanced_config.networking.java.address.port(),
                             host_ip: CString::new(bound_addr.ip().to_string())?,
                             players,
                         };
@@ -195,7 +195,7 @@ async fn handle_packet(
                             num_players: server.get_player_count(),
                             max_players: server.advanced_config.networking.java.max_players
                                 as usize,
-                            host_port: bound_addr.port(),
+                            host_port: server.advanced_config.networking.java.address.port(),
                             host_ip: CString::new(bound_addr.ip().to_string())?,
                         };
 

@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]          # repo root
 PARITY = ROOT / "tools" / "parity"
 LOCAL = ROOT / ".local" / "parity"                   # git-ignored scratch/cache
 VERSION = "26.3"
+# Saved-data files that hold vanilla's state at the END of a run; Pumpkin starts without them like vanilla did.
+VANILLA_END_STATE_FILES = ("random_sequences.dat", "scoreboard.dat", "custom_boss_events.dat", "command_storage.dat")
 
 
 def mc_dir():

@@ -9,7 +9,9 @@ use std::sync::Arc;
 
 use pumpkin_nbt::tag::NbtTag;
 
-use crate::command::argument_builder::{ArgumentBuilder, LiteralArgumentBuilder, argument, literal};
+use crate::command::argument_builder::{
+    ArgumentBuilder, LiteralArgumentBuilder, argument, literal,
+};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::core::double::DoubleArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
@@ -22,7 +24,7 @@ use crate::command::commands::bossbar::BossbarIdArgumentType;
 use crate::command::commands::data::TargetKind;
 use crate::command::context::command_context::CommandContext;
 use crate::command::node::{RedirectModifier, RedirectModifierResult, Redirection};
-use pumpkin_command::source::{ReturnValue, ReturnValueCallable, ResultValueTaker};
+use pumpkin_command::source::{ResultValueTaker, ReturnValue, ReturnValueCallable};
 
 #[derive(Clone, Copy)]
 enum NumType {
@@ -78,7 +80,11 @@ fn with_callback(
     callback: impl Fn(ReturnValue) + Send + Sync + 'static,
 ) -> RedirectModifierResult {
     let taker = ResultValueTaker(vec![Arc::new(FnCallback(callback))]);
-    let source = context.source.as_ref().clone().merge_command_result_taker(&taker);
+    let source = context
+        .source
+        .as_ref()
+        .clone()
+        .merge_command_result_taker(&taker);
     Ok(vec![Arc::new(source)])
 }
 
@@ -119,34 +125,32 @@ fn nbt_branch<B: ArgumentBuilder>(target_arg: B, kind: TargetKind, store_result:
 }
 
 fn score_branch(store_result: bool) -> LiteralArgumentBuilder {
-    literal("score").then(
-        argument("targets", ScoreHolderArgumentType::Multiple).then(
-            argument("objective", ObjectiveArgumentType).redirect_with_modifier(
-                Redirection::Root,
-                modifier(move |ctx| {
-                    let holders = ScoreHolderArgumentType::get_score_holders(ctx, "targets")?;
-                    let objective = ObjectiveArgumentType::get(ctx, "objective")?.to_string();
-                    let world = ctx.world().clone();
-                    with_callback(ctx, move |value| {
-                        let v = pick(value, store_result);
-                        let mut sb = world
-                            .scoreboard
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        for h in &holders {
-                            sb.set_score_value_with_display_name(
-                                &world,
-                                h.name.clone(),
-                                objective.clone(),
-                                v,
-                                h.score_display_name.clone(),
-                            );
-                        }
-                    })
-                }),
-            ),
+    literal("score").then(argument("targets", ScoreHolderArgumentType::Multiple).then(
+        argument("objective", ObjectiveArgumentType).redirect_with_modifier(
+            Redirection::Root,
+            modifier(move |ctx| {
+                let holders = ScoreHolderArgumentType::get_score_holders(ctx, "targets")?;
+                let objective = ObjectiveArgumentType::get(ctx, "objective")?.to_string();
+                let world = ctx.world().clone();
+                with_callback(ctx, move |value| {
+                    let v = pick(value, store_result);
+                    let mut sb = world
+                        .scoreboard
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    for h in &holders {
+                        sb.set_score_value_with_display_name(
+                            &world,
+                            h.name.clone(),
+                            objective.clone(),
+                            v,
+                            h.score_display_name.clone(),
+                        );
+                    }
+                })
+            }),
         ),
-    )
+    ))
 }
 
 fn bossbar_branch(store_result: bool) -> LiteralArgumentBuilder {
@@ -156,7 +160,10 @@ fn bossbar_branch(store_result: bool) -> LiteralArgumentBuilder {
             let server = ctx.source.server().clone();
             with_callback(ctx, move |value| {
                 let v = pick(value, store_result);
-                let mut bars = server.bossbars.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut bars = server
+                    .bossbars
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let _ = if max {
                     bars.update_max(&server, id.clone(), v)
                 } else {
@@ -165,9 +172,11 @@ fn bossbar_branch(store_result: bool) -> LiteralArgumentBuilder {
             })
         })
     };
-    literal("bossbar").then(argument("id", BossbarIdArgumentType).then(
-        literal("value").redirect_with_modifier(Redirection::Root, make(false)),
-    ).then(literal("max").redirect_with_modifier(Redirection::Root, make(true))))
+    literal("bossbar").then(
+        argument("id", BossbarIdArgumentType)
+            .then(literal("value").redirect_with_modifier(Redirection::Root, make(false)))
+            .then(literal("max").redirect_with_modifier(Redirection::Root, make(true))),
+    )
 }
 
 /// The `store` literal with its `result` and `success` children.
