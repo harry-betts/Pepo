@@ -291,7 +291,7 @@ def conn_keepalive_wrong_id(S):
     def bad(T):
         b = T.bot(bot)
         tolerant(b)
-        b.send("keep_alive", W().i64(0x1234567))
+        b.send("keep_alive", W().i64(0x1234567).bytes())
     S.at(4, bad)
     S.at(10, lambda T: rejoin(T, bot))
     S.record(bot, "UUID", "Pos", tol=1e-3, window=(11, 14))
@@ -371,10 +371,10 @@ def conn_plugin_channels(S):
     S.rules(**RULES)
     bot = S.bot("Pc", 0.5, 0, 0.5)
     S.at(3, lambda T: rejoin(T, bot))
-    S.at(6, lambda T: T.bot(bot).send("custom_payload", W().string("minecraft:register").raw(b"parity:a\x00parity:b")))
-    S.at(7, lambda T: T.bot(bot).send("custom_payload", W().string("minecraft:brand").string("parity-client")))
-    S.at(8, lambda T: T.bot(bot).send("custom_payload", W().string("parity:unknown").raw(b"\x01\x02\x03")))
-    S.at(9, lambda T: T.bot(bot).send("custom_payload", W().string("minecraft:unregister").raw(b"parity:a")))
+    S.at(6, lambda T: T.bot(bot).send("custom_payload", W().string("minecraft:register").raw(b"parity:a\x00parity:b").bytes()))
+    S.at(7, lambda T: T.bot(bot).send("custom_payload", W().string("minecraft:brand").string("parity-client").bytes()))
+    S.at(8, lambda T: T.bot(bot).send("custom_payload", W().string("parity:unknown").raw(b"\x01\x02\x03").bytes()))
+    S.at(9, lambda T: T.bot(bot).send("custom_payload", W().string("minecraft:unregister").raw(b"parity:a").bytes()))
     S.record(bot, "Health", "Pos", tol=1e-3)
     S.watch(bot, None, events=("custom_payload",))
 
