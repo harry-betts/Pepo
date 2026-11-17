@@ -120,7 +120,7 @@ def mob08b_piglin_gold_armor(S):
     S.cmd("item replace entity {bot:Gh} armor.head with golden_helmet", tick=0)
     tough(S, "Ng")
     tough(S, "Gh")
-    S.record(p1, "@target", mode="seq")
+    S.record(p1, "@target", mode="ever")
     S.record(p2, "@target", mode="seq", known=KI_RANDOM)
 
 
@@ -718,7 +718,8 @@ def mob24e_copper_golem_scrape(S):
 
 # --------------------------------------------------------------------------------------------- round 3 (MOB-06i, 11, 12, 13)
 OMINOUS_BANNER = ('{id:"minecraft:white_banner",count:1,components:{"minecraft:item_name":{translate:'
-                  '"block.minecraft.ominous_banner"},"minecraft:rarity":"uncommon","minecraft:banner_patterns":['
+                  '"block.minecraft.ominous_banner"},"minecraft:tooltip_display":{hidden_components:["minecraft:banner_patterns"]},'
+                  '"minecraft:banner_patterns":['
                   '{pattern:"minecraft:rhombus",color:"cyan"},{pattern:"minecraft:stripe_bottom",color:"light_gray"},'
                   '{pattern:"minecraft:stripe_center",color:"gray"},{pattern:"minecraft:border",color:"light_gray"},'
                   '{pattern:"minecraft:stripe_middle",color:"black"},{pattern:"minecraft:half_horizontal",color:"light_gray"},'

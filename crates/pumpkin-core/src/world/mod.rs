@@ -333,6 +333,17 @@ impl World {
         | PlayerInfoFlags::UPDATE_LIST_PRIORITY.bits()
         | PlayerInfoFlags::UPDATE_HAT.bits();
 
+    /// Vanilla `ServerLevel.isDebug` (debug generator in the overworld entry), sent as the `debug` spawn flag.
+    #[must_use]
+    pub fn is_debug(&self) -> bool {
+        self.level_info
+            .load()
+            .world_gen_settings
+            .dimensions
+            .get(Dimension::OVERWORLD.minecraft_name)
+            .is_some_and(|dimension| dimension.generator.generator_type == "minecraft:debug")
+    }
+
     #[must_use]
     pub fn is_flat(&self) -> bool {
         // Vanilla ServerLevel.isFlat uses the Overworld generator for every dimension.
@@ -3954,7 +3965,7 @@ impl World {
                         .previous_gamemode
                         .load()
                         .map_or(-1, |gamemode| gamemode as i8),
-                    false,
+                    self.is_debug(),
                     self.is_flat(),
                     last_death_location,
                     VarInt(player.get_entity().portal_cooldown.load(Ordering::Relaxed) as i32),
@@ -4846,7 +4857,7 @@ impl World {
                     biome::hash_seed(target_world.level.seed.0),
                     player.gamemode.load() as u8,
                     player.gamemode.load() as i8,
-                    false,
+                    target_world.is_debug(),
                     target_world.is_flat(),
                     last_death_location,
                     VarInt(player.get_entity().portal_cooldown.load(Ordering::Relaxed) as i32),

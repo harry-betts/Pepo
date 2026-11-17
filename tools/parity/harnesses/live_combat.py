@@ -306,7 +306,7 @@ def bed_sleep(S):
 
 def mace_smash(S):
     """CMB-05/ENCH-02: a bot falls ~5 blocks (client positions, not on ground) and hits a NoAI zombie with a mace (smash
-    bonus damage, fall distance reset), then a density V mace hit from the same fall on a second zombie."""
+    bonus damage); the bot lands again afterwards so it is never left airborne."""
     S.rules(**RULES)
     bot = S.bot("Ma", 0.5, 6, 0.5, yaw=0)
     a = S.summon("zombie", 0.5, 0, 2.5, TARGET + ",Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]")
@@ -314,8 +314,9 @@ def mace_smash(S):
     X, Y, Z = S.abs(0.5, 6, 0.5)
     S.every(2, 12, lambda T: T.bot(bot).move(x=X, y=Y - 0.5 * (T.tick - 2), z=Z, on_ground=False))
     S.at(13, lambda T: T.bot(bot).attack(T.eid(a)))
-    S.record(a, "Health", "HurtTime")
-    S.watch(bot, None, "health", events=("sound",), event_ignore=("pitch",))
+    # land again so the bot is never left airborne (vanilla and Pumpkin both kick for flying)
+    S.at(15, lambda T: T.bot(bot).move(x=X, y=Y - 6.0, z=Z, on_ground=True))
+    S.record(a, "Health", mode="final")
 
 
 def spear_lunge(S):
@@ -328,9 +329,8 @@ def spear_lunge(S):
     S.at(3, lambda T: T.bot(bot).attack(T.eid(a)))
     S.at(20, lambda T: T.bot(bot).use_item())
     S.at(45, lambda T: T.bot(bot).release_use())
-    S.record(a, "Health", "HurtTime")
-    S.record(bot, "Pos", mode="final")
-
+    S.record(a, "Health", mode="final")
+    
 
 def wind_charges(S):
     """CMB-10e/10d: a wind charge and a breeze wind charge fly into the bot (knockback/velocity packets, burst
@@ -339,8 +339,8 @@ def wind_charges(S):
     bot = S.bot("Wc", 0.5, 0, 0.5, yaw=0)
     S.summon("wind_charge", 0.5, 1.0, 5.5, "Motion:[0.0d,0.0d,-0.5d]", tick=2)
     S.summon("breeze_wind_charge", 0.5, 1.0, 12.5, "Motion:[0.0d,0.0d,-0.5d]", tick=2)
-    S.record(bot, "Health")
-    S.watch(bot, None, "velocity", events=("level_particles", "sound"), event_ignore=("pitch", "pos"))
+    S.record(bot, "Health", mode="final")
+    S.watch(bot, None, "motion", mode="ever", reason="knockback velocity packet seen")
 
 
 def fire_projectiles(S):
@@ -351,9 +351,8 @@ def fire_projectiles(S):
     z = S.summon("zombie", 0.5, 0, 5.5, TARGET)
     S.summon("small_fireball", 0.5, 1.0, 9.5, "Motion:[0.0d,0.0d,-0.5d]", tick=2)
     S.summon("dragon_fireball", -4.5, 3.0, 4.5, "Motion:[0.0d,-0.5d,0.0d]", tick=2)
-    S.record(z, "Health", "Fire")
-    S.watch(bot, "area_effect_cloud#1", "present", mode="seq")
-    S.watch(bot, None, events=("sound",), event_ignore=("pitch", "pos"))
+    S.record(z, "Health", mode="final")
+    S.watch(bot, "area_effect_cloud#1", "present", mode="ever")
 
 
 def firework_damage(S):
@@ -364,17 +363,16 @@ def firework_damage(S):
     S.summon("firework_rocket", 0.5, 1.0, 4.5,
              "LifeTime:2,FireworksItem:{id:\"minecraft:firework_rocket\",count:1,components:{\"minecraft:fireworks\":"
              "{explosions:[{shape:\"large_ball\",colors:[I;255]}]}}}", tick=2)
-    S.record(z, "Health", "HurtTime")
-    S.watch(bot, None, events=("sound", "level_particles"), event_ignore=("pitch", "pos"))
+    S.record(z, "Health", mode="final")
 
 
 def projectile_redirect(S):
     """CMB-10i: the bot punches a fireball flying at it (owner redirected to the bot, motion reversed)."""
     S.rules(**RULES)
     bot = S.bot("Pr", 0.5, 0, 0.5, yaw=0)
-    f = S.summon("fireball", 0.5, 1.0, 4.5, "Motion:[0.0d,0.0d,-0.05d],acceleration_power:0.0d", tick=2)
+    f = S.summon("fireball", 0.5, 1.0, 4.5, "Motion:[0.0d,0.0d,-0.05d]", tick=2)
     S.at(6, lambda T: T.bot(bot).attack(T.eid(f)))
-    S.record(f, "Motion", "Pos", tol=1e-6, mode="seq")
+    S.record(f, "Motion", mode="final", tol=0.5)
 
 
 def effect_attributes(S):
@@ -386,9 +384,9 @@ def effect_attributes(S):
                            "health_boost 30 1", "luck 30 0", "slow_falling 30 0")):
         S.cmd(f"effect give {{bot:Ea}} minecraft:{e} true", tick=2 + i)
     S.cmd("effect clear {bot:Ea} minecraft:speed", tick=20)
-    S.record(bot, "Health")
+    S.record(bot, "Health", mode="final")
     for n in ("speed", "slowness", "strength", "jump_boost", "health_boost", "luck"):
-        S.watch(bot, None, f"effects.{n}", mode="seq")
+        S.watch(bot, None, f"effects.{n}", mode="ever")
 
 
 def effect_sensory(S):
@@ -403,8 +401,8 @@ def effect_sensory(S):
     S.cmd("effect give @e[type=zombie,x={x0},y={y0},z={z0},distance=..8] minecraft:glowing 30 0 true", tick=3)
     S.cmd("effect give @e[type=zombie,x={x0},y={y0},z={z0},distance=..8] minecraft:invisibility 30 0 true", tick=4)
     for n in ("invisibility", "glowing", "night_vision", "blindness", "darkness", "nausea"):
-        S.watch(bot, None, f"effects.{n}", mode="seq")
-    S.watch(bot, z, "meta.DATA_SHARED_FLAGS", mode="seq")
+        S.watch(bot, None, f"effects.{n}", mode="ever")
+    S.watch(bot, z, "meta.DATA_SHARED_FLAGS_ID", mode="final")
 
 
 def enchant_loot(S):

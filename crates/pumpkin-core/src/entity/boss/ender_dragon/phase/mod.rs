@@ -62,6 +62,42 @@ pub enum EnderDragonPhase {
 }
 
 impl EnderDragonPhase {
+    /// Vanilla `EnderDragonPhase` registry id (the `DragonPhase` NBT int): 0 holding pattern, 1 strafe,
+    /// 2 landing approach, 3 landing, 4 takeoff, 5 sitting flaming, 6 sitting scanning, 7 sitting
+    /// attacking, 8 charging, 9 dying, 10 hovering.
+    #[must_use]
+    pub const fn vanilla_id(self) -> i32 {
+        match self {
+            Self::Circling | Self::FlyToPortal => 0,
+            Self::Strafing => 1,
+            Self::LandingApproach => 2,
+            Self::Landing => 3,
+            Self::TakingOff => 4,
+            Self::SitBreathing => 5,
+            Self::SitAttacking => 7,
+            Self::Charging => 8,
+            Self::Dying => 9,
+            Self::Hovering => 10,
+        }
+    }
+
+    #[must_use]
+    pub const fn from_vanilla_id(id: i32) -> Option<Self> {
+        Some(match id {
+            0 => Self::Circling,
+            1 => Self::Strafing,
+            2 => Self::LandingApproach,
+            3 => Self::Landing,
+            4 => Self::TakingOff,
+            5 | 6 => Self::SitBreathing,
+            7 => Self::SitAttacking,
+            8 => Self::Charging,
+            9 => Self::Dying,
+            10 => Self::Hovering,
+            _ => return None,
+        })
+    }
+
     #[must_use]
     pub const fn is_sitting(self) -> bool {
         matches!(
