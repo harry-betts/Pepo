@@ -40,6 +40,12 @@ impl EntityReference {
         self.uuid.load()
     }
 
+    /// Replaces the referenced entity (vanilla `Projectile.setOwner`).
+    pub fn set(&self, entity: Option<&Entity>) {
+        self.uuid.store(entity.map(|entity| entity.entity_uuid));
+        *self.resolved.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     #[must_use]
     pub fn matches(&self, entity: &Entity) -> bool {
         self.uuid() == Some(entity.entity_uuid)
@@ -126,6 +132,11 @@ impl ProjectileOwner {
             owner: EntityReference::new(owner),
             left_owner: AtomicBool::new(false),
         }
+    }
+
+    /// Vanilla `Projectile.setOwner`.
+    pub fn set_owner(&self, owner: Option<&Entity>) {
+        self.owner.set(owner);
     }
 
     /// Vanilla `checkLeftOwner`, once per tick before moving.

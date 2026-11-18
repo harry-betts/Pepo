@@ -279,7 +279,7 @@ def container_set_content(b, ctx):
     items = []
     for _ in range(b.varint()):
         items.append(_item(b))
-        if items[-1] and "components" in items[-1]:
+        if items[-1] and "_raw" in items[-1].get("components", {}):
             break
     carried = _item(b) if b.left() else None
     return {"container": cid, "state": state, "items": items, "carried": carried}
