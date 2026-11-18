@@ -202,6 +202,8 @@ impl ServerTickRateManager {
 
         // Send as a system chat message, which does not add a sender prefix.
         server.broadcast_packet_all(&CSystemChatMessage::new(&final_report, false));
+        // Vanilla `broadcastSystemMessage` also reaches the console.
+        tracing::info!("{}", final_report.to_pretty_console());
 
         // Reset state after sending the report
         self.scheduled_current_sprint_ticks
