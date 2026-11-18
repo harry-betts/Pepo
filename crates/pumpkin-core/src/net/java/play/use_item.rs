@@ -81,6 +81,19 @@ impl JavaClient {
                     .on_use_with_rotation(&stack_for_use, player, use_yaw, use_pitch, hand);
             }
         }}
+
+        // vanilla `ServerPlayerGameMode.useItem`: when the use did not start a use animation the whole player menu is
+        // resent (`inventoryMenu.sendAllDataToRemote`), e.g. the firing tick of a crossbow (debug18).
+        if player
+            .living_entity
+            .active_hand
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_none()
+            && let Ok(mut handler) = player.player_screen_handler.try_lock()
+        {
+            handler.sync_state();
+        }
     }
 
     fn prepare_hand_item_for_use(player: &Arc<Player>, hand: Hand, held: &mut ItemStack) {

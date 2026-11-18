@@ -688,9 +688,16 @@ fn fluid_above_stalactite(
     if block.id == Block::MUD.id {
         return Some((Fluid::WATER.id, above, true));
     }
-    let fluid = world.get_fluid(&above);
-    if fluid.id == Fluid::WATER.id || fluid.id == Fluid::LAVA.id {
-        Some((fluid.id, above, false))
+    // vanilla compares `getType()` with the still `Fluids.WATER`/`LAVA`: only a source counts, flowing fluid does not
+    // (Pumpkin's `get_fluid` returns the flowing variant for every state, a source is `is_source`, debug18)
+    let (fluid, state) = world.get_fluid_and_fluid_state(&above);
+    if !state.is_source {
+        return None;
+    }
+    if fluid.matches_type(&Fluid::WATER) {
+        Some((Fluid::WATER.id, above, false))
+    } else if fluid.matches_type(&Fluid::LAVA) {
+        Some((Fluid::LAVA.id, above, false))
     } else {
         None
     }

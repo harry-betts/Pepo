@@ -9313,7 +9313,17 @@ impl InventoryPlayer for Player {
 
     fn enqueue_slot_set_packet(&self, packet: &CSetPlayerInventory) {
         self.try_send_slot_set_packet(packet);
-        self.sync_inventory_to_client();
+        // vanilla `placeItemBackInInventory` only sends `set_player_inventory`; the menus broadcast in the tick. While a
+        // non-player menu is open (`removed()` returning its inputs on close) a forced container sync here resent the
+        // player menu's stale slots (debug18).
+        let current_is_player_menu = self
+            .current_screen_handler
+            .try_lock()
+            .map(|c| Arc::as_ptr(&*c).cast::<()>() == Arc::as_ptr(&self.player_screen_handler).cast::<()>())
+            .unwrap_or(true);
+        if current_is_player_menu {
+            self.sync_inventory_to_client();
+        }
     }
 
     fn enqueue_set_held_item_packet(&self, packet: &CSetSelectedSlot) {
