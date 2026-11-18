@@ -44,6 +44,7 @@ pub mod raid;
 pub mod random_sequences;
 pub mod stopwatches;
 pub mod time;
+pub mod waypoint;
 pub mod village_siege;
 pub mod wandering_trader_spawner;
 pub mod world_random;
@@ -304,6 +305,8 @@ pub struct World {
     /// Vanilla `ServerLevel.handlingTick`: true from the start of the level tick until the block
     /// events are done (before entities and block entities tick).
     handling_tick: std::sync::atomic::AtomicBool,
+    /// Locator-bar waypoint connections between the players of this world.
+    waypoints: std::sync::Mutex<waypoint::WaypointTracker>,
     /// True while the inbound packets are handled (vanilla runs them as server tasks before the level tick).
     packet_phase: std::sync::atomic::AtomicBool,
     block_entity_seq: std::sync::atomic::AtomicU64,
@@ -486,6 +489,7 @@ impl World {
             biome_zoom_seed: std::sync::OnceLock::new(),
             game_event_block_listeners: DashMap::new(),
             handling_tick: std::sync::atomic::AtomicBool::new(false),
+            waypoints: std::sync::Mutex::new(waypoint::WaypointTracker::default()),
             packet_phase: std::sync::atomic::AtomicBool::new(false),
             block_entity_seq: std::sync::atomic::AtomicU64::new(0),
             pending_block_entity_migrations: crossbeam::queue::SegQueue::new(),
@@ -2034,6 +2038,13 @@ impl World {
             for player in players.iter() {
                 player.push_entities();
             }
+        }
+        {
+            let locator_bar = self.level_info.load().game_rules.locator_bar;
+            self.waypoints
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .tick(locator_bar, &players);
         }
         let player_elapsed = t_players.elapsed();
 
@@ -4464,6 +4475,15 @@ impl World {
         }
 
         chunker::update_position(player);
+        // Vanilla `ServerWaypointManager.addPlayer` (attribute init, right after the centre chunk): locator bar entries
+        // for the transmitting players that are already here.
+        if self.level_info.load().game_rules.locator_bar {
+            let players = self.players.load();
+            self.waypoints
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .add_receiver(player, &players);
+        }
         player.send_post_effects();
 
         // Vanilla pairs after the teleport; range, watched section and chunk readiness need the spawn position.
