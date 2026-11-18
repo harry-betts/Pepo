@@ -127,8 +127,9 @@ def shield_block(S):
     block delay (no damage, shield durability, block sound), then bot B hits A with an axe (blocked, shield disabled:
     cooldown packet)."""
     S.rules(**RULES)
-    a = S.bot("Sa", 0.5, 0, 0.5, yaw=0)
+    # the observer b joins FIRST (debug25: vanilla does not tell a later joiner about earlier stationary bots)
     b = S.bot("Sb", 1.1, 0, 1.6, yaw=150)
+    a = S.bot("Sa", 0.5, 0, 0.5, yaw=0)
     give(S, a, "weapon.offhand", "shield")
     give(S, b, "hotbar.0", "iron_axe")
     S.at(2, lambda T: T.bot(a).use_item(hand=1))

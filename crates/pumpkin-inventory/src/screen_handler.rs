@@ -914,8 +914,10 @@ pub trait ScreenHandler: Send + Sync {
         player: &dyn InventoryPlayer,
     ) {
         let watch = self.window_type().is_none() && self.get_behaviour().slots.len() > 45;
+        // the selected hotbar slot is the main hand
+        let held_screen_slot = 36 + player.get_inventory().get_selected_slot() as usize;
         let before: Vec<(usize, ItemStack)> = if watch {
-            [5usize, 6, 7, 8, 45]
+            [5usize, 6, 7, 8, 45, held_screen_slot]
                 .iter()
                 .map(|&i| (i, self.get_behaviour().slots[i].get_stack()))
                 .collect()
@@ -926,7 +928,12 @@ pub trait ScreenHandler: Send + Sync {
         for (i, old) in before {
             let now = self.get_behaviour().slots[i].get_stack();
             if !old.are_equal(&now) && !(old.is_empty() && now.is_empty()) {
-                if let Some(eq) = player_screen_equipment_slot(i) {
+                let eq = if i == held_screen_slot {
+                    Some(EquipmentSlot::MAIN_HAND)
+                } else {
+                    player_screen_equipment_slot(i)
+                };
+                if let Some(eq) = eq {
                     player.enqueue_equipment_change(
                         &eq,
                         if now.is_empty() { ItemStack::EMPTY } else { &now },

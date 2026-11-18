@@ -192,7 +192,7 @@ def m_protection_types(S):
         S.cmd(f"damage {{bot:{name}}} {dmg}", tick=3)
         S.record(b, "Health", mode="shift", shift=1)
         S.record(b, "Inventory", mode="final")
-        S.watch(b, None, "health", mode="shift", shift=1, events=("damage_event",))
+        S.watch(b, None, "health", mode="shift", shift=1, events=("damage_event",), event_self=True)
 
 
 # ------------------------------------------------------------------------------------------------ effects
@@ -225,8 +225,9 @@ def m_invisible_glowing_seen(S):
     """EFFX-04: bot A gets invisibility, glowing and slowness; bot B (a second client) sees A's shared flags (invisible,
     glowing bits) and armour appear and disappear (invisibility cleared at tick 20), A sees its own effect packets."""
     S.rules(**RULES)
-    a = S.bot("Ia", 0.5, 0, 0.5)
+    # the observer joins FIRST: a later joiner is not told about earlier stationary bots by vanilla (debug25)
     b = S.bot("Ib", 3.5, 0, 0.5)
+    a = S.bot("Ia", 0.5, 0, 0.5)
     give(S, a, "armor.head", "iron_helmet")
     S.cmd("effect give {bot:Ia} invisibility 30 0 true", tick=3)
     S.cmd("effect give {bot:Ia} glowing 30 0 true", tick=5)

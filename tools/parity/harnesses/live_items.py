@@ -430,8 +430,9 @@ def equipment_broadcast(S):
     """MENU-01d: when a player puts armor into an armor slot with clicks (and takes it out with a shift-click), a second
     watcher bot sees `set_equipment` for that player; swapping the offhand shows up as well."""
     S.rules(**RULES)
-    a = S.bot("Ea", 0.5, 0, 0.5)
+    # the watcher joins FIRST (debug25: vanilla does not tell a later joiner about earlier stationary bots)
     w = S.bot("Ew", 2.5, 0, 0.5)
+    a = S.bot("Ea", 0.5, 0, 0.5)
     give(S, a, "hotbar.0", "iron_helmet")
     give(S, a, "hotbar.1", "iron_chestplate")
     give(S, a, "hotbar.2", "shield")
