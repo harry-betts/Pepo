@@ -3498,6 +3498,7 @@ impl Player {
     }
 
     /// Vanilla `hasDelayedDestroy`: keep a below-threshold finish alive until tick reaches 1.0.
+    #[allow(dead_code)]
     pub(crate) fn start_delayed_destroy(&self, position: BlockPos) {
         if !self.has_delayed_destroy.load(Ordering::Relaxed) {
             self.has_delayed_destroy.store(true, Ordering::Relaxed);
@@ -8452,6 +8453,15 @@ impl EntityBase for Player {
                 abilities.invulnerable = true;
             }
         }
+
+        // Vanilla `Player.readAdditionalSaveData`: the movement speed base follows the loaded walking speed.
+        let walk_speed = self
+            .abilities
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .walk_speed;
+        self.living_entity
+            .set_attribute_base(&Attributes::MOVEMENT_SPEED, f64::from(walk_speed));
 
         self.living_entity
             .entity

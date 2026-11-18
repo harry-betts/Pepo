@@ -304,6 +304,8 @@ pub struct World {
     /// Vanilla `ServerLevel.handlingTick`: true from the start of the level tick until the block
     /// events are done (before entities and block entities tick).
     handling_tick: std::sync::atomic::AtomicBool,
+    /// True while the inbound packets are handled (vanilla runs them as server tasks before the level tick).
+    packet_phase: std::sync::atomic::AtomicBool,
     block_entity_seq: std::sync::atomic::AtomicU64,
     pending_block_entity_migrations: crossbeam::queue::SegQueue<Vector2<i32>>,
     /// Persistent custom data for the world (matching Bukkit's `PersistentDataHolder`)
@@ -484,6 +486,7 @@ impl World {
             biome_zoom_seed: std::sync::OnceLock::new(),
             game_event_block_listeners: DashMap::new(),
             handling_tick: std::sync::atomic::AtomicBool::new(false),
+            packet_phase: std::sync::atomic::AtomicBool::new(false),
             block_entity_seq: std::sync::atomic::AtomicU64::new(0),
             pending_block_entity_migrations: crossbeam::queue::SegQueue::new(),
             custom_data: std::sync::Mutex::new(custom_data),
@@ -1978,9 +1981,11 @@ impl World {
 
         let t_players = std::time::Instant::now();
         // Vanilla handles all packets before any player ticks
+        self.packet_phase.store(true, Ordering::Release);
         players.par_iter().for_each(|player| {
             player.process_inbound_packets();
         });
+        self.packet_phase.store(false, Ordering::Release);
         // Vanilla handles the packets (server tasks) before the level tick, so a block event a packet queued (note
         // block, chest lid, ...) runs in the same tick; here the packets run after it, so run the queue again now.
         let has_block_events = !self
@@ -7027,6 +7032,13 @@ impl World {
         delay: u8,
         priority: TickPriority,
     ) {
+        // Vanilla handles the packets before the level tick (the scheduled ticks of that tick are already done
+        // when they run here), so a tick a packet schedules with delay d fires d - 1 ticks later, not d.
+        let delay = if delay > 1 && self.packet_phase.load(Ordering::Acquire) {
+            delay - 1
+        } else {
+            delay
+        };
         self.level
             .schedule_block_tick(block, block_pos, delay, priority);
     }

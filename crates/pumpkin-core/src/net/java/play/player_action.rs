@@ -1,10 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 
-/// Vanilla `ServerPlayerGameMode.handleBlockBreakAction` accepts a finished dig once the
-/// break progress reaches 0.7, so a client finish that arrives a little early still counts.
-const FINISHED_DIGGING_PROGRESS_THRESHOLD: f32 = 0.7;
-
 impl JavaClient {
     #[expect(clippy::too_many_lines)]
     pub fn handle_player_action(
@@ -245,19 +241,11 @@ impl JavaClient {
                         return;
                     }
 
-                    let progress = speed
-                        * (player.tick_counter.load(Ordering::Relaxed)
-                            - player.start_mining_time.load(Ordering::Relaxed)
-                            + 1) as f32;
-                    if progress >= FINISHED_DIGGING_PROGRESS_THRESHOLD {
-                        player.stop_mining();
-                        player.break_block(&location);
-                        self.sync_block_state_to_client(&world, location);
-                    } else {
-                        // Vanilla `hasDelayedDestroy`: a finish can arrive before the server
-                        // tick has caught up, so keep mining until progress reaches 1.0.
-                        player.start_delayed_destroy(location);
-                    }
+                    // Vanilla 26.3 (observed on the oracle server): a finish for the current destroy target breaks
+                    // the block at once, whatever the server-side progress is (haste, fatigue and no effect alike).
+                    player.stop_mining();
+                    player.break_block(&location);
+                    self.sync_block_state_to_client(&world, location);
 
                     self.update_sequence(player_action.sequence.0);
                 }

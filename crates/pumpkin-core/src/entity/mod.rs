@@ -2659,6 +2659,43 @@ impl Entity {
             }
         }
 
+        // Vanilla `checkSupportingBlock` runs after the move: among the blocks under the moved box the one nearest
+        // to the entity (not the first one the sweep touched) supports it (an item sliding off ice onto stone).
+        if supporting.is_some() {
+            let moved = bounding_box.shift(adjusted_movement);
+            let test = BoundingBox::new(
+                Vector3::new(moved.min.x, moved.min.y - 1.0e-6, moved.min.z),
+                Vector3::new(moved.max.x, moved.min.y, moved.max.z),
+            );
+            let (boxes, positions) = self.world.load().get_block_collisions(test, caller);
+            if !boxes.is_empty() {
+                let feet = Vector3::new(
+                    f64::midpoint(moved.min.x, moved.max.x),
+                    moved.min.y,
+                    f64::midpoint(moved.min.z, moved.max.z),
+                );
+                let mut best: Option<(f64, BlockPos)> = None;
+                let mut start = 0;
+                for (end, pos) in positions {
+                    if end > start {
+                        let c = pos.to_centered_f64();
+                        let (dx, dy, dz) = (c.x - feet.x, c.y - feet.y, c.z - feet.z);
+                        let d = dx * dx + dy * dy + dz * dz;
+                        let better = best.is_none_or(|(bd, bp)| {
+                            d < bd || (d == bd && (pos.0.y, pos.0.z, pos.0.x) < (bp.0.y, bp.0.z, bp.0.x))
+                        });
+                        if better {
+                            best = Some((d, pos));
+                        }
+                    }
+                    start = end;
+                }
+                if let Some((_, pos)) = best {
+                    supporting = Some(pos);
+                }
+            }
+        }
+
         Collision {
             movement: adjusted_movement,
             supporting,
