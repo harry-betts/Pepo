@@ -440,6 +440,13 @@ impl PlayerAdvancement {
 
     /// Loads the player's advancement progress from disk.
     pub fn load(&mut self) -> Result<(), AdvancementDataError> {
+        // Vanilla `PlayerAdvancements.load/applyFrom` re-evaluates every root, so a new player still gets the visible
+        // roots in the first `update_advancements` packet.
+        for node in &ADVANCEMENT_TREE.nodes_vector {
+            if node.parent.is_none() {
+                self.roots_to_update.insert(node);
+            }
+        }
         if !self.path.exists() || !self.is_save_enabled() {
             self.register_all_listeners();
             return Ok(());
