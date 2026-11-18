@@ -135,11 +135,8 @@ pub struct AdvancementRewards {
 impl ToTokens for AdvancementRewards {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let experience = self.experience;
-        let recipes = self.recipes.iter().map(|_recipe| {
-            quote! {
-                //TODO implement recipe reward
-                //Recipe::from_id(#recipe)
-            }
+        let recipes = self.recipes.iter().map(|recipe| {
+            quote! { #recipe }
         });
         tokens.extend(quote! {
             AdvancementReward {
@@ -1332,10 +1329,29 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
                 .map_or_else(Vec::new, |arr| {
                     arr.iter().map(generate_item_condition_tokens).collect()
                 });
+            let range = |key: &str, bound: &str| -> TokenStream {
+                let v = val
+                    .get("slots")
+                    .and_then(|s| s.get(key))
+                    .and_then(|r| if r.is_number() { Some(r) } else { r.get(bound) })
+                    .and_then(serde_json::Value::as_i64);
+                v.map_or_else(|| quote! { None }, |v| quote! { Some(#v) })
+            };
+            let slots = if val.get("slots").is_some() {
+                let (emin, emax) = (range("empty", "min"), range("empty", "max"));
+                let (fmin, fmax) = (range("full", "min"), range("full", "max"));
+                let (omin, omax) = (range("occupied", "min"), range("occupied", "max"));
+                quote! { Some(InventorySlotsCondition {
+                    empty_min: #emin, empty_max: #emax, full_min: #fmin, full_max: #fmax,
+                    occupied_min: #omin, occupied_max: #omax,
+                }) }
+            } else {
+                quote! { None }
+            };
             quote! {
                 AdvancementCondition::InventoryChanged(&InventoryChangedCondition {
                     items: &[#(#items_toks),*],
-                    slots: None,
+                    slots: #slots,
                 })
             }
         }

@@ -96,6 +96,12 @@ impl CommandExecutor for RecipeGiveExecutor {
         }
 
         let recipe_count = matching_recipes.len();
+        for player in &targets {
+            player.award_recipes(matching_recipes.iter().filter_map(|r| {
+                let id = get_recipe_id(r);
+                (!id.is_empty()).then_some(id)
+            }).collect::<Vec<_>>().iter().map(String::as_str));
+        }
         let packet = CRecipeBookAdd::new(false, &matching_recipes);
         for player in &targets {
             player.try_send_client_packet(&packet);
@@ -188,6 +194,17 @@ impl CommandExecutor for RecipeTakeExecutor {
         }
 
         let taken_count = recipe_ids_to_remove.len();
+        for player in &targets {
+            let mut book = player
+                .recipe_book
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if is_all {
+                book.clear();
+            } else {
+                book.remove(&recipe_str);
+            }
+        }
 
         let packet = CRecipeBookRemove::new(&recipe_ids_to_remove);
         for player in &targets {

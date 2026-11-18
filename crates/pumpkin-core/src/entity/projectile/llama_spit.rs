@@ -91,14 +91,20 @@ impl EntityBase for LlamaSpitEntity {
             let world = self.get_entity().world.load();
             let owner = self.thrown.owner.get(&world);
 
-            let _ = entity.damage_with_context(
-                entity.as_ref(),
-                1.0,
-                DamageType::SPIT,
-                Some(hit_pos),
-                Some(self.get_entity()),
-                owner.as_deref(),
-            );
+            // Vanilla `LlamaSpit.onHitEntity`: only a living owner makes the spit hurt.
+            if owner
+                .as_deref()
+                .is_some_and(|owner| owner.get_living_entity().is_some())
+            {
+                let _ = entity.damage_with_context(
+                    entity.as_ref(),
+                    1.0,
+                    DamageType::SPIT,
+                    Some(hit_pos),
+                    Some(self.get_entity()),
+                    owner.as_deref(),
+                );
+            }
         }
     }
 }

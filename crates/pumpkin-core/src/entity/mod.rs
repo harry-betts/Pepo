@@ -5502,6 +5502,15 @@ impl Entity {
             &CSetPassengers::new(VarInt(self.entity_id), &passenger_ids),
             &be_link,
         );
+        // Vanilla `ServerPlayer.startRiding` also sends the passenger list straight to the rider.
+        if let Some(rider) = world.get_player_by_id(passenger_entity_id)
+            && matches!(rider.client.as_ref(), crate::net::ClientPlatform::Java(_))
+        {
+            rider.try_send_client_packet(&CSetPassengers::new(
+                VarInt(self.entity_id),
+                &passenger_ids,
+            ));
+        }
     }
 
     #[expect(
