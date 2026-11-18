@@ -165,8 +165,10 @@ class Buf:
         raise ValueError(f"bad nbt tag {t}")
 
     def item(self):
-        """ItemStack.OPTIONAL_STREAM_CODEC: count, item id, component patch. Components have no length prefix, so a
-        stack with a non-empty patch is returned with `components: <raw>` and the rest of the buffer is consumed."""
+        """ItemStack.OPTIONAL_STREAM_CODEC: count, item id, component patch. Added components (id, value) are decoded
+        with `COMPONENT_READERS` (debug19), sorted by id (vanilla writes them in identity-hash order) and unordered
+        maps (enchantments) are sorted; the first component without a reader stops the decode and the rest of the
+        buffer stays as `raw` hex (`components` is then a dict with a `_raw` key)."""
         count = self.varint()
         if count <= 0:
             return None
@@ -174,8 +176,79 @@ class Buf:
         added, removed = self.varint(), self.varint()
         out = {"id": item, "count": count}
         if added or removed:
-            out["components"] = f"+{added}-{removed}:" + self.rest().hex()
+            comps = {}
+            for k in range(added):
+                start = self.i
+                cid = self.varint()
+                rd = COMPONENT_READERS.get(cid)
+                name = COMPONENT_NAMES.get(cid, f"#{cid}")
+                try:
+                    if rd is None:
+                        raise ValueError("no reader")
+                    comps[name] = rd(self)
+                except (ValueError, Short, IndexError, UnicodeDecodeError):
+                    self.i = start
+                    comps["_raw"] = f"+{added - k}-{removed}:" + self.rest().hex()
+                    out["components"] = comps
+                    return out
+            rem = sorted(COMPONENT_NAMES.get(r, f"#{r}") for r in (self.varint() for _ in range(removed)))
+            out["components"] = dict(sorted(comps.items()))
+            if rem:
+                out["components_removed"] = rem
         return out
+
+
+def _comp_names():
+    p = ROOT / "assets" / "data_component.json"
+    try:
+        return {v["id"]: k.replace("minecraft:", "") for k, v in json.loads(p.read_text()).items()}
+    except OSError:
+        return {}
+
+
+COMPONENT_NAMES = _comp_names()
+
+
+def _enchants(b):
+    """Holder map: sorted (enchantment registry id, level) pairs (identity-hash order on vanilla)."""
+    return sorted((b.varint(), b.varint()) for _ in range(b.varint()))
+
+
+def _tooltip_display(b):
+    return {"hide_tooltip": b.bool(), "hidden_components": sorted(b.varint() for _ in range(b.varint()))}
+
+
+def _custom_model_data(b):
+    return {"floats": [b.f32() for _ in range(b.varint())], "flags": [b.bool() for _ in range(b.varint())],
+            "strings": [b.string() for _ in range(b.varint())], "colors": [b.i32() for _ in range(b.varint())]}
+
+
+COMPONENT_READERS = {
+    0: lambda b: b.nbt(),                                   # custom_data
+    1: lambda b: b.varint(),                                # max_stack_size
+    2: lambda b: b.varint(),                                # max_damage
+    3: lambda b: b.varint(),                                # damage
+    4: lambda b: None,                                      # unbreakable (unit)
+    6: lambda b: b.nbt(),                                   # custom_name
+    9: lambda b: b.nbt(),                                   # item_name
+    10: lambda b: b.string(),                               # item_model
+    11: lambda b: [b.nbt() for _ in range(b.varint())],     # lore
+    12: lambda b: b.varint(),                               # rarity
+    13: _enchants,                                          # enchantments
+    17: _custom_model_data,
+    18: _tooltip_display,
+    19: lambda b: b.varint(),                               # repair_cost
+    20: lambda b: None,                                     # creative_slot_lock
+    21: lambda b: b.bool(),                                 # enchantment_glint_override
+    22: lambda b: None,                                     # intangible_projectile (empty tag)
+    34: lambda b: None,                                     # glider
+    45: _enchants,                                          # stored_enchantments
+    47: lambda b: b.i32(),                                  # dyed_color
+    48: lambda b: b.varint(),                               # map_id
+    51: lambda b: [b.item() for _ in range(b.varint())],    # charged_projectiles
+    54: lambda b: b.f32(),                                  # potion_duration_scale
+    65: lambda b: b.varint(),                               # ominous_bottle_amplifier
+}
 
 
 class W:

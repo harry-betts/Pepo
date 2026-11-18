@@ -367,22 +367,34 @@ impl DisplayEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        self.entity.set_synced_data(
-            pumpkin_data::tracked_data::display::START_INTERPOLATION,
-            VarInt(self.interpolation_start_delta_ticks.load(Ordering::Relaxed)),
-        );
-        self.entity.set_synced_data(
-            pumpkin_data::tracked_data::display::INTERPOLATION_DURATION,
-            VarInt(self.interpolation_duration.load(Ordering::Relaxed)),
-        );
-        self.entity.set_synced_data(
-            pumpkin_data::tracked_data::display::TRANSLATION,
-            Vector3fSerializer(translation.x, translation.y, translation.z),
-        );
-        self.entity.set_synced_data(
-            pumpkin_data::tracked_data::display::SCALE,
-            Vector3fSerializer(scale.x, scale.y, scale.z),
-        );
+        // Values at the vanilla default are not sent after the spawn (debug19): vanilla's `defineId` defaults are
+        // start interpolation 0, duration 0, translation (0, 0, 0) and scale (1, 1, 1).
+        let start_delta = self.interpolation_start_delta_ticks.load(Ordering::Relaxed);
+        if start_delta != 0 {
+            self.entity.set_synced_data(
+                pumpkin_data::tracked_data::display::START_INTERPOLATION,
+                VarInt(start_delta),
+            );
+        }
+        let duration = self.interpolation_duration.load(Ordering::Relaxed);
+        if duration != 0 {
+            self.entity.set_synced_data(
+                pumpkin_data::tracked_data::display::INTERPOLATION_DURATION,
+                VarInt(duration),
+            );
+        }
+        if translation.x != 0.0 || translation.y != 0.0 || translation.z != 0.0 {
+            self.entity.set_synced_data(
+                pumpkin_data::tracked_data::display::TRANSLATION,
+                Vector3fSerializer(translation.x, translation.y, translation.z),
+            );
+        }
+        if scale.x != 1.0 || scale.y != 1.0 || scale.z != 1.0 {
+            self.entity.set_synced_data(
+                pumpkin_data::tracked_data::display::SCALE,
+                Vector3fSerializer(scale.x, scale.y, scale.z),
+            );
+        }
         self.entity.set_synced_data(
             pumpkin_data::tracked_data::display::LEFT_ROTATION,
             QuaternionfSerializer(
@@ -659,6 +671,8 @@ impl DisplayEntity {
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = [x, y, z, w];
             }
         }
+        // `/data merge` changes reach the clients as dirty entity data (debug19: they were never synced).
+        self.init_display_data_tracker();
     }
 }
 

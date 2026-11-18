@@ -661,6 +661,9 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
                 state[f"slot.{i}"] = json.dumps(it, sort_keys=True)
         # events: canonical tuple with entity ids replaced by labels
         ev = {k: (lab(v) if k in ("entity", "item", "collector", "player") and isinstance(v, int) else v) for k, v in d.items() if k not in SKIP_EVENT_KEYS}
+        if name == "set_passengers":              # debug19: entity ids differ between the servers, compare by label
+            ev["vehicle"] = lab(d["vehicle"])
+            ev["passengers"] = [lab(p) for p in d["passengers"]]
         if "cause" in ev:
             ev["cause"] = lab(ev["cause"]) if ev["cause"] >= 0 else None
             ev["direct"] = lab(ev["direct"]) if ev["direct"] >= 0 else None
@@ -774,8 +777,14 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
     def canon(e):
         return json.dumps({k: v for k, v in json.loads(e).items() if k not in ignore}, sort_keys=True) if ignore else e
 
+    def ambient(n, e):
+        # debug19: a mob's ambient sound is a random draw per tick (`Mob.baseTick` `nextInt(1000) < ambientSoundTime`),
+        # not comparable between two runs; every other sound stays compared
+        return n in ("sound", "sound_entity") and '.ambient"' in e
+
     def flat(ev):
-        return [[t, n, canon(e), False] for t in ticks for (n, e), c in ev.get(t, {}).items() if n in names for _ in range(c)]
+        return [[t, n, canon(e), False] for t in ticks for (n, e), c in ev.get(t, {}).items()
+                if n in names and not ambient(n, e) for _ in range(c)]
     a, b = flat(ev_v), flat(ev_p)
     bad = []
     for x in a:

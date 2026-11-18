@@ -344,12 +344,23 @@ impl EntityBase for ItemFrameEntity {
         );
         let rotation = self.get_rotation() as i32;
 
-        self.entity.set_synced_data(
-            pumpkin_data::tracked_data::item_frame::ITEM,
-            item_serializer,
-        );
-        self.entity
-            .set_synced_data(pumpkin_data::tracked_data::item_frame::ROTATION, rotation);
+        // Vanilla defines the item (empty) and the rotation (0) with these defaults, so values still at the default
+        // are not sent as a dirty change after the spawn (debug19).
+        let has_item = !self
+            .item_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty();
+        if has_item {
+            self.entity.set_synced_data(
+                pumpkin_data::tracked_data::item_frame::ITEM,
+                item_serializer,
+            );
+        }
+        if rotation != 0 {
+            self.entity
+                .set_synced_data(pumpkin_data::tracked_data::item_frame::ROTATION, rotation);
+        }
     }
 
     fn send_java_spawn_packet(&self, client: &crate::net::java::JavaClient) {

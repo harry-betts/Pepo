@@ -173,6 +173,32 @@ impl EntityBase for FireballEntity {
         Some(&self.thrown.owner)
     }
 
+    /// Vanilla `AbstractHurtingProjectile.hurtServer`: a hit by an entity redirects the projectile along the
+    /// attacker's view (`assignDirectionalMovement`), makes the attacker the owner and resets the acceleration.
+    fn damage_with_context(
+        &self,
+        _caller: &dyn EntityBase,
+        _amount: f32,
+        _damage_type: pumpkin_data::damage::DamageType,
+        _position: Option<Vector3<f64>>,
+        source: Option<&dyn EntityBase>,
+        cause: Option<&dyn EntityBase>,
+    ) -> bool {
+        let Some(attacker) = cause.or(source) else {
+            return false;
+        };
+        let attacker = attacker.get_entity();
+        let look = attacker.rotation();
+        let look = Vector3::new(f64::from(look.x), f64::from(look.y), f64::from(look.z));
+        let power = self.get_acceleration_power();
+        let entity = self.get_entity();
+        entity.velocity.store(look.normalize().multiply(power, power, power));
+        entity.velocity_dirty.store(true, Ordering::SeqCst);
+        self.thrown.owner.set_owner(Some(attacker));
+        self.on_deflection(true);
+        true
+    }
+
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_double("acceleration_power", self.get_acceleration_power());
         // vanilla `LargeFireball`: `putByte("ExplosionPower", (byte) explosionPower)`

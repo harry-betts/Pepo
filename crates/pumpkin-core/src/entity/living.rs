@@ -402,7 +402,7 @@ impl LivingEntity {
             0.8
         };
         let mut max_health: f32 = 20.0; // Overridden by attribute base below
-        Self {
+        let this = Self {
             // Populate local attribute instances from the default registry and get initial vars
             attributes: {
                 let mut m = FxHashMap::default();
@@ -457,7 +457,14 @@ impl LivingEntity {
             current_impulse_impact_pos: AtomicCell::new(None),
             current_impulse_context_reset_grace_time: AtomicI32::new(0),
             equipment_attribute_modifier_ids: std::sync::Mutex::new(FxHashMap::default()),
-        }
+        };
+        // Vanilla `LivingEntity` defines `DATA_HEALTH_ID` with default 1.0 and the constructor sets the max health,
+        // so every living entity sends its health with the spawn data (the pairing packet sends non-default
+        // values; nothing is dirty yet). debug19.
+        this.entity
+            .set_synced_data(tracked_data::living_entity::DATA_HEALTH_ID, max_health);
+        this.entity.synched_data.clear_dirty();
+        this
     }
 
     pub fn get_last_hurt_by_mob(&self) -> Option<Arc<dyn EntityBase>> {
