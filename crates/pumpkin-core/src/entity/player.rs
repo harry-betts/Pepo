@@ -6360,7 +6360,11 @@ impl Player {
         if !self.has_client_loaded() {
             return;
         }
+        self.send_experience_if_changed();
+    }
 
+    /// Vanilla `ServerPlayer.doTick` experience sync, without the client-loaded gate (the join sequence sends it once).
+    pub fn send_experience_if_changed(&self) {
         let level = self.experience_level.load(Ordering::Relaxed);
         let points = self.experience_points.load(Ordering::Relaxed);
         // Like vanilla (`lastSentExp` vs `totalExperience`): resend when the total changed or a setter reset it.

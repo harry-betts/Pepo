@@ -278,7 +278,7 @@ impl ThrownItemEntity {
                 .bounding_box
                 .load()
                 .expand(margin, margin, margin);
-            if skips_hit_from_inside(cand.as_ref(), &ebb, &start_pos) {
+            if skips_hit_from_inside(&ebb, &start_pos) {
                 continue;
             }
             if let Some(t) = calculate_ray_intersection(&start_pos, &delta, &ebb)
@@ -369,14 +369,11 @@ impl ThrownItemEntity {
 }
 
 /// Ray intersection algorithm for AABBs, returning a t value
-/// Whether a ray starting inside `bb` skips this entity, for mobs that opt out of inside hits.
-fn skips_hit_from_inside(entity: &dyn EntityBase, bb: &BoundingBox, start: &Vector3<f64>) -> bool {
+/// Whether a ray starting inside `bb` skips this entity: vanilla `AABB.clip` is empty for a start inside the box.
+fn skips_hit_from_inside(bb: &BoundingBox, start: &Vector3<f64>) -> bool {
     (bb.min.x..bb.max.x).contains(&start.x)
         && (bb.min.y..bb.max.y).contains(&start.y)
         && (bb.min.z..bb.max.z).contains(&start.z)
-        && entity
-            .get_mob()
-            .is_some_and(|mob| !mob.can_be_picked_from_inside())
 }
 
 fn calculate_ray_intersection(
@@ -405,7 +402,8 @@ fn calculate_ray_intersection(
         }
     }
 
-    (t_min <= t_max && (0.0..=1.0).contains(&t_min)).then_some(t_min)
+    // a start on the far face moving away (t_max == 0) only touches the box, it does not enter it (a rocket lifting off a floor)
+    (t_min <= t_max && t_max > 0.0 && (0.0..=1.0).contains(&t_min)).then_some(t_min)
 }
 
 /// Get the face of the block that was hit

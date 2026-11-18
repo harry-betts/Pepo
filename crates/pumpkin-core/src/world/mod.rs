@@ -1583,6 +1583,20 @@ impl World {
         Self::broadcast_java_grouped(packet, recipients_by_version);
     }
 
+    /// Vanilla `ServerLevel.sendParticles`: only players whose block centre is within 32 blocks of the particle get it.
+    fn broadcast_particle_near<P: ClientPacket>(&self, packet: &P, position: Vector3<f64>) {
+        let players = self.players.load();
+        let near = players.iter().filter(|player| {
+            let p = player.position();
+            let dx = f64::from(p.x.floor() as i32) + 0.5 - position.x;
+            let dy = f64::from(p.y.floor() as i32) + 0.5 - position.y;
+            let dz = f64::from(p.z.floor() as i32) + 0.5 - position.z;
+            dx * dx + dy * dy + dz * dz < 32.0 * 32.0
+        });
+        let recipients_by_version = Self::collect_java_recipients_by_version(near);
+        Self::broadcast_java_grouped(packet, recipients_by_version);
+    }
+
     pub fn spawn_particle(
         &self,
         position: Vector3<f64>,
@@ -1591,9 +1605,17 @@ impl World {
         particle_count: i32,
         particle: Particle,
     ) {
-        for player in self.players.load().iter() {
-            player.spawn_particle(position, offset, max_speed, particle_count, particle);
-        }
+        let packet = CParticle::new(
+            false,
+            false,
+            position,
+            offset,
+            max_speed,
+            particle_count,
+            VarInt(particle as i32),
+            &[],
+        );
+        self.broadcast_particle_near(&packet, position);
     }
 
     /// Spawns `minecraft:block` particles textured like the given block state.
@@ -1619,7 +1641,7 @@ impl World {
             (pumpkin_data::particle::Particle::Block.to_id() as i32).into(),
             &data,
         );
-        self.broadcast_packet_all(&packet);
+        self.broadcast_particle_near(&packet, position);
     }
 
     /// Spawns `minecraft:item` particles textured like `stack`.
@@ -1648,7 +1670,7 @@ impl World {
             (pumpkin_data::particle::Particle::Item.to_id() as i32).into(),
             &data,
         );
-        self.broadcast_packet_all(&packet);
+        self.broadcast_particle_near(&packet, position);
     }
 
     pub fn play_sound(&self, sound: Sound, category: SoundCategory, position: &Vector3<f64>) {
@@ -1785,7 +1807,7 @@ impl World {
             (particle.to_id() as i32).into(),
             &[],
         );
-        self.broadcast_packet_all(&packet);
+        self.broadcast_particle_near(&packet, pos);
     }
 
     /// Plays a Bedrock level sound for players close enough to hear it.
@@ -4436,7 +4458,7 @@ impl World {
         }
 
         chunker::update_position(player);
-        self.send_center_chunk(player).await;
+        player.send_post_effects();
 
         // Vanilla pairs after the teleport; range, watched section and chunk readiness need the spawn position.
         self.pair_new_player_with_tracked_entities(player);
@@ -4558,6 +4580,15 @@ impl World {
 
         player.has_played_before.store(true, Ordering::Relaxed);
         player.on_screen_handler_opened(&player.player_screen_handler);
+
+        // Vanilla join order: the inventory content, advancements, health and experience go out before the first
+        // chunk batch (the batch is queued by the first connection tick there).
+        if let Ok(mut adv) = player.advancements.try_lock() {
+            adv.flush_dirty(player, true);
+        }
+        player.tick_health();
+        player.send_experience_if_changed();
+        self.send_center_chunk(player).await;
 
         player.send_active_effects();
         player.breath_manager.send_air_supply(player);

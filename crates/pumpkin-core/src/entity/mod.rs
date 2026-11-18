@@ -5756,13 +5756,9 @@ impl Entity {
                 },
             };
             if let Some(player) = passenger.get_player() {
+                // vanilla sends the dismounting player the packet twice: its own `ServerPlayer` send and the tracker broadcast
                 player.try_enqueue_packet_editioned(&passengers_packet, &be_unlink);
-                world.broadcast_to_chunk_except_editioned(
-                    chunk_pos,
-                    &[player.get_entity().entity_uuid],
-                    &passengers_packet,
-                    &be_unlink,
-                );
+                world.broadcast_to_chunk_editioned(chunk_pos, &passengers_packet, &be_unlink);
             } else {
                 world.broadcast_to_chunk_editioned(chunk_pos, &passengers_packet, &be_unlink);
             }
@@ -6211,6 +6207,9 @@ impl Entity {
                 }
             });
             self.velocity.store(Vector3::new(x, y, z));
+        } else {
+            // vanilla `Entity.load`: a missing `Motion` reads as zero (a summoned rocket loses its random launch motion)
+            self.velocity.store(Vector3::new(0.0, 0.0, 0.0));
         }
         if let Some(rotation) = nbt.get_list("Rotation")
             && rotation.len() >= 2
