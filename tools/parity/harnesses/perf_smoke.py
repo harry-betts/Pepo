@@ -198,6 +198,14 @@ def run_main(perf, lab, kind, quick, m, errs):
     s, boot = start(perf, lab, kind, "main")
     try:
         m["startup_s"] = boot
+        # Vanilla's 'Done' line comes after it generated the spawn area; Pumpkin loads lazily, so also time a
+        # force-loaded 5x5 chunk area at the origin (vanilla: already loaded, so ~0 extra) for a fair cold-start figure.
+        t0 = time.time()
+        pts = s.forceload_square(2)
+        while not s.loaded(pts, timeout=10) and time.time() - t0 < 60:
+            time.sleep(0.1)
+        m["startup_spawn_s"] = boot + (time.time() - t0)
+        s.cmd("forceload remove all")
         settle(s, 15)
         m["idle_rss_mb"] = s.rss()
 
@@ -243,6 +251,18 @@ def run_main(perf, lab, kind, quick, m, errs):
             m["hopper_ms_tick"], m["hopper_ms_tick_query"] = measure_tick(s, n_sprint)
         phase("PERF-05", p05)
 
+        def world_sig():
+            tot, newest = 0, 0.0
+            for r, _, fs in os.walk(s.dir / "world"):
+                for f in fs:
+                    try:
+                        st = os.stat(os.path.join(r, f))
+                        tot += st.st_size
+                        newest = max(newest, st.st_mtime)
+                    except OSError:
+                        pass
+            return tot, newest
+
         def p07():
             s.drain()
             t0 = time.time()
@@ -255,7 +275,15 @@ def run_main(perf, lab, kind, quick, m, errs):
                     alive(s)
                     continue
                 if "saved" in line or "save complete" in line or "saving complete" in line:
-                    m["save_all_s"] = time.time() - t0
+                    # Pumpkin's /save-all returns once the save is queued on its IO thread, vanilla's flush is synchronous: wait
+                    # until the world directory stops changing (150 ms quiet) for both, and subtract the quiet window.
+                    quiet, sig, last = 0.15, world_sig(), time.time()
+                    while time.time() - last < quiet and time.time() < end:
+                        time.sleep(0.03)
+                        cur = world_sig()
+                        if cur != sig:
+                            sig, last = cur, time.time()
+                    m["save_all_s"] = max(0.0, time.time() - t0 - quiet)
                     break
             else:
                 raise Failure("save-all flush: no completion line")
@@ -319,6 +347,7 @@ def bots_run(perf, lab, kind, n, window, tag, move, m, prefix):
 # (row, name, unit, direction, factor); direction 'low' = lower is better, 'high' = higher is better
 METRICS = [
     ("PERF-01", "startup_s", "s", "low", TIME_FACTOR),
+    ("PERF-01", "startup_spawn_s", "s", "low", TIME_FACTOR),
     ("PERF-01", "idle_rss_mb", "MB", "low", RSS_FACTOR),
     ("PERF-02", "chunkgen_cps", "chunks/s", "high", TIME_FACTOR),
     ("PERF-02", "chunkgen_rss_mb", "MB", "low", RSS_FACTOR),
