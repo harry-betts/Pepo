@@ -2,7 +2,7 @@ use std::any::Any;
 use std::sync::Arc;
 
 use crate::screen_handler::{
-    InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty, offer_or_drop_stack,
+    InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
 };
 use crate::slot::NormalSlot;
 
@@ -107,7 +107,8 @@ impl ScreenHandler for LecternScreenHandler {
                 }
                 self.inventory.mark_dirty();
                 self.controller.on_book_taken();
-                offer_or_drop_stack(player, stack);
+                // vanilla `Inventory.add`: the client learns of it with the next menu sync, not at once
+                player.get_inventory().offer(stack, false, player);
                 self.send_content_updates();
                 true
             }
@@ -117,6 +118,11 @@ impl ScreenHandler for LecternScreenHandler {
             }
             _ => false,
         }
+    }
+
+    /// Vanilla `LecternBlockEntity` book access `stillValid`: the menu closes once the book is gone.
+    fn can_use(&self, _player: &dyn InventoryPlayer) -> bool {
+        !self.inventory.is_empty()
     }
 
     fn quick_move(&mut self, _player: &dyn InventoryPlayer, _slot_index: i32) -> ItemStack {

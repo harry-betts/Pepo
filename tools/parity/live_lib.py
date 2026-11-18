@@ -50,7 +50,33 @@ WARMUP = 70            # steps after the bots joined (vanilla spawn invulnerabil
 UNORDERED_LISTS = ("recipeBook.recipes", "recipeBook.toBeDisplayed")
 
 
+# Vanilla `AttributeMap` is a HashMap keyed by identity-hashed holders: `attributes` is saved in random order. Compounds
+# of these lists are reordered by their `id` (whole compounds move, nothing is dropped).
+UNORDERED_COMPOUND_LISTS = ("attributes", "active_effects")
+
+
+def _sort_compound_lists(flat):
+    for base in UNORDERED_COMPOUND_LISTS:
+        groups = {}
+        for k in list(flat):
+            if k.startswith(base + "["):
+                i = int(k[len(base) + 1:k.index("]", len(base))])
+                groups.setdefault(i, []).append(k)
+        if len(groups) < 2:
+            continue
+        order = sorted(groups, key=lambda i: str(flat.get(f"{base}[{i}].id")))
+        moved = {}
+        for new, old in enumerate(order):
+            for k in groups[old]:
+                moved[f"{base}[{new}]" + k[len(f"{base}[{old}]"):]] = flat[k]
+        for k in [k for ks in groups.values() for k in ks]:
+            del flat[k]
+        flat.update(moved)
+    return flat
+
+
 def _sort_unordered_lists(flat):
+    _sort_compound_lists(flat)
     for base in UNORDERED_LISTS:
         keys = [k for k in flat if k.startswith(base + "[")]
         if keys:

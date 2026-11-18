@@ -52,6 +52,8 @@ pub struct AttributeInstance {
     pub dirty: AtomicBool,
     /// Vanilla `AttributeMap.attributesToUpdate` membership, drained by the owner's tick.
     pub updated: AtomicBool,
+    /// A modifier was added or removed at some point: vanilla created (and keeps and saves) the instance.
+    pub touched: bool,
 }
 
 impl AttributeInstance {
@@ -64,6 +66,7 @@ impl AttributeInstance {
             cached_value: AtomicU64::new(base_value.to_bits()),
             dirty: AtomicBool::new(true),
             updated: AtomicBool::new(false),
+            touched: false,
         }
     }
 
@@ -128,6 +131,7 @@ impl AttributeInstance {
             self.modifiers.remove(pos);
         }
         self.modifiers.push(modifier);
+        self.touched = true;
         self.mark_dirty();
     }
 
@@ -143,6 +147,7 @@ impl AttributeInstance {
             self.modifiers.swap_remove(pos);
         }
         self.permanent_modifiers.retain(|permanent| permanent != id);
+        self.touched = true;
         self.mark_dirty();
     }
 
@@ -170,6 +175,8 @@ impl AttributeInstance {
 
     fn apply(&mut self, packed: &NbtCompound) {
         self.base_value = packed.get_double("base").unwrap_or(0.0);
+        // a saved instance exists in vanilla's map and is saved again, whatever its value
+        self.touched = true;
         for modifier in packed.get_list("modifiers").unwrap_or_default() {
             let Some(modifier) = modifier.extract_compound() else {
                 continue;
@@ -231,10 +238,13 @@ pub fn pack_attributes(living: &LivingEntity) -> Vec<NbtTag> {
                     &EntityType::ZOMBIE_VILLAGER,
                     &EntityType::ZOMBIFIED_PIGLIN,
                     &EntityType::GIANT,
+                    // observed on the oracle: a summoned skeleton also holds a movement speed instance
+                    &EntityType::SKELETON,
                 ]
                 .contains(&living.entity.entity_type);
             if !touched_by_player_tick
                 && !touched_by_zombie
+                && !instance.touched
                 && instance.modifiers.is_empty()
                 && default_base == Some(instance.base_value)
             {
@@ -397,6 +407,7 @@ impl Clone for AttributeInstance {
             cached_value: AtomicU64::new(self.cached_value.load(Ordering::Relaxed)),
             dirty: AtomicBool::new(self.dirty.load(Ordering::Relaxed)),
             updated: AtomicBool::new(self.updated.load(Ordering::Relaxed)),
+            touched: self.touched,
         }
     }
 }

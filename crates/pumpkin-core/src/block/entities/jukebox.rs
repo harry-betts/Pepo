@@ -120,6 +120,19 @@ impl BlockEntity for JukeboxBlockEntity {
                 pumpkin_data::game_event::GameEvent::JukeboxPlay.name(),
                 self.position.to_centered_f64(),
             );
+            // vanilla `spawnMusicParticles`: one note at the top of the block, colour from `nextInt(4) / 24`
+            let color = f32::from(rand::random_range(0u8..4)) / 24.0;
+            world.spawn_particles(
+                pumpkin_data::particle::Particle::Note,
+                pumpkin_util::math::vector3::Vector3::new(
+                    f64::from(self.position.0.x) + 0.5,
+                    f64::from(self.position.0.y) + f64::from(1.2_f32),
+                    f64::from(self.position.0.z) + 0.5,
+                ),
+                0,
+                pumpkin_util::math::vector3::Vector3::new(color, 0.0, 0.0),
+                1.0,
+            );
         }
         self.ticks_since_song_started
             .fetch_add(1, Ordering::Relaxed);
