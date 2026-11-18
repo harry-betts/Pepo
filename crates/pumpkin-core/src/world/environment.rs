@@ -142,7 +142,9 @@ impl<'a> EnvironmentAttributes<'a> {
                         .weather
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    weather.raining
+                    // Vanilla blends the weather attribute layer by the rain level; a boolean steps at 0.5, so the
+                    // bees keep working until the fading-in rain is half way (0.01 per tick).
+                    weather.rain_level >= 0.5
                 };
                 raining
                     || !self.world.dimension.has_skylight
