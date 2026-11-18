@@ -340,6 +340,10 @@ def section_blocks_update(b, ctx):
     return {"blocks": out}
 
 
+def block_event(b, ctx):
+    return {"pos": b.blockpos(), "type": b.u8(), "data": b.u8(), "block": b.varint()}
+
+
 def game_event(b, ctx):
     return {"event": b.u8(), "value": b.f32()}
 
@@ -408,7 +412,7 @@ DECODERS = {f.__name__: f for f in (
     rotate_head, set_entity_motion, remove_entities, set_health, set_experience, update_attributes, update_mob_effect,
     remove_mob_effect, damage_event, hurt_animation, entity_event, animate, swing_animation, take_item_entity, set_equipment,
     container_set_slot, container_set_content, set_player_inventory, set_held_slot, sound, sound_entity, level_particles,
-    explode, level_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
+    explode, level_event, block_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
     projectile_power, set_passengers, cooldown, disconnect, player_info_update)}
 DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
 
