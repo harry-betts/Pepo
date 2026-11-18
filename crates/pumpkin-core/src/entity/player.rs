@@ -9387,7 +9387,9 @@ impl InventoryPlayer for Player {
         self.living_entity
             .send_equipment_changes(&[(slot.clone(), stack.clone())]);
 
-        if let Some(equippable) = stack.get_data_component::<EquippableImpl>() {
+        if *slot != EquipmentSlot::MAIN_HAND
+            && let Some(equippable) = stack.get_data_component::<EquippableImpl>()
+        {
             self.world().play_sound_event(
                 &equippable.equip_sound,
                 SoundCategory::Players,

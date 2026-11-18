@@ -1129,6 +1129,14 @@ impl ProtoChunk {
                         )
                         .unwrap_or(generator.default_block);
                     self.set_block_state(block_x, block_y, block_z, block_state);
+                    // Vanilla marks aquifer-placed fluids for post-processing: a fluid tick at promotion.
+                    if noise_sampler.last_fluid_needs_tick() {
+                        if block_state.id == Block::WATER.default_state.id {
+                            self.schedule_fluid_tick(block_x, block_y, block_z, &Fluid::WATER);
+                        } else if block_state.id == Block::LAVA.default_state.id {
+                            self.schedule_fluid_tick(block_x, block_y, block_z, &Fluid::LAVA);
+                        }
+                    }
                 }
             }
         }

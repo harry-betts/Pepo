@@ -67,9 +67,14 @@ impl BlockStateSampler {
         density: f32,
         veins: Option<&VeinSample>,
         height_estimator: &mut SurfaceHeightEstimateSampler,
+        schedule_fluid: &mut bool,
     ) -> Option<&'static BlockState> {
         match self {
-            Self::Aquifer(aquifer) => aquifer.apply(router, pos, density, height_estimator).0,
+            Self::Aquifer(aquifer) => {
+                let (state, schedule) = aquifer.apply(router, pos, density, height_estimator);
+                *schedule_fluid = schedule;
+                state
+            }
             Self::Ore(ore) => {
                 veins.and_then(|veins| ore.sample(router, ore_random_deriver, pos, veins))
             }
@@ -79,12 +84,17 @@ impl BlockStateSampler {
 
 pub struct ChainedBlockStateSampler {
     pub(crate) samplers: Box<[BlockStateSampler]>,
+    /// Set by the last `sample`: the aquifer placed a fluid that vanilla post-processes (fluid tick at promotion).
+    pub(crate) schedule_fluid: bool,
 }
 
 impl ChainedBlockStateSampler {
     #[must_use]
     pub const fn new(samplers: Box<[BlockStateSampler]>) -> Self {
-        Self { samplers }
+        Self {
+            samplers,
+            schedule_fluid: false,
+        }
     }
 
     fn sample(
@@ -96,7 +106,9 @@ impl ChainedBlockStateSampler {
         veins: Option<&VeinSample>,
         height_estimator: &mut SurfaceHeightEstimateSampler,
     ) -> Option<&'static BlockState> {
+        self.schedule_fluid = false;
         for sampler in &mut self.samplers {
+            let mut schedule = false;
             if let Some(state) = sampler.sample(
                 router,
                 ore_random_deriver,
@@ -104,7 +116,9 @@ impl ChainedBlockStateSampler {
                 density,
                 veins,
                 height_estimator,
+                &mut schedule,
             ) {
+                self.schedule_fluid = schedule;
                 return Some(state);
             }
         }
@@ -219,6 +233,13 @@ impl<'a> ChunkNoiseGenerator<'a> {
             veins,
             height_estimator,
         )
+    }
+
+    /// Whether the last sampled block is a fluid the aquifer flagged for a post-processing fluid tick.
+    #[inline]
+    #[must_use]
+    pub const fn last_fluid_needs_tick(&self) -> bool {
+        self.state_sampler.schedule_fluid
     }
 
     #[inline]
