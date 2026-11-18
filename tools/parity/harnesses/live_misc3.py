@@ -26,7 +26,13 @@ RULES = M.RULES
 NOAI = M.NOAI
 BIG = M.BIG
 U = M.U
-probe = M.probe
+
+
+def probe(S, n=0, x=-6.5, z=6.5):
+    """`live_misc2.probe` made Invulnerable (see `probes`)."""
+    return S.summon("zombie", x + n, 0, z, NOAI + ",Invulnerable:1b", label=f"dp{n}_{S.idx}")
+
+
 store = M.store
 P = "execute positioned {x0} {y0} {z0} run "
 
@@ -57,7 +63,11 @@ def cmd_b(S, text, tick, bot):
 
 
 def probes(S, n):
-    return [probe(S, i % 14, z=6.5 + (i // 14) * 1.0) for i in range(n)]
+    # debug21: unique labels (`probe` labels by x offset only, rows past 14 collided and were compared twice)
+    # Invulnerable probes: a NoAI zombie burns in random daylight/sun draws and every point of damage first eats the stored
+    # AbsorptionAmount, which zeroed or decremented stored results at random ticks on both servers.
+    nbt = NOAI + ",Invulnerable:1b"
+    return [S.summon("zombie", -6.5 + i % 14, 0, 6.5 + (i // 14), nbt, label=f"dp{i}_{S.idx}") for i in range(n)]
 
 
 def run_stores(S, bot, items, ps, t0, step=1):
@@ -311,7 +321,8 @@ def m3_adv_rewards_order(S):
     for p, adv, t in ((ps[0], "story/mine_diamond=true", 10), (ps[1], "story/iron_tools=true", 10),
                       (ps[2], "nether/all_potions=true", 10), (ps[3], "story/enchant_item=true", 10),
                       (ps[4], "story/mine_diamond=true", 14)):
-        store(S, p, t, "if entity @a[advancements={minecraft:%s}]" % adv, prefix=P)
+        # debug21: only the scenario's own bot (other scenarios' bots share the server and the `@a` selector)
+        store(S, p, t, "if entity @a[name={bot:%s},advancements={minecraft:%s}]" % (n, adv), prefix=P)
     S.record(bot, "XpLevel", "XpTotal", "Inventory", mode="final")
     S.watch(bot, None, "xp", events=("system_chat",))
 
@@ -405,7 +416,7 @@ def m3_player_files(S):
     S.cmd(f"damage {{bot:{n}}} 3 minecraft:generic", tick=3)
     S.at(6, lambda T: rejoin(T, bot))
     p = probe(S)
-    store(S, p, 18, "if entity @a[advancements={minecraft:story/mine_stone=true}]", prefix=P)
+    store(S, p, 18, "if entity @a[name={bot:%s},advancements={minecraft:story/mine_stone=true}]" % n, prefix=P)
     S.record(bot, "active_effects", "foodLevel", "XpLevel", "XpTotal", "respawn", "recipeBook", "EnderItems",
              "LastDeathLocation", "Health", mode="final")
     S.watch(bot, None, "xp", mode="final")
@@ -681,8 +692,8 @@ def m3_item_break(S):
     S.at(10, lambda T: T.bot(bot).hotbar(1))
     at_entity(S, bot, 11, sheep)
     S.record(bot, "Inventory", mode="final")
-    S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("entity_event", "sound"), event_ignore=("pitch", "pos"),
-            event_shift=1)
+    S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("entity_event", "sound", "sound_entity"),
+            event_ignore=("pitch", "pos", "seed"), event_shift=1)  # debug21: vanilla sends entity-bound sounds
 
 
 # ------------------------------------------------------------------------------------------------ mobs

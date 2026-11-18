@@ -2034,22 +2034,9 @@ impl Player {
         result
     }
 
-    /// Plays the item's `break_sound` component (or the default item break sound) at the player.
-    /// Used by item paths that damage the stack directly (tools used on blocks and entities).
-    pub fn play_item_break_sound(&self, stack: &ItemStack) {
-        let sound = stack
-            .get_data_component::<pumpkin_data::data_component_impl::BreakSoundImpl>()
-            .and_then(|bs| match bs.sound {
-                pumpkin_data::data_component_impl::IdOr::Id(s) => Some(s),
-                pumpkin_data::data_component_impl::IdOr::Value(_) => None,
-            })
-            .unwrap_or(pumpkin_data::sound::Sound::EntityItemBreak);
-        self.world().play_sound(
-            sound,
-            pumpkin_data::sound::SoundCategory::Players,
-            &self.living_entity.entity.pos.load(),
-        );
-    }
+    /// Vanilla sends no server sound for a broken item: the client plays the item's break sound when it receives the
+    /// break entity event (`LivingEntity.onEquippedItemBroken` is `playLocalSound`), so nothing is broadcast (debug21).
+    pub fn play_item_break_sound(&self, _stack: &ItemStack) {}
 
     /// Applies `amount` durability damage to the item in `slot`.
     /// Broadcasts an [`EntityStatus`] break event and syncs the slot if the item is destroyed.
@@ -2077,13 +2064,8 @@ impl Player {
                     original_item.id as i32,
                     1,
                 );
-                if let Some(sound) = break_sound {
-                    self.world().play_sound(
-                        sound,
-                        pumpkin_data::sound::SoundCategory::Players,
-                        &self.living_entity.entity.pos.load(),
-                    );
-                }
+                // No server sound (see `play_item_break_sound`); the break status below makes the client play it.
+                let _ = break_sound;
                 self.world().send_entity_status(
                     &self.living_entity.entity,
                     super::equipment_break_status(slot),

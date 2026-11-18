@@ -1,9 +1,11 @@
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU16, Ordering};
 
 #[derive(Debug)]
 pub struct ViewerCountTracker {
     pub old: AtomicU16,
     pub current: AtomicU16,
+    /// Ticks until the next vanilla `ContainerOpenersCounter.recheckOpeners` (0 = none scheduled).
+    pub recheck: AtomicI32,
 }
 
 impl Default for ViewerCountTracker {
@@ -18,6 +20,7 @@ impl ViewerCountTracker {
         Self {
             old: AtomicU16::new(0),
             current: AtomicU16::new(0),
+            recheck: AtomicI32::new(0),
         }
     }
 

@@ -1844,6 +1844,35 @@ impl World {
         Self::broadcast_java_grouped(&packet, recipients_by_version);
     }
 
+    /// Vanilla `Level.playSound(null, entity, ..)`: an entity-bound sound (`ClientboundSoundEntityPacket`) for the players
+    /// near the entity.
+    pub fn play_sound_at_entity(
+        &self,
+        sound: Sound,
+        category: SoundCategory,
+        entity: &Entity,
+        volume: f32,
+        pitch: f32,
+    ) {
+        let seed = rand::rng().random::<i64>();
+        let packet = pumpkin_protocol::java::client::play::CEntitySoundEffect::new(
+            IdOr::Id(sound as u16),
+            category,
+            VarInt(entity.entity_id),
+            volume,
+            pitch,
+            seed,
+        );
+        let audible_chunks = f64::from(volume.max(1.0)).ceil() as i32;
+        let chunk_pos = entity.chunk_pos.load();
+        let players = self.players.load();
+        let recipients = players.iter().filter(|p| {
+            is_within_chebyshev_distance(chunk_pos, p.get_entity().chunk_pos.load(), audible_chunks)
+        });
+        let recipients_by_version = Self::collect_java_recipients_by_version(recipients);
+        Self::broadcast_java_grouped(&packet, recipients_by_version);
+    }
+
     pub fn play_sound_raw_expect(
         &self,
         player: &Player,

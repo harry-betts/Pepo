@@ -864,6 +864,8 @@ impl VillagerEntity {
         }
 
         if let Some(player) = world.get_player_by_uuid(player_uuid) {
+            // Vanilla `Villager.notifyTrade`: `CriteriaTriggers.TRADE` for the trading player.
+            trigger_trade_advancement(&player);
             self.resend_offers_to_player(&player);
         }
     }
@@ -1583,13 +1585,30 @@ impl Mob for VillagerEntity {
                     recipe.put_compound("buyB", buy_b);
                 }
 
-                recipe.put_int("uses", offer.uses);
-                recipe.put_int("maxUses", offer.max_uses);
-                recipe.put_bool("rewardExp", offer.reward_exp);
-                recipe.put_int("xp", offer.xp);
-                recipe.put_float("priceMultiplier", offer.price_multiplier);
-                recipe.put_int("specialPrice", offer.special_price);
-                recipe.put_int("demand", offer.demand);
+                // `MerchantOffer.CODEC` omits fields equal to their defaults (uses 0, maxUses 4, xp 1, multiplier 0,
+                // specialPrice 0, demand 0, rewardExp true); debug21.
+                if offer.uses != 0 {
+                    recipe.put_int("uses", offer.uses);
+                }
+                if offer.max_uses != 4 {
+                    recipe.put_int("maxUses", offer.max_uses);
+                }
+                if !offer.reward_exp {
+                    recipe.put_bool("rewardExp", false);
+                }
+                if offer.xp != 1 {
+                    recipe.put_int("xp", offer.xp);
+                }
+                if offer.price_multiplier != 0.0 {
+                    recipe.put_float("priceMultiplier", offer.price_multiplier);
+                }
+                if offer.special_price != 0 {
+                    recipe.put_int("specialPrice", offer.special_price);
+                }
+                // Vanilla `MerchantOffer.CODEC` omits the default demand (0); debug21.
+                if offer.demand != 0 {
+                    recipe.put_int("demand", offer.demand);
+                }
 
                 recipes.push(NbtTag::Compound(recipe));
             }

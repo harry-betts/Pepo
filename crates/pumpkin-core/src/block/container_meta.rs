@@ -310,12 +310,7 @@ pub fn can_open_container_block(
         return true;
     };
     if !entity.container_lock().can_unlock(player) {
-        let center = position.to_f64();
-        LockCode::send_locked_notifications(
-            player,
-            Vector3::new(center.x + 0.5, center.y + 0.5, center.z + 0.5),
-            name,
-        );
+        LockCode::send_locked_notifications(player, position.to_centered_f64(), name);
         return false;
     }
     if entity.has_loot_table() {

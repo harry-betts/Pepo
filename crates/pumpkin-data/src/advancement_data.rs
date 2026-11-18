@@ -244,7 +244,10 @@ pub enum AdvancementCondition {
     EntityKilledPlayer,
     UsedEnderEye,
     CuredZombieVillager,
-    VillagerTrade,
+    /// `minecraft:villager_trade`; `player_min_y` is the `player` location predicate's `position.y.min`.
+    VillagerTrade {
+        player_min_y: Option<f64>,
+    },
     EnchantedItem,
     BrewedPotion,
     ItemDurabilityChanged {
@@ -302,7 +305,11 @@ pub enum AdvancementCondition {
     StartedRiding(Option<EntityCondition>),
     SummonedEntity(EntityCondition),
     CrafterRecipeCrafted(&'static str),
-    EffectsChanged,
+    /// `minecraft:effects_changed`: the player must have all `effects` active (an empty list is a `source`-only
+    /// criterion, which needs an effect source and never matches a plain effect change).
+    EffectsChanged {
+        effects: &'static [&'static str],
+    },
     SpearMobs {
         count: Option<i32>,
     },

@@ -31,11 +31,34 @@ impl ViewerCountTrackerExt for ViewerCountTracker {
             }
 
             entity.on_viewer_count_update(world, position, old, current);
+            // Vanilla `incrementOpeners`: the first opener schedules a recheck (5 ticks; Pumpkin's open lands a tick
+            // after vanilla's, so the first interval is 3).
+            if old == 0 && current > 0 && entity.rechecks_openers() && self.recheck.load(Ordering::Relaxed) == 0 {
+                self.recheck.store(3, Ordering::Relaxed);
+                return;
+            }
+        }
+        let pending = self.recheck.load(Ordering::Relaxed);
+        if pending > 0 {
+            if pending == 1 {
+                // `recheckOpeners`: reports the count again (a block event even when unchanged), repeating every
+                // 5 ticks while someone still has the container open.
+                entity.on_viewer_count_update(world, position, current, current);
+                self.recheck
+                    .store(if current > 0 { 5 } else { 0 }, Ordering::Relaxed);
+            } else {
+                self.recheck.store(pending - 1, Ordering::Relaxed);
+            }
         }
     }
 }
 
 pub trait ViewerCountListener: Send + Sync {
+    /// Whether the container re-reports its viewer count every 5 ticks while open (chests and ender chests).
+    fn rechecks_openers(&self) -> bool {
+        false
+    }
+
     fn on_container_open(&self, _world: &Arc<World>, _position: &BlockPos) {}
 
     fn on_container_close(&self, _world: &Arc<World>, _position: &BlockPos) {}

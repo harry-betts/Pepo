@@ -227,10 +227,8 @@ fn get_chest_screen_handler_factory(
         .flatten()
         .any(|entity| !entity.container_lock().can_unlock(args.player))
     {
-        let mut center = args.position.to_f64();
-        center.x += 0.5;
-        center.y += 0.5;
-        center.z += 0.5;
+        // `to_f64` is already centred on x/z (debug21: the locked sound was half a block off).
+        let mut center = args.position.to_centered_f64();
         if let Some(direction) = connected_towards {
             let offset = direction.to_offset();
             center.x += f64::from(offset.x) / 2.0;
