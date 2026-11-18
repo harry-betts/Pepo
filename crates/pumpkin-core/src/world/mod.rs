@@ -1865,10 +1865,14 @@ impl World {
         let chunk_pos = BlockPos::floored_v(*position).chunk_position();
 
         let players = self.players.load();
+        // Vanilla `PlayerList.broadcast`: true 3D distance, radius 16 (16 * volume above 1.0).
+        let radius = if volume > 1.0 { f64::from(volume) * 16.0 } else { 16.0 };
+        let radius_sq = radius * radius;
         let recipients = players.iter().filter(|p| {
             let center = p.get_entity().chunk_pos.load();
-            // If the sound reaches their chunk, send it!
+            // Cheap chunk pre-filter, then the exact distance.
             is_within_chebyshev_distance(chunk_pos, center, audible_chunks)
+                && p.position().squared_distance_to_vec(position) < radius_sq
         });
 
         let recipients_by_version = Self::collect_java_recipients_by_version(recipients);
@@ -1927,7 +1931,9 @@ impl World {
             }
 
             let center = p.get_entity().chunk_pos.load();
+            let radius = if volume > 1.0 { f64::from(volume) * 16.0 } else { 16.0 };
             is_within_chebyshev_distance(chunk_pos, center, audible_chunks)
+                && p.position().squared_distance_to_vec(position) < radius * radius
         });
 
         let recipients_by_version = Self::collect_java_recipients_by_version(recipients);
@@ -4583,6 +4589,10 @@ impl World {
 
         // Vanilla join order: the inventory content, advancements, health and experience go out before the first
         // chunk batch (the batch is queued by the first connection tick there).
+        // The `minecraft:tick` roots complete in the first player tick, which vanilla runs before the first chunk batch.
+        player.trigger_advancement(
+            crate::entity::player::advancement::trigger::AdvancementTrigger::Tick,
+        );
         if let Ok(mut adv) = player.advancements.try_lock() {
             adv.flush_dirty(player, true);
         }

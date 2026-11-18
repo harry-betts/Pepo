@@ -90,6 +90,8 @@ pub struct TrackedEntity {
     teleport_delay: AtomicU32,
     was_on_ground: AtomicBool,
     was_riding: AtomicBool,
+    /// Vanilla `ServerEntity.lastPassengers` starts empty: the first `sendChanges` broadcasts a non-empty list.
+    pub(crate) passengers_synced: AtomicBool,
     bedrock_pos: AtomicCell<Vector3<f64>>,
     /// Packed pitch, yaw, head yaw.
     bedrock_rot: AtomicCell<[u8; 3]>,
@@ -134,6 +136,7 @@ impl TrackedEntity {
             teleport_delay: AtomicU32::new(0),
             was_on_ground: AtomicBool::new(on_ground),
             was_riding: AtomicBool::new(false),
+            passengers_synced: AtomicBool::new(false),
             bedrock_pos: AtomicCell::new(bedrock_pos),
             bedrock_rot: AtomicCell::new(rot),
         }
@@ -164,6 +167,9 @@ impl TrackedEntity {
     /// Vanilla `ServerEntity.sendChanges`. Non-player entities only.
     pub fn send_changes(&self, world: &World) {
         let entity = self.entity.get_entity();
+        if self.has_viewers() {
+            self.passengers_synced.store(true, Relaxed);
+        }
         self.send_bedrock_move(entity, world);
         let tick = self.tick_count.fetch_add(1, Relaxed);
         let needs_sync = entity.velocity_dirty.swap(false, Ordering::SeqCst);
@@ -896,8 +902,18 @@ impl TrackedEntity {
                         .collect();
                     let packet =
                         CSetPassengers::new(VarInt(vehicle.get_entity().entity_id), &passenger_ids);
-                    if let Ok(data) = client.serialize_packet(&packet) {
-                        client.try_enqueue_packet(data);
+                    // Vanilla `ServerEntity.sendChanges` (first call, `lastPassengers` empty) broadcasts the vehicle's
+                    // list again to the players paired before it ran (after this passenger's add_entity).
+                    let vehicle_synced = player
+                        .world()
+                        .entity_tracker
+                        .get_tracked_entity(vehicle.get_entity().entity_id)
+                        .is_none_or(|t| t.passengers_synced.load(Relaxed));
+                    let sends = if vehicle_synced { 1 } else { 2 };
+                    for _ in 0..sends {
+                        if let Ok(data) = client.serialize_packet(&packet) {
+                            client.try_enqueue_packet(data);
+                        }
                     }
                 }
                 ClientPlatform::Bedrock(client) => {
