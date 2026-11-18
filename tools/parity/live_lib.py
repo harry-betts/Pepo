@@ -46,6 +46,21 @@ WARMUP = 70            # steps after the bots joined (vanilla spawn invulnerabil
 
 
 # ------------------------------------------------------------------------------------------------ field specs
+# Vanilla keeps the known recipes in a HashSet keyed by identity-hashed ResourceKeys: the saved order is random per run.
+UNORDERED_LISTS = ("recipeBook.recipes", "recipeBook.toBeDisplayed")
+
+
+def _sort_unordered_lists(flat):
+    for base in UNORDERED_LISTS:
+        keys = [k for k in flat if k.startswith(base + "[")]
+        if keys:
+            keys.sort(key=lambda k: int(k[len(base) + 1:-1]))
+            vals = sorted(flat[k] for k in keys)
+            for k, v in zip(keys, vals):
+                flat[k] = v
+    return flat
+
+
 class F:
     """A compared field. mode: "tick" (every tick, |a-b| <= tol), "final" (last tick only), "seq" (sequence of distinct
     values, timing ignored), "shift" (same sequence, each change within `shift` ticks), "random" (recorded, never
@@ -533,7 +548,7 @@ class Run:
         got = self.d.query_many(pairs) if pairs else []
         row = self.trace[t]
         for (u, root), h, flat in zip(pairs, keys, got):
-            for p, v in (flat or {}).items():
+            for p, v in _sort_unordered_lists(flat or {}).items():
                 row[(h.label, p)] = v
             if not flat:                          # missing and empty compounds/lists compare equal
                 row[(h.label, root)] = "<absent>"

@@ -560,6 +560,9 @@ impl PlayerAdvancement {
     /// Grants the rewards (like experience) associated with completing an advancement.
     pub fn grant_reward(player: &Arc<Player>, reward: &'static AdvancementReward) {
         player.add_experience_points(reward.experience);
+        if !reward.recipes.is_empty() {
+            player.award_recipes(reward.recipes.iter().copied());
+        }
     }
 
     /// Records a criterion award while the player's advancement state is locked.

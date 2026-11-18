@@ -64,6 +64,9 @@ impl World {
         let center = BlockPos::floored_v(position);
         let (section_min, section_max) = notified_sections(center, radius);
         let area = notified_area(position, radius);
+        if !self.game_event_block_listeners.is_empty() {
+            self.notify_block_listeners(event, position, context, center, radius);
+        }
         for entity in self.entity_index.listeners(self.entities.load_full(), area) {
             let Some(mob) = entity.get_mob() else {
                 continue;
@@ -91,6 +94,49 @@ impl World {
                 entity_islands::check_reached(entity.get_entity().entity_id);
                 listener.handle_game_event(self, event, context, position);
             });
+        }
+    }
+}
+
+impl World {
+    /// Block-entity listeners (sculk sensors, shriekers) in the chunks around the event.
+    fn notify_block_listeners(
+        &self,
+        event: GameEvent,
+        position: Vector3<f64>,
+        context: &GameEventContext<'_>,
+        center: BlockPos,
+        radius: i32,
+    ) {
+        let (section_min, section_max) = notified_sections(center, radius);
+        for chunk_x in ((center.0.x - radius) >> 4)..=((center.0.x + radius) >> 4) {
+            for chunk_z in ((center.0.z - radius) >> 4)..=((center.0.z + radius) >> 4) {
+                let Some(listeners) = self
+                    .game_event_block_listeners
+                    .get(&pumpkin_util::math::vector2::Vector2::new(chunk_x, chunk_z))
+                else {
+                    continue;
+                };
+                for block_entity in listeners.iter() {
+                    let Some(listener) = block_entity.game_event_listener() else {
+                        continue;
+                    };
+                    let listener_block = BlockPos::floored_v(listener.listener_position());
+                    let section = chunk_section_from_pos(&listener_block);
+                    let listener_radius = listener.listener_radius();
+                    if section.x < section_min.x
+                        || section.y < section_min.y
+                        || section.z < section_min.z
+                        || section.x > section_max.x
+                        || section.y > section_max.y
+                        || section.z > section_max.z
+                        || listener_block.squared_distance(&center) > listener_radius * listener_radius
+                    {
+                        continue;
+                    }
+                    listener.handle_game_event(self, event, context, position);
+                }
+            }
         }
     }
 }

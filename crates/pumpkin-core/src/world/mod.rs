@@ -297,6 +297,10 @@ pub struct World {
     /// Order in which block entities were added, like vanilla's `blockEntityTickers` list. Ticking follows it
     /// because chains such as hopper -> hopper -> chest depend on which entity ticks first in a game tick.
     block_entity_order: DashMap<BlockPos, u64>,
+    /// Block entities that listen to game events (sculk sensors, shriekers), by chunk.
+    /// Hashed world seed of the fuzzy biome zoom (vanilla `BiomeManager.biomeZoomSeed`).
+    biome_zoom_seed: std::sync::OnceLock<i64>,
+    pub(crate) game_event_block_listeners: DashMap<Vector2<i32>, Vec<Arc<dyn BlockEntity>>>,
     /// Vanilla `ServerLevel.handlingTick`: true from the start of the level tick until the block
     /// events are done (before entities and block entities tick).
     handling_tick: std::sync::atomic::AtomicBool,
@@ -477,6 +481,8 @@ impl World {
             server,
             block_entities: DashMap::new(),
             block_entity_order: DashMap::new(),
+            biome_zoom_seed: std::sync::OnceLock::new(),
+            game_event_block_listeners: DashMap::new(),
             handling_tick: std::sync::atomic::AtomicBool::new(false),
             block_entity_seq: std::sync::atomic::AtomicU64::new(0),
             pending_block_entity_migrations: crossbeam::queue::SegQueue::new(),
@@ -6238,6 +6244,7 @@ impl World {
 
         for chunk_pos in &chunks_set {
             self.save_block_entities(*chunk_pos);
+            self.game_event_block_listeners.remove(chunk_pos);
             if let Some((_, removed)) = self.block_entities.remove(chunk_pos) {
                 for pos in removed.keys() {
                     self.block_entity_order.remove(pos);
@@ -6984,15 +6991,27 @@ impl World {
             .set_sky_light_level(&self.level, position, light_level);
     }
 
+    /// Vanilla `BiomeManager.getBiome`: the fuzzy zoom picks one of the eight surrounding biome cells.
     pub fn get_biome(&self, position: &BlockPos) -> &'static Biome {
-        let chunk_pos = position.chunk_position();
+        let seed = *self
+            .biome_zoom_seed
+            .get_or_init(|| pumpkin_world::biome::hash_seed(self.level.seed.0));
+        let cell = pumpkin_world::generation::biome::get_biome_blend(
+            self.dimension.min_y as i8,
+            self.dimension.height as u16,
+            seed,
+            position.0.x,
+            position.0.y,
+            position.0.z,
+        );
+        let chunk_pos = Vector2::new(cell.x >> 2, cell.z >> 2);
         if let Some(chunk) = self.level.loaded_chunks.get(&chunk_pos) {
             let id = chunk
                 .section
                 .get_rough_biome_absolute_y(
-                    (position.0.x & 15) as usize,
-                    position.0.y,
-                    (position.0.z & 15) as usize,
+                    ((cell.x & 3) * 4) as usize,
+                    cell.y * 4,
+                    ((cell.z & 3) * 4) as usize,
                 )
                 .unwrap_or(0);
             Biome::from_id(id).unwrap_or(&Biome::PLAINS)
@@ -7768,6 +7787,7 @@ impl World {
         }
         let entity = block_entity_from_nbt(&nbt)?;
         self.note_block_entity_added(*block_pos);
+        self.index_game_event_listener(&entity);
         self.block_entities
             .entry(chunk_pos)
             .or_default()
@@ -7833,6 +7853,34 @@ impl World {
             .collect()
     }
 
+    fn index_game_event_listener(&self, entity: &Arc<dyn BlockEntity>) {
+        let pos = entity.get_position();
+        let chunk_pos = pos.chunk_position();
+        let mut listeners = self.game_event_block_listeners.entry(chunk_pos).or_default();
+        listeners.retain(|other| other.get_position() != pos);
+        if entity.game_event_listener().is_some() {
+            listeners.push(entity.clone());
+        }
+        let empty = listeners.is_empty();
+        drop(listeners);
+        if empty {
+            self.game_event_block_listeners
+                .remove_if(&chunk_pos, |_, listeners| listeners.is_empty());
+        }
+    }
+
+    fn unindex_game_event_listener(&self, pos: &BlockPos) {
+        if self.game_event_block_listeners.is_empty() {
+            return;
+        }
+        let chunk_pos = pos.chunk_position();
+        if let Some(mut listeners) = self.game_event_block_listeners.get_mut(&chunk_pos) {
+            listeners.retain(|other| other.get_position() != *pos);
+        }
+        self.game_event_block_listeners
+            .remove_if(&chunk_pos, |_, listeners| listeners.is_empty());
+    }
+
     fn note_block_entity_added(&self, pos: BlockPos) {
         let seq = self
             .block_entity_seq
@@ -7866,6 +7914,7 @@ impl World {
         }
 
         self.note_block_entity_added(block_pos);
+        self.index_game_event_listener(&block_entity);
         self.block_entities
             .entry(chunk_pos)
             .or_default()
@@ -7928,6 +7977,7 @@ impl World {
                     chunk_block_entities.remove(block_pos).is_some()
                 });
         if removed || removed_pending {
+            self.unindex_game_event_listener(block_pos);
             self.block_entity_order.remove(block_pos);
             self.custom_block_entity_data.remove(block_pos);
             // Drop the chunk's map once its last block entity is gone.

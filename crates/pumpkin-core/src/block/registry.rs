@@ -867,6 +867,14 @@ impl BlockRegistry {
 
         let _replaced_id =
             world.set_block_state(&final_block_pos, new_state, BlockFlags::NOTIFY_ALL);
+        // Vanilla `BlockItem.place`: `gameEvent(player, BLOCK_PLACE, pos)`.
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::BlockPlace.name(),
+            final_block_pos.to_centered_f64(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(player.as_ref()),
+            },
+        );
 
         world.play_bedrock_level_sound(
             "place",

@@ -57,6 +57,7 @@ pub mod potent_sulfur;
 pub mod sculk_catalyst;
 pub mod sculk_sensor;
 pub mod sculk_shrieker;
+pub mod vibration;
 pub mod shelf;
 pub mod skull;
 pub mod structure_block;
@@ -77,6 +78,12 @@ pub trait BlockEntity: Any + Send + Sync {
     fn tick(&self, _world: &Arc<World>) {}
     /// Called once when the block entity is added to a world, before its first tick.
     fn on_added_to_world(&self, _world: &Arc<World>) {}
+
+    /// Block entities that receive game events (sculk sensors, shriekers). The world indexes them by chunk
+    /// when they are added, so `post_game_event` never scans ordinary block entities.
+    fn game_event_listener(&self) -> Option<&dyn crate::world::game_event::GameEventListener> {
+        None
+    }
     fn resource_location(&self) -> &'static str;
     fn get_position(&self) -> BlockPos;
 

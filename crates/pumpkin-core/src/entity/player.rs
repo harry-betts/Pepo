@@ -1,4 +1,5 @@
 pub mod advancement;
+pub mod recipe_book;
 pub mod client_move;
 pub mod client_push;
 mod shoulders;
@@ -705,6 +706,8 @@ pub struct Player {
     pub using_hand: AtomicCell<Option<Hand>>,
     /// The player's experience level.
     pub experience_level: AtomicI32,
+    /// Vanilla `ServerRecipeBook`.
+    pub recipe_book: Mutex<recipe_book::RecipeBook>,
     /// The player's experience progress (`0.0` to `1.0`)
     pub experience_progress: AtomicCell<f32>,
     /// The player's total experience points.
@@ -1061,6 +1064,7 @@ impl Player {
             inventory,
             ender_chest_inventory,
             experience_level: AtomicI32::new(0),
+            recipe_book: Mutex::new(recipe_book::RecipeBook::default()),
             experience_progress: AtomicCell::new(0.0),
             experience_points: AtomicI32::new(0),
             item_cooldowns: std::sync::Mutex::new(HashMap::new()),
@@ -5959,6 +5963,46 @@ impl Player {
         !state.tool_required() || self.inventory().held_item().is_correct_for_drops(block)
     }
 
+    /// Vanilla `ServerPlayer.awardRecipes`: unlocks recipes in the book and fires `recipe_unlocked` for new ones.
+    /// Returns how many were new.
+    pub fn award_recipes<'a>(&self, ids: impl IntoIterator<Item = &'a str>) -> usize {
+        let mut added = Vec::new();
+        {
+            let mut book = self
+                .recipe_book
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for id in ids {
+                if book.add(id) {
+                    added.push(id.to_string());
+                }
+            }
+        }
+        for id in &added {
+            self.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::RecipeUnlocked {
+                    recipe_id: if id.contains(':') {
+                        id.clone()
+                    } else {
+                        format!("minecraft:{id}")
+                    },
+                },
+            );
+        }
+        added.len()
+    }
+
+    /// Vanilla `Block.playerWillDestroy`: `gameEvent(player, BLOCK_DESTROY, pos)`.
+    fn emit_block_destroy_event(&self, world: &World, position: &BlockPos) {
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
+            position.to_centered_f64(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(self),
+            },
+        );
+    }
+
     pub fn break_block(self: &Arc<Self>, position: &BlockPos) -> bool {
         let world = self.world();
         let (block, state) = world.get_block_and_state(position);
@@ -5981,6 +6025,7 @@ impl Player {
                     | pumpkin_world::world::BlockFlags::SKIP_DROPS,
             );
             if new_state.is_some() {
+                self.emit_block_destroy_event(&world, position);
                 if let Some(server) = &server {
                     server
                         .block_registry
@@ -6026,6 +6071,7 @@ impl Player {
 
         let new_state = world.break_block(position, Some(self), flags);
         if new_state.is_some() {
+            self.emit_block_destroy_event(&world, position);
             if let Some(server) = &server {
                 server
                     .block_registry
@@ -8212,6 +8258,10 @@ impl EntityBase for Player {
             .write_nbt(nbt);
 
         let total_exp = self.experience_points.load(Ordering::Relaxed);
+        self.recipe_book
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .write_nbt(nbt);
         nbt.put_float("XpP", self.experience_progress.load());
         nbt.put_int("XpLevel", self.experience_level.load(Ordering::Relaxed));
         nbt.put_int("XpTotal", total_exp);
@@ -8329,6 +8379,10 @@ impl EntityBase for Player {
         self.living_entity
             .apply_current_equipment_attribute_modifiers();
 
+        self.recipe_book
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .read_nbt(nbt);
         // Vanilla stores the three values independently.
         self.experience_progress
             .store(nbt.get_float("XpP").unwrap_or(0.0));
@@ -9515,11 +9569,8 @@ impl InventoryPlayer for Player {
                 recipe_id: format!("minecraft:{key}"),
             },
         );
-        self.trigger_advancement(
-            crate::entity::player::advancement::trigger::AdvancementTrigger::RecipeUnlocked {
-                recipe_id: format!("minecraft:{key}"),
-            },
-        );
+        // Vanilla `RecipeCraftingHolder.setRecipeUsed`: crafting unlocks the recipe.
+        self.award_recipes([format!("minecraft:{key}").as_str()]);
         self.trigger_advancement(
             crate::entity::player::advancement::trigger::AdvancementTrigger::InventoryChanged,
         );
