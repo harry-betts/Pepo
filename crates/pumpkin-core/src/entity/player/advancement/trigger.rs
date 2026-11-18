@@ -435,7 +435,14 @@ impl Player {
             }
 
             AdvancementTrigger::TradedWithVillager => {
-                self.trigger_criterion_event("minecraft:villager_trade", |_cond| true);
+                let y = self.living_entity.entity.pos.load().y;
+                self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
+                    CriterionConditions::VillagerTrade { player_min_y } => {
+                        player_min_y.is_none_or(|min| y >= min)
+                    }
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
             }
 
             AdvancementTrigger::AllayDropItemOnBlock { block_id, item_id } => {
@@ -960,7 +967,20 @@ impl Player {
             }
 
             AdvancementTrigger::EffectsChanged => {
-                self.trigger_criterion_event("minecraft:effects_changed", |_cond| true);
+                // Vanilla `EffectsChangedTrigger`: the `effects` map must all be active on the player; a criterion with
+                // only a `source` (kill_axolotl_target) needs an effect source, which a plain change never has.
+                let active: Vec<&'static str> = self
+                    .get_active_effects()
+                    .iter()
+                    .map(|e| e.effect_type.minecraft_name)
+                    .collect();
+                self.trigger_criterion_event("minecraft:effects_changed", |cond| match cond {
+                    CriterionConditions::EffectsChanged { effects } => {
+                        !effects.is_empty() && effects.iter().all(|e| active.contains(&e.as_str()))
+                    }
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
             }
 
             AdvancementTrigger::SpearMobs { count } => {

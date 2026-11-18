@@ -51,6 +51,9 @@ pub(crate) fn ring_bell(
         be.activate(direction);
     }
 
+    // Vanilla `BellBlock.attemptToRing`: `level.blockEvent(pos, this, 1, direction.get3DDataValue())` (client shake).
+    world.add_synced_block_event(position, 1, direction.to_block_direction().to_index());
+
     world.play_sound_fine(
         Sound::BlockBellUse,
         SoundCategory::Blocks,
@@ -227,6 +230,11 @@ impl BlockBehaviour for BellBlock {
         }
 
         Block::AIR.default_state.id
+    }
+
+    fn on_synced_block_event(&self, args: crate::block::OnSyncedBlockEventArgs<'_>) -> bool {
+        // `BellBlockEntity.triggerEvent`: type 1 starts the shaking (already applied by `ring_bell`) and is sent.
+        args.r#type == 1
     }
 
     fn get_state_for_neighbor_update(

@@ -6087,16 +6087,8 @@ impl Entity {
         nbt.put_bool("Invulnerable", self.invulnerable.load(Relaxed));
         nbt.put_int("PortalCooldown", self.portal_cooldown.load(Relaxed) as i32);
         if let Some(custom_name) = &**self.custom_name.load() {
-            let mut tag = custom_name
+            let tag = custom_name
                 .to_nbt_tag_for_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_3);
-            // A literal string starting with '{' would read back as legacy JSON, so keep it a compound.
-            if let NbtTag::String(text) = &tag
-                && text.starts_with('{')
-            {
-                let mut literal = NbtCompound::new();
-                literal.put_string("text", text.to_string());
-                tag = NbtTag::Compound(literal);
-            }
             nbt.put("CustomName", tag);
         }
         if self.custom_name_visible.load(Relaxed) {
@@ -6216,16 +6208,9 @@ impl Entity {
         self.portal_cooldown
             .store(nbt.get_int("PortalCooldown").unwrap_or(0) as u32, Relaxed);
         if let Some(name) = nbt.get("CustomName") {
-            // Vanilla stores a text component tag; a string is literal text. Older
-            // Pumpkin saves hold a JSON string (same data version, so it can't be told
-            // apart by version); the writer never emits a literal starting with '{'.
-            let component = match name {
-                NbtTag::String(json) if json.starts_with('{') => {
-                    pumpkin_util::serde_json::from_str(json)
-                        .unwrap_or_else(|_| TextComponent::from_nbt(name))
-                }
-                _ => TextComponent::from_nbt(name),
-            };
+            // Vanilla (1.21.5+) stores a text component tag; a string is literal text, even one that looks like
+            // JSON (`/data modify .. CustomName set value '{"text":"j"}'` keeps the braces; debug21).
+            let component = TextComponent::from_nbt(name);
             // set_custom_name also updates the synced tracked data
             self.set_custom_name(component);
         } else {

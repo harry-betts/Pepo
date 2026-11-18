@@ -1144,7 +1144,9 @@ pub enum CriterionConditions {
     ItemUsedOnBlock(ItemUsedOnBlockPredicate),
     TargetHit(TargetHitPredicate),
     CuredZombieVillager,
-    VillagerTrade,
+    VillagerTrade {
+        player_min_y: Option<f64>,
+    },
     AllayDropItemOnBlock(ItemUsedOnBlockPredicate),
     ThrownItemPickedUpByPlayer(EntityPredicate),
     TameAnimal(EntityPredicate),
@@ -1209,7 +1211,9 @@ pub enum CriterionConditions {
     StartedRiding(Option<EntityPredicate>),
     SummonedEntity(EntityPredicate),
     CrafterRecipeCrafted(String),
-    EffectsChanged,
+    EffectsChanged {
+        effects: Vec<String>,
+    },
     SpearMobs {
         count: Option<i32>,
     },
@@ -1447,7 +1451,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
             AC::EntityKilledPlayer => Self::EntityKilledPlayer,
             AC::UsedEnderEye => Self::UsedEnderEye,
             AC::CuredZombieVillager => Self::CuredZombieVillager,
-            AC::VillagerTrade => Self::VillagerTrade,
+            AC::VillagerTrade { player_min_y } => Self::VillagerTrade { player_min_y },
             AC::EnchantedItem => Self::EnchantedItem,
             AC::BrewedPotion => Self::BrewedPotion,
             AC::ItemDurabilityChanged { item, vehicle_type } => Self::ItemDurabilityChanged {
@@ -1575,7 +1579,9 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
             AC::StartedRiding(p) => Self::StartedRiding(p.as_ref().map(from_entity_condition)),
             AC::SummonedEntity(e) => Self::SummonedEntity(from_entity_condition(&e)),
             AC::CrafterRecipeCrafted(r) => Self::CrafterRecipeCrafted(r.to_string()),
-            AC::EffectsChanged => Self::EffectsChanged,
+            AC::EffectsChanged { effects } => Self::EffectsChanged {
+                effects: effects.iter().map(|e| (*e).to_string()).collect(),
+            },
             AC::SpearMobs { count } => Self::SpearMobs { count },
             AC::Impossible => Self::Impossible,
             AC::Empty | AC::Tick => Self::Tick,
@@ -1793,7 +1799,11 @@ impl CriterionConditions {
             }
             "minecraft:target_hit" => Self::TargetHit(TargetHitPredicate::from_value(&val)),
             "minecraft:cured_zombie_villager" => Self::CuredZombieVillager,
-            "minecraft:villager_trade" => Self::VillagerTrade,
+            "minecraft:villager_trade" => Self::VillagerTrade {
+                player_min_y: val
+                    .pointer("/player/predicate/minecraft:location/position/y/min")
+                    .and_then(Value::as_f64),
+            },
             "minecraft:allay_drop_item_on_block" => {
                 Self::AllayDropItemOnBlock(ItemUsedOnBlockPredicate::from_value(&val))
             }
@@ -2001,7 +2011,13 @@ impl CriterionConditions {
                     .unwrap_or("")
                     .to_string(),
             ),
-            "minecraft:effects_changed" => Self::EffectsChanged,
+            "minecraft:effects_changed" => Self::EffectsChanged {
+                effects: val
+                    .get("effects")
+                    .and_then(Value::as_object)
+                    .map(|o| o.keys().cloned().collect())
+                    .unwrap_or_default(),
+            },
             "minecraft:spear_mobs" => Self::SpearMobs {
                 count: val.get("count").and_then(Value::as_i64).map(|v| v as i32),
             },

@@ -1284,7 +1284,9 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
             "minecraft:cured_zombie_villager" => {
                 quote! { AdvancementCondition::CuredZombieVillager }
             }
-            "minecraft:villager_trade" => quote! { AdvancementCondition::VillagerTrade },
+            "minecraft:villager_trade" => {
+                quote! { AdvancementCondition::VillagerTrade { player_min_y: None } }
+            }
             "minecraft:tick" => quote! { AdvancementCondition::Tick },
             "minecraft:killed_by_arrow" => quote! { AdvancementCondition::KilledByArrow },
             "minecraft:enchanted_item" => quote! { AdvancementCondition::EnchantedItem },
@@ -1295,7 +1297,9 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
             }
             "minecraft:hero_of_the_village" => quote! { AdvancementCondition::HeroOfTheVillage },
             "minecraft:started_riding" => quote! { AdvancementCondition::StartedRiding },
-            "minecraft:effects_changed" => quote! { AdvancementCondition::EffectsChanged },
+            "minecraft:effects_changed" => {
+                quote! { AdvancementCondition::EffectsChanged { effects: &[] } }
+            }
             "minecraft:impossible" => quote! { AdvancementCondition::Impossible },
             _ => quote! { AdvancementCondition::Empty },
         };
@@ -1792,7 +1796,14 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
                 .unwrap_or("");
             quote! { AdvancementCondition::CrafterRecipeCrafted(#r) }
         }
-        "minecraft:effects_changed" => quote! { AdvancementCondition::EffectsChanged },
+        "minecraft:effects_changed" => {
+            let effects: Vec<String> = val
+                .get("effects")
+                .and_then(|v| v.as_object())
+                .map(|o| o.keys().cloned().collect())
+                .unwrap_or_default();
+            quote! { AdvancementCondition::EffectsChanged { effects: &[#(#effects),*] } }
+        }
         "minecraft:spear_mobs" => {
             let cnt = val.get("count").and_then(|v| v.as_i64()).map(|v| v as i32);
             let c_tok = opt_i32_tokens(cnt);
@@ -1804,7 +1815,16 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
         "minecraft:entity_killed_player" => quote! { AdvancementCondition::EntityKilledPlayer },
         "minecraft:used_ender_eye" => quote! { AdvancementCondition::UsedEnderEye },
         "minecraft:cured_zombie_villager" => quote! { AdvancementCondition::CuredZombieVillager },
-        "minecraft:villager_trade" => quote! { AdvancementCondition::VillagerTrade },
+        "minecraft:villager_trade" => {
+            let min_y = val
+                .pointer("/player/predicate/minecraft:location/position/y/min")
+                .and_then(|v| v.as_f64());
+            let min_y_tok = match min_y {
+                Some(y) => quote! { Some(#y) },
+                None => quote! { None },
+            };
+            quote! { AdvancementCondition::VillagerTrade { player_min_y: #min_y_tok } }
+        }
         "minecraft:tick" => quote! { AdvancementCondition::Tick },
         _ => {
             let raw = serde_json::to_string(val).unwrap_or_default();
