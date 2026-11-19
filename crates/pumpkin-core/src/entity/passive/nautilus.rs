@@ -40,7 +40,17 @@ pub struct NautilusEntity {
 
 impl NautilusEntity {
     pub fn new(entity: Entity) -> Arc<Self> {
-        let mob_entity = MobEntity::new(entity);
+        let mut mob_entity = MobEntity::new(entity);
+        // Vanilla `AbstractNautilus` swims with a water-bound navigation and `NautilusAi` random swimming.
+        *mob_entity
+            .navigator
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            crate::entity::ai::pathfinder::Navigator::water_bound(false);
+        mob_entity.goals_selector.add_goal(
+            4,
+            Box::new(crate::entity::ai::goal::random_swimming::RandomSwimmingGoal::new(1.0, 10)),
+        );
         let nautilus = Self {
             mob_entity,
             ageable_data: crate::entity::ageable::AgeableData::default(),

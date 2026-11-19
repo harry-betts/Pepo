@@ -77,6 +77,10 @@ impl ZombieNautilusEntity {
         });
 
         nautilus.mob_entity.goals_selector.add_goal(
+            4,
+            Box::new(crate::entity::ai::goal::random_swimming::RandomSwimmingGoal::new(1.0, 10)),
+        );
+        nautilus.mob_entity.goals_selector.add_goal(
             1,
             Box::new(TemptGoal::with_tag(
                 0.9,
