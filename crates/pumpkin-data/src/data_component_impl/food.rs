@@ -65,11 +65,13 @@ impl StatusEffectInstance {
     pub fn read_data(nbt: &NbtTag) -> Option<Self> {
         let compound = nbt.extract_compound()?;
         let effect_id = Cow::Owned(compound.get_string("id")?.to_string());
-        let amplifier = compound.get_int("amplifier")?;
-        let duration = compound.get_int("duration")?;
-        let ambient = compound.get_bool("ambient")?;
-        let show_particles = compound.get_bool("show_particles")?;
-        let show_icon = compound.get_bool("show_icon")?;
+        // vanilla `MobEffectInstance.Details` codec: optional fields default to amplifier 0, duration 0, ambient
+        // false, show_particles true and show_icon = show_particles
+        let amplifier = compound.get_int("amplifier").unwrap_or(0);
+        let duration = compound.get_int("duration").unwrap_or(0);
+        let ambient = compound.get_bool("ambient").unwrap_or(false);
+        let show_particles = compound.get_bool("show_particles").unwrap_or(true);
+        let show_icon = compound.get_bool("show_icon").unwrap_or(show_particles);
         Some(Self {
             effect_id,
             amplifier,

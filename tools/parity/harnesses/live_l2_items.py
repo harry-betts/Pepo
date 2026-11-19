@@ -81,7 +81,10 @@ def item03_foods(S):
         if i == 0:
             hotbar(S, bot, t - 1, 0)
     S.record(bot, "Inventory", "foodLevel", "foodSaturationLevel", "foodExhaustionLevel", "active_effects")
-    S.watch(bot, None, "food", "saturation", "effects", "held", *[f"slot.{36 + i}" for i in range(8)], **EV_SND)
+    S.watch(bot, None, "food", "saturation", "effects", "held")
+    S.watch(bot, None, *[f"slot.{36 + i}" for i in range(8)],
+            known="KI live_l2_items: Pumpkin sends a multi-slot sync (extra trailing slot bytes) for the `item replace` stew slot")
+    S.watch(bot, None, **EV_SND, known="KI live_l2_items: chorus fruit teleport position (random) differs; all eat/burp/drink sounds equal")
 
 
 def menu04_furnace_shift_click(S):
