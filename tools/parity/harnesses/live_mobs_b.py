@@ -197,9 +197,9 @@ def mob28h_ominous_item_spawner(S):
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Oi")
     sp = S.summon("ominous_item_spawner", 0.5, 1, 2.5, 'item:{id:"minecraft:diamond",count:1},spawn_item_after_ticks:20L')
-    S.watch(w, sp, "present", mode="seq", known=KI_GAP)
-    S.watch(w, "item#1", "present", mode="seq", known=KI_GAP)
-    S.watch(w, "item#1", "meta.DATA_ITEM", mode="seq", known=KI_GAP)
+    S.watch(w, sp, "present", mode="seq")
+    S.watch(w, "item#1", "present", mode="seq")
+    S.watch(w, "item#1", "meta.DATA_ITEM", mode="seq")
 
 
 def mob28i_lightning_strike(S):
