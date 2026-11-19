@@ -1,0 +1,219 @@
+"""Live L1 extra headline scenarios 4 (vanilla vs Pumpkin, bot): monument guardian spawn override (MOB-17d), dragon
+respawn from four crystals (MOB-12d), `item_durability_changed` advancement (ITMS-11f), dispenser equipping an elytra
+(ITMS-11g). Same DSL as live_l1_extra*.py (`tools/parity/live_lib.py`, METHODS.md "Writing a live scenario");
+`LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`.
+
+Written without being run: the coordinator debugs. New live_lib hooks used here: `S.near_any = True` (every entity the bot
+sees gets a `<type>#<n>` label, needed when the bot is far from the scenario origin or in another dimension) and the
+module-level `DATAPACKS = {pack name: {relative path: text}}` (written into both worlds before the servers start).
+Unverified guesses are listed in each docstring."""
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[0]))
+sys.path.insert(0, str(HERE.parents[0] / "bot"))
+sys.path.insert(0, str(HERE))
+import live_lib as L  # noqa: E402
+
+NAME = "live_l1_extra4"
+AREA = "L1 extra live headline scenarios 4: monument guardians, dragon respawn, durability advancement, dispenser elytra"
+
+NIGHT = 18000
+P = "PersistenceRequired:1b"
+NOAI = "NoAI:1b," + P
+
+
+def _dash(h):
+    u = h.uuid
+    return f"{u[0:8]}-{u[8:12]}-{u[12:16]}-{u[16:20]}-{u[20:32]}"
+
+
+def _name(S, bot):
+    return bot.label[:-len(str(S.idx))]
+
+
+# ------------------------------------------------------------------------------------------------ MOB-17d
+def mob17d_monument_guardians(S):
+    """MOB-17d. The live worlds are normal-type worlds of seed 12345 with generate-structures on (vanilla_world.Server
+    defaults), so both servers hold the same ocean monument. At tick 1 `/locate structure minecraft:monument` runs on the
+    side's console; the vanilla run stores the coordinates in `worlds/mob17d_monument.json` and the Pumpkin run reuses
+    them (it notes its own locate answer, so a locate difference is visible in the notes), then a creative bot (counts as
+    a player for spawning, cannot be hurt) is teleported into the monument's middle (y 50) and waits 3200 ticks at night
+    with monsters on. The monument's whole bounding box has a monster override (guardians), so the first `guardian#1`
+    appears for the bot: presence `ever` is compared (spawning is random).
+    Unverified: the locate answer format `[x, ~, z]`; the interior y 50 is inside the 39..61 box (the bot may stand in
+    prismarine, harmless in creative); both worlds must generate the monument chunks identically (worldgen is a separate row)."""
+    S.rules(difficulty="normal", time=NIGHT, spawn_mobs=True, spawn_monsters=True)
+    S.near_any = True
+    bot = S.bot("Mg", 0.5, 0, 0.5, gamemode="creative")
+    name = _name(S, bot)
+
+    def go(T):
+        d = T.run.d
+        f = Path(d.root).parent / "mob17d_monument.json"
+        lines = d.feedback("locate structure minecraft:monument")
+        T.run.notes.append(f"{d.side} locate monument: {lines}")
+        m = re.search(r"\[(-?\d+), (?:~|-?\d+), (-?\d+)\]", " ".join(lines))
+        mine = (int(m.group(1)), int(m.group(2))) if m else None
+        if d.side == "vanilla":
+            if mine:
+                f.write_text(json.dumps({"x": mine[0], "z": mine[1]}))
+            pos = mine
+        else:
+            pos = mine
+            if f.exists():
+                j = json.loads(f.read_text())
+                pos = (j["x"], j["z"])
+        if pos is None:
+            T.run.notes.append("monument not located: bot stays at the scenario origin")
+            return
+        T.cmd("tp {bot:%s} %d 50.0 %d" % (name, pos[0], pos[1]))
+
+    S.at(1, go)
+    S.watch(bot, "guardian#1", "present", mode="ever")
+
+
+# ------------------------------------------------------------------------------------------------ MOB-12d
+def mob12d_dragon_respawn_crystals(S):
+    """MOB-12d. A creative bot goes to the end (`execute in minecraft:the_end run tp`); the fight starts and the first dragon
+    appears (`ender_dragon#1`). At tick 100 the exit portal's pillar top is probed with `execute if block 0 y 0 bedrock`
+    (y 55..119); at 110 the dragon is killed (`kill`), the 200-tick death sequence runs, at 480 four end crystals are
+    summoned on the portal's four sides (offsets +-3 at portal y+1, portal y = pillar top - 3, as `try_respawn` in
+    Pumpkin's dragon_fight.rs and the vanilla portal podium: bedrock at y..y+3, egg at y+4) and the bot places a crystal
+    on top of the pillar, which is what calls `tryRespawn`. Compared: presence `ever` of `ender_dragon#1` and
+    `ender_dragon#2` (the respawned one, summoned after the ~600 tick ritual), crystal-less runs would see no #2.
+    Feasibility is uncertain: (a) the Pumpkin live world copies the vanilla `data/` dir, which can contain the vanilla
+    ender_dragon_fight state, (b) the End fight must exist and start on Pumpkin without a player-ticket, (c) the probe may
+    find no bedrock (then no crystals are placed and both sides just show the first dragon and its death), (d) vanilla
+    needs the arena chunks entity-ticking, the bot at (0.5, 80, 24.5) keeps them loaded."""
+    S.rules(difficulty="normal", time=6000)
+    S.near_any = True
+    bot = S.bot("Dr", 0.5, 0, 0.5, gamemode="creative")
+    name = _name(S, bot)
+    E = "execute in minecraft:the_end run "
+    S.cmd(E + "tp {bot:%s} 0.5 80 24.5" % name, tick=1)
+
+    def probe(T):
+        cmds = [E + f"execute if block 0 {y} 0 minecraft:bedrock" for y in range(55, 120)]
+        res = T.run.d.feedback_many(cmds)
+        ys = [y for y, lines in zip(range(55, 120), res) if any("passed" in l.lower() for l in lines)]
+        T.run.ytop = max(ys) if ys else None
+        T.run.notes.append(f"{T.run.d.side}: end pillar bedrock ys {ys}")
+
+    S.at(100, probe)
+    S.cmd(E + "kill @e[type=minecraft:ender_dragon]", tick=110)
+    S.cmd(E + "damage @e[type=minecraft:ender_dragon] 1000000 minecraft:generic_kill", tick=130)
+
+    def crystals(T):
+        y = getattr(T.run, "ytop", None)
+        if y is None:
+            return
+        for dx, dz in ((3, 0), (-3, 0), (0, 3), (0, -3)):
+            T.cmd(E + "summon end_crystal %s %d %s {ShowBottom:0b}" % (dx + 0.5, y - 2, dz + 0.5))
+        T.cmd(E + "tp {bot:%s} 0.5 %s 2.5" % (name, y + 2.5))
+        T.cmd("item replace entity {bot:%s} hotbar.0 with minecraft:end_crystal" % name)
+
+    def place(T):
+        y = getattr(T.run, "ytop", None)
+        if y is None:
+            return
+        T.bot(bot).hotbar(0)
+        T.bot(bot).use_item_on(0, y, 0, 1)
+
+    S.at(480, crystals)
+    S.at(484, place)
+    S.watch(bot, "ender_dragon#1", "present", mode="ever")
+    S.watch(bot, "ender_dragon#2", "present", mode="ever")
+
+
+# ------------------------------------------------------------------------------------------------ ITMS-11f
+DATAPACKS = {
+    "itms11f_pack": {
+        "pack.mcmeta": json.dumps({"pack": {"description": "itms11f", "min_format": 121, "max_format": 121}}),
+        # durability = max damage - new damage (239 after one use of a damage-10 iron pickaxe: 250 max)
+        "data/parity/advancement/dur_value.json": json.dumps({
+            "display": {"icon": {"id": "minecraft:iron_pickaxe"}, "title": "Dur Value", "description": "durability",
+                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+            "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
+                "item": {"items": "minecraft:iron_pickaxe"}, "durability": {"max": 240}}}}}),
+        # vanilla delta = old damage - new damage, i.e. negative when the item is damaged
+        "data/parity/advancement/dur_delta_neg.json": json.dumps({
+            "display": {"icon": {"id": "minecraft:iron_pickaxe"}, "title": "Dur Delta Neg", "description": "delta",
+                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+            "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
+                "item": {"items": "minecraft:iron_pickaxe"}, "delta": {"max": -1}}}}}),
+        "data/parity/advancement/dur_delta_pos.json": json.dumps({
+            "display": {"icon": {"id": "minecraft:iron_pickaxe"}, "title": "Dur Delta Pos", "description": "delta",
+                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+            "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
+                "item": {"items": "minecraft:iron_pickaxe"}, "delta": {"min": 1}}}}}),
+        "data/parity/advancement/dur_wrong_item.json": json.dumps({
+            "display": {"icon": {"id": "minecraft:diamond_pickaxe"}, "title": "Dur Wrong Item", "description": "item",
+                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+            "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
+                "item": {"items": "minecraft:diamond_pickaxe"}}}}}),
+    },
+}
+
+
+def itms11f_item_durability_advancement(S):
+    """ITMS-11f. A data pack (module `DATAPACKS`, identical on both servers) defines four announce-to-chat advancements on the
+    `minecraft:item_durability_changed` trigger: iron pickaxe with durability <= 240, iron pickaxe with delta <= -1, with
+    delta >= 1 (which of the two delta advancements fires shows the sign convention) and a diamond pickaxe one that must
+    not fire. A haste-4 efficiency-V iron pickaxe at damage 10 breaks one stone block (instant mining) so its damage goes
+    10 -> 11 (durability 239). The announcements arrive as `system_chat` packets (compared per tick, 2 ticks of shift);
+    the pickaxe's final slot and the stone block are compared too. Unverified: the `item_durability_changed` condition
+    names `item`/`durability`/`delta` as parsed by Pumpkin's predicate.rs, and that the pack is auto-enabled."""
+    S.rules(difficulty="normal", time=6000)
+    bot = S.bot("Id", 0.5, 0, 0.5, yaw=0)
+    S.cmd("effect give {bot:Id} minecraft:haste 999 4 true", tick=1)
+    S.cmd("item replace entity {bot:Id} hotbar.0 with iron_pickaxe[damage=10,enchantments={efficiency:5}]", tick=1)
+    X, Y, Z = S.abs(0, 0, 1)
+    S.cmd(f"setblock {X} {Y} {Z} stone", tick=3)
+    S.at(4, lambda T: T.bot(bot).hotbar(0))
+    S.at(6, lambda T: T.bot(bot).dig(X, Y, Z, 1, 0))
+    S.at(13, lambda T: T.bot(bot).dig(X, Y, Z, 1, 2))
+    S.record(bot, "Inventory", mode="final")
+    S.watch(bot, None, "slot.36", S.blk(0, 0, 1), mode="final", events=("system_chat",), event_shift=2)
+
+
+# ------------------------------------------------------------------------------------------------ ITMS-11g
+def itms11g_dispenser_elytra(S):
+    """ITMS-11g. Four dispensers facing east, each holding one elytra, are powered by a redstone block placed at tick 3, in
+    front of (1) an armor stand, (2) a NoAI zombie, (3) the bot (empty chest slot) and (4) a NoAI zombie already wearing an
+    iron chestplate. The equip behaviour puts the elytra in the chest slot of 1-3 (final `equipment`/`Inventory` and the
+    client-visible `equipment.chest` / `slot.6`), while 4 cannot take it so the dispenser spits an item (`item#1` presence)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    zs = (-6, -2, 2, 6)
+    bot = S.bot("De", 1.5, 0, 2.5, yaw=-90)
+    stand = S.summon("armor_stand", 1.5, 0, -5.5)
+    z1 = S.summon("zombie", 1.5, 0, -1.5, NOAI)
+    z2 = S.summon("zombie", 1.5, 0, 6.5, NOAI + ',equipment:{chest:{id:"minecraft:iron_chestplate",count:1}}')
+    for z in zs:
+        S.block(0, 0, z, 'dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:elytra",count:1}]}')
+        X, Y, Zz = S.abs(-1, 0, z)
+        S.cmd(f"setblock {X} {Y} {Zz} redstone_block", tick=3)
+    S.record(stand, "equipment", mode="final")
+    S.record(z1, "equipment", mode="final")
+    S.record(z2, "equipment", mode="final")
+    S.record(bot, "Inventory", "equipment", mode="final")
+    S.watch(bot, stand, "equipment.chest", mode="final")
+    S.watch(bot, z1, "equipment.chest", mode="final")
+    S.watch(bot, z2, "equipment.chest", mode="final")
+    S.watch(bot, None, "slot.6", mode="final", events=("sound",), event_ignore=("pitch", "seed"), event_shift=1)
+    S.watch(bot, "item#1", "present", mode="ever")
+
+
+SCENARIOS = [
+    ("mob17d_monument_guardians", mob17d_monument_guardians, 3200),
+    ("mob12d_dragon_respawn_crystals", mob12d_dragon_respawn_crystals, 1300),
+    ("itms11f_item_durability_advancement", itms11f_item_durability_advancement, 30),
+    ("itms11g_dispenser_elytra", itms11g_dispenser_elytra, 25),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)
