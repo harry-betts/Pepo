@@ -136,23 +136,23 @@ DATAPACKS = {
         # durability = max damage - new damage (239 after one use of a damage-10 iron pickaxe: 250 max)
         "data/parity/advancement/dur_value.json": json.dumps({
             "display": {"icon": {"id": "minecraft:iron_pickaxe"}, "title": "Dur Value", "description": "durability",
-                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+                        "background": "minecraft:gui/advancements/backgrounds/stone", "announce_to_chat": True, "show_toast": False, "hidden": False},
             "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
                 "item": {"items": "minecraft:iron_pickaxe"}, "durability": {"max": 240}}}}}),
         # vanilla delta = old damage - new damage, i.e. negative when the item is damaged
         "data/parity/advancement/dur_delta_neg.json": json.dumps({
             "display": {"icon": {"id": "minecraft:iron_pickaxe"}, "title": "Dur Delta Neg", "description": "delta",
-                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+                        "background": "minecraft:gui/advancements/backgrounds/stone", "announce_to_chat": True, "show_toast": False, "hidden": False},
             "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
                 "item": {"items": "minecraft:iron_pickaxe"}, "delta": {"max": -1}}}}}),
         "data/parity/advancement/dur_delta_pos.json": json.dumps({
             "display": {"icon": {"id": "minecraft:iron_pickaxe"}, "title": "Dur Delta Pos", "description": "delta",
-                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+                        "background": "minecraft:gui/advancements/backgrounds/stone", "announce_to_chat": True, "show_toast": False, "hidden": False},
             "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
                 "item": {"items": "minecraft:iron_pickaxe"}, "delta": {"min": 1}}}}}),
         "data/parity/advancement/dur_wrong_item.json": json.dumps({
             "display": {"icon": {"id": "minecraft:diamond_pickaxe"}, "title": "Dur Wrong Item", "description": "item",
-                        "announce_to_chat": True, "show_toast": False, "hidden": False},
+                        "background": "minecraft:gui/advancements/backgrounds/stone", "announce_to_chat": True, "show_toast": False, "hidden": False},
             "criteria": {"t": {"trigger": "minecraft:item_durability_changed", "conditions": {
                 "item": {"items": "minecraft:diamond_pickaxe"}}}}}),
     },
