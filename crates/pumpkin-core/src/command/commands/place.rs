@@ -47,6 +47,10 @@ static TEMPLATE_NOT_FOUND: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_PLACE_TEMPLATE_INVALID,
     "commands.place.template.invalid",
 );
+static JIGSAW_INVALID: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_PLACE_JIGSAW_INVALID,
+    "commands.place.jigsaw.invalid",
+);
 static JIGSAW_FAILED: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_PLACE_JIGSAW_FAILED,
     "commands.place.jigsaw.failed",
@@ -138,6 +142,11 @@ impl CommandExecutor for PlaceTemplateExecutor {
             BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
         });
 
+        let display_name = if template_name.contains(':') {
+            template_name.clone()
+        } else {
+            format!("minecraft:{template_name}")
+        };
         let template_name = template_name
             .strip_prefix("minecraft:")
             .unwrap_or(&template_name)
@@ -146,7 +155,7 @@ impl CommandExecutor for PlaceTemplateExecutor {
             pumpkin_world::generation::structure::template::get_template(&template_name)
         else {
             return Err(
-                TEMPLATE_NOT_FOUND.create_without_context(TextComponent::text(template_name))
+                TEMPLATE_NOT_FOUND.create_without_context(TextComponent::text(display_name))
             );
         };
 
@@ -199,6 +208,18 @@ struct PlaceJigsawExecutor;
 impl CommandExecutor for PlaceJigsawExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let pool = context.get_argument::<Identifier>("pool")?.to_string();
+        let pool_known = pumpkin_world::generation::structure::template::all_pool_names()
+            .iter()
+            .any(|name| {
+                if name.contains(':') {
+                    *name == pool
+                } else {
+                    format!("minecraft:{name}") == pool
+                }
+            });
+        if !pool_known {
+            return Err(JIGSAW_INVALID.create_without_context(TextComponent::text(pool)));
+        }
         let target = context.get_argument::<Identifier>("target")?.to_string();
         let max_depth = *context.get_argument::<i32>("max_depth")?;
 

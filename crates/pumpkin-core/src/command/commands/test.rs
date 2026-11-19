@@ -253,6 +253,20 @@ impl CommandExecutor for StopExecutor {
     }
 }
 
+const ERROR_NO_TESTS_TO_CLEAR: CommandErrorType<0> = CommandErrorType::new(
+    java::COMMANDS_TEST_CLEAR_ERROR_NO_TESTS,
+    java::COMMANDS_TEST_CLEAR_ERROR_NO_TESTS,
+);
+
+/// `test clearall`: Pumpkin keeps no test structures, so there is nothing to clear.
+struct ClearAllExecutor;
+
+impl CommandExecutor for ClearAllExecutor {
+    fn execute(&self, _context: &CommandContext) -> CommandExecutorResult {
+        Err(ERROR_NO_TESTS_TO_CLEAR.create_without_context())
+    }
+}
+
 pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistry) {
     registry.register_permission_or_panic(Permission::new(
         PERMISSION,
@@ -283,7 +297,8 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         command("test", DESCRIPTION)
             .requires(PERMISSION)
             .then(literal("run").then(tests))
-            .then(literal("stop").executes(StopExecutor)),
+            .then(literal("stop").executes(StopExecutor))
+            .then(literal("clearall").executes(ClearAllExecutor)),
     );
 }
 

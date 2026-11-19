@@ -49,7 +49,8 @@ impl CommandExecutor for DebugStartExecutor {
             true,
         );
 
-        Ok(1)
+        // Vanilla `DebugCommand.start` returns 0.
+        Ok(0)
     }
 }
 

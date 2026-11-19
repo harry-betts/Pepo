@@ -382,6 +382,22 @@ def register(add_real, ctx):
     for nm, cmdt in stor_ops:
         case(f"cmdx_data_storage_{nm}", stor, lambda ox, cmdt=cmdt: cmdt.format(n=f"cmdx:s{ox}"))
 
+    # CMD-10: locate / place / developer commands (feedback and error text)
+    for nm, c in [
+        ("locate_struct_bad", "locate structure minecraft:nope"), ("locate_struct_tag_bad", "locate structure #minecraft:nope"),
+        ("locate_struct_village", "locate structure #minecraft:village"), ("locate_struct_mansion", "locate structure minecraft:mansion"),
+        ("locate_biome_bad", "locate biome minecraft:nope"), ("locate_biome_plains", "locate biome minecraft:plains"),
+        ("locate_biome_tag", "locate biome #minecraft:is_ocean"), ("locate_poi_bad", "locate poi minecraft:nope"),
+        ("locate_poi_bed", "locate poi minecraft:home"), ("locate_poi_tag", "locate poi #minecraft:acquirable_job_site"),
+        ("place_feature_bad", "place feature minecraft:nope"), ("place_feature_ok", "place feature minecraft:oak ~ ~ ~"),
+        ("place_template_bad", "place template minecraft:nope"), ("place_jigsaw_bad", "place jigsaw minecraft:nope minecraft:nope 1"),
+        ("place_structure_bad", "place structure minecraft:nope"),
+        ("test_bad", "test run minecraft:nope"), ("test_clear", "test clearall"), ("test_stop", "test stop"),
+        ("debug_start", "debug start"), ("debug_stop", "debug stop"), ("debug_report", "debug report"),
+        ("jfr_stop", "jfr stop"), ("perf_stop", "perf stop"),
+    ]:
+        case(f"cmdx_dev_{nm}", [], lambda ox, c=c: c)
+
     # CMD-11c: text component SNBT printing of values read back through `data get` (feedback text is compared)
     tc_values = [
         ("str_plain", '"hello"'), ("str_quote", r"'say \"hi\"'"), ("str_apos", r'"it\'s"'),
