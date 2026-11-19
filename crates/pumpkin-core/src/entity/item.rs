@@ -48,6 +48,8 @@ pub struct ItemEntity {
     never_despawn: AtomicBool,
     never_pickup: AtomicBool,
     merge_reserved: AtomicBool,
+    /// Vanilla `Entity.fallDistance`, only used for the `HIT_GROUND` game event.
+    fall_distance: AtomicF32,
 }
 
 struct ItemMergeReservation<'a> {
@@ -123,6 +125,7 @@ impl ItemEntity {
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
             merge_reserved: AtomicBool::new(false),
+            fall_distance: AtomicF32::new(0.0),
         }
     }
 
@@ -146,6 +149,7 @@ impl ItemEntity {
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
             merge_reserved: AtomicBool::new(false),
+            fall_distance: AtomicF32::new(0.0),
         }
     }
 
@@ -162,6 +166,7 @@ impl ItemEntity {
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
             merge_reserved: AtomicBool::new(false),
+            fall_distance: AtomicF32::new(0.0),
         }
     }
 
@@ -509,8 +514,31 @@ impl ItemEntity {
     fn move_and_apply_friction(&self, caller: &dyn EntityBase, move_velo: Vector3<f64>) {
         let entity = &self.entity;
 
+        let y_before = entity.pos.load().y;
         entity.move_entity(caller, move_velo);
         entity.tick_block_collisions(caller);
+
+        // Vanilla `Entity.checkFallDamage`: the drop accumulates, landing with a positive distance emits `HIT_GROUND`
+        // (source: the item) and resets it.
+        let dy = entity.pos.load().y - y_before;
+        if entity.is_in_water() {
+            self.fall_distance.store(0.0, Relaxed);
+        } else if dy < 0.0 {
+            self.fall_distance
+                .store(self.fall_distance.load(Relaxed) - dy as f32, Relaxed);
+        }
+        if entity.on_ground.load(Ordering::SeqCst) {
+            if self.fall_distance.load(Relaxed) > 0.0 {
+                entity.world.load().emit_game_event_with_context(
+                    GameEvent::HitGround.name(),
+                    entity.pos.load(),
+                    &crate::world::game_event::GameEventContext {
+                        source_entity: Some(caller),
+                    },
+                );
+            }
+            self.fall_distance.store(0.0, Relaxed);
+        }
 
         // Vanilla `stepOn`: an item resting on a block triggers it too (redstone ore lights up).
         if entity.is_affected_by_blocks()

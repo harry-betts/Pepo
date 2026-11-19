@@ -312,7 +312,9 @@ impl ThrownItemEntity {
             }
 
             // Just trigger hit effects and remove
+            let land_pos = h.land_event_position();
             caller.on_hit(h);
+            emit_projectile_land(caller, land_pos);
             entity.remove();
         }
     }
@@ -441,6 +443,16 @@ pub enum ProjectileHit {
 }
 
 impl ProjectileHit {
+    /// Vanilla `Projectile.onHit` tail: `PROJECTILE_LAND` at the hit location for an entity, at the block centre for a
+    /// block, with the projectile as the source.
+    #[must_use]
+    pub fn land_event_position(&self) -> Vector3<f64> {
+        match self {
+            Self::Block { pos, .. } => pos.to_centered_f64(),
+            Self::Entity { hit_pos, .. } => *hit_pos,
+        }
+    }
+
     /// Returns the exact impact coordinates regardless of what was hit.
     #[must_use]
     pub const fn hit_pos(&self) -> Vector3<f64> {
@@ -465,4 +477,15 @@ impl ProjectileHit {
             Self::Entity { .. } => None,
         }
     }
+}
+
+/// Emits `PROJECTILE_LAND` (vanilla `Projectile.onHit`) for `caller` at `position`.
+pub fn emit_projectile_land(caller: &dyn EntityBase, position: Vector3<f64>) {
+    caller.get_entity().world.load().emit_game_event_with_context(
+        pumpkin_data::game_event::GameEvent::ProjectileLand.name(),
+        position,
+        &crate::world::game_event::GameEventContext {
+            source_entity: Some(caller),
+        },
+    );
 }

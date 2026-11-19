@@ -1311,7 +1311,7 @@ impl LivingEntity {
     }
 
     // canBeAffected, with the mob overrides folded in
-    fn can_be_affected(&self, effect: &Effect) -> bool {
+    pub(crate) fn can_be_affected(&self, effect: &Effect) -> bool {
         let entity_type = self.entity.entity_type;
         if (entity_type == &EntityType::WITHER_SKELETON || entity_type == &EntityType::WITHER)
             && effect.effect_type == &StatusEffect::WITHER
@@ -2430,6 +2430,14 @@ impl LivingEntity {
             }
             let fall_distance = self.fall_distance.swap(0.0);
             if fall_distance > 0.0 {
+                // vanilla `Entity.checkFallDamage`: `gameEvent(HIT_GROUND)` with the entity as the source
+                self.entity.world.load().emit_game_event_with_context(
+                    pumpkin_data::game_event::GameEvent::HitGround.name(),
+                    self.entity.pos.load(),
+                    &crate::world::game_event::GameEventContext {
+                        source_entity: Some(caller),
+                    },
+                );
                 self.on_changed_block(caller, self.entity.block_pos.load());
                 if let Some(player) = caller.get_player() {
                     let current_y = self.entity.pos.load().y;
@@ -2700,6 +2708,16 @@ impl LivingEntity {
             let perished = killer
                 .and_then(EntityBase::get_mob)
                 .is_none_or(|mob| mob.killed_entity(&*dyn_self));
+            if perished {
+                // vanilla `LivingEntity.die`: `gameEvent(ENTITY_DIE)` with the dying entity as the source
+                world.emit_game_event_with_context(
+                    pumpkin_data::game_event::GameEvent::EntityDie.name(),
+                    self.entity.pos.load(),
+                    &crate::world::game_event::GameEventContext {
+                        source_entity: Some(&*dyn_self),
+                    },
+                );
+            }
             world.send_entity_status(&self.entity, EntityStatus::Death, ActorEventID::Death);
             let looting_level;
             let tool = if let Some(cause_ent) = cause {
@@ -4178,6 +4196,18 @@ impl LivingEntity {
         }
 
         if dmg_to_health > 0.0 || absorbed_damage > 0.0 {
+            // vanilla `LivingEntity.actuallyHurt` tail: `gameEvent(ENTITY_DAMAGE)` with the victim as the source
+            caller
+                .get_entity()
+                .world
+                .load()
+                .emit_game_event_with_context(
+                    pumpkin_data::game_event::GameEvent::EntityDamage.name(),
+                    caller.get_entity().pos.load(),
+                    &crate::world::game_event::GameEventContext {
+                        source_entity: Some(caller),
+                    },
+                );
             let current_tick = world.get_world_age();
             let fall_location = FallLocation::get_current_fall_location(self, &world);
             let fall_distance = self.fall_distance.load();

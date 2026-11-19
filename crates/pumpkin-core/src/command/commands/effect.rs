@@ -1,3 +1,4 @@
+use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::potion::Effect;
 use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
@@ -57,8 +58,14 @@ impl CommandExecutor for GiveExecutor {
         let targets = EntityArgumentType::get_entities(context, "targets")?;
         let effect = ResourceArgument::get_mob_effect(context, "effect")?;
 
+        // Vanilla `computeDurationInTicks`: an instantaneous effect takes the given number as ticks (default 1).
+        let instantaneous = effect == &StatusEffect::SATURATION
+            || effect == &StatusEffect::INSTANT_HEALTH
+            || effect == &StatusEffect::INSTANT_DAMAGE;
         let duration_ticks = match self.duration {
+            Duration::Default if instantaneous => 1,
             Duration::Default => 30 * 20,
+            Duration::Specified if instantaneous => IntegerArgumentType::get(context, "seconds")?,
             Duration::Specified => IntegerArgumentType::get(context, "seconds")? * 20,
             Duration::Infinite => -1,
         };

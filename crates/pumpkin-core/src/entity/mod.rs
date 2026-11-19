@@ -1255,6 +1255,14 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         } else {
             // TODO this should be removed once all entities are implemented
             self.get_entity().remove();
+            // vanilla `Entity.kill`: `gameEvent(ENTITY_DIE)` after the removal
+            self.get_entity().world.load().emit_game_event_with_context(
+                GameEvent::EntityDie.name(),
+                self.get_entity().pos.load(),
+                &crate::world::game_event::GameEventContext {
+                    source_entity: Some(caller),
+                },
+            );
         }
     }
 
