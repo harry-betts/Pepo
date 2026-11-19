@@ -153,11 +153,47 @@ impl<'a> ChunkNoiseGenerator<'a> {
         >,
         affected_box: Option<pumpkin_util::math::block_box::BlockBox>,
     ) -> Self {
+        Self::new_with_blender(
+            noise_router_base,
+            random_config,
+            volume,
+            generation_shape,
+            level_sampler,
+            aquifers,
+            ore_veins,
+            beardifier_structures,
+            beardifier_junctions,
+            affected_box,
+            None,
+        )
+    }
+
+    /// Like [`Self::new`] but with the old-terrain [`Blender`](crate::generation::blender::Blender) of the chunk.
+    #[expect(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn new_with_blender(
+        noise_router_base: &'a ProtoNoiseRouter,
+        random_config: &GlobalRandomConfig,
+        volume: DensityVolume,
+        generation_shape: &'a GenerationShapeConfig,
+        level_sampler: StandardChunkFluidLevelSampler,
+        aquifers: bool,
+        ore_veins: bool,
+        beardifier_structures: Vec<
+            crate::generation::noise::router::density_function::beardifier::BeardifierStructure,
+        >,
+        beardifier_junctions: Vec<
+            crate::generation::noise::router::density_function::beardifier::BeardifierJunction,
+        >,
+        affected_box: Option<pumpkin_util::math::block_box::BlockBox>,
+        blender: Option<std::sync::Arc<crate::generation::blender::Blender>>,
+    ) -> Self {
         let builder_options = ChunkNoiseFunctionBuilderOptions::new(
             beardifier_structures,
             beardifier_junctions,
             affected_box,
-        );
+        )
+        .with_blender(blender);
 
         let aquifer_sampler = if aquifers {
             let section_x = section_coords::block_to_section(volume.min_block_x);

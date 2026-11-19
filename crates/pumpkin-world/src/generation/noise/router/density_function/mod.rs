@@ -69,6 +69,8 @@ pub struct PassThrough {
     input_index: usize,
     min_value: f32,
     max_value: f32,
+    /// This pass-through stands in for `minecraft:blend_density` without blending.
+    blend_density: bool,
 }
 
 impl PassThrough {
@@ -78,7 +80,24 @@ impl PassThrough {
             input_index,
             min_value,
             max_value,
+            blend_density: false,
         }
+    }
+
+    /// `minecraft:blend_density` without blending (identity on its input).
+    #[must_use]
+    pub const fn new_blend_density(input_index: usize, min_value: f32, max_value: f32) -> Self {
+        Self {
+            input_index,
+            min_value,
+            max_value,
+            blend_density: true,
+        }
+    }
+
+    #[must_use]
+    pub const fn is_blend_density(&self) -> bool {
+        self.blend_density
     }
 
     #[must_use]

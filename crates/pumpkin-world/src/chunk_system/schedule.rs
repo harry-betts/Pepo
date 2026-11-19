@@ -1676,13 +1676,33 @@ impl GenerationSchedule {
                         let stage = node.stage;
                         let send_chunk = self.send_chunk.clone();
                         let level = level.clone();
+                        let level_for_blend = level.clone();
 
-                        self.generation_pool.spawn(move || {
+                        let pool = self.generation_pool.clone();
+                        let job = move || {
                             let result = crate::chunk_system::worker_logic::run_generation(
                                 pos, cache, stage, &level,
                             );
                             let _ = send_chunk.send((pos, result));
-                        });
+                        };
+                        // Old-terrain blending needs the nearby old chunks read first. That read is async (and
+                        // uses rayon internally), so it must not run on a generation worker: prefetch on the
+                        // runtime, then hand the job to the pool.
+                        let handle = if matches!(stage, StagedChunkEnum::Biomes | StagedChunkEnum::Noise)
+                            && crate::chunk_system::blending::enabled(&level_for_blend)
+                        {
+                            level_for_blend.rt_handle.get().cloned()
+                        } else {
+                            None
+                        };
+                        if let Some(handle) = handle {
+                            handle.spawn(async move {
+                                crate::chunk_system::blending::prefetch(&level_for_blend, pos).await;
+                                pool.spawn(job);
+                            });
+                        } else {
+                            pool.spawn(job);
+                        }
                     }
                 }
             }

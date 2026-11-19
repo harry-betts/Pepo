@@ -489,7 +489,10 @@ impl ChunkData {
             light_engine: std::sync::Mutex::new(light_engine),
             light_populated: AtomicBool::new(light_correct),
             status,
-            blending_data: None,
+            // `BlendingData.Packed` marks chunks of old terrain generation, see `generation::blender`
+            blending_data: root_tag
+                .get_compound("blending_data")
+                .and_then(crate::generation::blender::blending_data::BlendingData::from_nbt),
             inhabited_time: AtomicU64::new(root_tag.get_long("InhabitedTime").unwrap_or(0) as u64),
             custom_data: std::sync::Mutex::new(custom_data),
         })
@@ -686,6 +689,10 @@ impl ChunkData {
             "InhabitedTime",
             self.inhabited_time.load(Ordering::Relaxed) as i64,
         );
+
+        if let Some(blending_data) = &self.blending_data {
+            root_compound.put_compound("blending_data", blending_data.to_nbt());
+        }
 
         let custom_data = self
             .custom_data

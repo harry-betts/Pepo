@@ -86,6 +86,13 @@ pub struct Level {
     chunk_watchers: Arc<DashMap<Vector2<i32>, usize>>,
 
     pub chunk_saver: Arc<ChunkSaver>,
+    /// Probe results of "is this chunk an old chunk carrying `blending_data`" for the chunk blending (see
+    /// `chunk_system::blending`); `None` = not old / not present.
+    pub(crate) old_chunk_cache: DashMap<
+        Vector2<i32>,
+        Option<Arc<crate::generation::blender::blending_data::BlendingColumns>>,
+        FxBuildHasher,
+    >,
     entity_saver: Arc<EntitySaver>,
 
     pub world_gen: ArcSwap<WorldGenerator>,
@@ -376,6 +383,7 @@ impl Level {
             lighting_config: level_config.lighting,
             light_engine: DynamicLightEngine::new(dim_min_y, dim_min_y + dim_height),
             chunk_saver,
+            old_chunk_cache: DashMap::default(),
             entity_saver,
             schedule_tick_counts: AtomicU64::new(0),
             loaded_chunks: Arc::default(),
