@@ -136,6 +136,23 @@ def item16_trade_generation(S):
         S.record(v, "Offers.Recipes#len", mode="final", tol=2.0)
 
 
+def mob18c_dolphin_grace_boat(S):
+    """MOB-18c. A bot riding a boat in a water pool next to a dolphin: the dolphin swims about (Pos changes) and a
+    boat rider is not `isSwimming`, so the swim-with-player goal never gives Dolphin's Grace (compared with `ever`);
+    the boat-follow goal only reacts when the rider moves horizontally."""
+    S.rules(difficulty="peaceful", time=DAY)
+    S.fill(-8, -1, 0, 8, 5, 12, "glass")
+    S.fill(-7, 0, 1, 7, 4, 11, "water")
+    bot = S.bot("Dg", 0.5, 1, 6.5, yaw=0, gamemode="creative")
+    S.summon("oak_boat", 0.5, 1, 6.5, "", tick=2)
+    S.cmd("ride {bot:Dg} mount @e[type=oak_boat,limit=1,sort=nearest]", tick=4)
+    d = S.summon("dolphin", 3.5, 1, 8.5, P)
+    S.record(d, "Pos", mode="changed", tol=0.3)
+    S.record(d, "Health", mode="final", tol=0.01)
+    S.watch(bot, None, "effects.dolphins_grace", mode="ever")
+    S.watch(bot, None, "effects.dolphins_grace", "held", mode="final")
+
+
 def mob19g_nautilus(S):
     """MOB-19g. A nautilus and a zombie nautilus swim in a pool (they move, keep their health), and a zombie nautilus
     in daylight keeps its health (it does not burn)."""
@@ -191,6 +208,7 @@ def itms13g_bundle_click_sounds(S):
 
 
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
+    ("mob18c_dolphin_grace_boat", mob18c_dolphin_grace_boat, 200),
     ("itms13g_bundle_click_sounds", itms13g_bundle_click_sounds, 30),
     ("itms13c_bundle_use_drops", itms13c_bundle_use_drops, 60),
     ("itms09_ominous_bottle", itms09_ominous_bottle, 60),
