@@ -138,7 +138,11 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
 
         for i in 0..MAX_TICK_DELAY {
             let index = (offset + i) % MAX_TICK_DELAY;
-            res.extend(inner.tick_queue[index].iter().map(|x| ScheduledTick {
+            // Within one due slot, list ticks in firing order (priority, then sub-tick order) so a save/load
+            // round trip keeps the vanilla order (`from_iter` re-numbers them in list order).
+            let mut slot: Vec<&OrderedTick<&'a T>> = inner.tick_queue[index].iter().collect();
+            slot.sort_by_key(|x| (x.priority, x.sub_tick_order));
+            res.extend(slot.into_iter().map(|x| ScheduledTick {
                 // inverse of the mapping in `schedule_tick`: slot `i` runs in `i + 1` steps
                 delay: (i + 1).min(usize::from(u8::MAX)) as u8,
                 priority: x.priority,
@@ -172,8 +176,10 @@ impl<'a, T: std::hash::Hash + Eq + 'static> FromIterator<ScheduledTick<&'a T>>
             inner.queued_ticks.reserve(lower);
         }
 
-        for tick in iter {
-            scheduler.schedule_tick(&tick, 0);
+        // Vanilla `LevelChunkTicks.unpack` numbers loaded ticks in list order (below any newly scheduled tick),
+        // so ticks sharing a due tick and priority fire in their saved order after a load.
+        for (order, tick) in iter.enumerate() {
+            scheduler.schedule_tick(&tick, order as u64);
         }
         scheduler
     }

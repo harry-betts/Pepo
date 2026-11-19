@@ -86,6 +86,10 @@ pub enum AdvancementTrigger {
     ItemDurabilityChanged {
         item_id: String,
         vehicle_type: Option<String>,
+        /// Vanilla `max_damage - new_damage`.
+        durability: i64,
+        /// Vanilla `old_damage - new_damage`.
+        delta: i64,
     },
     Levitation {
         distance_y: f64,
@@ -591,6 +595,8 @@ impl Player {
             AdvancementTrigger::ItemDurabilityChanged {
                 item_id,
                 vehicle_type,
+                durability,
+                delta,
             } => {
                 self.trigger_criterion_event(
                     "minecraft:item_durability_changed",
@@ -598,8 +604,15 @@ impl Player {
                         CriterionConditions::ItemDurabilityChanged {
                             item,
                             vehicle_type: exp_vt,
+                            durability: exp_durability,
+                            delta: exp_delta,
                         } => {
                             if !item.matches(&item_id, 1, &[]) {
+                                return false;
+                            }
+                            if exp_durability.as_ref().is_some_and(|b| !b.matches(durability))
+                                || exp_delta.as_ref().is_some_and(|b| !b.matches(delta))
+                            {
                                 return false;
                             }
                             if let Some(expected) = exp_vt {

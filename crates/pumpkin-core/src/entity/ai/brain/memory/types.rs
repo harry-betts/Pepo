@@ -83,7 +83,7 @@ memory_module_types! {
     40 TEMPTING_PLAYER: Arc<Player> = "minecraft:tempting_player", None;
     41 TEMPTATION_COOLDOWN_TICKS: i32 = "minecraft:temptation_cooldown_ticks", Some(&codec::INT);
     42 GAZE_COOLDOWN_TICKS: i32 = "minecraft:gaze_cooldown_ticks", Some(&codec::INT);
-    43 IS_TEMPTED: bool = "minecraft:is_tempted", Some(&codec::BOOL);
+    43 IS_TEMPTED: bool = "minecraft:is_tempted", None;
     44 LONG_JUMP_COOLDOWN_TICKS: i32 = "minecraft:long_jump_cooling_down", Some(&codec::INT);
     45 LONG_JUMP_MID_JUMP: bool = "minecraft:long_jump_mid_jump", None;
     46 HAS_HUNTING_COOLDOWN: bool = "minecraft:has_hunting_cooldown", Some(&codec::BOOL);
