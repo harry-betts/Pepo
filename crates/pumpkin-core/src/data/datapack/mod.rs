@@ -442,6 +442,7 @@ impl DatapackManager {
             .trade_registry
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = all_trade_registry;
+        crate::entity::player::advancement::install_dynamic_advancements(&all_advancements);
         *self
             .advancements
             .write()

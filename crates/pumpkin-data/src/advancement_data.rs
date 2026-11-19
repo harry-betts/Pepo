@@ -24,17 +24,32 @@ pub struct AdvancementDisplay {
     pub announce_to_chat: bool,
     pub x: f32,
     pub y: f32,
+    /// Data pack advancements carry literal text (`"title": "Foo"`), not a translation key.
+    pub literal: bool,
 }
 
 impl AdvancementDisplay {
     #[allow(deprecated)]
     pub fn get_title(&self) -> TextComponent {
+        if self.literal {
+            return TextComponent::text(self.title);
+        }
         TextComponent::translate(self.title, [])
     }
 
     #[allow(deprecated)]
     pub fn get_description(&self) -> TextComponent {
+        if self.literal {
+            return TextComponent::text(self.description);
+        }
         TextComponent::translate(self.description, [])
+    }
+
+    /// Marks the title and description as literal text instead of translation keys.
+    #[must_use]
+    pub const fn with_literal_text(mut self) -> Self {
+        self.literal = true;
+        self
     }
 
     pub fn has_background(&self) -> bool {
@@ -64,6 +79,7 @@ impl AdvancementDisplay {
             announce_to_chat,
             x,
             y,
+            literal: false,
         }
     }
 }

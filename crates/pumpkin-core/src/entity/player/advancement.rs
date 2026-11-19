@@ -230,6 +230,233 @@ static VANILLA_CONDITIONS_CACHE: std::sync::LazyLock<
     map
 });
 
+/// An advancement defined by a data pack (`data/<ns>/advancement/*.json`), leaked to `'static` so the player
+/// advancement tracking (which keys on `&'static Advancement`) can use it like a built-in one.
+///
+/// Data pack advancements take part in criterion listening, completion, rewards and the chat announcement. They
+/// are not part of the static `ADVANCEMENT_TREE`, so they are not sent to the client's advancement screen.
+#[derive(Clone)]
+pub struct DynamicAdvancement {
+    pub advancement: &'static Advancement,
+    pub conditions: HashMap<&'static str, Arc<predicate::CriterionConditions>>,
+}
+
+static DYNAMIC_ADVANCEMENTS: std::sync::RwLock<Vec<DynamicAdvancement>> =
+    std::sync::RwLock::new(Vec::new());
+
+fn leak_str(s: &str) -> &'static str {
+    Box::leak(s.to_owned().into_boxed_str())
+}
+
+/// Parses a `title`/`description` JSON value: a plain string or `{"text": ..}` is literal text, `{"translate": ..}`
+/// is a translation key. Returns the text and whether it is literal.
+fn display_text(value: Option<&serde_json::Value>) -> (&'static str, bool) {
+    match value {
+        Some(serde_json::Value::String(s)) => (leak_str(s), true),
+        Some(serde_json::Value::Object(o)) => {
+            if let Some(t) = o.get("translate").and_then(serde_json::Value::as_str) {
+                (leak_str(t), false)
+            } else if let Some(t) = o.get("text").and_then(serde_json::Value::as_str) {
+                (leak_str(t), true)
+            } else {
+                ("", true)
+            }
+        }
+        _ => ("", true),
+    }
+}
+
+fn build_dynamic_advancement(
+    def: &crate::data::datapack::advancement_loader::DynamicAdvancementDefinition,
+) -> Option<DynamicAdvancement> {
+    use pumpkin_data::advancement_data::{
+        AdvancementCondition, AdvancementCriterion, AdvancementDisplay, FrameType,
+    };
+    let val: serde_json::Value = serde_json::from_str(&def.json).ok()?;
+    let id = Identifier::parse(&def.id).ok()?;
+    let parent = val
+        .get("parent")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|p| Identifier::parse(p).ok());
+
+    let display = val.get("display").and_then(|d| {
+        let icon_id = d
+            .get("icon")
+            .and_then(|i| i.get("id").or(Some(i)))
+            .and_then(serde_json::Value::as_str)?;
+        let icon_id = icon_id.strip_prefix("minecraft:").unwrap_or(icon_id);
+        let item = pumpkin_data::item::Item::from_registry_key(icon_id)?;
+        let (title, title_lit) = display_text(d.get("title"));
+        let (description, _) = display_text(d.get("description"));
+        let frame = match d.get("frame").and_then(serde_json::Value::as_str) {
+            Some("challenge") => FrameType::Challenge,
+            Some("goal") => FrameType::Goal,
+            _ => FrameType::Task,
+        };
+        let flag = |name: &str, default: bool| {
+            d.get(name)
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(default)
+        };
+        let mut display = AdvancementDisplay::new(
+            title,
+            description,
+            pumpkin_data::item_stack::ItemStack::new(1, item),
+            frame,
+            d.get("background")
+                .and_then(serde_json::Value::as_str)
+                .map(leak_str),
+            flag("show_toast", true),
+            flag("hidden", false),
+            flag("announce_to_chat", true),
+            0.0,
+            0.0,
+        );
+        if title_lit {
+            display = display.with_literal_text();
+        }
+        Some(&*Box::leak(Box::new(display)))
+    });
+
+    let experience = val
+        .get("rewards")
+        .and_then(|r| r.get("experience"))
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(0) as i32;
+    let recipes: Vec<&'static str> = val
+        .get("rewards")
+        .and_then(|r| r.get("recipes"))
+        .and_then(serde_json::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(leak_str)
+                .collect()
+        })
+        .unwrap_or_default();
+    let reward: &'static pumpkin_data::advancement_data::AdvancementReward = Box::leak(Box::new(
+        pumpkin_data::advancement_data::AdvancementReward {
+            experience,
+            recipes: Box::leak(recipes.into_boxed_slice()),
+        },
+    ));
+
+    let mut names: Vec<&String> = def.criteria.keys().collect();
+    names.sort();
+    let criteria: Vec<&'static str> = names.iter().map(|n| leak_str(n)).collect();
+    let mut criteria_definitions = Vec::new();
+    let mut conditions = HashMap::new();
+    for name in &names {
+        let (trigger, parsed) = &def.criteria[*name];
+        let name: &'static str = leak_str(name);
+        criteria_definitions.push(AdvancementCriterion {
+            name,
+            trigger: leak_str(trigger),
+            conditions: AdvancementCondition::Empty,
+        });
+        conditions.insert(name, parsed.clone());
+    }
+
+    // `requirements` is a list of OR groups; the default is one group per criterion (all are required).
+    let groups: Vec<Vec<&'static str>> = val
+        .get("requirements")
+        .and_then(serde_json::Value::as_array)
+        .map(|groups| {
+            groups
+                .iter()
+                .map(|g| {
+                    g.as_array()
+                        .map(|g| {
+                            g.iter()
+                                .filter_map(serde_json::Value::as_str)
+                                .map(leak_str)
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .unwrap_or_else(|| criteria.iter().map(|c| vec![*c]).collect());
+    let requirements: Vec<&'static [&'static str]> = groups
+        .into_iter()
+        .map(|g| &*Box::leak(g.into_boxed_slice()))
+        .collect();
+
+    let advancement: &'static Advancement = Box::leak(Box::new(Advancement {
+        id,
+        parent,
+        send_telemetry: false,
+        display,
+        reward,
+        requirements: Box::leak(requirements.into_boxed_slice()),
+        criteria: Box::leak(criteria.into_boxed_slice()),
+        criteria_definitions: Box::leak(criteria_definitions.into_boxed_slice()),
+    }));
+    Some(DynamicAdvancement {
+        advancement,
+        conditions,
+    })
+}
+
+/// Replaces the data pack advancement set (called when data packs are (re)loaded). Ids that are built-in
+/// advancements are skipped.
+pub fn install_dynamic_advancements(
+    defs: &HashMap<
+        String,
+        crate::data::datapack::advancement_loader::DynamicAdvancementDefinition,
+    >,
+) {
+    let mut built: Vec<DynamicAdvancement> = defs
+        .values()
+        .filter(|d| Advancement::from_minecraft_name(&d.id).is_none())
+        .filter_map(build_dynamic_advancement)
+        .collect();
+    built.sort_by(|a, b| a.advancement.id.to_string().cmp(&b.advancement.id.to_string()));
+    *DYNAMIC_ADVANCEMENTS
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = built;
+}
+
+fn dynamic_advancements() -> Vec<DynamicAdvancement> {
+    DYNAMIC_ADVANCEMENTS
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+fn find_advancement(id: &str) -> Option<&'static Advancement> {
+    Advancement::from_minecraft_name(id).or_else(|| {
+        DYNAMIC_ADVANCEMENTS
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .find(|d| d.advancement.id.to_string() == id)
+            .map(|d| d.advancement)
+    })
+}
+
+/// Parsed conditions of a criterion: the cached vanilla ones, a data pack's, or a conversion of the static value.
+fn criterion_conditions(
+    advancement: &'static Advancement,
+    criterion_def: &pumpkin_data::advancement_data::AdvancementCriterion,
+) -> Arc<predicate::CriterionConditions> {
+    if let Some(c) = VANILLA_CONDITIONS_CACHE.get(&(advancement, criterion_def.name)) {
+        return c.clone();
+    }
+    if let Some(c) = DYNAMIC_ADVANCEMENTS
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .find(|d| d.advancement == advancement)
+        .and_then(|d| d.conditions.get(criterion_def.name).cloned())
+    {
+        return c;
+    }
+    Arc::new(predicate::CriterionConditions::from(
+        criterion_def.conditions,
+    ))
+}
+
 /// Manages a player's collection of advancements.
 ///
 /// This handles saving, loading, and tracking the state of granted / revoked advancements.
@@ -313,6 +540,9 @@ impl PlayerAdvancement {
         for node in &ADVANCEMENT_TREE.nodes_vector {
             self.register_listeners(node.value);
         }
+        for dynamic in dynamic_advancements() {
+            self.register_listeners(dynamic.advancement);
+        }
     }
 
     /// Registers listeners for any incomplete criteria of the given advancement.
@@ -324,14 +554,7 @@ impl PlayerAdvancement {
             if !progress.is_done() {
                 for criterion_def in advancement.criteria_definitions {
                     if !progress.is_criterion_done(criterion_def.name) {
-                        let conditions = VANILLA_CONDITIONS_CACHE
-                            .get(&(advancement, criterion_def.name))
-                            .cloned()
-                            .unwrap_or_else(|| {
-                                Arc::new(predicate::CriterionConditions::from(
-                                    criterion_def.conditions,
-                                ))
-                            });
+                        let conditions = criterion_conditions(advancement, criterion_def);
                         self.active_listeners
                             .entry(criterion_def.trigger)
                             .or_default()
@@ -346,14 +569,7 @@ impl PlayerAdvancement {
         } else {
             // Not in progress map means 0 criteria completed: register all criteria
             for criterion_def in advancement.criteria_definitions {
-                let conditions = VANILLA_CONDITIONS_CACHE
-                    .get(&(advancement, criterion_def.name))
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        Arc::new(predicate::CriterionConditions::from(
-                            criterion_def.conditions,
-                        ))
-                    });
+                let conditions = criterion_conditions(advancement, criterion_def);
                 self.active_listeners
                     .entry(criterion_def.trigger)
                     .or_default()
@@ -459,7 +675,7 @@ impl PlayerAdvancement {
 
         self.progress.clear();
         for (advancement_id, mut progress) in loaded_data {
-            if let Some(advancement_ref) = Advancement::from_minecraft_name(&advancement_id) {
+            if let Some(advancement_ref) = find_advancement(&advancement_id) {
                 progress.update(AdvancementRequirement::from_const(
                     advancement_ref.requirements,
                 ));
