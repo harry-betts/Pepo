@@ -407,6 +407,16 @@ def player_info_update(b, ctx):
     return {"actions": mask & ~16, "entries": ents}
 
 
+def waypoint(b, ctx):
+    op = b.varint()
+    d = {"op": op}
+    d["id"] = b.uuid() if b.bool() else b.string()
+    d["style"] = b.string()
+    d["color"] = b.i32() if b.bool() else None
+    d["rest"] = b.rest().hex()
+    return d
+
+
 def boss_event(b, ctx):
     b.uuid()                      # random per entity: not compared
     action = b.varint()
@@ -422,7 +432,7 @@ DECODERS = {f.__name__: f for f in (
     remove_mob_effect, damage_event, hurt_animation, entity_event, animate, swing_animation, take_item_entity, set_equipment,
     container_set_slot, container_set_content, set_player_inventory, set_held_slot, sound, sound_entity, level_particles,
     explode, level_event, block_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
-    projectile_power, boss_event, set_passengers, cooldown, disconnect, player_info_update)}
+    projectile_power, boss_event, waypoint, set_passengers, cooldown, disconnect, player_info_update)}
 DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
 
 
