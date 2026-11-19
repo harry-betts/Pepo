@@ -82,6 +82,9 @@ FALLS = [   # (height, boots, floor block under the bot, extra setup)
 ]
 
 
+KI_WATER = "KI live_l2_combat: vanilla applies fall damage when the landing packet is processed before the water-state update (client-driven landing in water); Pumpkin resets first"
+
+
 def cmb14_fall_damage(S):
     """CMB-14 (falls): bots teleported to 3/4/8/20 blocks above the floor then moved along the client free-fall arc with
     on_ground=False and a final on_ground=True packet (server-side fall distance, no bot physics): plain, feather falling IV
@@ -108,8 +111,10 @@ def cmb14_fall_damage(S):
             if 0 <= k < len(arc):
                 T.bot(b).move(x=X, y=Y + arc[k], z=Z, on_ground=(arc[k] == 0.0))
         S.every(t0, t0 + len(arc), mv)
-        S.record(b, "Health", "fall_distance", "HurtTime")
-        S.watch(b, None, "health", events=("damage_event",), event_self=True)
+        known = KI_WATER if floor == "water" else ""
+        S.record(b, "fall_distance", tol=1e-6, known=known)   # Pumpkin keeps the fall distance as f32 (vanilla double)
+        S.record(b, "Health", "HurtTime", known=known)
+        S.watch(b, None, "health", events=("damage_event",), event_self=True, known=known)
 
 
 def cmb14_env_damage(S):
