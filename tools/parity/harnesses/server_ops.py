@@ -358,6 +358,17 @@ def console_script():
         ("cmd_storage", "data modify storage parity:keep v set value {a:1,b:\"x\"}"),
         ("cmd_setblock", "setblock 5 100 5 minecraft:gold_block"),
         ("cmd_summon", "summon minecraft:armor_stand 6.5 100 6.5 {NoGravity:1b,Tags:[\"keep\"],CustomName:\"Keep\"}"),
+        # BLOCK-04j: scheduled ticks saved with the chunk. Ticks are frozen, so the water / sand ticks queued by the
+        # setblocks below are still pending when the world is saved; after the restart they must run.
+        ("cmd_ticks_freeze", "tick freeze"),
+        ("cmd_ticks_floor", "fill 6 99 6 10 99 10 minecraft:stone"),
+        ("cmd_ticks_clear", "fill 6 100 6 10 104 10 minecraft:air"),
+        ("cmd_ticks_sand_column_clear", "fill 12 96 12 12 104 12 minecraft:air"),
+        ("cmd_ticks_sand_floor", "setblock 12 95 12 minecraft:stone"),
+        ("cmd_ticks_water", "setblock 8 100 8 minecraft:water"),
+        ("cmd_ticks_sand", "setblock 12 101 12 minecraft:sand"),
+        ("cmd_ticks_pre_water_e", "execute if block 9 100 8 minecraft:water"),
+        ("cmd_ticks_pre_sand_still_up", "execute if block 12 101 12 minecraft:sand"),
         ("cmd_save_off", "save-off"),
         ("cmd_save_off_again", "save-off"),
         ("cmd_save_on", "save-on"),
@@ -390,6 +401,16 @@ def restart_script():
         ("re_entity_after_5s", "sleep:5"),
         ("re_entity_late", "execute if entity @e[type=minecraft:armor_stand,tag=keep]"),
         ("re_entity_data", "data get entity @e[type=minecraft:armor_stand,tag=keep,limit=1] CustomName"),
+        # BLOCK-04j: ticks are not frozen after a restart; wait for the saved fluid / falling-block ticks to run.
+        ("re_ticks_wait", "sleep:5"),
+        ("re_ticks_water_source", "execute if block 8 100 8 minecraft:water"),
+        ("re_ticks_water_e", "execute if block 9 100 8 minecraft:water"),
+        ("re_ticks_water_w", "execute if block 7 100 8 minecraft:water"),
+        ("re_ticks_water_s", "execute if block 8 100 9 minecraft:water"),
+        ("re_ticks_water_n", "execute if block 8 100 7 minecraft:water"),
+        ("re_ticks_sand_fell", "execute if block 12 96 12 minecraft:sand"),
+        ("re_ticks_sand_gone", "execute if block 12 101 12 minecraft:air"),
+        ("re_ticks_water_data", "data get block 8 100 8"),
     ]
 
 
@@ -663,6 +684,10 @@ def normalise(name, v):
 NAME_CASE = ("vanilla offline-mode name resolution lowercases the name before the (failing) profile lookup and "
              "keys the offline UUID on it; Pumpkin keeps the typed case (the UUID the player logs in with)")
 DOCUMENTED = {
+    "cmd_ticks_clear": "terrain at the fixed test spot differs between the two worldgens (46 vs 21 blocks cleared); not a command difference",
+    "cmd_ticks_sand_column_clear": "same: terrain at the test spot differs (7 vs 3 blocks)",
+    "cmd_save_on": "vanilla logs an authlib connection error line right after; log noise",
+    "re_difficulty": "Pumpkin prints startup log lines before the answer after a restart; log noise",
     **{k: NAME_CASE for k in ("cmd_ban", "cmd_ban_noreason", "cmd_banlist", "cmd_banlist_players", "cmd_deop", "cmd_op",
                               "cmd_op2", "cmd_pardon", "cmd_whitelist_add", "cmd_whitelist_add2", "cmd_whitelist_list",
                               "cmd_whitelist_remove", "re_banlist", "re_whitelist_list", "file_ops.json",
