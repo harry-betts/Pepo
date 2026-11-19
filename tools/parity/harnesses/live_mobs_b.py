@@ -55,7 +55,7 @@ def mob05c_enderman_carried_block(S):
     S.fill(-3, 0, -3, 3, 0, 3, "grass_block")
     S.fill(-1, 0, -1, 1, 0, 1, "air")
     w = watcher(S, 0.5, -9.5, "Ec")
-    e1 = S.summon("enderman", 0.5, 0, 0.5, f'{P},carriedBlockState:{{Name:"minecraft:dirt"}}')
+    e1 = S.summon("enderman", 0.5, 0, 0.5, f'{P},carriedBlockState:"minecraft:dirt"')
     e2 = S.summon("enderman", 6.5, 0, 0.5, P)
     S.record(e1, "carriedBlockState", mode="final")
     S.record(e2, "carriedBlockState", mode="final")
