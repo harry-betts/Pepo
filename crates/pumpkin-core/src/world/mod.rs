@@ -1100,6 +1100,8 @@ impl World {
     ) {
         if let Some(tracked) = self.entity_tracker.get_tracked_entity(entity.entity_id) {
             tracked.send_to_tracking_players_and_self(packet, self);
+        } else if let Some(player) = self.get_player_by_id(entity.entity_id) {
+            player.try_send_client_packet(packet);
         }
     }
 
@@ -2183,6 +2185,11 @@ impl World {
         self.order_tick_spawns();
         // Vanilla `ServerPlayer.doTick` (pickup in `Player.aiStep`) runs after the level tick, so an item's
         // pickup delay and an orb's attraction have already advanced this tick. One player after another.
+        // Vanilla `ServerPlayer.doTick`: the player's living tick (`HurtTime`, fire, effects) runs after the level
+        // tick, so damage dealt by an entity this tick lands before the `HurtTime` decrement.
+        players.par_iter().for_each(|player| {
+            player.do_tick(server);
+        });
         for player in players.iter() {
             touch_entities(self, player);
             // vanilla `doTick` also syncs health/food after the level tick: damage dealt by an entity this tick is sent now
