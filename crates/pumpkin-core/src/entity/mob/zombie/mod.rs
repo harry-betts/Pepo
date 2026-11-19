@@ -644,7 +644,7 @@ fn convert_villager_to_zombie_villager(
 }
 
 /// The server's local date is October 31st.
-fn is_halloween() -> bool {
+pub(crate) fn is_halloween() -> bool {
     let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
     now.month() == time::Month::October && now.day() == 31
 }

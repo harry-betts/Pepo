@@ -161,7 +161,7 @@ pub fn finalize_spawn(
         Some(mob) => {
             // Vanilla equips mobs in `finalizeSpawn` (`populateDefaultEquipmentSlots`), never when
             // an entity is loaded from NBT.
-            crate::entity::mob::equipment::equip_mob_on_spawn(entity.as_ref(), world);
+            crate::entity::mob::equipment::equip_mob_on_spawn(entity.as_ref(), world, reason);
             mob.finalize_spawn(world, reason, group_data)
         }
         None => group_data,
