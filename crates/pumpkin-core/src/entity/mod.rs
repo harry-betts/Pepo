@@ -94,6 +94,7 @@ pub mod item_steerable;
 pub mod lightning;
 pub mod living;
 pub mod marker;
+pub mod ominous_item_spawner;
 pub mod mining;
 pub mod mob;
 pub mod passive;
