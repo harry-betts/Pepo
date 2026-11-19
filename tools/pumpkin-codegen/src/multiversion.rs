@@ -49,6 +49,11 @@ const PACKET_RENAMES: [(&str, &str, &str, &str); 2] = [
     ("serverbound", "play", "spectator_action", "spectate_entity"),
 ];
 
+/// Built-in registry entries that were renamed without changing what they are:
+/// (registry, current name, older name). `color` -> `team_color` happened after 26.2.
+const REGISTRY_RENAMES: [(&str, &str, &str); 1] =
+    [("command_argument_type", "team_color", "color")];
+
 /// Registries whose ids appear on the wire and are remapped for older clients.
 const WIRE_REGISTRIES: [&str; 23] = [
     "attribute",
@@ -251,6 +256,29 @@ fn by_name(current: &[String], old: &[String]) -> Vec<i32> {
         .collect()
 }
 
+/// Like [`by_name`] for a wire registry, following [`REGISTRY_RENAMES`]. `to_current` maps `from` (an older
+/// version's entries) to ids in `to` (the current entries), otherwise `from` is the current list.
+fn by_name_renamed(registry: &str, from: &[String], to: &[String], to_current: bool) -> Vec<i32> {
+    let ids: HashMap<&str, usize> = to.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
+    from.iter()
+        .map(|n| {
+            let mut found = ids.get(n.as_str()).copied();
+            if found.is_none() {
+                for (reg, new, older) in REGISTRY_RENAMES {
+                    if reg != registry {
+                        continue;
+                    }
+                    let (want_from, want_to) = if to_current { (older, new) } else { (new, older) };
+                    if n == want_from {
+                        found = ids.get(want_to).copied();
+                    }
+                }
+            }
+            found.map_or(-1, |i| i as i32)
+        })
+        .collect()
+}
+
 /// Item ids with a fallback for items the older version doesn't have: the item of the fallback block, else
 /// the old item sharing the last name token and most tokens, else stone.
 fn item_table(current: &VersionData, old: &VersionData, block_map: &HashMap<String, String>) -> Vec<u16> {
@@ -359,8 +387,8 @@ pub(crate) fn build() -> TokenStream {
             if cur == o {
                 continue;
             }
-            let fwd = i32_slice(&by_name(cur, o));
-            let back = i32_slice(&by_name(o, cur));
+            let fwd = i32_slice(&by_name_renamed(reg, cur, o, false));
+            let back = i32_slice(&by_name_renamed(reg, o, cur, true));
             let lit = LitStr::new(reg, Span::call_site());
             registry_rows.push(quote! { (#lit, #fwd) });
             registry_back_rows.push(quote! { (#lit, #back) });

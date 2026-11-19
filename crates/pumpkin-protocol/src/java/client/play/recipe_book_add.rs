@@ -25,6 +25,12 @@ const SLOT_DISPLAY_ITEM: u32 = 4;
 const SLOT_DISPLAY_ITEM_STACK: u32 = 5;
 const SLOT_DISPLAY_COMPOSITE: u32 = 10;
 
+/// A slot display type id (current numbering) as the client's version numbers it; 26.1+ added types
+/// before `item`, so older versions need the id translated by name.
+fn slot_display_id(version: JavaMinecraftVersion, id: u32) -> i32 {
+    crate::java::multiversion::registry(version, "slot_display", id as i32)
+}
+
 const ENTRY_FLAG_NOTIFICATION: u8 = 0x01;
 const ENTRY_FLAG_HIGHLIGHT: u8 = 0x02;
 
@@ -66,7 +72,7 @@ fn write_item_slot_display(
     item: &Item,
     version: JavaMinecraftVersion,
 ) -> Result<(), WritingError> {
-    write.write_var_int(&VarInt(SLOT_DISPLAY_ITEM as i32))?;
+    write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_ITEM)))?;
     write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(version, item.id))))?;
     Ok(())
 }
@@ -84,7 +90,7 @@ fn write_item_stack_slot_display(
     if stack.is_empty() {
         return write_empty_slot_display(write, version);
     }
-    write.write_var_int(&VarInt(SLOT_DISPLAY_ITEM_STACK as i32))?;
+    write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_ITEM_STACK)))?;
     ItemStackTemplateSerializer::from(stack).write_with_version(write, &version)
 }
 
@@ -152,7 +158,7 @@ fn write_ingredient_slot_display(
                 if items.len() == 1 {
                     write_item_slot_display(write, items[0], version)?;
                 } else {
-                    write.write_var_int(&VarInt(SLOT_DISPLAY_COMPOSITE as i32))?;
+                    write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
                     write.write_var_int(&VarInt(items.len() as i32))?;
                     for item in &items {
                         write_item_slot_display(write, item, version)?;
@@ -175,7 +181,7 @@ fn write_ingredient_slot_display(
             } else if items.len() == 1 {
                 write_item_slot_display(write, items[0], version)?;
             } else {
-                write.write_var_int(&VarInt(SLOT_DISPLAY_COMPOSITE as i32))?;
+                write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
                 write.write_var_int(&VarInt(items.len() as i32))?;
                 for item in &items {
                     write_item_slot_display(write, item, version)?;
@@ -736,7 +742,7 @@ fn write_dynamic_ingredient_slot_display(
                 if items.len() == 1 {
                     write_item_slot_display(write, items[0], version)?;
                 } else {
-                    write.write_var_int(&VarInt(SLOT_DISPLAY_COMPOSITE as i32))?;
+                    write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
                     write.write_var_int(&VarInt(items.len() as i32))?;
                     for item in &items {
                         write_item_slot_display(write, item, version)?;
@@ -760,7 +766,7 @@ fn write_dynamic_ingredient_slot_display(
             } else if items.len() == 1 {
                 write_item_slot_display(write, items[0], version)?;
             } else {
-                write.write_var_int(&VarInt(SLOT_DISPLAY_COMPOSITE as i32))?;
+                write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
                 write.write_var_int(&VarInt(items.len() as i32))?;
                 for item in &items {
                     write_item_slot_display(write, item, version)?;

@@ -989,7 +989,7 @@ impl EntityBase for ItemEntity {
         );
         let mut data = Vec::new();
         if metadata
-            .write(&mut data, &pumpkin_data::packet::CURRENT_MC_VERSION)
+            .write(&mut data, &client.wire_version())
             .is_ok()
         {
             data.push(255);

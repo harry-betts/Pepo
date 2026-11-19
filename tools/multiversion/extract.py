@@ -128,7 +128,7 @@ def extract(version):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import wire  # noqa: PLC0415 (wire imports this module)
     wire.classpath(version)
-    inner = next((jar.parent / "META-INF" / "versions").rglob("server-*.jar"))
+    inner = wire.server_jar(version)
     serializers = {}
     for line in wire.run(version, "tables", str(inner), capture=True).splitlines():
         parts = line.split(" ")
