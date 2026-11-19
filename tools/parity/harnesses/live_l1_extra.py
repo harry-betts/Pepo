@@ -59,17 +59,23 @@ def item09g_furnace_xp_orbs(S):
     S.watch(bot, None, "slot.30", "slot.31", "slot.32", "slot.33", "slot.34", "slot.35", mode="final")
 
 
-def _place(bot_h, container_shift):
+def _sweep(S, bot_h, tick0, container_shift, per_tick=8, total=2600):
     """Sweep place_recipe over every display id (display ids are positional in recipe_book_add, whose full decode is not
     worth it here; with only logs in the inventory and only the planks recipe unlocked the sweep places exactly one recipe;
-    ids that do not exist are ignored by both servers)."""
-    def go(T):
-        from proto import W
-        b = T.bot(bot_h)
-        cid = b.open_container_id()
-        for i in range(0, 2600):
-            b.send("place_recipe", W().varint(cid).varint(i).bool(container_shift).bytes())
-    return go
+    ids that do not exist are ignored by both servers). Spread over ticks: vanilla kicks for packet spam."""
+    def batch(first):
+        def go(T):
+            from proto import W
+            b = T.bot(bot_h)
+            cid = b.open_container_id()
+            for i in range(first, min(first + per_tick, total)):
+                b.send("place_recipe", W().varint(cid).varint(i).bool(container_shift).bytes())
+        return go
+    n = 0
+    for first in range(0, total, per_tick):
+        S.at(tick0 + n, batch(first))
+        n += 1
+    return tick0 + n
 
 
 def item18_recipe_book_place(S):
@@ -86,15 +92,15 @@ def item18_recipe_book_place(S):
     S.cmd("recipe give {bot:%s} minecraft:oak_planks" % _name(S, bot), tick=2)
     give(S, bot, "hotbar.0", "oak_log 10", tick=2)
     use_on(S, bot, 6, 1, 0, 3, 2)
-    S.at(10, _place(bot, False))
-    S.at(14, lambda T: T.bot(bot).close_container())
-    use_on(S, bot, 18, 1, 0, 3, 2)
-    S.at(22, _place(bot, True))
-    S.at(26, lambda T: T.bot(bot).container_click(0, 0, 1))      # shift-click the result: crafts planks
-    S.at(30, lambda T: T.bot(bot).close_container())
+    t = _sweep(S, bot, 10, False)
+    S.at(t + 3, lambda T: T.bot(bot).close_container())
+    use_on(S, bot, t + 7, 1, 0, 3, 2)
+    t2 = _sweep(S, bot, t + 11, True)
+    S.at(t2 + 3, lambda T: T.bot(bot).container_click(0, 0, 1))      # shift-click the result: crafts planks
+    S.at(t2 + 7, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", mode="final")
     S.watch(bot, None, *[f"slot.{n}" for n in range(0, 10)], mode="final")
-    S.watch(bot, None, *[f"slot.{n}" for n in range(0, 10)], mode="seq", window=(8, 14))
+    S.watch(bot, None, *[f"slot.{n}" for n in range(0, 10)], mode="seq", window=(335, 345))
 
 
 def net09_waypoint_two_bots(S):
@@ -119,7 +125,7 @@ def net09_waypoint_two_bots(S):
 
 SCENARIOS = [
     ("item09g_furnace_xp_orbs", item09g_furnace_xp_orbs, 45),
-    ("item18_recipe_book_place", item18_recipe_book_place, 34),
+    ("item18_recipe_book_place", item18_recipe_book_place, 700),
     ("net09_waypoint_two_bots", net09_waypoint_two_bots, 40),
 ]
 

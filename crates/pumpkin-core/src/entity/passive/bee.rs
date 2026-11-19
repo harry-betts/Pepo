@@ -34,10 +34,10 @@ use crate::entity::{
         active_target::TargetCondition, breed::BreedGoal, follow_parent::FollowParentGoal,
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
         melee_attack::MeleeAttackGoal, reset_universal_anger::ResetUniversalAngerGoal,
-        revenge::RevengeGoal, swim::SwimGoal, tempt::TemptGoal, wander_around::WanderAroundGoal,
+        revenge::RevengeGoal, swim::SwimGoal, tempt::TemptGoal,
     },
     ai::pathfinder::{Navigator, NavigatorGoal},
-    ai::util::air_and_water_random_pos,
+    ai::util::{air_and_water_random_pos, hover_random_pos},
     mob::{
         Mob, MobEntity,
         neutral::{NeutralData, NeutralMob},
@@ -197,7 +197,7 @@ impl BeeEntity {
             goal_selector.add_goal(5, Box::new(BeeGoToHiveGoal::default()));
             goal_selector.add_goal(6, Box::new(BeeGoToKnownFlowerGoal::default()));
             goal_selector.add_goal(7, Box::new(BeeGrowCropGoal));
-            goal_selector.add_goal(8, Box::new(WanderAroundGoal::new(1.0)));
+            goal_selector.add_goal(8, Box::new(BeeWanderGoal));
             goal_selector.add_goal(9, Box::new(SwimGoal::default()));
             goal_selector.add_goal(
                 10,
@@ -1142,6 +1142,92 @@ impl Goal for BeeGoToKnownFlowerGoal {
         } else {
             bee.pathfind_randomly_towards(&flower);
         }
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::MOVE
+    }
+}
+
+/// Vanilla `Bee$BeeWanderGoal`: hover 1 to 3 blocks above the ground, drifting back towards the hive when far.
+struct BeeWanderGoal;
+
+impl BeeWanderGoal {
+    /// Vanilla `getWanderThreshold`.
+    fn wander_threshold(bee: &BeeEntity) -> i32 {
+        let near = bee.has_hive() || bee.saved_flower_pos().is_some();
+        TOO_FAR_DISTANCE - if near { 24 } else { 16 }
+    }
+
+    /// Vanilla `findPos`.
+    fn find_pos(bee: &BeeEntity) -> Option<Vector3<f64>> {
+        let direction = match bee.hive_pos() {
+            Some(hive) if bee.is_hive_valid() && !bee.closer_than(&hive, Self::wander_threshold(bee)) => {
+                let own = bee.get_entity().pos.load();
+                Vector3::new(
+                    f64::from(hive.0.x) + 0.5 - own.x,
+                    f64::from(hive.0.y) + 0.5 - own.y,
+                    f64::from(hive.0.z) + 0.5 - own.z,
+                )
+                .normalize()
+            }
+            _ => {
+                let entity = bee.get_entity();
+                Vector3::rotation_vector(
+                    f64::from(entity.pitch.load()),
+                    f64::from(entity.yaw.load()),
+                )
+            }
+        };
+        hover_random_pos::get_pos(
+            bee,
+            8,
+            7,
+            direction.x,
+            direction.z,
+            f64::from(std::f32::consts::FRAC_PI_2),
+            3,
+            1,
+        )
+        .or_else(|| {
+            air_and_water_random_pos::get_pos(
+                bee,
+                8,
+                4,
+                -2,
+                direction.x,
+                direction.z,
+                std::f64::consts::FRAC_PI_2,
+            )
+        })
+    }
+}
+
+impl Goal for BeeWanderGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        let steered = mob.get_mob_entity().steered();
+        let done = steered.navigator().is_done();
+        done && mob.get_random().random_range(0..10) == 0
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        let steered = mob.get_mob_entity().steered();
+        let in_progress = steered.navigator().is_in_progress();
+        in_progress
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        let Some(bee) = bee_of(mob) else {
+            return;
+        };
+        let Some(pos) = Self::find_pos(bee) else {
+            return;
+        };
+        let living = &mob.get_mob_entity().living_entity;
+        let steered = mob.get_mob_entity().steered();
+        let mut navigator = steered.navigator();
+        let path = navigator.create_path(living, pos, 1);
+        navigator.move_to_path(path, 1.0, living);
     }
 
     fn controls(&self) -> Controls {
