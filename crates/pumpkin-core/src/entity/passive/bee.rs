@@ -1,16 +1,23 @@
+use std::collections::HashMap;
 use std::sync::{
-    Arc, Mutex, Weak,
-    atomic::{AtomicI32, AtomicU8, Ordering},
+    Arc, LazyLock, Mutex, Weak,
+    atomic::{AtomicBool, AtomicI32, AtomicU8, Ordering},
 };
 
-use pumpkin_data::BlockState;
+use pumpkin_data::block_properties::DoubleBlockHalf;
+use pumpkin_data::world::WorldEvent;
+use pumpkin_data::{Block, BlockState, BlockStateId, Property};
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
+use pumpkin_world::world::BlockFlags;
+use rand::RngExt;
 
 use crate::block::entities::beehive::BeehiveBlockEntity;
 use crate::entity::ai::behavior::hunting::{self, Hunt};
@@ -30,6 +37,7 @@ use crate::entity::{
         revenge::RevengeGoal, swim::SwimGoal, tempt::TemptGoal, wander_around::WanderAroundGoal,
     },
     ai::pathfinder::{Navigator, NavigatorGoal},
+    ai::util::air_and_water_random_pos,
     mob::{
         Mob, MobEntity,
         neutral::{NeutralData, NeutralMob},
@@ -68,6 +76,21 @@ const COOLDOWN_BEFORE_LOCATING_NEW_HIVE: i32 = 200;
 const MAX_TRAVELLING_TICKS: i32 = 2400;
 const MAX_BLACKLISTED_TARGETS: usize = 3;
 const UNDER_WATER_DROWN_TICKS: i32 = 20;
+const TICKS_WITHOUT_NECTAR_BEFORE_GOING_TO_KNOWN_FLOWER: i32 = 600;
+const MAX_CROPS_GROWN_SINCE_POLLINATION: i32 = 10;
+const COOLDOWN_BEFORE_LOCATING_NEW_FLOWER: i32 = 200;
+const FLOWER_SEARCH_RADIUS: i32 = 5;
+const MIN_POLLINATION_TICKS: i32 = 400;
+const MAX_POLLINATING_TICKS: i32 = 600;
+const UNREACHABLE_FLOWER_CACHE_TICKS: i64 = 600;
+const POLLINATE_SPEED_MODIFIER: f64 = 0.35;
+const POLLINATE_TRAVEL_SPEED: f64 = 1.2;
+const HOVER_HEIGHT_WITHIN_FLOWER: f64 = 0.6;
+const HOVER_POS_OFFSET: f32 = 0.333_333_34;
+const GROW_CROP_CHANCE: i32 = 30;
+const GROW_CROP_ATTEMPTS: i32 = 2;
+/// Vanilla `Bee.pathfindRandomlyTowards` passes `0.1 * PI` to `AirRandomPos.getPosTowards`.
+const PATHFIND_TOWARDS_MAX_RADIANS: f64 = 0.314_159_274_101_257_3;
 
 fn bee_of(mob: &dyn Mob) -> Option<&BeeEntity> {
     mob.cast_any().downcast_ref::<BeeEntity>()
@@ -102,6 +125,8 @@ pub struct BeeEntity {
     pub remaining_cooldown_before_locating_new_flower: AtomicI32,
     pub hive_pos: Mutex<Option<BlockPos>>,
     pub saved_flower_pos: Mutex<Option<BlockPos>>,
+    /// Vanilla `BeePollinateGoal.isPollinating`, read by `Bee.wantsToEnterHive`.
+    pub pollinating: AtomicBool,
     /// Hives the bee failed to reach, shared by `BeeGoToHiveGoal` and `BeeLocateHiveGoal`.
     pub blacklisted_hives: Mutex<Vec<BlockPos>>,
 }
@@ -145,6 +170,7 @@ impl BeeEntity {
             ),
             hive_pos: Mutex::new(None),
             saved_flower_pos: Mutex::new(None),
+            pollinating: AtomicBool::new(false),
             blacklisted_hives: Mutex::new(Vec::new()),
         };
         let mob_arc = Arc::new(bee);
@@ -164,9 +190,13 @@ impl BeeEntity {
             goal_selector.add_goal(2, BreedGoal::new(1.0));
             goal_selector.add_goal(3, Box::new(TemptGoal::new(1.25, &[], false)));
             goal_selector.add_goal(3, Box::new(ValidateHiveGoal::new()));
+            goal_selector.add_goal(3, Box::new(ValidateFlowerGoal::new()));
+            goal_selector.add_goal(4, Box::new(BeePollinateGoal::default()));
             goal_selector.add_goal(5, Box::new(FollowParentGoal::new(1.25)));
             goal_selector.add_goal(5, Box::new(BeeLocateHiveGoal));
             goal_selector.add_goal(5, Box::new(BeeGoToHiveGoal::default()));
+            goal_selector.add_goal(6, Box::new(BeeGoToKnownFlowerGoal::default()));
+            goal_selector.add_goal(7, Box::new(BeeGrowCropGoal));
             goal_selector.add_goal(8, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(9, Box::new(SwimGoal::default()));
             goal_selector.add_goal(
@@ -217,7 +247,11 @@ impl BeeEntity {
         self.has_flag(FLAG_HAS_NECTAR)
     }
 
+    /// Vanilla `Bee.setHasNectar`: gaining nectar restarts the time without nectar.
     pub fn set_has_nectar(&self, val: bool) {
+        if val {
+            self.reset_ticks_without_nectar_since_exiting_hive();
+        }
         self.set_flag(FLAG_HAS_NECTAR, val);
     }
 
@@ -259,6 +293,113 @@ impl BeeEntity {
         self.set_hive_pos(None);
         self.remaining_cooldown_before_locating_new_hive
             .store(COOLDOWN_BEFORE_LOCATING_NEW_HIVE, Ordering::Relaxed);
+    }
+
+    #[must_use]
+    pub fn saved_flower_pos(&self) -> Option<BlockPos> {
+        *self
+            .saved_flower_pos
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub fn set_saved_flower_pos(&self, pos: Option<BlockPos>) {
+        *self
+            .saved_flower_pos
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = pos;
+    }
+
+    /// Vanilla `Bee.dropFlower`.
+    pub fn drop_flower(&self) {
+        self.set_saved_flower_pos(None);
+        self.remaining_cooldown_before_locating_new_flower
+            .store(rand::random_range(20..=60), Ordering::Relaxed);
+    }
+
+    /// Vanilla `Bee.resetTicksWithoutNectarSinceExitingHive`.
+    pub fn reset_ticks_without_nectar_since_exiting_hive(&self) {
+        self.ticks_without_nectar.store(0, Ordering::Relaxed);
+    }
+
+    /// Vanilla `Bee.dropOffNectar`.
+    pub fn drop_off_nectar(&self) {
+        self.set_has_nectar(false);
+        self.crops_grown_since_pollination
+            .store(0, Ordering::Relaxed);
+    }
+
+    /// Vanilla `Bee.attractsBees`.
+    #[must_use]
+    pub fn attracts_bees(world: &crate::world::World, pos: &BlockPos) -> bool {
+        let (block, state_id) = world.get_block_and_state_id(pos);
+        if !block.has_tag(&tag::Block::MINECRAFT_BEE_ATTRACTIVE) {
+            return false;
+        }
+        let Some(props) = block.properties(state_id) else {
+            return true;
+        };
+        let props = props.to_props();
+        if props
+            .iter()
+            .any(|p| matches!(p, Property::Waterlogged(true)))
+        {
+            return false;
+        }
+        if block.id == Block::SUNFLOWER.id {
+            return props
+                .iter()
+                .any(|p| matches!(p, Property::DoubleBlockHalf(DoubleBlockHalf::Upper)));
+        }
+        true
+    }
+
+    /// Vanilla `Bee.pathfindRandomlyTowards`.
+    fn pathfind_randomly_towards(&self, pos: &BlockPos) {
+        let entity = self.get_entity();
+        let target = Vector3::new(
+            f64::from(pos.0.x) + 0.5,
+            f64::from(pos.0.y),
+            f64::from(pos.0.z) + 0.5,
+        );
+        let own = entity.block_pos.load();
+        let dy = target.y as i32 - own.0.y;
+        let flying_height = if dy > 2 {
+            4
+        } else if dy < -2 {
+            -4
+        } else {
+            0
+        };
+        let mut horizontal = 6;
+        let mut vertical = 8;
+        let dist = own.manhattan_distance(*pos);
+        if dist < 15 {
+            horizontal = dist / 2;
+            vertical = dist / 2;
+        }
+        let own_pos = entity.pos.load();
+        let Some(towards) = air_and_water_random_pos::get_pos(
+            self,
+            horizontal,
+            vertical,
+            flying_height,
+            target.x - own_pos.x,
+            target.z - own_pos.z,
+            PATHFIND_TOWARDS_MAX_RADIANS,
+        ) else {
+            return;
+        };
+        let steered = self.mob_entity.steered();
+        let mut navigator = steered.navigator();
+        navigator.set_max_visited_nodes_multiplier(0.5);
+        navigator.move_to_coords(
+            towards.x,
+            towards.y,
+            towards.z,
+            1.0,
+            &self.mob_entity.living_entity,
+        );
     }
 
     #[must_use]
@@ -316,9 +457,10 @@ impl BeeEntity {
         self.ticks_without_nectar.load(Ordering::Relaxed) > TICKS_WITHOUT_NECTAR_BEFORE_GOING_HOME
     }
 
-    /// Vanilla `Bee.wantsToEnterHive` (`BeePollinateGoal.isPollinating` is false: pollination is not ported).
+    /// Vanilla `Bee.wantsToEnterHive`.
     fn wants_to_enter_hive(&self) -> bool {
         if self.cannot_enter_hive_ticks.load(Ordering::Relaxed) > 0
+            || self.pollinating.load(Ordering::Relaxed)
             || self.has_stung()
             || self.has_target()
         {
@@ -637,6 +779,487 @@ impl Goal for BeeGoToHiveGoal {
 
     fn controls(&self) -> Controls {
         Controls::MOVE
+    }
+}
+
+/// Vanilla `Bee$ValidateFlowerGoal`: forget the saved flower once it stops attracting bees.
+struct ValidateFlowerGoal {
+    validate_flower_cooldown: i64,
+    last_validate_tick: i64,
+}
+
+impl ValidateFlowerGoal {
+    fn new() -> Self {
+        Self {
+            validate_flower_cooldown: i64::from(rand::random_range(20..=40)),
+            last_validate_tick: -1,
+        }
+    }
+}
+
+impl Goal for ValidateFlowerGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        if is_angry(mob) {
+            return false;
+        }
+        let world = mob.get_entity().world.load();
+        world.get_world_age() > self.last_validate_tick + self.validate_flower_cooldown
+    }
+
+    fn should_continue(&mut self, _mob: &dyn Mob) -> bool {
+        false
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        let Some(bee) = bee_of(mob) else {
+            return;
+        };
+        let world = bee.get_entity().world.load_full();
+        if let Some(flower_pos) = bee.saved_flower_pos()
+            && world.is_loaded(&flower_pos)
+            && !BeeEntity::attracts_bees(&world, &flower_pos)
+        {
+            bee.drop_flower();
+        }
+        self.last_validate_tick = world.get_world_age();
+    }
+}
+
+/// Offsets within `FLOWER_SEARCH_RADIUS` Manhattan distance, nearest first
+/// (vanilla `Level.findBlocksInBoxByManhattanDistance`).
+static FLOWER_SEARCH_OFFSETS: LazyLock<Vec<(i32, i32, i32)>> = LazyLock::new(|| {
+    let r = FLOWER_SEARCH_RADIUS;
+    let mut offsets = Vec::new();
+    for dx in -r..=r {
+        for dy in -r..=r {
+            for dz in -r..=r {
+                if dx.abs() + dy.abs() + dz.abs() <= r {
+                    offsets.push((dx, dy, dz));
+                }
+            }
+        }
+    }
+    offsets.sort_by_key(|(x, y, z)| x.abs() + y.abs() + z.abs());
+    offsets
+});
+
+/// Vanilla `Bee$BeePollinateGoal`: hover over a flower until nectar is collected.
+#[derive(Default)]
+struct BeePollinateGoal {
+    successful_pollinating_ticks: i32,
+    last_sound_played_tick: i32,
+    pollinating_ticks: i32,
+    hover_pos: Option<Vector3<f64>>,
+    /// Flowers the bee could not path to, with the game time the entry expires.
+    unreachable_flower_cache: HashMap<BlockPos, i64>,
+}
+
+impl BeePollinateGoal {
+    fn has_pollinated_long_enough(&self) -> bool {
+        self.successful_pollinating_ticks > MIN_POLLINATION_TICKS
+    }
+
+    fn flower_center(pos: &BlockPos) -> Vector3<f64> {
+        Vector3::new(
+            f64::from(pos.0.x) + 0.5,
+            f64::from(pos.0.y) + 0.5,
+            f64::from(pos.0.z) + 0.5,
+        )
+    }
+
+    /// Vanilla `findNearbyFlower`.
+    fn find_nearby_flower(&mut self, mob: &dyn Mob, bee: &BeeEntity) -> Option<BlockPos> {
+        let entity = bee.get_entity();
+        let world = entity.world.load_full();
+        let origin = entity.block_pos.load();
+        let game_time = world.get_world_age();
+        let mut visited: HashMap<BlockPos, i64> = HashMap::new();
+        let mut found = None;
+        for &(dx, dy, dz) in FLOWER_SEARCH_OFFSETS.iter() {
+            let pos = BlockPos::new(origin.0.x + dx, origin.0.y + dy, origin.0.z + dz);
+            if !world.is_loaded(&pos) || !BeeEntity::attracts_bees(&world, &pos) {
+                continue;
+            }
+            let expiry = self
+                .unreachable_flower_cache
+                .get(&pos)
+                .copied()
+                .unwrap_or(i64::MIN);
+            if game_time < expiry {
+                visited.insert(pos, expiry);
+                continue;
+            }
+            let reachable = mob
+                .get_mob_entity()
+                .steered()
+                .navigator()
+                .create_path(
+                    &mob.get_mob_entity().living_entity,
+                    Self::flower_center(&pos),
+                    1,
+                )
+                .is_some_and(|path| path.can_reach());
+            if reachable {
+                found = Some(pos);
+                break;
+            }
+            visited.insert(pos, game_time + UNREACHABLE_FLOWER_CACHE_TICKS);
+        }
+        self.unreachable_flower_cache = visited;
+        found
+    }
+
+    /// Vanilla `setWantedPos`.
+    fn set_wanted_pos(&self, mob: &dyn Mob) {
+        if let Some(hover) = self.hover_pos {
+            mob.get_mob_entity().steered().move_control().set_wanted_position(
+                hover.x,
+                hover.y,
+                hover.z,
+                POLLINATE_SPEED_MODIFIER,
+            );
+        }
+    }
+
+    fn can_bee_use(&mut self, mob: &dyn Mob, bee: &BeeEntity) -> bool {
+        if bee
+            .remaining_cooldown_before_locating_new_flower
+            .load(Ordering::Relaxed)
+            > 0
+        {
+            return false;
+        }
+        if bee.has_nectar() {
+            return false;
+        }
+        if bee.get_entity().world.load().is_raining() {
+            return false;
+        }
+        if let Some(flower) = self.find_nearby_flower(mob, bee) {
+            bee.set_saved_flower_pos(Some(flower));
+            let center = Self::flower_center(&flower);
+            mob.get_mob_entity().steered().navigator().move_to_coords(
+                center.x,
+                center.y,
+                center.z,
+                POLLINATE_TRAVEL_SPEED,
+                &mob.get_mob_entity().living_entity,
+            );
+            return true;
+        }
+        bee.remaining_cooldown_before_locating_new_flower
+            .store(rand::random_range(20..=60), Ordering::Relaxed);
+        false
+    }
+
+    fn can_bee_continue_to_use(&self, bee: &BeeEntity) -> bool {
+        if !bee.pollinating.load(Ordering::Relaxed) {
+            return false;
+        }
+        if bee.saved_flower_pos().is_none() {
+            return false;
+        }
+        if bee.get_entity().world.load().is_raining() {
+            return false;
+        }
+        if self.has_pollinated_long_enough() {
+            return rand::random::<f32>() < 0.2;
+        }
+        true
+    }
+
+    fn offset() -> f64 {
+        f64::from((rand::random::<f32>() * 2.0 - 1.0) * HOVER_POS_OFFSET)
+    }
+}
+
+impl Goal for BeePollinateGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        let Some(bee) = bee_of(mob) else {
+            return false;
+        };
+        self.can_bee_use(mob, bee) && !is_angry(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        let Some(bee) = bee_of(mob) else {
+            return false;
+        };
+        self.can_bee_continue_to_use(bee) && !is_angry(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        let Some(bee) = bee_of(mob) else {
+            return;
+        };
+        self.successful_pollinating_ticks = 0;
+        self.pollinating_ticks = 0;
+        self.last_sound_played_tick = 0;
+        bee.pollinating.store(true, Ordering::Relaxed);
+        bee.reset_ticks_without_nectar_since_exiting_hive();
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        let Some(bee) = bee_of(mob) else {
+            return;
+        };
+        if self.has_pollinated_long_enough() {
+            bee.set_has_nectar(true);
+        }
+        bee.pollinating.store(false, Ordering::Relaxed);
+        mob.get_mob_entity().steered().navigator().stop();
+        bee.remaining_cooldown_before_locating_new_flower
+            .store(COOLDOWN_BEFORE_LOCATING_NEW_FLOWER, Ordering::Relaxed);
+    }
+
+    fn should_run_every_tick(&self) -> bool {
+        true
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        let Some(bee) = bee_of(mob) else {
+            return;
+        };
+        let Some(flower_pos) = bee.saved_flower_pos() else {
+            return;
+        };
+        self.pollinating_ticks += 1;
+        if self.pollinating_ticks > MAX_POLLINATING_TICKS {
+            bee.drop_flower();
+            bee.pollinating.store(false, Ordering::Relaxed);
+            bee.remaining_cooldown_before_locating_new_flower
+                .store(COOLDOWN_BEFORE_LOCATING_NEW_FLOWER, Ordering::Relaxed);
+            return;
+        }
+        let flower_hover = Vector3::new(
+            f64::from(flower_pos.0.x) + 0.5,
+            f64::from(flower_pos.0.y) + HOVER_HEIGHT_WITHIN_FLOWER,
+            f64::from(flower_pos.0.z) + 0.5,
+        );
+        let own = bee.get_entity().pos.load();
+        if flower_hover.squared_distance_to_vec(&own).sqrt() > 1.0 {
+            self.hover_pos = Some(flower_hover);
+            self.set_wanted_pos(mob);
+            return;
+        }
+        let hover = *self.hover_pos.get_or_insert(flower_hover);
+        let arrived = own.squared_distance_to_vec(&hover).sqrt() <= 0.1;
+        let mut update_wanted = true;
+        if arrived {
+            if mob.get_random().random_range(0..25) == 0 {
+                self.hover_pos = Some(Vector3::new(
+                    flower_hover.x + Self::offset(),
+                    flower_hover.y,
+                    flower_hover.z + Self::offset(),
+                ));
+                mob.get_mob_entity().steered().navigator().stop();
+            } else {
+                update_wanted = false;
+            }
+            mob.get_mob_entity()
+                .look_control
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .look_at(mob, flower_hover.x, flower_hover.y, flower_hover.z);
+        }
+        if update_wanted {
+            self.set_wanted_pos(mob);
+        }
+        self.successful_pollinating_ticks += 1;
+        if rand::random::<f32>() < 0.05
+            && self.successful_pollinating_ticks > self.last_sound_played_tick + 60
+        {
+            self.last_sound_played_tick = self.successful_pollinating_ticks;
+            bee.get_entity().play_sound(Sound::EntityBeePollinate);
+        }
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::MOVE
+    }
+}
+
+/// Vanilla `Bee$BeeGoToKnownFlowerGoal`: fly back to the flower the bee last pollinated.
+#[derive(Default)]
+struct BeeGoToKnownFlowerGoal {
+    travelling_ticks: i32,
+}
+
+impl BeeGoToKnownFlowerGoal {
+    fn can_bee_use(bee: &BeeEntity, mob: &dyn Mob) -> bool {
+        bee.saved_flower_pos().is_some_and(|flower| {
+            !mob.get_mob_entity().has_position_target()
+                && bee.ticks_without_nectar.load(Ordering::Relaxed)
+                    > TICKS_WITHOUT_NECTAR_BEFORE_GOING_TO_KNOWN_FLOWER
+                && !bee.closer_than(&flower, 2)
+        })
+    }
+}
+
+impl Goal for BeeGoToKnownFlowerGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        bee_of(mob).is_some_and(|bee| Self::can_bee_use(bee, mob)) && !is_angry(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        bee_of(mob).is_some_and(|bee| Self::can_bee_use(bee, mob)) && !is_angry(mob)
+    }
+
+    fn start(&mut self, _mob: &dyn Mob) {
+        self.travelling_ticks = 0;
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.travelling_ticks = 0;
+        let steered = mob.get_mob_entity().steered();
+        let mut navigator = steered.navigator();
+        navigator.stop();
+        navigator.reset_max_visited_nodes_multiplier();
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        let Some(bee) = bee_of(mob) else {
+            return;
+        };
+        let Some(flower) = bee.saved_flower_pos() else {
+            return;
+        };
+        self.travelling_ticks += 1;
+        if self.travelling_ticks > self.get_tick_count(MAX_TRAVELLING_TICKS) {
+            bee.drop_flower();
+            return;
+        }
+        if mob
+            .get_mob_entity()
+            .steered()
+            .navigator()
+            .is_in_progress()
+        {
+            return;
+        }
+        if bee.is_too_far_away(&flower) {
+            bee.drop_flower();
+        } else {
+            bee.pathfind_randomly_towards(&flower);
+        }
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::MOVE
+    }
+}
+
+/// Vanilla `Bee$BeeGrowCropGoal`: a nectar-laden bee with a hive nudges crops below it one stage on.
+struct BeeGrowCropGoal;
+
+impl BeeGrowCropGoal {
+    fn can_bee_use(bee: &BeeEntity) -> bool {
+        if bee.crops_grown_since_pollination.load(Ordering::Relaxed)
+            >= MAX_CROPS_GROWN_SINCE_POLLINATION
+        {
+            return false;
+        }
+        if rand::random::<f32>() < 0.3 {
+            return false;
+        }
+        bee.has_nectar() && bee.is_hive_valid()
+    }
+
+    fn bump_age(block: &Block, state_id: BlockStateId, max_age: u8) -> Option<BlockStateId> {
+        let mut props = block.properties(state_id)?.to_props();
+        let age = props.iter_mut().find_map(|p| match p {
+            Property::Age(age) => Some(age),
+            _ => None,
+        })?;
+        if *age >= max_age {
+            return None;
+        }
+        *age += 1;
+        Some(block.from_properties(&props).to_state_id(block))
+    }
+
+    /// The state the bee grows `block` into, `None` when the block cannot grow further.
+    fn grown_state(block: &Block, state_id: BlockStateId) -> Option<BlockStateId> {
+        if block.id == Block::WHEAT.id
+            || block.id == Block::CARROTS.id
+            || block.id == Block::POTATOES.id
+            || block.id == Block::MELON_STEM.id
+            || block.id == Block::PUMPKIN_STEM.id
+        {
+            Self::bump_age(block, state_id, 7)
+        } else if block.id == Block::BEETROOTS.id || block.id == Block::SWEET_BERRY_BUSH.id {
+            Self::bump_age(block, state_id, 3)
+        } else if block.id == Block::TORCHFLOWER_CROP.id {
+            // `TorchflowerCropBlock.getStateForAge(2)` is the grown flower.
+            match Self::bump_age(block, state_id, 1) {
+                Some(next) => Some(next),
+                None => {
+                    let props = block.properties(state_id)?.to_props();
+                    props
+                        .iter()
+                        .any(|p| matches!(p, Property::Age(1)))
+                        .then_some(Block::TORCHFLOWER.default_state.id)
+                }
+            }
+        } else if block.id == Block::CAVE_VINES.id || block.id == Block::CAVE_VINES_PLANT.id {
+            // `BonemealableBlock.performBonemeal` grows the glow berries.
+            let mut props = block.properties(state_id)?.to_props();
+            let berries = props.iter_mut().find_map(|p| match p {
+                Property::Berries(berries) => Some(berries),
+                _ => None,
+            })?;
+            if *berries {
+                return None;
+            }
+            *berries = true;
+            Some(block.from_properties(&props).to_state_id(block))
+        } else {
+            None
+        }
+    }
+}
+
+impl Goal for BeeGrowCropGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        bee_of(mob).is_some_and(Self::can_bee_use) && !is_angry(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        bee_of(mob).is_some_and(Self::can_bee_use) && !is_angry(mob)
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        let Some(bee) = bee_of(mob) else {
+            return;
+        };
+        if mob
+            .get_random()
+            .random_range(0..self.get_tick_count(GROW_CROP_CHANCE))
+            != 0
+        {
+            return;
+        }
+        let entity = bee.get_entity();
+        let world = entity.world.load_full();
+        let block_pos = entity.block_pos.load();
+        for i in 1..=GROW_CROP_ATTEMPTS {
+            let pos = block_pos.down_height(i);
+            let (block, state_id) = world.get_block_and_state_id(&pos);
+            if !block.has_tag(&tag::Block::MINECRAFT_BEE_GROWABLES) {
+                continue;
+            }
+            let Some(new_state) = Self::grown_state(block, state_id) else {
+                continue;
+            };
+            world.sync_world_event(WorldEvent::ParticlesBeeGrowth, pos, 15);
+            world.set_block_state(&pos, new_state, BlockFlags::NOTIFY_ALL);
+            bee.crops_grown_since_pollination
+                .fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::empty()
     }
 }
 

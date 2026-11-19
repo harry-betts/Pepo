@@ -1,0 +1,128 @@
+"""Live L1 extra headline scenarios (vanilla vs Pumpkin, bot): furnace XP orbs with a fractional recipe XP (ITEM-09g),
+recipe book place_recipe into a crafting grid (ITEM-18), waypoint track packets for two bots (NET-09). Same scenario DSL
+as live_items.py (`tools/parity/live_lib.py`, METHODS.md "Writing a live scenario"); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`.
+Not written: ITMS-11f (durability advancement): there is no way to grant or define an advancement from a scenario
+(no data pack hook in the live harness) and the bot decoder has no `update_advancements` decoder."""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[0]))
+sys.path.insert(0, str(HERE.parents[0] / "bot"))
+import live_lib as L  # noqa: E402
+
+NAME = "live_l1_extra"
+AREA = "L1 extra live headline scenarios: furnace XP (fractional), recipe book place_recipe, waypoints (live, bot)"
+
+RULES = dict(difficulty="normal", time=6000)
+
+
+def _name(S, bot):
+    return bot.label[:-len(str(S.idx))]
+
+
+def give(S, bot, slot, item, tick=1):
+    S.cmd(f"item replace entity {{bot:{_name(S, bot)}}} {slot} with {item}", tick=tick)
+
+
+def click(S, bot, tick, slot, button=0, mode=0):
+    S.at(tick, lambda T: T.bot(bot).container_click(slot, button, mode))
+
+
+def use_on(S, bot, tick, x, y, z, face=1):
+    X, Y, Z = S.abs(x, y, z)
+    S.at(tick, lambda T: T.bot(bot).use_item_on(X, Y, Z, face))
+
+
+def floor(S, x0=-8, z0=-8, x1=8, z1=8):
+    S.extent = (-32, -32, 32, 32)
+    S.fill(x0, -1, z0, x1, -1, z1, "stone")
+
+
+def item09g_furnace_xp_orbs(S):
+    """ITEM-09g: a furnace holding 5 iron ingots in the output slot and `RecipesUsed` = 5 uses of the raw iron smelting
+    recipe (0.7 xp each = 3.5): the bot shift-clicks the output out, which awards floor(3.5) plus a 50% chance of one more
+    point (vanilla `ExperienceOrb`/`AbstractFurnaceBlockEntity.createExperience`: random draw not reproduced by Pumpkin), so
+    the bot's final xp is compared with tolerance 1 point (`XpTotal`, client `xp`). The inventory (5 ingots) is exact."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Fx", 0.5, 0, 0.5)
+    S.block(1, 0, 3, 'furnace[facing=north,lit=false]{Items:[{Slot:2b,id:"minecraft:iron_ingot",count:5}],'
+                     'RecipesUsed:{"minecraft:iron_ingot_from_smelting_raw_iron":5}}')
+    use_on(S, bot, 3, 1, 0, 3, 2)
+    click(S, bot, 6, 2, 0, 1)      # output -> inventory, awards the stored recipe xp
+    S.at(40, lambda T: T.bot(bot).close_container())
+    S.record(bot, "Inventory", mode="final")
+    S.record(bot, "XpTotal", "XpLevel", mode="final", tol=1.0,
+             reason="fractional recipe xp: floor or floor+1, random draw")
+    S.watch(bot, None, "xp", mode="final", tol=1.0, reason="fractional recipe xp: floor or floor+1, random draw")
+    S.watch(bot, None, "slot.30", "slot.31", "slot.32", "slot.33", "slot.34", "slot.35", mode="final")
+
+
+def _place(bot_h, container_shift):
+    """Sweep place_recipe over every display id (display ids are positional in recipe_book_add, whose full decode is not
+    worth it here; with only logs in the inventory and only the planks recipe unlocked the sweep places exactly one recipe;
+    ids that do not exist are ignored by both servers)."""
+    def go(T):
+        from proto import W
+        b = T.bot(bot_h)
+        cid = b.open_container_id()
+        for i in range(0, 2600):
+            b.send("place_recipe", W().varint(cid).varint(i).bool(container_shift).bytes())
+    return go
+
+
+def item18_recipe_book_place(S):
+    """ITEM-18: the bot opens a crafting table holding 10 oak logs in the inventory with only the oak planks recipe
+    unlocked and sends `place_recipe` for display ids 0..2599 (the sweep makes the positional id assignment irrelevant: only
+    the planks recipe can be placed). First a normal place (one log into grid slot 1), then it is cleared by closing, then a
+    shift place (`use_max_items`: the whole stack distributed). Compared: crafting grid / result slots of the open menu and
+    the final inventory."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Rp", 0.5, 0, 0.5)
+    S.block(1, 0, 3, "crafting_table")
+    S.cmd("recipe take {bot:%s} *" % _name(S, bot), tick=1)
+    S.cmd("recipe give {bot:%s} minecraft:oak_planks" % _name(S, bot), tick=2)
+    give(S, bot, "hotbar.0", "oak_log 10", tick=2)
+    use_on(S, bot, 6, 1, 0, 3, 2)
+    S.at(10, _place(bot, False))
+    S.at(14, lambda T: T.bot(bot).close_container())
+    use_on(S, bot, 18, 1, 0, 3, 2)
+    S.at(22, _place(bot, True))
+    S.at(26, lambda T: T.bot(bot).container_click(0, 0, 1))      # shift-click the result: crafts planks
+    S.at(30, lambda T: T.bot(bot).close_container())
+    S.record(bot, "Inventory", mode="final")
+    S.watch(bot, None, *[f"slot.{n}" for n in range(0, 10)], mode="final")
+    S.watch(bot, None, *[f"slot.{n}" for n in range(0, 10)], mode="seq", window=(8, 14))
+
+
+def net09_waypoint_two_bots(S):
+    """NET-09: two bots 12 blocks apart (one walks 2 blocks half way): the decoded `waypoint` packets each bot receives
+    (op, id, style, color; the payload tail `rest` is ignored) compared as event multisets with a wide timing shift, so
+    only the packet count and kinds matter. KNOWN_ISSUES NET-09: Pumpkin sends an extra empty-type op 0 and an untrack/track
+    pair on join/move, vanilla keeps sending op 2 updates; mismatches print as KNOWN."""
+    S.rules(**RULES)
+    floor(S)
+    a = S.bot("Wa", -6.5, 0, 0.5)
+    b = S.bot("Wb", 5.5, 0, 0.5)
+
+    def walk(T):
+        c = T.bot(b)
+        x, y, z = c.pos
+        c.move(x=x + 0.25, y=y, z=z, on_ground=True)
+    S.every(10, 18, walk, step=1)
+    for h in (a, b):
+        S.watch(h, None, "present", events=("waypoint",), event_shift=100, event_ignore=("rest",),
+                known="KNOWN_ISSUES NET-09 waypoints")
+
+
+SCENARIOS = [
+    ("item09g_furnace_xp_orbs", item09g_furnace_xp_orbs, 45),
+    ("item18_recipe_book_place", item18_recipe_book_place, 34),
+    ("net09_waypoint_two_bots", net09_waypoint_two_bots, 40),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)

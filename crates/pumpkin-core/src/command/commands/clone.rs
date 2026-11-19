@@ -314,10 +314,7 @@ impl CommandExecutor for CloneExecutor {
             }
         }
 
-        source_world.flush_block_updates();
-        if !same_world {
-            destination_world.flush_block_updates();
-        }
+        // block changes are sent at the end of the tick, not per command
 
         context.source.send_feedback(
             TextComponent::translate_cross(

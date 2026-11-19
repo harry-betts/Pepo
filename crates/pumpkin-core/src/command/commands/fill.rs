@@ -311,7 +311,7 @@ fn fill_blocks(
             }
         }
     }
-    world.flush_block_updates();
+    // block changes are sent at the end of the tick (batched per section), not per command
 
     source.send_feedback(
         TextComponent::translate_cross(
