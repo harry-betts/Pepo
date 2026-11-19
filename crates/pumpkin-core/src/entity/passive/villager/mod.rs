@@ -1533,6 +1533,14 @@ impl Mob for VillagerEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
+        // Vanilla `LivingEntity.addAdditionalSaveData`: `sleeping_pos` while in bed.
+        if let Some(bed) = *self
+            .sleeping_pos
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            nbt.put("sleeping_pos", NbtTag::IntArray(vec![bed.0.x, bed.0.y, bed.0.z]));
+        }
         {
             let data = self
                 .villager_data

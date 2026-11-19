@@ -225,12 +225,16 @@ def _bed(S, x, z):
 
 
 def mob26b_villager_sleeps_at_night(S):
-    """MOB-26b: at night a villager with a bed in range goes to bed and sleeps (sleeping_pos is set)."""
+    """MOB-26b, MOB-30c: at night a villager with a bed in range goes to bed and sleeps (sleeping_pos is set; the rest activity runs)."""
     S.rules(difficulty="normal", time=NIGHT)
     w = watcher(S, 0.5, -7.5, "Vs")
     _bed(S, 2, 4)
     v = S.summon("villager", 0.5, 0, 2.5, f"{P}")
     S.record(v, "sleeping_pos", mode="ever")
+    S.record(v, "Brain.memories.minecraft:home", "Brain.memories.minecraft:last_slept", "Brain.memories.minecraft:walk_target",
+             "Brain.memories.minecraft:cant_reach_walk_target_since", "Brain.memories.minecraft:meeting_point",
+             "Brain.memories.minecraft:job_site", "Brain.memories.minecraft:potential_job_site", mode="ever")
+    S.record(v, "Pos", mode="changed", tol=0.5)
     del w
 
 
