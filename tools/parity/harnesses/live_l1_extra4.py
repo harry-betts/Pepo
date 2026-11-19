@@ -79,16 +79,27 @@ def mob17d_monument_guardians(S):
 # ------------------------------------------------------------------------------------------------ MOB-12d
 def mob12d_dragon_respawn_crystals(S):
     """MOB-12d. A creative bot goes to the end (`execute in minecraft:the_end run tp`); the fight starts and the first dragon
-    appears (`ender_dragon#1`). At tick 100 the exit portal's pillar top is probed with `execute if block 0 y 0 bedrock`
-    (y 55..119); at 110 the dragon is killed (`kill`), the 200-tick death sequence runs, at 480 four end crystals are
-    summoned on the portal's four sides (offsets +-3 at portal y+1, portal y = pillar top - 3, as `try_respawn` in
-    Pumpkin's dragon_fight.rs and the vanilla portal podium: bedrock at y..y+3, egg at y+4) and the bot places a crystal
-    on top of the pillar, which is what calls `tryRespawn`. Compared: presence `ever` of `ender_dragon#1` and
-    `ender_dragon#2` (the respawned one, summoned after the ~600 tick ritual), crystal-less runs would see no #2.
-    Feasibility is uncertain: (a) the Pumpkin live world copies the vanilla `data/` dir, which can contain the vanilla
-    ender_dragon_fight state, (b) the End fight must exist and start on Pumpkin without a player-ticket, (c) the probe may
-    find no bedrock (then no crystals are placed and both sides just show the first dragon and its death), (d) vanilla
-    needs the arena chunks entity-ticking, the bot at (0.5, 80, 24.5) keeps them loaded."""
+    appears (`ender_dragon#1`). At tick 100 the exit portal's central bedrock column is probed with
+    `execute if block 0 y 0 bedrock` (y 55..119; the highest hit is the column top, portal block py = top - 3).
+    At 110 the dragon is `kill`ed: vanilla `EnderDragon.kill` calls `fight.setDragonKilled`, which sets `dragonKilled`,
+    spawns the active exit portal and (first kill only) places a dragon egg on the heightmap pos above the column, i.e. at
+    py+4, directly on top of the column's top bedrock.
+    What vanilla requires (EnderDragonFight.tryRespawn, EndCrystalItem.useOn, jar 26.3):
+    (1) `EndCrystalItem.useOn` only proceeds when the clicked block is obsidian or bedrock AND the block above it is EMPTY
+    (`isEmptyBlock`) and no entity overlaps the 1x2x1 space above; the crystal is then spawned at the block above and
+    `level.getDragonFight().tryRespawn()` is called. The earlier version of this scenario clicked the column top while the
+    dragon egg sat on it, so useOn returned FAIL (no crystal, no tryRespawn). Fix: the egg at (0, top+1, 0) is removed first.
+    (2) `tryRespawn` needs `dragonKilled` (true after the kill) and `respawnStage == null`, and finds the exit portal by the
+    7x7x5 bedrock `exitPortalPattern`; the match origin (3,3,3) is the portal-layer centre `portalLocation` (py).
+    (3) For each of the 4 horizontal directions it needs at least one EndCrystal whose bounding box intersects the block at
+    `portalLocation.above(1).relative(dir, 3)`, i.e. (+-3, py+1, 0) and (0, py+1, +-3): the four spots on the ring around the
+    portal, NOT on the pillar. The 4th crystal (the one placed by the bot on the column top at py+4) only serves as trigger;
+    the other 3 are summoned here at py+1 and the 4th ring crystal is summoned too (all four ring spots are required, the
+    placed crystal is the trigger, as in the wiki's recipe where the player places the 4th and the scan then finds all
+    four ring crystals; here the ring crystals are summoned by command, which vanilla treats identically).
+    Then `respawnDragon` starts the ritual (stage START, replaces portal/bedrock by end stone, respawns the pillar crystals)
+    and ~600+ ticks later `ender_dragon#2` is created. Compared: presence `ever` of `ender_dragon#1` and `ender_dragon#2`.
+    Run length 1500 ticks. Crystal beams are not compared. The fight only ticks while the bot is in the End."""
     S.rules(difficulty="normal", time=6000)
     S.near_any = True
     bot = S.bot("Dr", 0.5, 0, 0.5, gamemode="creative")
@@ -105,12 +116,14 @@ def mob12d_dragon_respawn_crystals(S):
 
     S.at(100, probe)
     S.cmd(E + "kill @e[type=minecraft:ender_dragon]", tick=110)
-    S.cmd(E + "damage @e[type=minecraft:ender_dragon] 1000000 minecraft:generic_kill", tick=130)
 
     def crystals(T):
         y = getattr(T.run, "ytop", None)
         if y is None:
             return
+        # the dragon egg (placed by the first kill) blocks EndCrystalItem.useOn: clear the block above the column top
+        T.cmd(E + "setblock 0 %d 0 minecraft:air" % (y + 1))
+        # ring crystals: portalLocation (py = top - 3) .above(1) .relative(dir, 3)
         for dx, dz in ((3, 0), (-3, 0), (0, 3), (0, -3)):
             T.cmd(E + "summon end_crystal %s %d %s {ShowBottom:0b}" % (dx + 0.5, y - 2, dz + 0.5))
         T.cmd(E + "tp {bot:%s} 0.5 %s 2.5" % (name, y + 2.5))
@@ -123,8 +136,8 @@ def mob12d_dragon_respawn_crystals(S):
         T.bot(bot).hotbar(0)
         T.bot(bot).use_item_on(0, y, 0, 1)
 
-    S.at(480, crystals)
-    S.at(484, place)
+    S.at(300, crystals)
+    S.at(306, place)
     S.watch(bot, "ender_dragon#1", "present", mode="ever")
     S.watch(bot, "ender_dragon#2", "present", mode="ever")
 
@@ -209,7 +222,7 @@ def itms11g_dispenser_elytra(S):
 
 SCENARIOS = [
     ("mob17d_monument_guardians", mob17d_monument_guardians, 3200),
-    ("mob12d_dragon_respawn_crystals", mob12d_dragon_respawn_crystals, 1300),
+    ("mob12d_dragon_respawn_crystals", mob12d_dragon_respawn_crystals, 1500),
     ("itms11f_item_durability_advancement", itms11f_item_durability_advancement, 30),
     ("itms11g_dispenser_elytra", itms11g_dispenser_elytra, 25),
 ]
