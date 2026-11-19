@@ -450,6 +450,92 @@ impl EntityBase for AreaEffectCloudEntity {
         }
     }
 
+    /// Vanilla `AreaEffectCloud.readAdditionalSaveData`: `Age`, `Duration`, `WaitTime`, `ReapplicationDelay`,
+    /// `DurationOnUse`, `RadiusOnUse`, `RadiusPerTick`, `Radius` and the `potion_contents` compound.
+    fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        fn set<T>(slot: &Mutex<T>, value: T) {
+            *slot
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = value;
+        }
+        if let Some(v) = nbt.get_int("Age") {
+            set(&self.age, v);
+        }
+        if let Some(v) = nbt.get_int("Duration") {
+            set(&self.duration, v);
+        }
+        if let Some(v) = nbt.get_int("WaitTime") {
+            set(&self.wait_time, v);
+        }
+        if let Some(v) = nbt.get_int("ReapplicationDelay") {
+            set(&self.reapplication_delay, v);
+        }
+        if let Some(v) = nbt.get_int("DurationOnUse") {
+            set(&self.duration_on_use, v);
+        }
+        if let Some(v) = nbt.get_float("RadiusOnUse") {
+            set(&self.radius_on_use, v);
+        }
+        if let Some(v) = nbt.get_float("RadiusPerTick") {
+            set(&self.radius_on_tick, v);
+        }
+        if let Some(v) = nbt.get_float("Radius") {
+            set(&self.radius, v);
+            self.entity
+                .set_synced_data(pumpkin_data::tracked_data::area_effect_cloud::RADIUS, v);
+        }
+        if let Some(tag) = nbt.get("potion_contents")
+            && let Some(contents) =
+                pumpkin_data::data_component_impl::PotionContentsImpl::read_data(tag)
+        {
+            let mut stack = ItemStack::new(1, &pumpkin_data::item::Item::POTION);
+            stack.set_data_component(contents);
+            set(
+                &self.effects,
+                crate::item::potion::PotionContents::read_potion_effects(&stack),
+            );
+            set(&self.item_stack, stack);
+        }
+    }
+
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        fn get<T: Copy>(slot: &Mutex<T>) -> T {
+            *slot
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        }
+        nbt.put_int("Age", get(&self.age));
+        nbt.put_int("Duration", get(&self.duration));
+        nbt.put_int("WaitTime", get(&self.wait_time));
+        nbt.put_int("ReapplicationDelay", get(&self.reapplication_delay));
+        nbt.put_int("DurationOnUse", get(&self.duration_on_use));
+        nbt.put_float("RadiusOnUse", get(&self.radius_on_use));
+        nbt.put_float("RadiusPerTick", get(&self.radius_on_tick));
+        nbt.put_float("Radius", get(&self.radius));
+        let effects = self
+            .effects
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !effects.is_empty() {
+            let list = effects
+                .iter()
+                .map(|(effect, duration, amplifier, ambient, particles, icon)| {
+                    let mut tag = pumpkin_nbt::compound::NbtCompound::new();
+                    tag.put_string("id", effect.minecraft_name.to_string());
+                    tag.put_int("amplifier", i32::from(*amplifier));
+                    tag.put_int("duration", *duration);
+                    tag.put_bool("ambient", *ambient);
+                    tag.put_bool("show_particles", *particles);
+                    tag.put_bool("show_icon", *icon);
+                    pumpkin_nbt::tag::NbtTag::Compound(tag)
+                })
+                .collect();
+            let mut contents = pumpkin_nbt::compound::NbtCompound::new();
+            contents.put_list("custom_effects", list);
+            nbt.put_compound("potion_contents", contents);
+        }
+    }
+
     fn get_entity(&self) -> &Entity {
         &self.entity
     }

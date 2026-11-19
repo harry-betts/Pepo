@@ -69,7 +69,8 @@ def move05_swim_jumpboost_hunger(S):
 
     def run_floor(T):               # ticks 3..22: sprint along +x at 0.28 per tick
         b = T.bot(bot)
-        b.move(x=-6.5 + 0.28 * (T.tick - 2), y=0.0, z=0.5)
+        X, Y, Z = S.abs(-6.5 + 0.28 * (T.tick - 2), 0.0, 0.5)
+        b.move(x=X, y=Y, z=Z)
 
     def jump(first):
         def fn(T):
@@ -80,7 +81,8 @@ def move05_swim_jumpboost_hunger(S):
             if i == 1:
                 b.jump_input(False)
             h = arc[min(i, len(arc) - 1)]
-            b.move(x=b.pos[0] + 0.28, y=h, z=0.5, on_ground=(h == 0.0))
+            _, Y, Z = S.abs(0, h, 0.5)
+            b.move(x=b.pos[0] + 0.28, y=Y, z=Z, on_ground=(h == 0.0))
         return fn
 
     def enter_pool(T):              # ticks 31..40: x 0.0 -> 3.6 approx, sinking to the surface swim height
@@ -88,18 +90,21 @@ def move05_swim_jumpboost_hunger(S):
         k = T.tick - J
         x = b.pos[0] + 0.28
         y = max(-0.6, -0.06 * k)
-        b.move(x=x, y=y, z=0.5, on_ground=False)
+        _, Y, Z = S.abs(0, y, 0.5)
+        b.move(x=x, y=Y, z=Z, on_ground=False)
 
     def swim_surface(T):            # ticks 41..80: circle of radius 1.5 around (5.5, 0.5) at the surface
         b = T.bot(bot)
         a = 0.12 * (T.tick - J - 10)
-        b.move(x=5.5 - 1.5 * math.cos(a), y=-0.6, z=0.5 + 1.5 * math.sin(a), on_ground=False)
+        X, Y, Z = S.abs(5.5 - 1.5 * math.cos(a), -0.6, 0.5 + 1.5 * math.sin(a))
+        b.move(x=X, y=Y, z=Z, on_ground=False)
 
     def swim_deep(T):               # ticks 81..120: same circle fully submerged (eyes under water), descending then level
         b = T.bot(bot)
         a = 0.12 * (T.tick - J - 50)
         y = max(-2.5, -0.6 - 0.1 * (T.tick - J - 50))
-        b.move(x=5.5 - 1.5 * math.cos(a), y=y, z=0.5 + 1.5 * math.sin(a), on_ground=False)
+        X, Y, Z = S.abs(5.5 - 1.5 * math.cos(a), y, 0.5 + 1.5 * math.sin(a))
+        b.move(x=X, y=Y, z=Z, on_ground=False)
 
     def climb_out(T):               # ticks 121..130: rise to the surface and back onto the floor
         b = T.bot(bot)
@@ -150,12 +155,14 @@ def move04_poses_swim_glide(S):
         c = T.bot(a)
         k = T.tick - 2
         y = 0.0 if T.tick < 18 else max(-0.9, -0.1 * (T.tick - 17))
-        c.move(x=-6.5 + 0.45 * k, y=y, z=0.5, on_ground=(y == 0.0))
+        X, Y, Z = S.abs(-6.5 + 0.45 * k, y, 0.5)
+        c.move(x=X, y=Y, z=Z, on_ground=(y == 0.0))
 
     def a_swim(T):                 # ticks 25..70: sprint-swim at the surface in a circle
         c = T.bot(a)
         t = 0.12 * (T.tick - 24)
-        c.move(x=5.5 - 1.5 * math.cos(t), y=-0.7, z=0.5 + 1.5 * math.sin(t), on_ground=False)
+        X, Y, Z = S.abs(5.5 - 1.5 * math.cos(t), -0.7, 0.5 + 1.5 * math.sin(t))
+        c.move(x=X, y=Y, z=Z, on_ground=False)
 
     def a_stop(T):
         T.bot(a).sprint(False)
@@ -213,7 +220,8 @@ def move01_friction_surfaces(S):
 
     def walk(T):
         for h, z in bots:
-            T.bot(h).move(x=-6.5 + 0.2 * (T.tick - 2), y=0.0, z=z + 0.5, on_ground=True)
+            X, Y, Z = S.abs(-6.5 + 0.2 * (T.tick - 2), 0.0, z + 0.5)
+            T.bot(h).move(x=X, y=Y, z=Z, on_ground=True)
 
     S.at(2, start)
     S.every(3, 22, walk)
