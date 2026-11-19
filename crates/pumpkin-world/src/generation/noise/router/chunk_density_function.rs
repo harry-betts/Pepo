@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use pumpkin_util::math::{block_box::BlockBox, lerp, vector3::Vector3};
 
 use super::{
@@ -5,14 +7,19 @@ use super::{
     density_function::{
         NoiseFunctionComponentRange,
         beardifier::{Beardifier, BeardifierJunction, BeardifierStructure},
+        math::BlendKind,
     },
     density_volume::{DensityBuffer, DensityVolume},
 };
+use crate::generation::blender::Blender;
 
 pub struct ChunkNoiseFunctionBuilderOptions {
     pub beardifier_structures: Vec<BeardifierStructure>,
     pub beardifier_junctions: Vec<BeardifierJunction>,
     pub affected_box: Option<BlockBox>,
+    /// Old-terrain blender of the chunk being generated; `None` (or an empty blender) keeps
+    /// `blend_alpha` = 1, `blend_offset` = 0 and `blend_density` = identity.
+    pub blender: Option<Arc<Blender>>,
 }
 
 impl ChunkNoiseFunctionBuilderOptions {
@@ -26,6 +33,119 @@ impl ChunkNoiseFunctionBuilderOptions {
             beardifier_structures,
             beardifier_junctions,
             affected_box,
+            blender: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_blender(mut self, blender: Option<Arc<Blender>>) -> Self {
+        self.blender = blender.filter(|b| !b.is_empty());
+        self
+    }
+}
+
+/// What a [`BlendComponent`] computes.
+#[derive(Clone, Copy)]
+pub enum BlendComponentKind {
+    Alpha,
+    Offset,
+    /// `blend_density(input)`; the input lives at this stack index.
+    Density(usize),
+}
+
+/// `minecraft:blend_alpha` / `blend_offset` / `blend_density` backed by the chunk's [`Blender`].
+pub struct BlendComponent {
+    kind: BlendComponentKind,
+    blender: Arc<Blender>,
+    min_value: f32,
+    max_value: f32,
+}
+
+impl BlendComponent {
+    #[must_use]
+    pub fn new(
+        kind: BlendComponentKind,
+        blender: Arc<Blender>,
+        min_value: f32,
+        max_value: f32,
+    ) -> Self {
+        Self {
+            kind,
+            blender,
+            min_value,
+            max_value,
+        }
+    }
+
+    #[must_use]
+    pub const fn from_blend_kind(kind: BlendKind) -> BlendComponentKind {
+        match kind {
+            BlendKind::Alpha => BlendComponentKind::Alpha,
+            BlendKind::Offset => BlendComponentKind::Offset,
+        }
+    }
+}
+
+impl NoiseFunctionComponentRange for BlendComponent {
+    #[inline]
+    fn min(&self) -> f32 {
+        self.min_value
+    }
+
+    #[inline]
+    fn max(&self) -> f32 {
+        self.max_value
+    }
+}
+
+impl MutableChunkNoiseFunctionComponentImpl for BlendComponent {
+    fn sample(
+        &mut self,
+        component_stack: &mut [ChunkNoiseFunctionComponent],
+        pos: &Vector3<i32>,
+    ) -> f32 {
+        match self.kind {
+            BlendComponentKind::Alpha => self.blender.blend_offset_and_factor(pos.x, pos.z).alpha as f32,
+            BlendComponentKind::Offset => {
+                self.blender.blend_offset_and_factor(pos.x, pos.z).blending_offset as f32
+            }
+            BlendComponentKind::Density(input_index) => {
+                let value = ChunkNoiseFunctionComponent::sample_from_stack(
+                    &mut component_stack[..=input_index],
+                    pos,
+                );
+                self.blender.blend_density(pos.x, pos.y, pos.z, value)
+            }
+        }
+    }
+
+    fn sample_volume(
+        &mut self,
+        component_stack: &mut [ChunkNoiseFunctionComponent],
+        buffer: &mut [f32],
+        volume: &DensityVolume,
+    ) {
+        match self.kind {
+            BlendComponentKind::Density(input_index) => {
+                ChunkNoiseFunctionComponent::sample_volume_from_stack(
+                    &mut component_stack[..=input_index],
+                    buffer,
+                    volume,
+                );
+                let blender = &self.blender;
+                for z in 0..volume.size_z {
+                    let block_z = volume.block_z(z);
+                    for x in 0..volume.size_x {
+                        let block_x = volume.block_x(x);
+                        for y in 0..volume.size_y {
+                            let slot = volume.index_unchecked(x, y, z);
+                            buffer[slot] =
+                                blender.blend_density(block_x, volume.block_y(y), block_z, buffer[slot]);
+                        }
+                    }
+                }
+            }
+            _ => volume.fill_with(buffer, |pos| self.sample(component_stack, pos)),
         }
     }
 }
@@ -372,6 +492,7 @@ pub enum ChunkSpecificNoiseFunctionComponent {
     Cache(Cache),
     Interpolated(Interpolated),
     Beardifier(Beardifier),
+    Blend(BlendComponent),
 }
 
 impl NoiseFunctionComponentRange for ChunkSpecificNoiseFunctionComponent {
@@ -381,6 +502,7 @@ impl NoiseFunctionComponentRange for ChunkSpecificNoiseFunctionComponent {
             Self::Cache(c) => c.min(),
             Self::Interpolated(i) => i.min(),
             Self::Beardifier(b) => b.min(),
+            Self::Blend(b) => b.min(),
         }
     }
 
@@ -390,6 +512,7 @@ impl NoiseFunctionComponentRange for ChunkSpecificNoiseFunctionComponent {
             Self::Cache(c) => c.max(),
             Self::Interpolated(i) => i.max(),
             Self::Beardifier(b) => b.max(),
+            Self::Blend(b) => b.max(),
         }
     }
 }
@@ -405,6 +528,7 @@ impl MutableChunkNoiseFunctionComponentImpl for ChunkSpecificNoiseFunctionCompon
             Self::Cache(c) => c.sample(component_stack, pos),
             Self::Interpolated(i) => i.sample(component_stack, pos),
             Self::Beardifier(b) => b.sample(component_stack, pos),
+            Self::Blend(b) => b.sample(component_stack, pos),
         }
     }
 
@@ -419,6 +543,7 @@ impl MutableChunkNoiseFunctionComponentImpl for ChunkSpecificNoiseFunctionCompon
             Self::Cache(c) => c.sample_volume(component_stack, buffer, volume),
             Self::Interpolated(i) => i.sample_volume(component_stack, buffer, volume),
             Self::Beardifier(b) => b.sample_volume(component_stack, buffer, volume),
+            Self::Blend(b) => b.sample_volume(component_stack, buffer, volume),
         }
     }
 }

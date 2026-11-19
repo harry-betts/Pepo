@@ -48,6 +48,17 @@ pub enum IndependentProtoNoiseFunctionComponent {
     DistanceToPoint(DistanceToPoint),
 }
 
+impl IndependentProtoNoiseFunctionComponent {
+    /// `Some` when this component is the no-blending stand-in of `blend_alpha` / `blend_offset`.
+    #[must_use]
+    pub const fn blend_kind(&self) -> Option<super::density_function::math::BlendKind> {
+        match self {
+            Self::Constant(c) => c.blend_kind(),
+            _ => None,
+        }
+    }
+}
+
 impl NoiseFunctionComponentRange for IndependentProtoNoiseFunctionComponent {
     #[inline]
     fn min(&self) -> f32 {
@@ -430,18 +441,18 @@ impl ProtoNoiseRouters {
                     let min_value = stack[*input_index].min();
                     let max_value = stack[*input_index].max();
 
-                    ProtoNoiseFunctionComponent::PassThrough(PassThrough::new(
+                    ProtoNoiseFunctionComponent::PassThrough(PassThrough::new_blend_density(
                         *input_index,
                         min_value,
                         max_value,
                     ))
                 }
                 BaseNoiseFunctionComponent::BlendAlpha => ProtoNoiseFunctionComponent::Independent(
-                    IndependentProtoNoiseFunctionComponent::Constant(Constant::new(1.0)),
+                    IndependentProtoNoiseFunctionComponent::Constant(Constant::blend_alpha()),
                 ),
                 BaseNoiseFunctionComponent::BlendOffset => {
                     ProtoNoiseFunctionComponent::Independent(
-                        IndependentProtoNoiseFunctionComponent::Constant(Constant::new(0.0)),
+                        IndependentProtoNoiseFunctionComponent::Constant(Constant::blend_offset()),
                     )
                 }
                 BaseNoiseFunctionComponent::Beardifier => ProtoNoiseFunctionComponent::Beardifier(

@@ -10,13 +10,42 @@ use crate::generation::noise::router::{
 
 use super::{NoiseFunctionComponentRange, StaticIndependentChunkNoiseFunctionComponentImpl};
 
+/// Which vanilla blender output a [`Constant`] stands in for when no blending is active
+/// (`blend_alpha` = 1, `blend_offset` = 0).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BlendKind {
+    Alpha,
+    Offset,
+}
+
 pub struct Constant {
     value: f32,
+    blend: Option<BlendKind>,
 }
 
 impl Constant {
     pub const fn new(value: f32) -> Self {
-        Self { value }
+        Self { value, blend: None }
+    }
+
+    /// `minecraft:blend_alpha` without blending (constant 1).
+    pub const fn blend_alpha() -> Self {
+        Self {
+            value: 1.0,
+            blend: Some(BlendKind::Alpha),
+        }
+    }
+
+    /// `minecraft:blend_offset` without blending (constant 0).
+    pub const fn blend_offset() -> Self {
+        Self {
+            value: 0.0,
+            blend: Some(BlendKind::Offset),
+        }
+    }
+
+    pub const fn blend_kind(&self) -> Option<BlendKind> {
+        self.blend
     }
 }
 

@@ -176,6 +176,9 @@ pub struct ProtoChunk {
     pub stage: StagedChunkEnum,
     pub light: ChunkLight,
     pub blending_data: Option<crate::generation::blender::blending_data::BlendingData>,
+    /// Old-terrain blender for the stage about to run (set by the chunk system right before the `Biomes` /
+    /// `Noise` stages when old chunks with `blending_data` are nearby; never saved).
+    pub blender: Option<Arc<Blender>>,
     pub pending_block_entities: Vec<NbtCompound>,
     pending_structure_entities: Vec<NbtCompound>,
     pub fluid_ticks: Vec<ScheduledTick<&'static Fluid>>,
@@ -321,6 +324,7 @@ impl ProtoChunk {
                     .collect(),
             },
             blending_data: None,
+            blender: None,
             pending_block_entities: Vec::new(),
             pending_structure_entities: Vec::new(),
             fluid_ticks: Vec::new(),
@@ -958,7 +962,7 @@ impl ProtoChunk {
         let affected_box = any_piece_bounding_box.map(|b| b.expand(24, 24, 24));
 
         // Passed the newly mapped beardifier structures & junctions arrays independently!
-        let mut noise_sampler = ChunkNoiseGenerator::new(
+        let mut noise_sampler = ChunkNoiseGenerator::new_with_blender(
             &generator.base_router.noise,
             &generator.random_config,
             DensityVolume::with_block_step(
@@ -976,6 +980,7 @@ impl ProtoChunk {
             beardifier_structures,
             beardifier_junctions,
             affected_box,
+            self.blender.clone(),
         );
 
         let surface_config = SurfaceHeightSamplerBuilderOptions::new(
@@ -1095,6 +1100,29 @@ impl ProtoChunk {
                                 );
                                 self.flat_biome_map[index] = biome.id;
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Vanilla `Blender.getBiomeResolver`: quarts close to an old chunk take over that chunk's biome.
+        if let Some(blender) = self.blender.clone().filter(|b| !b.is_empty()) {
+            let shift_noise = crate::generation::blender::new_shift_noise();
+            let min_y = self.bottom_y();
+            let min_biome_y = biome_coords::from_block(min_y as i32);
+            let biome_rows = biome_coords::from_block(self.height() as i32);
+            for x in 0..biome_coords::from_block(CHUNK_DIM as i32) {
+                for z in 0..biome_coords::from_block(CHUNK_DIM as i32) {
+                    for y in 0..biome_rows {
+                        if let Some(biome) = blender.blend_biome(
+                            start_biome_x + x,
+                            min_biome_y + y,
+                            start_biome_z + z,
+                            &shift_noise,
+                        ) {
+                            let index = self.local_biome_pos_to_biome_index(x, y, z);
+                            self.flat_biome_map[index] = biome.id;
                         }
                     }
                 }

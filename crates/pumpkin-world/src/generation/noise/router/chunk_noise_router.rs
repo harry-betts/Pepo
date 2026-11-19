@@ -3,7 +3,8 @@ use pumpkin_util::math::vector3::Vector3;
 
 use super::{
     chunk_density_function::{
-        Cache, ChunkNoiseFunctionBuilderOptions, ChunkSpecificNoiseFunctionComponent, Interpolated,
+        BlendComponent, BlendComponentKind, Cache, ChunkNoiseFunctionBuilderOptions,
+        ChunkSpecificNoiseFunctionComponent, Interpolated,
     },
     density_function::{
         NoiseFunctionComponentRange, PassThrough, StaticIndependentChunkNoiseFunctionComponentImpl,
@@ -214,6 +215,7 @@ fn generate_chunk_stack<'a>(
     build_options: Option<&ChunkNoiseFunctionBuilderOptions>,
 ) -> Box<[ChunkNoiseFunctionComponent<'a>]> {
     let mut component_stack = Vec::<ChunkNoiseFunctionComponent>::with_capacity(base_stack.len());
+    let blender = build_options.and_then(|options| options.blender.as_ref());
 
     for base_component in base_stack {
         let chunk_component = match base_component {
@@ -221,10 +223,32 @@ fn generate_chunk_stack<'a>(
                 ChunkNoiseFunctionComponent::Dependent(dependent)
             }
             ProtoNoiseFunctionComponent::Independent(independent) => {
-                ChunkNoiseFunctionComponent::Independent(independent)
+                if let (Some(blender), Some(kind)) = (blender, independent.blend_kind()) {
+                    ChunkNoiseFunctionComponent::Chunk(ChunkSpecificNoiseFunctionComponent::Blend(
+                        BlendComponent::new(
+                            BlendComponent::from_blend_kind(kind),
+                            blender.clone(),
+                            independent.min(),
+                            independent.max(),
+                        ),
+                    ))
+                } else {
+                    ChunkNoiseFunctionComponent::Independent(independent)
+                }
             }
             ProtoNoiseFunctionComponent::PassThrough(pass_through) => {
-                ChunkNoiseFunctionComponent::PassThrough(pass_through.clone())
+                if let (Some(blender), true) = (blender, pass_through.is_blend_density()) {
+                    ChunkNoiseFunctionComponent::Chunk(ChunkSpecificNoiseFunctionComponent::Blend(
+                        BlendComponent::new(
+                            BlendComponentKind::Density(pass_through.input_index()),
+                            blender.clone(),
+                            pass_through.min(),
+                            pass_through.max(),
+                        ),
+                    ))
+                } else {
+                    ChunkNoiseFunctionComponent::PassThrough(pass_through.clone())
+                }
             }
             ProtoNoiseFunctionComponent::Beardifier(_) => {
                 let (structures, junctions, affected_box) = build_options.map_or_else(

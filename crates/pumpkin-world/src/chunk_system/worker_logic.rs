@@ -285,6 +285,13 @@ pub fn run_generation(
     };
     // Run generation with panic catching
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        // Old-terrain blending (vanilla `Blender.of`): only the Biomes and Noise stages consume it.
+        if matches!(stage, StagedChunkEnum::Biomes | StagedChunkEnum::Noise) {
+            let mid = ((cache.size * cache.size) >> 1) as usize;
+            if let Some(Chunk::Proto(proto)) = cache.chunks.get_mut(mid) {
+                proto.blender = super::blending::blender_for(level, pos);
+            }
+        }
         cache.advance(
             stage,
             &level.world_gen.load(),
@@ -293,6 +300,7 @@ pub fn run_generation(
         );
         for chunk in &mut cache.chunks {
             if let Chunk::Proto(proto) = chunk {
+                proto.blender = None;
                 proto.compact();
             }
         }
