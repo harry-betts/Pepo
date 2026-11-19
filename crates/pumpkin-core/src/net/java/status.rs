@@ -63,7 +63,17 @@ impl PendingConnection {
             });
         }
 
-        let status_json = serde_json::to_string(&status_response).unwrap_or_default();
+        // Vanilla `hide-online-players`: the whole `players` object is omitted.
+        if server
+            .management_hub
+            .settings
+            .hide_online_players
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            status_response.players = None;
+        }
+
+        let status_json = status_response.to_json_string();
         self.send_packet_now(&CStatusResponse::new(status_json))
             .await;
     }

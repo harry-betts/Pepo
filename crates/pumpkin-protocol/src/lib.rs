@@ -340,6 +340,33 @@ pub struct StatusResponse {
     )]
     pub enforce_secure_chat: bool,
 }
+impl StatusResponse {
+    /// Serialises like vanilla's `ServerStatus` codec: an unstyled text component
+    /// description is written as a bare JSON string, and `players` is omitted when absent.
+    #[must_use]
+    pub fn to_json_string(&self) -> String {
+        let Ok(mut value) = serde_json::to_value(self) else {
+            return String::new();
+        };
+        if let Some(obj) = value.as_object_mut() {
+            if let Some(desc) = obj.get_mut("description")
+                && let Some(d) = desc.as_object()
+                && d.len() == 1
+                && let Some(serde_json::Value::String(text)) = d.get("text")
+            {
+                *desc = serde_json::Value::String(text.clone());
+            }
+            if obj.get("players").is_some_and(serde_json::Value::is_null) {
+                obj.remove("players");
+            }
+            if obj.get("version").is_some_and(serde_json::Value::is_null) {
+                obj.remove("version");
+            }
+        }
+        serde_json::to_string(&value).unwrap_or_default()
+    }
+}
+
 #[derive(Clone, serde::Serialize)]
 pub struct Version {
     /// The name of the version (e.g. 1.21.4)
