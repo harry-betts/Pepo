@@ -71,7 +71,78 @@ def entity16_nbt_round_trip(S):
         x += 1.5 if x < 11 else 0
 
 
+def entity07_passive_breeding(S):
+    """ENTITY-07. Two cows, two sheep and two pigs in love mode breed: a baby appears for each pair (seen by the bot)."""
+    S.rules(difficulty="peaceful", time=DAY)
+    w = watcher(S, 0.5, -9.5, "Pb")
+    for i, kind in enumerate(("cow", "sheep", "pig")):
+        x = -8.5 + 8 * i
+        S.summon(kind, x, 0, 1.5, f"{P},InLove:600")
+        S.summon(kind, x + 1, 0, 1.5, f"{P},InLove:600")
+    for i in (1, 2, 3):
+        S.watch(w, f"experience_orb#{i}", "present", mode="ever")
+    S.watch(w, None, events=("level_event",))
+
+
+def entity09_villager_data(S):
+    """ENTITY-09. Villager profession/level/xp load from NBT; a nitwit and a baby villager keep their data."""
+    S.rules(difficulty="peaceful", time=DAY)
+    for i, nbt in enumerate(('VillagerData:{profession:"minecraft:librarian",level:3,type:"minecraft:desert"},Xp:70',
+                             'VillagerData:{profession:"minecraft:nitwit",level:1,type:"minecraft:snow"}',
+                             'VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Age:-24000')):
+        h = S.summon("villager", -2.5 + 2.5 * i, 0, 0.5, f"{P},NoAI:1b,{nbt}")
+        S.record(h, "VillagerData", "Xp", "Age", mode="final")
+
+
+def entity10_wither_shoots(S):
+    """ENTITY-10. A fully charged wither (no Invul) attacks a survival bot with wither skulls."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = S.bot("Wt", 0.5, 0, 0.5, yaw=0)
+    S.summon("wither", 0.5, 0, 12.5, f"{P},Invul:0,Health:300f")
+    S.cmd("effect give {bot:Wt} resistance 120 4 true", tick=1)
+    S.watch(bot, "wither_skull#1", "present", mode="ever")
+
+
+def block17q_tnt_knockback_packet(S):
+    """BLOCK-17q/17p. A primed TNT next to a survival bot sends it the explosion packet with knockback and damages it
+    (damage event, bot health)."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Tn", 0.5, 0, 0.5, yaw=0)
+    S.summon("tnt", 2.5, 0, 0.5, "fuse:20s,Fuse:20s")
+    S.watch(bot, None, "health", mode="final", tol=0.01, events=("explode", "damage_event"),
+            event_ignore=("rest", "blocks", "source_direct", "source_cause"))
+
+
+def block13j_portal_spawns_piglin(S):
+    """BLOCK-13j. A nether portal in the overworld spawns zombified piglins on random ticks."""
+    S.rules(difficulty="normal", time=NIGHT, random_tick_speed=4000)
+    w = watcher(S, 0.5, -9.5, "Pp")
+    S.fill(-2, 0, 4, 1, 4, 4, "obsidian")
+    S.fill(-1, 1, 4, 0, 3, 4, "nether_portal[axis=x]")
+    S.watch(w, "zombified_piglin#1", "present", mode="ever")
+
+
+def item16_trade_generation(S):
+    """ITEM-16c/16d/16e. Opening a villager's trade screen generates offers for its profession (count within the
+    vanilla range; the random picks and generated item modifiers are not compared)."""
+    S.rules(difficulty="peaceful", time=DAY)
+    bot = S.bot("Tr", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    vs = []
+    for i, prof in enumerate(("librarian", "farmer", "armorer")):
+        v = S.summon("villager", -3.5 + 3.5 * i, 0, 3.5, f"{P},NoAI:1b,VillagerData:{{profession:\"minecraft:{prof}\",level:1,type:\"minecraft:plains\"}}")
+        vs.append(v)
+        S.at(5 + 4 * i, lambda T, v=v: (T.bot(bot).look_at_entity(T.eid(v)), T.bot(bot).interact(T.eid(v))))
+    for v in vs:
+        S.record(v, "Offers.Recipes#len", mode="final", tol=2.0)
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
+    ("item16_trade_generation", item16_trade_generation, 30),
+    ("block17q_tnt_knockback_packet", block17q_tnt_knockback_packet, 80),
+    ("block13j_portal_spawns_piglin", block13j_portal_spawns_piglin, 200),
+    ("entity07_passive_breeding", entity07_passive_breeding, 120),
+    ("entity09_villager_data", entity09_villager_data, 10),
+    ("entity10_wither_shoots", entity10_wither_shoots, 100),
     ("entity16_nbt_round_trip", entity16_nbt_round_trip, 10),
     ("entity19_display_and_stands", entity19_display_and_stands, 10),
     ("mob11f_dragon_boss_bar", mob11f_dragon_boss_bar, 40),

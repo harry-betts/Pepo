@@ -183,6 +183,8 @@ pub struct Explosion {
     damage_calculator: Option<Arc<dyn ExplosionDamageCalculator>>,
     preserve_rails: bool,
     source_entity_id: Option<i32>,
+    /// The exploding entity itself, kept because it may already be removed from the world (primed TNT).
+    direct_source: Option<Arc<dyn EntityBase>>,
     damage_type: DamageType,
     small_particle: Particle,
     large_particle: Particle,
@@ -206,6 +208,7 @@ impl Explosion {
             damage_calculator: None,
             preserve_rails: false,
             source_entity_id: None,
+            direct_source: None,
             damage_type: DamageType::EXPLOSION,
             small_particle: Particle::Explosion,
             large_particle: Particle::ExplosionEmitter,
@@ -247,6 +250,13 @@ impl Explosion {
     #[must_use]
     pub const fn preserving_rails(mut self) -> Self {
         self.preserve_rails = true;
+        self
+    }
+
+    #[must_use]
+    pub fn with_direct_source(mut self, source: Arc<dyn EntityBase>) -> Self {
+        self.source_entity_id = Some(source.get_entity().entity_id);
+        self.direct_source = Some(source);
         self
     }
 
@@ -543,7 +553,16 @@ impl Explosion {
 
             if should_damage {
                 let damage = calc.get_entity_damage_amount(self, entity_base.as_ref(), exposure);
-                entity.damage(entity_base.as_ref(), damage, self.damage_type);
+                // Vanilla `explosion` damage source: direct entity = the exploding entity, position = the centre.
+                let direct = self.direct_source.clone();
+                entity_base.damage_with_context(
+                    entity_base.as_ref(),
+                    damage,
+                    self.damage_type,
+                    direct.is_none().then_some(self.pos),
+                    direct.as_deref(),
+                    None,
+                );
             }
 
             let mut sent_knockback = None;
