@@ -8,7 +8,9 @@ impl JavaClient {
         packet: &SCommandSuggestion<'_>,
         server: &Arc<Server>,
     ) {
-        let Some(cmd) = &packet.command.get(1..) else {
+        // Vanilla accepts the command with or without the leading slash.
+        let offset = usize::from(packet.command.starts_with('/'));
+        let Some(cmd) = &packet.command.get(offset..) else {
             return;
         };
 
@@ -24,7 +26,7 @@ impl JavaClient {
 
         let response = CCommandSuggestions::new(
             packet.id,
-            ((last_word_start + 2) as i32).into(),
+            ((last_word_start + 1 + offset) as i32).into(),
             ((cmd.len() - last_word_start - 1) as i32).into(),
             suggestions.into(),
         );

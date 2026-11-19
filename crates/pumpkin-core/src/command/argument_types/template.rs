@@ -25,7 +25,13 @@ impl<S: CommandSource> ArgumentType<S> for TemplateNameArgumentType {
     ) -> Suggestions {
         let names = pumpkin_world::generation::structure::template::all_template_names();
         builder
-            .filter_and_suggest_iter(names.iter().map(|n| format!("minecraft:{n}")))
+            .filter_and_suggest_iter(names.iter().map(|n| {
+                if n.contains(':') {
+                    (*n).to_string()
+                } else {
+                    format!("minecraft:{n}")
+                }
+            }))
             .build()
     }
 

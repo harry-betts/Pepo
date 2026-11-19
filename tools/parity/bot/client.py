@@ -76,6 +76,13 @@ class Bot:
                 time.sleep(0.2)
                 raise ConnectionError(f"bot {self.name}: send {name} failed ({e}); connection: {self.closed}") from e
 
+    def suggest(self, text, tid):
+        """ServerboundCommandSuggestionPacket: transaction id + command text without the leading slash."""
+        w = W()
+        w.varint(tid)
+        w.string(text)
+        self.send("command_suggestion", w.bytes())
+
     def mark(self, v):
         self.markv = v
 
