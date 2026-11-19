@@ -1159,6 +1159,10 @@ pub enum CriterionConditions {
     ItemDurabilityChanged {
         item: ItemPredicate,
         vehicle_type: Option<TagOrIdMatcher>,
+        /// Remaining durability (`max_damage - new_damage`) bounds.
+        durability: Option<IntBounds>,
+        /// `old_damage - new_damage` bounds (negative when the item is damaged).
+        delta: Option<IntBounds>,
     },
     Levitation {
         distance_y: Option<FloatBounds>,
@@ -1455,6 +1459,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
             AC::EnchantedItem => Self::EnchantedItem,
             AC::BrewedPotion => Self::BrewedPotion,
             AC::ItemDurabilityChanged { item, vehicle_type } => Self::ItemDurabilityChanged {
+                durability: None,
+                delta: None,
                 item: ItemPredicate {
                     items: (!item.items.is_empty() || item.tag.is_some()).then_some(
                         TagOrIdMatcher {
@@ -1835,8 +1841,10 @@ impl CriterionConditions {
                     .and_then(|v| v.get("minecraft:entity_type").or_else(|| v.get("type")))
                     .and_then(TagOrIdMatcher::from_value);
                 Self::ItemDurabilityChanged {
-                    item: parse_item_pred(&val),
+                    item: val.get("item").map_or_else(ItemPredicate::default, ItemPredicate::from_value),
                     vehicle_type,
+                    durability: val.get("durability").and_then(IntBounds::from_value),
+                    delta: val.get("delta").and_then(IntBounds::from_value),
                 }
             }
             "minecraft:levitation" => Self::Levitation {

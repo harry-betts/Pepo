@@ -2011,8 +2011,16 @@ impl Player {
             amount
         };
 
+        let old_damage = i64::from(stack.get_damage());
+        let max_damage = i64::from(stack.get_max_damage().unwrap_or(0));
         let result = stack.damage_item(amount);
         if result != DamageResult::Untouched {
+            // vanilla `ItemDurabilityTrigger.trigger(player, stack, newDamage)`: the clamped new damage value
+            let new_damage = if result == DamageResult::Broken {
+                max_damage
+            } else {
+                i64::from(stack.get_damage())
+            };
             let vehicle_type = self
                 .living_entity
                 .entity
@@ -2022,6 +2030,8 @@ impl Player {
                 crate::entity::player::advancement::trigger::AdvancementTrigger::ItemDurabilityChanged {
                     item_id: original_item.registry_key.to_string(),
                     vehicle_type,
+                    durability: max_damage - new_damage,
+                    delta: old_damage - new_damage,
                 },
             );
         }
