@@ -153,7 +153,18 @@ def mob19g_nautilus(S):
     S.watch(w, z, "present", mode="seq")
 
 
+def itms09_ominous_bottle(S):
+    """ITMS-09. Drinking an ominous bottle (amplifier 2) gives the bot Bad Omen III and uses up the bottle."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Ob", 0.5, 0, 0.5, yaw=0)
+    S.cmd("item replace entity {bot:Ob} hotbar.0 with ominous_bottle[ominous_bottle_amplifier=2] 1", tick=1)
+    S.at(3, lambda T: T.bot(bot).use_item())
+    S.watch(bot, None, "effects.bad_omen", "held", mode="final")
+    S.watch(bot, None, "effects.bad_omen", mode="ever")
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
+    ("itms09_ominous_bottle", itms09_ominous_bottle, 60),
     ("mob19g_nautilus", mob19g_nautilus, 200),
     ("item16_trade_generation", item16_trade_generation, 30),
     ("block17q_tnt_knockback_packet", block17q_tnt_knockback_packet, 80),
