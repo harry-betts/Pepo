@@ -127,7 +127,7 @@ impl RegistryIdArgumentType {
             },
             &["minecraft:acacia", "minecraft:amethyst_geode"],
         )
-        .strict("minecraft:worldgen/configured_feature")
+        .strict("minecraft:worldgen/feature")
     }
 }
 
