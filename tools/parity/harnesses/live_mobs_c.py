@@ -175,7 +175,22 @@ def itms13c_bundle_use_drops(S):
     S.watch(bot, None, "slot.36", mode="seq", shift=1)
 
 
+def itms13g_bundle_click_sounds(S):
+    """ITMS-13g. Putting an apple into a bundle with the cursor, and taking it out again (right click), plays the
+    bundle insert / remove sounds and moves the stack (slots and carried stack are compared)."""
+    S.rules(difficulty="peaceful", time=DAY)
+    bot = S.bot("Bc", 0.5, 0, 0.5, yaw=0)
+    S.cmd("item replace entity {bot:Bc} hotbar.0 with bundle 1", tick=1)
+    S.cmd("item replace entity {bot:Bc} hotbar.1 with apple 5", tick=1)
+    S.at(4, lambda T: T.bot(bot).container_click(37, 0, 0, 0))    # pick up the apples
+    S.at(6, lambda T: T.bot(bot).container_click(36, 0, 0, 0))    # click the bundle: insert
+    S.at(10, lambda T: T.bot(bot).container_click(36, 1, 0, 0))   # right click the bundle: take one out
+    S.at(14, lambda T: T.bot(bot).container_click(37, 0, 0, 0))   # put it down
+    S.watch(bot, None, "slot.36", "slot.37", mode="seq", events=("sound",), event_ignore=("pitch", "seed"))
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
+    ("itms13g_bundle_click_sounds", itms13g_bundle_click_sounds, 30),
     ("itms13c_bundle_use_drops", itms13c_bundle_use_drops, 60),
     ("itms09_ominous_bottle", itms09_ominous_bottle, 60),
     ("mob19g_nautilus", mob19g_nautilus, 200),
