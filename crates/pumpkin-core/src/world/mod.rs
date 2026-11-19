@@ -4726,6 +4726,20 @@ impl World {
         self.explode_with_calculator(position, power, interaction, None);
     }
 
+    /// `Level.explode(source, ...)` for an exploding entity (primed TNT): it is the damage source's direct entity.
+    pub fn explode_from_entity(
+        self: &Arc<Self>,
+        source: Arc<dyn EntityBase>,
+        position: Vector3<f64>,
+        power: f32,
+        interaction: ExplosionInteraction,
+    ) {
+        let block_interaction = self.get_block_interaction(interaction);
+        let explosion =
+            Explosion::new(power, position, block_interaction).with_direct_source(source);
+        self.run_explosion(&explosion, position, power);
+    }
+
     pub fn explode_with_calculator(
         self: &Arc<Self>,
         position: Vector3<f64>,
