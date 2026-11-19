@@ -235,6 +235,7 @@ pub struct EnderDragonEntity {
     pub ticks_sitting: Mutex<i32>,
     pub sit_attack_timer: Mutex<i32>,
     pub breathing_timer: Mutex<i32>,
+    pub nearest_crystal: Mutex<Option<uuid::Uuid>>,
 }
 
 impl EnderDragonEntity {
@@ -292,6 +293,7 @@ impl EnderDragonEntity {
             ticks_sitting: Mutex::new(0),
             sit_attack_timer: Mutex::new(0),
             breathing_timer: Mutex::new(0),
+            nearest_crystal: Mutex::new(None),
         })
     }
 
@@ -643,32 +645,48 @@ impl EnderDragonEntity {
         }
     }
 
+    /// Vanilla `EnderDragon.checkCrystals`: the link persists until the crystal is removed.
     fn tick_crystal_healing(&self) {
         let world = self.mob_entity.living_entity.entity.world.load();
-        let pos = self.mob_entity.living_entity.entity.pos.load();
+        let living = &self.mob_entity.living_entity;
+        let mut link = self
+            .nearest_crystal
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let mut nearest_crystal = None;
-        let mut min_dist_sq = 1024.0; // 32 blocks
-
-        for entity in world.entities.load().iter() {
-            if entity.get_entity().entity_type == &EntityType::END_CRYSTAL {
-                let crystal_pos = entity.get_entity().pos.load();
-                let dist_sq = pos.distance_squared(crystal_pos);
-                if dist_sq < min_dist_sq {
-                    min_dist_sq = dist_sq;
-                    nearest_crystal = Some(entity.clone());
-                }
-            }
-        }
-
-        // Vanilla `checkCrystals`: one health every 10 ticks while a crystal beam is attached.
-        if let Some(_crystal) = nearest_crystal {
-            let living = &self.mob_entity.living_entity;
-            if living.entity.tick_count.load(Ordering::Relaxed) % 10 == 0
+        if let Some(uuid) = *link {
+            let alive = world.entities.load().iter().any(|e| {
+                let en = e.get_entity();
+                en.entity_uuid == uuid && !en.is_removed()
+            });
+            if !alive {
+                *link = None;
+            } else if living.entity.tick_count.load(Ordering::Relaxed) % 10 == 0
                 && living.health.load() < living.get_max_health()
             {
                 living.heal(1.0);
             }
+        }
+
+        if rand::random_range(0..10) == 0 {
+            let pos = living.entity.pos.load();
+            let area = living.entity.bounding_box.load().expand(32.0, 32.0, 32.0);
+            let mut best = None;
+            let mut best_dist = f64::MAX;
+            for entity in world.entities.load().iter() {
+                let en = entity.get_entity();
+                if en.entity_type == &EntityType::END_CRYSTAL
+                    && !en.is_removed()
+                    && area.intersects(&en.bounding_box.load())
+                {
+                    let d = pos.distance_squared(en.pos.load());
+                    if d < best_dist {
+                        best_dist = d;
+                        best = Some(en.entity_uuid);
+                    }
+                }
+            }
+            *link = best;
         }
     }
 
