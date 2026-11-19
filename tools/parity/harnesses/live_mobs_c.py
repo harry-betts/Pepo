@@ -136,7 +136,25 @@ def item16_trade_generation(S):
         S.record(v, "Offers.Recipes#len", mode="final", tol=2.0)
 
 
+def mob19g_nautilus(S):
+    """MOB-19g. A nautilus and a zombie nautilus swim in a pool (they move, keep their health), and a zombie nautilus
+    in daylight keeps its health (it does not burn)."""
+    S.rules(difficulty="normal", time=DAY)
+    S.fill(-6, -1, 2, 6, 4, 10, "glass")
+    S.fill(-5, 0, 3, 5, 3, 9, "water")
+    w = watcher(S, 0.5, -3.5, "Na")
+    n = S.summon("nautilus", -2.5, 1, 5.5, P)
+    z = S.summon("zombie_nautilus", 2.5, 1, 5.5, P)
+    S.record(n, "Health", mode="final", tol=0.01)
+    S.record(z, "Health", mode="final", tol=0.01)
+    S.record(n, "Pos", mode="changed", tol=0.3)
+    S.record(z, "Pos", mode="changed", tol=0.3)
+    S.watch(w, n, "present", mode="seq")
+    S.watch(w, z, "present", mode="seq")
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
+    ("mob19g_nautilus", mob19g_nautilus, 200),
     ("item16_trade_generation", item16_trade_generation, 30),
     ("block17q_tnt_knockback_packet", block17q_tnt_knockback_packet, 80),
     ("block13j_portal_spawns_piglin", block13j_portal_spawns_piglin, 200),
