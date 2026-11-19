@@ -195,7 +195,8 @@ def player05_melee_matrix(S):
         S.at(40, hit)
         S.record(z, "Health", "HurtTime", "Fire", "Motion")
         S.record(z, "Pos", tol=1e-9)
-    S.watch(obs, None, events=("damage_event", "hurt_animation", "entity_event", "animate"))
+    S.watch(obs, None, events=("damage_event", "hurt_animation", "entity_event", "animate"),
+            known="KI live_l2_combat: a stray vanilla rabbit (unlabelled entity) sends entity_event 1 near the lanes")
 
 
 # ------------------------------------------------------------------------------------------------ CMB-02
