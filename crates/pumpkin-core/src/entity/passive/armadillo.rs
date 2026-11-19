@@ -408,9 +408,9 @@ impl Mob for ArmadilloEntity {
         }
 
         // Vanilla `ArmadilloScareDetector` sensor + `ArmadilloRollUp` behavior: an undead, sprinting player or mounted
-        // player within 7x2x7 makes an idle armadillo roll up (checked every 20 ticks here, vanilla scans every 80).
-        if self.get_state() == ArmadilloState::Idle
-            && entity.tick_count.load(Ordering::Relaxed) % 20 == 1
+        // player within 7x2x7 makes an idle armadillo roll up; the sensor scans every 80 ticks (first scan at tick 19
+        // in the vanilla trace) and a hit renews the danger memory that keeps it rolled up.
+        if entity.tick_count.load(Ordering::Relaxed) % SCARE_CHECK_INTERVAL == 19
             && self.can_stay_rolled_up()
         {
             let area = entity.bounding_box.load().expand(
@@ -426,7 +426,9 @@ impl Mob for ArmadilloEntity {
             if scared {
                 self.danger_detected_recently_ticks
                     .store(SCARE_CHECK_INTERVAL, Ordering::Relaxed);
-                self.roll_up();
+                if self.get_state() == ArmadilloState::Idle {
+                    self.roll_up();
+                }
             }
         }
 

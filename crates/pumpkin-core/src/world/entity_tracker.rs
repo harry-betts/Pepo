@@ -689,22 +689,42 @@ impl TrackedEntity {
                 .attributes
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(inst) = guard.get(&Attributes::MOVEMENT_SPEED.id) {
-                let modifiers = inst
-                    .modifiers
+            // Vanilla creates an attribute instance only when it is touched: every mob has its movement speed, and
+            // horses also randomize max health and jump strength at spawn/breeding.
+            let is_horse = self
+                .entity
+                .get_entity()
+                .entity_type
+                .resource_name
+                .ends_with("horse")
+                || [&EntityType::DONKEY, &EntityType::MULE]
                     .iter()
-                    .map(|m| AttributeModifier::new(m.id.clone(), m.amount, m.operation as i8))
-                    .collect();
-                let packet = CUpdateAttributes::new(
-                    self.entity_id.into(),
-                    vec![Property::new(
-                        pumpkin_protocol::codec::var_int::VarInt(i32::from(
-                            Attributes::MOVEMENT_SPEED.id,
-                        )),
+                    .any(|t| std::ptr::eq(*t, self.entity.get_entity().entity_type));
+            let properties: Vec<Property> = Attributes::ALL
+                .iter()
+                .filter(|attribute| {
+                    attribute.client_syncable
+                        && (attribute.id == Attributes::MOVEMENT_SPEED.id
+                            || (is_horse
+                                && (attribute.id == Attributes::MAX_HEALTH.id
+                                    || attribute.id == Attributes::JUMP_STRENGTH.id)))
+                })
+                .filter_map(|attribute| {
+                    let inst = guard.get(&attribute.id)?;
+                    let modifiers = inst
+                        .modifiers
+                        .iter()
+                        .map(|m| AttributeModifier::new(m.id.clone(), m.amount, m.operation as i8))
+                        .collect();
+                    Some(Property::new(
+                        pumpkin_protocol::codec::var_int::VarInt(i32::from(attribute.id)),
                         inst.base_value,
                         modifiers,
-                    )],
-                );
+                    ))
+                })
+                .collect();
+            if !properties.is_empty() {
+                let packet = CUpdateAttributes::new(self.entity_id.into(), properties);
                 if let Ok(data) = client.serialize_packet(&packet) {
                     client.try_enqueue_packet(data);
                 }
