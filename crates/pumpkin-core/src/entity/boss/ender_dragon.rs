@@ -917,8 +917,24 @@ impl Mob for EnderDragonEntity {
         }
     }
 
-    fn on_damage(&self, _damage_type: DamageType, _source: Option<&dyn EntityBase>) {
+    fn on_damage(&self, damage_type: DamageType, _source: Option<&dyn EntityBase>) {
         let living = &self.mob_entity.living_entity;
+        if damage_type == DamageType::GENERIC_KILL {
+            // Vanilla `EnderDragon.kill`: removed at once, then the fight is told (no death animation).
+            let entity = &living.entity;
+            if !entity.is_removed() {
+                let world = entity.world.load();
+                entity.remove();
+                for part in &self.parts {
+                    part.entity.remove();
+                }
+                // Not inline: the fight mutex / world may be busy on this path; `DragonFight::tick` applies it.
+                if world.dragon_fight.is_some() {
+                    crate::world::dragon_fight::DragonFight::queue_dragon_kill(entity.entity_uuid);
+                }
+            }
+            return;
+        }
         if living.health.load() <= 0.0 {
             self.set_phase(EnderDragonPhase::Dying);
         }

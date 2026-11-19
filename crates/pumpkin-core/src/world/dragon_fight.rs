@@ -84,7 +84,29 @@ impl Default for DragonFight {
     }
 }
 
+/// Dragons killed through `EnderDragon.kill` (`/kill`), applied by the next fight tick.
+static PENDING_DRAGON_KILLS: Mutex<Vec<Uuid>> = Mutex::new(Vec::new());
+
+/// Crystals destroyed while the fight may be locked (explosions run by the fight's own tick).
+static PENDING_CRYSTAL_DESTROYED: Mutex<Vec<Uuid>> = Mutex::new(Vec::new());
+
 impl DragonFight {
+    /// Deferred `onCrystalDestroyed`: the fight mutex is not re-entrant and the fight tick itself
+    /// explodes crystals (pillar summoning), so the crystal must not lock it from its damage path.
+    pub fn queue_crystal_destroyed(uuid: Uuid) {
+        PENDING_CRYSTAL_DESTROYED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(uuid);
+    }
+
+    pub fn queue_dragon_kill(uuid: Uuid) {
+        PENDING_DRAGON_KILLS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(uuid);
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self::new_with_seed(0, BlockPos::new(0, 0, 0))
@@ -155,6 +177,28 @@ impl DragonFight {
         let mut fight = fight_mutex
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        // Vanilla `EnderDragon.kill`: updateDragon + setDragonKilled
+        let pending: Vec<Uuid> = std::mem::take(
+            &mut *PENDING_DRAGON_KILLS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        for uuid in pending {
+            if fight.dragon_uuid == Some(uuid) {
+                fight.update_dragon(world, uuid, 0.0, 200.0, None);
+                fight.set_dragon_killed(world, uuid);
+            }
+        }
+
+        let destroyed: Vec<Uuid> = std::mem::take(
+            &mut *PENDING_CRYSTAL_DESTROYED
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        for uuid in destroyed {
+            fight.on_crystal_destroyed(world, uuid);
+        }
 
         // 1. Update boss-bar recipients every 20 ticks
         fight.ticks_since_last_player_scan += 1;
