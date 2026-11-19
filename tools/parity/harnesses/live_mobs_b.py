@@ -140,8 +140,8 @@ def mob19d_frog_eats_slime(S):
     sl = S.summon("slime", -12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
     S.summon("frog", 12.5, 0, 2.5, P)
     mc = S.summon("magma_cube", 12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
-    S.watch(w, sl, "present", mode="seq", known=KI_GAP)
-    S.watch(w, mc, "present", mode="seq", known=KI_GAP)
+    S.watch(w, sl, "present", mode="seq")
+    S.watch(w, mc, "present", mode="seq")
 
 
 # --------------------------------------------------------------------------------------------- MOB-21b
