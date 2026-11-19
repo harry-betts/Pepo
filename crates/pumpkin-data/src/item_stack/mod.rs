@@ -256,6 +256,16 @@ impl ItemStack {
 
     pub fn set_data_component<T: DataComponentImpl + 'static>(&mut self, component: T) {
         let to_set_id = T::get_enum();
+        // Vanilla `PatchedDataComponentMap.set` keeps no patch entry equal to the item's default value.
+        if self
+            .item
+            .components
+            .iter()
+            .any(|(id, default)| *id == to_set_id && default.equal(&component))
+        {
+            self.patch.retain(|(patch_id, _)| *patch_id != to_set_id);
+            return;
+        }
         let boxed = Some(Box::new(component) as _);
         if let Some((_, c)) = self.patch.iter_mut().find(|(id, _)| *id == to_set_id) {
             *c = boxed;
