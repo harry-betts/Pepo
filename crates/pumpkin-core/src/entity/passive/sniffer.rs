@@ -21,10 +21,13 @@ use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
     ai::goal::{
+        Controls, Goal,
         breed::BreedGoal, follow_parent::FollowParentGoal, look_around::RandomLookAroundGoal,
         look_at_entity::LookAtEntityGoal, swim::SwimGoal, tempt::TemptGoal,
         wander_around::WanderAroundGoal,
     },
+    ai::pathfinder::NavigatorGoal,
+    ai::util::land_random_pos,
     item::ItemEntity,
     mob::{Mob, MobEntity, drop_from_gift_loot_table},
     passive::animal::Animal,
@@ -99,6 +102,8 @@ impl SnifferEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            // Vanilla `SnifferAi` sniff / search / dig / rise / happy chain.
+            goal_selector.add_goal(1, Box::new(SnifferDigGoal::default()));
             goal_selector.add_goal(1, BreedGoal::new(1.0));
             goal_selector.add_goal(
                 2,
@@ -427,5 +432,187 @@ impl Mob for SnifferEntity {
 
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
         self.animal_interact(player, item_stack)
+    }
+}
+
+const SNIFFING_COOLDOWN_TICKS: i32 = 9600;
+const SEARCHING_MAX_TICKS: i32 = 600;
+const SPEED_WHEN_SNIFFING: f64 = 1.25;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum DigPhase {
+    #[default]
+    Sniffing,
+    Searching,
+    Digging,
+    Rising,
+    Happy,
+}
+
+/// Port of the vanilla `SnifferAi` sniff -> search -> dig -> rise -> happy behaviour chain
+/// (`Sniffing`, `Searching`, `Digging`, `FinishedDigging`, `FeelingHappy`) as one goal.
+#[derive(Default)]
+pub struct SnifferDigGoal {
+    phase: DigPhase,
+    ticks: i32,
+    duration: i32,
+    target: Option<BlockPos>,
+    cooldown_until: i64,
+}
+
+fn sniffer_of(mob: &dyn Mob) -> Option<&SnifferEntity> {
+    mob.cast_any().downcast_ref::<SnifferEntity>()
+}
+
+fn world_age(mob: &dyn Mob) -> i64 {
+    mob.get_entity().world.load().get_world_age() as i64
+}
+
+impl SnifferEntity {
+    fn can_sniff(&self) -> bool {
+        let entity = self.get_entity();
+        !self.is_panicking()
+            && !self.mob_entity.living_entity.is_in_water()
+            && !self.is_in_love()
+            && entity.on_ground.load(Ordering::Relaxed)
+            && !entity.has_vehicle()
+    }
+
+    /// Vanilla `Sniffer.calculateDigPosition`: up to five random land positions, first diggable.
+    fn calculate_dig_position(&self) -> Option<BlockPos> {
+        (0..5).find_map(|_| {
+            let pos = land_random_pos::get_pos(self, 10, 2)?;
+            let ground = BlockPos::floored(pos.x, pos.y, pos.z).down();
+            self.can_dig_at(ground).then_some(ground)
+        })
+    }
+}
+
+impl SnifferDigGoal {
+    fn enter(&mut self, sniffer: &SnifferEntity, phase: DigPhase, duration: i32) {
+        self.phase = phase;
+        self.ticks = 0;
+        self.duration = duration;
+        sniffer.transition_to(match phase {
+            DigPhase::Sniffing => SnifferState::Sniffing,
+            DigPhase::Searching => SnifferState::Searching,
+            DigPhase::Digging => SnifferState::Digging,
+            DigPhase::Rising => SnifferState::Rising,
+            DigPhase::Happy => SnifferState::FeelingHappy,
+        });
+    }
+}
+
+impl Goal for SnifferDigGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        let Some(sniffer) = sniffer_of(mob) else {
+            return false;
+        };
+        sniffer.get_state() == SnifferState::Idling
+            && !sniffer.is_baby()
+            && sniffer.can_sniff()
+            && world_age(mob) >= self.cooldown_until
+            && mob.get_random().random_range(0..40) == 0
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        let Some(sniffer) = sniffer_of(mob) else {
+            return false;
+        };
+        if self.duration < 0 {
+            return false;
+        }
+        match self.phase {
+            DigPhase::Sniffing | DigPhase::Searching => sniffer.can_sniff(),
+            DigPhase::Digging => sniffer.can_dig() && !sniffer.is_in_love(),
+            DigPhase::Rising | DigPhase::Happy => true,
+        }
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        let Some(sniffer) = sniffer_of(mob) else {
+            return;
+        };
+        self.target = None;
+        let duration = mob.get_random().random_range(40..=80);
+        self.enter(sniffer, DigPhase::Sniffing, duration);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        mob.get_mob_entity().steered().navigator().stop();
+        self.target = None;
+        if let Some(sniffer) = sniffer_of(mob)
+            && sniffer.get_state() != SnifferState::Idling
+        {
+            sniffer.transition_to(SnifferState::Idling);
+        }
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        let Some(sniffer) = sniffer_of(mob) else {
+            return;
+        };
+        self.ticks += 1;
+        match self.phase {
+            DigPhase::Sniffing => {
+                if self.ticks < self.duration {
+                    return;
+                }
+                if let Some(ground) = sniffer.calculate_dig_position() {
+                    self.target = Some(ground);
+                    let pos = mob.get_entity().pos.load();
+                    let dest = Vector3::new(
+                        f64::from(ground.0.x) + 0.5,
+                        f64::from(ground.0.y) + 1.0,
+                        f64::from(ground.0.z) + 0.5,
+                    );
+                    mob.get_mob_entity()
+                        .steered()
+                        .navigator()
+                        .set_progress(NavigatorGoal::new(pos, dest, SPEED_WHEN_SNIFFING));
+                    self.enter(sniffer, DigPhase::Searching, SEARCHING_MAX_TICKS);
+                } else {
+                    // Nothing to dig nearby: back to idling (the goal ends).
+                    self.duration = -1;
+                }
+            }
+            DigPhase::Searching => {
+                if self.ticks >= self.duration || mob.is_navigator_idle() {
+                    mob.get_mob_entity().steered().navigator().stop();
+                    if sniffer.can_dig() && sniffer.can_sniff() {
+                        let duration = mob.get_random().random_range(160..=180);
+                        self.enter(sniffer, DigPhase::Digging, duration);
+                    } else {
+                        self.duration = -1;
+                    }
+                }
+            }
+            DigPhase::Digging => {
+                if self.ticks >= self.duration {
+                    self.cooldown_until = world_age(mob) + i64::from(SNIFFING_COOLDOWN_TICKS);
+                    self.enter(sniffer, DigPhase::Rising, 40);
+                }
+            }
+            DigPhase::Rising => {
+                if self.ticks >= self.duration {
+                    sniffer.on_digging_complete(true);
+                    let duration = mob.get_random().random_range(40..=100);
+                    self.enter(sniffer, DigPhase::Happy, duration);
+                }
+            }
+            DigPhase::Happy => {
+                if self.ticks >= self.duration {
+                    self.duration = -1;
+                }
+            }
+        }
+    }
+
+    fn should_run_every_tick(&self) -> bool {
+        true
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::MOVE | Controls::LOOK | Controls::JUMP
     }
 }

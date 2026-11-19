@@ -4315,7 +4315,22 @@ impl World {
             && server.advanced_config.recipe.send_recipes
             && java_client.version.load() >= JavaMinecraftVersion::V_1_21_2
         {
-            let settings_packet = CRecipeBookSettings::default_closed();
+            // Vanilla `PlayerList.placeNewPlayer` sends the player's saved recipe book settings.
+            let [crafting, furnace, blast_furnace, smoker] = player
+                .recipe_book
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .settings();
+            let settings_packet = CRecipeBookSettings {
+                crafting_open: crafting[0],
+                crafting_filtering: crafting[1],
+                furnace_open: furnace[0],
+                furnace_filtering: furnace[1],
+                blast_furnace_open: blast_furnace[0],
+                blast_furnace_filtering: blast_furnace[1],
+                smoker_open: smoker[0],
+                smoker_filtering: smoker[1],
+            };
             if let Ok(data) = java_client.serialize_packet(&settings_packet) {
                 java_client.send_packet_now(data).await;
             }

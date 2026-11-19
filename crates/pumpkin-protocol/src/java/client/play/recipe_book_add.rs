@@ -956,6 +956,169 @@ fn write_dynamic_cooking_entry(
     Ok(())
 }
 
+/// Which recipe a `ClientboundPlaceGhostRecipePacket` displays.
+pub enum GhostRecipeDisplay<'a> {
+    Crafting(&'a CraftingRecipeTypes),
+    Cooking(&'a CookingRecipeType),
+    DynamicCrafting(&'a crate::codec::recipe::OwnedCraftingRecipe),
+    DynamicCooking(&'a crate::codec::recipe::OwnedCookingRecipeType),
+}
+
+fn station_item(key: &str) -> Result<&'static Item, WritingError> {
+    Item::from_registry_key(key)
+        .ok_or_else(|| WritingError::Message(format!("{key} item must exist")))
+}
+
+/// Writes only the `RecipeDisplay` of a recipe (no display id, group, category, requirements or flags),
+/// which is the payload of `ClientboundPlaceGhostRecipePacket`.
+pub(crate) fn write_ghost_recipe_display(
+    write: &mut impl Write,
+    display: &GhostRecipeDisplay<'_>,
+    version: JavaMinecraftVersion,
+) -> Result<(), WritingError> {
+    use crate::codec::recipe::{OwnedCookingRecipeType, OwnedCraftingRecipe};
+    match display {
+        GhostRecipeDisplay::Crafting(recipe) => {
+            let table = station_item("crafting_table")?;
+            match recipe {
+                CraftingRecipeTypes::CraftingShaped {
+                    pattern,
+                    key,
+                    result,
+                    ..
+                } => {
+                    let height = pattern.len() as i32;
+                    let width = pattern.first().map_or(0, |r| r.len()) as i32;
+                    write.write_var_int(&VarInt(RECIPE_DISPLAY_SHAPED))?;
+                    write.write_var_int(&VarInt(width))?;
+                    write.write_var_int(&VarInt(height))?;
+                    write.write_var_int(&VarInt(width * height))?;
+                    for row in *pattern {
+                        for ch in row.chars() {
+                            if let Some((_, ing)) = key.iter().find(|(k, _)| *k == ch)
+                                && ch != ' '
+                            {
+                                write_ingredient_slot_display(write, ing, version)?;
+                            } else {
+                                write_empty_slot_display(write, version)?;
+                            }
+                        }
+                    }
+                    write_result_slot_display(write, result, version)?;
+                    write_item_slot_display(write, table, version)?;
+                }
+                CraftingRecipeTypes::CraftingShapeless {
+                    ingredients,
+                    result,
+                    ..
+                } => {
+                    write.write_var_int(&VarInt(RECIPE_DISPLAY_SHAPELESS))?;
+                    write.write_var_int(&VarInt(ingredients.len() as i32))?;
+                    for ing in *ingredients {
+                        write_ingredient_slot_display(write, ing, version)?;
+                    }
+                    write_result_slot_display(write, result, version)?;
+                    write_item_slot_display(write, table, version)?;
+                }
+                CraftingRecipeTypes::CraftingTransmute {
+                    input,
+                    material,
+                    result,
+                    ..
+                } => {
+                    write.write_var_int(&VarInt(RECIPE_DISPLAY_SHAPELESS))?;
+                    write.write_var_int(&VarInt(2))?;
+                    write_ingredient_slot_display(write, input, version)?;
+                    write_ingredient_slot_display(write, material, version)?;
+                    write_result_slot_display(write, result, version)?;
+                    write_item_slot_display(write, table, version)?;
+                }
+                CraftingRecipeTypes::CraftingDecoratedPot { .. }
+                | CraftingRecipeTypes::CraftingSpecial => {
+                    return Err(WritingError::Message(
+                        "recipe has no displayable ghost recipe".into(),
+                    ));
+                }
+            }
+        }
+        GhostRecipeDisplay::Cooking(recipe) => {
+            let (cooking, station) = match recipe {
+                CookingRecipeType::Smelting(r) => (r, "furnace"),
+                CookingRecipeType::Blasting(r) => (r, "blast_furnace"),
+                CookingRecipeType::Smoking(r) => (r, "smoker"),
+                CookingRecipeType::CampfireCooking(r) => (r, "campfire"),
+            };
+            write.write_var_int(&VarInt(RECIPE_DISPLAY_FURNACE))?;
+            write_ingredient_slot_display(write, &cooking.ingredient, version)?;
+            write_any_fuel_slot_display(write, version)?;
+            write_result_slot_display(write, &cooking.result, version)?;
+            write_item_slot_display(write, station_item(station)?, version)?;
+            write.write_var_int(&VarInt(cooking.cookingtime))?;
+            write.write_f32_be(cooking.experience)?;
+        }
+        GhostRecipeDisplay::DynamicCrafting(recipe) => {
+            let table = station_item("crafting_table")?;
+            match recipe {
+                OwnedCraftingRecipe::Shaped {
+                    pattern,
+                    key,
+                    result,
+                    ..
+                } => {
+                    let height = pattern.len() as i32;
+                    let width = pattern.first().map_or(0, String::len) as i32;
+                    write.write_var_int(&VarInt(RECIPE_DISPLAY_SHAPED))?;
+                    write.write_var_int(&VarInt(width))?;
+                    write.write_var_int(&VarInt(height))?;
+                    write.write_var_int(&VarInt(width * height))?;
+                    for row in pattern {
+                        for ch in row.chars() {
+                            if let Some((_, ing)) = key.iter().find(|(k, _)| *k == ch)
+                                && ch != ' '
+                            {
+                                write_dynamic_ingredient_slot_display(write, ing, version)?;
+                            } else {
+                                write_empty_slot_display(write, version)?;
+                            }
+                        }
+                    }
+                    write_dynamic_result_slot_display(write, result, version)?;
+                    write_item_slot_display(write, table, version)?;
+                }
+                OwnedCraftingRecipe::Shapeless {
+                    ingredients,
+                    result,
+                    ..
+                } => {
+                    write.write_var_int(&VarInt(RECIPE_DISPLAY_SHAPELESS))?;
+                    write.write_var_int(&VarInt(ingredients.len() as i32))?;
+                    for ing in ingredients {
+                        write_dynamic_ingredient_slot_display(write, ing, version)?;
+                    }
+                    write_dynamic_result_slot_display(write, result, version)?;
+                    write_item_slot_display(write, table, version)?;
+                }
+            }
+        }
+        GhostRecipeDisplay::DynamicCooking(recipe) => {
+            let (cooking, station) = match recipe {
+                OwnedCookingRecipeType::Smelting(r) => (r, "furnace"),
+                OwnedCookingRecipeType::Blasting(r) => (r, "blast_furnace"),
+                OwnedCookingRecipeType::Smoking(r) => (r, "smoker"),
+                OwnedCookingRecipeType::CampfireCooking(r) => (r, "campfire"),
+            };
+            write.write_var_int(&VarInt(RECIPE_DISPLAY_FURNACE))?;
+            write_dynamic_ingredient_slot_display(write, &cooking.ingredient, version)?;
+            write_any_fuel_slot_display(write, version)?;
+            write_dynamic_result_slot_display(write, &cooking.result, version)?;
+            write_item_slot_display(write, station_item(station)?, version)?;
+            write.write_var_int(&VarInt(cooking.cooking_time))?;
+            write.write_f32_be(cooking.experience)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

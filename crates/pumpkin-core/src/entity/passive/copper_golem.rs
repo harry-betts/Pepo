@@ -18,6 +18,7 @@ use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
+        transport_items_between_containers::TransportItemsBetweenContainersGoal,
         wander_around::WanderAroundGoal,
     },
     custom_sound::CustomSound,
@@ -153,12 +154,19 @@ impl CopperGolemEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
-            goal_selector.add_goal(1, Box::new(WanderAroundGoal::new(1.0)));
+            // Vanilla `CopperGolemAi` idle activity: item transport first, strolling only while it is cooling down.
             goal_selector.add_goal(
-                2,
+                1,
+                Box::new(TransportItemsBetweenContainersGoal::new(Arc::downgrade(
+                    &mob_arc,
+                ))),
+            );
+            goal_selector.add_goal(2, Box::new(WanderAroundGoal::new(1.0)));
+            goal_selector.add_goal(
+                3,
                 LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 6.0),
             );
-            goal_selector.add_goal(3, Box::new(RandomLookAroundGoal::default()));
+            goal_selector.add_goal(4, Box::new(RandomLookAroundGoal::default()));
         };
 
         mob_arc

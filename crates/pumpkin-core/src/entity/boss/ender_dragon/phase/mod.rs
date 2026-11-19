@@ -107,6 +107,7 @@ impl EnderDragonPhase {
                 | Self::SitAttacking
                 | Self::SitBreathing
                 | Self::TakingOff
+                | Self::Hovering
         )
     }
 

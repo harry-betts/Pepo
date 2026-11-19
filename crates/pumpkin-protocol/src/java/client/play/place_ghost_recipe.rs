@@ -31,3 +31,21 @@ impl ClientPacket for CPlaceGhostRecipe<'_> {
         Ok(())
     }
 }
+
+/// Vanilla `ClientboundPlaceGhostRecipePacket` (1.21.2+): container id plus the full `RecipeDisplay`.
+#[java_packet(PLACE_GHOST_RECIPE)]
+pub struct CPlaceGhostRecipeDisplay<'a> {
+    pub window_id: u8,
+    pub display: super::recipe_book_add::GhostRecipeDisplay<'a>,
+}
+
+impl ClientPacket for CPlaceGhostRecipeDisplay<'_> {
+    fn write_packet_data(
+        &self,
+        mut write: impl std::io::Write,
+        version: &JavaMinecraftVersion,
+    ) -> Result<(), crate::ser::WritingError> {
+        write.write_container_id(&crate::VarInt(i32::from(self.window_id)), version)?;
+        super::recipe_book_add::write_ghost_recipe_display(&mut write, &self.display, *version)
+    }
+}

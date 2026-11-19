@@ -197,6 +197,29 @@ pub fn select_craft_ingredients(
     allocate_ingredients(ingredients, main_inventory.as_slice(), craft_count)
 }
 
+/// Like [`compute_biggest_craftable`] but over an explicit stack pool (vanilla `StackedItemContents`
+/// holding the player's inventory plus the current input slots).
+pub fn compute_biggest_craftable_in(
+    ingredients: &[GenericIngredient<'_>],
+    stacks: &[ItemStack],
+) -> u8 {
+    for amount in (1u8..=64).rev() {
+        if allocate_ingredients(ingredients, stacks, amount).is_some() {
+            return amount;
+        }
+    }
+    0
+}
+
+/// Like [`select_craft_ingredients`] but over an explicit stack pool.
+pub fn select_craft_ingredients_in(
+    ingredients: &[GenericIngredient<'_>],
+    stacks: &[ItemStack],
+    craft_count: u8,
+) -> Option<Vec<ItemStack>> {
+    allocate_ingredients(ingredients, stacks, craft_count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

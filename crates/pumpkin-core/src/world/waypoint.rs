@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use pumpkin_protocol::java::client::play::{CWaypoint, WaypointOperation, WaypointTarget};
+use pumpkin_data::attributes::Attributes;
 use pumpkin_util::GameMode;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::Vector2;
@@ -34,6 +35,8 @@ struct Snap {
     block: BlockPos,
     chunk: Vector2<i32>,
     spectator: bool,
+    /// `isTransmittingWaypoint` (transmit range > 0; the crouch modifier zeroes it).
+    transmitting: bool,
 }
 
 #[derive(Default)]
@@ -49,7 +52,19 @@ fn snap(player: &Player) -> Snap {
         block: entity.block_pos.load(),
         chunk: entity.chunk_pos.load(),
         spectator: player.gamemode.load() == GameMode::Spectator,
+        transmitting: transmit_range(player) > 0.0,
     }
+}
+
+/// `WAYPOINT_TRANSMIT_RANGE` with `ServerPlayer.updatePlayerAttributes`' crouch modifier
+/// (`waypoint_transmit_range_crouch`, add_multiplied_total -1) applied.
+fn transmit_range(player: &Player) -> f64 {
+    if player.get_entity().is_sneaking() {
+        return 0.0;
+    }
+    player
+        .living_entity
+        .get_attribute_value(&Attributes::WAYPOINT_TRANSMIT_RANGE)
 }
 
 /// Whether `player` can show a locator bar (a Java client new enough to know the packet).
@@ -68,11 +83,17 @@ fn chessboard(a: Vector2<i32>, b: Vector2<i32>) -> i32 {
     (a.x - b.x).abs().max((a.y - b.y).abs())
 }
 
+/// `ChunkTrackingView.isInViewDistance` (`isWithinDistance(.., includeOuterChunksAdjacentToViewBorder = false)`):
+/// one chunk of slack, unlike the outer-inclusive `Cylindrical::is_within_distance` used for chunk sending.
 fn chunk_visible(receiver: &Player, chunk: Vector2<i32>) -> bool {
-    receiver
-        .watched_section
-        .load()
-        .is_within_distance(chunk.x, chunk.y)
+    let view = receiver.watched_section.load();
+    let vd = i64::from(view.view_distance.get());
+    if vd == 1 {
+        return false;
+    }
+    let dx = (i64::from(chunk.x - view.center.x).abs() - 1).max(0);
+    let dz = (i64::from(chunk.y - view.center.y).abs() - 1).max(0);
+    dx * dx + dz * dz < vd * vd
 }
 
 fn azimuth(receiver: &Player, source: &Player) -> f32 {
@@ -100,8 +121,23 @@ fn step(existing: Option<Conn>, receiver: &Player, source: &Player) -> Option<Co
     let src_block = src.block_pos.load();
     let src_chunk = src.chunk_pos.load();
     // `WaypointTransmitter.doesSourceIgnoreReceiver`: a spectator receiver never ignores; a spectator source does.
-    let ignore = receiver.gamemode.load() != GameMode::Spectator
-        && source.gamemode.load() == GameMode::Spectator;
+    // Plus `isTransmittingWaypoint` (a source that stopped transmitting loses every connection) and, for a
+    // non-spectator receiver, the `min(transmit, receive)` range check.
+    let receiver_spectator = receiver.gamemode.load() == GameMode::Spectator;
+    let ignore = transmit_range(source) <= 0.0
+        || (!receiver_spectator
+            && (source.gamemode.load() == GameMode::Spectator || {
+                let a = receiver.get_entity().pos.load();
+                let b = src.pos.load();
+                let d = a.sub(&b);
+                let dist = (d.x * d.x + d.y * d.y + d.z * d.z).sqrt() as f32;
+                let range = transmit_range(source).min(
+                    receiver
+                        .living_entity
+                        .get_attribute_value(&Attributes::WAYPOINT_RECEIVE_RANGE),
+                );
+                f64::from(dist) >= range
+            }));
     let visible = |c: Vector2<i32>| chunk_visible(receiver, c);
     let far = || {
         let a = receiver.get_entity().pos.load();
@@ -167,7 +203,8 @@ fn step(existing: Option<Conn>, receiver: &Player, source: &Player) -> Option<Co
         existing = None;
     }
     debug_assert!(existing.is_none());
-    if ignore {
+    // `LivingEntity.makeWaypointConnectionWith`: nothing for a source that has not finished its first tick.
+    if ignore || src.first_tick.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
     let conn = if far() {

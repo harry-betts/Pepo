@@ -70,6 +70,12 @@ impl RecipeBook {
         self.highlight.retain(|highlighted| *highlighted != id);
     }
 
+    /// `[open, filtering]` per book type (crafting, furnace, blast furnace, smoker), for `CRecipeBookSettings`.
+    #[must_use]
+    pub const fn settings(&self) -> [[bool; 2]; 4] {
+        self.settings
+    }
+
     pub fn set_setting(&mut self, book_type: i32, open: bool, filtering: bool) {
         if let Some(slot) = usize::try_from(book_type)
             .ok()

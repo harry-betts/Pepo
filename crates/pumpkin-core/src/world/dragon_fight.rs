@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use pumpkin_data::{Block, entity::EntityType, world::WorldEvent};
 use pumpkin_util::{
-    math::{position::BlockPos, vector2::Vector2, vector3::Vector3},
+    math::{boundingbox::BoundingBox, position::BlockPos, vector2::Vector2, vector3::Vector3},
     text::TextComponent,
 };
 use pumpkin_world::world::BlockFlags;
@@ -180,8 +180,11 @@ impl DragonFight {
 
         // 3. Respawn sequence
         if let Some(stage) = fight.respawn_stage {
-            fight.tick_respawn_stage(world, stage);
+            // Vanilla `respawnTime++` is evaluated before the stage tick, so a stage change inside it
+            // (which resets the time to 0) is not followed by an increment.
+            let time = fight.respawn_time;
             fight.respawn_time += 1;
+            fight.tick_respawn_stage(world, stage, time);
             return;
         }
 
@@ -598,20 +601,32 @@ impl DragonFight {
         let mut crystals = Vec::new();
 
         for (dx, dz) in offsets {
+            // Vanilla `getEntitiesOfClass(EndCrystal, AABB(pos))`: any crystal whose box touches the block.
             let target_pos = BlockPos::new(center.0.x + dx, center.0.y, center.0.z + dz);
-            let found = entities.iter().find(|e| {
-                if e.get_entity().entity_type != &EntityType::END_CRYSTAL {
-                    return false;
+            let block_box = BoundingBox::new(
+                Vector3::new(
+                    target_pos.0.x as f64,
+                    target_pos.0.y as f64,
+                    target_pos.0.z as f64,
+                ),
+                Vector3::new(
+                    target_pos.0.x as f64 + 1.0,
+                    target_pos.0.y as f64 + 1.0,
+                    target_pos.0.z as f64 + 1.0,
+                ),
+            );
+            let mut found_any = false;
+            for e in entities.iter() {
+                let en = e.get_entity();
+                if en.entity_type == &EntityType::END_CRYSTAL
+                    && !en.is_removed()
+                    && block_box.intersects(&en.bounding_box.load())
+                {
+                    found_any = true;
+                    crystals.push(en.entity_uuid);
                 }
-                let pos = e.get_entity().pos.load();
-                (pos.x - (target_pos.0.x as f64 + 0.5)).abs() < 1.5
-                    && (pos.y - target_pos.0.y as f64).abs() < 1.5
-                    && (pos.z - (target_pos.0.z as f64 + 0.5)).abs() < 1.5
-            });
-
-            if let Some(crystal) = found {
-                crystals.push(crystal.get_entity().entity_uuid);
-            } else {
+            }
+            if !found_any {
                 return;
             }
         }
@@ -666,8 +681,7 @@ impl DragonFight {
     }
 
     #[expect(clippy::too_many_lines)]
-    fn tick_respawn_stage(&mut self, world: &Arc<World>, stage: DragonRespawnStage) {
-        let time = self.respawn_time;
+    fn tick_respawn_stage(&mut self, world: &Arc<World>, stage: DragonRespawnStage, time: i32) {
         let origin_y = self.origin.0.y + DRAGON_SPAWN_Y;
         let origin_target = BlockPos::new(self.origin.0.x, origin_y, self.origin.0.z);
 
@@ -731,11 +745,9 @@ impl DragonFight {
                                             spike.height + dy,
                                             spike.center_z + dz,
                                         );
+                                        // Vanilla `removeBlock` over the whole cube; the pillar is rebuilt below.
                                         let block = world.get_block(&pos);
-                                        if block != &Block::BEDROCK
-                                            && block != &Block::OBSIDIAN
-                                            && block != &Block::AIR
-                                        {
+                                        if block != &Block::AIR {
                                             world.set_block_state(
                                                 &pos,
                                                 Block::AIR.default_state.id,
@@ -775,25 +787,9 @@ impl DragonFight {
                 } else if time >= 80 {
                     world.sync_world_event(WorldEvent::AnimationDragonSummonRoar, origin_target, 0);
                 } else if time == 0 {
-                    let spikes = Self::get_spikes();
-                    for spike in &spikes {
-                        let (min_x, min_y, min_z, max_x, max_y, max_z) = spike.top_bounding_box();
-                        for entity in entities.iter() {
-                            if entity.get_entity().entity_type == &EntityType::END_CRYSTAL {
-                                let p = entity.get_entity().pos.load();
-                                if p.x >= min_x
-                                    && p.x <= max_x
-                                    && p.y >= min_y
-                                    && p.y <= max_y
-                                    && p.z >= min_z
-                                    && p.z <= max_z
-                                    && let Some(crystal) =
-                                        entity.cast_any().downcast_ref::<EndCrystalEntity>()
-                                {
-                                    crystal.set_beam_target(Some(origin_target));
-                                }
-                            }
-                        }
+                    // 26.x: the crystals of the respawn, not those on top of the pillars.
+                    for crystal in &live_crystals {
+                        crystal.set_beam_target(Some(origin_target));
                     }
                 } else if time < 5 {
                     world.sync_world_event(WorldEvent::AnimationDragonSummonRoar, origin_target, 0);
@@ -804,6 +800,31 @@ impl DragonFight {
     }
 
     fn regenerate_spike(world: &Arc<World>, spike: &EndSpike) {
+        // Vanilla `EndSpikeFeature.placeSpike`: obsidian column below the top, air above y 65.
+        let radius = spike.radius;
+        for x in (spike.center_x - radius)..=(spike.center_x + radius) {
+            for z in (spike.center_z - radius)..=(spike.center_z + radius) {
+                for y in (spike.height - 10)..=(spike.height + 10) {
+                    let dx = f64::from(x - spike.center_x);
+                    let dz = f64::from(z - spike.center_z);
+                    let dist_sq = dx * dx + dz * dz;
+                    let pos = BlockPos::new(x, y, z);
+                    if dist_sq <= f64::from(radius * radius + 1) && y < spike.height {
+                        world.set_block_state(
+                            &pos,
+                            Block::OBSIDIAN.default_state.id,
+                            BlockFlags::NOTIFY_ALL,
+                        );
+                    } else if y > 65 {
+                        world.set_block_state(
+                            &pos,
+                            Block::AIR.default_state.id,
+                            BlockFlags::NOTIFY_ALL,
+                        );
+                    }
+                }
+            }
+        }
         let bedrock_pos = BlockPos::new(spike.center_x, spike.height, spike.center_z);
         world.set_block_state(
             &bedrock_pos,
@@ -835,10 +856,10 @@ impl DragonFight {
                             pumpkin_data::block_properties::OakFenceLikeProperties::default(
                                 &Block::IRON_BARS,
                             );
-                        props.north = x_edge && dz != 2;
-                        props.south = x_edge && dz != -2;
-                        props.west = z_edge && dx != 2;
-                        props.east = z_edge && dx != -2;
+                        props.north = x_edge && dz != -2;
+                        props.south = x_edge && dz != 2;
+                        props.west = z_edge && dx != -2;
+                        props.east = z_edge && dx != 2;
 
                         let bar_state = props.to_state_id(&Block::IRON_BARS);
                         world.set_block_state(
@@ -866,7 +887,9 @@ impl DragonFight {
         );
         let crystal = Arc::new(EndCrystalEntity::new(entity));
         crystal.set_show_bottom(true);
-        crystal.set_invulnerable(false);
+        // Spike config of the respawn: `crystalInvulnerable = true`, beam target (0, 128, 0).
+        crystal.set_invulnerable(true);
+        crystal.set_beam_target(Some(BlockPos::new(0, 128, 0)));
         world.spawn_entity_non_save(crystal);
     }
 
