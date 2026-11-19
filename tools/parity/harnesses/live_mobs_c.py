@@ -189,22 +189,8 @@ def itms13g_bundle_click_sounds(S):
     S.watch(bot, None, "slot.36", "slot.37", mode="seq", events=("sound",), event_ignore=("pitch", "seed"))
 
 
-def dbg_hive(S):
-    S.rules(difficulty="normal", time=DAY)
-    w = watcher(S, 0.5, -7.5, "Hv")
-    def hive(x, z, nbt, facing="north"):
-        S.block(x, 0, z, f'beehive[facing={facing},honey_level=0]{{bees:[{{entity_data:{{id:"minecraft:bee",{nbt}{P}}},ticks_in_hive:0,min_ticks_in_hive:40}}]}}')
-    hive(-6, 3, "HasNectar:1b,")
-    hive(0, 3, "")
-    hive(6, 3, "HasNectar:1b,", "south")
-    S.watch(w, None, S.blk(-6, 0, 3), S.blk(0, 0, 3), S.blk(6, 0, 3), mode="final")
-    S.watch(w, "bee#1", "present", mode="ever")
-    S.watch(w, "bee#2", "present", mode="ever")
-    S.watch(w, "bee#3", "present", mode="ever")
-
 
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
-    ("dbg_hive", dbg_hive, 130),
     ("itms13g_bundle_click_sounds", itms13g_bundle_click_sounds, 30),
     ("itms13c_bundle_use_drops", itms13c_bundle_use_drops, 60),
     ("itms09_ominous_bottle", itms09_ominous_bottle, 60),
