@@ -1264,6 +1264,9 @@ impl DispenserBlock {
             living.send_equipment_changes(&[(slot.clone(), stack)]);
             let pos = entity.get_entity().pos.load();
             ctx.world.emit_game_event(GameEvent::Equip.name(), pos);
+            // Vanilla `LivingEntity.onEquipItem` plays the equip sound at the entity in its own sound source
+            // (players: PLAYERS, mobs and armor stands: their entity type's source).
+            let category = entity.sound_source();
             if let Some(mob) = entity.get_mob() {
                 let mob_entity = mob.get_mob_entity();
                 mob_entity.set_guaranteed_drop(slot);
@@ -1271,14 +1274,11 @@ impl DispenserBlock {
                     .persistence_required
                     .store(true, std::sync::atomic::Ordering::Relaxed);
                 match mob.get_equip_sound(slot) {
-                    Some(sound) => ctx.world.play_sound(sound, SoundCategory::Neutral, &pos),
-                    None => ctx
-                        .world
-                        .play_sound_event(&equip_sound, SoundCategory::Blocks, &pos),
+                    Some(sound) => ctx.world.play_sound(sound, category, &pos),
+                    None => ctx.world.play_sound_event(&equip_sound, category, &pos),
                 }
             } else {
-                ctx.world
-                    .play_sound_event(&equip_sound, SoundCategory::Blocks, &pos);
+                ctx.world.play_sound_event(&equip_sound, category, &pos);
             }
 
             return true;
