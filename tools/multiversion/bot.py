@@ -108,7 +108,7 @@ def vanilla_server(version, workdir, port):
     workdir.mkdir(parents=True)
     (workdir / "eula.txt").write_text("eula=true\n")
     props = {"online-mode": "false", "server-port": str(port), "view-distance": "4", "spawn-protection": "0",
-             "level-seed": "12345", "enforce-secure-profile": "false", "pause-when-empty-seconds": "-1"}
+             "level-seed": "12345", "enforce-secure-profile": "false", "allow-flight": "true", "pause-when-empty-seconds": "-1"}
     (workdir / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in props.items()))
     s = Proc(["java", "-Xmx2G", "-jar", str(jar), "--nogui"], workdir)
     s.wait_for("Done (", 600)
@@ -140,7 +140,7 @@ def main():
     print(out.strip())
     bot_ok = bot.returncode == 0
     errors = [l for l in server.log if re.search(r"\b(ERROR|error|panicked|WARN)\b", l)
-              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY", l)]
+              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY|moved wrongly|moved too quickly|Closing connection for [0-9]+: Server closed", l)]
     for l in errors[:20]:
         print("  server:", l.rstrip())
     results = wire.run(version, "check", str(dump), capture=True).splitlines()

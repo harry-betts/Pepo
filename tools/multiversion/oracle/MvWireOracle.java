@@ -85,15 +85,39 @@ public class MvWireOracle {
         java.util.concurrent.Executor ex = Runnable::run;
         var pending = net.minecraft.tags.TagLoader.loadTagsForExistingRegistries(rm, layers.getLayer(net.minecraft.server.RegistryLayer.STATIC));
         var lookups = net.minecraft.tags.TagLoader.buildUpdatedLookups(layers.getAccessForLoading(worldLayer), pending);
-        var world = (net.minecraft.core.RegistryAccess.Frozen) net.minecraft.resources.RegistryDataLoader.load(rm, lookups, worldRegs, ex).join();
+        var world = load(rm, lookups, worldRegs, ex);
         layers = layers.replaceFrom(worldLayer, world);
         var l2 = net.minecraft.tags.TagLoader.buildUpdatedLookups(layers.getAccessForLoading(net.minecraft.server.RegistryLayer.DIMENSIONS), pending);
-        var dims = net.minecraft.resources.RegistryDataLoader.load(rm, l2, net.minecraft.resources.RegistryDataLoader.DIMENSION_REGISTRIES, ex).join();
+        var dims = load(rm, l2, net.minecraft.resources.RegistryDataLoader.DIMENSION_REGISTRIES, ex);
         layers = layers.replaceFrom(net.minecraft.server.RegistryLayer.DIMENSIONS, dims);
         for (var pt : pending) pt.apply();
         var acc = layers.compositeAccess();
-        for (var pc : BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(acc)) pc.apply();
+        try {
+            Object init = BuiltInRegistries.class.getField("DATA_COMPONENT_INITIALIZERS").get(null);
+            for (Object pc : (Iterable<?>) init.getClass().getMethod("build", net.minecraft.core.HolderLookup.Provider.class).invoke(init, acc)) {
+                var ap = pc.getClass().getMethod("apply");
+                ap.setAccessible(true);
+                ap.invoke(pc);
+            }
+        } catch (NoSuchFieldException ignored) { } // 1.21.x binds default components in the static initialisers
         return acc;
+    }
+
+    /** RegistryDataLoader.load: 26.x takes an executor and returns a future, 1.21.x loads synchronously. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static net.minecraft.core.RegistryAccess.Frozen load(Object rm, List lookups, List regs, java.util.concurrent.Executor ex) throws Exception {
+        Class<?> c = net.minecraft.resources.RegistryDataLoader.class;
+        for (var m : c.getMethods()) {
+            if (!m.getName().equals("load") || !java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
+            Class<?>[] t = m.getParameterTypes();
+            if (t.length == 4 && t[3] == java.util.concurrent.Executor.class) {
+                return (net.minecraft.core.RegistryAccess.Frozen) ((java.util.concurrent.CompletableFuture<?>) m.invoke(null, rm, lookups, regs, ex)).join();
+            }
+            if (t.length == 3 && t[0].isInstance(rm) && t[1] == List.class) {
+                return (net.minecraft.core.RegistryAccess.Frozen) m.invoke(null, rm, lookups, regs);
+            }
+        }
+        throw new NoSuchMethodException("RegistryDataLoader.load");
     }
 
     public static void main(String[] a) throws Exception {
