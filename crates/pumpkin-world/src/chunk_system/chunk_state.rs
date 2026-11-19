@@ -297,6 +297,9 @@ impl Chunk {
 
         let proto_chunk = *proto_chunk_box;
 
+        let spawn_structures = crate::generation::structure::spawn_overrides::collect_spawn_structures(
+            &proto_chunk,
+        );
         let sections = Self::build_level_sections(&proto_chunk, dimension);
         let heightmaps = Self::build_level_heightmaps(&proto_chunk, dimension.min_y);
 
@@ -338,6 +341,13 @@ impl Chunk {
             inhabited_time: AtomicU64::new(0),
             custom_data: Mutex::new(NbtCompound::new()),
         };
+        if let Some(tag) = spawn_structures {
+            chunk.set_custom_data(
+                crate::generation::structure::spawn_overrides::NAMESPACE,
+                crate::generation::structure::spawn_overrides::KEY,
+                tag,
+            );
+        }
 
         *self = Self::Level(Arc::new(chunk));
     }
