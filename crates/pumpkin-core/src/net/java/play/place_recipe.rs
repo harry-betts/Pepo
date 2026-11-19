@@ -321,6 +321,32 @@ impl JavaClient {
 
         let biggest = compute_biggest_craftable_in(&active_ingredients, &pool);
         if biggest == 0 {
+            // Vanilla ignores place requests for recipes the player has not unlocked, so a sweep over ids must not
+            // wipe the grid for them. Pumpkin does not gate placement on the book (it advertises every recipe), so
+            // only this clear+ghost path is skipped; recipes that are craftable still place.
+            let recipe_key: Option<&str> = match &source {
+                Source::Crafting(
+                    CraftingRecipeTypes::CraftingShaped { result, .. }
+                    | CraftingRecipeTypes::CraftingShapeless { result, .. }
+                    | CraftingRecipeTypes::CraftingTransmute { result, .. },
+                ) => Some(result.id),
+                Source::Cooking(
+                    CookingRecipeType::Smelting(r)
+                    | CookingRecipeType::Blasting(r)
+                    | CookingRecipeType::Smoking(r)
+                    | CookingRecipeType::CampfireCooking(r),
+                ) => Some(r.recipe_id),
+                _ => None,
+            };
+            if let Some(key) = recipe_key
+                && !player
+                    .recipe_book
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .contains(key)
+            {
+                return;
+            }
             // Vanilla `tryPlaceRecipe`: cannot craft -> clear the grid and show the ghost recipe.
             clear_grid();
             let display = match &source {
