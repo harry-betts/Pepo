@@ -836,10 +836,22 @@ impl EntityBase for ItemDisplayEntity {
             _ => "none",
         };
         nbt.put_string("item_display", display_mode_str.to_string());
+        let item = self.get_item();
+        if !item.is_empty() {
+            let mut item_nbt = NbtCompound::new();
+            item.write_item_stack(&mut item_nbt);
+            nbt.put_compound("item", item_nbt);
+        }
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         self.display.read_display_nbt(nbt);
+        if let Some(stack) = nbt
+            .get_compound("item")
+            .and_then(ItemStack::read_item_stack)
+        {
+            self.set_item(stack);
+        }
         if let Some(mode_str) = nbt.get_string("item_display") {
             let mode = match mode_str {
                 "thirdperson_lefthand" => 1,
@@ -1113,7 +1125,11 @@ impl EntityBase for TextDisplayEntity {
         if let Some(bg) = nbt.get_int("background") {
             self.background.store(bg, Ordering::Relaxed);
         }
-        if let Some(opacity) = nbt.get_byte("text_opacity") {
+        // Vanilla's byte codec also accepts wider numbers (`text_opacity:200` wraps to -56).
+        if let Some(opacity) = nbt
+            .get_byte("text_opacity")
+            .or_else(|| nbt.get_int("text_opacity").map(|v| v as i8))
+        {
             self.text_opacity.store(opacity, Ordering::Relaxed);
         }
 

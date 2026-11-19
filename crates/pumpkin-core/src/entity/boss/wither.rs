@@ -70,6 +70,7 @@ pub struct WitherEntity {
     pub bossbar_uuid: Uuid,
     pub bossbar_players: Mutex<Vec<Uuid>>,
     bossbar_progress: AtomicCell<f32>,
+    bossbar_sent_progress: AtomicCell<f32>,
     pub dropped_loot: AtomicBool,
 }
 
@@ -87,6 +88,7 @@ impl WitherEntity {
             bossbar_uuid: Uuid::new_v4(),
             bossbar_players: Mutex::new(Vec::new()),
             bossbar_progress: AtomicCell::new(1.0),
+            bossbar_sent_progress: AtomicCell::new(1.0),
             dropped_loot: AtomicBool::new(false),
         };
         let mob_arc = Arc::new(wither);
@@ -312,9 +314,12 @@ impl WitherEntity {
             bossbar_players.retain(|u| u != uid);
         }
 
-        for player in players.iter() {
-            if bossbar_players.contains(&player.gameprofile.id) {
-                player.update_bossbar_health(&self.bossbar_uuid, progress);
+        // Vanilla `ServerBossEvent.setProgress` only broadcasts when the value changed.
+        if self.bossbar_sent_progress.swap(progress) != progress {
+            for player in players.iter() {
+                if bossbar_players.contains(&player.gameprofile.id) {
+                    player.update_bossbar_health(&self.bossbar_uuid, progress);
+                }
             }
         }
     }
