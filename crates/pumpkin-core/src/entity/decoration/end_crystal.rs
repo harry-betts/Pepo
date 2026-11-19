@@ -95,10 +95,9 @@ impl EntityBase for EndCrystalEntity {
             world.explode(pos, 6.0, crate::world::ExplosionInteraction::Block);
         }
 
-        if let Some(ref fight_mutex) = world.dragon_fight
-            && let Ok(mut fight) = fight_mutex.lock()
-        {
-            fight.on_crystal_destroyed(&world, self.entity.entity_uuid);
+        if world.dragon_fight.is_some() {
+            // Deferred to the fight tick: the fight's own tick explodes crystals while holding its lock.
+            crate::world::dragon_fight::DragonFight::queue_crystal_destroyed(self.entity.entity_uuid);
         }
 
         true

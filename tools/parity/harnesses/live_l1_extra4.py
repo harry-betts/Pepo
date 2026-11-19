@@ -8,6 +8,7 @@ sees gets a `<type>#<n>` label, needed when the bot is far from the scenario ori
 module-level `DATAPACKS = {pack name: {relative path: text}}` (written into both worlds before the servers start).
 Unverified guesses are listed in each docstring."""
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -222,7 +223,7 @@ def itms11g_dispenser_elytra(S):
 
 SCENARIOS = [
     ("mob17d_monument_guardians", mob17d_monument_guardians, 3200),
-    ("mob12d_dragon_respawn_crystals", mob12d_dragon_respawn_crystals, 1500),
+    ("mob12d_dragon_respawn_crystals", mob12d_dragon_respawn_crystals, int(os.environ.get("MOB12D_TICKS", "1500"))),
     ("itms11f_item_durability_advancement", itms11f_item_durability_advancement, 30),
     ("itms11g_dispenser_elytra", itms11g_dispenser_elytra, 25),
 ]
