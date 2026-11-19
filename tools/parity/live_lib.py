@@ -131,6 +131,7 @@ class Scenario:
         self.time = None
         self.n = 0
         self.extent = (-32, -32, 32, 32)      # force-loaded rectangle around the origin (blocks)
+        self.near_any = False                 # True: every entity a bot sees gets a `<type>#<n>` label (bot teleported far from the origin / into another dimension)
 
     # coordinates are relative to the scenario origin (ox, Y0, oz)
     def abs(self, x, y, z):
@@ -300,13 +301,20 @@ def _level_data_version(level_dat):
 class VanillaDriver:
     side = "vanilla"
 
-    def __init__(self, root):
+    def __init__(self, root, packs=None):
+        packs = packs or {}
+        for name, files in packs.items():           # module.DATAPACKS = {name: {relative path: text}}, same pack on both sides
+            for rel, text in files.items():
+                f = Path(root) / "world" / "datapacks" / name / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(text)
+        enabled = {"initial-enabled-packs": ",".join(["vanilla"] + [f"file/{n}" for n in packs])} if packs else {}
         self.srv = vanilla_world.Server(
             root, SEED, seeded_random=SEED, extra_jvm=["-Dparity.playerstep=1"],
             jvm_args=[f"-Xmx{os.environ.get('PARITY_XMX', '1536m')}", "-XX:+UseG1GC"],
             extra_props={"pause-when-empty-seconds": "-1", "white-list": "false", "enforce-whitelist": "false",
                          "network-compression-threshold": "-1", "max-players": "50", "view-distance": "4",
-                         "simulation-distance": "4", "player-idle-timeout": "0"})
+                         "simulation-distance": "4", "player-idle-timeout": "0", **enabled})
         self.root = Path(root)
         self.srv.wait_for("Done (", 300)
         self.port = int(next(l.split("=")[1] for l in (self.root / "server.properties").read_text().splitlines() if l.startswith("server-port=")))
@@ -410,11 +418,16 @@ class VanillaDriver:
 class PumpkinDriver:
     side = "pumpkin"
 
-    def __init__(self, root, vanilla_root, probe):
+    def __init__(self, root, vanilla_root, probe, packs=None):
         root = Path(root)
         self.root = root
         shutil.rmtree(root, ignore_errors=True)
         root.mkdir(parents=True)
+        for name, files in (packs or {}).items():
+            for rel, text in files.items():
+                f = root / "datapacks" / name / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(text)
         shutil.copy(vanilla_root / "world" / "level.dat", root / "level.dat")
         shutil.copytree(vanilla_root / "world" / "data", root / "data")
         self.port = _free_port()
@@ -706,7 +719,7 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
         if name == "add_entity":
             lb = label_of_uuid(d["uuid"])
             px, py, pz = d["pos"]
-            near = abs(py - Y0) < 24 and abs(px - scen.ox) < 48 and abs(pz - scen.oz) < 48
+            near = scen.near_any or (abs(py - Y0) < 24 and abs(px - scen.ox) < 48 and abs(pz - scen.oz) < 48)
             if lb == d["uuid"] and not near:
                 lb = f"{d['type']}@{d['entity']}"      # not the scenario's (terrain far below, other scenarios)
             elif lb == d["uuid"]:
@@ -1023,7 +1036,7 @@ def _run_group(lab, module, scens, fresh):
     cache = vroot / "live.json"
     if not cache.exists() or fresh:
         shutil.rmtree(vroot, ignore_errors=True)
-        drv = VanillaDriver(vroot)
+        drv = VanillaDriver(vroot, getattr(module, "DATAPACKS", None))
         try:
             r = Run(drv, scens)
             r.go()
@@ -1039,7 +1052,7 @@ def _run_group(lab, module, scens, fresh):
     V = _load_cache(cache)
     pcache = lab.LOCAL / "worlds" / f"pumpkin-live-{key}.json"
     if not (os.environ.get("LIVE_REUSE_PUMPKIN") and pcache.exists()):
-        pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary())
+        pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None))
         try:
             r = Run(pdrv, scens, id_plan=V["ids"])
             r.go()
