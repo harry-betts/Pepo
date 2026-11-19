@@ -131,8 +131,52 @@ pub fn fastutil_hash_map_order<K: AsRef<str>>(keys: &mut [K]) {
     });
 }
 
+/// Vanilla `StringTag.quoteAndEscape`: `"` unless the value holds `"` and no `'`; escapes the quote, backslash and
+/// control characters.
+fn snbt_quote_and_escape(value: &str) -> String {
+    let quote = if value.contains('"') && !value.contains('\'') {
+        '\''
+    } else {
+        '"'
+    };
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push(quote);
+    for c in value.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
+}
+
+/// Vanilla `TextComponentTagVisitor.handleEscapePretty`: keys of letters, digits and `._+-` stay bare.
+fn snbt_key(key: &str) -> String {
+    if !key.is_empty()
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+    {
+        key.to_string()
+    } else {
+        snbt_quote_and_escape(key)
+    }
+}
+
 #[must_use]
 pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
+    use pumpkin_command::argument_types::core::JavaNumber;
     let folded = TextComponent::text("<...>").color_named(NamedColor::Gray);
     match tag {
         NbtTag::End => TextComponent::text(""),
@@ -146,16 +190,16 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
         NbtTag::Long(value) => TextComponent::text(format!("{value}"))
             .color_named(NamedColor::Gold)
             .add_child(TextComponent::text("L").color_named(NamedColor::Red)),
-        NbtTag::Float(value) => TextComponent::text(format!("{value}"))
+        NbtTag::Float(value) => TextComponent::text(value.java_string())
             .color_named(NamedColor::Gold)
             .add_child(TextComponent::text("f").color_named(NamedColor::Red)),
-        NbtTag::Double(value) => TextComponent::text(format!("{value}"))
+        NbtTag::Double(value) => TextComponent::text(value.java_string())
             .color_named(NamedColor::Gold)
             .add_child(TextComponent::text("d").color_named(NamedColor::Red)),
         NbtTag::ByteArray(value) => {
             let mut content = TextComponent::text("[")
                 .add_child(TextComponent::text("B").color_named(NamedColor::Red))
-                .add_child(TextComponent::text("; "));
+                .add_child(TextComponent::text(if value.is_empty() { ";" } else { "; " }));
 
             for (index, byte) in value.iter().take(128).enumerate() {
                 content = content
@@ -173,8 +217,7 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
             content.add_child(TextComponent::text("]"))
         }
         NbtTag::String(value) => {
-            let escaped = value.replace('"', "\\\"");
-            TextComponent::text(format!("\"{escaped}\"")).color_named(NamedColor::Green)
+            TextComponent::text(snbt_quote_and_escape(value)).color_named(NamedColor::Green)
         }
         NbtTag::List(value) => {
             let mut content = TextComponent::text("[");
@@ -197,7 +240,7 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
                 let tag = &value.child_tags[key];
                 content = content
                     .add_child(
-                        TextComponent::text(format!("{key}: ")).color_named(NamedColor::Aqua),
+                        TextComponent::text(format!("{}: ", snbt_key(key))).color_named(NamedColor::Aqua),
                     )
                     .add_child(snbt_colorful_display(tag, 0));
                 if index < value.child_tags.len() - 1 {
@@ -212,7 +255,7 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
         NbtTag::IntArray(value) => {
             let mut content = TextComponent::text("[")
                 .add_child(TextComponent::text("I").color_named(NamedColor::Red))
-                .add_child(TextComponent::text("; "));
+                .add_child(TextComponent::text(if value.is_empty() { ";" } else { "; " }));
             for (index, int) in value.iter().take(128).enumerate() {
                 content = content
                     .add_child(TextComponent::text(format!("{int}")).color_named(NamedColor::Gold));
@@ -228,7 +271,7 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
         NbtTag::LongArray(value) => {
             let mut content = TextComponent::text("[")
                 .add_child(TextComponent::text("L").color_named(NamedColor::Red))
-                .add_child(TextComponent::text("; "));
+                .add_child(TextComponent::text(if value.is_empty() { ";" } else { "; " }));
             for (index, long) in value.iter().take(128).enumerate() {
                 content = content
                     .add_child(TextComponent::text(format!("{long}")).color_named(NamedColor::Gold))

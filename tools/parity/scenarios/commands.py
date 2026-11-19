@@ -382,6 +382,23 @@ def register(add_real, ctx):
     for nm, cmdt in stor_ops:
         case(f"cmdx_data_storage_{nm}", stor, lambda ox, cmdt=cmdt: cmdt.format(n=f"cmdx:s{ox}"))
 
+    # CMD-11c: text component SNBT printing of values read back through `data get` (feedback text is compared)
+    tc_values = [
+        ("str_plain", '"hello"'), ("str_quote", r"'say \"hi\"'"), ("str_apos", r'"it\'s"'),
+        ("str_empty", '""'), ("str_unicode", r'"\u00e9\u4e2d\u2603"'), ("str_newline", r'"a\nb"'), ("str_backslash", r'"a\\b"'),
+        ("byte", "5b"), ("short", "-3s"), ("int", "70000"), ("long", "9000000000L"), ("float", "1.5f"), ("float_int", "2.0f"),
+        ("double", "0.1d"), ("double_big", "1.0E10d"), ("double_small", "1.0E-7d"), ("bool", "true"),
+        ("list_empty", "[]"), ("list_int", "[1,2,3]"), ("list_str", '["a","b"]'), ("list_nested", "[[1],[2,3]]"),
+        ("list_comp", "[{a:1},{b:2}]"), ("comp_empty", "{}"), ("comp_key_quoted", '{"a b":1,"c.d":2,"e":3}'),
+        ("comp_nested", "{a:{b:{c:[1b,2b]}}}"), ("ba", "[B;1b,-2b,3b]"), ("ia", "[I;1,-2,3]"), ("la", "[L;1L,-2L]"),
+        ("ba_empty", "[B;]"), 
+    ]
+    # hash collisions keep insertion order in Java; Pumpkin's compound is unordered (KNOWN_ISSUES 29)
+    case("cmdx_open_tc_comp_key_digit", lambda ox: [f"data modify storage cmdx:s{ox} v set value " + '{"1":1,"-2":2,"a-b":3,"a_b":4,"A.b":5}'], lambda ox: f"data get storage cmdx:s{ox} v")
+    for nm, val in tc_values:
+        case(f"cmdx_tc_{nm}", lambda ox, val=val: [f"data modify storage cmdx:s{ox} v set value {val}"], lambda ox: f"data get storage cmdx:s{ox} v")
+        case(f"cmdx_tc_all_{nm}", lambda ox, val=val: [f"data modify storage cmdx:s{ox} v set value {val}"], lambda ox: f"data get storage cmdx:s{ox}")
+
     # chained verification: effect of a modify seen through `data get` afterwards
     for nm, cmdt in stor_ops:
         if nm.startswith(("modify", "remove", "merge")):
