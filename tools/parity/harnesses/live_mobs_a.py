@@ -46,7 +46,7 @@ def mob14b_warden_anger_from_hit(S):
     bot = S.bot("Wa", 0.5, 0, 0.5, yaw=0)
     w = S.summon("warden", 0.5, 0, 2.5, f"{P}")
     strong(S, "Wa")
-    S.at(6, lambda T: (T.bot(bot).look_at_entity(T.eid(w)), T.bot(bot).attack(T.eid(w))))
+    S.at(2, lambda T: (T.bot(bot).look_at_entity(T.eid(w)), T.bot(bot).attack(T.eid(w))))
     S.record(w, "@target", mode="ever")
 
 
