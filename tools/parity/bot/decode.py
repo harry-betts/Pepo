@@ -426,8 +426,24 @@ def boss_event(b, ctx):
     return d
 
 
+def command_suggestions(b, ctx):
+    """id, start, length, n = suggestion count, first = the 8 alphabetically first texts (lists can be huge)."""
+    d = {"id": b.varint(), "start": b.varint(), "length": b.varint()}
+    n = b.varint()
+    texts, tips = [], 0
+    for _ in range(n):
+        texts.append(b.string())
+        if b.bool():
+            b.nbt()
+            tips += 1
+    d["n"] = n
+    d["first"] = sorted(texts)[:8]
+    d["tooltips"] = tips
+    return d
+
+
 DECODERS = {f.__name__: f for f in (
-    entity_data, add_entity, entity_position_sync, teleport_entity, move_entity_pos, move_entity_pos_rot, move_entity_rot,
+    command_suggestions, entity_data, add_entity, entity_position_sync, teleport_entity, move_entity_pos, move_entity_pos_rot, move_entity_rot,
     rotate_head, set_entity_motion, remove_entities, set_health, set_experience, update_attributes, update_mob_effect,
     remove_mob_effect, damage_event, hurt_animation, entity_event, animate, swing_animation, take_item_entity, set_equipment,
     container_set_slot, container_set_content, set_player_inventory, set_held_slot, sound, sound_entity, level_particles,
