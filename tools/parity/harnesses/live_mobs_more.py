@@ -735,7 +735,8 @@ def mob06i_captain_bad_omen(S):
     S.cmd("item replace entity {bot:Cp} hotbar.0 with diamond_sword 1", tick=1)
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(z)), T.bot(bot).attack(T.eid(z))))
     S.record(z, "PatrolLeader", mode="final")
-    S.watch(bot, None, "effects.bad_omen", mode="ever", known=KI_GAP)
+    S.watch(bot, None, "effects.bad_omen", mode="ever")
+    S.watch(bot, "item#1", "present", mode="ever")
 
 
 def mob11b_wither_spawn_explosion(S):
