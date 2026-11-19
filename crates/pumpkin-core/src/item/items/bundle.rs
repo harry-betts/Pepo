@@ -82,6 +82,12 @@ impl ItemBehaviour for BundleItem {
                 0.8,
                 0.8 + rand::random::<f32>() * 0.4,
             );
+            let emptied = held
+                .get_data_component::<BundleContentsImpl>()
+                .is_some_and(|contents| contents.items.is_empty());
+            if emptied {
+                held.reset_data_component(pumpkin_data::data_component::DataComponent::BundleContents);
+            }
             let updated_bundle = held.clone();
 
             player.drop_item(extracted_stack);
