@@ -122,6 +122,7 @@ class Scenario:
         self.cmds = collections.defaultdict(list)
         self.actions = collections.defaultdict(list)
         self.bots = []                        # (handle, x, y, z, yaw, pitch, setup cmds)
+        self.stats = {}                       # bot label -> preset statistics (written before the bot joins)
         self.records = []                     # (handle, F)
         self.watches = []                     # (bot handle, target handle or None, [F]), events
         self.events = []                      # (bot handle, event names, shift)
@@ -155,9 +156,13 @@ class Scenario:
         """Console command; `{x0}`/`{y0}`/`{z0}` = scenario origin, `{bot:<label>}` = that bot's player name."""
         self.cmds[tick].append(command)
 
-    def bot(self, label="Bot", x=0.0, y=0.0, z=0.0, yaw=0.0, pitch=0.0, gamemode="survival"):
+    def bot(self, label="Bot", x=0.0, y=0.0, z=0.0, yaw=0.0, pitch=0.0, gamemode="survival", stats=None):
+        """`stats={"minecraft:custom": {"minecraft:time_since_rest": 80000}}` presets the player's statistics on both
+        servers before the bot joins (vanilla `<world>/players/stats/<uuid>.json`, Pumpkin `players/data/<uuid>.dat`)."""
         name = f"{label[:12]}{self.idx}"
         h = Handle(name, offline_uuid(name), "bot", "player")
+        if stats:
+            self.stats[name] = stats
         self.bots.append((h, x, y, z, yaw, pitch, [f"gamemode {gamemode} {name}"]))
         return h
 
@@ -246,6 +251,51 @@ def _expand(scen, text):
 Scenario.expand = _expand
 
 
+# ------------------------------------------------------------------------------------------------ preset statistics
+_PUMPKIN_STAT_FILE = Path(__file__).resolve().parents[2] / "crates" / "pumpkin-data" / "src" / "generated" / "statistic.rs"
+
+
+def _snake(camel):
+    return "".join(("_" if c.isupper() and i else "") + c.lower() for i, c in enumerate(camel))
+
+
+def _pumpkin_stat_ids():
+    """{"minecraft:custom": {"minecraft:time_since_rest": 4, ...}, ...} and category ids, from Pumpkin's generated
+    statistic.rs (`StatisticCategory` / `CustomStatistic` enums, discriminants are the ids stored in the NBT)."""
+    import re
+    src = _PUMPKIN_STAT_FILE.read_text()
+
+    def enum(name):
+        body = re.search(r"pub enum %s \{(.*?)\n\}" % name, src, re.S).group(1)
+        return {_snake(m.group(1)): int(m.group(2)) for m in re.finditer(r"(\w+) = (\d+)i32", body)}
+    return enum("StatisticCategory"), enum("CustomStatistic")
+
+
+def _nbt_gzip_stats(stats):
+    """Gzip NBT `{Statistics: {"<category id>:<stat id>": Int}}` (Pumpkin `Statistics::read_nbt`; only custom stats)."""
+    import gzip
+    cats, customs = _pumpkin_stat_ids()
+
+    def name(n):
+        b = n.encode()
+        return struct.pack(">H", len(b)) + b
+    out = b"\x0a" + name("") + b"\x0a" + name("Statistics")
+    for cat, vals in stats.items():
+        if cat != "minecraft:custom":
+            raise ValueError(f"preset stats: only minecraft:custom is supported for Pumpkin, got {cat}")
+        for k, v in vals.items():
+            out += b"\x03" + name(f"{cats['custom']}:{customs[k.split(':', 1)[-1]]}") + struct.pack(">i", v)
+    out += b"\x00\x00"
+    return gzip.compress(out)
+
+
+def _level_data_version(level_dat):
+    import gzip
+    d = gzip.open(level_dat).read()
+    i = d.index(b"\x03\x00\x0bDataVersion") + 14
+    return struct.unpack(">i", d[i:i + 4])[0]
+
+
 # ------------------------------------------------------------------------------------------------ server drivers
 class VanillaDriver:
     side = "vanilla"
@@ -260,6 +310,13 @@ class VanillaDriver:
         self.root = Path(root)
         self.srv.wait_for("Done (", 300)
         self.port = int(next(l.split("=")[1] for l in (self.root / "server.properties").read_text().splitlines() if l.startswith("server-port=")))
+
+    def preset_stats(self, uuid, stats):
+        """Write `<world>/players/stats/<uuid>.json` before the player joins (the counter is read at login)."""
+        d = self.root / "world" / "players" / "stats"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{hyphen(uuid)}.json").write_text(json.dumps(
+            {"stats": stats, "DataVersion": _level_data_version(self.root / "world" / "level.dat")}, indent=2))
 
     def cmd(self, text):
         self.srv.cmd(text)
@@ -355,6 +412,7 @@ class PumpkinDriver:
 
     def __init__(self, root, vanilla_root, probe):
         root = Path(root)
+        self.root = root
         shutil.rmtree(root, ignore_errors=True)
         root.mkdir(parents=True)
         shutil.copy(vanilla_root / "world" / "level.dat", root / "level.dat")
@@ -370,6 +428,12 @@ class PumpkinDriver:
             line = self.q.get(timeout=300)
             if line.startswith("\x01READY"):
                 break
+
+    def preset_stats(self, uuid, stats):
+        """Write `players/data/<uuid>.dat` (gzip NBT with only `Statistics`) before the player joins."""
+        d = self.root / "players" / "data"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{hyphen(uuid)}.dat").write_bytes(_nbt_gzip_stats(stats))
 
     def op(self, text):
         self.p.stdin.write(text + "\n")
@@ -501,6 +565,8 @@ class Run:
             for h, x, y, z, yaw, pitch, setup in s.bots:
                 if d.side == "pumpkin" and h.label in self.id_plan:
                     d.op(f"ids {self.id_plan[h.label]}")
+                if s.stats.get(h.label):
+                    d.preset_stats(h.uuid, s.stats[h.label])
                 b = Bot(h.label)
                 th = threading.Thread(target=lambda b=b: b.connect("127.0.0.1", d.port, timeout=120), daemon=True)
                 th.start()
@@ -647,7 +713,9 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
                 counts[d["type"]] += 1
                 lb = f"{d['type']}#{counts[d['type']]}"
             labels[d["entity"]] = lb
-            ents[d["entity"]] = {"present": True, "pos": d["pos"], "motion": d["motion"], "yaw": d["yaw"], "pitch": d["pitch"], "head_yaw": d["head_yaw"]}
+            bot_y = next((Y0 + y for h, x, y, *_ in scen.bots if h.label == self_label), Y0)
+            # `spawn_in_20_34`: spawned 20..34 blocks above the watching bot (PhantomSpawner `pos.above(20 + nextInt(15))`, 1 block slack)
+            ents[d["entity"]] = {"spawn_in_20_34": 19 <= py - bot_y <= 35, "present": True, "pos": d["pos"], "motion": d["motion"], "yaw": d["yaw"], "pitch": d["pitch"], "head_yaw": d["head_yaw"]}
         elif name == "remove_entities":
             for e in d["entities"]:
                 ents[e] = {"present": False}

@@ -12,6 +12,13 @@ use crate::command::context::command_context::CommandContext;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use pumpkin_util::identifier::Identifier;
+use pumpkin_command::argument_types::FromStringReader;
+use pumpkin_command::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
+use pumpkin_command::errors::command_syntax_error::CommandSyntaxError;
+use pumpkin_command::source::CommandSource;
+use pumpkin_command::string_reader::StringReader;
+use pumpkin_command::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
+use pumpkin_protocol::java::client::play::SuggestionProviders;
 
 const DESCRIPTION: &str = "Query or modify the world time and clocks.";
 const PERMISSION: &str = "minecraft:command.time";
@@ -60,6 +67,14 @@ const TIME_MARKERS: [(&str, i32); 6] = [
     ("minecraft:wake_up_from_sleep", 0),
 ];
 
+/// Markers with `show_in_commands` (`ClockTimeMarker.showInCommands`) of the overworld clock.
+const SHOWN_TIME_MARKERS: [&str; 4] = [
+    "minecraft:day",
+    "minecraft:midnight",
+    "minecraft:night",
+    "minecraft:noon",
+];
+
 /// Timelines driven by the overworld clock: name and period (None = does not repeat).
 const TIMELINES: [(&str, Option<i32>); 4] = [
     ("minecraft:day", Some(24000)),
@@ -67,6 +82,99 @@ const TIMELINES: [(&str, Option<i32>); 4] = [
     ("minecraft:moon", Some(192_000)),
     ("minecraft:villager_schedule", Some(24000)),
 ];
+
+/// Whether `clock` is the clock the built-in timelines and their markers belong to (the vanilla `overworld`
+/// world clock); the `the_end` clock has no timelines and no markers.
+fn is_overworld_clock(clock: &Identifier) -> bool {
+    clock.to_string() == DEFAULT_CLOCK
+}
+
+/// Which clock-scoped resource an [`ClockScopedArgumentType`] offers.
+#[derive(Clone, Copy)]
+enum ClockScoped {
+    /// `TimeCommand.suggestTimeMarkers`: `ServerClockManager.commandTimeMarkersForClock` (markers with
+    /// `show_in_commands`, so not `roll_village_siege` / `wake_up_from_sleep`).
+    Marker,
+    /// `TimeCommand.suggestTimelines`: timelines whose clock is the selected one.
+    Timeline,
+}
+
+/// `argument("timemarker", IdentifierArgument.id())` / the `timeline` `ResourceArgument` of vanilla's
+/// `TimeCommand`, whose `suggests(...)` provider reads the clock of the command so far (the `of <clock>`
+/// argument, else the default clock) and the client asks the server for the suggestions.
+struct ClockScopedArgumentType {
+    kind: ClockScoped,
+}
+
+impl ClockScopedArgumentType {
+    fn selected_clock<S: CommandSource>(context: &pumpkin_command::context::command_context::CommandContext<S>) -> Identifier {
+        context
+            .get_argument::<Identifier>("clock")
+            .cloned()
+            .unwrap_or_else(|_| Identifier::vanilla_static("overworld"))
+    }
+}
+
+impl<S: CommandSource> ArgumentType<S> for ClockScopedArgumentType {
+    type Item = Identifier;
+
+    fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
+        match self.kind {
+            ClockScoped::Marker => Identifier::from_reader(reader),
+            ClockScoped::Timeline => {
+                // `ResourceArgument` over the timeline registry: unknown ids fail while parsing.
+                <RegistryIdArgumentType as ArgumentType<S>>::parse(&timeline_argument(), reader)
+            }
+        }
+    }
+
+    fn list_suggestions(
+        &self,
+        context: &pumpkin_command::context::command_context::CommandContext<S>,
+        builder: SuggestionsBuilder,
+    ) -> Suggestions {
+        if !is_overworld_clock(&Self::selected_clock(context)) {
+            return Suggestions::empty();
+        }
+        match self.kind {
+            ClockScoped::Marker => builder
+                .filter_and_suggest_iter(SHOWN_TIME_MARKERS.iter().map(|m| (*m).to_owned()))
+                .build(),
+            ClockScoped::Timeline => builder
+                .filter_and_suggest_iter(TIMELINES.iter().map(|(n, _)| (*n).to_owned()))
+                .build(),
+        }
+    }
+
+    fn client_side_parser(&'_ self) -> JavaClientArgumentType {
+        match self.kind {
+            ClockScoped::Marker => JavaClientArgumentType::ResourceLocation,
+            ClockScoped::Timeline => JavaClientArgumentType::Resource {
+                identifier: Identifier::vanilla_static("timeline"),
+            },
+        }
+    }
+
+    fn override_suggestion_providers(&self) -> Option<SuggestionProviders> {
+        Some(SuggestionProviders::AskServer)
+    }
+
+    fn examples(&self) -> Vec<String> {
+        vec!["foo".to_string(), "foo:bar".to_string()]
+    }
+}
+
+fn timeline_argument() -> RegistryIdArgumentType {
+    RegistryIdArgumentType::resource(Identifier::vanilla_static("timeline")).known_ids(
+        "minecraft:timeline",
+        &[
+            "minecraft:day",
+            "minecraft:early_game",
+            "minecraft:moon",
+            "minecraft:villager_schedule",
+        ],
+    )
+}
 
 fn normalize(name: &str) -> String {
     if name.contains(':') {
@@ -427,7 +535,13 @@ macro_rules! build_branches {
                 }),
             )
             .then(
-                argument("timemarker", IdentifierArgumentType).executes(ActionExecutor {
+                argument(
+                    "timemarker",
+                    ClockScopedArgumentType {
+                        kind: ClockScoped::Marker,
+                    },
+                )
+                .executes(ActionExecutor {
                     action: Action::SetMarker,
                     has_clock: $has_clock,
                 }),
@@ -464,16 +578,9 @@ macro_rules! build_branches {
             .then(
                 argument(
                     "timeline",
-                    RegistryIdArgumentType::resource(Identifier::vanilla_static("timeline"))
-                        .known_ids(
-                            "minecraft:timeline",
-                            &[
-                                "minecraft:day",
-                                "minecraft:early_game",
-                                "minecraft:moon",
-                                "minecraft:villager_schedule",
-                            ],
-                        ),
+                    ClockScopedArgumentType {
+                        kind: ClockScoped::Timeline,
+                    },
                 )
                     .executes(QueryExecutor {
                         mode: QueryMode::Timeline,

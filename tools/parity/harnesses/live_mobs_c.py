@@ -207,7 +207,56 @@ def itms13g_bundle_click_sounds(S):
 
 
 
+def _phantom_bot(S, label):
+    """A survival bot on a grass platform away from the scenario floor (the 17x17 stone floor would block the sky) and
+    low enough that a phantom spawned 20..34 blocks above stays within live_lib's 24-block `near` window of Y0.
+    time_since_rest is preset far above 72000 so PhantomSpawner's `nextInt(timeSinceRest) < 72000` skip is ~0."""
+    S.rules(difficulty="hard", time=NIGHT, spawn_mobs=True, spawn_monsters=True, spawn_phantoms=True)
+    S.fill(18, -16, 18, 22, 12, 22, "air")
+    S.fill(18, -17, 18, 22, -17, 22, "grass_block")
+    bot = S.bot(label, 20.5, -16, 20.5, yaw=0,
+                stats={"minecraft:custom": {"minecraft:time_since_rest": 2000000000}})
+    S.cmd("effect give {bot:%s} resistance infinite 4 true" % label, tick=1)
+    return bot
+
+
+def mob16a_phantom_insomnia(S):
+    """MOB-16a. A survival bot under open sky at night on hard with time_since_rest far above 72000 ticks attracts
+    phantoms: the spawner's first check runs right away, later ones every 1200-2400 ticks (presence compared)."""
+    bot = _phantom_bot(S, "Pi")
+    S.watch(bot, "phantom#1", "present", mode="ever")
+
+
+def mob16d_phantom_spawn_height(S):
+    """MOB-16d. Phantoms spawn 20..34 blocks above the player (`pos.above(20 + nextInt(15))`): the first phantom the
+    bot sees is added within that band (client-visible spawn height relative to the bot; a boolean, not the exact y)."""
+    bot = _phantom_bot(S, "Ph")
+    S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever")
+
+
+def block12v_bee_grows_crop(S):
+    """BLOCK-12v. A bee holding nectar (`HasNectar:1b`) with a valid hive (a beehive block about 20 blocks away; it may not
+    enter it, `CannotEnterHiveTicks`) flies over a field of age-0 wheat and `BeeGrowCropGoal` grows crops below it one
+    stage at a time (about 1 in 15 goal ticks, at most 10 crops): the bee's `CropsGrownSincePollination` rises above 0.
+    Growth is random, so only that headline (did the counter change) is compared; random ticks are off so no wheat
+    grows on its own."""
+    S.rules(difficulty="normal", time=DAY, random_tick_speed=0)
+    w = watcher(S, 0.5, -7.5, "Bg")
+    S.fill(-12, -1, -3, 12, -1, 12, "farmland")
+    S.fill(-12, 0, -3, 12, 0, 12, "wheat[age=0]")
+    S.block(13, 0, -12, "beehive[facing=north]")
+    hx, hy, hz = S.abs(13, 0, -12)
+    b = S.summon("bee", 0.5, 1, 5.5, f"{P},HasNectar:1b,CropsGrownSincePollination:0,CannotEnterHiveTicks:3000,"
+                 f"hive_pos:[I;{hx},{hy},{hz}]")
+    S.record(b, "CropsGrownSincePollination", mode="changed")
+    S.record(b, "HasNectar", mode="final")
+    del w
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
+    ("block12v_bee_grows_crop", block12v_bee_grows_crop, 600),
+    ("mob16a_phantom_insomnia", mob16a_phantom_insomnia, 3000),
+    ("mob16d_phantom_spawn_height", mob16d_phantom_spawn_height, 3000),
     ("mob18c_dolphin_grace_boat", mob18c_dolphin_grace_boat, 200),
     ("itms13g_bundle_click_sounds", itms13g_bundle_click_sounds, 30),
     ("itms13c_bundle_use_drops", itms13c_bundle_use_drops, 60),

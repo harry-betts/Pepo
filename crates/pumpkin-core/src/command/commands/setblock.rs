@@ -185,7 +185,7 @@ impl CommandExecutor for SetBlockExecutor {
             if !same_state_nbt && let Some(tag) = &input.nbt {
                 apply_block_entity_nbt(&world, &pos, tag);
             }
-            world.flush_block_updates();
+            // vanilla sends block changes at the end of the tick (ChunkHolder.broadcastChanges), not per command
             context.source.send_feedback(
                 TextComponent::translate_cross(
                     pumpkin_data::translation::java::COMMANDS_SETBLOCK_SUCCESS,
