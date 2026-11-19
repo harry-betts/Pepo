@@ -181,38 +181,9 @@ pub trait Raider: PatrollingMonster {
 
     fn apply_raid_buffs(&self, _wave: i32, _is_captain: bool) {}
 
-    /// Vanilla `Raider.die`: a patrol captain wearing the ominous banner, killed by a player outside
-    /// a raid, gives that player Bad Omen (the level goes up by one per kill, up to 4).
-    fn on_raider_die(&self, source: Option<&dyn crate::entity::EntityBase>) {
-        if !self.is_patrol_leader() || self.has_active_raid() {
-            return;
-        }
-        let head = self
-            .get_mob_entity()
-            .living_entity
-            .entity_equipment
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&EquipmentSlot::HEAD);
-        if !is_ominous_banner(&head) {
-            return;
-        }
-        let Some(player) = source.and_then(|s| s.get_player()) else {
-            return;
-        };
-        let amplifier = player
-            .get_effect(&pumpkin_data::effect::StatusEffect::BAD_OMEN)
-            .map_or(0, |e| (i32::from(e.amplifier) + 1).min(4));
-        player.add_effect(pumpkin_data::potion::Effect {
-            effect_type: &pumpkin_data::effect::StatusEffect::BAD_OMEN,
-            duration: 120_000,
-            amplifier: amplifier as u8,
-            ambient: false,
-            show_particles: false,
-            show_icon: true,
-            blend: false,
-        });
-    }
+    /// Vanilla 26.3 `Raider.die` only updates the active raid. The Bad Omen of earlier versions is gone: a captain
+    /// drops an ominous bottle through its loot table instead.
+    fn on_raider_die(&self, _source: Option<&dyn crate::entity::EntityBase>) {}
 
     fn write_raider_nbt(&self, nbt: &mut NbtCompound) {
         self.write_patrol_nbt(nbt);
