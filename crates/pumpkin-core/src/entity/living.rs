@@ -4465,6 +4465,37 @@ impl EntityBase for LivingEntity {
                     player
                         .hunger_manager
                         .eat(player, food.nutrition as u8, food.saturation);
+                    // Vanilla `FoodProperties.onConsume`: the consumable's sound (NEUTRAL, volume 1.0, pitch
+                    // triangle(1.0, 0.4)) for everyone, then the burp (PLAYERS, 0.5, 0.9..1.0).
+                    if !self.entity.is_silent() {
+                        let world = self.entity.world.load();
+                        let pos = self.entity.pos.load();
+                        let mut rng = rand::rng();
+                        let eat_pitch = 0.4f32.mul_add(rng.random::<f32>() - rng.random::<f32>(), 1.0);
+                        match item.get_data_component::<ConsumableImpl>() {
+                            Some(consumable) => world.play_sound_event_fine(
+                                &consumable.sound_event,
+                                SoundCategory::Neutral,
+                                &pos,
+                                1.0,
+                                eat_pitch,
+                            ),
+                            None => world.play_sound_fine(
+                                Sound::EntityGenericEat,
+                                SoundCategory::Neutral,
+                                &pos,
+                                1.0,
+                                eat_pitch,
+                            ),
+                        }
+                        world.play_sound_fine(
+                            Sound::EntityPlayerBurp,
+                            SoundCategory::Players,
+                            &pos,
+                            0.5,
+                            0.9 + rng.random::<f32>() * 0.1,
+                        );
+                    }
                     self.entity.world.load().play_bedrock_level_sound(
                         "burp",
                         &self.entity.pos.load(),
