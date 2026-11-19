@@ -26,7 +26,7 @@ use pumpkin_data::data_component_impl::{
     AttributeModifiersImpl, CustomNameImpl, EnchantmentsImpl, EquipmentSlot, EquipmentType,
     EquippableImpl, IDSet, Operation,
 };
-use pumpkin_data::enchantment_provider::EnchantmentProvider;
+use pumpkin_data::enchantment_provider::{EnchantmentProvider, EnchantmentProviderKind};
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::item::Item;
@@ -35,9 +35,11 @@ use pumpkin_data::sound::SoundCategory;
 use pumpkin_data::tag::{Tag, Taggable};
 use pumpkin_util::difficulty::Difficulty;
 use pumpkin_util::math::vector3::Vector3;
+use pumpkin_util::random::legacy_rand::LegacyRand;
 use rand::RngExt;
 
 use crate::entity::EntityBase;
+use crate::entity::mob::spawn::EntitySpawnReason;
 use crate::entity::mob::{Mob, MobEntity};
 use crate::entity::player::Player;
 
@@ -206,7 +208,25 @@ pub struct MobEquipmentDef {
     pub enchanted: bool,
     /// Whether this mob can randomly pick up loot from the ground.
     pub can_pick_up_loot: bool,
+    /// Vanilla `AbstractSkeleton.finalizeSpawn`: a 25% chance of a pumpkin (10% jack o'lantern) on
+    /// Halloween when the head slot is empty.
+    pub halloween_head: bool,
+    /// Vanilla `Piglin.finalizeSpawn`: a 20% chance of being a baby (outside structures), and
+    /// babies get no weapon or armor.
+    pub rolls_baby: bool,
+    /// Vanilla `Pillager.enchantSpawnedWeapon`: a 1 in 300 chance of the spawn crossbow
+    /// enchantment on top of the regular weapon enchant roll.
+    pub spawn_crossbow_enchant: bool,
 }
+
+/// Odds (1 in N) of the extra pillager spawn crossbow enchantment.
+const PILLAGER_SPAWN_CROSSBOW_ODDS: i32 = 300;
+/// Chance a piglin spawns as a baby when not spawned by a structure.
+const PIGLIN_BABY_CHANCE: f32 = 0.2;
+/// Chance of a Halloween head on skeletons.
+const HALLOWEEN_HEAD_CHANCE: f32 = 0.25;
+/// Chance that the Halloween head is a jack o'lantern instead of a carved pumpkin.
+const JACK_O_LANTERN_CHANCE: f32 = 0.1;
 
 /// Registry of all mobs that receive equipment at spawn.
 ///
@@ -265,6 +285,9 @@ pub static EQUIPMENT_REGISTRY: LazyLock<HashMap<&'static str, MobEquipmentDef>> 
                 armor: ArmorConfig::Vanilla,
                 enchanted: true,
                 can_pick_up_loot: true,
+                halloween_head: true,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
             },
         );
 
@@ -277,6 +300,9 @@ pub static EQUIPMENT_REGISTRY: LazyLock<HashMap<&'static str, MobEquipmentDef>> 
                 armor: ArmorConfig::Vanilla,
                 enchanted: true,
                 can_pick_up_loot: true,
+                halloween_head: true,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
             },
         );
 
@@ -289,6 +315,9 @@ pub static EQUIPMENT_REGISTRY: LazyLock<HashMap<&'static str, MobEquipmentDef>> 
                 armor: ArmorConfig::Vanilla,
                 enchanted: true,
                 can_pick_up_loot: true,
+                halloween_head: true,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
             },
         );
 
@@ -300,7 +329,10 @@ pub static EQUIPMENT_REGISTRY: LazyLock<HashMap<&'static str, MobEquipmentDef>> 
                 weapon: WeaponConfig::Always(&Item::STONE_SWORD),
                 armor: ArmorConfig::None,
                 enchanted: false,
-                can_pick_up_loot: false,
+                can_pick_up_loot: true,
+                halloween_head: true,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
             },
         );
 
@@ -313,6 +345,9 @@ pub static EQUIPMENT_REGISTRY: LazyLock<HashMap<&'static str, MobEquipmentDef>> 
                 armor: ArmorConfig::CustomPerSlot(&PIGLIN_ARMOR),
                 enchanted: true,
                 can_pick_up_loot: false,
+                halloween_head: false,
+                rolls_baby: true,
+                spawn_crossbow_enchant: false,
             },
         );
 
@@ -323,8 +358,11 @@ pub static EQUIPMENT_REGISTRY: LazyLock<HashMap<&'static str, MobEquipmentDef>> 
                 entity_type: "pillager",
                 weapon: WeaponConfig::Always(&Item::CROSSBOW),
                 armor: ArmorConfig::None,
-                enchanted: false,
+                enchanted: true,
                 can_pick_up_loot: false,
+                halloween_head: false,
+                rolls_baby: false,
+                spawn_crossbow_enchant: true,
             },
         );
 
@@ -337,6 +375,57 @@ pub static EQUIPMENT_REGISTRY: LazyLock<HashMap<&'static str, MobEquipmentDef>> 
                 armor: ArmorConfig::None,
                 enchanted: true,
                 can_pick_up_loot: false,
+                halloween_head: false,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
+            },
+        );
+
+        // ─── Parched ───
+        m.insert(
+            "parched",
+            MobEquipmentDef {
+                entity_type: "parched",
+                weapon: WeaponConfig::Always(&Item::BOW),
+                armor: ArmorConfig::Vanilla,
+                enchanted: true,
+                can_pick_up_loot: true,
+                halloween_head: true,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
+            },
+        );
+
+        // ─── Piglin Brute ───
+        // `PiglinBrute.populateDefaultEquipmentSlots` skips the default armor and
+        // `finalizeSpawn` never runs the enchantment pass.
+        m.insert(
+            "piglin_brute",
+            MobEquipmentDef {
+                entity_type: "piglin_brute",
+                weapon: WeaponConfig::Always(&Item::GOLDEN_AXE),
+                armor: ArmorConfig::None,
+                enchanted: false,
+                can_pick_up_loot: false,
+                halloween_head: false,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
+            },
+        );
+
+        // ─── Illusioner ───
+        // `Illusioner.finalizeSpawn` only sets the bow.
+        m.insert(
+            "illusioner",
+            MobEquipmentDef {
+                entity_type: "illusioner",
+                weapon: WeaponConfig::Always(&Item::BOW),
+                armor: ArmorConfig::None,
+                enchanted: false,
+                can_pick_up_loot: false,
+                halloween_head: false,
+                rolls_baby: false,
+                spawn_crossbow_enchant: false,
             },
         );
 
@@ -376,18 +465,20 @@ impl RegionalDifficulty {
         let level_info = world.level_info.load();
         let difficulty = level_info.difficulty;
         let time_of_day = world.level_time.try_lock().map_or(0, |t| t.time_of_day);
-        let inhabited_time = {
-            let chunk_x = (pos.x / 16.0).floor() as i32;
-            let chunk_z = (pos.z / 16.0).floor() as i32;
-            world
-                .level
-                .loaded_chunks
-                .get(&pumpkin_util::math::vector2::Vector2::new(chunk_x, chunk_z))
-                .map_or(0, |c| {
-                    c.inhabited_time.load(std::sync::atomic::Ordering::Relaxed)
-                })
-        };
-        let moon_brightness = moon_brightness(time_of_day);
+        // Vanilla `ServerLevel.getCurrentDifficultyAt`: inhabited time and moon brightness are only
+        // read for a loaded chunk, otherwise both are zero.
+        let chunk_x = (pos.x / 16.0).floor() as i32;
+        let chunk_z = (pos.z / 16.0).floor() as i32;
+        let (inhabited_time, moon_brightness) = world
+            .level
+            .loaded_chunks
+            .get(&pumpkin_util::math::vector2::Vector2::new(chunk_x, chunk_z))
+            .map_or((0, 0.0), |c| {
+                (
+                    c.inhabited_time.load(std::sync::atomic::Ordering::Relaxed),
+                    moon_brightness(time_of_day),
+                )
+            });
 
         Self::calculate(difficulty, time_of_day, inhabited_time, moon_brightness)
     }
@@ -462,7 +553,7 @@ impl RegionalDifficulty {
 /// Full moon at phase 0, new moon at phase 4.
 #[must_use]
 fn moon_brightness(time_of_day: i64) -> f32 {
-    let phase = (time_of_day / 24000 % 8) as i32;
+    let phase = (time_of_day / 24000).rem_euclid(8) as i32;
     (phase - 4).abs() as f32 / 4.0
 }
 
@@ -477,7 +568,29 @@ pub fn apply_vanilla_enchantments(
     _slot: &EquipmentSlot,
     special_multiplier: f32,
 ) {
-    EnchantmentProvider::MOB_SPAWN_EQUIPMENT.apply_to_stack(stack, special_multiplier);
+    // Vanilla `EnchantmentsByCostWithDifficulty.enchant`: a random cost in
+    // `[min_cost, min_cost + (int)(special * span)]`, then `EnchantmentHelper.selectEnchantment`
+    // (enchantability bonus, +-15% jitter and the `nextInt(50) <= cost` extra-enchantment loop).
+    let EnchantmentProviderKind::ByCostWithDifficulty {
+        enchantments,
+        min_cost,
+        max_cost_span,
+    } = EnchantmentProvider::MOB_SPAWN_EQUIPMENT.kind
+    else {
+        return;
+    };
+    let max_cost = min_cost + (special_multiplier * max_cost_span as f32) as i32;
+    let cost = rand::random_range(min_cost..=max_cost);
+    let mut random = LegacyRand::from_seed(rand::random::<u64>());
+    let chosen = pumpkin_inventory::enchanting::offers::select_enchantments_from(
+        &mut random,
+        stack,
+        cost,
+        enchantments,
+    );
+    for (enchantment, level) in chosen {
+        stack.enchant(enchantment, level);
+    }
 }
 
 /// Applies pillager crossbow enchantments based on raid wave or default spawn provider.
@@ -591,11 +704,17 @@ fn create_equipment_item(item: &'static Item) -> ItemStack {
 fn equip_mob_from_def(
     def: &MobEquipmentDef,
     difficulty: &RegionalDifficulty,
+    give_weapon: bool,
+    give_armor: bool,
 ) -> Vec<(EquipmentSlot, ItemStack, f32)> {
     let mut changes: Vec<(EquipmentSlot, ItemStack, f32)> = Vec::new();
 
     // ── Weapon ──
-    match def.weapon {
+    match if give_weapon {
+        def.weapon
+    } else {
+        WeaponConfig::None
+    } {
         WeaponConfig::Always(item) => {
             let mut stack = create_equipment_item(item);
             if def.enchanted && difficulty.should_happen(WEAPON_ENCHANT_CHANCE) {
@@ -657,8 +776,22 @@ fn equip_mob_from_def(
         WeaponConfig::None => {}
     }
 
+    // Vanilla `Pillager.enchantSpawnedWeapon` runs after the regular weapon roll.
+    if def.spawn_crossbow_enchant
+        && rand::random_range(0..PILLAGER_SPAWN_CROSSBOW_ODDS) == 0
+        && let Some(entry) = changes
+            .iter_mut()
+            .find(|entry| entry.0 == EquipmentSlot::MAIN_HAND && entry.1.item == &Item::CROSSBOW)
+    {
+        EnchantmentProvider::PILLAGER_SPAWN_CROSSBOW.apply_to_stack(&mut entry.1, 0.0);
+    }
+
     // ── Armor ──
-    match def.armor {
+    match if give_armor {
+        def.armor
+    } else {
+        ArmorConfig::None
+    } {
         ArmorConfig::Vanilla => {
             if difficulty.should_happen(WEARING_ARMOR_CHANCE) {
                 let armor_pieces = select_vanilla_armor(difficulty);
@@ -708,7 +841,11 @@ fn equip_mob_from_def(
 /// and broadcasts the changes to nearby players.
 ///
 /// Mobs not listed in the registry silently receive no equipment.
-pub fn equip_mob_on_spawn(mob: &dyn EntityBase, world: &Arc<crate::world::World>) {
+pub fn equip_mob_on_spawn(
+    mob: &dyn EntityBase,
+    world: &Arc<crate::world::World>,
+    reason: EntitySpawnReason,
+) {
     let entity_type = mob.get_entity().entity_type;
     let pos = mob.get_entity().pos.load();
     let difficulty = RegionalDifficulty::at(world, pos);
@@ -723,6 +860,22 @@ pub fn equip_mob_on_spawn(mob: &dyn EntityBase, world: &Arc<crate::world::World>
         return;
     };
 
+    // Vanilla `Piglin.finalizeSpawn`: babies are rolled first; only adults get a weapon (and only
+    // outside structures), and only adults get default armor.
+    let mut is_baby = false;
+    let mut give_weapon = true;
+    if def.rolls_baby && reason != EntitySpawnReason::Structure {
+        if rand::random::<f32>() < PIGLIN_BABY_CHANCE
+            && let Some(mob) = mob.get_mob()
+        {
+            is_baby = mob.spawn_as_baby();
+        }
+    } else if def.rolls_baby {
+        give_weapon = false;
+    }
+    let give_armor = !is_baby;
+    give_weapon &= !is_baby;
+
     let mut equipment = living
         .entity_equipment
         .lock()
@@ -731,7 +884,7 @@ pub fn equip_mob_on_spawn(mob: &dyn EntityBase, world: &Arc<crate::world::World>
         .equipment_drop_chances
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let changes_with_drops = equip_mob_from_def(def, &difficulty);
+    let changes_with_drops = equip_mob_from_def(def, &difficulty, give_weapon, give_armor);
 
     let mut equipment_changes: Vec<(EquipmentSlot, ItemStack)> = Vec::new();
 
@@ -739,6 +892,23 @@ pub fn equip_mob_on_spawn(mob: &dyn EntityBase, world: &Arc<crate::world::World>
         equipment.put(&slot, stack.clone());
         drop_chances.insert(slot.clone(), drop_chance);
         equipment_changes.push((slot, stack));
+    }
+
+    // Vanilla `AbstractSkeleton.finalizeSpawn`: a Halloween pumpkin on an empty head.
+    if def.halloween_head
+        && equipment.get(&EquipmentSlot::HEAD).is_empty()
+        && crate::entity::mob::zombie::is_halloween()
+        && rand::random::<f32>() < HALLOWEEN_HEAD_CHANCE
+    {
+        let head = if rand::random::<f32>() < JACK_O_LANTERN_CHANCE {
+            &Item::JACK_O_LANTERN
+        } else {
+            &Item::CARVED_PUMPKIN
+        };
+        let stack = ItemStack::new(1, head);
+        equipment.put(&EquipmentSlot::HEAD, stack.clone());
+        drop_chances.insert(EquipmentSlot::HEAD, 0.0);
+        equipment_changes.push((EquipmentSlot::HEAD, stack));
     }
 
     drop(equipment);
