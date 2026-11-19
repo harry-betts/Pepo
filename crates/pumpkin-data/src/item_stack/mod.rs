@@ -264,6 +264,12 @@ impl ItemStack {
         }
     }
 
+    /// Drops any override of the component so the item's default shows again (vanilla patches never store a value equal
+    /// to the prototype).
+    pub fn reset_data_component(&mut self, id: DataComponent) {
+        self.patch.retain(|(patch_id, _)| *patch_id != id);
+    }
+
     pub fn remove_data_component(&mut self, to_remove_id: DataComponent) {
         if let Some((_, c)) = self.patch.iter_mut().find(|(id, _)| *id == to_remove_id) {
             *c = None;

@@ -163,7 +163,20 @@ def itms09_ominous_bottle(S):
     S.watch(bot, None, "effects.bad_omen", mode="ever")
 
 
+def itms13c_bundle_use_drops(S):
+    """ITMS-13c. Right-clicking a bundle drops its contents as item entities over the next ticks and empties it."""
+    S.rules(difficulty="peaceful", time=DAY)
+    bot = S.bot("Bu", 0.5, 0, 0.5, yaw=0)
+    S.cmd('item replace entity {bot:Bu} hotbar.0 with bundle[bundle_contents=[{id:"minecraft:apple",count:3},'
+          '{id:"minecraft:stick",count:5}]] 1', tick=1)
+    S.at(3, lambda T: T.bot(bot).use_item())
+    S.watch(bot, "item#1", "present", "meta.DATA_ITEM", mode="seq")
+    S.watch(bot, "item#2", "present", "meta.DATA_ITEM", mode="seq")
+    S.watch(bot, None, "slot.36", mode="seq", shift=1)
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
+    ("itms13c_bundle_use_drops", itms13c_bundle_use_drops, 60),
     ("itms09_ominous_bottle", itms09_ominous_bottle, 60),
     ("mob19g_nautilus", mob19g_nautilus, 200),
     ("item16_trade_generation", item16_trade_generation, 30),
