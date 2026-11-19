@@ -66,6 +66,7 @@ pub mod teleport_towards_player;
 pub mod tempt;
 pub(crate) mod track_target;
 pub mod trade_with_player;
+pub mod transport_items_between_containers;
 pub mod try_find_water;
 pub mod use_item;
 pub mod wander_around;

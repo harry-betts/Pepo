@@ -801,7 +801,7 @@ def mob12b_crystal_healing(S):
     S.extent = (-64, -64, 64, 64)
     d = S.summon("ender_dragon", 0.5, 20, 20.5, f"{P},Health:100f")
     S.summon("end_crystal", 0.5, 20, 30.5, f"{P},ShowBottom:0b")
-    S.record(d, "Health", mode="final", tol=4.0, known=KI_GAP)
+    S.record(d, "Health", mode="final", tol=4.0)
 
 
 def mob12c_dragon_death(S):
