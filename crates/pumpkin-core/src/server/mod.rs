@@ -480,6 +480,17 @@ impl Server {
 
         server.worlds.store(Arc::new(worlds_vec));
         server.load_saved_data(&world_path);
+        // Force-loaded chunks restored from `chunk_tickets.dat` keep their entities live without a watching player.
+        for world in server.worlds.load().iter() {
+            let forced: Vec<_> = world
+                .forced_chunks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .copied()
+                .collect();
+            world.spawn_forced_entity_chunks(forced);
+        }
 
         info!("All worlds loaded successfully.");
 

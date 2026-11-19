@@ -109,7 +109,7 @@ impl CachedStatus {
 
     pub fn get_status_packet(&self, client_protocol: i32) -> CStatusResponse {
         let response = self.get_status_response(client_protocol);
-        let json = serde_json::to_string(&response).unwrap_or_default();
+        let json = response.to_json_string();
         CStatusResponse::new(json)
     }
 
