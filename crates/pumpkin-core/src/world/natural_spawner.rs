@@ -938,6 +938,93 @@ pub fn spawners_for(biome: &'static Biome, category: &'static MobCategory) -> &'
     }
 }
 
+/// `MobCategory.getName`.
+fn mob_category_name(category: &'static MobCategory) -> &'static str {
+    match category.id {
+        id if id == MobCategory::MONSTER.id => "monster",
+        id if id == MobCategory::CREATURE.id => "creature",
+        id if id == MobCategory::AMBIENT.id => "ambient",
+        id if id == MobCategory::AXOLOTLS.id => "axolotls",
+        id if id == MobCategory::UNDERGROUND_WATER_CREATURE.id => "underground_water_creature",
+        id if id == MobCategory::WATER_CREATURE.id => "water_creature",
+        id if id == MobCategory::WATER_AMBIENT.id => "water_ambient",
+        _ => "misc",
+    }
+}
+
+/// Vanilla `StructureSpawnOverride` lists as `Spawner` slices, built once per structure and category.
+fn structure_spawner_list(
+    key: pumpkin_data::structures::StructureKeys,
+    category: &'static MobCategory,
+) -> Option<&'static [Spawner]> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<(&'static str, &'static str), &'static [Spawner]>>> =
+        OnceLock::new();
+    let structure = pumpkin_data::structures::Structure::get(&key);
+    let spawn_override = structure
+        .spawn_overrides
+        .iter()
+        .find(|o| o.category == mob_category_name(category))?;
+    let mut cache = CACHE
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    Some(*cache.entry((key.to_name(), mob_category_name(category))).or_insert_with(|| {
+        let list: Vec<Spawner> = spawn_override
+            .spawns
+            .iter()
+            .map(|entry| Spawner {
+                r#type: entry.entity_type,
+                min_count: entry.min_count as i32,
+                max_count: entry.max_count as i32,
+                weight: entry.weight as i32,
+            })
+            .collect();
+        Box::leak(list.into_boxed_slice())
+    }))
+}
+
+/// Vanilla `ChunkGenerator.getMobsAt`: a structure's spawn override (whole box or piece box) wins over the biome list.
+/// Ancient cities and trial chambers override every category with an empty list.
+fn structure_override_at(
+    world: &World,
+    category: &'static MobCategory,
+    pos: &BlockPos,
+) -> Option<&'static [Spawner]> {
+    use pumpkin_data::structures::{BoundingBoxType, Structure, StructureKeys};
+    use pumpkin_world::generation::structure::spawn_overrides::{KEY, NAMESPACE, structures_at};
+    let (chunk, _) = pos.chunk_and_chunk_relative_position();
+    let tag = world
+        .level
+        .read_chunk_sync(&chunk, |c| c.get_custom_data(NAMESPACE, KEY))
+        .flatten()?;
+    for (key, full, piece) in structures_at(&tag, pos.0.x, pos.0.y, pos.0.z) {
+        if matches!(key, StructureKeys::AncientCity | StructureKeys::TrialChambers) {
+            if full {
+                return Some(&[]);
+            }
+            continue;
+        }
+        let structure = Structure::get(&key);
+        let Some(spawn_override) = structure
+            .spawn_overrides
+            .iter()
+            .find(|o| o.category == mob_category_name(category))
+        else {
+            continue;
+        };
+        let inside = match spawn_override.bounding_box {
+            BoundingBoxType::Full => full,
+            BoundingBoxType::Piece => piece,
+        };
+        if inside {
+            return structure_spawner_list(key, category);
+        }
+    }
+    None
+}
+
 /// `NaturalSpawner.mobsAt`: the spawner list that applies at `pos` for the category.
 #[must_use]
 pub fn mobs_at(
@@ -945,7 +1032,8 @@ pub fn mobs_at(
     category: &'static MobCategory,
     pos: &BlockPos,
 ) -> &'static [Spawner] {
-    spawners_for(world.level.get_rough_biome(pos), category)
+    structure_override_at(world, category, pos)
+        .unwrap_or_else(|| spawners_for(world.level.get_rough_biome(pos), category))
 }
 
 #[must_use]
