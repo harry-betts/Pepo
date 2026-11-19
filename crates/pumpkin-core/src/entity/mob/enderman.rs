@@ -426,18 +426,15 @@ impl Mob for EndermanEntity {
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         if let Some(block_state) = self.carried_block.load() {
-            nbt.put_compound(
-                "carriedBlockState",
-                BlockStateCodec::state_to_nbt(block_state),
-            );
+            nbt.put("carriedBlockState", BlockStateCodec::state_to_tag(block_state));
         }
         self.write_anger_nbt(nbt);
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         let carried = nbt
-            .get_compound("carriedBlockState")
-            .and_then(BlockStateCodec::state_from_nbt)
+            .get("carriedBlockState")
+            .and_then(BlockStateCodec::state_from_tag)
             // Older Pumpkin saves stored the raw state id.
             .or_else(|| {
                 nbt.get_int("carriedBlockState")

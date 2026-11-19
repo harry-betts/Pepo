@@ -553,15 +553,22 @@ impl Explosion {
 
             if should_damage {
                 let damage = calc.get_entity_damage_amount(self, entity_base.as_ref(), exposure);
-                // Vanilla `explosion` damage source: direct entity = the exploding entity, position = the centre.
+                // Vanilla `DamageSources.explosion(direct, causing)`: direct = the exploding entity, position = the centre
+                // when there is none; a mob is also its own cause, and a direct plus causing entity is `player_explosion`.
                 let direct = self.direct_source.clone();
+                let cause = if self.mob_source { direct.clone() } else { None };
+                let damage_type = if direct.is_some() && cause.is_some() {
+                    DamageType::PLAYER_EXPLOSION
+                } else {
+                    self.damage_type
+                };
                 entity_base.damage_with_context(
                     entity_base.as_ref(),
                     damage,
-                    self.damage_type,
+                    damage_type,
                     direct.is_none().then_some(self.pos),
                     direct.as_deref(),
-                    None,
+                    cause.as_deref(),
                 );
             }
 

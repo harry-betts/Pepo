@@ -196,7 +196,8 @@ pub fn intersects_aabb_with_hit(
     check_axis!(y, y, y, y);
     check_axis!(z, z, z, z);
 
-    if tmax < 0.0 || tmin > 1.0 {
+    // Vanilla `AABB.clip` accepts a face only at `0 < t < 1`: touching a face exactly at the end is no hit.
+    if tmax < 0.0 || tmin >= 1.0 {
         return None;
     }
     // Vanilla `AABB.clip` needs a face crossed at t > 0; a start on the boundary that is not inside is no hit.

@@ -134,11 +134,20 @@ impl CreeperEntity {
         } else {
             Vec::new()
         };
-        world.explode(
-            pos,
-            radius * multiplier,
-            crate::world::ExplosionInteraction::Mob,
-        );
+        if let Some(source) = world.get_entity_by_id(entity.entity_id) {
+            world.explode_from_entity(
+                source,
+                pos,
+                radius * multiplier,
+                crate::world::ExplosionInteraction::Mob,
+            );
+        } else {
+            world.explode(
+                pos,
+                radius * multiplier,
+                crate::world::ExplosionInteraction::Mob,
+            );
+        }
         if charged {
             for victim in world.get_entities_at_box(&area) {
                 let victim_entity = victim.get_entity();

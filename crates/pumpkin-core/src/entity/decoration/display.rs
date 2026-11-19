@@ -709,17 +709,17 @@ impl EntityBase for BlockDisplayEntity {
         let state = pumpkin_data::BlockStateId::new_or_air(
             self.block_state.load(Ordering::Relaxed).max(0) as u16,
         );
-        nbt.put_compound(
+        nbt.put(
             "block_state",
-            pumpkin_world::block::BlockStateCodec::state_to_nbt(state),
+            pumpkin_world::block::BlockStateCodec::state_to_tag(state),
         );
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         self.display.read_display_nbt(nbt);
         if let Some(state) = nbt
-            .get_compound("block_state")
-            .and_then(pumpkin_world::block::BlockStateCodec::state_from_nbt)
+            .get("block_state")
+            .and_then(pumpkin_world::block::BlockStateCodec::state_from_tag)
         {
             self.set_block_state(i32::from(state.as_u16()));
         }

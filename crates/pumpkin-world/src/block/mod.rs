@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use pumpkin_data::{Block, BlockState, BlockStateId, Property};
-use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -78,6 +78,27 @@ impl BlockStateCodec {
             }
         }
         nbt
+    }
+
+    /// Vanilla `BlockState.CODEC` (`Either<Block, BlockState>`): the default state of a block is a plain id string,
+    /// any other state is the `{Name, Properties}` compound.
+    #[must_use]
+    pub fn state_to_tag(state_id: BlockStateId) -> NbtTag {
+        let block = Block::from_state_id(state_id);
+        if block.default_state.id == state_id {
+            NbtTag::String(format!("minecraft:{}", block.name).into())
+        } else {
+            NbtTag::Compound(Self::state_to_nbt(state_id))
+        }
+    }
+
+    /// Reads either form written by [`Self::state_to_tag`].
+    #[must_use]
+    pub fn state_from_tag(tag: &NbtTag) -> Option<BlockStateId> {
+        if let Some(name) = tag.extract_string() {
+            return Some(Block::from_name(name)?.default_state.id);
+        }
+        Self::state_from_nbt(tag.extract_compound()?)
     }
 
     /// Reads a state written by [`Self::state_to_nbt`]. Unknown blocks give `None`.

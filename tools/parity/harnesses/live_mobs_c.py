@@ -39,13 +39,13 @@ def entity19_display_and_stands(S):
     i = S.summon("item_display", 3.5, 1, 0.5, f"{P},item:{{id:\"minecraft:diamond\",count:1}},item_display:\"head\","
                  "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[2f,2f,2f],translation:[0f,1f,0f]},"
                  "billboard:\"center\",brightness:{sky:7,block:3},view_range:2f,glow_color_override:16711680")
-    b = S.summon("block_display", -3.5, 1, 0.5, f"{P},block_state:{{Name:\"minecraft:stone\"}},shadow_radius:0.5f")
+    b = S.summon("block_display", -3.5, 1, 0.5, f"{P},block_state:\"minecraft:stone\",shadow_radius:0.5f")
     t = S.summon("text_display", 0.5, 1, 3.5, f"{P},text:'\"hi\"',line_width:100,background:1073741824,alignment:\"left\","
                  "text_opacity:200,see_through:1b,default_background:0b")
     n = S.summon("interaction", 0.5, 0, -3.5, f"{P},width:1.5f,height:2.5f,response:1b")
     S.record(a, "Pose", "ShowArms", "Small", "equipment", "Invisible", "DisabledSlots", "Marker", mode="final")
     S.record(i, "item.id", "item.count", "item_display", "transformation", "billboard", "brightness", "view_range", "glow_color_override", mode="final")
-    S.record(b, "shadow_radius", "transformation", mode="final")   # block_state: KNOWN_ISSUES (vanilla keeps air)
+    S.record(b, "block_state", "shadow_radius", "transformation", mode="final")
     S.record(t, "text", "line_width", "background", "alignment", "text_opacity", "see_through", "default_background", mode="final")
     S.record(n, "width", "height", "response", mode="final")
 

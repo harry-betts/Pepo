@@ -4735,8 +4735,11 @@ impl World {
         interaction: ExplosionInteraction,
     ) {
         let block_interaction = self.get_block_interaction(interaction);
-        let explosion =
+        let mut explosion =
             Explosion::new(power, position, block_interaction).with_direct_source(source);
+        if interaction == ExplosionInteraction::Mob {
+            explosion = explosion.from_mob();
+        }
         self.run_explosion(&explosion, position, power);
     }
 
