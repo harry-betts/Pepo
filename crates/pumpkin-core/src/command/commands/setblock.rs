@@ -120,7 +120,16 @@ impl CommandExecutor for SetBlockExecutor {
                 let old_block = Block::from_state_id(world.get_block_state_id(&pos));
                 if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
                     // vanilla `destroyBlock(pos, true)`: drops the loot and runs the block entity side effects
-                    world.break_block(&pos, None, BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE);
+                    if world
+                        .break_block(&pos, None, BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE)
+                        .is_some()
+                    {
+                        // vanilla `Level.destroyBlock`: BLOCK_DESTROY at the block centre, no source entity
+                        world.emit_game_event(
+                            pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
+                            pos.to_centered_f64(),
+                        );
+                    }
                 }
                 if world.get_block_state_id(&pos) == block_state_id {
                     return Err(ERROR_FAILED.create_without_context());

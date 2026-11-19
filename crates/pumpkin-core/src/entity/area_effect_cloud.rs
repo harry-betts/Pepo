@@ -205,246 +205,207 @@ impl EntityBase for AreaEffectCloudEntity {
         );
     }
 
+    /// Vanilla `AreaEffectCloud.serverTick`: expiry `tickCount - waitTime >= duration`, nothing while waiting,
+    /// `radiusPerTick` shrink (gone below 0.5), and every 5th tick the victims map expires and living entities
+    /// inside the (horizontal) radius get the effects, then the victim is blocked for `reapplicationDelay` ticks.
     #[allow(clippy::too_many_lines)]
-    #[allow(clippy::semicolon_outside_block)]
     fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {
-        // Age & duration handling
-        {
+        fn get<T: Copy>(slot: &Mutex<T>) -> T {
+            *slot
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        }
+        let age = {
             let mut age = self
                 .age
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             *age += 1;
-            let duration = *self
-                .duration
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if *age > duration {
-                // Remove old entities
-                self.entity.remove();
-                return;
-            }
-        }
-
-        // Get current age and waiting period
-        let age = *self
-            .age
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let wait_time = *self
-            .wait_time
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-        // When the waiting period ends, notify clients so they render full particles
-        if age == wait_time && wait_time > 0 {
-            self.entity.set_synced_data(
-                pumpkin_data::tracked_data::area_effect_cloud::WAITING,
-                false,
-            );
-        }
-
-        if age < wait_time {
-            // Respect waiting/grace period
+            *age
+        };
+        let wait_time = get(&self.wait_time);
+        let duration = get(&self.duration);
+        if duration != -1 && age - wait_time >= duration {
+            self.entity.remove();
             return;
         }
 
-        // Update radius
-        {
-            let mut radius = self
-                .radius
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let delta = *self
-                .radius_on_tick
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            *radius += delta;
-            let current_radius = *radius;
-            if current_radius <= 0.0 {
+        let waiting = age < wait_time;
+        if age == 1 || age == wait_time {
+            self.entity.set_synced_data(
+                pumpkin_data::tracked_data::area_effect_cloud::WAITING,
+                waiting,
+            );
+        }
+        if waiting {
+            return;
+        }
+
+        let mut radius = get(&self.radius);
+        let per_tick = get(&self.radius_on_tick);
+        if per_tick != 0.0 {
+            radius += per_tick;
+            if radius < 0.5 {
                 self.entity.remove();
                 return;
             }
-
-            // Send new radius
-            drop(radius);
+            *self
+                .radius
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = radius;
             self.entity.set_synced_data(
                 pumpkin_data::tracked_data::area_effect_cloud::RADIUS,
-                current_radius,
+                radius,
             );
         }
 
-        // Tick down reapplication map
-        {
-            let mut map = self
-                .reapplication_map
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            map.retain(|_, v| {
-                *v -= 1;
-                *v > 0
-            });
+        if age % 5 != 0 {
+            return;
         }
 
-        // Apply effects to nearby entities if eligible
-        let pos = self.entity.pos.load();
-        let r = *self
-            .radius
+        // victims whose reapplication time passed
+        self.reapplication_map
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) as f64;
-        let min = Vector3::new(pos.x - r, pos.y - r, pos.z - r);
-        let max = Vector3::new(pos.x + r, pos.y + r, pos.z + r);
-        let aabb = BoundingBox::new(min, max);
-        let world = self.entity.world.load();
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|_, until| *until > age);
 
+        let effects = self
+            .effects
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        if effects.is_empty() {
+            self.reapplication_map
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clear();
+            return;
+        }
+        // `potionDurationScale` (0.25 for a lingering potion's contents, 1 otherwise), min duration 1
+        let duration_scale = self
+            .item_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_data_component::<pumpkin_data::data_component_impl::PotionDurationScaleImpl>()
+            .map_or(1.0, |c| c.scale);
+        let scaled: Vec<EffectEntry> = effects
+            .into_iter()
+            .map(|(eff, dur, amp, ambient, particles, icon)| {
+                let dur = if dur == -1 {
+                    -1
+                } else {
+                    ((dur as f32 * duration_scale) as i32).max(1)
+                };
+                (eff, dur, amp, ambient, particles, icon)
+            })
+            .collect();
+
+        let pos = self.entity.pos.load();
+        let r = f64::from(radius);
+        // the cloud's bounding box: 2r wide, 0.5 tall
+        let aabb = BoundingBox::new(
+            Vector3::new(pos.x - r, pos.y, pos.z - r),
+            Vector3::new(pos.x + r, pos.y + 0.5, pos.z + r),
+        );
+        let world = self.entity.world.load();
         let mut candidates = world.get_entities_at_box(&aabb);
-        let players = world.get_players_at_box(&aabb);
-        for p in players {
+        for p in world.get_players_at_box(&aabb) {
             candidates.push(p as Arc<dyn EntityBase>);
         }
 
+        let reapplication_delay = get(&self.reapplication_delay);
+        let radius_on_use = get(&self.radius_on_use);
+        let duration_on_use = get(&self.duration_on_use);
+        let mut radius = radius;
+        let mut duration = duration;
         for cand in candidates {
-            let cand_clone = cand.clone();
-
-            // Skip self and other `AreaEffectCloud` entities
-            if cand_clone.get_entity().entity_id == self.get_entity().entity_id {
+            let ent_id = cand.get_entity().entity_id;
+            if ent_id == self.entity.entity_id {
                 continue;
             }
-            if *cand_clone.get_entity().entity_type
-                == pumpkin_data::entity::EntityType::AREA_EFFECT_CLOUD
+            let Some(living) = cand.get_living_entity() else {
+                continue;
+            };
+            if self
+                .reapplication_map
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .contains_key(&ent_id)
             {
                 continue;
             }
-
-            // Determine candidate id early
-            let ent_id = cand_clone.get_entity().entity_id;
-
-            {
-                let map = self
-                    .reapplication_map
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if map.contains_key(&ent_id) {
-                    continue;
-                }
-            }
-
-            let radius_f = *self
-                .radius
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                as f64;
-            let pos_e = cand_clone.get_entity().pos.load();
-            let dx = pos_e.x - pos.x;
-            let dy = pos_e.y - pos.y;
-            let dz = pos_e.z - pos.z;
-            let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-            if dist > radius_f {
+            // vanilla `noneMatch(canBeAffected)`
+            if !scaled.iter().any(|(eff, dur, amp, ambient, particles, icon)| {
+                living.can_be_affected(&pumpkin_data::potion::Effect {
+                    effect_type: eff,
+                    duration: *dur,
+                    amplifier: *amp,
+                    ambient: *ambient,
+                    show_particles: *particles,
+                    show_icon: *icon,
+                    blend: false,
+                })
+            }) {
                 continue;
             }
-
-            let scale = 1.0f32 - (dist as f32 / radius_f as f32);
-
-            // Decide whether this contact will actually apply an effect
-            let effs_clone = self
-                .effects
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone();
-            let mut will_apply = false;
-
-            // Only living entities can receive effects
-            if let Some(living_ref) = cand_clone.get_living_entity() {
-                for (eff, _, _, _, _, _) in &effs_clone {
-                    // Instant effects always apply
-                    let is_instant = eff.id
-                        == pumpkin_data::effect::StatusEffect::INSTANT_DAMAGE.id
-                        || eff.id == pumpkin_data::effect::StatusEffect::INSTANT_HEALTH.id;
-                    if is_instant {
-                        will_apply = true;
-                        break;
-                    }
-
-                    // Only apply if entity does not already have that effect
-                    if !living_ref.has_effect(eff) {
-                        will_apply = true;
-                        break;
-                    }
-                }
-            }
-
-            // If nothing would be applied, skip
-            if !will_apply {
+            let pe = cand.get_entity().pos.load();
+            let dx = pe.x - pos.x;
+            let dz = pe.z - pos.z;
+            if dx * dx + dz * dz > f64::from(radius * radius) {
                 continue;
             }
+            self.reapplication_map
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(ent_id, age + reapplication_delay);
 
-            // Apply scaled effects inside a spawned task
-            if let Some(living) = cand_clone.get_living_entity() {
-                crate::item::potion::PotionContents::apply_effects_to(
-                    living,
-                    effs_clone,
-                    scale,
-                    crate::item::potion::PotionApplicationSource::AreaEffectCloud,
+            for (eff, dur, amp, ambient, particles, icon) in &scaled {
+                // vanilla: instant effects at scale 0.5, the others are added as a copy
+                if !living.apply_instant_effect(
+                    eff,
+                    *amp,
+                    Some(0.5),
                     Some(crate::entity::living::EffectSource {
                         direct: self,
                         owner: None,
                     }),
-                );
+                ) {
+                    living.add_effect(pumpkin_data::potion::Effect {
+                        effect_type: eff,
+                        duration: *dur,
+                        amplifier: *amp,
+                        ambient: *ambient,
+                        show_particles: *particles,
+                        show_icon: *icon,
+                        blend: false,
+                    });
+                }
             }
 
-            // Set reapplication delay for this entity
-            let delay = *self
-                .reapplication_delay
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            self.reapplication_map
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(ent_id, delay);
-
-            // Apply radius-on-use (shrink)
-            let radius_on_use = *self
-                .radius_on_use
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if radius_on_use != 0.0 {
-                let mut radius_lock = self
-                    .radius
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                *radius_lock += radius_on_use;
-                let current_radius = *radius_lock;
-                if current_radius < 0.5 {
-                    drop(radius_lock);
+                radius += radius_on_use;
+                if radius < 0.5 {
                     self.entity.remove();
                     return;
                 }
-                drop(radius_lock);
-
-                // Send updated radius to clients
+                *self
+                    .radius
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = radius;
                 self.entity.set_synced_data(
                     pumpkin_data::tracked_data::area_effect_cloud::RADIUS,
-                    current_radius,
+                    radius,
                 );
             }
-
-            // Apply duration-on-use (shorten lifespan)
-            let duration_on_use = *self
-                .duration_on_use
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if duration_on_use != 0 {
-                let mut duration_lock = self
+            if duration_on_use != 0 && duration != -1 {
+                duration += duration_on_use;
+                *self
                     .duration
                     .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if *duration_lock != -1 {
-                    *duration_lock += duration_on_use;
-                    if *duration_lock <= 0 {
-                        drop(duration_lock);
-                        self.entity.remove();
-                        return;
-                    }
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = duration;
+                if duration <= 0 {
+                    self.entity.remove();
+                    return;
                 }
             }
         }

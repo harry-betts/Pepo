@@ -803,7 +803,9 @@ impl EntityBase for ArrowEntity {
                     if self.has_hit.swap(true, Ordering::SeqCst) {
                         return;
                     }
+                    let land_pos = h.land_event_position();
                     caller.on_hit(h);
+                    super::emit_projectile_land(caller, land_pos);
                 }
                 ProjectileHit::Entity { .. } => {
                     let pierce = self.pierce_level.load(Ordering::Relaxed);
@@ -815,7 +817,9 @@ impl EntityBase for ArrowEntity {
                     if pierced_len >= pierce as usize && self.has_hit.swap(true, Ordering::SeqCst) {
                         return;
                     }
+                    let land_pos = h.land_event_position();
                     caller.on_hit(h);
+                    super::emit_projectile_land(caller, land_pos);
                 }
             }
         }
