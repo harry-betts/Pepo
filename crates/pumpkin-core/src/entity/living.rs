@@ -2423,6 +2423,11 @@ impl LivingEntity {
             return;
         }
         if ground {
+            // Vanilla `Entity.checkFallDamage`: the drop of the landing move counts before `fallOn`.
+            if height_difference < 0.0 && !self.entity.is_in_water() {
+                let landed = self.fall_distance.load() - (height_difference as f32);
+                self.fall_distance.store(landed);
+            }
             let fall_distance = self.fall_distance.swap(0.0);
             if fall_distance > 0.0 {
                 self.on_changed_block(caller, self.entity.block_pos.load());
