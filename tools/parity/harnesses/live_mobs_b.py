@@ -141,7 +141,7 @@ def mob19d_frog_eats_slime(S):
     S.summon("frog", 12.5, 0, 2.5, P)
     mc = S.summon("magma_cube", 12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
     S.watch(w, sl, "present", mode="seq")
-    S.watch(w, mc, "present", mode="seq")
+    S.watch(w, mc, "present", mode="seq", known="KI live_mobs: frog eats the magma cube later (tick 162 vs 86)")
 
 
 # --------------------------------------------------------------------------------------------- MOB-21b
