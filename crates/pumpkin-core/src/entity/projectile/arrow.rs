@@ -440,6 +440,27 @@ impl EntityBase for ArrowEntity {
         if let Some(damage) = nbt.get_double("damage") {
             self.set_base_damage(damage);
         }
+        // Vanilla keeps the firing weapon (`weapon`) and applies its Power / Punch effects when the arrow
+        // hits (`AbstractArrow.onHitEntity`). Pumpkin applies them to the stored values when it is loaded,
+        // so arrows summoned or loaded with a `weapon` behave like arrows shot with it.
+        // `weapon` is not written back, so the modifiers are never applied twice.
+        if let Some(weapon) = nbt
+            .get_compound("weapon")
+            .and_then(ItemStack::read_item_stack)
+        {
+            self.set_base_damage(crate::enchantment::EnchantmentHelper::modify_damage(
+                &weapon,
+                self.get_base_damage(),
+            ));
+            self.punch_level.store(
+                crate::enchantment::EnchantmentHelper::modify_knockback(&weapon, 0.0) as u8,
+                Ordering::Relaxed,
+            );
+            *self
+                .weapon
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(weapon.copy_with_count(1));
+        }
         if let Some(in_ground) = nbt
             .get_bool("inGround")
             .or_else(|| nbt.get_byte("inGround").map(|b| b != 0))
@@ -947,6 +968,10 @@ impl EntityBase for ArrowEntity {
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .push(target_entity_id);
 
+                // Vanilla moves the arrow to the hit location before `onHitEntity`, so the default
+                // knockback direction comes from there
+                let pre_hit_pos = entity.pos.load();
+                entity.set_pos(hit_pos);
                 let damage_succeeded = target.damage_with_context(
                     target.as_ref(),
                     damage as f32,
@@ -972,7 +997,7 @@ impl EntityBase for ArrowEntity {
                         .store(old_fire_ticks, Ordering::Relaxed);
                     // (the target stays in the ignore list: the slow arrow drifting inside its box must not hit it again)
                     // The arrow stops at the target's box (vanilla sets its position to the hit location)
-                    let start_pos = entity.pos.load().sub(&velocity);
+                    let start_pos = pre_hit_pos.sub(&velocity);
                     let target_box = target.get_entity().bounding_box.load();
                     if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &target_box) {
                         entity.set_pos(start_pos.add(&velocity.multiply(t, t, t)));

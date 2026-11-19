@@ -6374,7 +6374,23 @@ impl EntityBase for Entity {
 
         self.update_last_pos();
         self.tick_portal(caller);
-        self.update_fluid_state(caller);
+        // Lava's `entityInside` (ignite + damage) runs after the fire countdown below, like vanilla where it is
+        // applied by `checkInsideBlocks` after `baseTick` (water still extinguishes before the countdown).
+        let lava_fluids: Vec<&'static Fluid> = self
+            .update_fluid_interaction(caller)
+            .into_iter()
+            .filter(|fluid| {
+                if fluid.id == Fluid::FLOWING_LAVA.id || fluid.id == Fluid::LAVA.id {
+                    true
+                } else {
+                    self.world
+                        .load()
+                        .block_registry
+                        .on_entity_collision_fluid(fluid, caller);
+                    false
+                }
+            })
+            .collect();
         self.check_out_of_world(caller);
         let fire_ticks = self.fire_ticks.load(Ordering::Relaxed);
 
@@ -6397,6 +6413,13 @@ impl EntityBase for Entity {
         } else if self.entity_type.id == EntityType::PLAYER.id {
             // vanilla `Entity.baseTick`: `if (remainingFireTicks <= 0) setRemainingFireTicks(-getFireImmuneTicks())`
             self.fire_ticks.store(-20, Ordering::Relaxed);
+        }
+
+        for fluid in lava_fluids {
+            self.world
+                .load()
+                .block_registry
+                .on_entity_collision_fluid(fluid, caller);
         }
 
         // Check if visual fire should be sent

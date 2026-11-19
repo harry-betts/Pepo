@@ -1792,6 +1792,22 @@ impl Player {
             world.broadcast_editioned(&je_packet, &be_packet);
         }
 
+        // Vanilla `attackVisualEffects` also plays the magic critical effect when enchantments added damage
+        if extra_ench_damage * attack_cooldown_progress > 0.0 {
+            let je_packet = CEntityAnimation::new(
+                victim_entity.entity_id.into(),
+                Animation::MagicCriticaleffect,
+            );
+            let be_packet = pumpkin_protocol::bedrock::server::animate::SAnimate {
+                action: pumpkin_protocol::bedrock::server::animate::AnimateAction::MagicCriticalHit,
+                target_actor_runtime_id: VarULong(victim_entity.entity_id as u64),
+                data: 0.0,
+                swing_source: None,
+                hand: 0,
+            };
+            world.broadcast_editioned(&je_packet, &be_packet);
+        }
+
         self.living_entity.last_attacking_id.store(
             victim_entity.entity_id,
             std::sync::atomic::Ordering::Relaxed,
@@ -1869,6 +1885,10 @@ impl Player {
                     knockback_strength,
                     damage as f32,
                 );
+            }
+            // Vanilla `causeExtraKnockback` ends a pushing hit by stopping the attacker sprinting
+            if knockback_strength > 0.0 {
+                self.set_sprinting(false);
             }
         }
 
@@ -3401,29 +3421,9 @@ impl Player {
             }
         }
 
-        self.living_entity.tick(self, server);
+        // The living tick (`HurtTime`, fire, effects, ...) is vanilla `ServerPlayer.doTick`, which runs after the level
+        // tick: see `Player::do_tick`, called from World::tick.
 
-        self.breath_manager.tick(self);
-
-        // 26.3 has no Peaceful-only health/food regeneration in Player.aiStep; FoodData::tick covers everything.
-        // (vanilla `ServerPlayer.doTick`, i.e. after the level tick: moved to World::tick, next to `tick_health`)
-
-        self.tick_fall_flying();
-        // Vanilla updates pose in PlayerEntity#tick after super.tick().
-        self.update_player_pose();
-        self.check_inventory_advancements();
-        if self.living_entity.has_effect(&StatusEffect::LEVITATION) {
-            let y = self.living_entity.entity.pos.load().y;
-            let start_y = self.levitation_start_y.load().unwrap_or(y);
-            self.levitation_start_y.store(Some(start_y));
-            self.trigger_advancement(
-                crate::entity::player::advancement::trigger::AdvancementTrigger::Levitation {
-                    distance_y: (y - start_y).abs(),
-                },
-            );
-        } else if self.levitation_start_y.load().is_some() {
-            self.levitation_start_y.store(None);
-        }
         if self.tick_counter.load(Ordering::Relaxed) % 20 == 0 {
             self.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::Location,
@@ -3473,6 +3473,35 @@ impl Player {
                     ),
                 );
             }
+        }
+    }
+
+    /// The living part of vanilla `ServerPlayer.doTick` (`Player.tick`): vanilla runs it from the connection tick,
+    /// after the level ticked its entities, so damage dealt to the player by an entity this tick lands before the
+    /// player's `HurtTime` decrement. Called by `World::tick` after the entity tick.
+    pub fn do_tick(&self, server: &Server) {
+        self.living_entity.tick(self, server);
+
+        self.breath_manager.tick(self);
+
+        // 26.3 has no Peaceful-only health/food regeneration in Player.aiStep; FoodData::tick covers everything.
+        // (`hunger_manager` and `tick_health` run right after this, see World::tick)
+
+        self.tick_fall_flying();
+        // Vanilla updates pose in PlayerEntity#tick after super.tick().
+        self.update_player_pose();
+        self.check_inventory_advancements();
+        if self.living_entity.has_effect(&StatusEffect::LEVITATION) {
+            let y = self.living_entity.entity.pos.load().y;
+            let start_y = self.levitation_start_y.load().unwrap_or(y);
+            self.levitation_start_y.store(Some(start_y));
+            self.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::Levitation {
+                    distance_y: (y - start_y).abs(),
+                },
+            );
+        } else if self.levitation_start_y.load().is_some() {
+            self.levitation_start_y.store(None);
         }
     }
 
@@ -8313,7 +8342,7 @@ impl EntityBase for Player {
             .breath_manager
             .air_supply
             .load(Ordering::Relaxed)
-            .clamp(0, super::breath::MAX_AIR);
+            .min(super::breath::MAX_AIR);
         nbt.put_short("Air", air_supply as i16);
         nbt.put_int("AirSupply", air_supply);
         nbt.put_int(
@@ -8502,7 +8531,7 @@ impl EntityBase for Player {
         {
             self.breath_manager
                 .air_supply
-                .store(air.clamp(0, super::breath::MAX_AIR), Ordering::Relaxed);
+                .store(air.min(super::breath::MAX_AIR), Ordering::Relaxed);
         }
         if let Some(tick) = nbt.get_int("DrowningTick") {
             self.breath_manager.drowning_tick.store(

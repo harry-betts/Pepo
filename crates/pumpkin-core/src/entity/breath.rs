@@ -58,7 +58,7 @@ impl BreathManager {
         let prev = self.air_supply.load(Ordering::Relaxed);
 
         if in_water {
-            let mut new_air = (prev - AIR_DEPLETION_RATE).max(0);
+            let mut new_air = prev - AIR_DEPLETION_RATE;
             if new_air != prev {
                 let server = player.world().server.upgrade();
                 if let Some(server) = server {
@@ -70,17 +70,17 @@ impl BreathManager {
                     if event.cancelled {
                         return;
                     }
-                    new_air = event.amount.clamp(0, MAX_AIR);
+                    new_air = event.amount.min(MAX_AIR);
                 }
                 self.air_supply.store(new_air, Ordering::Relaxed);
                 self.send_air_supply(player);
             }
 
-            if new_air <= 0 {
-                let t = self.drowning_tick.fetch_add(1, Ordering::Relaxed) + 1;
-
-                if t >= DROWNING_INTERVAL {
-                    self.drowning_tick.store(0, Ordering::Relaxed);
+            // Vanilla `LivingEntity.baseTick`: the air runs down to -20, then resets to 0 and hurts (every 20 ticks)
+            if new_air <= -DROWNING_INTERVAL {
+                {
+                    self.air_supply.store(0, Ordering::Relaxed);
+                    self.send_air_supply(player);
                     player
                         .living_entity
                         .damage(player, DROWNING_DAMAGE, DamageType::DROWN);
@@ -99,7 +99,7 @@ impl BreathManager {
                     if event.cancelled {
                         return;
                     }
-                    new_air = event.amount.clamp(0, MAX_AIR);
+                    new_air = event.amount.min(MAX_AIR);
                 }
                 self.air_supply.store(new_air, Ordering::Relaxed);
                 self.send_air_supply(player);
@@ -109,7 +109,7 @@ impl BreathManager {
     }
 
     pub fn send_air_supply(&self, player: &Player) {
-        let air = self.air_supply.load(Ordering::Relaxed).clamp(0, MAX_AIR);
+        let air = self.air_supply.load(Ordering::Relaxed).min(MAX_AIR);
 
         let mut bedrock_meta =
             pumpkin_protocol::bedrock::client::set_actor_data::SyncedActorDataList::new();

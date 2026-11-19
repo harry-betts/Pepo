@@ -1315,6 +1315,8 @@ impl Server {
             });
             players.par_iter().for_each(|player| {
                 player.tick(self);
+                // frozen: no level tick, so the living tick (vanilla `doTick`) keeps running here
+                player.do_tick(self);
             });
         }
     }
