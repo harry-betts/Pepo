@@ -1226,6 +1226,34 @@ impl Player {
         self.try_send_client_packet(&CItemCooldown::new(wire_group, VarInt(duration)));
     }
 
+    /// Vanilla `ItemCooldowns.tick`: a finished cooldown is removed and the client is told with a zero-tick cooldown.
+    pub fn tick_item_cooldowns(&self) {
+        let now = self.tick_counter.load(Ordering::Relaxed);
+        let finished: Vec<String> = {
+            let mut cooldowns = self
+                .item_cooldowns
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let done: Vec<String> = cooldowns
+                .iter()
+                .filter(|(_, c)| now - c.start_tick >= c.duration)
+                .map(|(group, _)| group.clone())
+                .collect();
+            for group in &done {
+                cooldowns.remove(group);
+            }
+            done
+        };
+        for group in finished {
+            let wire_group = if group.contains(':') {
+                group
+            } else {
+                format!("minecraft:{group}")
+            };
+            self.try_send_client_packet(&CItemCooldown::new(wire_group, VarInt(0)));
+        }
+    }
+
     pub fn get_cooldown(&self, group: &str) -> f32 {
         let cooldowns = self
             .item_cooldowns
@@ -3480,6 +3508,7 @@ impl Player {
     /// after the level ticked its entities, so damage dealt to the player by an entity this tick lands before the
     /// player's `HurtTime` decrement. Called by `World::tick` after the entity tick.
     pub fn do_tick(&self, server: &Server) {
+        self.tick_item_cooldowns();
         self.living_entity.tick(self, server);
 
         self.breath_manager.tick(self);
