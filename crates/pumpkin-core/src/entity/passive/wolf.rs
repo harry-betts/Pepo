@@ -184,6 +184,13 @@ impl TamableAnimal for WolfEntity {
     fn get_tamable_data(&self) -> &TamableData {
         &self.tamable_data
     }
+
+    /// Vanilla `Wolf.applyTamingSideEffects`: a tamed wolf has 40 max health and is healed to it.
+    fn apply_taming_side_effects(&self) {
+        let living = &self.mob_entity.living_entity;
+        living.set_attribute_base(&pumpkin_data::attributes::Attributes::MAX_HEALTH, 40.0);
+        living.set_health(40.0);
+    }
 }
 
 impl NeutralMob for WolfEntity {

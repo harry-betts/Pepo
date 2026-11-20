@@ -9,11 +9,16 @@ use crate::command::argument_builder::{ArgumentBuilder, argument, command, liter
 use crate::command::argument_types::core::bool::BoolArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::context::command_context::CommandContext;
+use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 
 const DESCRIPTION: &str = "Sets or queries a game rule value.";
 const PERMISSION: &str = "minecraft:command.gamerule";
+
+/// Vanilla `GameRuleCommand.ERROR_GAME_RULE_NOT_SET`: setting a rule to the value it already has fails.
+static ERROR_GAME_RULE_NOT_SET: CommandErrorType<2> =
+    CommandErrorType::new("commands.gamerule.not_set", "commands.gamerule.not_set");
 
 struct QueryExecutor(GameRule);
 
@@ -53,6 +58,10 @@ impl CommandExecutor for SetIntExecutor {
         let mut new_info = (**current_info).clone();
 
         if let GameRuleValue::Int(raw_value) = new_info.game_rules.get_mut(&self.0) {
+            if *raw_value == arg_value {
+                return Err(ERROR_GAME_RULE_NOT_SET
+                    .create_without_context(key, TextComponent::text(arg_value.to_string())));
+            }
             *raw_value = arg_value;
         }
 
@@ -83,6 +92,10 @@ impl CommandExecutor for SetBoolExecutor {
         let mut new_info = (**current_info).clone();
 
         if let GameRuleValue::Bool(raw_value) = new_info.game_rules.get_mut(&self.0) {
+            if *raw_value == arg_value {
+                return Err(ERROR_GAME_RULE_NOT_SET
+                    .create_without_context(key, TextComponent::text(arg_value.to_string())));
+            }
             *raw_value = arg_value;
         }
 

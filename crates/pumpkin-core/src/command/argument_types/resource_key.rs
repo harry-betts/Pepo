@@ -132,9 +132,12 @@ impl ResourceKeyArgument {
             ADVANCEMENT_REGISTRY,
             &ERROR_INVALID_ADVANCEMENT,
         )?;
-        Advancement::from_name(resource_key.identifier.path()).ok_or_else(|| {
+        Some(&resource_key.identifier)
+            .filter(|identifier| identifier.is_vanilla())
+            .and_then(|identifier| Advancement::from_name(identifier.path()))
+            .ok_or_else(|| {
             ERROR_INVALID_ADVANCEMENT.create_without_context(TextComponent::text(
-                resource_key.identifier.path().to_string(),
+                resource_key.identifier.to_string(),
             ))
         })
     }

@@ -151,8 +151,12 @@ pub trait TamableAnimal: Animal {
         self.get_owner().is_some_and(|id| id == *player_uuid)
     }
 
+    /// Vanilla `TamableAnimal.applyTamingSideEffects`, run by `tame` after the tame flag is set.
+    fn apply_taming_side_effects(&self) {}
+
     fn tame(&self, player_id: Uuid) {
         self.set_tame(true);
+        self.apply_taming_side_effects();
         self.set_owner(Some(player_id));
         let mob_entity = self.get_mob_entity();
         let entity = &mob_entity.living_entity.entity;

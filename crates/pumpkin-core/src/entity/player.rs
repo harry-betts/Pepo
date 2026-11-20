@@ -2356,9 +2356,7 @@ impl Player {
             let bed_props = BedProperties::from_state_id(state_id);
             let facing = bed_props.facing;
 
-            // Try positions around the bed based on facing direction
-            // Vanilla tries multiple offset patterns; we use a simplified version
-            if let Some(spawn_pos) = Self::find_bed_spawn_position(&world, pos, facing) {
+            if let Some(spawn_pos) = Self::find_bed_spawn_position(&world, pos, facing, respawn_point.yaw) {
                 return Some(CalculatedRespawnPoint {
                     position: spawn_pos,
                     yaw: respawn_point.yaw,
@@ -2404,72 +2402,20 @@ impl Player {
         None
     }
 
-    /// Find a valid spawn position around a bed.
-    /// Vanilla uses a complex algorithm based on bed facing direction.
-    /// We use a simplified version that tries cardinal directions first.
+    /// Vanilla `BedBlock.findStandUpPosition` for a respawn at a bed.
     fn find_bed_spawn_position(
         world: &Arc<crate::world::World>,
         bed_pos: &BlockPos,
         facing: HorizontalFacing,
+        yaw: f32,
     ) -> Option<Vector3<f64>> {
-        // Get offsets based on bed facing direction (vanilla-like order)
-        let offsets = Self::get_bed_spawn_offsets(facing);
-
-        for (dx, dz) in offsets {
-            let check_pos = BlockPos(Vector3::new(
-                bed_pos.0.x + dx,
-                bed_pos.0.y,
-                bed_pos.0.z + dz,
-            ));
-
-            if let Some(pos) = Self::find_respawn_pos(world, &check_pos) {
-                return Some(pos);
-            }
-
-            // Also try one block down (for beds on elevated platforms)
-            let check_pos_down = BlockPos(Vector3::new(
-                bed_pos.0.x + dx,
-                bed_pos.0.y - 1,
-                bed_pos.0.z + dz,
-            ));
-            if let Some(pos) = Self::find_respawn_pos(world, &check_pos_down) {
-                return Some(pos);
-            }
-        }
-
-        // Try on the bed itself as last resort
-        if let Some(pos) = Self::find_respawn_pos(world, bed_pos) {
-            return Some(pos);
-        }
-
-        None
-    }
-
-    /// Get spawn position offsets around a bed based on facing direction.
-    /// This is a simplified version of vanilla's getAroundBedOffsets.
-    fn get_bed_spawn_offsets(facing: HorizontalFacing) -> Vec<(i32, i32)> {
-        let (fx, fz) = match facing {
-            HorizontalFacing::North => (0, -1),
-            HorizontalFacing::South => (0, 1),
-            HorizontalFacing::West => (-1, 0),
-            HorizontalFacing::East => (1, 0),
-        };
-
-        // Clockwise rotation
-        let (rx, rz) = (-fz, fx);
-
-        vec![
-            (rx, rz),                   // Right of bed
-            (-rx, -rz),                 // Left of bed
-            (rx - fx, rz - fz),         // Right-back
-            (-rx - fx, -rz - fz),       // Left-back
-            (-fx, -fz),                 // Behind foot
-            (-fx * 2, -fz * 2),         // Further behind
-            (rx + fx, rz + fz),         // Right-front
-            (-rx + fx, -rz + fz),       // Left-front
-            (fx, fz),                   // In front
-            (rx - fx * 2, rz - fz * 2), // Far right-back
-        ]
+        crate::block::blocks::bed::BedBlock::find_stand_up_position(
+            &EntityType::PLAYER,
+            world,
+            bed_pos,
+            pumpkin_data::HorizontalFacingExt::to_block_direction(&facing),
+            yaw,
+        )
     }
 
     /// Find a valid spawn position around a respawn anchor.
@@ -4960,7 +4906,7 @@ impl Player {
                                 new_world.dimension.clone(),
                                 biome::hash_seed(new_world.level.seed.0), // seed
                                 self.gamemode.load() as u8,
-                                self.previous_gamemode.load().unwrap_or(self.gamemode.load()) as i8,
+                                self.previous_gamemode.load().map_or(-1, |gamemode| gamemode as i8),
                                 new_world.is_debug(),
                                 new_world.is_flat(),
                                 last_death_location,
@@ -5017,6 +4963,7 @@ impl Player {
                 self.send_health();
 
                 new_world.send_world_info(&player);
+                new_world.send_default_spawn_position(&player);
                 new_world.send_center_chunk(&player).await;
 
                 player.request_teleport(position, yaw, pitch);
@@ -8341,6 +8288,10 @@ impl EntityBase for Player {
         nbt.put_int("XpSeed", self.enchantment_seed.load(Ordering::Relaxed));
         nbt.put_int("Score", self.score.load(Ordering::Relaxed));
         nbt.put_short("SleepTimer", self.sleeping_since.load().unwrap_or(0) as i16);
+        // Vanilla `LivingEntity.addAdditionalSaveData`: `sleeping_pos` while in bed.
+        if let Some(bed) = self.sleeping_bed_pos.load() {
+            nbt.put("sleeping_pos", NbtTag::IntArray(vec![bed.0.x, bed.0.y, bed.0.z]));
+        }
 
         nbt.put_int("playerGameType", self.gamemode.load() as i32);
         if let Some(previous_gamemode) = self.previous_gamemode.load() {
@@ -8393,15 +8344,7 @@ impl EntityBase for Player {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
         {
-            nbt.put_int("SpawnX", respawn.position.0.x);
-            nbt.put_int("SpawnY", respawn.position.0.y);
-            nbt.put_int("SpawnZ", respawn.position.0.z);
-            nbt.put_string(
-                "SpawnDimension",
-                respawn.dimension.minecraft_name.to_owned(),
-            );
-            nbt.put_bool("SpawnForced", respawn.force);
-
+            // 26.3 stores the spawn point only in the `respawn` compound (no SpawnX/Y/Z keys).
             let mut respawn_compound = NbtCompound::new();
             respawn_compound.put_string("dimension", respawn.dimension.minecraft_name.to_string());
             respawn_compound.put(

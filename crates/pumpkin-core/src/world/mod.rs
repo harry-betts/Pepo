@@ -4742,6 +4742,17 @@ impl World {
         self.send_to_tracking_players_bedrock(from.get_entity(), &be_armor_equipment);
     }
 
+    /// The `ClientboundSetDefaultSpawnPositionPacket` of vanilla `PlayerList.sendLevelInfo` (the level's spawn).
+    pub fn send_default_spawn_position(&self, player: &Arc<Player>) {
+        let level_info = self.level_info.load();
+        player.try_send_client_packet(&CPlayerSpawnPosition::new(
+            BlockPos::new(level_info.spawn_x, level_info.spawn_y, level_info.spawn_z),
+            level_info.spawn_yaw,
+            level_info.spawn_pitch,
+            self.dimension.minecraft_name.to_owned(),
+        ));
+    }
+
     pub fn send_world_info(&self, player: &Arc<Player>) {
         if let ClientPlatform::Java(client) = player.client.as_ref() {
             self.worldborder
@@ -5308,9 +5319,10 @@ impl World {
         // Vanilla `restartClientLoadTimerAfterRespawn`: invulnerable and still until loaded
         player.set_client_loaded(false);
         player.living_entity.reset_state();
-        // Vanilla `resetSentInfo`: health and food go out again once the client has loaded.
+        // Vanilla `resetSentInfo`: health, food and experience go out again once the client has loaded.
         player.last_sent_health.store(-1, Ordering::Relaxed);
         player.last_sent_food.store(u8::MAX, Ordering::Relaxed);
+        player.last_sent_xp.store(-1, Ordering::Relaxed);
 
         player.send_permission_lvl_update();
 

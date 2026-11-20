@@ -2928,6 +2928,8 @@ impl LivingEntity {
                     .as_ref()
                     .map_or(NameTagVisibility::Always, |team| team.death_message_visibility);
                 let victim_team_name = victim_team.map(|team| team.name);
+                // Vanilla's broadcast helpers also send the message to the console.
+                tracing::info!("{}", final_death_message.clone().to_pretty_console());
                 for player in server.get_all_players() {
                     let same_team = victim_team_name.is_some()
                         && player.get_team_name() == victim_team_name;

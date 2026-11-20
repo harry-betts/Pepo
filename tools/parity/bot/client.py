@@ -1,3 +1,4 @@
+import os
 """Headless scripted Minecraft Java client for the parity harnesses (ENB-04, method M4).
 
 Logs into a server in offline mode at the repo's protocol version (`assets/packets.json`), answers the protocol
@@ -73,6 +74,8 @@ class Bot:
             try:
                 self.f.write(SB[self.state][name], payload)
             except OSError as e:
+                if os.environ.get("LIVE_LENIENT") and self.closed:
+                    return  # the server dropped this bot (kick); the kick shows in the trace, keep the run going
                 time.sleep(0.2)
                 raise ConnectionError(f"bot {self.name}: send {name} failed ({e}); connection: {self.closed}") from e
 
