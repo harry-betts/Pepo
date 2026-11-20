@@ -276,24 +276,7 @@ impl Scoreboard {
             return;
         }
 
-        let je_update = CUpdateObjectives::new(
-            objective.name.clone(),
-            Mode::Add,
-            objective.display_name.clone(),
-            objective.render_type,
-            objective.number_format.clone(),
-        );
-
-        let be_update = BSetDisplayObjective {
-            display_slot_name: "sidebar".to_string(), // Default to sidebar
-            objective_name: objective.name.clone(),
-            objective_display_name: objective.display_name.clone().get_text(),
-            criteria_name: "dummy".to_string(),
-            sort_order: VarInt(0),
-        };
-
-        target.send_editioned(&je_update, &be_update);
-
+        // Vanilla sends an objective to the clients only once it is displayed (`startTrackingObjective`)
         self.objectives.insert(objective.name.clone(), objective);
     }
 
@@ -310,6 +293,10 @@ impl Scoreboard {
             return;
         }
 
+        if !self.is_objective_tracked(&objective.name) {
+            self.objectives.insert(objective.name.clone(), objective);
+            return;
+        }
         let je_update = CUpdateObjectives::new(
             objective.name.clone(),
             Mode::Update,
@@ -329,6 +316,61 @@ impl Scoreboard {
         target.send_editioned(&je_update, &be_update);
 
         self.objectives.insert(objective.name.clone(), objective);
+    }
+
+    /// Vanilla `ServerScoreboard.trackedObjectives`: an objective is known to the clients while a slot displays it.
+    fn is_objective_tracked(&self, name: &str) -> bool {
+        self.display_slots.values().any(|objective| objective == name)
+    }
+
+    /// Vanilla `ServerScoreboard.getStartTrackingPackets` (objective, then its display slots are sent by the caller,
+    /// then every score).
+    fn send_start_tracking(&self, target: &impl ScoreboardTarget, name: &str) {
+        let Some(objective) = self.objectives.get(name) else {
+            return;
+        };
+        let je_update = CUpdateObjectives::new(
+            objective.name.clone(),
+            Mode::Add,
+            objective.display_name.clone(),
+            objective.render_type,
+            objective.number_format.clone(),
+        );
+        let be_update = BSetDisplayObjective {
+            display_slot_name: "sidebar".to_string(),
+            objective_name: objective.name.clone(),
+            objective_display_name: objective.display_name.clone().get_text(),
+            criteria_name: "dummy".to_string(),
+            sort_order: VarInt(0),
+        };
+        target.send_editioned(&je_update, &be_update);
+    }
+
+    fn send_tracked_scores(&self, target: &impl ScoreboardTarget, name: &str) {
+        let Some(scores) = self.scores.get(name) else {
+            return;
+        };
+        for score in scores.values() {
+            let je_packet = CUpdateScore::new(
+                score.entity_name.clone(),
+                score.objective_name.clone(),
+                score.value,
+                score.display_name.clone(),
+                score.number_format.clone(),
+            );
+            let be_packet = BSetScore {
+                action: VarInt(0),
+                entries: vec![BScoreEntry {
+                    scoreboard_id: score.entity_name.as_ptr() as i64,
+                    objective_name: score.objective_name.clone(),
+                    score: score.value,
+                    entry_type: VarInt(3),
+                    entity_unique_id: 0,
+                    custom_name: score.entity_name.clone(),
+                }],
+            };
+            target.send_editioned(&je_packet, &be_packet);
+        }
     }
 
     pub fn set_display_objective(
@@ -352,6 +394,35 @@ impl Scoreboard {
                 |o| o.display_name.clone().get_text(),
             );
 
+        // Vanilla `ServerScoreboard.setDisplayObjective`: the previous objective of the slot stops being tracked when
+        // no other slot shows it, a newly displayed one starts being tracked (objective, display, scores)
+        let previous = self.display_slots.get(&slot).cloned();
+        if previous.as_deref() != objective_name
+            && let Some(previous) = previous.as_deref()
+            && !self
+                .display_slots
+                .iter()
+                .any(|(other, name)| *other != slot && name == previous)
+        {
+            let je_remove = CUpdateObjectives::new(
+                previous.to_string(),
+                Mode::Remove,
+                TextComponent::empty(),
+                RenderType::Integer,
+                None,
+            );
+            let be_remove = BRemoveObjective {
+                objective_name: previous.to_string(),
+            };
+            target.send_editioned(&je_remove, &be_remove);
+        }
+        let start_tracking = objective_name.is_some_and(|name| {
+            self.objectives.contains_key(name) && !self.is_objective_tracked(name)
+        });
+        if start_tracking && let Some(name) = objective_name {
+            self.send_start_tracking(target, name);
+        }
+
         let je_display = CDisplayObjective::new(slot, obj_name_str.to_string());
         let be_display = BSetDisplayObjective {
             display_slot_name: slot_str.to_string(),
@@ -367,6 +438,9 @@ impl Scoreboard {
             self.display_slots.insert(slot, name.to_string());
         } else {
             self.display_slots.remove(&slot);
+        }
+        if start_tracking && let Some(name) = objective_name {
+            self.send_tracked_scores(target, name);
         }
     }
 
@@ -387,19 +461,21 @@ impl Scoreboard {
             return;
         }
 
-        let je_packet = CUpdateObjectives::new(
-            name.to_string(),
-            Mode::Remove,
-            TextComponent::empty(),
-            RenderType::Integer,
-            None,
-        );
+        if self.is_objective_tracked(name) {
+            let je_packet = CUpdateObjectives::new(
+                name.to_string(),
+                Mode::Remove,
+                TextComponent::empty(),
+                RenderType::Integer,
+                None,
+            );
 
-        let be_packet = BRemoveObjective {
-            objective_name: name.to_string(),
-        };
+            let be_packet = BRemoveObjective {
+                objective_name: name.to_string(),
+            };
 
-        target.send_editioned(&je_packet, &be_packet);
+            target.send_editioned(&je_packet, &be_packet);
+        }
 
         self.objectives.remove(name);
         self.scores.remove(name);
@@ -415,27 +491,30 @@ impl Scoreboard {
             return;
         }
 
-        let je_packet = CUpdateScore::new(
-            score.entity_name.clone(),
-            score.objective_name.clone(),
-            score.value,
-            score.display_name.clone(),
-            score.number_format.clone(),
-        );
+        // Vanilla `onScoreChanged`: only a displayed (tracked) objective's scores reach the clients
+        if self.is_objective_tracked(&score.objective_name) {
+            let je_packet = CUpdateScore::new(
+                score.entity_name.clone(),
+                score.objective_name.clone(),
+                score.value,
+                score.display_name.clone(),
+                score.number_format.clone(),
+            );
 
-        let be_packet = BSetScore {
-            action: VarInt(0), // Change
-            entries: vec![BScoreEntry {
-                scoreboard_id: score.entity_name.as_ptr() as i64, // Internal ID
-                objective_name: score.objective_name.clone(),
-                score: score.value,
-                entry_type: VarInt(3), // Fake player / Literal
-                entity_unique_id: 0,
-                custom_name: score.entity_name.clone(),
-            }],
-        };
+            let be_packet = BSetScore {
+                action: VarInt(0), // Change
+                entries: vec![BScoreEntry {
+                    scoreboard_id: score.entity_name.as_ptr() as i64, // Internal ID
+                    objective_name: score.objective_name.clone(),
+                    score: score.value,
+                    entry_type: VarInt(3), // Fake player / Literal
+                    entity_unique_id: 0,
+                    custom_name: score.entity_name.clone(),
+                }],
+            };
 
-        target.send_editioned(&je_packet, &be_packet);
+            target.send_editioned(&je_packet, &be_packet);
+        }
 
         self.scores
             .entry(score.objective_name.clone())
@@ -575,7 +654,27 @@ impl Scoreboard {
         entity_name: &str,
         objective_name: &str,
     ) {
-        let je_packet = CResetScore::new(entity_name.to_string(), Some(objective_name.to_string()));
+        if let Some(objective_scores) = self.scores.get_mut(objective_name) {
+            objective_scores.remove(entity_name);
+        }
+
+        // Vanilla `Scoreboard.resetSinglePlayerScore`: a holder left without any score is removed as a whole
+        // (`onPlayerRemoved`: reset packet without objective while any objective is displayed), otherwise
+        // `onPlayerScoreRemoved` (reset packet naming the objective, only for a displayed objective).
+        let holder_has_scores = self.scores.values().any(|scores| scores.contains_key(entity_name));
+        let objective_tracked = self.display_slots.values().any(|name| name == objective_name);
+        let objective = if holder_has_scores {
+            if !objective_tracked {
+                return;
+            }
+            Some(objective_name.to_string())
+        } else {
+            if self.display_slots.is_empty() {
+                return;
+            }
+            None
+        };
+        let je_packet = CResetScore::new(entity_name.to_string(), objective);
 
         let be_packet = BSetScore {
             action: VarInt(1), // Remove
@@ -590,10 +689,6 @@ impl Scoreboard {
         };
 
         target.send_editioned(&je_packet, &be_packet);
-
-        if let Some(objective_scores) = self.scores.get_mut(objective_name) {
-            objective_scores.remove(entity_name);
-        }
     }
 
     pub fn reset_scores_for_entity(&mut self, target: &impl ScoreboardTarget, entity_name: &str) {
@@ -778,7 +873,12 @@ impl Scoreboard {
     }
 
     pub fn send_to_player(&self, player: &Player) {
-        for objective in self.objectives.values() {
+        // vanilla `PlayerList.updateEntireScoreboard`: only the tracked (displayed) objectives and their scores
+        for objective in self
+            .objectives
+            .values()
+            .filter(|objective| self.is_objective_tracked(&objective.name))
+        {
             let je_update = CUpdateObjectives::new(
                 objective.name.clone(),
                 Mode::Add,
@@ -817,7 +917,12 @@ impl Scoreboard {
             player.try_enqueue_packet_editioned(&je_display, &be_display);
         }
 
-        for objective_scores in self.scores.values() {
+        for objective_scores in self
+            .scores
+            .iter()
+            .filter(|(name, _)| self.is_objective_tracked(name))
+            .map(|(_, scores)| scores)
+        {
             for score in objective_scores.values() {
                 let je_packet = CUpdateScore::new(
                     score.entity_name.clone(),

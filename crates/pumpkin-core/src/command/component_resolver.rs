@@ -156,7 +156,16 @@ fn resolve_base(
         }
         _ => {}
     }
-    let mut extra = prefix;
+    // vanilla `ComponentUtils.formatList`: a single resolved element is the component itself (no wrapper)
+    let mut replaced = false;
+    if prefix.len() == 1 && *base.style == pumpkin_util::text::style::Style::default() {
+        if let Some(only) = prefix.pop() {
+            out = only;
+            replaced = true;
+        }
+    }
+    // the replacing element keeps its own children, then the component's resolved siblings follow
+    let mut extra = if replaced { std::mem::take(&mut out.extra) } else { prefix };
     extra.extend(base.extra.iter().map(|c| resolve_base(source, entity, c, depth + 1)));
     out.extra = extra;
     out

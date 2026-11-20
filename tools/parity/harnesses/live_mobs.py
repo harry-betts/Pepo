@@ -70,7 +70,8 @@ def mob01d_zombie_breaks_door(S):
     bot = S.bot("Db", 0.5, 1, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 6.5, f"{P},CanBreakDoors:1b,Rotation:[180f,0f]")
     S.cmd("effect give {bot:Db} resistance 60 4 true", tick=1)
-    S.watch(bot, None, S.blk(0, 0, 3), mode="ever")
+    S.watch(bot, None, S.blk(0, 0, 3), mode="ever",
+            known="vanilla itself is not deterministic here: its zombie sometimes wanders off (random pathing/target draws) and never reaches the door within 600 ticks (round 5: vanilla False, earlier runs True)")
     S.record(z, "@target", mode="ever")
     S.record(z, "@target", mode="seq", known=KI_DOOR)
     S.record(z, "Pos[2]", mode="final", tol=2.5, known=KI_DOOR)

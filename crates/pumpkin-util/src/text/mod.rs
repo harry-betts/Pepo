@@ -2269,7 +2269,11 @@ pub enum TextContent {
         /// The entity selector string (e.g., "@e[type=pig]").
         selector: Cow<'static, str>,
         /// Optional separator between multiple entity names.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "short_form::separator"
+        )]
         separator: Option<Cow<'static, str>>,
     },
     /// A keybind identifier for a configurable control.

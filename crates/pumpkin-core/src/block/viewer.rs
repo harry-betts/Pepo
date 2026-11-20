@@ -19,6 +19,15 @@ impl ViewerCountTrackerExt for ViewerCountTracker {
     {
         let current = self.current.load(Ordering::Relaxed);
         let old = self.old.swap(current, Ordering::Relaxed);
+        if self.closed_to_zero.swap(false, Ordering::Relaxed) && old > 0 && current > 0 {
+            // closed and re-opened within the tick: vanilla reported the close and then the open
+            entity.on_container_close(world, position);
+            entity.on_viewer_count_update(world, position, old, 0);
+            entity.on_container_open(world, position);
+            entity.on_viewer_count_update(world, position, 0, current);
+            world.flush_synced_block_events();
+            return;
+        }
         if old != current {
             match (old, current) {
                 (n, 0) if n > 0 => {
@@ -31,6 +40,8 @@ impl ViewerCountTrackerExt for ViewerCountTracker {
             }
 
             entity.on_viewer_count_update(world, position, old, current);
+            // Vanilla queues the lid event while handling the open/close packet, so it is sent in that very tick
+            world.flush_synced_block_events();
             // Vanilla `incrementOpeners`: the first opener schedules a recheck (5 ticks; Pumpkin's open lands a tick
             // after vanilla's, so the first interval is 3).
             if old == 0 && current > 0 && entity.rechecks_openers() && self.recheck.load(Ordering::Relaxed) == 0 {

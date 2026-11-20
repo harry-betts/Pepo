@@ -538,6 +538,8 @@ impl StructurePieceBase for OceanRuinPiece {
         let box_limit = self.piece.bounding_box;
 
         let suspicious = self.select_suspicious_blocks(seed);
+        let mut placed_positions: std::collections::HashSet<(i32, i32, i32)> =
+            std::collections::HashSet::new();
 
         for (block_idx, block) in self.template.blocks.iter().enumerate() {
             let palette_entry = &self.template.palette[block.state as usize];
@@ -693,22 +695,28 @@ impl StructurePieceBase for OceanRuinPiece {
                 continue;
             };
 
-            if chunk.get_block_state(&world_pos).to_block_id() == Block::WATER.id {
-                let mut modified_entry = palette_entry.clone();
-                if let Some(waterlogged) =
-                    modified_entry.properties.iter_mut().find_map(|p| match p {
-                        pumpkin_data::Property::Waterlogged(w) => Some(w),
-                        _ => None,
-                    })
-                {
-                    *waterlogged = true;
-                    if let Some(waterlogged_state) =
-                        BlockStateResolver::resolve(&modified_entry, self.rotation, Mirror::None)
-                    {
-                        state = waterlogged_state;
-                    }
-                }
+            // Vanilla `APPLY_WATERLOGGING`: a source fluid state (water, waterlogged blocks, kelp, seagrass) waterlogs a
+            // container at once, a flowing one when an adjacent source the template did not place exists.
+            let waterlog = match crate::generation::structure::template::water_kind(
+                chunk.get_block_state(&world_pos),
+            ) {
+                2 => true,
+                1 => [(0, 1, 0), (0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)]
+                    .iter()
+                    .any(|(dx, dy, dz)| {
+                        let adjacent = Vector3::new(world_pos.x + dx, world_pos.y + dy, world_pos.z + dz);
+                        chunk_box.contains_pos(&adjacent)
+                            && !placed_positions.contains(&(adjacent.x, adjacent.y, adjacent.z))
+                            && crate::generation::structure::template::water_kind(
+                                chunk.get_block_state(&adjacent),
+                            ) == 2
+                    }),
+                _ => false,
+            };
+            if waterlog && let Some(waterlogged_state) = state.set_waterlogged(true) {
+                state = waterlogged_state;
             }
+            placed_positions.insert((world_pos.x, world_pos.y, world_pos.z));
 
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
 

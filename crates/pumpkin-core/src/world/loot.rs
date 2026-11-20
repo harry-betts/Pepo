@@ -594,11 +594,153 @@ pub fn evaluate_predicate_value(
     })
 }
 
+/// Score of the context's `this` entity (or a fixed holder name) on an objective.
+fn context_score(
+    params: &LootContextParameters<'_>,
+    target: Option<&serde_json::Value>,
+    objective: &str,
+) -> Option<i32> {
+    let holder = match target {
+        None => params.this_entity?.get_scoreboard_name(),
+        Some(serde_json::Value::String(name)) => match name.as_str() {
+            "this" => params.this_entity?.get_scoreboard_name(),
+            "attacker" | "killer" => params.killer_entity?.get_scoreboard_name(),
+            "direct_attacker" | "direct_killer" => {
+                params.direct_killer_entity?.get_scoreboard_name()
+            }
+            other => other.to_owned(),
+        },
+        Some(other) => other
+            .get("name")
+            .and_then(serde_json::Value::as_str)?
+            .to_owned(),
+    };
+    let scoreboard = params
+        .world?
+        .scoreboard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    scoreboard.get_score_value(&holder, objective)
+}
+
+/// An integer range (`5`, `{min, max}`) matching `actual`.
+fn int_range_matches(actual: i64, range: &serde_json::Value) -> bool {
+    range.as_i64().map_or_else(
+        || {
+            range.as_object().is_some_and(|bounds| {
+                bounds
+                    .get("min")
+                    .and_then(serde_json::Value::as_i64)
+                    .is_none_or(|min| actual >= min)
+                    && bounds
+                        .get("max")
+                        .and_then(serde_json::Value::as_i64)
+                        .is_none_or(|max| actual <= max)
+            })
+        },
+        |exact| actual == exact,
+    )
+}
+
+/// `entity_scores` and `int_value_check` (score / constant providers): the conditions that read the scoreboard.
+fn scoreboard_predicate(
+    value: &serde_json::Value,
+    params: &LootContextParameters<'_>,
+) -> Option<bool> {
+    let kind = value.get("type")?.as_str()?;
+    match kind.strip_prefix("minecraft:").unwrap_or(kind) {
+        "entity_scores" => {
+            let scores = value.get("scores")?.as_object()?;
+            Some(scores.iter().all(|(objective, range)| {
+                context_score(params, value.get("entity"), objective)
+                    .is_some_and(|score| int_range_matches(i64::from(score), range))
+            }))
+        }
+        "int_value_check" => {
+            let provider = value.get("value")?;
+            let actual = if let Some(number) = provider.as_f64() {
+                number as i64
+            } else {
+                let provider_kind = provider.get("type").and_then(serde_json::Value::as_str)?;
+                match provider_kind.strip_prefix("minecraft:").unwrap_or(provider_kind) {
+                    "constant" => provider.get("value")?.as_f64()? as i64,
+                    "score" => {
+                        let score = i64::from(
+                            context_score(
+                                params,
+                                provider.get("target"),
+                                provider.get("score")?.as_str()?,
+                            )
+                            .unwrap_or(0),
+                        );
+                        let scale = provider
+                            .get("scale")
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(1.0);
+                        (score as f64 * scale) as i64
+                    }
+                    _ => return None,
+                }
+            };
+            Some(
+                value
+                    .get("test")
+                    .or_else(|| value.get("range"))
+                    .is_some_and(|range| int_range_matches(actual, range)),
+            )
+        }
+        _ => None,
+    }
+}
+
 fn evaluate_predicate_value_with_random(
     value: &serde_json::Value,
     params: &LootContextParameters<'_>,
     rng: &mut RandomGenerator,
 ) -> bool {
+    // composites and references are evaluated term by term so every leaf (scoreboard ones included) goes the same way
+    if let Some(name) = value.as_str() {
+        return evaluate_predicate_with_random(name, params, rng);
+    }
+    if let Some(terms) = value.as_array() {
+        return terms
+            .iter()
+            .all(|term| evaluate_predicate_value_with_random(term, params, rng));
+    }
+    if let Some(kind) = value.get("type").and_then(serde_json::Value::as_str) {
+        let terms = || value.get("terms").and_then(serde_json::Value::as_array);
+        match kind.strip_prefix("minecraft:").unwrap_or(kind) {
+            "all_of" => {
+                return terms().is_some_and(|terms| {
+                    terms
+                        .iter()
+                        .all(|term| evaluate_predicate_value_with_random(term, params, rng))
+                });
+            }
+            "any_of" => {
+                return terms().is_some_and(|terms| {
+                    terms
+                        .iter()
+                        .any(|term| evaluate_predicate_value_with_random(term, params, rng))
+                });
+            }
+            "inverted" => {
+                return value
+                    .get("term")
+                    .is_some_and(|term| !evaluate_predicate_value_with_random(term, params, rng));
+            }
+            "reference" => {
+                return value
+                    .get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|name| evaluate_predicate_with_random(name, params, rng));
+            }
+            _ => {}
+        }
+    }
+    if let Some(result) = scoreboard_predicate(value, params) {
+        return result;
+    }
     pumpkin_util::loot_table::parser::parse_condition_with_predicates(value, &|name| {
         pumpkin_data::loot_table::get_loot_predicate(name).cloned()
     })

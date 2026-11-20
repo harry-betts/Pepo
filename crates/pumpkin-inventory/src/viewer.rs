@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicI32, AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, Ordering};
 
 #[derive(Debug)]
 pub struct ViewerCountTracker {
@@ -6,6 +6,9 @@ pub struct ViewerCountTracker {
     pub current: AtomicU16,
     /// Ticks until the next vanilla `ContainerOpenersCounter.recheckOpeners` (0 = none scheduled).
     pub recheck: AtomicI32,
+    /// The last viewer left (count reached 0) since the tracker was last polled: a viewer that closes and re-opens
+    /// within one tick (new menu while another is open) still produces vanilla's close and open events.
+    pub closed_to_zero: AtomicBool,
 }
 
 impl Default for ViewerCountTracker {
@@ -21,6 +24,7 @@ impl ViewerCountTracker {
             old: AtomicU16::new(0),
             current: AtomicU16::new(0),
             recheck: AtomicI32::new(0),
+            closed_to_zero: AtomicBool::new(false),
         }
     }
 
@@ -29,7 +33,9 @@ impl ViewerCountTracker {
     }
 
     pub fn close_container(&self) {
-        self.current.fetch_sub(1, Ordering::Relaxed);
+        if self.current.fetch_sub(1, Ordering::Relaxed) == 1 {
+            self.closed_to_zero.store(true, Ordering::Relaxed);
+        }
     }
 
     /// Returns the current number of players viewing this container

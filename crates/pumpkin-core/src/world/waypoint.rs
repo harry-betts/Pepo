@@ -44,6 +44,9 @@ pub struct WaypointTracker {
     /// receiver -> source -> connection
     conns: HashMap<Uuid, HashMap<Uuid, Conn>>,
     last: HashMap<Uuid, Snap>,
+    /// Players whose waypoint was skipped because they had not finished their first tick: vanilla connects them to
+    /// everybody (`trackWaypoint`) as soon as that tick is done, so they are re-evaluated once it is.
+    pending: std::collections::HashSet<Uuid>,
 }
 
 fn snap(player: &Player) -> Snap {
@@ -56,10 +59,18 @@ fn snap(player: &Player) -> Snap {
     }
 }
 
+/// Players that were sneaking at the end of the previous waypoint pass.
+static LAGGED_SNEAK: std::sync::Mutex<Vec<Uuid>> = std::sync::Mutex::new(Vec::new());
+
 /// `WAYPOINT_TRANSMIT_RANGE` with `ServerPlayer.updatePlayerAttributes`' crouch modifier
 /// (`waypoint_transmit_range_crouch`, add_multiplied_total -1) applied.
 fn transmit_range(player: &Player) -> f64 {
-    if player.get_entity().is_sneaking() {
+    // Vanilla applies the crouch modifier in the player's own tick, so the locator bar sees a sneak one tick later.
+    if LAGGED_SNEAK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .contains(&player.gameprofile.id)
+    {
         return 0.0;
     }
     player
@@ -103,8 +114,46 @@ fn azimuth(receiver: &Player, source: &Player) -> f32 {
     (r.x - s.x).atan2(-(r.z - s.z)) as f32
 }
 
+/// Per-source waypoint icon set by `/waypoint modify` (style key, `0xRRGGBB` colour); absent = vanilla default.
+static ICONS: std::sync::Mutex<Option<HashMap<Uuid, (Option<String>, Option<i32>)>>> =
+    std::sync::Mutex::new(None);
+
+/// `/waypoint modify <source> style|color ...`: `style` / `color` are each `Some(new value)` to change that part.
+pub fn set_icon(source: Uuid, style: Option<Option<String>>, color: Option<Option<i32>>) {
+    let mut guard = ICONS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let entry = guard
+        .get_or_insert_with(HashMap::new)
+        .entry(source)
+        .or_default();
+    if let Some(style) = style {
+        entry.0 = style;
+    }
+    if let Some(color) = color {
+        entry.1 = color;
+    }
+}
+
 fn send(receiver: &Player, op: WaypointOperation, source: Uuid, target: WaypointTarget) {
-    receiver.try_send_client_packet(&CWaypoint::with_target(op, source, None, target));
+    let icon = ICONS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .and_then(|m| m.get(&source).cloned());
+    let packet = match &icon {
+        Some((style, color)) => CWaypoint::with_target(
+            op,
+            source,
+            Some(pumpkin_protocol::java::client::play::WaypointIcon {
+                style: style.as_deref(),
+                color: *color,
+            }),
+            target,
+        ),
+        None => CWaypoint::with_target(op, source, None, target),
+    };
+    receiver.try_send_client_packet(&packet);
 }
 
 fn target_of(conn: Conn) -> WaypointTarget {
@@ -236,6 +285,28 @@ impl WaypointTracker {
         }
     }
 
+    /// Vanilla `ServerWaypointManager.remakeConnections`: every receiver connected to `source` loses the connection
+    /// (untrack) and gets a new one (track, now with the changed icon).
+    pub fn remake(&mut self, source: Uuid, players: &[Arc<Player>]) {
+        let Some(src) = players.iter().find(|p| p.gameprofile.id == source) else {
+            return;
+        };
+        for receiver in players {
+            let rid = receiver.gameprofile.id;
+            if rid == source {
+                continue;
+            }
+            let had = self
+                .conns
+                .get_mut(&rid)
+                .is_some_and(|m| m.remove(&source).is_some());
+            if had {
+                send(receiver, WaypointOperation::Untrack, source, WaypointTarget::Empty);
+                self.eval_pair(receiver, src);
+            }
+        }
+    }
+
     /// Vanilla `addPlayer` for a joining receiver: connections to every transmitting player already present.
     pub fn add_receiver(&mut self, receiver: &Player, players: &[Arc<Player>]) {
         for source in players {
@@ -245,6 +316,19 @@ impl WaypointTracker {
 
     /// One world tick: reconcile the connections of every pair that changed.
     pub fn tick(&mut self, locator_bar: bool, players: &[Arc<Player>]) {
+        self.tick_inner(locator_bar, players);
+        let mut lagged = LAGGED_SNEAK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for p in players {
+            lagged.retain(|id| *id != p.gameprofile.id);
+            if p.get_entity().is_sneaking() {
+                lagged.push(p.gameprofile.id);
+            }
+        }
+    }
+
+    fn tick_inner(&mut self, locator_bar: bool, players: &[Arc<Player>]) {
         if !locator_bar {
             return;
         }
@@ -279,11 +363,26 @@ impl WaypointTracker {
             }
         }
         let snaps: Vec<Snap> = players.iter().map(|p| snap(p)).collect();
+        let first_tick = |p: &Arc<Player>| {
+            p.get_entity()
+                .first_tick
+                .load(std::sync::atomic::Ordering::Relaxed)
+        };
         let changed: Vec<bool> = players
             .iter()
             .zip(&snaps)
-            .map(|(p, s)| self.last.get(&p.gameprofile.id) != Some(s))
+            .map(|(p, s)| {
+                self.last.get(&p.gameprofile.id) != Some(s)
+                    || (self.pending.contains(&p.gameprofile.id) && !first_tick(p))
+            })
             .collect();
+        for p in players {
+            if first_tick(p) {
+                self.pending.insert(p.gameprofile.id);
+            } else {
+                self.pending.remove(&p.gameprofile.id);
+            }
+        }
         if changed.iter().any(|c| *c) {
             for (ri, receiver) in players.iter().enumerate() {
                 for (si, source) in players.iter().enumerate() {

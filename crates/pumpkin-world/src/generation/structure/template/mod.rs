@@ -327,6 +327,10 @@ pub fn place_template_with_seed(
         );
     }
 
+    let mut flowing_liquids: Vec<Vector3<i32>> = Vec::new();
+    let mut placed_positions: std::collections::HashSet<(i32, i32, i32)> =
+        std::collections::HashSet::new();
+
     for (block_idx, block) in template.blocks.iter().enumerate() {
         context.current_block = block_idx;
         // Rotate block position within template bounds
@@ -385,11 +389,23 @@ pub fn place_template_with_seed(
 
         let world_pos = Vector3::new(wx, wy, wz);
 
-        if apply_waterlogging
-            && placer.get_block_state(&world_pos).to_block_id() == pumpkin_data::Block::WATER.id
-            && let Some(waterlogged_state) = state.set_waterlogged(true)
-        {
-            state = waterlogged_state;
+        // Vanilla `StructureTemplate.placeInWorld` (`APPLY_WATERLOGGING`): a waterloggable block placed where the level has
+        // a source water fluid state (water, waterlogged blocks, kelp, seagrass, bubble columns) is waterlogged at once; one
+        // placed in flowing water waits for the second pass below (an adjacent source the template did not place).
+        if apply_waterlogging {
+            match water_kind(placer.get_block_state(&world_pos)) {
+                2 => {
+                    if let Some(waterlogged_state) = state.set_waterlogged(true) {
+                        state = waterlogged_state;
+                    }
+                }
+                1 => {
+                    if state.set_waterlogged(true).is_some() {
+                        flowing_liquids.push(world_pos);
+                    }
+                }
+                _ => {}
+            }
         }
 
         // Apply processors
@@ -423,6 +439,9 @@ pub fn place_template_with_seed(
         }
 
         placer.set_block_state(&Vector3::new(wx, wy, wz), state);
+        if apply_waterlogging {
+            placed_positions.insert((wx, wy, wz));
+        }
 
         // Create block entities for interactive blocks (furnaces, chests, etc.)
         let final_block = pumpkin_data::Block::from_id(state.id.to_block_id());
@@ -453,6 +472,64 @@ pub fn place_template_with_seed(
 
             placer.add_block_entity(placed_nbt);
         }
+    }
+
+    // Second pass: a block placed in flowing water becomes waterlogged once an adjacent (up, north, east, south, west)
+    // water source that the template did not place exists. Neighbours outside the chunk box are not read.
+    if let Some(bbox) = chunk_box {
+        const DIRECTIONS: [(i32, i32, i32); 5] =
+            [(0, 1, 0), (0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)];
+        let mut changed = true;
+        while changed && !flowing_liquids.is_empty() {
+            changed = false;
+            flowing_liquids.retain(|pos| {
+                let has_source = DIRECTIONS.iter().any(|(dx, dy, dz)| {
+                    let adjacent = Vector3::new(pos.x + dx, pos.y + dy, pos.z + dz);
+                    adjacent.x >= bbox.min.x
+                        && adjacent.x <= bbox.max.x
+                        && adjacent.y >= bbox.min.y
+                        && adjacent.y <= bbox.max.y
+                        && adjacent.z >= bbox.min.z
+                        && adjacent.z <= bbox.max.z
+                        && !placed_positions.contains(&(adjacent.x, adjacent.y, adjacent.z))
+                        && water_kind(placer.get_block_state(&adjacent)) == 2
+                });
+                if !has_source {
+                    return true;
+                }
+                let current = placer.get_block_state(pos).to_state();
+                if let Some(waterlogged) = current.set_waterlogged(true) {
+                    placer.set_block_state(pos, waterlogged);
+                    changed = true;
+                    return false;
+                }
+                true
+            });
+        }
+    }
+}
+
+/// Fluid at a placed state for `APPLY_WATERLOGGING`: 0 no water, 1 flowing water, 2 source water (a water block of level 0,
+/// a waterlogged block, kelp, seagrass or a bubble column).
+pub(crate) fn water_kind(id: BlockStateId) -> u8 {
+    use pumpkin_data::BlockId;
+    if id.is_waterlogged() {
+        return 2;
+    }
+    match id.to_block_id() {
+        BlockId::KELP
+        | BlockId::KELP_PLANT
+        | BlockId::SEAGRASS
+        | BlockId::TALL_SEAGRASS
+        | BlockId::BUBBLE_COLUMN => 2,
+        BlockId::WATER => {
+            if pumpkin_data::block_properties::WaterLikeProperties::from_state_id(id).r#level == 0 {
+                2
+            } else {
+                1
+            }
+        }
+        _ => 0,
     }
 }
 

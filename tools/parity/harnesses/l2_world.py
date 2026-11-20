@@ -88,7 +88,7 @@ def U(h):
 
 
 def probe(S, n):
-    return S.summon("zombie", -6.5 + n % 14, 0, 6.5 - 1.5 * (n // 14), NOAI, label=f"wp{n}_{S.idx}")
+    return S.summon("husk", -6.5 + n % 14, 0, 6.5 - 1.5 * (n // 14), NOAI, label=f"wp{n}_{S.idx}")
 
 
 def mask_init(S, obj="l2m"):
@@ -134,6 +134,12 @@ def world16_border_lerp_and_damage(S):
         p = probe(S, i)
         S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run worldborder get", tick=t)
         S.record(p, "AbsorptionAmount", mode="final")
+    # probe: the same `worldborder get` stored through a score (vanilla stored 0 straight into the entity in round 5)
+    S.cmd("scoreboard objectives add l2wb dummy", tick=1)
+    p = probe(S, 4)
+    S.cmd("execute store result score #wb l2wb run worldborder get", tick=44)
+    S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #wb l2wb", tick=44)
+    S.record(p, "AbsorptionAmount", mode="final")
     S.cmd("worldborder damage buffer 0", tick=46)
     S.cmd("worldborder damage amount 1", tick=46)
     S.cmd("worldborder warning distance 3", tick=46)
@@ -161,7 +167,8 @@ def world16_weather_and_daylight(S):
     rain = 'if predicate {type:"minecraft:weather_check",raining:true}'
     thunder = 'if predicate {type:"minecraft:weather_check",thundering:true}'
     for i, t in enumerate((23, 24, 25)):
-        mask_probe(S, probe(S, i), t, [("", rain)])
+        mask_probe(S, probe(S, i), t, [("", rain)],
+                   known="KNOWN_ISSUES round 5 (WORLD-16): the vanilla console injects each command at an arbitrary moment of a server tick, so a probe next to a weather ramp crossing flips by one tick from run to run (23 false/24 true in round 3, 23 false/24 false/25 true in round 5); Pumpkin's driver runs it at a fixed phase")
     for i, t in enumerate((130, 131, 132)):
         mask_probe(S, probe(S, 3 + i), t, [("", thunder)],
                    known="KNOWN_ISSUES l2 round 3 (d): vanilla runs the level's weather tick before the console commands of a tick, Pumpkin after them, so `thunderLevel * rainLevel > 0.9` turns true one probe tick later (rain crossing matches because its probes straddle the phase)")

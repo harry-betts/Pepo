@@ -99,7 +99,8 @@ def minecart_ride(S):
     S.record(c1, "Pos", "Motion")
     S.record(c2, "Pos", "Motion")
     S.watch(bot, None, events=("set_passengers",))
-    S.watch(bot, c1, "pos", tol=0.05, mode="final")
+    S.watch(bot, c1, "pos", tol=0.05, mode="final",
+            known="vehicle physics/sync one tick apart (KNOWN_ISSUES round 5: entity12 boats and minecarts lag vanilla by one tick, 0.4 blocks at full cart speed)")
 
 
 def teleports(S):

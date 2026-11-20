@@ -51,11 +51,12 @@ impl ItemBehaviour for MapItem {
         );
 
         let map_id = server.next_map_id();
+        let (center_x, center_z) = crate::world::map::MapData::snapped_center(pos.x, pos.z, 0);
         let _ = server.map_manager.create_map(
             map_id,
             player.world().dimension.clone(),
-            pos.x.floor() as i32,
-            pos.z.floor() as i32,
+            center_x,
+            center_z,
             0, // Default scale
         );
 

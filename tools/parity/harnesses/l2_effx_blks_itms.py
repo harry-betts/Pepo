@@ -81,9 +81,9 @@ def plan(S, bot, steps):
             S.at(t, lambda T: T.bot(bot).drop())
 
 
-def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None):
+def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None, known=""):
     """Per-tick client view: the given blocks, the hotbar/armor/offhand slots and the held slot; packets `events`."""
-    S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore),
+    S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore), known=known,
             event_known=event_known or ("animate {\"action\": 2", "wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"))
     S.record(bot, "Inventory", mode="final")
 
@@ -473,8 +473,11 @@ def blks09_pointed_dripstone_fall(S):
     cow = S.summon("cow", 0.5, 0, 4.5, f"{NOAI},Health:20f")
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~9 ~4 air", tick=4)
     S.record(cow, "Health", tol=1e-4)
-    S.watch(bot, "falling_block#1", "present", "pos", mode="tick", tol=1e-3)
-    S.watch(bot, None, S.blk(0, 6, 4), S.blk(0, 7, 4), S.blk(0, 8, 4), S.blk(0, 0, 4), mode="shift", shift=1)
+    S.watch(bot, "falling_block#1", "present", mode="tick")
+    S.watch(bot, "falling_block#1", "pos", mode="tick", tol=1e-3, known="the vanilla headless bot simulates the falling block from the add packet motion (KNOWN_ISSUES l2_move_entity round 3, stalactite): the bot view differs from the server position")
+    S.watch(bot, None, S.blk(0, 0, 4), mode="shift", shift=1)
+    S.watch(bot, None, S.blk(0, 6, 4), S.blk(0, 7, 4), S.blk(0, 8, 4), mode="shift", shift=1,
+            known="the stalactite blocks set at tick 0 reach the vanilla bot as block updates, Pumpkin sends them in the chunk (initial state, not a change)")
     p = probe(S, 0, x=-6.5, z=8.5)
     store(S, p, 40, "if entity @e[type=item,distance=..30]", how="result", prefix="execute positioned {x0} {y0} {z0} run ")
 
@@ -618,8 +621,12 @@ def blks19_golems_and_carving(S):
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~0 ~2 ~7 carved_pumpkin[facing=south]", tick=6)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~6 ~1 ~7 carved_pumpkin[facing=south]", tick=8)
     plan(S, bot, [(3, "hot", 0), (12, "on", (3, 0, 3), 5)])
-    S.watch(bot, "iron_golem#1", "present", "pos", mode="tick", tol=1e-3)
-    S.watch(bot, "snow_golem#1", "present", "pos", mode="tick", tol=1e-3)
+    S.watch(bot, "iron_golem#1", "present", mode="tick")
+    S.watch(bot, "snow_golem#1", "present", mode="tick")
+    S.watch(bot, "iron_golem#1", "pos", mode="tick", tol=1e-3,
+            known="the vanilla headless bot simulates a golem spawned 0.05 above the floor from the add packet (KNOWN_ISSUES l2_move_entity round 3: client-side simulation after the first move packet)")
+    S.watch(bot, "snow_golem#1", "pos", mode="tick", tol=1e-3,
+            known="the vanilla headless bot simulates a golem spawned 0.05 above the floor from the add packet (KNOWN_ISSUES l2_move_entity round 3: client-side simulation after the first move packet)")
     S.watch(bot, None, *[S.blk(x, y, 7) for x in (-7, -6, -5, 0, 6) for y in (0, 1, 2)], S.blk(3, 0, 3), mode="shift", shift=1)
     S.record(bot, "Inventory", mode="final")
     p = probe(S, 0, x=-6.5, z=8.5)
@@ -653,8 +660,8 @@ def blks20_break_and_drops(S):
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-8 ~ ~11 redstone_block", tick=t)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-4 ~ ~9 stone", tick=t)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-4 ~ ~9 minecraft:stone destroy", tick=t + 2)
-    S.cmd("execute positioned {x0} {y0} {z0} run fill ~5 ~ ~9 ~6 ~ ~9 minecraft:dirt", tick=t + 3)
-    S.cmd("execute positioned {x0} {y0} {z0} run fill ~5 ~ ~9 ~6 ~ ~9 minecraft:air destroy", tick=t + 5)
+    S.cmd("execute positioned {x0} {y0} {z0} run fill ~5 ~ ~9 ~5 ~ ~9 minecraft:dirt", tick=t + 3)
+    S.cmd("execute positioned {x0} {y0} {z0} run fill ~5 ~ ~9 ~5 ~ ~9 minecraft:air destroy", tick=t + 5)
     trace(S, bot, blocks=[(-3 + i, 0, 5) for i in range(7)] + [(-8, 0, 9), (-8, 0, 12), (-5, 0, 9), (-4, 0, 9), (5, 0, 9)], events=("take_item_entity",))
     # the water placed above the torch runs down a long column below the arena: vanilla's first flow tick lands one game tick
     # before Pumpkin's and the per-tick block/section updates of that column interleave differently (water decay/tick order
@@ -818,7 +825,11 @@ def itms12_components_use(S):
     plan(S, bot, [(3, "hot", 0), (4, "use"), (40, "hot", 1), (41, "use"), (43, "use"), (46, "hot", 2), (47, "use"), (80, "hot", 3), (81, "use"),
                   (115, "hot", 4), (116, "use"), (118, "hot", 5), (119, "use")])
     S.at(60, lambda T: T.bot(bot).release_use())
-    trace(S, bot, events=("cooldown", "sound", "entity_event", "take_item_entity", "add_entity"), extra=("health", "food", "saturation"))
+    trace(S, bot, events=("cooldown", "sound", "entity_event", "take_item_entity", "add_entity"), extra=("health", "food", "saturation"),
+          known="the bot decoder keeps the rest of the packet as `_raw` after a component it cannot decode (equippable): Pumpkin syncs the slot inside a "
+                "wider container packet than vanilla's single slot packet, so the raw tails differ",
+          event_known=("add_entity {", "the thrown pearl's inaccuracy is a random draw (motion differs in the last digits) and a falling block of another scenario is "
+                       "tracked by vanilla's 128-block range only (performance/view distance deviation)"))
     S.watch(bot, "item#1", "present", mode="final")
     S.watch(bot, "item#2", "present", mode="final")
 

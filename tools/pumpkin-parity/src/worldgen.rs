@@ -42,7 +42,7 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         adv.networking.bedrock.online_mode = false;
         adv.networking.bedrock.authentication.enabled = false;
         adv.player_data.save_player_data = true;
-        adv.advancement.save_advancements = false;
+        adv.advancement.save_advancements = true; // vanilla saves them on leave: rejoin scenarios (m3_player_files) read them back
         adv.update_checker.enabled = false;
         adv.world.chunk = ChunkConfig::Anvil(AnvilChunkConfig {
             compression: ChunkCompression { algorithm: Compression::ZLib, level: 6 },

@@ -27,6 +27,21 @@ import live_misc2 as M  # noqa: E402
 from live_conn import rejoin, tolerant  # noqa: E402
 from proto import W  # noqa: E402
 
+import decode as _D  # noqa: E402
+
+
+def _show_dialog(b, ctx):
+    """`show_dialog`: Holder<Dialog> (varint 0 + inline NBT). Decoded to values instead of raw bytes: vanilla writes the
+    compound keys in Java `HashMap` order, which no client can see, so the byte order is not compared."""
+    d = {"holder": b.varint(), "dialog": b.nbt()}
+    left = b.rest()
+    if left:
+        d["_left"] = left.hex()
+    return d
+
+
+_D.DECODERS["show_dialog"] = _show_dialog
+
 NAME = "l2_player_game_net"
 AREA = "L2 player state, game systems (predicates, advancements, chat, events, maps, boss bars, rules, dialogs) and network packets (live, bot)"
 
@@ -150,11 +165,11 @@ def player01_net01_login_rejoin_state(S):
         S.record(h, "abilities", "playerGameType", "Health", "foodLevel", "foodSaturationLevel", "XpLevel", "XpTotal", "Air",
                  "Invulnerable", "Dimension", tol=1e-4)
         # tick 0 only, spectator bot only: vanilla has not run the first `baseTick` (-20 = `-getFireImmuneTicks`) yet
-        S.record(h, "Fire", tol=1e-4, window=(1, 10**6), reason="first-tick fire counter of a spectator")
+        S.record(h, "Fire", tol=1e-4, window=(2, 10**6), reason="first-tick fire counter of a spectator (vanilla idles at 0 for the first ticks)")
         S.record(h, "Pos", tol=1e-3)
         S.watch(h, None, "health", "food", "saturation", "xp", "held", events=(
             "game_event", "player_abilities", "change_difficulty", "set_default_spawn_position", "login_finished",
-            "join_fields", "join_core", "join_order", "config_order"))
+            "join_fields", "join_core", "join_order", "config_order") + tuple("join_order_%d" % i for i in range(12)))
         S.watch(h, None, "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_POSE")
 
 
@@ -274,11 +289,14 @@ def player09_stats_scores_recipes(S):
     bot = S.bot("St", -6.5, 0, 0.5, yaw=-90)
     n = bn(S, bot)
     for obj, crit in (("sw", "minecraft.custom:minecraft.walk_one_cm"), ("sj", "minecraft.custom:minecraft.jump"),
-                      ("sp", "minecraft.picked_up:minecraft.stone"), ("sd", "minecraft.dropped:minecraft.apple")):
+                      ("sp", "minecraft.picked_up:minecraft.stone"), ("sd", "minecraft.dropped:minecraft.apple"),
+                      # probe: where vanilla counts the bot's movement (its `walk_one_cm` stays 0)
+                      ("sf", "minecraft.custom:minecraft.fall_one_cm"), ("sy", "minecraft.custom:minecraft.fly_one_cm"),
+                      ("sc", "minecraft.custom:minecraft.crouch_one_cm"), ("sr", "minecraft.custom:minecraft.sprint_one_cm")):
         S.cmd(f"scoreboard objectives add {obj} {crit}", tick=0)
     give(S, bot, "hotbar.0", "apple 3", tick=1)
     S.summon("item", -2.5, 0, 0.5, 'Item:{id:"minecraft:stone",count:2},PickupDelay:0s,Motion:[0.0d,0.0d,0.0d]', tick=2)
-    ps = [M.probe(S, i) for i in range(5)]
+    ps = [M.probe(S, i) for i in range(9)]
     arc = []
     vy, y = 0.42, 0.0
     while True:
@@ -313,8 +331,11 @@ def player09_stats_scores_recipes(S):
     for p, obj in zip(ps[:4], ("sw", "sj", "sp", "sd")):
         M.store(S, p, t, f"run scoreboard players get {{bot:{n}}} {obj}")
     M.store(S, ps[4], t + 30, f"run scoreboard players get {{bot:{n}}} sw")
+    for p, obj in zip(ps[5:], ("sf", "sy", "sc", "sr")):
+        M.store(S, p, t, f"run scoreboard players get {{bot:{n}}} {obj}")
     S.record(bot, "recipeBook.recipes", "Pos", "Health", "foodExhaustionLevel", "XpTotal", tol=1e-3)
-    S.watch(bot, None, "xp", events=("system_chat", "take_item_entity", "recipe_book_remove"))
+    S.watch(bot, None, "xp", events=("system_chat", "take_item_entity", "recipe_book_remove"),
+            event_known=("multiplayer.player.left", "a bot of another scenario of the shared server run leaves during this one: teardown timing differs between the servers"))
 
 
 # ================================================================================================ GAME-05
@@ -343,6 +364,10 @@ def game05_predicates_conditions(S):
     ps2 = [pr(S, 30 + i) for i in range(len(names))]
     for i, (p, nm) in enumerate(zip(ps2, names)):
         M.store(S, p, 12, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+    # probes of the suspicious predicates one tick earlier and later (tell a tick offset from a wrong evaluation)
+    for j, nm in enumerate(("p_sneak", "p_sprint", "p_high", "p_always", "p_clear", "p_stick", "p_not_sneak", "p_all")):
+        M.store(S, pr(S, 60 + j), 5, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, pr(S, 75 + j), 8, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
     S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=7)
     S.cmd(f"item replace entity {{bot:{n}}} weapon.mainhand with air", tick=13)
     S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=14)
@@ -386,7 +411,8 @@ def game06_chat_components(S):
     S.cmd("title {bot:Ca} clear", tick=24)
     S.cmd("title {bot:Ca} reset", tick=26)
     for h in (a, b):
-        S.watch(h, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text"))
+        S.watch(h, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text"),
+                event_known=("set_subtitle_text", "NBT compound key order of a two-key component (vanilla hash-map order, Pumpkin insertion order); wire-equivalent"))
 
 
 # ================================================================================================ GAME-07
@@ -396,7 +422,7 @@ def game07_advancement_triggers_rewards(S):
     a hidden-announcement advancement, an `impossible` one granted by command with a 3 xp reward, `/advancement revoke`
     of a criterion and a re-trigger. Announcements (`system_chat`, to the other bot too), XpTotal and XpLevel every tick;
     `@a[advancements=]` probes read the final states."""
-    S.rules(**RULES)
+    S.rules(max_command_sequence_length=65536, max_entity_cramming=24, **RULES)  # sentinels: own server run (other scenarios' leave chat)
     a = S.bot("Ad", 0.5, 0, 0.5)
     o = S.bot("Ao", 4.5, 0, 0.5)
     n = bn(S, a)
@@ -406,9 +432,11 @@ def game07_advancement_triggers_rewards(S):
     S.cmd(f"advancement revoke {{bot:{n}}} only parity:a_child d", tick=15)
     give(S, a, "hotbar.8", "diamond", tick=17)
     S.cmd(f"advancement revoke {{bot:{n}}} only parity:a_two a", tick=19)
-    ps = [M.probe(S, i) for i in range(6)]
+    ps = [M.probe(S, i) for i in range(11)]
+    # the tick-14 / tick-16 probes of the same advancements tell a delayed grant from a missing one
     for p, adv_id, t in ((ps[0], "a_root", 3), (ps[1], "a_child", 10), (ps[2], "a_two", 12), (ps[3], "a_any", 12),
-                         (ps[4], "a_quiet", 12), (ps[5], "a_two", 20)):
+                         (ps[4], "a_quiet", 12), (ps[5], "a_two", 20), (ps[6], "a_two", 14), (ps[7], "a_any", 14),
+                         (ps[8], "a_quiet", 14), (ps[9], "a_any", 16), (ps[10], "a_quiet", 16)):
         M.store(S, p, t, "if entity @a[name={bot:%s},advancements={parity:%s=true}]" % (n, adv_id), prefix=PRE)
     S.record(a, "XpTotal", "XpLevel", tol=0.0)
     for h in (a, o):
@@ -448,8 +476,11 @@ def game08_events_sounds_particles(S):
     S.cmd("setblock %d %d %d redstone_block" % S.abs(-1, 0, 8), tick=26)
     S.cmd("summon tnt %d %d %d {fuse:12,Motion:[0.0d,0.0d,0.0d]}" % S.abs(2, 0, 10), tick=28)
     for h in (bot, obs):
-        S.watch(h, None, events=("sound", "sound_entity", "level_particles", "level_event", "block_event", "game_event", "explode",
-                                 "stop_sound"), event_ignore=NO_RANDOM, event_shift=0)
+        S.watch(h, None, events=("sound", "sound_entity", "level_particles", "level_event", "block_event", "game_event",
+                                 "stop_sound"), event_ignore=NO_RANDOM, event_shift=0,
+                event_known=('"event": 2001', "the TNT explosion's destroyed-block level event names a randomly picked block (explosion rays are a random draw)"))
+        S.watch(h, None, events=("explode",), event_ignore=NO_RANDOM, event_shift=0,
+                event_known=("explode", "destroyed block count of the TNT explosion: the ray directions are a random draw (1065 vs 1061 of ~1065)"))
 
 
 # ================================================================================================ GAME-09
@@ -528,8 +559,10 @@ def game11a_client_rules(S):
     give(S, bot, "hotbar.0", "gold_ingot 4", tick=40)
     S.cmd("kill {bot:Gr}", tick=47)
     S.at(52, lambda T: T.bot(bot).respawn())
-    S.record(bot, "Inventory", "equipment", "Health", "Pos", tol=1e-3)
-    S.watch(bot, None, "health", "slot.36", "slot.5", events=("game_event", "entity_event", "game_rule_values", "player_combat_kill", "player_position"))
+    S.record(bot, "Inventory", "equipment", "Health", tol=1e-3)
+    S.record(bot, "Pos", tol=1e-3, known="a respawn lands at a random point around the world spawn (spawn radius draw)")
+    S.watch(bot, None, "health", "slot.36", "slot.5", events=("game_event", "entity_event", "game_rule_values", "player_combat_kill", "player_position"),
+            event_known=("player_position", "a respawn lands at a random point around the world spawn (spawn radius draw)"))
     S.watch(bot, "item#1", "present", mode="seq", reason="drop velocity is a random draw")
 
 
@@ -605,7 +638,8 @@ def game11c_time_tick_rules(S):
     M.store(S, ps[0], 4, "run time query daytime")
     M.store(S, ps[1], 24, "run time query daytime")
     M.store(S, ps[2], 28, "run time query daytime")
-    S.watch(bot, None, S.blk(3, 0, 3), S.blk(2, 0, 2), mode="ever")
+    S.watch(bot, None, S.blk(3, 0, 3), S.blk(2, 0, 2), mode="ever",
+            known="whether a given crop's random tick grows it within the window is a random draw")
 
 
 # ================================================================================================ GAME-13

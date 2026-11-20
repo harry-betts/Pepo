@@ -2209,6 +2209,10 @@ impl Player {
             .map_or(0, |tool| tool.damage_per_block as i32);
 
         if damage > 0 {
+            // Vanilla `ItemStack.mineBlock`: the `used` statistic of the tool is awarded together with its durability
+            // loss (an item without a tool component, e.g. a block in hand, counts no use).
+            let item_id = self.inventory().held_item().item.id;
+            self.increment_stat(statistics::StatisticCategory::Used, i32::from(item_id), 1);
             self.damage_held_item(damage);
         }
     }
@@ -2572,6 +2576,15 @@ impl Player {
         );
         // Vanilla `ServerPlayer.startSleeping`: `connection.teleport` to the bed position.
         let entity = self.get_entity();
+        if crate::parity_trace() {
+            eprintln!(
+                "[PARITY_TRACE sleep] {} bed={bed_head_pos:?} pos={:?} yaw={} teleport_ids={}",
+                self.gameprofile.name,
+                entity.pos.load(),
+                entity.yaw.load(),
+                self.teleport_id_count.load(Ordering::Relaxed)
+            );
+        }
         self.request_teleport(entity.pos.load(), entity.yaw.load(), entity.pitch.load());
         // Vanilla `startSleepInBed` calls `updateSleepingPlayerList` at once.
         self.world().update_sleeping_player_list();
@@ -2701,6 +2714,9 @@ impl Player {
     }
 
     pub fn wake_up(&self) {
+        if crate::parity_trace() {
+            eprintln!("[PARITY_TRACE wake_up] {} bed={:?}", self.gameprofile.name, self.sleeping_bed_pos.load());
+        }
         let world = self.world();
         let Some(bed_pos) = self.sleeping_bed_pos.load() else {
             self.living_entity.entity.set_pose(EntityPose::Standing);
@@ -3428,6 +3444,11 @@ impl Player {
             } else {
                 self.sleeping_since.store(None);
             }
+        }
+
+        // Vanilla `Player.tick`: a sleeping player gets up as soon as it is bright outside (`time set day`)
+        if self.is_sleeping() && self.world().is_bright_outside() {
+            self.wake_up();
         }
 
         if self.living_entity.health.load() <= 0.0 {
@@ -5433,6 +5454,7 @@ impl Player {
     ) -> bool {
         // Vanilla `ServerPlayer.isInvulnerableTo`: nothing hurts a player still loading in
         if !self.has_client_loaded() {
+            tracing::debug!("damage {damage_type:?} on {} ignored: client not loaded", self.gameprofile.name);
             return false;
         }
         if self
@@ -6120,6 +6142,12 @@ impl Player {
         let held = self.inventory().held_item();
         let gamemode = self.gamemode.load();
         let server = world.server.upgrade();
+        if crate::parity_trace() {
+            eprintln!(
+                "[PARITY_TRACE break_block] {} {position:?} block={} gamemode={gamemode:?}",
+                self.gameprofile.name, block.name
+            );
+        }
         if self.cannot_mine_block(server.as_deref(), block, gamemode) {
             return false;
         }
@@ -6188,8 +6216,6 @@ impl Player {
             if block_drop {
                 self.add_exhaustion(MINE_BLOCK_EXHAUSTION);
             }
-            let item_id = held.item.id;
-            self.increment_stat(statistics::StatisticCategory::Used, item_id as i32, 1);
             self.increment_stat(
                 statistics::StatisticCategory::Mined,
                 block.id.as_u16() as i32,
@@ -6519,57 +6545,84 @@ impl Player {
                 {
                     map_data.update(self);
 
-                    let tick_count = self.tick_counter.load(Ordering::Relaxed);
-                    if map_data.dirty || tick_count % 10 == 0 {
-                        let scale = 1 << map_data.scale;
-                        let pos = self.position();
-                        let dx = pos.x - map_data.center_x as f64;
-                        let dz = pos.z - map_data.center_z as f64;
+                    // vanilla `MapItemSavedData.tickCarriedBy` / `HoldingPlayer.nextUpdatePacket`
+                    let scale = f32::from(1u16 << map_data.scale.clamp(0, 4) as u16);
+                    let pos = self.position();
+                    let dx = (pos.x - f64::from(map_data.center_x)) as f32 / scale;
+                    let dz = (pos.z - f64::from(map_data.center_z)) as f32 / scale;
+                    let in_range = (-63.0..=63.0).contains(&dx) && (-63.0..=63.0).contains(&dz);
+                    let (icon_x, icon_z) = if in_range {
+                        (
+                            (f64::from(dx * 2.0) + 0.5) as i32 as i8,
+                            (f64::from(dz * 2.0) + 0.5) as i32 as i8,
+                        )
+                    } else {
+                        (
+                            if dx <= -63.0 { -128 } else if dx >= 63.0 { 127 } else { (f64::from(dx * 2.0) + 0.5) as i32 as i8 },
+                            if dz <= -63.0 { -128 } else if dz >= 63.0 { 127 } else { (f64::from(dz * 2.0) + 0.5) as i32 as i8 },
+                        )
+                    };
+                    let yaw = f64::from(self.living_entity.entity.yaw.load());
+                    let icon_direction = (((if yaw < 0.0 { yaw - 8.0 } else { yaw + 8.0 }) * 16.0 / 360.0) as i32 & 15) as i8;
+                    let decoration_type = if in_range {
+                        &pumpkin_data::map_decoration::MapDecorationType::PLAYER
+                    } else {
+                        &pumpkin_data::map_decoration::MapDecorationType::PLAYER_OFF_MAP
+                    };
+                    let icon = (decoration_type.id as i32, icon_x, icon_z, icon_direction);
+                    if map_data.last_player_icon != Some(icon) {
+                        map_data.last_player_icon = Some(icon);
+                        map_data.decorations_dirty = true;
+                    }
 
-                        let raw_x = dx / scale as f64 * 2.0;
-                        let raw_z = dz / scale as f64 * 2.0;
-                        let is_off_map = !(-127.0..=127.0).contains(&raw_x)
-                            || !(-127.0..=127.0).contains(&raw_z);
-
-                        let icon_x = raw_x.clamp(-128.0, 127.0) as i8;
-                        let icon_z = raw_z.clamp(-128.0, 127.0) as i8;
-
-                        let yaw = self.living_entity.entity.yaw.load();
-                        let icon_direction =
-                            ((((yaw * 16.0 / 360.0).round() as i32 + 8) % 16 + 16) % 16) as i8;
-
-                        let decoration_type = if is_off_map {
-                            &pumpkin_data::map_decoration::MapDecorationType::PLAYER_OFF_MAP
-                        } else {
-                            &pumpkin_data::map_decoration::MapDecorationType::PLAYER
-                        };
-
-                        let mut icons = vec![MapIcon {
-                            icon_type: VarInt(decoration_type.id as i32),
-                            x: icon_x,
-                            z: icon_z,
-                            direction: icon_direction,
-                            display_name: None,
-                        }];
-                        icons.extend(map_data.decorations.iter().map(|decoration| {
-                            MapIcon {
-                                icon_type: VarInt(decoration.icon_type),
-                                x: decoration.x,
-                                z: decoration.z,
-                                direction: decoration.direction,
-                                display_name: decoration
-                                    .display_name
-                                    .as_ref()
-                                    .map(|name| TextComponent::text(name.clone())),
-                            }
-                        }));
-
-                        let data = map_data.dirty.then(|| MapPatch {
-                            columns: 128,
-                            rows: 128,
-                            x: 0,
-                            z: 0,
-                            data: &*map_data.colors,
+                    let patch_rect = if map_data.dirty {
+                        map_data.dirty_rect.take()
+                    } else {
+                        None
+                    };
+                    let send_decorations = map_data.decorations_dirty && {
+                        let send = map_data.decorations_tick % 5 == 0;
+                        map_data.decorations_tick = map_data.decorations_tick.wrapping_add(1);
+                        send
+                    };
+                    if patch_rect.is_some() || send_decorations {
+                        let icons = send_decorations.then(|| {
+                            let mut icons = vec![MapIcon {
+                                icon_type: VarInt(icon.0),
+                                x: icon.1,
+                                z: icon.2,
+                                direction: icon.3,
+                                display_name: None,
+                            }];
+                            icons.extend(map_data.decorations.iter().map(|decoration| {
+                                MapIcon {
+                                    icon_type: VarInt(decoration.icon_type),
+                                    x: decoration.x,
+                                    z: decoration.z,
+                                    direction: decoration.direction,
+                                    display_name: decoration
+                                        .display_name
+                                        .as_ref()
+                                        .map(|name| TextComponent::text(name.clone())),
+                                }
+                            }));
+                            icons
+                        });
+                        let patch_data: Vec<u8> = patch_rect
+                            .map(|(x0, z0, x1, z1)| {
+                                let mut out = Vec::with_capacity((x1 - x0 + 1) * (z1 - z0 + 1));
+                                for z in z0..=z1 {
+                                    out.extend_from_slice(&map_data.colors[z * 128 + x0..z * 128 + x1 + 1]);
+                                }
+                                out
+                            })
+                            .unwrap_or_default();
+                        let data = patch_rect.map(|(x0, z0, x1, z1)| MapPatch {
+                            columns: (x1 - x0 + 1) as u8,
+                            rows: (z1 - z0 + 1) as u8,
+                            x: x0 as i8,
+                            z: z0 as i8,
+                            data: &patch_data,
                         });
 
                         self.try_send_client_packet(&CMapItemData {
@@ -6577,9 +6630,12 @@ impl Player {
                             scale: map_data.scale,
                             tracking_position: true,
                             locked: map_data.locked,
-                            icons: Some(&icons),
+                            icons: icons.as_deref(),
                             data,
                         });
+                        if send_decorations {
+                            map_data.decorations_dirty = false;
+                        }
                         map_data.dirty = false;
                     }
                 }

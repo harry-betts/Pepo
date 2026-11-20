@@ -1514,6 +1514,9 @@ impl Mob for BeeEntity {
     /// Vanilla `Bee.doHurtTarget`: a successful sting poisons a living target and spends the stinger.
     fn do_hurt_target(&self, target: &dyn EntityBase) -> bool {
         let hit = self.mob_entity.try_attack(self.get_entity(), target);
+        if crate::parity_trace() {
+            eprintln!("[PARITY_TRACE bee_sting] bee={} hit={hit} pos={:?}", self.get_entity().entity_id, self.get_entity().pos.load());
+        }
         if hit {
             let world = self.get_entity().world.load_full();
             let seconds = match world.level_info.load().difficulty {

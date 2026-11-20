@@ -228,7 +228,12 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
             return None;
         }
         if let Some(key) = value.as_str() {
-            return (self.predicates)(key).and_then(|value| self.condition(&value, depth + 1));
+            // a predicate reference (26.x: the plain resource location); data pack predicates are looked up when evaluated
+            return Some(
+                (self.predicates)(key)
+                    .and_then(|value| self.condition(&value, depth + 1))
+                    .unwrap_or_else(|| Condition::Reference(key.to_owned())),
+            );
         }
         if let Some(conditions) = value.as_array() {
             return Some(all(conditions

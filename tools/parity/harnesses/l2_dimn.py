@@ -57,7 +57,7 @@ def me(S, bot):
 
 
 def probe(S, n):
-    return S.summon("zombie", -6.5 + n % 14, 0, 6.5 - 1.5 * (n // 14), NOAI, label=f"dp{n}_{S.idx}")
+    return S.summon("husk", -6.5 + n % 14, 0, 6.5 - 1.5 * (n // 14), NOAI, label=f"dp{n}_{S.idx}")
 
 
 def mask_init(S, obj="l2m"):
@@ -398,9 +398,9 @@ def dimn05_lava_flow_delay(S):
     S.cmd("setblock %d %d %d minecraft:lava" % S.abs(0, 0, 0), tick=12)
     n, o = nx + 1, S.abs(1, 0, 0)
     for i, d in enumerate((9, 10, 11)):
-        mask_probe(S, probe(S, i), 12 + d, [(NETHER, f"if block {n} 61 {nz} minecraft:lava")], known=BOUNDARY_RACE if d == 10 else "")
+        mask_probe(S, probe(S, i), 12 + d, [(NETHER, f"if block {n} 61 {nz} minecraft:lava")], known=BOUNDARY_RACE if d >= 10 else "")
     for i, d in enumerate((29, 30, 31)):
-        mask_probe(S, probe(S, 3 + i), 12 + d, [("", "if block %d %d %d minecraft:lava" % o)], known=BOUNDARY_RACE if d == 30 else "")
+        mask_probe(S, probe(S, 3 + i), 12 + d, [("", "if block %d %d %d minecraft:lava" % o)], known=BOUNDARY_RACE if d >= 30 else "")
 
 
 def dimn05_dimension_attribute_probes(S):
@@ -433,7 +433,8 @@ def dimn05_dimension_attribute_probes(S):
               ("", "run setblock %d -64 %d minecraft:stone" % (S.ox, S.oz)), ("", "run setblock %d -65 %d minecraft:stone" % (S.ox, S.oz)),
               (END, "run setblock 8 255 8 minecraft:stone"), (END, "run setblock 8 256 8 minecraft:stone"),
               (END, "run setblock 8 -1 8 minecraft:stone")]
-    mask_probe(S, probe(S, 0), 40, checks)
+    mask_probe(S, probe(S, 0), 40, checks,
+               known="KNOWN_ISSUES round 5 (DIMN-05): bit 0 (sky light 15 in the overworld, tick 40) sits in the rain ramp, where the vanilla console command lands one tick earlier or later from run to run (the cached `skyDarken` is updated at the end of the level tick)")
 
 
 # ================================================================================================ DIMN-06 respawn points

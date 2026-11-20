@@ -159,7 +159,13 @@ def start(perf, lab, e2e_import, kind, var):
 def session(s):
     """One bot session; returns the observables dict."""
     obs = {}
-    obs["status_ping"] = status_ping(s.port)
+    # vanilla builds its status (`MinecraftServer.status`) only after printing "Done": a ping in that window is closed
+    obs["status_ping"] = False
+    for _ in range(6):
+        obs["status_ping"] = status_ping(s.port)
+        if obs["status_ping"]:
+            break
+        time.sleep(0.7)
     if not obs["status_ping"]:
         obs["status_ping_error"] = LAST_PING_ERROR.get(s.port, "closed or not a JSON status document")
     for c in ("gamerule send_command_feedback false", "gamerule spawn_mobs false", "time set 6000", "gamerule advance_time false"):

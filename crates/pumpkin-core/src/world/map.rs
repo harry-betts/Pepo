@@ -94,6 +94,11 @@ pub fn process_map_post_processing(
                 decorations: map_data.decorations.clone(),
                 dirty: true,
                 fully_updated: map_data.fully_updated,
+                step: 0,
+                dirty_rect: Some((0, 0, 127, 127)),
+                decorations_dirty: true,
+                decorations_tick: 0,
+                last_player_icon: None,
             };
             drop(map_data);
             maps.maps.insert(new_id, Arc::new(Mutex::new(locked_map)));
@@ -112,6 +117,16 @@ pub struct MapData {
     pub decorations: Vec<MapDecoration>,
     pub dirty: bool,
     pub fully_updated: bool,
+    /// Vanilla `HoldingPlayer.step`: selects the columns rescanned this tick.
+    pub step: u32,
+    /// Bounding box (x0, z0, x1, z1, inclusive) of the colours changed since the last patch (vanilla `minDirtyX`..).
+    pub dirty_rect: Option<(usize, usize, usize, usize)>,
+    /// The decorations changed and wait for the next send (vanilla `HoldingPlayer.dirtyDecorations`).
+    pub decorations_dirty: bool,
+    /// Vanilla `HoldingPlayer.tick`: counts the updates while decorations are dirty, a send every 5th.
+    pub decorations_tick: u32,
+    /// The holder's last decoration `(type, x, z, direction)`.
+    pub last_player_icon: Option<(i32, i8, i8, i8)>,
 }
 
 impl MapData {
@@ -127,7 +142,21 @@ impl MapData {
             decorations: Vec::new(),
             dirty: true,
             fully_updated: false,
+            step: 0,
+            // a holder's first packet carries the whole map
+            dirty_rect: Some((0, 0, 127, 127)),
+            decorations_dirty: true,
+            decorations_tick: 0,
+            last_player_icon: None,
         }
+    }
+
+    /// Vanilla `MapItemSavedData.createFresh`: the centre snaps to the map grid (cells of `128 << scale` blocks).
+    #[must_use]
+    pub fn snapped_center(x: f64, z: f64, scale: i8) -> (i32, i32) {
+        let cell = 128 * (1 << scale.clamp(0, 4));
+        let snap = |v: f64| (((v + 64.0) / f64::from(cell)).floor() as i32) * cell + cell / 2 - 64;
+        (snap(x), snap(z))
     }
 
     pub fn set_color(&mut self, x: usize, z: usize, color: u8) {
@@ -136,57 +165,151 @@ impl MapData {
             if self.colors[idx] != color {
                 self.colors[idx] = color;
                 self.dirty = true;
+                self.dirty_rect = Some(self.dirty_rect.map_or((x, z, x, z), |(x0, z0, x1, z1)| {
+                    (x0.min(x), z0.min(z), x1.max(x), z1.max(z))
+                }));
             }
         }
     }
 
-    pub fn update(&mut self, player: &Player) {
-        let world = player.world();
-        let scale = 1 << self.scale;
-        let center_x = self.center_x;
-        let center_z = self.center_z;
-
-        let player_pos = player.position();
-        let player_x = player_pos.x as i32;
-        let player_z = player_pos.z as i32;
-
-        let start_img_x = ((player_x - center_x) / scale + 64).clamp(0, 127) as usize;
-        let start_img_z = ((player_z - center_z) / scale + 64).clamp(0, 127) as usize;
-
-        let radius = 16;
-        let (range_x, range_z) = if self.fully_updated {
-            (
-                (start_img_x.saturating_sub(radius))..(start_img_x + radius).min(128),
-                (start_img_z.saturating_sub(radius))..(start_img_z + radius).min(128),
-            )
+    /// Vanilla `MapItemSavedData.updateColor`.
+    fn update_color(&mut self, x: usize, z: usize, color: u8) -> bool {
+        if x < 128 && z < 128 && self.colors[z * 128 + x] != color {
+            self.set_color(x, z, color);
+            true
         } else {
-            self.fully_updated = true;
-            (0..128, 0..128)
-        };
+            false
+        }
+    }
 
-        for img_x in range_x {
-            let mut prev_y = -1;
-            for img_z in range_z.clone() {
-                let world_x = (img_x as i32 - 64) * scale + center_x;
-                let world_z = (img_z as i32 - 64) * scale + center_z;
+    /// Vanilla `MapItem.update`: each call rescans the columns `x` with `x & 15 == step & 15` around the holder (plus the
+    /// column after one that changed), colouring by the dominant map colour and shading by the height slope
+    /// (land) or the fluid depth (water).
+    pub fn update(&mut self, player: &Player) {
+        const WATER: u8 = 12;
+        let world = player.world();
+        let scale = 1i32 << self.scale.clamp(0, 4);
+        let (center_x, center_z) = (self.center_x, self.center_z);
+        let player_pos = player.position();
+        let px = (player_pos.x - f64::from(center_x)).floor() as i32 / scale + 64;
+        let pz = (player_pos.z - f64::from(center_z)).floor() as i32 / scale + 64;
+        let radius = 128 / scale;
+        self.step = self.step.wrapping_add(1);
+        let step = self.step as i32;
+        let min_y = world.dimension.min_y;
+        let mut changed_previous = false;
 
-                let top_y = world.get_top_block(Vector2::new(world_x, world_z));
-                let block = world.get_block(&BlockPos::new(world_x, top_y, world_z));
-
-                let color_base = block.map_color;
-
-                let mut brightness = 2; // Normal
-                if prev_y != -1 {
-                    if top_y > prev_y {
-                        brightness = 3; // High
-                    } else if top_y < prev_y {
-                        brightness = 1; // Low
+        for x in (px - radius + 1)..(px + radius) {
+            if (x & 15) != (step & 15) && !changed_previous {
+                continue;
+            }
+            changed_previous = false;
+            let mut previous_height = 0.0f64;
+            for z in (pz - radius - 1)..(pz + radius) {
+                if !(0..128).contains(&x) || !(-1..128).contains(&z) {
+                    continue;
+                }
+                let dist_x = (x - px) * (x - px);
+                let dist_z = (z - pz) * (z - pz);
+                let on_edge = dist_x + dist_z > (radius - 2) * (radius - 2);
+                let world_x = (center_x / scale + x - 64) * scale;
+                let world_z = (center_z / scale + z - 64) * scale;
+                if !world
+                    .level
+                    .is_chunk_loaded(&Vector2::new(world_x >> 4, world_z >> 4))
+                {
+                    continue;
+                }
+                let mut fluid_depth = 0i32;
+                let mut height_sum = 0.0f64;
+                let mut colors: Vec<(u8, i32)> = Vec::with_capacity(2);
+                for sx in 0..scale {
+                    for sz in 0..scale {
+                        let (bx, bz) = (world_x + sx, world_z + sz);
+                        let mut h = world.get_heightmap_height(
+                            pumpkin_world::chunk::ChunkHeightmapType::WorldSurface,
+                            bx,
+                            bz,
+                        ) + 1;
+                        let color;
+                        if h <= min_y {
+                            color = 11; // bedrock (stone)
+                        } else {
+                            let mut state;
+                            loop {
+                                h -= 1;
+                                state = world.get_block_state(&BlockPos::new(bx, h, bz));
+                                if state.id.to_block().map_color != 0 || h <= min_y {
+                                    break;
+                                }
+                            }
+                            let mut block_color = state.id.to_block().map_color;
+                            if h > min_y && (state.is_liquid() || state.is_waterlogged()) {
+                                let mut y = h - 1;
+                                loop {
+                                    let below = world.get_block_state(&BlockPos::new(bx, y, bz));
+                                    y -= 1;
+                                    fluid_depth += 1;
+                                    if y <= min_y || !(below.is_liquid() || below.is_waterlogged())
+                                    {
+                                        break;
+                                    }
+                                }
+                                block_color = WATER;
+                            }
+                            color = block_color;
+                        }
+                        height_sum += f64::from(h) / f64::from(scale * scale);
+                        if let Some(entry) = colors.iter_mut().find(|(c, _)| *c == color) {
+                            entry.1 += 1;
+                        } else {
+                            colors.push((color, 1));
+                        }
                     }
                 }
-                prev_y = top_y;
-
-                let color = color_base * 4 + brightness;
-                self.set_color(img_x, img_z, color);
+                fluid_depth /= scale * scale;
+                // highest count first, ties keep insertion order (LinkedHashMultiset)
+                let mut dominant = (0u8, 0i32);
+                for &(color, count) in &colors {
+                    if count > dominant.1 {
+                        dominant = (color, count);
+                    }
+                }
+                let map_color = dominant.0;
+                let parity = f64::from((x + z) & 1);
+                // MapColor.Brightness ids: LOW 0, NORMAL 1, HIGH 2
+                let brightness: u8 = if map_color == WATER {
+                    let d = f64::from(fluid_depth) * 0.1 + parity * 0.2;
+                    if d < 0.5 {
+                        2
+                    } else if d > 0.9 {
+                        0
+                    } else {
+                        1
+                    }
+                } else {
+                    let d = (height_sum - previous_height) * 4.0 / f64::from(scale + 4)
+                        + (parity - 0.5) * 0.4;
+                    if d > 0.6 {
+                        2
+                    } else if d < -0.6 {
+                        0
+                    } else {
+                        1
+                    }
+                };
+                previous_height = height_sum;
+                if z >= 0
+                    && dist_x + dist_z < radius * radius
+                    && (!on_edge || ((x + z) & 1) != 0)
+                    && self.update_color(
+                        x as usize,
+                        z as usize,
+                        map_color.wrapping_mul(4).wrapping_add(brightness),
+                    )
+                {
+                    changed_previous = true;
+                }
             }
         }
     }

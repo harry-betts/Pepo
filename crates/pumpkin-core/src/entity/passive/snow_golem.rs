@@ -120,6 +120,10 @@ impl SnowGolemEntity {
 }
 
 impl Mob for SnowGolemEntity {
+    fn is_sensitive_to_water(&self) -> bool {
+        true
+    }
+
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_bool("Pumpkin", self.has_pumpkin());
     }
@@ -139,6 +143,10 @@ impl Mob for SnowGolemEntity {
     fn mob_ai_step(&self) {
         let entity = self.get_entity();
         let world = entity.world.load_full();
+        // Vanilla `LivingEntity.aiStep` (end): a water-sensitive mob in water or rain takes 1 drown damage.
+        if entity.is_in_water_or_rain() {
+            self.damage(self, 1.0, DamageType::DROWN);
+        }
         // Vanilla `SnowGolem.aiStep`: the `snow_golem_melts` attribute (hot biomes / nether) burns it.
         if world.environment_attributes().get_value_bool(
             EnvironmentAttribute::GameplaySnowGolemMelts,

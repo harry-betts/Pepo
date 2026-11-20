@@ -23,7 +23,7 @@ use crate::server::Server;
 use crate::world::chunker;
 
 use super::Player;
-use super::statistics::StatisticCategory;
+use super::statistics::{self, StatisticCategory};
 
 /// One client move this tick, from Java `ServerboundMovePlayerPacket` or Bedrock `PlayerAuthInput`.
 #[derive(Clone, Copy)]
@@ -70,6 +70,10 @@ impl Player {
         }
 
         self.last_input.store(input, Ordering::Relaxed);
+        // vanilla `handlePlayerInput`: the shift flag is only applied once the client reported loaded
+        if !self.has_client_loaded() {
+            return;
+        }
 
         let sneak = input & SPlayerInput::SNEAK != 0;
         if sneak
@@ -261,7 +265,7 @@ impl Player {
             // Vanilla only runs the speed check while the tick rate manager runs normally (not while frozen). Packets
             // are handled when they arrive here, not in the tick, so `runs_normally` is stale right after a step:
             // a frozen server never checks.
-            let too_quick = !server.tick_rate_manager.is_frozen() && moved_sq - known_sq > limit;
+            let too_quick = !server.tick_rate_manager.is_frozen_or_stepped() && moved_sq - known_sq > limit;
             if too_quick || self.moves_into_new_collision(last_pos, pos) {
                 self.reject_client_move();
                 return ClientMoveOutcome::Rejected;
@@ -314,11 +318,23 @@ impl Player {
         entity.set_pos(pos);
 
         let delta = Vector3::new(pos.x - last_pos.x, pos.y - last_pos.y, pos.z - last_pos.z);
-        let distance = last_pos.squared_distance_to_vec(&pos).sqrt();
-        let cm = (distance * 100.0) as i32;
-        if cm > 0 {
+        // Vanilla `checkMovementStatistics`: `Math.round(distance * 100)`; walking, sneaking, sprinting and wading use the
+        // horizontal distance, climbing only the upward one, swimming / diving / gliding the full 3D distance.
+        // (under half a centimetre in total nothing rounds up)
+        if last_pos.squared_distance_to_vec(&pos) >= 0.000_025 {
             let stat = self.get_movement_statistic();
-            self.increment_stat(StatisticCategory::Custom, stat as i32, cm);
+            let distance = match stat {
+                statistics::CustomStatistic::WalkOneCm
+                | statistics::CustomStatistic::CrouchOneCm
+                | statistics::CustomStatistic::SprintOneCm
+                | statistics::CustomStatistic::WalkOnWaterOneCm => delta.x.hypot(delta.z),
+                statistics::CustomStatistic::ClimbOneCm => delta.y.max(0.0),
+                _ => last_pos.squared_distance_to_vec(&pos).sqrt(),
+            };
+            let cm = (distance * 100.0).round() as i32;
+            if cm > 0 {
+                self.increment_stat(StatisticCategory::Custom, stat as i32, cm);
+            }
         }
 
         // Vanilla `onGround && !isOnGround && movedUpwards` -> `jumpFromGround`

@@ -217,7 +217,17 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
             content.add_child(TextComponent::text("]"))
         }
         NbtTag::String(value) => {
-            TextComponent::text(snbt_quote_and_escape(value)).color_named(NamedColor::Green)
+            // vanilla `TextComponentTagVisitor.visitString`: the quotes are plain, the contents green
+            let quoted = snbt_quote_and_escape(value);
+            let quote = quoted.chars().next().map(String::from).unwrap_or_default();
+            let inner = quoted
+                .get(quote.len()..quoted.len().saturating_sub(quote.len()))
+                .unwrap_or_default()
+                .to_owned();
+            TextComponent::text("")
+                .add_child(TextComponent::text(quote.clone()))
+                .add_child(TextComponent::text(inner).color_named(NamedColor::Green))
+                .add_child(TextComponent::text(quote))
         }
         NbtTag::List(value) => {
             let mut content = TextComponent::text("[");

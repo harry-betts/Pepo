@@ -27,7 +27,8 @@ pub enum WaypointTarget {
 #[derive(Clone, Debug)]
 pub struct WaypointIcon<'a> {
     pub style: Option<&'a str>,
-    pub color: i32,
+    /// `0xRRGGBB`; `None` is an absent colour (the client picks one from the waypoint id).
+    pub color: Option<i32>,
 }
 
 #[derive(Clone, Debug)]
@@ -151,11 +152,15 @@ impl ClientPacket for CWaypoint<'_> {
                 } else {
                     write.write_string(&format!("minecraft:{style}"))?;
                 }
-                write.write_bool(true)?;
-                let [_, r, g, b] = icon.color.to_be_bytes();
-                write.write_u8(r)?;
-                write.write_u8(g)?;
-                write.write_u8(b)?;
+                if let Some(color) = icon.color {
+                    write.write_bool(true)?;
+                    let [_, r, g, b] = color.to_be_bytes();
+                    write.write_u8(r)?;
+                    write.write_u8(g)?;
+                    write.write_u8(b)?;
+                } else {
+                    write.write_bool(false)?;
+                }
             }
             None => {
                 write.write_string("minecraft:default")?;

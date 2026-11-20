@@ -180,6 +180,16 @@ impl<'de> Deserialize<'de> for HoverComponents {
     }
 }
 
+/// A selector's `separator`: a component in vanilla (`{text:", "}` or a plain string); kept as its literal text.
+pub(super) fn separator<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Cow<'static, str>>, D::Error> {
+    Ok(Option::<Component>::deserialize(deserializer)?.map(|c| match *c.0.content {
+        TextContent::Text { text } => text,
+        _ => Cow::Borrowed(""),
+    }))
+}
+
 /// A hover event's `value`.
 pub(super) fn one_component<'de, D: Deserializer<'de>>(
     deserializer: D,

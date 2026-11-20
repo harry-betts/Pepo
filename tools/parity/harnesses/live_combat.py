@@ -295,7 +295,8 @@ def frost_walker(S):
     S.every(5, 30, lambda T: T.bot(bot).move(x=X, y=Y, z=Z + 0.2 * (T.tick - 4), on_ground=True))
     # the updates arrive as section_blocks_update (far-away terrain noise arrives as block_update): watch the client's view of
     # the blocks around the walked path instead (scenario fix, debug16)
-    S.watch(bot, bot, *[S.blk(x, y, z) for x in range(-3, 4) for z in range(2, 8) for y in (-1,)], mode="final")
+    S.watch(bot, bot, *[S.blk(x, y, z) for x in range(-3, 4) for z in range(2, 8) for y in (-1,)], mode="final",
+            known="frosted ice ages and melts by random block ticks (age 0-3 and the melt tick are random draws): the final cell state at the end of the run differs")
 
 
 def bed_sleep(S):
