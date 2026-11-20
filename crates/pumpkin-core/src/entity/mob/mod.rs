@@ -1961,6 +1961,9 @@ pub trait Mob: EntityBase + Send + Sync {
 
     fn post_tick(&self) {}
 
+    /// Runs once the mob is in the world and announced to its viewers (vanilla `startSeenByPlayer` for a boss bar).
+    fn on_added_to_world(&self) {}
+
     fn base_tick(&self) {}
 
     /// True when the mob runs its own air supply logic in `base_tick` (water animals), so the generic one is skipped.

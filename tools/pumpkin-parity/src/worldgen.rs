@@ -34,6 +34,10 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         let mut adv = AdvancedConfiguration::default();
         adv.networking.java.online_mode = false;
         adv.networking.java.encryption = false;
+        // The vanilla oracle runs with view-distance/simulation-distance 4 (live_lib.VanillaDriver); match it.
+        let vd: u8 = std::env::var("PARITY_VD").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
+        adv.networking.java.view_distance = std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
+        adv.networking.java.simulation_distance = std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
         adv.networking.bedrock.enabled = false;
         adv.networking.bedrock.online_mode = false;
         adv.networking.bedrock.authentication.enabled = false;

@@ -24,7 +24,7 @@ impl FoodImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let compound = data.extract_compound()?;
         let nutrition = compound.get_int("nutrition")?;
-        let saturation = compound.get_float("saturation")?;
+        let saturation = compound.get_numeric_float("saturation")?;
         let can_always_eat = compound.get_bool("can_always_eat").unwrap_or(false);
         Some(Self {
             nutrition,
@@ -238,7 +238,7 @@ impl ConsumeEffect {
             }
             "clear_all_effects" => Some(Self::ClearAllEffects),
             "teleport_randomly" => {
-                let dst = compound.get_float("diameter")?;
+                let dst = compound.get_numeric_float("diameter")?;
                 Some(Self::TeleportRandomly(dst))
             }
             "play_sound" => {
@@ -246,7 +246,7 @@ impl ConsumeEffect {
                 Some(Self::PlaySound(sound))
             }
             "apply_effects" => {
-                let probability = compound.get_float("probability")?;
+                let probability = compound.get_numeric_float("probability")?;
                 let effects_vec: Vec<StatusEffectInstance> = compound
                     .get_list("effects")?
                     .iter()
@@ -344,7 +344,7 @@ impl ConsumableImpl {
     }
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let compound = data.extract_compound()?;
-        let consume_seconds = compound.get_float("consume_seconds")?;
+        let consume_seconds = compound.get_numeric_float("consume_seconds")?;
         let animation = compound
             .get_string("animation")?
             .parse::<ConsumeAnimation>()
@@ -434,7 +434,7 @@ impl UseEffectsImpl {
         Some(Self {
             can_sprint: compound.get_bool("can_sprint").unwrap_or(false),
             interact_vibrations: compound.get_bool("interact_vibrations").unwrap_or(true),
-            speed_multiplier: compound.get_float("speed_multiplier").unwrap_or(0.2),
+            speed_multiplier: compound.get_numeric_float("speed_multiplier").unwrap_or(0.2),
         })
     }
 }
@@ -546,7 +546,7 @@ impl UseCooldownImpl {
     }
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let compound = data.extract_compound()?;
-        let seconds = compound.get_float("seconds")?;
+        let seconds = compound.get_numeric_float("seconds")?;
         let cooldown_group = compound.get_string("cooldown_group").map(|s| s.to_string());
         Some(Self {
             seconds,

@@ -24,7 +24,12 @@ impl BlockEntity for DecoratedPotBlockEntity {
     where
         Self: Sized,
     {
-        let sherds = nbt.get_list("sherds").map(<[_]>::to_vec);
+        // a `components` block (setblock NBT / item data) carries them as `minecraft:pot_decorations`; saved chunks use `sherds`
+        let sherds = nbt
+            .get_compound("components")
+            .and_then(|c| c.get_list("minecraft:pot_decorations"))
+            .or_else(|| nbt.get_list("sherds"))
+            .map(<[_]>::to_vec);
         let item = nbt
             .get_compound("item")
             .and_then(ItemStack::read_item_stack);
@@ -39,6 +44,7 @@ impl BlockEntity for DecoratedPotBlockEntity {
         if let Ok(sherds) = self.sherds.lock()
             && let Some(sh) = sherds.as_ref()
         {
+            // vanilla `DecoratedPotBlockEntity.saveAdditional` stores `sherds` (the data component only exists on the item)
             nbt.put_list("sherds", sh.clone());
         }
         if let Ok(item) = self.item.lock()

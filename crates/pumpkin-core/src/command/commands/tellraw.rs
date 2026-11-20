@@ -17,6 +17,11 @@ impl CommandExecutor for TellRawExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_players(context, "targets")?;
         let text = ComponentArgumentType::get(context, "message")?;
+        let text = crate::command::component_resolver::resolve_component(
+            &context.source,
+            context.source.entity.as_deref(),
+            &text,
+        );
 
         for target in &targets {
             target.send_system_message(&text);

@@ -145,7 +145,10 @@ impl CommandExecutor for TeamAddExecutor {
             players: vec![],
         };
 
-        scoreboard.add_team(&world, new_team);
+        // vanilla `TeamCommand.createTeam` sets the display name right after `addPlayerTeam`, so clients get a
+        // create packet followed by an update packet.
+        scoreboard.add_team(&world, new_team.clone());
+        scoreboard.update_team(&world, new_team);
         // vanilla returns the size of the team table
         let team_count = i32::try_from(scoreboard.get_teams().len()).unwrap_or(i32::MAX);
 

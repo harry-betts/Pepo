@@ -403,7 +403,8 @@ pub trait FlowingFluid: Send + Sync {
             self.before_destroying_block(world, pos);
             let block = Block::from_state_id(current);
             if block.id != Block::WATER.id && block.id != Block::LAVA.id {
-                world.break_block(pos, None, BlockFlags::NOTIFY_ALL);
+                // Vanilla `beforeDestroyingBlock` only drops the resources (no destroy-block level event).
+                world.break_block_naturally(pos, None, false, BlockFlags::NOTIFY_ALL);
             }
         }
         world.set_block_state(pos, state_id, BlockFlags::NOTIFY_ALL);

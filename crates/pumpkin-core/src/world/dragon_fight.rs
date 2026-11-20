@@ -72,6 +72,9 @@ pub struct DragonFight {
     ticks_since_dragon_seen: i32,
     ticks_since_crystals_scanned: i32,
     ticks_since_last_player_scan: i32,
+    /// Vanilla `EnderDragonFight.tick` adds a `TicketType.DRAGON` ticket (radius 9) at the origin chunk while a
+    /// player is in range, so the arena loads regardless of the player's view distance.
+    arena_ticketed: bool,
 
     // ── Boss bar ──────────────────────────────────────────────────────────────
     bossbar_uuid: Uuid,
@@ -144,6 +147,7 @@ impl DragonFight {
             ticks_since_crystals_scanned: 0,
             // Start above threshold so first tick with players triggers a scan
             ticks_since_last_player_scan: TIME_BETWEEN_PLAYER_SCANS + 1,
+            arena_ticketed: false,
             bossbar_uuid: Uuid::new_v4(),
             bossbar_players: Vec::new(),
         }
@@ -209,8 +213,10 @@ impl DragonFight {
 
         // Nothing to do without nearby players
         if fight.bossbar_players.is_empty() {
+            fight.set_arena_ticket(world, false);
             return;
         }
+        fight.set_arena_ticket(world, true);
 
         if !fight.is_arena_loaded(world) {
             return;
@@ -248,6 +254,32 @@ impl DragonFight {
                 fight.ticks_since_crystals_scanned = 0;
             }
         }
+    }
+
+    /// Holds (or releases) full-load tickets for the 7x7 chunks `is_arena_loaded` waits for.
+    fn set_arena_ticket(&mut self, world: &Arc<World>, wanted: bool) {
+        if self.arena_ticketed == wanted {
+            return;
+        }
+        self.arena_ticketed = wanted;
+        let center_x = self.origin.0.x >> 4;
+        let center_z = self.origin.0.z >> 4;
+        let mut loading = world
+            .level
+            .chunk_loading
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for dx in -3..=3 {
+            for dz in -3..=3 {
+                let pos = Vector2::new(center_x + dx, center_z + dz);
+                if wanted {
+                    loading.add_ticket(pos, pumpkin_world::chunk_system::ChunkLoading::FULL_CHUNK_LEVEL);
+                } else {
+                    loading.remove_ticket(pos, pumpkin_world::chunk_system::ChunkLoading::FULL_CHUNK_LEVEL);
+                }
+            }
+        }
+        loading.send_change();
     }
 
     // ── State scanning ────────────────────────────────────────────────────────

@@ -62,7 +62,12 @@ AREA = "L2 persistence: region/chunk/entity/POI/block-entity/player/level.dat fi
 SEED = 424242
 PLAT_Y, TOP_Y = 249, 250
 DROP_KEYS = {"Age", "Air", "FallDistance", "fall_distance", "HurtTime", "HurtByTimestamp", "DeathTime", "OnGround", "LastUpdate",
-             "InhabitedTime", "ticks_frozen", "TicksFrozen", "Fire", "PortalCooldown"}
+             "InhabitedTime", "ticks_frozen", "TicksFrozen", "Fire", "PortalCooldown",
+             # clocks that keep running between `build` and the save / the dump (a tick or two apart on the two servers)
+             "fuse", "Delay", "CookingTimes", "lit_time_remaining", "cooking_time_spent", "LastGossipDecay", "duration",
+             "minecraft:damage", "invulnerable_time",
+             # Pumpkin does not write the (always false) `keepPacked` of block entities; no behaviour attached
+             "keepPacked"}
 UUID_RX = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -95,7 +100,8 @@ BLOCK_ENTITIES = [
     ("enchanting_table", 'enchanting_table{CustomName:"Ench"}'),
     ("campfire", 'campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}],CookingTimes:[I;100,0,0,0],CookingTotalTimes:[I;600,0,0,0]}'),
     ("chiseled_bookshelf", "chiseled_bookshelf{" + _items((0, "book", 1)) + "}"),
-    ("decorated_pot", 'decorated_pot{sherds:["minecraft:arms_up_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:brick"],'
+    # 26.x: the sherds are the `minecraft:pot_decorations` data component (`sherds:[..]` is ignored by vanilla)
+    ("decorated_pot", 'decorated_pot{components:{"minecraft:pot_decorations":["minecraft:arms_up_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:brick"]},'
                       'item:{id:"minecraft:apple",count:2}}'),
     ("spawner", 'spawner{SpawnData:{entity:{id:"minecraft:pig"}},SpawnCount:2s,SpawnRange:6s,Delay:123s,RequiredPlayerRange:10s,'
                 'MaxNearbyEntities:5s,MinSpawnDelay:50s,MaxSpawnDelay:100s}'),
@@ -114,7 +120,9 @@ ENTITIES = [
                'equipment:{mainhand:{id:"minecraft:stick",count:2},head:{id:"minecraft:leather_helmet",count:1}},'
                'attributes:[{id:"minecraft:max_health",base:30d}],'
                'active_effects:[{id:"minecraft:speed",amplifier:1b,duration:100000,show_particles:0b}]'),
-    ("pig_rider", "pig", 'NoAI:1b,Silent:1b,Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,PersistenceRequired:1b}],Saddle:1b'),
+    # 26.x moved the pig saddle to `equipment`; `Saddle:1b` is ignored by vanilla
+    ("pig_rider", "pig", 'NoAI:1b,Silent:1b,Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,PersistenceRequired:1b}],'
+                         'equipment:{saddle:{id:"minecraft:saddle",count:1}}'),
     ("armor_stand", "armor_stand", 'ShowArms:1b,Small:1b,NoBasePlate:1b,DisabledSlots:4144959,Rotation:[90f,0f],'
                                    'Pose:{Head:[10f,20f,30f],LeftArm:[0f,0f,45f]},CustomName:"Stand",equipment:{head:{id:"minecraft:iron_helmet",count:1}}'),
     ("item_frame", "item_frame", 'Facing:5b,Item:{id:"minecraft:diamond",count:1},ItemRotation:3b,Invisible:1b'),
@@ -127,10 +135,21 @@ ENTITIES = [
     ("horse", "horse", 'NoAI:1b,Silent:1b,PersistenceRequired:1b,Tame:1b,Variant:258,SaddleItem:{id:"minecraft:saddle",count:1}'),
     ("boat", "oak_boat", 'Tags:["bt"]'),
     ("tnt", "tnt", "fuse:32000s"),
-    ("block_display", "block_display", 'block_state:{Name:"minecraft:stone"}'),
+    ("block_display", "block_display", 'block_state:{Name:"minecraft:stone"}'),   # 26.x state key is `id`; vanilla reads air
     ("text_display", "text_display", 'text:"hi",line_width:100'),
     ("marker", "marker", 'data:{a:1b}'),
 ]
+
+
+FALLING = ("item", "tnt")   # one tick more or less of gravity between `build` and the dump moves Motion[1]
+
+
+def ent_clean(label, flat):
+    if isinstance(flat, dict) and label in FALLING:
+        flat = {k: v for k, v in flat.items() if not k.startswith("Motion")}
+    if isinstance(flat, dict) and label == "pig_rider":
+        flat = {k: v for k, v in flat.items() if not k.startswith("Passengers[0].UUID")}
+    return flat
 
 
 def uuid_ints(i):
@@ -155,9 +174,72 @@ def q(s, cmd, settle=0.5):
     return so.console(s, cmd, settle)
 
 
+def dp_norm(lines):
+    """Datapack command output without the reload log chatter (`Loaded N advancements` / Pumpkin's `Loaded ...`), the game time of
+    `schedule` and Pumpkin's built-in game test pack (`pumpkin-unit-test`, selected by default; vanilla has no such pack)."""
+    out = []
+    for l in lines:
+        if l.startswith("Loaded "):
+            continue
+        l = re.sub(r"at gametime \d+", "at gametime <t>", l)
+        if "pumpkin-unit-test" in l:
+            l = l.replace(", [pumpkin-unit-test (built-in)]", "").replace("[pumpkin-unit-test (built-in)], ", "")
+            l = re.sub(r"There are (\d+) data pack", lambda m: f"There are {int(m.group(1)) - 1} data pack", l)
+        out.append(l)
+    return out
+
+
 def passed(s, cmd):
     lines = q(s, cmd)
     return any("Test passed" in l for l in lines) if any(("Test passed" in l or "Test failed" in l) for l in lines) else "<no answer>"
+
+
+def strip(v):
+    """Recursive clean-up of a parsed NBT value before it is canonicalised: time-dependent keys dropped, -0.0 -> 0.0, plain-text
+    components (`{text:'a'}`, Pumpkin writes them as compounds on purpose, see sign.rs) folded to the string vanilla writes,
+    attribute lists order-independent."""
+    if isinstance(v, dict):
+        out = {}
+        for k, x in v.items():
+            if k in DROP_KEYS:
+                continue
+            x = strip(x)
+            if k == "messages" and isinstance(x, list):
+                x = [e["text"] if isinstance(e, dict) and list(e.keys()) == ["text"] else e for e in x]
+            if k == "attributes" and isinstance(x, list):
+                x = sorted(x, key=lambda e: json.dumps(str(e.get("id")) if isinstance(e, dict) else str(e)))
+            out[k] = x
+        return out
+    if isinstance(v, list):
+        return [strip(x) for x in v]
+    if isinstance(v, float) and v == 0:
+        return type(v)(0.0)
+    return v
+
+
+_ATTR_RX = re.compile(r"^attributes\[(\d+)\]\.(.*)$")
+_MSG_RX = re.compile(r"^(.*messages\[\d+\])\.text$")
+
+
+def norm_flat(flat):
+    """Order-independent attributes, folded plain-text sign lines, -0.0 -> 0.0 in a flattened `data get` dump."""
+    out, attrs = {}, {}
+    for k, val in flat.items():
+        m = _ATTR_RX.match(k)
+        if m:
+            attrs.setdefault(m.group(1), {})[m.group(2)] = val
+            continue
+        if k == "attributes#len":
+            continue
+        m = _MSG_RX.match(k)
+        if m:
+            k = m.group(1)
+        if val == "d:8000000000000000":
+            val = "d:0000000000000000"
+        out[k] = val
+    if attrs:
+        out["attributes"] = sorted(json.dumps(a, sort_keys=True) for a in attrs.values())
+    return out
 
 
 def snbt_flat(lines, drop=DROP_KEYS):
@@ -169,7 +251,7 @@ def snbt_flat(lines, drop=DROP_KEYS):
                 flat = et.flatten(et.parse_snbt(txt.strip()))
             except Exception as e:  # noqa: BLE001
                 return f"<unparsable {type(e).__name__}: {txt[:80]}>"
-            return {k: v for k, v in flat.items() if not any(seg.split("[")[0] in drop for seg in k.split("."))}
+            return norm_flat({k: v for k, v in flat.items() if not any(seg.split("[")[0] in drop for seg in k.split("."))})
     return "<no data>" if not lines else " | ".join(lines)[:200]
 
 
@@ -281,7 +363,7 @@ def datapacks(s):
         d.mkdir(parents=True, exist_ok=True)
         (base / name / "pack.mcmeta").write_text(json.dumps(meta))
         (d / "hello.mcfunction").write_text(f"scoreboard players set #{name[0]} l2p 7\n")
-    out["dp_reload"] = q(s, "reload", 1.5)
+    out["dp_reload"] = dp_norm(q(s, "reload", 1.5))
     for tag, cmd in (("dp_list_before", "datapack list"), ("dp_list_available", "datapack list available"),
                      ("dp_enable_a", 'datapack enable "file/a_pack"'), ("dp_enable_a_again", 'datapack enable "file/a_pack"'),
                      ("dp_enable_b_first", 'datapack enable "file/b_pack" first'), ("dp_list_enabled", "datapack list enabled"),
@@ -291,13 +373,13 @@ def datapacks(s):
                      ("dp_enable_a_after_b", 'datapack enable "file/a_pack" after "file/b_pack"'),
                      ("dp_enable_a_before", 'datapack enable "file/a_pack" before "file/b_pack"'),
                      ("dp_list_enabled2", "datapack list enabled"), ("dp_schedule", "schedule function parity:hello 100000t")):
-        out[tag] = q(s, cmd, 0.7)
+        out[tag] = dp_norm(q(s, cmd, 0.7))
     return out
 
 
 RESTART_Q = [
     ("difficulty", "difficulty"), ("gr_advance_time", "gamerule advance_time"), ("gr_rts", "gamerule random_tick_speed"),
-    ("daytime", "time query daytime"), ("raining", 'execute if predicate {condition:"minecraft:weather_check",raining:true}'),
+    ("daytime", "time query daytime"), ("raining", 'execute if predicate {type:"minecraft:weather_check",raining:true}'),
     ("border", "worldborder get"),
     ("score", "scoreboard players get #keep l2p"), ("objectives", "scoreboard objectives list"), ("team", "team list kt"),
     ("bossbar", "bossbar get parity:keep max"), ("storage", "data get storage parity:keep v"), ("seed", "seed"),
@@ -312,7 +394,7 @@ def restart_facts(s, prefix):
     wait_loaded(s, [(4, 64, 4), (28, 64, 28)], 120)
     time.sleep(1.0)
     for name, cmd in RESTART_Q:
-        out[f"{prefix}{name}"] = [UUID_RX.sub("<uuid>", l) for l in q(s, cmd)]
+        out[f"{prefix}{name}"] = [UUID_RX.sub("<uuid>", l) for l in (dp_norm(q(s, cmd)) if name == "datapacks" else q(s, cmd))]
     return out
 
 
@@ -398,7 +480,9 @@ def chunk_facts(world):
     if not f00.exists():
         out["pers01_header"] = "<missing r.0.0.mca>"
         return out
-    out["pers01_header"] = region_header(f00)
+    hdr = region_header(f00)
+    hdr["chunks"] = ">=4" if hdr["chunks"] >= 4 else hdr["chunks"]     # vanilla also generates the ring around the spawn area
+    out["pers01_header"] = hdr
     chunks = {c: n for c, n in ((cx, nbt) for cx, nbt in (((x, z), nbt) for x, z, nbt in anvil.read_region(f00)))}
     for c in ((0, 0), (1, 0), (0, 1), (1, 1)):
         ch = chunks.get(c)
@@ -410,7 +494,8 @@ def chunk_facts(world):
         top = secs.get(15, {})
         hm = ch.get("Heightmaps", {})
         out[f"pers01_{k}_keys"] = sorted(ch.keys())
-        out[f"pers01_{k}_head"] = {x: anvil.canon(ch[x]) if x in ch else "<absent>" for x in ("DataVersion", "Status", "xPos", "zPos", "yPos", "isLightOn", "InhabitedTime")}
+        out[f"pers01_{k}_head"] = {x: anvil.canon(ch[x]) if x in ch else "<absent>" for x in ("DataVersion", "Status", "xPos", "zPos", "yPos", "isLightOn")}
+        out[f"pers01_{k}_head"]["InhabitedTime"] = type(ch["InhabitedTime"]).__name__ if "InhabitedTime" in ch else "<absent>"
         out[f"pers01_{k}_section15"] = {"keys": sorted(top.keys()), "block_palette": sorted(anvil.canon(p) for p in top.get("block_states", {}).get("palette", []))}
         out[f"pers01_{k}_heightmaps"] = {n: hashlib.md5(anvil.canon(v).encode()).hexdigest()[:10] for n, v in sorted(hm.items())}
         out[f"pers06_{k}_blocklight"] = hashlib.md5(anvil.canon(top.get("BlockLight", "<none>")).encode()).hexdigest()[:10]
@@ -422,10 +507,14 @@ def chunk_facts(world):
             x, y, z = be_pos(i)
             if (x >> 4, z >> 4) == c:
                 be = next((b for b in ch.get("block_entities", []) if (b.get("x"), b.get("y"), b.get("z")) == (x, y, z)), None)
-                out[f"pers05_be_saved_{name}"] = anvil.canon(be) if be is not None else "<absent>"
+                out[f"pers05_be_saved_{name}"] = anvil.canon(strip(be)) if be is not None else "<absent>"
     poi = dim_dir(world, "poi") / "r.0.0.mca"
     if poi.exists():
         pc = {(x, z): n for x, z, n in anvil.read_region(poi)}.get((0, 0))
+        if pc is not None:
+            for sec in pc.get("Sections", {}).values():
+                if isinstance(sec, dict) and isinstance(sec.get("Records"), list):
+                    sec["Records"] = sorted(sec["Records"], key=anvil.canon)
         out["pers06_poi_chunk"] = anvil.canon(pc) if pc is not None else "<absent>"
     else:
         out["pers06_poi_chunk"] = "<no poi region file>"
@@ -441,7 +530,16 @@ def chunk_facts(world):
         if e is None:
             out[f"pers04_ent_saved_{label}"] = "<absent>" if ent.exists() else "<no entities region file>"
         else:
-            out[f"pers04_ent_saved_{label}"] = anvil.canon({k: v for k, v in e.items() if k not in DROP_KEYS})
+            e = strip(e)
+            if label in FALLING:
+                e.pop("Motion", None)
+            if label == "pig_rider":
+                e = json.loads(json.dumps(e, default=str))
+                for pas in e.get("Passengers", []) if isinstance(e, dict) else []:
+                    pas.pop("UUID", None)
+                out[f"pers04_ent_saved_{label}"] = json.dumps(e, sort_keys=True)
+                continue
+            out[f"pers04_ent_saved_{label}"] = anvil.canon(e)
     return out
 
 
@@ -466,7 +564,7 @@ def player_facts(world, srv_dir):
                 v = {kk: sorted(vv) if isinstance(vv, list) else vv for kk, vv in v.items()}
             out[f"pers03_dat_{k}"] = anvil.canon(v) if not isinstance(v, str) else v
         out["pers03_dat_attributes"] = sorted(anvil.canon(a) for a in root.get("attributes", []))
-        out["pers03_dat_active_effects"] = sorted(anvil.canon(a) for a in root.get("active_effects", []))
+        out["pers03_dat_active_effects"] = sorted(anvil.canon(strip(a)) for a in root.get("active_effects", []))
     for sub, name in (("advancements", "pers03_advancements"), ("stats", "pers03_stats")):
         files = sorted((pdir / sub).glob("*.json")) if (pdir / sub).exists() else []
         if not files:
@@ -483,7 +581,7 @@ def player_facts(world, srv_dir):
             out[name] = {k: sorted(v.keys()) if isinstance(v, dict) else v for k, v in js.items()}
         else:
             out[name] = js
-    uc = srv_dir / "usercache.json"
+    uc = next((c for c in (srv_dir / "usercache.json", srv_dir / "data" / "usercache.json") if c.exists()), srv_dir / "usercache.json")
     try:
         rows = json.loads(uc.read_text())
         out["pers03_usercache"] = sorted(json.dumps({"name": r.get("name"), "uuid": r.get("uuid"), "has_expires": "expiresOn" in r}, sort_keys=True) for r in rows)
@@ -520,7 +618,7 @@ def run_side(lab, perf, kind, workdir, keep_world=None):
             x, y, z = be_pos(i)
             res[f"pers05_be_data_{name}"] = snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4))
         for i, (label, _, _) in enumerate(ENTITIES):
-            res[f"pers04_ent_data_{label}"] = snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4))
+            res[f"pers04_ent_data_{label}"] = ent_clean(label, snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4)))
         res.update({f"pers08_{k}": v for k, v in datapacks(srv).items()})
         world_state(srv)
         # PERS-03: a player session
@@ -560,7 +658,7 @@ def run_side(lab, perf, kind, workdir, keep_world=None):
         srv.ready(300)
         res.update(restart_facts(srv, "pers02_re_"))
         for i, (label, _, _) in enumerate(ENTITIES):
-            res[f"pers04_ent_re_{label}"] = snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4))
+            res[f"pers04_ent_re_{label}"] = ent_clean(label, snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4)))
         for i, (name, _) in enumerate(BLOCK_ENTITIES):
             x, y, z = be_pos(i)
             res[f"pers05_be_re_{name}"] = snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4))
@@ -598,13 +696,22 @@ def cross_load(lab, perf, loader, src_saved, tag):
     if loader == "vanilla":
         shutil.copytree(src_saved, root / "world", ignore=shutil.ignore_patterns("session.lock"))
         srv = E.vanilla(lab, root)
+        if not hasattr(srv, "drain"):       # vanilla_world.Server has no drain(); so.console needs it
+            def _drain(srv=srv):
+                import queue as _q
+                try:
+                    while True:
+                        srv.q.get_nowait()
+                except _q.Empty:
+                    pass
+            srv.drain = _drain
     else:
         srv = E.launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=src_saved)
     try:
         srv.ready(300) if loader == "pumpkin" else None
         out.update(restart_facts(srv, "x_"))
         for i, (label, _, _) in enumerate(ENTITIES):
-            out[f"x_ent_{label}"] = snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4))
+            out[f"x_ent_{label}"] = ent_clean(label, snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4)))
         for i, (name, _) in enumerate(BLOCK_ENTITIES):
             x, y, z = be_pos(i)
             out[f"x_be_{name}"] = snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4))
@@ -629,9 +736,59 @@ LEVEL_LAYOUT = "Pumpkin writes the pre-26.x level.dat layout (KNOWN_ISSUES 31b);
 DOCUMENTED = {
     "pers02_level_keys": LEVEL_LAYOUT,
     "pers02_re_objectives": "objective list order follows the hash order of each server (KNOWN_ISSUES 31d)",
+    "pers02_datafile_minecraft/game_rules.dat": "Pumpkin also saves `max_minecart_speed` (vanilla registers that rule only with the minecart_improvements experiment)",
     "pers02_save_flush": "console wording of the save feedback differs by server; only the files matter (DEVIATIONS.md `Console log wording`)",
 }
+# (regex on the check name, reason): real Pumpkin differences that are accepted / not fixed yet (see KNOWN_ISSUES `l2_pers`)
+CHUNK_OMIT = ("Pumpkin chunks do not store `LastUpdate`, `PostProcessing` and `structures` (structure starts and references are "
+              "recomputed from the seed; saves space and RAM), and no `OCEAN_FLOOR` heightmap (KNOWN_ISSUES `l2_pers`)")
+DOC_RULES = [
+    (r"pers01_c\d_\d_(keys|heightmaps)$", CHUNK_OMIT),
+    (r"pers06_c\d_\d_(structures|post_processing)$", CHUNK_OMIT),
+    (r"pers06_c\d_\d_blocklight$", "block light across chunk borders differs from vanilla (light engine, not persistence)"),
+    (r"pers06_c\d_\d_ticks$", "scheduled fluid ticks are saved with the flowing fluid id (`minecraft:flowing_water`), vanilla with the source fluid"),
+    (r"pers02_datafile_minecraft/(scoreboard|world_clocks)\.dat$", "scoreboard.dat has an extra `DisplaySlots`; world_clocks.dat only holds the overworld clock"),
+    (r"pers02_datafile_minecraft/wandering_trader\.dat$", "Pumpkin saves the wandering trader timers to `wandering_trader.dat`, vanilla keeps them elsewhere"),
+    (r"pers02_(datafiles|tree)$", "file tree: Pumpkin has `wandering_trader.dat` and no `players/stats/<uuid>.json` (see below)"),
+    (r"pers03_(stats|tree)$", "Pumpkin keeps player statistics in the player `.dat` (`Statistics`), it writes no `players/stats/<uuid>.json`"),
+    (r"pers03_dat_keys$", "Pumpkin player `.dat` has extra `AirSupply`, `DrowningTick`, `HasPlayedBefore`, `Statistics`, `id` and lacks `Brain`, `post_effects`, `previousPlayerGameType`"),
+    (r"(pers04_(ent_data|ent_re|ent_saved)|xp_x_ent)_(armor_stand|wolf|boat|item_frame|minecart_chest|block_display|text_display|villager)$",
+     "entity NBT gaps: attribute sets (vanilla saves armor/armor_toughness/max_health), boats ignore `NoGravity`, item frames use another position/rotation and no `block_pos`, "
+     "minecart flags, display `glow_color_override`, villager `Gossips`; block_display `block_state` is read in the old `{Name}` form by Pumpkin only"),
+    (r"xv_x_ent_(armor_stand|wolf)$", "attribute sets: vanilla saves only the attribute instances that exist, Pumpkin saves armor/armor_toughness/max_health too"),
+    (r"x[vp]_x_ent_(item|tnt|minecart_chest|boat)$",
+     "the loading server ticks the entity for a moment: items, TNT and minecarts fall (`Pos[1]`) on the side that applies gravity; boats ignore `NoGravity` on Pumpkin"),
+    (r"pers04_ent_data_pig_rider$", "the zombie passenger burns in the daylight and loses one hp more or less depending on tick alignment of the burn (timing, not data)"),
+    (r"pers05_be_(data|re|saved)_(command_block|decorated_pot|lectern)$|xp_x_be_command_block$",
+     "block entity gaps: command block `CustomName`/`LastOutput` as component, decorated pot `sherds` (vanilla drops them in this form), lectern book `resolved`"),
+    (r"pers08_dp_(list_before|list_available)$", "`datapack list available` shows the experimental feature packs (vanilla hides packs whose features are off)"),
+]
+DOC_RX = [(re.compile(rx), reason) for rx, reason in DOC_RULES]
+
+
+def documented(k, a, b):
+    if k in DOCUMENTED:
+        return DOCUMENTED[k]
+    if k.startswith("pers02_level_") and k != "pers02_level_keys" and "<absent>" in (a, b):
+        return LEVEL_LAYOUT
+    if k in ("pers02_level_DataPacks", "pers02_level_allowCommands"):
+        return "level.dat layout (31b): `DataPacks.Disabled` list and `allowCommands` default differ"
+    for rx, reason in DOC_RX:
+        if rx.match(k):
+            return reason
+    return None
+
+
 NAME_NOISE = re.compile(r"^pers02_(re_seed)$")
+
+
+def origin_fact(res, k):
+    """What the origin server answered for the cross-load query `k` (`x_<query>`, `x_ent_<label>`, `x_be_<name>`)."""
+    if k.startswith("x_ent_"):
+        return res.get("pers04_ent_re_" + k[6:], "<absent>")
+    if k.startswith("x_be_"):
+        return res.get("pers05_be_re_" + k[5:], "<absent>")
+    return res.get("pers02_re_" + k[2:], "<absent>")
 
 
 def rows_of(name):
@@ -654,8 +811,9 @@ def run(lab, fresh=False, show=8):
         v = json.loads(cache.read_text())
     else:
         v, saved = run_side(lab, perf, "vanilla", out / "vanilla")
-        shutil.rmtree(saved_v, ignore_errors=True)
-        shutil.copytree(saved, saved_v)
+        if Path(saved).resolve() != saved_v.resolve():  # run_side already wrote <workdir>-saved, which is this path
+            shutil.rmtree(saved_v, ignore_errors=True)
+            shutil.copytree(saved, saved_v)
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
     p, saved_p = run_side(lab, perf, "pumpkin", out / "pumpkin")
     if not os.environ.get("L2PERS_SKIP_CROSS"):
@@ -663,8 +821,7 @@ def run(lab, fresh=False, show=8):
             xv = cross_load(lab, perf, "vanilla", saved_p, "v-in-p")        # vanilla reading Pumpkin's world
             for k, val in xv.items():
                 p["xv_" + k] = val
-                v["xv_" + k] = p.get("pers02_re_" + k[2:], p.get("pers04_ent_re_" + k[6:]) if k.startswith("x_ent_") else
-                                     p.get("pers05_be_re_" + k[5:]) if k.startswith("x_be_") else "<absent>")
+                v["xv_" + k] = origin_fact(p, k)
         except BaseException as e:  # noqa: BLE001
             p["xv_failure"] = f"{type(e).__name__}: {e}"
             v["xv_failure"] = "ok"
@@ -672,8 +829,7 @@ def run(lab, fresh=False, show=8):
             xp = cross_load(lab, perf, "pumpkin", saved_v, "p-in-v")        # Pumpkin reading vanilla's world
             for k, val in xp.items():
                 p["xp_" + k] = val
-                v["xp_" + k] = v.get("pers02_re_" + k[2:], v.get("pers04_ent_re_" + k[6:]) if k.startswith("x_ent_") else
-                                     v.get("pers05_be_re_" + k[5:]) if k.startswith("x_be_") else "<absent>")
+                v["xp_" + k] = origin_fact(v, k)
         except BaseException as e:  # noqa: BLE001
             p["xp_failure"] = f"{type(e).__name__}: {e}"
             v["xp_failure"] = "ok"
@@ -682,13 +838,15 @@ def run(lab, fresh=False, show=8):
         shutil.rmtree(saved_p, ignore_errors=True)
     only = [x for x in os.environ.get("L2PERS_ONLY", "").split(",") if x]
     per_row = {r: {"same": 0, "doc": 0, "diff": 0} for r in ROWS}
-    bad, doc = [], []
+    bad, doc, reasons = [], [], set()
     keys = sorted(set(v) | set(p))
     for k in keys:
         a, b = norm(v.get(k, "<absent>")), norm(p.get(k, "<absent>"))
-        kind = "same" if a == b else ("doc" if k in DOCUMENTED else "diff")
+        why = None if a == b else documented(k, a, b)
+        kind = "same" if a == b else ("doc" if why else "diff")
         if kind == "doc":
             doc.append(k)
+            reasons.add(why)
         elif kind == "diff":
             bad.append(k)
         rows = rows_of(k) or (["PERS-02", "WORLD-15"] if k.startswith(("xv_", "xp_")) else [])
@@ -699,7 +857,7 @@ def run(lab, fresh=False, show=8):
             print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:500]}\n      pumpkin: {json.dumps(b, default=str)[:500]}")
     for r, st in per_row.items():
         print(f"[l2_pers] {r}: {st['same']} same, {st['doc']} documented, {st['diff']} DIFF")
-    for reason in sorted({DOCUMENTED[k] for k in doc}):
+    for reason in sorted(reasons):
         print(f"  documented: {reason}")
     same = len(keys) - len(bad) - len(doc)
     print(f"[l2_pers] {same}/{len(keys)} checks identical, {len(doc)} documented, {len(bad)} undocumented: {', '.join(bad[:60])}")

@@ -186,9 +186,11 @@ pub fn place_template_with_options(
         // Apply processors
         let mut should_place = true;
         let mut capped_idx = 0;
-        let mut rng =
-            LegacyRand::from_seed(hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64);
         for processor in processors {
+            // vanilla seeds every processor call with `Mth.getSeed(pos)` (`RuleProcessor`, `settings.getRandom(pos)`)
+            let mut rng = LegacyRand::from_seed(
+                hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
+            );
             let Some(processed_state) = processor.process_with_context(
                 placer,
                 world_pos,

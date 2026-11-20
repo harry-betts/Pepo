@@ -41,7 +41,13 @@ fn rotate_entity(target: &Arc<dyn EntityBase>, yaw: f32, pitch: f32) {
     let pos = entity.pos.load();
     let world = entity.world.load_full();
     let clamped_pitch = pitch.clamp(-90.0, 90.0);
-    target.teleport(pos, Some(yaw), Some(clamped_pitch), world);
+    if target.get_player().is_some() {
+        target.teleport(pos, Some(yaw), Some(clamped_pitch), world);
+    } else {
+        // Vanilla `forceSetRotation` (+ `setYHeadRot` for living entities): the tracker then sends the rotation and
+        // head-rotation packets, no position sync.
+        entity.set_rotation(yaw, clamped_pitch);
+    }
 }
 
 fn send_success_message(context: &CommandContext, target: &dyn EntityBase) {

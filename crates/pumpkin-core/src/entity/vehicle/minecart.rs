@@ -132,10 +132,13 @@ enum MinecartKind {
 
 impl MinecartEntity {
     fn max_speed(&self) -> f64 {
-        if self.vehicle.entity.is_in_water() {
-            0.2
+        let in_water = self.vehicle.entity.is_in_water();
+        let base = if in_water { 0.2 } else { 0.4 };
+        // Vanilla `MinecartFurnace.getMaxSpeed`: 0.75 of the base speed in water, 0.5 otherwise.
+        if matches!(self.kind, MinecartKind::Furnace(_)) {
+            base * if in_water { 0.75 } else { 0.5 }
         } else {
-            0.4
+            base
         }
     }
 
@@ -454,6 +457,9 @@ impl EntityBase for MinecartEntity {
     }
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
+        // vanilla `AbstractMinecart.addAdditionalSaveData` (the new-behaviour minecart flags)
+        nbt.put_bool("FlippedRotation", false);
+        nbt.put_bool("HasTicked", false);
         match &self.kind {
             MinecartKind::Chest(minecart) => minecart.write_nbt(nbt),
             MinecartKind::Furnace(minecart) => minecart.write_nbt(nbt),
@@ -639,8 +645,9 @@ impl EntityBase for MinecartEntity {
 
         let mut xa = other_entity.pos.load().x - self_entity.pos.load().x;
         let mut za = other_entity.pos.load().z - self_entity.pos.load().z;
+        let (xa_raw, za_raw) = (xa, za);
         let mut dd = xa * xa + za * za;
-        if dd >= 1.0E-4 {
+        if dd >= f64::from(1.0E-4_f32) {
             dd = dd.sqrt();
             xa /= dd;
             za /= dd;
@@ -650,8 +657,8 @@ impl EntityBase for MinecartEntity {
             }
             xa *= pow;
             za *= pow;
-            xa *= 0.1;
-            za *= 0.1;
+            xa *= f64::from(0.1_f32);
+            za *= f64::from(0.1_f32);
             xa *= 0.5;
             za *= 0.5;
 
@@ -664,8 +671,10 @@ impl EntityBase for MinecartEntity {
                 || other_entity.entity_type.id == EntityType::TNT_MINECART.id;
 
             if is_other_minecart {
-                let xo = self_entity.velocity.load().x;
-                let zo = self_entity.velocity.load().z;
+                // Vanilla `pushOtherMinecart` without the experimental minecart movement: the direction is the
+                // position difference (the velocity is only used with the `minecart_improvements` feature).
+                let xo = xa_raw;
+                let zo = za_raw;
 
                 let dir = Vector3::new(xo, 0.0, zo).normalize();
                 let facing = Vector3::new(

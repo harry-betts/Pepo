@@ -85,7 +85,8 @@ impl ClientPacket for CSetPlayerTeam<'_> {
                 write
                     .write_var_int(&VarInt(nametag_visibility_to_id(params.nametag_visibility)))?;
                 write.write_var_int(&VarInt(collision_rule_to_id(params.collision_rule)))?;
-                if params.color >= 0 && params.color != 21 {
+                // Pumpkin stores "no team colour" (vanilla RESET) as white (15), which the 26.2+ codec writes as absent.
+                if params.color >= 0 && params.color != 21 && params.color != 15 {
                     write.write_bool(true)?;
                     write.write_var_int(&VarInt(params.color))?;
                 } else {

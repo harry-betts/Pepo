@@ -748,7 +748,7 @@ impl BreakSoundImpl {
             }
         } else if let Some(c) = data.extract_compound() {
             let sound_name = c.get_string("sound_id")?.to_string();
-            let range = c.get_float("range");
+            let range = c.get_numeric_float("range");
             IdOr::Value(SoundEvent { sound_name, range })
         } else {
             return None;

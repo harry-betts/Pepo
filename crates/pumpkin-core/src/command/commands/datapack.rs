@@ -266,7 +266,14 @@ impl CommandExecutor for DatapackEnableExecutor {
             new_info.data_packs.enabled.retain(|p| p != &target);
             match pos {
                 EnablePosition::First => {
-                    new_info.data_packs.enabled.insert(0, target.clone());
+                    // the required `vanilla` pack always stays at the bottom of the selection
+                    let at = new_info
+                        .data_packs
+                        .enabled
+                        .iter()
+                        .position(|p| p == "vanilla")
+                        .map_or(0, |i| i + 1);
+                    new_info.data_packs.enabled.insert(at, target.clone());
                 }
                 EnablePosition::Last => {
                     new_info.data_packs.enabled.push(target.clone());

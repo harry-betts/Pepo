@@ -323,13 +323,10 @@ impl BlockBehaviour for DoorBlock {
             || block_receives_redstone_power(args.world, &other_pos);
 
         if door_props.powered != powered {
-            let sound_half = if door_props.open {
-                DoubleBlockHalf::Lower
-            } else {
-                DoubleBlockHalf::Upper
-            };
-
             let mut other_door_props = DoorProperties::from_state_id(other_state_id);
+            // Vanilla plays the sound from whichever half is notified first. Both halves are set here, so the
+            // half that finds its partner already switched stays silent.
+            let partner_switched = other_door_props.open == powered;
 
             door_props.powered = powered;
             other_door_props.powered = powered;
@@ -338,7 +335,7 @@ impl BlockBehaviour for DoorBlock {
                 door_props.open = powered;
                 other_door_props.open = powered;
 
-                if door_props.half == sound_half {
+                if !partner_switched {
                     args.world.play_block_sound(
                         get_sound(args.block, powered),
                         SoundCategory::Blocks,

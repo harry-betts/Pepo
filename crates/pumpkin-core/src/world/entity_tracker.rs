@@ -167,6 +167,10 @@ impl TrackedEntity {
     /// Vanilla `ServerEntity.sendChanges`. Non-player entities only.
     pub fn send_changes(&self, world: &World) {
         let entity = self.entity.get_entity();
+        // Vanilla `ServerEntity.sendChanges`: dirty attributes go out once per tick, in one packet.
+        if let Some(living) = self.entity.get_living_entity() {
+            crate::entity::attributes::flush_attribute_updates_for_living(living);
+        }
         if self.has_viewers() {
             self.passengers_synced.store(true, Relaxed);
         }
@@ -257,9 +261,17 @@ impl TrackedEntity {
         ]
         .contains(&entity.entity_type);
 
+        // Vanilla `Entity.getRequiresPrecisePosition`: falling blocks and primed TNT that collided during their last
+        // tick always sync an absolute position.
+        let requires_precise = (entity.entity_type == &EntityType::FALLING_BLOCK
+            || entity.entity_type == &EntityType::TNT)
+            && (entity.horizontal_collision.load(Relaxed)
+                || entity.vertical_collision.load(Relaxed));
+
         match delta {
             Some(delta)
-                if teleport_delay <= 400
+                if !requires_precise
+                    && teleport_delay <= 400
                     && !self.was_riding.load(Relaxed)
                     && self.was_on_ground.load(Relaxed) == on_ground =>
             {
@@ -710,7 +722,22 @@ impl TrackedEntity {
                                     || attribute.id == Attributes::JUMP_STRENGTH.id)))
                 })
                 .filter_map(|attribute| {
-                    let inst = guard.get(&attribute.id)?;
+                    let Some(inst) = guard.get(&attribute.id) else {
+                        // Vanilla mobs always own a movement speed instance (the type default until touched).
+                        return (attribute.id == Attributes::MOVEMENT_SPEED.id).then(|| {
+                            Property::new(
+                                pumpkin_protocol::codec::var_int::VarInt(i32::from(attribute.id)),
+                                living
+                                    .entity
+                                    .entity_type
+                                    .attributes
+                                    .iter()
+                                    .find(|a| a.0.id == attribute.id)
+                                    .map_or(attribute.default_value, |a| a.1),
+                                Vec::new(),
+                            )
+                        });
+                    };
                     let modifiers = inst
                         .modifiers
                         .iter()
@@ -1404,8 +1431,13 @@ impl EntityTracker {
         tracked_entities.par_iter().for_each(|tracked| {
             if tracked.entity.get_player().is_none() {
                 tracked.send_changes(world);
-            } else if tracked.entity.get_entity().synched_data.is_dirty() {
-                tracked.entity.get_entity().send_dirty_entity_data();
+            } else {
+                if let Some(living) = tracked.entity.get_living_entity() {
+                    crate::entity::attributes::flush_attribute_updates_for_living(living);
+                }
+                if tracked.entity.get_entity().synched_data.is_dirty() {
+                    tracked.entity.get_entity().send_dirty_entity_data();
+                }
             }
         });
     }

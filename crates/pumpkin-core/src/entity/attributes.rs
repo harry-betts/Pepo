@@ -275,8 +275,47 @@ pub fn apply_attributes(living: &LivingEntity, packed: &[NbtTag]) {
     }
 }
 
-/// Send updates for multiple attributes in a single packet for the given living entity.
+/// Marks attributes as changed; the entity tracker sends them in one packet per tick (vanilla
+/// `ServerEntity.sendChanges` -> `getAttributesToSync`).
 pub fn send_attribute_updates_for_living(
+    living: &crate::entity::living::LivingEntity,
+    attributes: Vec<Attributes>,
+) {
+    // Vanilla `LivingEntity.onAttributeUpdated`: shrinking max health clamps the current health at once.
+    if attributes.iter().any(|a| a.id == Attributes::MAX_HEALTH.id) {
+        let max_health = living.get_max_health();
+        if living.health.load() > max_health {
+            living.set_health(max_health);
+        }
+    }
+    let mut pending = living
+        .pending_attribute_updates
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for attribute in attributes {
+        if !pending.iter().any(|a| a.id == attribute.id) {
+            pending.push(attribute);
+        }
+    }
+}
+
+/// Sends the attributes queued by [`send_attribute_updates_for_living`] in a single packet.
+pub fn flush_attribute_updates_for_living(living: &crate::entity::living::LivingEntity) {
+    let attributes = {
+        let mut pending = living
+            .pending_attribute_updates
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if pending.is_empty() {
+            return;
+        }
+        std::mem::take(&mut *pending)
+    };
+    send_attribute_updates_now(living, attributes);
+}
+
+/// Send updates for multiple attributes in a single packet for the given living entity.
+fn send_attribute_updates_now(
     living: &crate::entity::living::LivingEntity,
     attributes: Vec<Attributes>,
 ) {

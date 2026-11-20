@@ -33,7 +33,9 @@ NOT_COVERED = {
     "BLKS-20 (spawn protection)": "needs op/non-op bots and server.properties spawn-protection: server_ops territory",
 }
 
-EV = ("sound", "level_event", "block_update", "section_blocks_update", "block_event", "entity_event", "take_item_entity",
+# block_update/section_blocks_update are not compared as events: their position is ignored, so unrelated updates elsewhere
+# (vanilla's natural terrain fluids, far chunk updates) would count; the scenario's own blocks are watched by path (S.blk).
+EV = ("sound", "level_event", "block_event", "entity_event", "take_item_entity",
       "level_particles", "animate")
 INV = tuple(f"slot.{i}" for i in range(36, 45)) + ("slot.45", "slot.5", "slot.6", "slot.7", "slot.8", "held")
 
@@ -79,9 +81,10 @@ def plan(S, bot, steps):
             S.at(t, lambda T: T.bot(bot).drop())
 
 
-def trace(S, bot, blocks=(), extra=(), events=EV):
+def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None):
     """Per-tick client view: the given blocks, the hotbar/armor/offhand slots and the held slot; packets `events`."""
-    S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos"))
+    S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore),
+            event_known=event_known or ("animate {\"action\": 2", "wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"))
     S.record(bot, "Inventory", mode="final")
 
 
@@ -98,7 +101,7 @@ def effx01_instant_effects(S):
     `Entity.random` and are checked as headline (a cobweb exists / nothing crashes)."""
     S.rules(**RULES)
     bot = S.bot("Ei", 0.5, 0, 0.5)
-    z = S.summon("zombie", 3.5, 0, 3.5, f"{NOAI},Health:10f")
+    z = S.summon("zombie", 3.5, 0, 3.5, f"{NOAI},Health:10f,equipment:{{head:{{id:\"minecraft:stone\",count:1}}}}")  # helmet: no random sun burn
     oz = S.summon("cow", -3.5, 0, 3.5, f"{NOAI},Health:2f")
     wc = S.summon("cow", -6.5, 0, 3.5, f"{NOAI},Health:2f")
     wv = S.summon("cow", 6.5, 0, 3.5, f"{NOAI},Health:2f")
@@ -143,7 +146,8 @@ def effx03_attribute_effects(S):
     S.cmd("attribute {bot:Ea} minecraft:movement_speed modifier remove parity:m", tick=base + 12)
     S.cmd("effect clear {bot:Ea}", tick=base + 20)
     S.record(bot, "Health", "AbsorptionAmount", tol=1e-4)
-    S.watch(bot, None, "health", "effects", "attributes", events=("update_attributes", "update_mob_effect", "remove_mob_effect"))
+    S.watch(bot, None, "health", "effects", "attributes", events=("update_attributes", "update_mob_effect", "remove_mob_effect"),
+            event_self=True)   # other scenarios' bots in the same run are tracked differently by the two servers
 
 
 def effx04_sensory_effects(S):
@@ -164,7 +168,9 @@ def effx04_sensory_effects(S):
     S.cmd("damage {bot:Es} 4 minecraft:lava", tick=base + 4)
     S.cmd("damage {bot:Es} 3 minecraft:generic", tick=base + 6)
     S.watch(obs, z, "meta.DATA_SHARED_FLAGS_ID", "effects", "present")
-    S.watch(obs, bot, "meta.DATA_SHARED_FLAGS_ID", "effects")
+    S.watch(obs, bot, "meta.DATA_SHARED_FLAGS_ID", mode="shift", shift=1,
+            known="vanilla sends no entity data of an earlier-joined bot to a later observer in this harness (cached trace: no set_entity_data for the bot at all); Pumpkin does")   # Pumpkin syncs the flag when the effect is added, vanilla with the tick's entity data
+    S.watch(obs, bot, "effects")
     S.watch(bot, None, "health", "effects", events=("damage_event", "update_mob_effect", "remove_mob_effect"))
     S.record(bot, "Health", tol=1e-4)
 
@@ -348,7 +354,9 @@ def ench10_post_attack_and_drops(S):
     for i, (ench, et) in enumerate(targets):
         lv = 2 if ench in ("fire_aspect", "knockback") else 5
         give(S, bot, f"hotbar.{i}", f"diamond_sword[enchantments={{{ench}:{lv}}}]")
-        h = S.summon(et, 0.5, 0, 1.6, f"{NOAI},Health:40f,attributes:[{{id:\"minecraft:max_health\",base:40d}}]", tick=0 if i == 0 else 10 * i + 8)
+        # a helmet keeps the zombie from burning in daylight (sun burn timing is a per tick random draw)
+        hat = ',equipment:{head:{id:"minecraft:stone",count:1}}' if et == "zombie" else ""
+        h = S.summon(et, 0.5, 0, 1.6, f"{NOAI},Health:40f,attributes:[{{id:\"minecraft:max_health\",base:40d}}]" + hat, tick=0 if i == 0 else 10 * i + 8)
         hs.append(h)
         S.at(10 * i + 3, lambda T, i=i: T.bot(bot).hotbar(i))
         hit(S, bot, h, 10 * i + 20)
@@ -369,10 +377,11 @@ def blks02f_sculk_sensor_events(S):
     bot walking. The sensor's block state (phase, power = vibration frequency) every tick, shift 1. Known gaps (catalog):
     arrow landing, block break, death and minecart vibrations were missed by Pumpkin."""
     S.rules(**RULES)
+    S.near_events = 14                 # natural terrain fluid ticks far from the arena are vanilla-only noise
     bot = S.bot("Bs", 0.5, 0, 0.5, yaw=0, gamemode="creative")
     S.block(4, 0, 0, "sculk_sensor")
     give(S, bot, "hotbar.0", "stone 8")
-    z = S.summon("zombie", 1.5, 0, 3.5, f"{NOAI},Health:20f", tick=0)
+    z = S.summon("zombie", 1.5, 0, 3.5, f"{NOAI},Health:20f,equipment:{{head:{{id:\"minecraft:stone\",count:1}}}}", tick=0)
     X, Y, Z = S.abs(0.5, 0, 0.5)
     plan(S, bot, [(5, "hot", 0), (5, "on", (1, -1, 2)), (50, "dig", (1, 0, 2), 1), (95, "cmd", f"kill {U(z)}"),
                   (140, "cmd", "execute positioned {x0} {y0} {z0} run summon arrow ~3 ~3 ~2 {NoGravity:0b,Motion:[0.0d,-0.5d,0.0d],crit:0b}"),
@@ -396,7 +405,8 @@ def blks06_cauldron_composter_campfire_lectern(S):
     for x, st in ((2, "cauldron"), (4, "cauldron"), (-2, "cauldron"), (0, "composter[level=8]"), (-4, "campfire[lit=true]"),
                   (5, "lectern[facing=north,has_book=false]")):
         S.block(x, 0, 3, st)
-    z = S.summon("zombie", -4.5, 0, 3.5, f"{NOAI},Health:100f,attributes:[{{id:\"minecraft:max_health\",base:100d}}]")
+    # a helmet: daylight sun burn (a random draw per tick) would add its own damage to the campfire's
+    z = S.summon("zombie", -4.5, 0, 3.5, f"{NOAI},Health:100f,attributes:[{{id:\"minecraft:max_health\",base:100d}}],equipment:{{head:{{id:\"minecraft:stone\",count:1}}}}")
     for i, it in enumerate(("water_bucket", "glass_bottle", "lava_bucket", "powder_snow_bucket", "bucket", "beef",
                             'written_book[written_book_content={title:"T",author:"A",pages:["p"]}]')):
         give(S, bot, f"hotbar.{i}", it)
@@ -493,8 +503,14 @@ def blks11_plant_survival(S):
     for idx, ((x, z), (item, floor)) in enumerate(zip(cells, PLANTS)):
         t = 4 + 3 * (idx % 9) + 30 * (idx // 9)
         plan(S, bot, [(t, "hot", idx % 9), (t + 1, "on", (x, -1, z), 1)])
-    S.watch(bot, None, *[S.blk(x, 0, z) for x, z in cells[:len(PLANTS)]], mode="shift", shift=1)
-    S.watch(bot, None, *[S.blk(x, 0, z) for x, z in cells[:len(PLANTS)]], mode="final")
+    # twisting vines are placed with a random `age` (`GrowingPlantHeadBlock.getStateForPlacement`: `random.nextInt(25)`)
+    rnd = "random age of a placed twisting vine (GrowingPlantHeadBlock.getStateForPlacement random.nextInt(25))"
+    fixed = [c for i, c in enumerate(cells[:len(PLANTS)]) if PLANTS[i][0] != "twisting_vines"]
+    vines = [c for i, c in enumerate(cells[:len(PLANTS)]) if PLANTS[i][0] == "twisting_vines"]
+    S.watch(bot, None, *[S.blk(x, 0, z) for x, z in fixed], mode="shift", shift=1)
+    S.watch(bot, None, *[S.blk(x, 0, z) for x, z in fixed], mode="final")
+    S.watch(bot, None, *[S.blk(x, 0, z) for x, z in vines], mode="shift", shift=1, known=rnd)
+    S.watch(bot, None, *[S.blk(x, 0, z) for x, z in vines], mode="final", known=rnd)
 
 
 def blks12_wood_and_bookshelf(S):
@@ -612,6 +628,7 @@ def blks20_break_and_drops(S):
     torch washed away by water drop their items; `/setblock ... destroy` and `/fill ... destroy` drop items. Item entity counts
     per type (probes) and the bot's inventory; blocks per tick. Fortune is random and not used."""
     S.rules(**RULES)
+    S.near_events = 14                 # natural terrain fluid ticks far from the arena are vanilla-only noise
     floor_(S)
     bot = S.bot("Bk", 0.5, 0, 0.5, yaw=0)
     S.cmd("effect give {bot:Bk} haste 99 5 true", tick=1)
@@ -745,7 +762,8 @@ def itms08_horns_and_discs(S):
     give(S, bot, "hotbar.0", "goat_horn[instrument=\"minecraft:ponder_goat_horn\"]")
     give(S, bot, "hotbar.1", "music_disc_cat")
     plan(S, bot, [(3, "hot", 0), (4, "use"), (6, "use"), (10, "hot", 1), (11, "on", (3, 0, 3), 1), (60, "hot", 8), (61, "on", (3, 0, 3), 1)])
-    trace(S, bot, blocks=[(3, 0, 3), (3, 0, 4), (3, 0, 5)], events=EV + ("cooldown",))
+    trace(S, bot, blocks=[(3, 0, 3), (3, 0, 4), (3, 0, 5)], events=EV + ("cooldown",),
+          ignore=("dist", "speed", "count"))   # jukebox note particle: random colour/offset draws
 
 
 def itms10_armor_equip(S):
@@ -762,7 +780,8 @@ def itms10_armor_equip(S):
     plan(S, bot, [(3, "hot", 0), (4, "use"), (6, "hot", 1), (7, "use"), (9, "hot", 2), (10, "use"), (12, "hot", 3), (13, "use"),
                   (15, "hot", 4), (16, "use"), (18, "hot", 5), (19, "use")])
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~5 ~-1 ~3 redstone_block", tick=22)
-    trace(S, bot, extra=("attributes",), events=EV + ("update_attributes", "set_equipment"))
+    trace(S, bot, extra=("attributes",), events=EV + ("update_attributes", "set_equipment"),
+          event_known=("item.goat_horn.sound", "goat horn of another scenario's bot (itms08, volume 16): vanilla sends it to players within 16 * 16 blocks, Pumpkin's chunk broadcast reaches further (performance/view distance deviation)"))
     S.watch(bot, z, "equipment.head", "equipment.chest", mode="tick")
 
 

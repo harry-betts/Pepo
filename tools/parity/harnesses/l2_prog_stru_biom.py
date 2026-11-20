@@ -43,7 +43,7 @@ def _adv(trigger, conditions=None, parent=None, title=None, announce=True):
 
 
 def _ent(t):
-    return [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": t}}]
+    return {"type": "minecraft:entity_properties", "entity": "this", "predicate": {"minecraft:entity_type": t}}
 
 
 ADV = {
@@ -52,7 +52,7 @@ ADV = {
     "chain_b": _adv("minecraft:impossible", parent="parity:chain_a", title="ChainB"),
     "chain_c": _adv("minecraft:impossible", parent="parity:chain_b", title="ChainC"),
     "inv_diamond": _adv("minecraft:inventory_changed", {"items": [{"items": "minecraft:diamond"}]}, "parity:root", "Diamond"),
-    "placed_stone": _adv("minecraft:placed_block", {"location": [{"condition": "minecraft:block_state_property", "block": "minecraft:stone"}]},
+    "placed_stone": _adv("minecraft:placed_block", {"location": {"type": "minecraft:match_block", "blocks": "minecraft:stone"}},
                          "parity:root", "PlacedStone"),
     "ate_gapple": _adv("minecraft:consume_item", {"item": {"items": "minecraft:golden_apple"}}, "parity:root", "AteGapple"),
     "killed_zombie": _adv("minecraft:player_killed_entity", {"entity": _ent("minecraft:zombie")}, "parity:root", "KilledZombie"),
@@ -61,8 +61,8 @@ ADV = {
     "hurt_by_generic": _adv("minecraft:entity_hurt_player", {"damage": {"taken": {"min": 1}}}, "parity:root", "HurtPlayer"),
     "got_speed": _adv("minecraft:effects_changed", {"effects": {"minecraft:speed": {}}}, "parity:root", "GotSpeed"),
     "in_cobweb": _adv("minecraft:enter_block", {"block": "minecraft:cobweb"}, "parity:root", "InCobweb"),
-    "shovel_dirt": _adv("minecraft:item_used_on_block", {"location": [{"condition": "minecraft:match_tool",
-                                                                         "predicate": {"items": "minecraft:iron_shovel"}}]},
+    "shovel_dirt": _adv("minecraft:item_used_on_block", {"location": {"type": "minecraft:match_tool",
+                                                                        "predicate": {"items": "minecraft:iron_shovel"}}},
                         "parity:root", "ShovelDirt"),
     "poked_zombie": _adv("minecraft:player_interacted_with_entity", {"item": {"items": "minecraft:stick"}, "entity": _ent("minecraft:zombie")},
                          "parity:root", "PokedZombie"),
@@ -155,6 +155,22 @@ def prog01_grant_revoke_commands(S):
 
 
 # ================================================================================================ PROG-02 statistics
+class StatsBot(RawBot):
+    """Drops empty `award_stats` (vanilla's per-tick REQUEST_STATS sync answers carry only changed statistics, so most
+    are empty); Pumpkin gets the same request from `request_stats` below."""
+
+    def _syn(self, kind, d=None):
+        if kind == "p:award_stats" and d is not None and not d.get("stats"):
+            return None
+        return super()._syn(kind, d)
+
+
+def request_stats(S, bot, ticks):
+    """Pumpkin does not get vanilla's REQUEST_STATS sync round trips, so ask for the statistics every tick."""
+    for t in ticks:
+        S.at(t, lambda T: T.bot(bot).send("client_command", W().varint(1).bytes()) if T.run.d.side == "pumpkin" else None)
+
+
 def prog02_stat_increments(S):
     """PROG-02. The statistics the server sends to a bot (`award_stats`, requested every tick by the harness) after
     walking 2 blocks (walk_one_cm in server-side centimetres), a jump (client leaves the ground upwards), mining a dirt
@@ -165,7 +181,8 @@ def prog02_stat_increments(S):
     bot = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 6.0, f"{NOAI},Health:1f")
     S.block(2, 0, 2, "dirt")
-    S.at(1, lambda T: rejoin(T, bot, RawBot, parse={"award_stats": C.parse_award_stats}))
+    S.at(1, lambda T: rejoin(T, bot, StatsBot, parse={"award_stats": C.parse_award_stats}))
+    request_stats(S, bot, range(1, 46))
     S.cmd("effect give {bot:Ps} haste 99 4 true", tick=2)
     give(S, bot, "hotbar.0", "stone 4", tick=2)
     give(S, bot, "hotbar.1", "iron_sword", tick=2)

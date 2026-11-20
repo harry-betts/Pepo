@@ -585,29 +585,46 @@ impl ChunkData {
             if let Some(ref data_arr) = block_states_nbt.data {
                 bs_comp.put("data", NbtTag::LongArray(data_arr.to_vec()));
             }
-            let palette_tags: Vec<NbtTag> = block_states_nbt
+            // 26.x palette layout: a state without properties is a plain string, one with properties
+            // `{id, properties}`; a list mixing both is stored as compounds where the plain strings are
+            // wrapped as `{"": name}` (heterogeneous list encoding). The reader accepts all forms and the
+            // pre-26 `Name`/`Properties` keys.
+            let palette_entries: Vec<(String, Option<NbtCompound>)> = block_states_nbt
                 .palette
                 .iter()
                 .map(|&id| {
                     let block = Block::from_state_id(id);
-                    let mut comp = NbtCompound::new();
                     let name = if block.name.starts_with("minecraft:") {
                         block.name.to_string()
                     } else {
                         format!("minecraft:{}", block.name)
                     };
-                    comp.put_string("Name", name);
+                    let mut props_comp = None;
                     if let Some(props) = block.properties(id) {
                         let prop_vec = props.to_props();
                         if !prop_vec.is_empty() {
-                            let mut props_comp = NbtCompound::new();
+                            let mut pc = NbtCompound::new();
                             for p in prop_vec {
-                                props_comp.put_string(p.key_str(), p.value_str().to_string());
+                                pc.put_string(p.key_str(), p.value_str().to_string());
                             }
-                            comp.put_compound("Properties", props_comp);
+                            props_comp = Some(pc);
                         }
                     }
-                    NbtTag::Compound(comp)
+                    (name, props_comp)
+                })
+                .collect();
+            let palette_tags: Vec<NbtTag> = palette_entries
+                .into_iter()
+                .map(|(name, props)| match props {
+                    Some(pc) => {
+                        let mut comp = NbtCompound::new();
+                        comp.put_string("id", name);
+                        comp.put_compound("properties", pc);
+                        NbtTag::Compound(comp)
+                    }
+                    // plain states stay strings: the NBT list writer wraps them as `{"": name}` itself when the list
+                    // mixes strings and compounds (wrapping here too would write `{"": {"": name}}`)
+                    None => NbtTag::String(name.into()),
                 })
                 .collect();
             bs_comp.put_list("palette", palette_tags);
@@ -684,7 +701,10 @@ impl ChunkData {
         }
         root_compound.put_list("block_entities", block_entities_list);
 
-        root_compound.put_bool("isLightOn", is_light_correct);
+        // vanilla `SerializableChunkData` writes `isLightOn` only when it is true
+        if is_light_correct {
+            root_compound.put_bool("isLightOn", true);
+        }
         root_compound.put_long(
             "InhabitedTime",
             self.inhabited_time.load(Ordering::Relaxed) as i64,

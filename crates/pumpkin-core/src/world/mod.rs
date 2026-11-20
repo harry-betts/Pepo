@@ -253,7 +253,8 @@ pub struct World {
     pub(crate) entity_index: Arc<EntityIndex>,
     island_schedule: std::sync::Mutex<entity_islands::Schedule>,
     /// The world's scoreboard, used for tracking scores, objectives, and display information.
-    pub scoreboard: std::sync::Mutex<Scoreboard>,
+    /// Vanilla has one server scoreboard: every dimension shares this one.
+    pub scoreboard: Arc<std::sync::Mutex<Scoreboard>>,
     /// The world's worldborder, defining the playable area and controlling its expansion or contraction.
     pub worldborder: std::sync::Mutex<Worldborder>,
     /// The world's time, including counting ticks for weather, time cycles, and statistics.
@@ -264,6 +265,8 @@ pub struct World {
     pub min_y: i32,
     /// The world's weather, including rain and thunder levels.
     pub weather: std::sync::Mutex<Weather>,
+    /// Vanilla `SleepStatus`: active players (high 16 bits) and sleeping players (low 16 bits) at the last update.
+    sleep_status: std::sync::atomic::AtomicU32,
     /// Block Behaviour
     pub block_registry: Arc<BlockRegistry>,
     pub server: Weak<Server>,
@@ -335,7 +338,11 @@ impl PartialEq for World {
 impl Eq for World {}
 
 impl World {
+    /// Vanilla `ClientboundPlayerInfoUpdatePacket.createPlayerInitializing` sends every action (an absent chat
+    /// session and display name are one `false` byte each).
     const TAB_LIST_ADD_FLAGS: u8 = PlayerInfoFlags::ADD_PLAYER.bits()
+        | PlayerInfoFlags::INITIALIZE_CHAT.bits()
+        | PlayerInfoFlags::UPDATE_DISPLAY_NAME.bits()
         | PlayerInfoFlags::UPDATE_LISTED.bits()
         | PlayerInfoFlags::UPDATE_GAME_MODE.bits()
         | PlayerInfoFlags::UPDATE_LATENCY.bits()
@@ -411,6 +418,26 @@ impl World {
         block_registry: Arc<BlockRegistry>,
         server: Weak<Server>,
     ) -> Self {
+        Self::load_with_scoreboard(
+            level,
+            level_info,
+            dimension,
+            block_registry,
+            server,
+            Arc::default(),
+        )
+    }
+
+    /// Like [`Self::load`], with the server-wide scoreboard shared between the dimensions.
+    #[must_use]
+    pub fn load_with_scoreboard(
+        level: Arc<Level>,
+        level_info: Arc<ArcSwap<LevelData>>,
+        dimension: Dimension,
+        block_registry: Arc<BlockRegistry>,
+        server: Weak<Server>,
+        scoreboard: Arc<std::sync::Mutex<Scoreboard>>,
+    ) -> Self {
         // TODO
         let generation_settings = NoiseSettings::from_dimension(&dimension);
 
@@ -450,7 +477,7 @@ impl World {
             entities: ArcSwap::new(Arc::new(Vec::new())),
             entity_index: Arc::default(),
             island_schedule: std::sync::Mutex::default(),
-            scoreboard: std::sync::Mutex::new(Scoreboard::default()),
+            scoreboard,
             worldborder: std::sync::Mutex::new(Worldborder::new(
                 0.0,
                 0.0,
@@ -463,6 +490,7 @@ impl World {
             world_random: std::sync::Mutex::new(world_random::WorldRandom::new(&dimension)),
             dimension,
             weather: std::sync::Mutex::new(Weather::new()),
+            sleep_status: std::sync::atomic::AtomicU32::new(0),
             block_registry,
             sea_level: generation_settings.sea_level,
             min_y: i32::from(generation_settings.shape.min_y),
@@ -497,6 +525,34 @@ impl World {
             custom_block_entity_data: DashMap::new(),
             entity_tracker: entity_tracker::EntityTracker::new(),
         };
+
+        // The overworld owns the persisted game time, clock and weather (`level.dat` `Time`, `world_clocks.dat`,
+        // `weather.dat`); vanilla `ServerLevel.prepareWeather` starts a saved rain/thunder at full strength.
+        if world.dimension.minecraft_name == Dimension::OVERWORLD.minecraft_name {
+            let info = world.level_info.load();
+            world
+                .level_time
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .load_from(info.day_time, info.game_time);
+            let mut weather = world
+                .weather
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            weather.clear_weather_time = info.clear_weather_time.max(0);
+            weather.raining = info.raining;
+            weather.rain_time = info.rain_time;
+            weather.thundering = info.thundering;
+            weather.thunder_time = info.thunder_time;
+            if info.raining {
+                weather.rain_level = 1.0;
+                weather.old_rain_level = 1.0;
+                if info.thundering {
+                    weather.thunder_level = 1.0;
+                    weather.old_thunder_level = 1.0;
+                }
+            }
+        }
 
         if !forced_chunks.is_empty() {
             let mut chunk_loading = world
@@ -1751,6 +1807,30 @@ impl World {
         Self::broadcast_java_grouped(packet, recipients_by_version);
     }
 
+    /// [`Self::play_sound_event_fine`] for everyone but `player` (vanilla `Player.playSound`: the client plays its own).
+    pub fn play_sound_event_fine_expect(
+        &self,
+        player: &Player,
+        sound: &pumpkin_data::data_component_impl::IdOr<
+            pumpkin_data::data_component_impl::SoundEvent,
+        >,
+        category: SoundCategory,
+        position: &Vector3<f64>,
+        volume: f32,
+        pitch: f32,
+    ) {
+        let seed = rng().random::<i64>();
+        let packet = CSoundEffect::new(
+            data_to_proto_sound(sound),
+            category,
+            position,
+            volume,
+            pitch,
+            seed,
+        );
+        self.broadcast_sound_in_range(&packet, position, volume, &[player.gameprofile.id]);
+    }
+
     pub fn play_sound_event_expect(
         &self,
         player: &Player,
@@ -2063,6 +2143,13 @@ impl World {
             self.flush_synced_block_events();
             self.handling_tick.store(false, Ordering::Release);
         }
+        // Vanilla `ServerChunkCache.tick` -> `ChunkMap.tick` -> `ServerEntity.sendChanges` runs BEFORE the entities of
+        // the level tick: the client sees an entity's state after the previous tick (a freshly spawned entity is
+        // announced at its spawn position and only shows its first move one tick later).
+        for player in players.iter() {
+            player.send_velocity_changes();
+        }
+        self.entity_tracker.update_all(self);
         players.par_iter().for_each(|player| {
             player.tick(server);
         });
@@ -2228,12 +2315,6 @@ impl World {
             player.tick_health();
         }
         let entity_elapsed = t_entities.elapsed();
-
-        // Like vanilla `sendChanges`: before the next tick's packets
-        for player in players.iter() {
-            player.send_velocity_changes();
-        }
-        self.entity_tracker.update_all(self);
 
         let mut block_entities: Vec<Arc<dyn BlockEntity>> = Vec::new();
         if self.block_entities.len() < active_chunks.len() {
@@ -2570,6 +2651,8 @@ impl World {
                 self.level_info.load().game_rules.advance_weather,
             )
         };
+
+        self.update_sleeping_player_list();
 
         if self.should_skip_night() && is_night {
             let level_time = {
@@ -3494,11 +3577,12 @@ impl World {
         }
     }
 
+    /// Vanilla `Level.isThundering()` (smoothed levels). The raw `weather thunder` flag is `Weather::thundering`.
     pub fn is_thundering(&self) -> bool {
         self.weather
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .thundering
+            .is_thundering_level()
     }
 
     pub fn set_thundering(&self, thundering: bool) {
@@ -4156,14 +4240,17 @@ impl World {
             }],
         };
 
+        let own_tab_list_name = player.get_tab_list_name();
         let player_actions = [
             PlayerAction::AddPlayer {
                 name: &gameprofile.name,
                 properties: &gameprofile.properties.load(),
             },
+            PlayerAction::InitializeChat(None),
             PlayerAction::UpdateGameMode(VarInt(gamemode as i32)),
             PlayerAction::UpdateListed(true),
             PlayerAction::UpdateLatency(VarInt(0)),
+            PlayerAction::UpdateDisplayName(own_tab_list_name.as_ref()),
             PlayerAction::UpdateListOrder(VarInt(0)),
             PlayerAction::UpdateHat(true),
         ];
@@ -4175,21 +4262,7 @@ impl World {
 
         self.broadcast_editioned(&player_info_update, &bedrock_player_list);
 
-        // If the player has a custom tab_list_name, send an update for it
-        if let Some(tab_list_name) = player.get_tab_list_name() {
-            let actions = [PlayerAction::UpdateDisplayName(Some(&tab_list_name))];
-            let java_player = [pumpkin_protocol::java::client::play::Player {
-                uuid: gameprofile.id,
-                actions: &actions,
-            }];
-            self.broadcast_packet_all(&CPlayerInfoUpdate::new(
-                PlayerInfoFlags::UPDATE_DISPLAY_NAME.bits(),
-                &java_player,
-            ));
-        }
-
         // Here, we send all the infos of players who already joined.
-        let mut players_tab_list_names = Vec::new();
         {
             let players = self.players.load();
             let mut data_to_process = Vec::new();
@@ -4201,32 +4274,37 @@ impl World {
                 data_to_process.push((props_guard, p));
             }
 
+            let tab_list_names: Vec<Option<TextComponent>> = data_to_process
+                .iter()
+                .map(|(_, p)| p.get_tab_list_name())
+                .collect();
             let mut current_player_data = Vec::new();
-            for (properties, player) in &data_to_process {
+            for ((properties, player), tab_list_name) in
+                data_to_process.iter().zip(tab_list_names.iter())
+            {
                 let chat_session = player
                     .chat_session
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                let tab_list_name = player.get_tab_list_name();
 
                 let mut player_actions = vec![PlayerAction::AddPlayer {
                     name: &player.gameprofile.name,
                     properties,
                 }];
 
-                if base_config.allow_chat_reports {
-                    let initialized = chat_session.session_id != uuid::Uuid::nil()
-                        && !chat_session.public_key.is_empty()
-                        && !chat_session.signature.is_empty();
-                    player_actions.push(PlayerAction::InitializeChat(initialized.then(|| {
-                        InitChat {
-                            session_id: chat_session.session_id,
-                            expires_at: chat_session.expires_at,
-                            public_key: chat_session.public_key.clone(),
-                            signature: chat_session.signature.clone(),
-                        }
-                    })));
-                }
+                // Vanilla always sends every action; an absent chat session is one `false` byte.
+                let initialized = base_config.allow_chat_reports
+                    && chat_session.session_id != uuid::Uuid::nil()
+                    && !chat_session.public_key.is_empty()
+                    && !chat_session.signature.is_empty();
+                player_actions.push(PlayerAction::InitializeChat(initialized.then(|| {
+                    InitChat {
+                        session_id: chat_session.session_id,
+                        expires_at: chat_session.expires_at,
+                        public_key: chat_session.public_key.clone(),
+                        signature: chat_session.signature.clone(),
+                    }
+                })));
 
                 player_actions.extend([
                     PlayerAction::UpdateGameMode(VarInt(player.gamemode.load() as i32)),
@@ -4234,6 +4312,7 @@ impl World {
                     PlayerAction::UpdateLatency(VarInt(
                         player.tab_list_latency.load(Ordering::Relaxed),
                     )),
+                    PlayerAction::UpdateDisplayName(tab_list_name.as_ref()),
                     PlayerAction::UpdateListOrder(VarInt(
                         player.tab_list_order.load(Ordering::Relaxed),
                     )),
@@ -4242,22 +4321,16 @@ impl World {
                 drop(chat_session);
 
                 current_player_data.push((&player.gameprofile.id, player_actions));
-
-                // Collect tab_list_names for sending later
-                if tab_list_name.is_some() {
-                    players_tab_list_names.push((player.gameprofile.id, tab_list_name));
-                }
             }
 
-            let mut action_flags = PlayerInfoFlags::ADD_PLAYER
+            let action_flags = PlayerInfoFlags::ADD_PLAYER
+                | PlayerInfoFlags::INITIALIZE_CHAT
                 | PlayerInfoFlags::UPDATE_LISTED
                 | PlayerInfoFlags::UPDATE_LATENCY
+                | PlayerInfoFlags::UPDATE_DISPLAY_NAME
                 | PlayerInfoFlags::UPDATE_LIST_PRIORITY
                 | PlayerInfoFlags::UPDATE_GAME_MODE
                 | PlayerInfoFlags::UPDATE_HAT;
-            if base_config.allow_chat_reports {
-                action_flags |= PlayerInfoFlags::INITIALIZE_CHAT;
-            }
 
             let entries = current_player_data
                 .iter()
@@ -4271,23 +4344,6 @@ impl World {
             client
                 .enqueue_client_packet(&CPlayerInfoUpdate::new(action_flags.bits(), &entries))
                 .await;
-
-            // Send tab_list_names for existing players with custom names
-            for (player_id, tab_list_name) in &players_tab_list_names {
-                if let Some(name) = tab_list_name {
-                    let actions = [PlayerAction::UpdateDisplayName(Some(name))];
-                    let java_player = [pumpkin_protocol::java::client::play::Player {
-                        uuid: *player_id,
-                        actions: &actions,
-                    }];
-                    client
-                        .enqueue_client_packet(&CPlayerInfoUpdate::new(
-                            PlayerInfoFlags::UPDATE_DISPLAY_NAME.bits(),
-                            &java_player,
-                        ))
-                        .await;
-                }
-            }
         };
 
         // Send the current ticking state to the new player so they are in sync.
@@ -4486,7 +4542,9 @@ impl World {
                 spawn_block_pos,
                 yaw,
                 pitch,
-                self.dimension.minecraft_name.to_owned(),
+                pumpkin_data::dimension::Dimension::OVERWORLD
+                    .minecraft_name
+                    .to_owned(),
             ))
             .await;
 
@@ -4749,7 +4807,10 @@ impl World {
             BlockPos::new(level_info.spawn_x, level_info.spawn_y, level_info.spawn_z),
             level_info.spawn_yaw,
             level_info.spawn_pitch,
-            self.dimension.minecraft_name.to_owned(),
+            // The level spawn (`RespawnData`) always lives in the overworld, whatever dimension the player is in.
+            pumpkin_data::dimension::Dimension::OVERWORLD
+                .minecraft_name
+                .to_owned(),
         ));
     }
 
@@ -5274,7 +5335,10 @@ impl World {
                     target_world.dimension.clone(),
                     biome::hash_seed(target_world.level.seed.0),
                     player.gamemode.load() as u8,
-                    player.gamemode.load() as i8,
+                    player
+                        .previous_gamemode
+                        .load()
+                        .map_or(-1, |gamemode| gamemode as i8),
                     target_world.is_debug(),
                     target_world.is_flat(),
                     last_death_location,
@@ -5298,14 +5362,22 @@ impl World {
             "minecraft:the_end" => 2,
             _ => 0,
         };
+        // Vanilla sends the level spawn (`RespawnData`, always the overworld's) here, twice: once from
+        // `PlayerList.respawn` and once from `sendLevelInfo`.
+        let level_spawn = {
+            let info = self.level_info.load();
+            CPlayerSpawnPosition::new(
+                BlockPos::new(info.spawn_x, info.spawn_y, info.spawn_z),
+                info.spawn_yaw,
+                info.spawn_pitch,
+                pumpkin_data::dimension::Dimension::OVERWORLD
+                    .minecraft_name
+                    .to_owned(),
+            )
+        };
         player
             .send_packet_now_editioned(
-                &CPlayerSpawnPosition::new(
-                    spawn_block_pos,
-                    yaw,
-                    pitch,
-                    target_world.dimension.minecraft_name.to_string(),
-                ),
+                &level_spawn,
                 &pumpkin_protocol::bedrock::client::CSetSpawnPosition {
                     spawn_position_type:
                         pumpkin_protocol::bedrock::client::SpawnPositionType::WorldRespawn,
@@ -5315,6 +5387,7 @@ impl World {
                 },
             )
             .await;
+        player.try_send_client_packet(&level_spawn);
 
         // Vanilla `restartClientLoadTimerAfterRespawn`: invulnerable and still until loaded
         player.set_client_loaded(false);
@@ -5362,6 +5435,56 @@ impl World {
         player.request_teleport(position, yaw, pitch);
 
         target_world.refresh_java_player_for_bedrock(player).await;
+    }
+
+    /// Vanilla `ServerLevel.updateSleepingPlayerList` / `announceSleepStatus`: when the number of active or sleeping
+    /// players changed while somebody sleeps, every player of the level gets the overlay message with the progress.
+    pub fn update_sleeping_player_list(&self) {
+        let players = self.players.load();
+        if players.is_empty() {
+            return;
+        }
+        let (mut active, mut sleeping) = (0u32, 0u32);
+        for player in players.iter() {
+            if player.gamemode.load() != pumpkin_util::GameMode::Spectator {
+                active += 1;
+                if player.is_sleeping() {
+                    sleeping += 1;
+                }
+            }
+        }
+        let previous = self
+            .sleep_status
+            .swap((active << 16) | sleeping.min(0xFFFF), Relaxed);
+        let (prev_active, prev_sleeping) = (previous >> 16, previous & 0xFFFF);
+        if !((prev_sleeping > 0 || sleeping > 0)
+            && (prev_active != active || prev_sleeping != sleeping))
+        {
+            return;
+        }
+        let percentage = self
+            .level_info
+            .load()
+            .game_rules
+            .players_sleeping_percentage;
+        if percentage > 100 {
+            return;
+        }
+        let needed = (((active as f32) * percentage as f32 / 100.0).ceil() as u32).max(1);
+        let message = if sleeping >= needed {
+            TextComponent::translate(translation::java::SLEEP_SKIPPING_NIGHT, [])
+        } else {
+            TextComponent::translate(
+                translation::java::SLEEP_PLAYERS_SLEEPING,
+                [
+                    TextComponent::text(sleeping.to_string()),
+                    TextComponent::text(needed.to_string()),
+                ],
+            )
+        };
+        for player in players.iter() {
+            player.send_system_message_raw(&message, true);
+        }
     }
 
     /// Returns true if enough players are sleeping and we should skip the night.
@@ -5968,14 +6091,17 @@ impl World {
     ) -> R {
         let profile = &player.gameprofile;
         let properties = profile.properties.load();
+        let tab_list_name = player.get_tab_list_name();
         let actions = [
             PlayerAction::AddPlayer {
                 name: &profile.name,
                 properties: &properties,
             },
+            PlayerAction::InitializeChat(None),
             PlayerAction::UpdateGameMode(VarInt(player.gamemode.load() as i32)),
             PlayerAction::UpdateListed(player.tab_list_listed.load(Ordering::Relaxed)),
             PlayerAction::UpdateLatency(VarInt(player.tab_list_latency.load(Ordering::Relaxed))),
+            PlayerAction::UpdateDisplayName(tab_list_name.as_ref()),
             PlayerAction::UpdateListOrder(VarInt(player.tab_list_order.load(Ordering::Relaxed))),
             PlayerAction::UpdateHat(true),
         ];
@@ -6306,6 +6432,9 @@ impl World {
         });
         self.record_tick_spawn(entity.get_entity().entity_id);
         self.add_pending_riders(&entity);
+        if let Some(mob) = entity.get_mob() {
+            mob.on_added_to_world();
+        }
     }
 
     pub fn remove_entity(&self, entity: &dyn EntityBase) {

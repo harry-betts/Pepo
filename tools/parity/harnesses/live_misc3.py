@@ -456,7 +456,7 @@ def m3_biome_queries(S):
     store(S, ps[1], 6, f"if biome {X} {Y} {Z} minecraft:desert", how="success")
     store(S, ps[2], 6, f"if biome {X} {Y} {Z} #minecraft:is_ocean", how="success")
     store(S, ps[3], 6, f"if biome {X + 4} {Y + 4} {Z + 4} minecraft:desert", how="success")
-    store(S, ps[4], 6, 'if predicate {condition:"minecraft:location_check",predicate:{biomes:"minecraft:desert"}}',
+    store(S, ps[4], 6, 'if predicate {type:"minecraft:location_check",predicate:{biomes:"minecraft:desert"}}',
           how="success", prefix=f"execute positioned {X} {Y} {Z} run ")
     S.cmd(f"fillbiome {X} {Y} {Z} {X + 3} {Y + 3} {Z + 3} minecraft:deep_ocean", tick=8)
     store(S, ps[5], 10, f"if biome {X} {Y} {Z} #minecraft:is_ocean", how="success")

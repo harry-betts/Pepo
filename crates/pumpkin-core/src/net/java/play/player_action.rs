@@ -182,12 +182,22 @@ impl JavaClient {
                             .fire_blocking(&server_arc, &mut abort_event);
                     }
 
+                    let was_target = player.mining.load(Ordering::Relaxed)
+                        && *player
+                            .mining_pos
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            == player_action.position;
                     player.mining.store(false, Ordering::Relaxed);
                     world.set_block_breaking(
                         entity,
                         player_action.position,
                         BlockBreakingProgress::Stop,
                     );
+                    if !was_target {
+                        // Vanilla resends the block state of an abort without a matching start.
+                        self.sync_block_state_to_client(&world, player_action.position);
+                    }
                     self.update_sequence(player_action.sequence.0);
                 }
                 Status::FinishedDigging => {
@@ -212,6 +222,8 @@ impl JavaClient {
                             .unwrap_or_else(std::sync::PoisonError::into_inner)
                             == location;
                     if gamemode != GameMode::Creative && !is_mining_target {
+                        // Vanilla resends the block state of a mismatched destroy stop.
+                        self.sync_block_state_to_client(&world, location);
                         self.update_sequence(player_action.sequence.0);
                         return;
                     }

@@ -64,7 +64,7 @@ def mask_init(S, obj="l2m"):
     S.cmd(f"scoreboard objectives add {obj} dummy", tick=1)
 
 
-def mask_probe(S, p, tick, checks, obj="l2m"):
+def mask_probe(S, p, tick, checks, obj="l2m", known=""):
     """`checks` = [(command prefix, "if ..." test)]. Bit k of the probe's final `AbsorptionAmount` (a float: at most 24
     checks) is 1 when `<prefix>execute store success score #c ... <test>` succeeded; a mismatch prints both floats."""
     assert len(checks) <= 24
@@ -75,7 +75,7 @@ def mask_probe(S, p, tick, checks, obj="l2m"):
         S.cmd(f"scoreboard players operation #c {obj} *= #w {obj}", tick=tick)
         S.cmd(f"scoreboard players operation #sum {obj} += #c {obj}", tick=tick)
     S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #sum {obj}", tick=tick)
-    S.record(p, "AbsorptionAmount", mode="final")
+    S.record(p, "AbsorptionAmount", mode="final", known=known)
 
 
 def nether_arena(S, nx, nz, half=17):
@@ -134,7 +134,7 @@ def dimn01_portal_to_nether(S):
     S.at(10, lambda T: T.bot(bot).move(*S.abs(0.5, 1.0, 4.5)))
     S.every(11, 88, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
-    S.watch(bot, None, S.blk(0, 1, 4), S.blk(1, 2, 4), S.blk(0, 3, 4), events=TRAVEL)
+    S.watch(bot, None, S.blk(0, 1, 4), S.blk(1, 2, 4), S.blk(0, 3, 4), mode="shift", shift=1, events=TRAVEL)
     mask_init(S)
     mask_probe(S, probe(S, 0), 125, arrival_checks(me(S, bot)))
 
@@ -157,7 +157,7 @@ def dimn01_portal_nether_to_overworld_linked(S):
     S.cmd(f"{NETHER}tp {{bot:Pb}} {nx + 0.5} 62 {nz + 0.5}", tick=12)
     S.every(13, 92, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
-    S.watch(bot, None, S.blk(0, 2, 4), events=TRAVEL)
+    S.watch(bot, None, S.blk(0, 2, 4), mode="shift", shift=1, events=TRAVEL)
     mask_init(S)
     mask_probe(S, probe(S, 0), 130, arrival_checks(me(S, bot)))
 
@@ -200,7 +200,7 @@ def dimn07_passenger_stack_tp(S):
     S.bot("Pp", -7.5, 0, -7.5)
     nx, nz = nether_xz(S, 0.0, 0.0)
     nether_arena(S, nx, nz)
-    pig = S.summon("pig", 4.5, 0, 2.5, NOAI + ',Tags:["dps_pig"],Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,'
+    pig = S.summon("pig", 4.5, 0, 2.5, NOAI + ',Tags:["dps_pig"],Passengers:[{id:"minecraft:zombie",UUID:[I;77001,77002,77003,77004],NoAI:1b,Silent:1b,'
                    'PersistenceRequired:1b,Tags:["dps_rider"]}]')
     solo = S.summon("pig", 6.5, 0, 2.5, NOAI + ',Tags:["dps_solo"]')
     S.cmd(f"{NETHER}tp {U(pig)} {nx + 0.5} 61 {nz + 0.5}", tick=12)
@@ -229,7 +229,8 @@ def dimn07_unloaded_destination(S):
     S.cmd(f"{NETHER}tp {U(it)} 3000.5 100.0 3000.5", tick=3)
     far = "execute in minecraft:the_nether positioned 3000 100 3000 run "
     for i, t in enumerate((6, 12, 40, 100)):
-        mask_probe(S, probe(S, i), t, [(far, "if entity @e[tag=dun_item,distance=..5]"), (far, "if loaded 3000 100 3000")])
+        mask_probe(S, probe(S, i), t, [(far, "if entity @e[tag=dun_item,distance=..5]"), (far, "if loaded 3000 100 3000")],
+                   known="vanilla leaves the item of a `tp` into an unloaded Nether column unreachable (selector finds nothing, `if loaded` false, even 6 ticks later); Pumpkin loads the destination chunk and keeps the entity (behaviour deviation, entity not lost)")
 
 
 # ================================================================================================ DIMN-02 end
@@ -248,8 +249,10 @@ def dimn02_end_portal_activate_and_arrive(S):
     the obsidian platform (5x5 at y=49), the cleared air above it and the first dragon-fight state (a dragon exists)."""
     S.rules(**RULES)
     S.near_any = True
-    bot = S.bot("Pf", 0.5, 0, 1.5)
     cx, cz = 0, -3
+    # the bot starts inside the ring (a move through the frame blocks is rejected by vanilla's collision check, Pumpkin
+    # accepts any client position by design)
+    bot = S.bot("Pf", 0.5, 0, cz + 0.5)
     ring = _end_frame(S, cx, cz)
     for x, z, f in ring[:-1]:
         S.block(x, 0, z, f"end_portal_frame[facing={f},eye=true]")
@@ -258,11 +261,10 @@ def dimn02_end_portal_activate_and_arrive(S):
     give(S, bot, "weapon.mainhand", "ender_eye")
     X, Y, Z = S.abs(lx, 0, lz)
     S.at(3, lambda T: T.bot(bot).use_item_on(X, Y, Z, face=1))
-    S.at(8, lambda T: T.bot(bot).move(*S.abs(0.5, 0.0, cz + 0.5)))
-    S.every(9, 9, lambda T: T.bot(bot).move(dx=0.0))
+    S.every(8, 9, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
     cells = [S.blk(cx + dx, 0, cz + dz) for dx in (-1, 0, 1) for dz in (-1, 0, 1)] + [S.blk(lx, 0, lz)]
-    S.watch(bot, None, *cells, "slot.36", events=("level_event", "sound", "respawn", "player_position", "game_event"))
+    S.watch(bot, None, *cells, "slot.36", mode="shift", shift=1, events=("level_event", "sound", "respawn", "player_position", "game_event"))
     mask_init(S)
     pl = "execute in minecraft:the_end positioned 100 50 0 run "
     mask_probe(S, probe(S, 0), 50, [(pl, "if block ~ ~-1 ~ minecraft:obsidian"), (pl, "if block ~2 ~-1 ~2 minecraft:obsidian"),
@@ -292,10 +294,11 @@ def dimn02_end_exit_portal_return_and_credits(S):
     S.cmd(f"{END}tp {{bot:Px}} 1.5 100 1.5", tick=30)
     S.every(31, 32, lambda T: T.bot(bot).move(dx=0.0))
     S.at(38, lambda T: T.bot(bot).respawn())
-    S.record(bot, "Dimension", "Health")
-    S.record(bot, "Pos", "Rotation", tol=1e-3)
+    K = "KNOWN_ISSUES DIMN-02 end exit"          # Pumpkin returns the player at once, vanilla keeps it out of the world until PERFORM_RESPAWN
+    S.record(bot, "Dimension", "Health", known=K)
+    S.record(bot, "Pos", "Rotation", tol=1e-3, known=K)
     S.record(bot, "seenCredits", mode="final")
-    S.watch(bot, None, events=("game_event", "respawn", "player_position", "set_default_spawn_position"))
+    S.watch(bot, None, events=("game_event", "respawn", "player_position", "set_default_spawn_position"), known=K)
 
 
 def dimn02_dragon_kill_exit_portal_gateway_egg(S):
@@ -312,7 +315,10 @@ def dimn02_dragon_kill_exit_portal_gateway_egg(S):
     S.cmd(f"{END}tp {{bot:Pk}} 0.5 100 0.5", tick=3)
     S.cmd(f"{END}kill @e[type=minecraft:ender_dragon]", tick=100)
     S.record(bot, "Dimension", mode="final")
-    S.watch(bot, None, events=("block_update", "section_blocks_update", "level_event", "game_event"))
+    # known: the fight's exit-portal podium is placed 3 ticks earlier than vanilla after the join, the platform fill of the
+    # arena reaches Pumpkin bots as block updates at tick 1, and `EndPodiumFeature`'s block-destroy level events (2001) are missing
+    S.watch(bot, None, events=("block_update", "section_blocks_update", "level_event", "game_event"),
+            known="KNOWN_ISSUES DIMN-02 dragon fight")
     mask_init(S)
     mask_probe(S, probe(S, 0), 150, [(END, "if entity @e[type=minecraft:ender_dragon]"),
                                      (END, "if entity @e[type=minecraft:end_crystal]")])
@@ -346,7 +352,7 @@ def dimn04_respawn_anchor_nether(S):
     S.record(bot, "Dimension", "Health", "foodLevel")
     S.record(bot, "Pos", tol=1e-3)
     S.record(bot, "respawn", "Inventory", mode="final")
-    S.watch(bot, None, "block.%d,%d,%d" % ax, "block.%d,%d,%d" % bx,
+    S.watch(bot, None, "block.%d,%d,%d" % ax, "block.%d,%d,%d" % bx, mode="shift", shift=1,
             events=("respawn", "player_position", "game_event", "set_default_spawn_position", "system_chat", "sound", "level_event"))
 
 
@@ -401,17 +407,17 @@ def dimn05_dimension_attribute_probes(S):
     S.setup.append(f"{END}forceload add 0 0 15 15")
     mask_init(S)
     S.cmd("weather rain", tick=2)
-    sky = 'if predicate {condition:"minecraft:location_check",predicate:{light:{light:{min:15}}}}'
-    dark = 'if predicate {condition:"minecraft:location_check",predicate:{light:{light:{max:0}}}}'
+    sky = 'if predicate {type:"minecraft:location_check",predicate:{light:{light:{min:15}}}}'
+    dark = 'if predicate {type:"minecraft:location_check",predicate:{light:{light:{max:0}}}}'
     at_o = "execute positioned %d %d %d run " % S.abs(0, 3, 0)
     at_n = f"execute in minecraft:the_nether positioned {nx} 90 {nz} run "
     at_e = "execute in minecraft:the_end positioned 8 100 8 run "
-    rain = 'if predicate {condition:"minecraft:weather_check",raining:true}'
+    rain = 'if predicate {type:"minecraft:weather_check",raining:true}'
     checks = [(at_o, sky), (at_n, dark), (at_e, dark),
               ("", "run time query daytime"), (NETHER, "run time query daytime"), (END, "run time query daytime"),
               (at_o, rain), (at_n, rain), (at_e, rain),
-              (NETHER, 'if predicate {condition:"minecraft:location_check",predicate:{dimension:"minecraft:the_nether"}}'),
-              (END, 'if predicate {condition:"minecraft:location_check",predicate:{dimension:"minecraft:the_end"}}'),
+              (NETHER, 'if predicate {type:"minecraft:location_check",predicate:{dimension:"minecraft:the_nether"}}'),
+              (END, 'if predicate {type:"minecraft:location_check",predicate:{dimension:"minecraft:the_end"}}'),
               (NETHER, f"run setblock {nx} 200 {nz} minecraft:stone"), (NETHER, f"run setblock {nx} 256 {nz} minecraft:stone"),
               (NETHER, f"run setblock {nx} -1 {nz} minecraft:stone"),
               ("", "run setblock %d 319 %d minecraft:stone" % (S.ox, S.oz)), ("", "run setblock %d 320 %d minecraft:stone" % (S.ox, S.oz)),

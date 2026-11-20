@@ -424,6 +424,31 @@ fn dynamic_advancements() -> Vec<DynamicAdvancement> {
         .clone()
 }
 
+/// Looks up a data pack advancement by its full id (`namespace:path`).
+#[must_use]
+pub fn find_dynamic_advancement(id: &str) -> Option<&'static Advancement> {
+    DYNAMIC_ADVANCEMENTS
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .find(|d| d.advancement.id.to_string() == id)
+        .map(|d| d.advancement)
+}
+
+/// All data pack advancements, sorted by id.
+#[must_use]
+pub fn all_dynamic_advancements() -> Vec<&'static Advancement> {
+    dynamic_advancements()
+        .into_iter()
+        .map(|d| d.advancement)
+        .collect()
+}
+
+/// Whether `advancement` is a data pack one (not in the static tree).
+fn is_dynamic(advancement: &Advancement) -> bool {
+    ADVANCEMENT_TREE.get_node_from_id(&advancement.id).is_none()
+}
+
 fn find_advancement(id: &str) -> Option<&'static Advancement> {
     Advancement::from_minecraft_name(id).or_else(|| {
         DYNAMIC_ADVANCEMENTS
@@ -670,8 +695,13 @@ impl PlayerAdvancement {
 
         let json = read(&self.path).map_err(AdvancementDataError::Io)?;
 
-        let loaded_data: HashMap<String, AdvancementProgress> =
+        let loaded_json: HashMap<String, serde_json::Value> =
             serde_json::from_slice(&json).map_err(AdvancementDataError::Json)?;
+        let loaded_data: Vec<(String, AdvancementProgress)> = loaded_json
+            .into_iter()
+            .filter(|(id, _)| id != "DataVersion")
+            .filter_map(|(id, value)| progress_from_json(value).map(|p| (id, p)))
+            .collect();
 
         self.progress.clear();
         for (advancement_id, mut progress) in loaded_data {
@@ -728,6 +758,65 @@ impl PlayerAdvancement {
         );
     }
 
+    /// Decides which data pack advancements the client should know (vanilla `AdvancementVisibilityEvaluator`: a
+    /// displayed advancement is visible when it is done or its parent or grandparent is done, roots always; hidden
+    /// ones only once done) and records the changes against `self.visible`.
+    fn update_dynamic_visibility(
+        &mut self,
+        added: &mut Vec<&'static Advancement>,
+        removed: &mut Vec<Identifier>,
+    ) {
+        let dynamics = dynamic_advancements();
+        if dynamics.is_empty() && !self.visible.iter().any(|a| is_dynamic(a)) {
+            return;
+        }
+        let is_done = |this: &Self, id: &Identifier| -> bool {
+            let key = id.to_string();
+            find_advancement(&key)
+                .and_then(|a| this.progress.map.get(a))
+                .is_some_and(AdvancementProgress::is_done)
+        };
+        let mut wanted: Vec<&'static Advancement> = Vec::new();
+        for dynamic in &dynamics {
+            let adv = dynamic.advancement;
+            let Some(display) = adv.display else { continue };
+            let done = self.progress.map.get(adv).is_some_and(AdvancementProgress::is_done);
+            let visible = if done {
+                true
+            } else if display.hidden {
+                false
+            } else if let Some(parent) = &adv.parent {
+                is_done(self, parent)
+                    || find_advancement(&parent.to_string())
+                        .and_then(|p| p.parent.as_ref())
+                        .is_some_and(|gp| is_done(self, gp))
+            } else {
+                true
+            };
+            if visible {
+                wanted.push(adv);
+            }
+        }
+        for &adv in &wanted {
+            if self.visible.insert(adv) {
+                added.push(adv);
+                if self.progress.map.contains_key(adv) {
+                    self.progress_changed.insert(adv);
+                }
+            }
+        }
+        let stale: Vec<&'static Advancement> = self
+            .visible
+            .iter()
+            .copied()
+            .filter(|a| is_dynamic(a) && !wanted.iter().any(|w| w.id == a.id))
+            .collect();
+        for adv in stale {
+            self.visible.remove(adv);
+            removed.push(adv.id.clone());
+        }
+    }
+
     /// Flushes any pending advancement state down to the client.
     pub fn flush_dirty(&mut self, player: &Player, show_advancement: bool) {
         if !self.manager.enabled {
@@ -744,6 +833,7 @@ impl PlayerAdvancement {
                 self.update_tree_visibility(root, &mut added, &mut removed);
             }
             self.roots_to_update.clear();
+            self.update_dynamic_visibility(&mut added, &mut removed);
             for advancement in &self.progress_changed {
                 if self.visible.contains(advancement) {
                     progress.insert(advancement.id.clone(), &self.progress.map[advancement]);
@@ -916,25 +1006,115 @@ impl PlayerAdvancement {
     }
 }
 
+/// Vanilla `PlayerAdvancements` date format: `yyyy-MM-dd HH:mm:ss Z` (always UTC here).
+fn format_advancement_time(time: SystemTime) -> String {
+    let secs = time
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    // civil from days (H. Hinnant)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02} +0000",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+fn parse_advancement_time(text: &str) -> Option<SystemTime> {
+    let mut parts = text.split_whitespace();
+    let date = parts.next()?;
+    let clock = parts.next()?;
+    let zone = parts.next().unwrap_or("+0000");
+    let mut d = date.split('-');
+    let year: i64 = d.next()?.parse().ok()?;
+    let month: i64 = d.next()?.parse().ok()?;
+    let day: i64 = d.next()?.parse().ok()?;
+    let mut c = clock.split(':');
+    let hour: i64 = c.next()?.parse().ok()?;
+    let minute: i64 = c.next()?.parse().ok()?;
+    let second: i64 = c.next()?.parse().ok()?;
+    // days from civil (H. Hinnant)
+    let y = year - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let zone_secs = zone
+        .get(1..5)
+        .and_then(|z| z.parse::<i64>().ok())
+        .map_or(0, |hhmm| (hhmm / 100 * 3600 + hhmm % 100 * 60) * if zone.starts_with('-') { -1 } else { 1 });
+    let secs = days * 86_400 + hour * 3600 + minute * 60 + second - zone_secs;
+    u64::try_from(secs)
+        .ok()
+        .map(|s| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(s))
+}
+
 impl Serialize for PlayerAdvancement {
+    /// Vanilla layout: `{"<id>": {"criteria": {"<name>": "<date>"}, "done": bool}, ..., "DataVersion": n}`; only obtained
+    /// criteria are listed.
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let filtered_map: HashMap<&'static Advancement, &AdvancementProgress> = self
+        let filtered_map: Vec<(&'static Advancement, &AdvancementProgress)> = self
             .progress
             .map
             .iter()
             .filter(|(_key, value)| value.has_progress())
             .map(|(&key, val)| (key, val))
             .collect();
-        let mut map = serializer.serialize_map(Some(filtered_map.len()))?;
+        let mut map = serializer.serialize_map(Some(filtered_map.len() + 1))?;
 
         for (advancement, progress) in &filtered_map {
-            map.serialize_entry(&advancement.id, &progress.criteria)?;
+            let criteria: std::collections::BTreeMap<&str, String> = progress
+                .criteria
+                .iter()
+                .filter_map(|(name, c)| {
+                    c.0.map(|t| (&**name, format_advancement_time(t)))
+                })
+                .collect();
+            map.serialize_entry(
+                &advancement.id,
+                &serde_json::json!({ "criteria": criteria, "done": progress.is_done() }),
+            )?;
         }
+        map.serialize_entry(
+            "DataVersion",
+            &pumpkin_world::chunk::format::anvil::WORLD_DATA_VERSION,
+        )?;
         map.end()
     }
+}
+
+/// Reads one saved advancement entry: the vanilla `{"criteria": {name: date}, "done": bool}` layout or the older Pumpkin
+/// `{name: {secs_since_epoch, nanos_since_epoch} | null}` map.
+fn progress_from_json(value: serde_json::Value) -> Option<AdvancementProgress> {
+    if let Some(criteria) = value.get("criteria").and_then(serde_json::Value::as_object) {
+        let criteria = criteria
+            .iter()
+            .map(|(name, date)| {
+                let time = date.as_str().and_then(parse_advancement_time);
+                (Arc::from(name.as_str()), CriterionProgress(time))
+            })
+            .collect();
+        return Some(AdvancementProgress {
+            criteria,
+            requirements: AdvancementRequirement::default(),
+        });
+    }
+    serde_json::from_value(value).ok()
 }
 
 #[cfg(test)]
@@ -1057,8 +1237,14 @@ mod tests {
         // Content should be valid JSON
         let content = std::fs::read_to_string(&pa.path).unwrap();
         assert!(!content.is_empty(), "Saved file should not be empty");
-        let _: HashMap<String, AdvancementProgress> =
+        let json: serde_json::Value =
             serde_json::from_str(&content).expect("Saved content should be valid JSON");
+        assert!(json.get("DataVersion").is_some_and(serde_json::Value::is_number));
+        let key = serde_json::to_value(&Advancement::STORY_ROOT.id).unwrap();
+        assert!(
+            json[key.as_str().unwrap()]["criteria"]["crafting_table"].is_string(),
+            "criteria are saved as vanilla date strings"
+        );
     }
 
     #[tokio::test]

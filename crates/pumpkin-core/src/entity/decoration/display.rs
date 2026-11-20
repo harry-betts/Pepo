@@ -451,10 +451,11 @@ impl DisplayEntity {
             "interpolation_duration",
             self.interpolation_duration.load(Ordering::Relaxed),
         );
-        nbt.put_int(
-            "start_interpolation",
-            self.interpolation_start_delta_ticks.load(Ordering::Relaxed),
-        );
+        // Vanilla `Display.addAdditionalSaveData` leaves a default (0) start interpolation out
+        let start_delta = self.interpolation_start_delta_ticks.load(Ordering::Relaxed);
+        if start_delta != 0 {
+            nbt.put_int("start_interpolation", start_delta);
+        }
         nbt.put_float(
             "view_range",
             *self
@@ -514,9 +515,8 @@ impl DisplayEntity {
         }
 
         let glow_color_override = self.glow_color_override.load(Ordering::Relaxed);
-        if glow_color_override != -1 {
-            nbt.put_int("glow_color_override", glow_color_override);
-        }
+        // vanilla `Display` always saves `glow_color_override` (-1 when unset)
+        nbt.put_int("glow_color_override", glow_color_override);
 
         let mut transform = NbtCompound::new();
         let trans = *self

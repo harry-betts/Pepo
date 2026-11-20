@@ -63,16 +63,18 @@ impl FurnaceMinecart {
         let push_length_squared = push.x.mul_add(push.x, push.z * push.z);
         let velocity_length_squared = velocity.x.mul_add(velocity.x, velocity.z * velocity.z);
 
-        let mut next = if push_length_squared > 1.0e-7 {
+        let mut next = if push.length_squared() > 1.0e-7 {
             if push_length_squared > 1.0e-4 && velocity_length_squared > 0.001 {
-                let velocity_direction = Vector3::new(velocity.x, 0.0, velocity.z).normalize();
+                // Vanilla `calculateNewPushAlong`: `push.projectedOn(delta).normalize().scale(push.length())`, with the
+                // full 3-D delta (its vertical share shortens the horizontal push).
+                let velocity_direction = velocity.normalize();
                 let push_length = push.length();
                 let push_scale = if velocity_direction.dot(&push) < 0.0 {
                     -push_length
                 } else {
                     push_length
                 };
-                push = velocity_direction.multiply(push_scale, 0.0, push_scale);
+                push = velocity_direction.multiply(push_scale, push_scale, push_scale);
                 self.push.store(push);
             }
             velocity.multiply(0.8, 0.0, 0.8).add(&push)
@@ -84,15 +86,10 @@ impl FurnaceMinecart {
         if in_water {
             next = next.multiply(0.1, 0.0, 0.1);
         }
-        let slowdown = 0.96 * if in_water { 0.95 } else { 1.0 };
+        let slowdown = if entity.has_passengers() { 0.997 } else { 0.96 } * if in_water { 0.95 } else { 1.0 };
         next = next.multiply(slowdown, 0.0, slowdown);
 
-        let max_speed = if in_water { 0.3 } else { 0.2 };
-        let speed = next.x.hypot(next.z);
-        if speed > max_speed {
-            next.x = next.x / speed * max_speed;
-            next.z = next.z / speed * max_speed;
-        }
+        // Vanilla `applyNaturalSlowdown` has no speed clamp (that is `moveAlongTrack`, before the move).
         next
     }
 

@@ -8,7 +8,9 @@ use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::{
     HeightMap,
     math::{block_box::BlockBox, position::BlockPos, vector3::Vector3},
-    random::{RandomGenerator, RandomImpl, hash_block_pos, legacy_rand::LegacyRand},
+    random::{
+        RandomDeriverImpl, RandomGenerator, RandomImpl, hash_block_pos, legacy_rand::LegacyRand,
+    },
 };
 
 use crate::{
@@ -381,6 +383,80 @@ impl OceanRuinPiece {
         }
     }
 
+    /// Vanilla `CappedProcessor(RuleProcessor(sand|gravel -> suspicious), 5)`: `finalizeProcessing` runs over the whole
+    /// piece (not the chunk), after `BlockRotProcessor` and `BlockIgnoreProcessor` dropped their blocks. It shuffles the
+    /// surviving block indices with `RandomSource.create(worldSeed).forkPositional().at(templatePosition)` and
+    /// turns the first five that really change (sand / gravel) into suspicious blocks.
+    fn select_suspicious_blocks(&self, seed: i64) -> std::collections::HashSet<usize> {
+        let target = if self.is_warm {
+            "minecraft:sand"
+        } else {
+            "minecraft:gravel"
+        };
+        let mut survivors: Vec<usize> = Vec::new();
+        for (idx, block) in self.template.blocks.iter().enumerate() {
+            let name = self.template.palette[block.state as usize].name.as_str();
+            if matches!(
+                name,
+                "minecraft:structure_void"
+                    | "structure_void"
+                    | "minecraft:structure_block"
+                    | "minecraft:air"
+                    | "air"
+            ) {
+                continue;
+            }
+            let rel_pos = StructureTemplate::transform_block_pos(
+                block.pos,
+                Mirror::None,
+                self.rotation,
+                Vector3::new(0, 0, 0),
+            );
+            let world_pos = self.template_position + rel_pos;
+            if Self::rots_away(self.integrity, world_pos) {
+                continue;
+            }
+            survivors.push(idx);
+        }
+        let mut selected = std::collections::HashSet::new();
+        let limit = 5.min(survivors.len());
+        if limit < 1 {
+            return selected;
+        }
+        let tp = self.template_position;
+        let mut rng = LegacyRand::from_seed(seed as u64)
+            .next_splitter()
+            .split_pos(tp.x, tp.y, tp.z);
+        let n = survivors.len();
+        let mut order: Vec<usize> = (0..n).collect();
+        for j in (2..=n).rev() {
+            let k = rng.next_bounded_i32(j as i32) as usize;
+            order.swap(j - 1, k);
+        }
+        let mut changed = 0;
+        for k in order {
+            if changed >= limit {
+                break;
+            }
+            let idx = survivors[k];
+            let name = self.template.palette[self.template.blocks[idx].state as usize]
+                .name
+                .as_str();
+            if name == target {
+                selected.insert(idx);
+                changed += 1;
+            }
+        }
+        selected
+    }
+
+    /// Vanilla `BlockRotProcessor`: `settings.getRandom(pos)` is seeded by the block position.
+    fn rots_away(integrity: f32, world_pos: Vector3<i32>) -> bool {
+        let mut rng =
+            LegacyRand::from_seed(hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64);
+        rng.next_f32() > integrity
+    }
+
     fn calculate_height(pos: Vector3<i32>, corner: Vector3<i32>, chunk: &ProtoChunk) -> i32 {
         let mut new_y = pos.y;
         let mut min_y = 512;
@@ -433,8 +509,8 @@ impl StructurePieceBase for OceanRuinPiece {
         &mut self,
         chunk: &mut ProtoChunk,
         _block_registry: &dyn WorldPortalExt,
-        random: &mut RandomGenerator,
-        _seed: i64,
+        _random: &mut RandomGenerator,
+        seed: i64,
         chunk_box: &BlockBox,
     ) {
         let height = chunk.get_top_y(
@@ -461,9 +537,9 @@ impl StructurePieceBase for OceanRuinPiece {
             .get_bounding_box(&place_settings, self.template_position);
         let box_limit = self.piece.bounding_box;
 
-        let mut suspicious_count = 0;
+        let suspicious = self.select_suspicious_blocks(seed);
 
-        for block in &self.template.blocks {
+        for (block_idx, block) in self.template.blocks.iter().enumerate() {
             let palette_entry = &self.template.palette[block.state as usize];
 
             if palette_entry.name == "minecraft:structure_void"
@@ -553,7 +629,7 @@ impl StructurePieceBase for OceanRuinPiece {
                 continue;
             }
 
-            if self.integrity < 0.999 && random.next_f32() > self.integrity {
+            if Self::rots_away(self.integrity, world_pos) {
                 continue;
             }
 
@@ -561,12 +637,7 @@ impl StructurePieceBase for OceanRuinPiece {
                 continue;
             }
 
-            if self.is_warm
-                && palette_entry.name == "minecraft:sand"
-                && suspicious_count < 5
-                && random.next_f32() < 0.45
-            {
-                suspicious_count += 1;
+            if self.is_warm && suspicious.contains(&block_idx) {
                 chunk.set_block_state(
                     world_pos.x,
                     world_pos.y,
@@ -590,12 +661,7 @@ impl StructurePieceBase for OceanRuinPiece {
                 nbt.put_long("LootTableSeed", rng.next_i64());
                 chunk.add_block_entity(nbt);
                 continue;
-            } else if !self.is_warm
-                && palette_entry.name == "minecraft:gravel"
-                && suspicious_count < 5
-                && random.next_f32() < 0.45
-            {
-                suspicious_count += 1;
+            } else if !self.is_warm && suspicious.contains(&block_idx) {
                 chunk.set_block_state(
                     world_pos.x,
                     world_pos.y,

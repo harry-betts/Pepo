@@ -31,8 +31,8 @@ const HEADER_SIZE: usize = SECTOR_SIZE * 2; // Location table + timestamp table
 /// Compression type for MCA format
 const COMPRESSION_ZLIB: u8 = 2;
 
-// Data version for 1.21
-const DATA_VERSION: i32 = 3955;
+// Data version of the saved records (26.x layout: `pos` int array)
+const DATA_VERSION: i32 = 5023;
 
 /// A single Point of Interest entry (serializable)
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -216,9 +216,10 @@ impl PoiRegion {
             let mut rec_list = Vec::new();
             for rec in &sec_data.records {
                 let mut rec_comp = pumpkin_nbt::compound::NbtCompound::new();
-                rec_comp.put_int("x", rec.x);
-                rec_comp.put_int("y", rec.y);
-                rec_comp.put_int("z", rec.z);
+                rec_comp.put(
+                    "pos",
+                    pumpkin_nbt::tag::NbtTag::IntArray(vec![rec.x, rec.y, rec.z]),
+                );
                 rec_comp.put_string("type", rec.poi_type.clone());
                 rec_comp.put_int("free_tickets", rec.free_tickets);
                 rec_list.push(pumpkin_nbt::tag::NbtTag::Compound(rec_comp));
@@ -259,10 +260,12 @@ impl PoiRegion {
                     {
                         for rec_t in rec_list {
                             if let pumpkin_nbt::tag::NbtTag::Compound(rc) = rec_t {
+                                // `pos` int array (vanilla), `x`/`y`/`z` (older Pumpkin saves)
+                                let pos = rc.get_int_array("pos").filter(|a| a.len() == 3);
                                 records.push(PoiEntry {
-                                    x: rc.get_int("x").unwrap_or(0),
-                                    y: rc.get_int("y").unwrap_or(0),
-                                    z: rc.get_int("z").unwrap_or(0),
+                                    x: pos.map_or_else(|| rc.get_int("x").unwrap_or(0), |a| a[0]),
+                                    y: pos.map_or_else(|| rc.get_int("y").unwrap_or(0), |a| a[1]),
+                                    z: pos.map_or_else(|| rc.get_int("z").unwrap_or(0), |a| a[2]),
                                     poi_type: rc
                                         .get_string("type")
                                         .unwrap_or(POI_TYPE_NETHER_PORTAL)

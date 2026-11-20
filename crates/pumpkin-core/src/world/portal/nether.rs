@@ -602,94 +602,68 @@ impl NetherPortal {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let top_y_limit = if world.dimension.has_ceiling {
-            (min_y + world.dimension.logical_height - 1).min(max_y)
-        } else {
-            max_y
-        };
+        // Vanilla `PortalForcer.createPortal`: topYLimit = min(maxY, minY + logicalHeight - 1).
+        let top_y_limit = max_y.min(min_y + world.dimension.logical_height - 1);
 
         let direction = if axis == HorizontalAxis::X {
             BlockDirection::East
         } else {
             BlockDirection::South // Fixed: positive Z direction
         };
+        let step = direction.to_offset();
 
         let mut ideal_pos: Option<(BlockPos, HorizontalAxis, f64)> = None;
         let mut acceptable_pos: Option<(BlockPos, HorizontalAxis, f64)> = None;
 
-        for offset_x in -32..=32 {
-            for offset_z in -32..=32 {
-                let check_x = target_pos.0.x + offset_x;
-                let check_z = target_pos.0.z + offset_z;
+        // Vanilla `BlockPos.spiralAround(origin, 16, EAST, SOUTH)`: ties keep the first column of the spiral.
+        for (check_x, check_z) in Self::spiral_around(target_pos.0.x, target_pos.0.z, 16) {
+            if !worldborder.contains_block(check_x, check_z)
+                || !worldborder.contains_block(check_x + step.x, check_z + step.z)
+            {
+                continue;
+            }
 
-                if !worldborder.contains_block(check_x, check_z) {
+            let heightmap_y =
+                world.get_heightmap_height(ChunkHeightmapType::MotionBlocking, check_x, check_z);
+            let mut y = heightmap_y.min(top_y_limit);
+
+            while y >= min_y {
+                let pos = BlockPos(Vector3::new(check_x, y, check_z));
+                if !Self::is_valid_portal_air(world.get_block_state(&pos)) {
+                    y -= 1;
                     continue;
                 }
-
-                let offset_pos = BlockPos(Vector3::new(check_x, 0, check_z))
-                    .offset_dir(direction.to_offset(), 1);
-                if !worldborder.contains_block(offset_pos.0.x, offset_pos.0.z) {
-                    continue;
+                let first_empty_y = y;
+                while y > min_y {
+                    let below = BlockPos(Vector3::new(check_x, y - 1, check_z));
+                    if !Self::is_valid_portal_air(world.get_block_state(&below)) {
+                        break;
+                    }
+                    y -= 1;
                 }
-
-                let heightmap_y = world.get_heightmap_height(
-                    ChunkHeightmapType::MotionBlocking,
-                    check_x,
-                    check_z,
-                );
-                let start_y = heightmap_y.min(top_y_limit);
-
-                let mut y = start_y;
-                while y >= min_y {
-                    let pos = BlockPos(Vector3::new(check_x, y, check_z));
-                    let state = world.get_block_state(&pos);
-
-                    if Self::is_valid_portal_air(state) {
-                        let mut bottom_y = y;
-                        while bottom_y > min_y {
-                            let below = BlockPos(Vector3::new(check_x, bottom_y - 1, check_z));
-                            let below_state = world.get_block_state(&below);
-                            if !Self::is_valid_portal_air(below_state) {
-                                break;
-                            }
-                            bottom_y -= 1;
+                let air_height = first_empty_y - y;
+                if y + 4 <= top_y_limit && (air_height <= 0 || air_height >= 3) {
+                    let floor_pos = BlockPos(Vector3::new(check_x, y, check_z));
+                    if Self::is_valid_portal_pos(world, floor_pos, axis, 0) {
+                        let dist = f64::from(target_pos.0.squared_distance_to(
+                            floor_pos.0.x,
+                            floor_pos.0.y,
+                            floor_pos.0.z,
+                        ));
+                        if Self::is_valid_portal_pos(world, floor_pos, axis, -1)
+                            && Self::is_valid_portal_pos(world, floor_pos, axis, 1)
+                            && ideal_pos.as_ref().is_none_or(|p| p.2 > dist)
+                        {
+                            ideal_pos = Some((floor_pos, axis, dist));
                         }
-
-                        let air_height = y - bottom_y;
-                        if air_height >= 3 && bottom_y + 4 <= top_y_limit {
-                            let floor_pos = BlockPos(Vector3::new(check_x, bottom_y, check_z));
-
-                            for check_axis in [HorizontalAxis::X, HorizontalAxis::Z] {
-                                if Self::is_valid_portal_pos(world, floor_pos, check_axis, 0) {
-                                    let dist = f64::from(target_pos.0.squared_distance_to(
-                                        floor_pos.0.x,
-                                        floor_pos.0.y,
-                                        floor_pos.0.z,
-                                    ));
-
-                                    let is_ideal =
-                                        Self::is_valid_portal_pos(world, floor_pos, check_axis, -1)
-                                            && Self::is_valid_portal_pos(
-                                                world, floor_pos, check_axis, 1,
-                                            );
-
-                                    if is_ideal {
-                                        if ideal_pos.as_ref().is_none_or(|p| dist < p.2) {
-                                            ideal_pos = Some((floor_pos, check_axis, dist));
-                                        }
-                                    } else if ideal_pos.is_none()
-                                        && acceptable_pos.as_ref().is_none_or(|p| dist < p.2)
-                                    {
-                                        acceptable_pos = Some((floor_pos, check_axis, dist));
-                                    }
-                                }
-                            }
+                        if ideal_pos.is_none()
+                            && acceptable_pos.as_ref().is_none_or(|p| p.2 > dist)
+                        {
+                            acceptable_pos = Some((floor_pos, axis, dist));
                         }
-                        y = bottom_y - 1;
-                    } else {
-                        y -= 1;
                     }
                 }
+                y -= 1;
             }
         }
 
@@ -701,7 +675,11 @@ impl NetherPortal {
         }
 
         // Vanilla: clamp between max(bottomY, 70) and topYLimit - 9
-        let fallback_y = target_pos.0.y.clamp(min_y.max(70), top_y_limit - 9);
+        let (lo, hi) = ((min_y + 1).max(70), top_y_limit - 9);
+        if hi < lo {
+            return None;
+        }
+        let fallback_y = target_pos.0.y.clamp(lo, hi);
         let fallback_pos = BlockPos(Vector3::new(
             target_pos.0.x - direction.to_offset().x,
             fallback_y,
@@ -713,6 +691,31 @@ impl NetherPortal {
             axis,
             true,
         ))
+    }
+
+    /// Vanilla `BlockPos.spiralAround(center, radius, EAST, SOUTH)` as (x, z) columns.
+    fn spiral_around(cx: i32, cz: i32, radius: i32) -> Vec<(i32, i32)> {
+        const DIRS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+        let legs = 4 * radius;
+        let (mut x, mut z) = (cx, cz + 1);
+        let (mut leg, mut leg_size, mut leg_index) = (-1i32, 0i32, 0i32);
+        let mut out = Vec::new();
+        loop {
+            let (dx, dz) = DIRS[((leg + 4) % 4) as usize];
+            x += dx;
+            z += dz;
+            if leg_index >= leg_size {
+                if leg >= legs {
+                    break;
+                }
+                leg += 1;
+                leg_index = 0;
+                leg_size = leg / 2 + 1;
+            }
+            leg_index += 1;
+            out.push((x, z));
+        }
+        out
     }
 
     const fn is_valid_portal_air(state: &BlockState) -> bool {

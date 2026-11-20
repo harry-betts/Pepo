@@ -80,7 +80,8 @@ fn set_size(
             return Err(ERROR_TOO_BIG.create_without_context(TextComponent::text("5.9999968E7")));
         }
 
-        let speed = (time_in_ticks > 0).then(|| time_in_ticks * 50); // ticks to milliseconds
+        // 26.3: the lerp time of the border packets is in game ticks.
+        let speed = (time_in_ticks > 0).then_some(time_in_ticks);
 
         border.set_diameter(&world, distance, speed);
         (current, (distance - current) as i32)
@@ -165,11 +166,16 @@ fn set_center(source: &CommandSource, center: Vector2<f64>) -> Result<i32, Comma
 #[allow(clippy::unnecessary_wraps)]
 fn get_size(source: &CommandSource) -> Result<i32, CommandSyntaxError> {
     let world = source.world().clone();
+    let now = world
+        .level_time
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .world_age;
     let size = world
         .worldborder
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .new_diameter;
+        .current_diameter(now);
 
     source.send_feedback(
         TextComponent::translate_cross(

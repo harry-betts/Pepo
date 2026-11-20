@@ -227,11 +227,22 @@ impl BlockBehaviour for DripstoneBlock {
             if p.vertical_direction != VerticalDirection::Down {
                 break;
             }
-            crate::entity::falling::FallingEntity::replace_spawn(args.world, pos, state_id);
-            if matches!(
+            let is_tip = matches!(
                 p.thickness,
                 SpeleothemThickness::Tip | SpeleothemThickness::TipMerge
-            ) {
+            );
+            // Vanilla `spawnFallingStalactite`: the tip hurts entities it lands on, `max(1 + startY - tipY, 6)` per
+            // block fallen, at most 40.
+            let hurts = is_tip.then(|| {
+                (
+                    (1 + args.position.0.y - pos.0.y).max(6) as f32,
+                    40,
+                )
+            });
+            crate::entity::falling::FallingEntity::replace_spawn_hurting(
+                args.world, pos, state_id, hurts,
+            );
+            if is_tip {
                 break;
             }
             pos = pos.down();

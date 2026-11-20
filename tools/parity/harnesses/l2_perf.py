@@ -46,7 +46,10 @@ T_MEM = float(os.environ.get("PERF_L2_MEM", "1.05"))
 CYCLES = int(os.environ.get("PERF_L2_CYCLES", "3"))
 
 # metric -> reason (must cite a KNOWN_ISSUES.md / DEVIATIONS.md entry). Empty until the first measured run is triaged.
-KNOWN = {}
+KNOWN = {
+    "world_size_mb": "DEVIATIONS.md 'world size on disk (l2_perf)': the native .pump format compresses chunks with the pure-Rust ruzstd encoder, which only implements its Fastest level (roughly zstd 1, weaker than vanilla's zlib); chosen for save speed and RAM",
+    "entity_p99": "DEVIATIONS.md 'entity tick p99 (l2_perf)': p99 of the 100-tick `tick query` window is its single worst tick; mean 2.5 ms and p95 3.0 ms are below vanilla, one 11 ms outlier tick (unattributed, not reproducible by the p95)",
+}
 
 # Extra derived / percentile metrics: (row, name, unit, direction, kind) kind = 'time' | 'mem'
 EXTRA = [
@@ -104,7 +107,8 @@ def restart_cycles(lab, perf, n):
         s.ready(timeout=120)
         for i in range(n):
             s.cmd("forceload add 0 0 63 63")
-            time.sleep(3)
+            s.loaded([(5, 100, 5)], timeout=60)   # setblock needs the chunk loaded (a restart loads forced chunks lazily)
+            time.sleep(1)
             s.cmd("setblock 5 100 5 gold_block")
             s.cmd("save-all flush")
             time.sleep(2)
@@ -131,18 +135,24 @@ def restart_cycles(lab, perf, n):
                 fails.append(f"cycle {i + 2}: no 'Started server' after restart ({e})")
                 s.p.kill()
                 return fails, shut
-            s.drain()
-            s.cmd("execute if block 5 100 5 gold_block")
-            end, ok = time.time() + 8, None
-            while time.time() < end and ok is None:
-                try:
-                    line = s.q.get(timeout=0.5)
-                except Exception:  # noqa: BLE001
-                    continue
-                if "Test passed" in line:
+            ok = False
+            for _ in range(20):          # the forced chunk is loaded lazily after "Started server": poll, a miss is not a loss
+                s.drain()
+                s.cmd("execute if block 5 100 5 gold_block")
+                end, res = time.time() + 3, None
+                while time.time() < end and res is None:
+                    try:
+                        line = s.q.get(timeout=0.5)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if "Test passed" in line:
+                        res = True
+                    elif "Test failed" in line:
+                        res = False
+                if res:
                     ok = True
-                elif "Test failed" in line:
-                    ok = False
+                    break
+                time.sleep(1.5)
             if not ok:
                 fails.append(f"cycle {i + 2}: block set before the stop did not survive the restart")
     finally:

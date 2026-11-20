@@ -694,6 +694,12 @@ impl Mob for WitherEntity {
         }
     }
 
+    fn on_added_to_world(&self) {
+        // Vanilla `ServerEntity.addPairing` -> `startSeenByPlayer`: the bar reaches nearby players with the spawn
+        let entity = &self.mob_entity.living_entity.entity;
+        self.update_bossbar(&entity.world.load(), self.bossbar_progress.load());
+    }
+
     fn post_tick(&self) {
         let entity = &self.mob_entity.living_entity.entity;
         if !entity.is_alive() || self.mob_entity.living_entity.health.load() <= 0.0 {

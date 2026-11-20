@@ -125,6 +125,8 @@ pub struct LivingEntity {
     last_hurt_by_mob: AtomicCell<Option<LastHurtByMob>>,
     last_hurt_by_mob_timestamp: AtomicI32,
     last_damage_type: std::sync::Mutex<Option<DamageType>>,
+    /// Effects active at death; vanilla `onMobRemoved` runs their death hooks when the dead mob is removed.
+    death_effects: std::sync::Mutex<Vec<(&'static StatusEffect, u8)>>,
     /// Entity id of the last damage source's causing entity, 0 when it had none.
     last_damage_attacker: AtomicI32,
     last_damage_stamp: std::sync::atomic::AtomicI64,
@@ -154,6 +156,8 @@ pub struct LivingEntity {
 
     /// The attributes of the entity
     pub attributes: RwLock<FxHashMap<u8, AttributeInstance>>,
+    /// Attributes changed since the tracker last synced them (vanilla `AttributeMap.attributesToSync`): one packet per tick.
+    pub pending_attribute_updates: std::sync::Mutex<Vec<Attributes>>,
     /// Modifier ids applied from the current item in each equipment slot.
     /// Used to remove them on unequip without the previous stack.
     equipment_attribute_modifier_ids: std::sync::Mutex<FxHashMap<EquipmentSlot, Vec<(u8, String)>>>,
@@ -403,6 +407,7 @@ impl LivingEntity {
         };
         let mut max_health: f32 = 20.0; // Overridden by attribute base below
         let this = Self {
+            pending_attribute_updates: std::sync::Mutex::new(Vec::new()),
             // Populate local attribute instances from the default registry and get initial vars
             attributes: {
                 let mut m = FxHashMap::default();
@@ -442,6 +447,7 @@ impl LivingEntity {
             last_hurt_by_mob: AtomicCell::new(None),
             last_hurt_by_mob_timestamp: AtomicI32::new(0),
             last_damage_type: std::sync::Mutex::new(None),
+            death_effects: std::sync::Mutex::new(Vec::new()),
             last_damage_attacker: AtomicI32::new(0),
             last_damage_stamp: std::sync::atomic::AtomicI64::new(0),
             last_attacking_id: AtomicI32::new(0),
@@ -461,6 +467,9 @@ impl LivingEntity {
         // Vanilla `LivingEntity` defines `DATA_HEALTH_ID` with default 1.0 and the constructor sets the max health,
         // so every living entity sends its health with the spawn data (the pairing packet sends non-default
         // values; nothing is dirty yet). debug19.
+        this.entity
+            .synched_data
+            .define(tracked_data::living_entity::DATA_HEALTH_ID, 1.0f32);
         this.entity
             .set_synced_data(tracked_data::living_entity::DATA_HEALTH_ID, max_health);
         this.entity.synched_data.clear_dirty();
@@ -719,6 +728,12 @@ impl LivingEntity {
                 (Attributes::ATTACK_SPEED, speed_modifiers),
                 (Attributes::ATTACK_DAMAGE, damage_modifiers),
             ] {
+                // Vanilla only applies modifiers to attributes the entity has: `attack_speed` is a player attribute.
+                if attribute.id == Attributes::ATTACK_SPEED.id
+                    && self.entity.entity_type != &EntityType::PLAYER
+                {
+                    continue;
+                }
                 let instance = attributes
                     .entry(attribute.id)
                     .or_insert_with(|| AttributeInstance::new(attribute.default_value));
@@ -1120,13 +1135,7 @@ impl LivingEntity {
         // Set local state
         self.absorption.store(new_abs);
 
-        // Broadcast attribute update for max_absorption so clients receive
-        // the updated absorption value via the attribute packet.
-        crate::entity::attributes::send_attribute_updates_for_living(
-            self,
-            vec![Attributes::MAX_ABSORPTION],
-        );
-
+        // Vanilla `setAbsorptionAmount` only syncs the metadata; `max_absorption` is sent with its modifier changes.
         // Send absorption metadata for players (visual yellow hearts)
         if self.entity.entity_type == &EntityType::PLAYER {
             self.entity
@@ -1547,11 +1556,14 @@ impl LivingEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&effect_type);
 
-        // Broadcast effect removal
-        self.entity
-            .world
-            .load()
-            .send_remove_mob_effect(&self.entity, effect_type);
+        // Broadcast effect removal (to the entity itself too when it is a player; vanilla only sends it when an effect
+        // was removed)
+        if succeeded {
+            self.entity
+                .world
+                .load()
+                .send_remove_mob_effect(&self.entity, effect_type);
+        }
 
         // Remove attribute modifiers, if any
         if !effect_type.attribute_modifiers.is_empty() {
@@ -2463,7 +2475,8 @@ impl LivingEntity {
             world
                 .block_registry
                 .on_landed_upon(block, &world, fall_distance, caller);
-        } else if height_difference < 0.0 {
+        } else if height_difference < 0.0 && !self.entity.is_in_water() {
+            // Vanilla `Entity.checkFallDamage`: no accumulation while in water
             let new_fall_distance = if !self.should_prevent_fall_damage()
                 && !self.should_prevent_fall_damage_in_area()
             {
@@ -2506,20 +2519,8 @@ impl LivingEntity {
             return false;
         }
 
-        // Vanilla parity: the fall_damage gamerule only affects players.
-        if caller.get_player().is_some()
-            && !self
-                .entity
-                .world
-                .load()
-                .level_info
-                .load()
-                .game_rules
-                .fall_damage
-        {
-            return false;
-        }
-
+        // The fall_damage gamerule is applied in `damage_with_context` (vanilla `ServerPlayer.isInvulnerableTo`), so
+        // the fall sounds still play.
         if fall_distance >= 2.0
             && let Some(player) = caller.get_player()
         {
@@ -2816,10 +2817,19 @@ impl LivingEntity {
                     .map(|e| (e.effect_type, e.amplifier))
                     .collect()
             };
-            for (effect_type, amplifier) in active_effects_vec {
-                if let Some(mob_effect) = crate::entity::effect::get_mob_effect(effect_type) {
-                    mob_effect.on_mob_death(self, amplifier, &damage_type);
+            if dyn_self.get_player().is_some() {
+                for (effect_type, amplifier) in active_effects_vec {
+                    if let Some(mob_effect) = crate::entity::effect::get_mob_effect(effect_type) {
+                        mob_effect.on_mob_death(self, amplifier, &damage_type);
+                    }
                 }
+            } else {
+                // Vanilla `MobEffect.onMobRemoved` (wind burst, oozing slimes, weaving cobwebs, infested silverfish)
+                // runs when the dead mob is removed after its death animation, not when it dies.
+                *self
+                    .death_effects
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = active_effects_vec;
             }
 
             self.reset_effects_and_attributes();
@@ -3881,15 +3891,23 @@ impl LivingEntity {
         let world = self.entity.world.load();
         let is_fire_damage = damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_FIRE);
 
-        // Fire damage can be prevented by either game rules or fire resistance
-        if is_fire_damage {
-            // Check game rule for fire damage (only for players)
-            if self.entity.entity_type == &EntityType::PLAYER
-                && !world.level_info.load().game_rules.fire_damage
+        // Vanilla `ServerPlayer.isInvulnerableTo`: the drowning, fall, fire and freeze gamerules only affect players.
+        if self.entity.entity_type == &EntityType::PLAYER {
+            let level_info = world.level_info.load();
+            let rules = &level_info.game_rules;
+            if (damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_DROWNING)
+                && !rules.drowning_damage)
+                || (damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_FALL) && !rules.fall_damage)
+                || (is_fire_damage && !rules.fire_damage)
+                || (damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_FREEZING)
+                    && !rules.freeze_damage)
             {
                 return false;
             }
+        }
 
+        // Fire damage can be prevented by fire resistance
+        if is_fire_damage {
             // Check for fire resistance effect
             if self.has_effect(&StatusEffect::FIRE_RESISTANCE)
                 && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_EFFECTS)
@@ -4412,6 +4430,31 @@ impl EntityBase for LivingEntity {
                     .is_some_and(super::player::Player::is_sleeping)
             {
                 caller.damage(caller, 1.0, DamageType::IN_WALL);
+            } else if is_player {
+                // Vanilla `LivingEntity.baseTick`: a player whose box leaves the world border takes
+                // `max(1, floor(-(distance + buffer) * damage_per_block))` damage while `distance + buffer < 0`.
+                let amount = {
+                    let world = self.entity.world.load_full();
+                    let border = world
+                        .worldborder
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let bb = self.entity.bounding_box.load();
+                    let half = border.new_diameter / 2.0;
+                    let within = bb.min.x > border.center_x - half
+                        && bb.max.x < border.center_x + half
+                        && bb.min.z > border.center_z - half
+                        && bb.max.z < border.center_z + half;
+                    let pos = self.entity.pos.load();
+                    let distance =
+                        border.get_distance_to_border(pos.x, pos.z) + f64::from(border.buffer);
+                    (!within && distance < 0.0 && border.damage_per_block > 0.0).then(|| {
+                        ((-distance * f64::from(border.damage_per_block)).floor() as f32).max(1.0)
+                    })
+                };
+                if let Some(amount) = amount {
+                    caller.damage(caller, amount, DamageType::OUTSIDE_BORDER);
+                }
             }
 
             // Players push from `World::tick` once all players ticked
@@ -4474,7 +4517,7 @@ impl EntityBase for LivingEntity {
             }
         }
 
-        if caller.get_player().is_none() {
+        {
             let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
             if remaining_use_ticks > 0 {
                 let item_in_use = self
@@ -4489,7 +4532,7 @@ impl EntityBase for LivingEntity {
                             consumable.should_emit_particles_and_sounds(remaining_use_ticks)
                         })
                 {
-                    self.play_consume_sound(caller, &item);
+                    self.play_consume_sound(caller, &item, false);
                 }
             }
         }
@@ -4557,10 +4600,13 @@ impl EntityBase for LivingEntity {
                     );
                 }
 
-                if caller.get_player().is_none()
-                    && item.get_data_component::<ConsumableImpl>().is_some()
+                // Vanilla `Consumable.onConsume` -> `emitParticlesAndSounds` -> `LivingEntity.playSound`: for a player that
+                // is `Player.playSound` (excludes the consumer itself, its client plays the sound; r3 effx06 trace).
+                // (a player's food already played it above).
+                if item.get_data_component::<ConsumableImpl>().is_some()
+                    && !(caller.get_player().is_some() && item.get_data_component::<FoodImpl>().is_some())
                 {
-                    self.play_consume_sound(caller, item);
+                    self.play_consume_sound(caller, item, false);
                 }
                 self.apply_consumable_effects(caller, item);
 
@@ -4694,7 +4740,9 @@ impl EntityBase for LivingEntity {
         if self.hurt_time.load(Relaxed) > 0 {
             self.hurt_time.fetch_sub(1, Relaxed);
         }
-        if self.hurt_cooldown.load(Relaxed) > 0 {
+        // Vanilla decrements a `ServerPlayer`'s `damageCooldownTime` in `ServerPlayer.tick` (the level's entity tick,
+        // see `Player::tick`), not in `LivingEntity.aiStep`.
+        if !is_player && self.hurt_cooldown.load(Relaxed) > 0 {
             self.hurt_cooldown.fetch_sub(1, Relaxed);
         }
 
@@ -4731,6 +4779,21 @@ impl EntityBase for LivingEntity {
             // broadcast in `on_death`. Sending it again here would restart the
             // client-side death animation.
             if time >= 20 && !self.entity.removed.swap(true, Ordering::Relaxed) {
+                let death_effects = std::mem::take(
+                    &mut *self
+                        .death_effects
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner),
+                );
+                if !death_effects.is_empty() {
+                    let damage_type = self.get_last_damage_type().unwrap_or(DamageType::GENERIC);
+                    for (effect_type, amplifier) in death_effects {
+                        if let Some(mob_effect) = crate::entity::effect::get_mob_effect(effect_type)
+                        {
+                            mob_effect.on_mob_death(self, amplifier, &damage_type);
+                        }
+                    }
+                }
                 self.entity.world.load().send_entity_status(
                     &self.entity,
                     EntityStatus::Poof,
@@ -4791,7 +4854,7 @@ impl LivingEntity {
         super_factor + efficiency * (1.0 - super_factor)
     }
 
-    fn play_consume_sound(&self, caller: &dyn EntityBase, item: &ItemStack) {
+    fn play_consume_sound(&self, caller: &dyn EntityBase, item: &ItemStack, echo_to_self: bool) {
         let Some(consumable) = item.get_data_component::<ConsumableImpl>() else {
             return;
         };
@@ -4810,6 +4873,22 @@ impl LivingEntity {
         let world = self.entity.world.load();
         let pos = self.entity.pos.load();
         let category = caller.sound_source();
+        // A player's own client plays the use sound; everyone else hears it from the server (vanilla `Player.playSound`).
+        if let Some(player) = caller.get_player().filter(|_| !echo_to_self) {
+            world.play_sound_event_fine_expect(
+                player,
+                &consumable.sound_event,
+                category,
+                &pos,
+                volume,
+                pitch,
+            );
+            return;
+        }
+        if echo_to_self && caller.get_player().is_some() {
+            world.play_sound_event_fine(&consumable.sound_event, category, &pos, volume, pitch);
+            return;
+        }
         match caller.get_mob().and_then(|mob| mob.mob_consume_sound(item)) {
             Some(sound) => world.play_sound_fine(sound, category, &pos, volume, pitch),
             None => {

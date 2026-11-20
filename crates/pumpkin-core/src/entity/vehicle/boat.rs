@@ -372,12 +372,18 @@ impl EntityBase for BoatEntity {
             .passengers
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_empty();
+            .iter()
+            .all(|passenger| passenger.get_player().is_none());
+        // Vanilla `isControlledByLocalInstance`: only a player passenger (client simulated) takes the boat's physics
+        // away from the server; a mob riding it does not.
         if unmanned {
             self.float_boat();
             let velocity = self.vehicle.entity.velocity.load();
             self.vehicle.entity.move_entity(caller, velocity);
             self.vehicle.entity.tick_block_collisions(caller);
+        } else {
+            // Vanilla `AbstractBoat.tick`: a boat steered by a client keeps no server-side motion.
+            self.vehicle.entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
         }
 
         let underwater = self.ticks_underwater.load();
