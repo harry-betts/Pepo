@@ -338,6 +338,13 @@ fn search_structure_starts(
                             pos: position,
                             distance_sq: dx * dx + dz * dz,
                         };
+                        if std::env::var_os("PARITY_TRACE").is_some() {
+                            eprintln!(
+                                "[PARITY_TRACE locate] {} radius={radius} chunk=({chunk_x},{chunk_z}) dist={:.0}",
+                                key.to_name(),
+                                found.distance_sq.sqrt()
+                            );
+                        }
                         if nearest_random
                             .as_ref()
                             .is_none_or(|(current, _)| found.distance_sq < current.distance_sq)

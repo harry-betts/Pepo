@@ -299,6 +299,12 @@ impl MapData {
                     }
                 };
                 previous_height = height_sum;
+                if self.step <= 24 && z == 0 && std::env::var_os("PARITY_TRACE").is_some() {
+                    eprintln!(
+                        "[PARITY_TRACE map] step={} x={x} z0 color={map_color} bright={brightness} h={height_sum} fluid={fluid_depth} center=({center_x},{center_z}) p=({px},{pz}) y={min_y}",
+                        self.step
+                    );
+                }
                 if z >= 0
                     && dist_x + dist_z < radius * radius
                     && (!on_edge || ((x + z) & 1) != 0)

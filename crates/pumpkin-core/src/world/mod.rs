@@ -2311,6 +2311,8 @@ impl World {
             }
         });
         self.order_tick_spawns();
+        // boats and minecarts: the sync that vanilla shows after their own tick
+        self.entity_tracker.send_vehicle_changes(self);
         // Vanilla `ServerPlayer.doTick` (pickup in `Player.aiStep`) runs after the level tick, so an item's
         // pickup delay and an orb's attraction have already advanced this tick. One player after another.
         // Vanilla `ServerPlayer.doTick`: the player's living tick (`HurtTime`, fire, effects) runs after the level
@@ -2320,6 +2322,8 @@ impl World {
         });
         for player in players.iter() {
             touch_entities(self, player);
+            // an item picked up just now fires `inventory_changed` in the same tick (vanilla `broadcastChanges`)
+            player.check_inventory_advancements();
             // vanilla `doTick` also syncs health/food after the level tick: damage dealt by an entity this tick is sent now
             player.hunger_manager.tick(player);
             player.tick_health();

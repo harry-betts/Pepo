@@ -726,6 +726,7 @@ impl Scoreboard {
             return;
         }
 
+        tracing::debug!("scoreboard: create team {}", team.name);
         let parameters = TeamParameters {
             display_name: &team.display_name,
             options: team.options,

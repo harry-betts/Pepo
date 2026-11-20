@@ -62,7 +62,7 @@ impl ExperienceOrbEntity {
             amount,
         ));
         if crate::parity_trace() {
-            eprintln!("[PARITY_TRACE orb] spawn_single amount={amount} pos={position:?} id={}", orb.entity.entity_id);
+            eprintln!("[PARITY_TRACE orb] age={} spawn_single amount={amount} pos={position:?} vel={:?} id={}", world.level_time.lock().unwrap_or_else(std::sync::PoisonError::into_inner).world_age, orb.entity.velocity.load(), orb.entity.entity_id);
         }
         world.spawn_entity(orb);
     }
@@ -426,7 +426,8 @@ impl EntityBase for ExperienceOrbEntity {
     fn on_player_collision(&self, player: &Arc<Player>) {
         if crate::parity_trace() {
             eprintln!(
-                "[PARITY_TRACE orb] touch id={} pos={:?} player={:?} delay={:?}",
+                "[PARITY_TRACE orb] age={} touch id={} pos={:?} player={:?} delay={:?}",
+                self.entity.world.load().level_time.lock().unwrap_or_else(std::sync::PoisonError::into_inner).world_age,
                 self.entity.entity_id,
                 self.entity.pos.load(),
                 player.living_entity.entity.pos.load(),

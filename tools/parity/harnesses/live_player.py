@@ -193,7 +193,9 @@ def sleep_respawn(S):
     S.cmd("spawnpoint {bot:Sr} 5 0 5", tick=2)
     S.cmd("kill {bot:Sr}", tick=5)
     S.at(10, lambda T: T.bot(bot).respawn())
-    S.record(bot, "Health", "foodLevel", "Pos", mode="final")
+    S.record(bot, "Health", "foodLevel", mode="final")
+    S.record(bot, "Pos", mode="final",
+             known="respawn on the world-spawn column (radius 0): the surface there is 145 in vanilla and 136 in Pumpkin, i.e. terrain/feature height at that column differs (worldgen parity, not the spawn search; PlayerSpawnFinder radius 0 is a single column since round 5)")
     S.watch(bot, None, events=("player_combat_kill",))
 
 

@@ -1299,8 +1299,20 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 to: to.map(ToString::to_string),
             }),
             AC::ConsumeItem(item) => Self::ConsumeItem(ItemPredicate {
-                items: Some(TagOrIdMatcher {
-                    patterns: item.items.iter().map(ToString::to_string).collect(),
+                // No condition (husbandry/root) matches every consumed item, not none.
+                items: (!item.items.is_empty() || item.tag.is_some()).then(|| TagOrIdMatcher {
+                    patterns: item
+                        .items
+                        .iter()
+                        .map(ToString::to_string)
+                        .chain(item.tag.map(|t| {
+                            if t.starts_with('#') {
+                                t.to_string()
+                            } else {
+                                format!("#{t}")
+                            }
+                        }))
+                        .collect(),
                 }),
                 count: None,
                 durability: None,

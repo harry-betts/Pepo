@@ -297,10 +297,21 @@ pub fn send_attribute_updates_for_living(
             pending.push(attribute);
         }
     }
+    living
+        .attribute_sync_ready
+        .store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Sends the attributes queued by [`send_attribute_updates_for_living`] in a single packet.
 pub fn flush_attribute_updates_for_living(living: &crate::entity::living::LivingEntity) {
+    // vanilla marks an attribute for syncing in the entity tick (`refreshDirtyAttributes`), after this tick's
+    // `sendChanges` already ran: the packet goes out one tick after the change
+    if !living
+        .attribute_sync_ready
+        .load(std::sync::atomic::Ordering::Relaxed)
+    {
+        return;
+    }
     let attributes = {
         let mut pending = living
             .pending_attribute_updates

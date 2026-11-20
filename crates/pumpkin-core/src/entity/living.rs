@@ -158,6 +158,9 @@ pub struct LivingEntity {
     pub attributes: RwLock<FxHashMap<u8, AttributeInstance>>,
     /// Attributes changed since the tracker last synced them (vanilla `AttributeMap.attributesToSync`): one packet per tick.
     pub pending_attribute_updates: std::sync::Mutex<Vec<Attributes>>,
+    /// Set by the living tick (`refreshDirtyAttributes`) after the attributes were queued: the tracker sends them on
+    /// its next pass, one tick after the change like vanilla.
+    pub attribute_sync_ready: AtomicBool,
     /// Modifier ids applied from the current item in each equipment slot.
     /// Used to remove them on unequip without the previous stack.
     equipment_attribute_modifier_ids: std::sync::Mutex<FxHashMap<EquipmentSlot, Vec<(u8, String)>>>,
@@ -408,6 +411,7 @@ impl LivingEntity {
         let mut max_health: f32 = 20.0; // Overridden by attribute base below
         let this = Self {
             pending_attribute_updates: std::sync::Mutex::new(Vec::new()),
+            attribute_sync_ready: AtomicBool::new(false),
             // Populate local attribute instances from the default registry and get initial vars
             attributes: {
                 let mut m = FxHashMap::default();
@@ -1189,6 +1193,7 @@ impl LivingEntity {
 
     /// Vanilla `refreshDirtyAttributes`: reports every attribute modified since the last refresh.
     fn refresh_dirty_attributes(&self, caller: &dyn EntityBase) {
+        self.attribute_sync_ready.store(true, Relaxed);
         let updated: Vec<u8> = self
             .attributes
             .write()

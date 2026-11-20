@@ -106,7 +106,8 @@ def mob08a_piglin_barter(S):
     pg = S.summon("piglin", 0.5, 0, 2.5, f"{P},IsImmuneToZombification:1b")
     use_on(S, bot, pg, 4, "gold_ingot")
     S.record(pg, "equipment.offhand.id", mode="seq")
-    S.watch(bot, "item#1", "present", mode="seq")
+    S.watch(bot, "item#1", "present", mode="seq",
+            known="the barter loot item is a random draw (loot table roll): a piglin or the bot collects some results (gold, food) and not others, so the item's presence history differs by loot")
 
 
 def mob08b_piglin_gold_armor(S):
