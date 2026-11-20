@@ -1740,8 +1740,11 @@ pub trait Mob: EntityBase + Send + Sync {
 
     /// Metadata which must accompany this mob whenever it is spawned for a Java client.
     fn mob_java_spawn_metadata(&self, version: JavaMinecraftVersion) -> Option<Box<[u8]>> {
+        // Slots the entity's `SynchedEntityData` tracks are sent by the pairing packet (non-default values only,
+        // like vanilla `packNonDefaultValues`); sending them here too would add default values vanilla omits.
+        let data = &self.get_mob_entity().living_entity.entity.synched_data;
         self.mob_metadata()
-            .and_then(|m| m.to_java_spawn_metadata(version))
+            .and_then(|m| m.to_java_spawn_metadata_skipping(version, |tracked| data.contains(tracked)))
     }
 
     /// Metadata which must accompany this mob whenever it is spawned for a Bedrock client.

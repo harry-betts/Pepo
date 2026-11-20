@@ -53,6 +53,8 @@ pub struct DataItem {
     pub canonical_bytes: Vec<u8>,
     pub dirty: bool,
     pub is_default: bool,
+    /// Canonical bytes of the value given to `define`; setting back to it counts as default again.
+    pub default_bytes: Option<Vec<u8>>,
 }
 
 pub struct SynchedEntityData {
@@ -94,6 +96,7 @@ impl SynchedEntityData {
             DataItem {
                 tracked,
                 serializer: Box::new(holder),
+                default_bytes: Some(canonical_bytes.clone()),
                 canonical_bytes,
                 dirty: false,
                 is_default: true,
@@ -119,10 +122,10 @@ impl SynchedEntityData {
             if item.canonical_bytes == new_canonical {
                 return false;
             }
+            item.is_default = item.default_bytes.as_deref() == Some(new_canonical.as_slice());
             item.canonical_bytes = new_canonical;
             item.serializer = Box::new(holder);
             item.dirty = true;
-            item.is_default = false;
         } else {
             items.insert(
                 tracked,
@@ -132,11 +135,21 @@ impl SynchedEntityData {
                     canonical_bytes: new_canonical,
                     dirty: true,
                     is_default: false,
+                    default_bytes: None,
                 },
             );
         }
         self.is_dirty.store(true, Ordering::Release);
         true
+    }
+
+    /// Whether `tracked` has been defined or set on this entity.
+    #[must_use]
+    pub fn contains(&self, tracked: &TrackedData) -> bool {
+        self.items
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains_key(tracked)
     }
 
     /// Whether any value changed since the last [`Self::clear_dirty`].

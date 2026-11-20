@@ -123,7 +123,8 @@ impl SlimeEntity {
                 .entity
                 .living_entity
                 .get_attribute_value(&Attributes::MAX_HEALTH) as f32;
-            self.entity.living_entity.health.store(max_health);
+            // vanilla `setSize` -> `setHealth(getMaxHealth())`: the synced DATA_HEALTH_ID follows too
+            self.entity.living_entity.set_health(max_health);
         }
 
         // Refresh dimensions

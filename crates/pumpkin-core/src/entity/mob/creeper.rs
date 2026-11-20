@@ -61,6 +61,13 @@ impl CreeperEntity {
             charged: AtomicBool::new(false),
         };
         let mob_arc = Arc::new(entity);
+        {
+            // Vanilla `defineSynchedData` defaults: not sent until they change.
+            let data = &mob_arc.mob_entity.living_entity.entity.synched_data;
+            data.define(pumpkin_data::tracked_data::creeper::CHARGED, false);
+            data.define(pumpkin_data::tracked_data::creeper::IS_IGNITED, false);
+            data.define(pumpkin_data::tracked_data::creeper::FUSE_ID, VarInt(-1));
+        }
         let mob_weak: Weak<dyn Mob> = {
             let mob_arc: Arc<dyn Mob> = mob_arc.clone();
             Arc::downgrade(&mob_arc)

@@ -232,7 +232,8 @@ pub fn pack_attributes(living: &LivingEntity) -> Vec<NbtTag> {
             // `LivingEntity.aiStep` calls `removeFrost` every tick, whose `getAttribute(MOVEMENT_SPEED)` creates the
             // instance lazily: every ticking living entity holds (and saves) a movement speed instance
             // (also `Zombie.setBaby`, `setSprinting`).
-            let touched_by_zombie = id == &Attributes::MOVEMENT_SPEED.id;
+            let touched_by_zombie = id == &Attributes::MOVEMENT_SPEED.id
+                && living.entity.tick_count.load(std::sync::atomic::Ordering::Relaxed) > 0;
             if !touched_by_player_tick
                 && !touched_by_zombie
                 && !instance.touched

@@ -145,10 +145,18 @@ ROWS = {
     "SRVC-10": ("cmd_worldborder", "re_worldborder", "x_wb_"),
 }
 
+LOG_TEXT = ("console log wording of connection events differs (vanilla `X lost connection: <reason>` / `System chat: ` prefix on "
+            "broadcast system messages / `handleDisconnection() called twice` noise; Pumpkin `Closing connection for <id>: <reason>`); "
+            "the player-visible disconnect and chat texts are compared separately and identical (DEVIATIONS.md `Console log wording`)")
 L2_DOCUMENTED = {
-    # (none yet: add `check: reason` after triage, with the KNOWN_ISSUES / DEVIATIONS reference)
+    "x_setworldspawn_high": "same as cmd_setworldspawn: console text of keys renamed by lang/deprecated.json (KNOWN_ISSUES #31 a)",
+    "x_msmp_accept_transfers": "Pumpkin defaults `accepts_transfers` to true, vanilla `accept-transfers=false` (DEVIATIONS.md `accept-transfers default`)",
+    "x_msmp_pause_when_empty": "the vanilla harness server runs with `pause-when-empty-seconds=-1` (test config so it keeps ticking); "
+                               "vanilla's own default is 60, the value Pumpkin reports (DEVIATIONS.md `pause-when-empty`)",
+    **{k: so.NAME_CASE for k in ("x_msmp_operators_add_l1", "x_msmp_operators_add_l4", "x_msmp_operators_list")},
+    **{k: LOG_TEXT for k in ("b_join_line_zed", "b_leave_line_zed", "b_kick_feedback", "b_ban_feedback", "b_pardon_feedback")},
 }
-MASKED = ("x_tick_query", "x_tick_sprint")
+MASKED = ("x_tick_query", "x_tick_sprint", "x_tick_t0", "x_tick_t1")  # absolute game time depends on boot time; the delta is compared (x_tick_delta)
 
 
 def rows_of(name):
@@ -181,6 +189,11 @@ def console(srv, cmd, settle=0.6):
 
 def normalise(name, v):
     v = _orig_normalise(name, v)
+    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+        # vanilla logs an authlib `Failed to connect` stack trace after some commands (no Mojang API in the harness): noise
+        v = [x for x in v if not re.match(r"Failed to connect|com\.mojang\.|Caused by|\s*at |\.\.\. \d+ more|java\.", x)]
+    if name == "x_msmp_gamerules" and isinstance(v, list):
+        return sorted(v, key=lambda r: r["key"])  # vanilla order is its registry hash order
     if name.startswith(MASKED) and isinstance(v, list):
         return [re.sub(r"\d+(?:[.,]\d+)?", "#", x) for x in v]
     return v

@@ -193,6 +193,9 @@ impl ServerTickRateManager {
             )
         };
 
+        // Vanilla `sendSuccess(.., true)` from the console source: the console gets the plain text,
+        // other players get the `[Server: ...]` wrapper.
+        tracing::info!("{}", inner_message.clone().to_pretty_console());
         // Construct the final component with the [Server: ...] wrapper
         let final_report = TextComponent::text("[Server: ")
             .add_child(inner_message)
@@ -202,8 +205,6 @@ impl ServerTickRateManager {
 
         // Send as a system chat message, which does not add a sender prefix.
         server.broadcast_packet_all(&CSystemChatMessage::new(&final_report, false));
-        // Vanilla `broadcastSystemMessage` also reaches the console.
-        tracing::info!("{}", final_report.to_pretty_console());
 
         // Reset state after sending the report
         self.scheduled_current_sprint_ticks

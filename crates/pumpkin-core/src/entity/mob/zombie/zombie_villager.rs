@@ -70,7 +70,7 @@ impl ZombieVillagerEntity {
 
     pub fn new(entity: Entity) -> Arc<Self> {
         let mob_entity = ZombieEntityBase::new(entity);
-        Arc::new(Self {
+        let this = Arc::new(Self {
             mob_entity,
             villager_data: std::sync::Mutex::new(Self::initialize_zombie_villager_data()),
             villager_data_finalized: AtomicBool::new(false),
@@ -79,7 +79,12 @@ impl ZombieVillagerEntity {
             converting: AtomicBool::new(false),
             conversion_time: AtomicI32::new(0),
             conversion_starter: AtomicCell::new(None),
-        })
+        });
+        // Vanilla `defineSynchedData` default: not sent until it changes.
+        this.get_entity()
+            .synched_data
+            .define(tracked_data::zombie_villager::DATA_CONVERTING_ID, false);
+        this
     }
 
     /// Default villager data with a random profession, so a cured villager has trades.

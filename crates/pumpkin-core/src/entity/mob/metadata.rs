@@ -23,6 +23,19 @@ pub enum JavaMetadataEntry {
 }
 
 impl JavaMetadataEntry {
+    /// The tracked data slot this entry writes.
+    #[must_use]
+    pub const fn tracked(&self) -> TrackedData {
+        match self {
+            Self::Bool(t, _)
+            | Self::Byte(t, _)
+            | Self::VarInt(t, _)
+            | Self::Int(t, _)
+            | Self::Float(t, _)
+            | Self::VillagerData(t, _) => *t,
+        }
+    }
+
     pub fn write(&self, writer: &mut Vec<u8>, version: &JavaMinecraftVersion) {
         match self {
             Self::Bool(tracked, val) => {
@@ -225,8 +238,11 @@ impl MobMetadata {
     pub fn slime_size(mut self, size: i32) -> Self {
         self.bedrock_data
             .set(entity_data_key::SCALE, MetadataValue::Float(size as f32));
-        self.java_entries
-            .push(JavaMetadataEntry::Int(tracked_data::slime::ID_SIZE, size));
+        // vanilla `ID_SIZE` defaults to 1 and is not sent while it is at the default
+        if size != 1 {
+            self.java_entries
+                .push(JavaMetadataEntry::Int(tracked_data::slime::ID_SIZE, size));
+        }
         self
     }
 
@@ -422,6 +438,33 @@ impl MobMetadata {
         let mut buf = Vec::new();
         for entry in &self.java_entries {
             entry.write(&mut buf, &version);
+        }
+        buf.push(255);
+        Some(buf.into_boxed_slice())
+    }
+
+    /// Like [`Self::to_java_spawn_metadata`], but leaves out the slots `skip` reports: those are already
+    /// tracked by the entity's `SynchedEntityData`, whose pairing packet sends only non-default values.
+    #[must_use]
+    pub fn to_java_spawn_metadata_skipping(
+        &self,
+        version: JavaMinecraftVersion,
+        skip: impl Fn(&TrackedData) -> bool,
+    ) -> Option<Box<[u8]>> {
+        if version < JavaMinecraftVersion::V_1_9 {
+            return None;
+        }
+        let mut buf = Vec::new();
+        let mut any = false;
+        for entry in &self.java_entries {
+            if skip(&entry.tracked()) {
+                continue;
+            }
+            entry.write(&mut buf, &version);
+            any = true;
+        }
+        if !any {
+            return None;
         }
         buf.push(255);
         Some(buf.into_boxed_slice())
