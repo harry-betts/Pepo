@@ -139,6 +139,27 @@ fn options_bytes(path: &str, tag: &NbtTag) -> Vec<u8> {
         "entity_effect" | "tinted_leaves" | "flash" => {
             out.extend(c.get("color").map_or(0, argb).to_be_bytes());
         }
+        // `ItemStackTemplate.STREAM_CODEC`: item holder id, count, then the component patch (added / removed counts; the
+        // components of the option are not encoded).
+        "item" => {
+            let (key, count) = match c.get("item") {
+                Some(NbtTag::String(s)) => (Some(&**s), 1),
+                Some(NbtTag::Compound(i)) => (
+                    match i.get("id") {
+                        Some(NbtTag::String(s)) => Some(&**s),
+                        _ => None,
+                    },
+                    i.get("count").and_then(num).map_or(1, |n| n as i32).max(1),
+                ),
+                _ => (None, 1),
+            };
+            if let Some(item) = key.and_then(Item::from_registry_key) {
+                varint(&mut out, i32::from(item.id));
+                varint(&mut out, count);
+                varint(&mut out, 0);
+                varint(&mut out, 0);
+            }
+        }
         _ => {}
     }
     out

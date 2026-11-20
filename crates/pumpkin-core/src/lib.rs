@@ -50,6 +50,13 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
+/// `PARITY_TRACE` set: parity probes print to stderr (cached, cheap when unset).
+#[must_use]
+pub fn parity_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("PARITY_TRACE").is_some())
+}
+
 pub mod block;
 pub mod command;
 pub mod crash;
@@ -279,13 +286,14 @@ pub async fn serve_java_connection(server: Arc<Server>, mut pending: PendingConn
                     client.await_tasks().await;
                 }
                 server.player_data_storage.mark_leaving(player.gameprofile.id);
-                player.remove().await;
-                server.remove_player(&player);
-                // Advancements first: `handle_player_leave` ends the leaving state, after which a quick rejoin
-                // loads the files.
+                // Advancements before the player is removed: `remove_player` frees the profile for a new login, whose
+                // `Player::new` reads the advancement file at once (a quick rejoin would otherwise miss the progress
+                // and announce an already completed advancement again).
                 if let Err(e) = server.advancement_manager.save_player(&player).await {
                     error!("Failed to save player advancement on disconnect: {e}");
                 }
+                player.remove().await;
+                server.remove_player(&player);
                 if let Err(e) = server.player_data_storage.handle_player_leave(&player) {
                     error!("Failed to save player data on disconnect: {e}");
                 }

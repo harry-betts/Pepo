@@ -138,6 +138,10 @@ class ConnBot(Bot):
             seq = [n for n in self.play_names if n not in NOISY]
             self._syn("join_fields", dict(f))
             self._syn("join_order", {"names": _first_seen(seq)})
+            # probe: the same list in short chunks (the report truncates long events), watched only by l2_player_game_net
+            fs = _first_seen(seq)
+            for i in range(0, len(fs), 5):
+                self._syn("join_order_%d" % (i // 5), {"names": fs[i:i + 5]})
             self._syn("join_core", {"names": [n for n in _first_seen(self.play_names) if n in CORE]})
 
     @staticmethod

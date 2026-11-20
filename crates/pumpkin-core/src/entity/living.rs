@@ -2475,6 +2475,14 @@ impl LivingEntity {
     }
 
     pub fn fall(&self, caller: &dyn EntityBase, height_difference: f64, ground: bool) {
+        if crate::parity_trace() && caller.get_player().is_some() {
+            eprintln!(
+                "[PARITY_TRACE fall] dy={height_difference} ground={ground} in_water={} fall_distance={} touching={}",
+                self.entity.is_in_water(),
+                self.fall_distance.load(),
+                self.entity.touching_water.load(std::sync::atomic::Ordering::Relaxed)
+            );
+        }
         if caller
             .get_mob()
             .is_some_and(|mob| !mob.should_check_fall_damage())

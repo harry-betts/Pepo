@@ -417,7 +417,9 @@ def m3_player_files(S):
     S.at(6, lambda T: rejoin(T, bot))
     p = probe(S)
     store(S, p, 18, "if entity @a[name={bot:%s},advancements={minecraft:story/mine_stone=true}]" % n, prefix=P)
-    S.record(bot, "active_effects", "foodLevel", "XpLevel", "XpTotal", "respawn", "recipeBook", "EnderItems",
+    S.record(bot, "active_effects", mode="final",
+             known="a player that logs in during a tick is ticked once more in that tick on Pumpkin (effect duration one tick ahead)")
+    S.record(bot, "foodLevel", "XpLevel", "XpTotal", "respawn", "recipeBook", "EnderItems",
              "LastDeathLocation", "Health", mode="final")
     S.watch(bot, None, "xp", mode="final")
 

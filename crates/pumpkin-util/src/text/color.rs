@@ -249,7 +249,7 @@ impl Serialize for RGBColor {
 /// An ARGB color with alpha, red, green, and blue components.
 ///
 /// Used for advanced color effects like custom text shadows.
-#[derive(Debug, Clone, Copy, Eq, Hash, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 pub struct ARGBColor {
     /// The alpha (transparency) component (0-255).
     pub alpha: u8,
@@ -315,6 +315,66 @@ impl ARGBColor {
     #[must_use]
     pub const fn from_argb_int(val: i32) -> Self {
         Self::from_argb_u32(val as u32)
+    }
+}
+
+impl<'de> Deserialize<'de> for ARGBColor {
+    /// Vanilla `ExtraCodecs.ARGB_COLOR_DECODER`: an ARGB integer (signed or unsigned), a list of four floats
+    /// (`[r, g, b, a]`, each 0..1) or the component map.
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ArgbVisitor;
+        impl<'de> serde::de::Visitor<'de> for ArgbVisitor {
+            type Value = ARGBColor;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an ARGB integer, a list of four floats or a color map")
+            }
+
+            fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<ARGBColor, E> {
+                Ok(ARGBColor::from_argb_u32(v as u32))
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<ARGBColor, E> {
+                Ok(ARGBColor::from_argb_u32(v as u32))
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<ARGBColor, A::Error> {
+                let channel = |seq: &mut A| -> Result<u8, A::Error> {
+                    let value: f32 = seq
+                        .next_element()?
+                        .ok_or_else(|| serde::de::Error::custom("expected four color channels"))?;
+                    Ok((value.clamp(0.0, 1.0) * 255.0).round() as u8)
+                };
+                let red = channel(&mut seq)?;
+                let green = channel(&mut seq)?;
+                let blue = channel(&mut seq)?;
+                let alpha = channel(&mut seq)?;
+                Ok(ARGBColor::new(alpha, red, green, blue))
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<ARGBColor, A::Error> {
+                let (mut alpha, mut red, mut green, mut blue) = (0u8, 0u8, 0u8, 0u8);
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "alpha" => alpha = map.next_value()?,
+                        "red" => red = map.next_value()?,
+                        "green" => green = map.next_value()?,
+                        "blue" => blue = map.next_value()?,
+                        _ => {
+                            map.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(ARGBColor::new(alpha, red, green, blue))
+            }
+        }
+        deserializer.deserialize_any(ArgbVisitor)
     }
 }
 

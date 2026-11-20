@@ -61,6 +61,9 @@ impl ExperienceOrbEntity {
             Vector3::new(0.0, 0.0, 0.0),
             amount,
         ));
+        if crate::parity_trace() {
+            eprintln!("[PARITY_TRACE orb] spawn_single amount={amount} pos={position:?} id={}", orb.entity.entity_id);
+        }
         world.spawn_entity(orb);
     }
 
@@ -421,6 +424,15 @@ impl EntityBase for ExperienceOrbEntity {
     }
 
     fn on_player_collision(&self, player: &Arc<Player>) {
+        if crate::parity_trace() {
+            eprintln!(
+                "[PARITY_TRACE orb] touch id={} pos={:?} player={:?} delay={:?}",
+                self.entity.entity_id,
+                self.entity.pos.load(),
+                player.living_entity.entity.pos.load(),
+                player.experience_pick_up_delay.try_lock().map(|d| *d).ok()
+            );
+        }
         let can_pickup = if let Ok(mut delay) = player.experience_pick_up_delay.try_lock()
             && *delay == 0
         {

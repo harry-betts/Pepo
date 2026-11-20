@@ -39,6 +39,9 @@ pub struct ServerTickRateManager {
     sprint_time_spend: AtomicI64,
     scheduled_current_sprint_ticks: AtomicI64,
     previous_is_frozen: AtomicBool,
+    /// Set by the parity live driver, which steps `Server::tick` itself (packets arrive between its steps, like
+    /// vanilla's `tick freeze` + `tick step`).
+    externally_stepped: AtomicBool,
 }
 
 impl ServerTickRateManager {
@@ -56,6 +59,7 @@ impl ServerTickRateManager {
             sprint_time_spend: AtomicI64::new(0),
             scheduled_current_sprint_ticks: AtomicI64::new(0),
             previous_is_frozen: AtomicBool::new(false),
+            externally_stepped: AtomicBool::new(false),
         }
     }
 }
@@ -82,6 +86,15 @@ impl ServerTickRateManager {
 
     pub fn is_frozen(&self) -> bool {
         self.is_frozen.load(Ordering::Relaxed)
+    }
+
+    pub fn set_externally_stepped(&self, stepped: bool) {
+        self.externally_stepped.store(stepped, Ordering::Relaxed);
+    }
+
+    /// Frozen, or ticked by an external driver: packets are handled between ticks.
+    pub fn is_frozen_or_stepped(&self) -> bool {
+        self.is_frozen() || self.externally_stepped.load(Ordering::Relaxed)
     }
 
     pub fn runs_normally(&self) -> bool {

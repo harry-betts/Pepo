@@ -685,6 +685,18 @@ impl EntityBase for MinecartEntity {
                 .normalize();
 
                 let dot = dir.dot(&facing).abs();
+                if crate::parity_trace() {
+                    eprintln!(
+                        "[PARITY_TRACE minecart_push] self={} other={} dot={dot} pos={:?} opos={:?} vel={:?} ovel={:?} yaw={}",
+                        self_entity.entity_id,
+                        other_entity.entity_id,
+                        self_entity.pos.load(),
+                        other_entity.pos.load(),
+                        self_entity.velocity.load(),
+                        other_entity.velocity.load(),
+                        self_entity.yaw.load()
+                    );
+                }
                 if dot >= 0.8 {
                     let vel = self_entity.velocity.load();
                     let ovel = other_entity.velocity.load();

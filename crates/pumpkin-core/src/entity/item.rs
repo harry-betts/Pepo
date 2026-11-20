@@ -816,6 +816,16 @@ impl EntityBase for ItemEntity {
         if self.pickup_delay.load(Ordering::Relaxed) > 0 {
             return;
         }
+        if crate::parity_trace() {
+            eprintln!(
+                "[PARITY_TRACE item_touch] item={} pos={:?} player={} ppos={:?} age={}",
+                self.entity.entity_id,
+                self.entity.pos.load(),
+                player.gameprofile.name,
+                player.living_entity.entity.pos.load(),
+                self.item_age.load(Ordering::Relaxed)
+            );
+        }
 
         let (item_id, count_before) = {
             let stack = self

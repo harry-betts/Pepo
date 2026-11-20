@@ -5109,23 +5109,12 @@ impl World {
 
     /// Spawn column for a player without a respawn point of their own (vanilla `PlayerSpawnFinder`, radius 1).
     fn find_level_spawn(&self, sx: i32, sy: i32, sz: i32) -> (i32, i32, i32) {
-        for (dx, dz) in [
-            (0, 0),
-            (-1, -1),
-            (0, -1),
-            (1, -1),
-            (-1, 0),
-            (1, 0),
-            (-1, 1),
-            (0, 1),
-            (1, 1),
-        ] {
-            let (x, z) = (sx + dx, sz + dz);
-            if let Some(y) = self.level_respawn_y(x, z)
-                && self.spot_is_clear(&BlockPos::new(x, y, z))
-            {
-                return (x, y, z);
-            }
+        // `PlayerSpawnFinder` with radius 0 has a single candidate: the spawn column itself (a radius of 1 only
+        // comes from a border closer than 2 blocks, handled by the radius search).
+        if let Some(y) = self.level_respawn_y(sx, sz)
+            && self.spot_is_clear(&BlockPos::new(sx, y, sz))
+        {
+            return (sx, y, sz);
         }
         // `fixupSpawnHeight`: up out of solid blocks, then down onto the ground.
         let max_y = self.dimension.min_y + self.dimension.height;
@@ -5728,6 +5717,15 @@ impl World {
             }
         }
         None
+    }
+
+    /// `/waypoint modify`: reconnect every receiver of `source`'s locator-bar waypoint so it carries the new icon.
+    pub fn remake_waypoint_connections(&self, source: uuid::Uuid) {
+        let players = self.players.load();
+        self.waypoints
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remake(source, &players);
     }
 
     /// Gets a `Player` by a username

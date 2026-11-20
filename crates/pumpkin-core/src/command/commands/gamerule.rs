@@ -112,6 +112,35 @@ impl CommandExecutor for SetBoolExecutor {
             }
         }
 
+        // Vanilla `GameRules` change callbacks: the client-visible rules tell every player at once
+        // (`immediate_respawn` and `limited_crafting` as game events 11/12, `reduced_debug_info` as entity event 22/23).
+        if matches!(
+            self.0,
+            GameRule::ImmediateRespawn | GameRule::LimitedCrafting | GameRule::ReducedDebugInfo
+        ) {
+            let server = context.server();
+            for world in server.worlds.load().iter() {
+                for player in world.players.load().iter() {
+                    match self.0 {
+                        GameRule::ImmediateRespawn => player.send_game_event(
+                            pumpkin_protocol::java::client::play::GameEvent::EnabledRespawnScreen,
+                            if arg_value { 1.0 } else { 0.0 },
+                        ),
+                        GameRule::LimitedCrafting => player.send_game_event(
+                            pumpkin_protocol::java::client::play::GameEvent::LimitedCrafting,
+                            if arg_value { 1.0 } else { 0.0 },
+                        ),
+                        _ => player.try_send_client_packet(
+                            &pumpkin_protocol::java::client::play::CEntityStatus::new(
+                                player.living_entity.entity.entity_id,
+                                if arg_value { 22 } else { 23 },
+                            ),
+                        ),
+                    }
+                }
+            }
+        }
+
         let value_component = TextComponent::text(arg_value.to_string());
         context.source.send_feedback(
             TextComponent::translate_cross(

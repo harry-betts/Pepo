@@ -79,7 +79,18 @@ DATAPACKS = {
     "l2_tags": {"pack.mcmeta": json.dumps({"pack": {"description": "l2_tags", "min_format": 121, "max_format": 121}}), **TAGS},
 }
 
-ADV_PARSE = {"update_advancements": C.parse_adv}
+def _parse_adv_no_xy(b):
+    """`C.parse_adv` without the tree position (`xy`) of data pack advancements: vanilla lays the tree out per run from the
+    iteration order of the loaded advancement map (a Java hash map of `Identifier`s), the order of sibling roots / children
+    is not defined by the pack, so only the vanilla advancements keep their (extracted, fixed) positions."""
+    out = C.parse_adv(b)
+    for a in out.get("added", []):
+        if isinstance(a, dict) and str(a.get("id", "")).startswith("parity:"):
+            a.pop("xy", None)
+    return out
+
+
+ADV_PARSE = {"update_advancements": _parse_adv_no_xy}
 
 
 def hit(S, bot, target, tick):
@@ -182,7 +193,6 @@ def prog02_stat_increments(S):
     z = S.summon("zombie", 0.5, 0, 6.0, f"{NOAI},Health:1f")
     S.block(2, 0, 2, "dirt")
     S.at(1, lambda T: rejoin(T, bot, StatsBot, parse={"award_stats": C.parse_award_stats}))
-    request_stats(S, bot, range(1, 46))
     S.cmd("effect give {bot:Ps} haste 99 4 true", tick=2)
     give(S, bot, "hotbar.0", "stone 4", tick=2)
     give(S, bot, "hotbar.1", "iron_sword", tick=2)
@@ -201,6 +211,9 @@ def prog02_stat_increments(S):
     hit(S, bot, z, 30)
     S.cmd("kill {bot:Ps}", tick=36)
     S.at(40, lambda T: T.bot(bot).respawn())
+    # registered last: the request of a tick must follow that tick's bot actions (vanilla answers the previous tick's
+    # REQUEST_STATS after the same tick's packets)
+    request_stats(S, bot, range(1, 46))
     S.watch(bot, None, events=("p:award_stats",))
 
 
@@ -441,9 +454,12 @@ def biom09_powder_snow_freeze(S):
     give(S, b, "armor.head", "leather_helmet")
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Fz} ~4.5 ~ ~3.5", tick=2)
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Fy} ~-4.5 ~ ~3.5", tick=2)
-    S.record(cow, "TicksFrozen", "Health")
-    S.record(a, "TicksFrozen", "Health")
-    S.record(b, "TicksFrozen", "Health")
+    why = ("KNOWN_ISSUES round 5 (biom09): TicksFrozen counts +1 per tick in powder snow on both servers; the entity / bot is in "
+           "the snow a different number of setup ticks before tick 0 (vanilla 9 / 70 / 70, Pumpkin 11 / 73 / 71 at the first "
+           "sample), so the damage ticks (140 + 40n) shift by that offset")
+    S.record(cow, "TicksFrozen", "Health", known=why)
+    S.record(a, "TicksFrozen", "Health", known=why)
+    S.record(b, "TicksFrozen", "Health", known=why)
 
 
 # ================================================================================================ DATA

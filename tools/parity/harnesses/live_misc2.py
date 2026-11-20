@@ -353,7 +353,9 @@ def d_portal_light(S):
     store(S, ps[0], 12, f"if block {PX} {PY} {PZ} minecraft:nether_portal")
     S.cmd("setblock %d %d %d torch" % S.abs(5, 0, 6), tick=4)
     LP = "if predicate {condition:\"minecraft:location_check\",predicate:{light:{light:{min:12}}}}"
-    store(S, ps[1], 13, LP, how="success", prefix="execute positioned %d %d %d run " % S.abs(5, 0, 7))
+    S.cmd(f"execute positioned %d %d %d run execute store success entity {U(ps[1])} AbsorptionAmount float 1 {LP}" % S.abs(5, 0, 7), tick=13)
+    S.record(ps[1], "AbsorptionAmount", mode="final",
+             known="vanilla's light engine runs on its own thread: nine ticks after the torch was placed vanilla's `light` predicate sometimes still reads the old level (round 5: vanilla 0, earlier runs 1); Pumpkin relights synchronously")
     S.cmd("setblock %d %d %d air" % S.abs(5, 0, 6), tick=16)
     store(S, ps[2], 20, LP, how="success", prefix="execute positioned %d %d %d run " % S.abs(5, 0, 7))
 

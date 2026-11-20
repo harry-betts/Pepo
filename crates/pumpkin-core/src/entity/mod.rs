@@ -583,8 +583,16 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         caller: &dyn EntityBase,
         lightning: &lightning::LightningBoltEntity,
     ) {
-        // Vanilla `Entity.thunderHit` hits entities with 5 damage and sets them on fire for 8 seconds.
-        self.set_on_fire_for(8.0);
+        // Vanilla `Entity.thunderHit`: `setRemainingFireTicks(remainingFireTicks + 1); if (remainingFireTicks == 0)
+        // igniteForSeconds(8)`. A vanilla entity that is not burning holds 0 (not -1 / -20 as Pumpkin's countdown), so the
+        // sum is 1 and the 8 s ignition never fires: the strike only leaves one tick of fire, then 5 damage.
+        {
+            let fire_ticks = &self.get_entity().fire_ticks;
+            fire_ticks.store(
+                fire_ticks.load(Ordering::Relaxed).max(0) + 1,
+                Ordering::Relaxed,
+            );
+        }
         let cause = lightning.get_cause();
         self.damage_with_context(
             caller,

@@ -664,12 +664,8 @@ impl TrackedEntity {
         let vel = self.entity.get_entity().velocity.load();
         if vel.length_squared() > 1e-4 {
             match player.client.as_ref() {
-                ClientPlatform::Java(client) => {
-                    let motion = CEntityVelocity::new(self.entity_id.into(), vel);
-                    if let Ok(data) = client.serialize_packet(&motion) {
-                        client.try_enqueue_packet(data);
-                    }
-                }
+                // Vanilla `ServerEntity.sendPairingData` sends no motion packet: the add-entity packet carries it.
+                ClientPlatform::Java(_) => {}
                 ClientPlatform::Bedrock(client) => {
                     let motion =
                         pumpkin_protocol::bedrock::client::set_actor_motion::CSetActorMotion {

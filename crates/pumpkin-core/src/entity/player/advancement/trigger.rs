@@ -171,18 +171,18 @@ impl Player {
         &self,
         trigger_type: &str,
         predicate_matcher: impl Fn(&CriterionConditions) -> bool,
-    ) {
+    ) -> bool {
         let to_finish = {
             let Ok(mut adv) = self.advancements.try_lock() else {
-                return;
+                return false;
             };
 
             let Some(listeners) = adv.active_listeners.get(trigger_type) else {
-                return;
+                return true;
             };
 
             if listeners.is_empty() {
-                return;
+                return true;
             }
 
             let mut matched = Vec::new();
@@ -193,11 +193,11 @@ impl Player {
             }
 
             if matched.is_empty() {
-                return;
+                return true;
             }
 
             let Some(player) = adv.player.upgrade() else {
-                return;
+                return true;
             };
 
             let mut awards = Vec::with_capacity(matched.len());
@@ -213,6 +213,7 @@ impl Player {
         for (player, advancement, award) in to_finish {
             PlayerAdvancement::finish_award(&player, advancement, award);
         }
+        true
     }
 
     /// Evaluates data-driven advancement triggers for the player.
@@ -228,6 +229,7 @@ impl Player {
                 let mut slots_empty = 0;
                 let mut slots_occupied = 0;
 
+                let mut inventory_readable = true;
                 if let Ok(main_inv) = self.inventory.main_inventory.try_read() {
                     for stack in main_inv.iter() {
                         if stack.is_empty() {
@@ -245,6 +247,9 @@ impl Player {
                         }
                     }
                 }
+                if self.inventory.main_inventory.try_read().is_err() {
+                    inventory_readable = false;
+                }
                 if let Ok(equipment) = self.inventory.entity_equipment.try_lock() {
                     for stack in equipment.equipment.values() {
                         if !stack.is_empty() {
@@ -257,13 +262,17 @@ impl Player {
                     }
                 }
 
-                self.trigger_criterion_event("minecraft:inventory_changed", |cond| match cond {
+                let delivered = self.trigger_criterion_event("minecraft:inventory_changed", |cond| match cond {
                     CriterionConditions::InventoryChanged(pred) => {
                         pred.matches(&inventory_items, slots_full, slots_empty, slots_occupied)
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
                 });
+                // a busy lock must not swallow the trigger: evaluate again next tick
+                if !delivered || !inventory_readable {
+                    self.inventory_changed.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
             }
 
             AdvancementTrigger::Location => {

@@ -336,10 +336,10 @@ impl VeinRules {
         if existing_id == Block::FIRE.id {
             return false;
         }
-        // Non-water fluids can't be replaced: the existing fluid state
-        // must be empty or water.
+        // Vanilla `fluidState.is(Fluids.WATER)`: only the source type passes, a flowing water block or any other
+        // fluid blocks the spread.
         if existing.to_state().is_liquid()
-            && !(existing_id == BlockId::WATER && level.sculk_is_water(placement_pos))
+            && !(existing_id == BlockId::WATER && level.sculk_is_water_source(placement_pos))
         {
             return false;
         }
