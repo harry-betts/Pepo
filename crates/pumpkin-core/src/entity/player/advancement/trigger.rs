@@ -174,6 +174,9 @@ impl Player {
     ) -> bool {
         let to_finish = {
             let Ok(mut adv) = self.advancements.try_lock() else {
+                if std::env::var_os("PARITY_TRACE").is_some() {
+                    eprintln!("[PARITY_TRACE adv] {} {trigger_type} lock busy", self.gameprofile.name);
+                }
                 return false;
             };
 
@@ -187,11 +190,24 @@ impl Player {
 
             let mut matched = Vec::new();
             for listener in listeners {
-                if predicate_matcher(&listener.conditions) {
+                // A criterion without conditions (`AdvancementCondition::Empty`, converted to `Tick`) matches every firing
+                // of its trigger (husbandry/root: any consumed item).
+                if (trigger_type != "minecraft:tick"
+                    && matches!(*listener.conditions, CriterionConditions::Tick))
+                    || predicate_matcher(&listener.conditions)
+                {
                     matched.push((listener.advancement, listener.criterion));
                 }
             }
 
+            if std::env::var_os("PARITY_TRACE").is_some() {
+                eprintln!(
+                    "[PARITY_TRACE adv] {} {trigger_type} listeners={} matched={:?}",
+                    self.gameprofile.name,
+                    listeners.len(),
+                    matched.iter().map(|(a, c)| format!("{}/{c}", a.id)).collect::<Vec<_>>()
+                );
+            }
             if matched.is_empty() {
                 return true;
             }

@@ -26,7 +26,7 @@ impl ViewerCountTrackerExt for ViewerCountTracker {
             entity.on_container_open(world, position);
             entity.on_viewer_count_update(world, position, 0, current);
             world.flush_synced_block_events();
-            return;
+            // the scheduled recheck keeps its timeline (vanilla `scheduleRecheck` does not reschedule)
         }
         if old != current {
             match (old, current) {

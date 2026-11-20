@@ -598,8 +598,12 @@ def m3_harvest_drops(S):
         S.at(t + 1, lambda T, s=slot: T.bot(bot).hotbar(s))
         S.at(t + 3, lambda T: T.bot(bot).dig(X, Y, Z, 1, 0))
         S.at(t + 10, lambda T: T.bot(bot).dig(X, Y, Z, 1, 2))
-    S.record(bot, "Inventory", mode="final")
-    S.watch(bot, None, "slot.39", "slot.40", "slot.41", "slot.42", "slot.43", S.blk(0, 0, 1), mode="final")
+    R = ("a mined block's drop leaves with a random velocity (`ItemEntity` spawn draw) and is collected only when it stays inside the "
+         "pickup box: which of the stacks reach the bot differs from run to run on both servers (vanilla lacked the cobblestone in round 6, "
+         "Pumpkin in round 5)")
+    S.record(bot, "Inventory", mode="final", known=R)
+    S.watch(bot, None, "slot.39", "slot.40", "slot.41", "slot.42", "slot.43", mode="final", known=R)
+    S.watch(bot, None, S.blk(0, 0, 1), mode="final")
 
 
 def m3_map_clone(S):

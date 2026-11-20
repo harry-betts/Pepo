@@ -1115,68 +1115,52 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         };
 
         if is_abstract_minecart {
+            // Vanilla `OldMinecartBehavior.pushAndPickupEntities`: the box is inflated by 0.2 horizontally; a rideable
+            // cart that moves (horizontal speed^2 >= 0.01) picks up non-vehicle riders and gets everything else to
+            // push itself (`other.push(cart)`); any other cart pushes the minecarts it touches (`cart.push(other)`).
             let is_vehicle = self.is_vehicle();
-
-            if is_rideable_minecart && !is_vehicle {
-                let pickup_bb = entity_bb.expand(0.2, 0.0, 0.2);
-                let other_entities = world.get_entities_at_box(&pickup_bb);
-
-                for other in other_entities {
-                    if other.get_entity().entity_id != self_entity.entity_id {
-                        let other_type = other.get_entity().entity_type.id;
-                        let is_iron_golem = other_type == EntityType::IRON_GOLEM.id;
-                        let is_other_minecart = is_minecart_fn(other_type);
-
-                        if !is_iron_golem
-                            && !is_other_minecart
-                            && !other.is_passenger()
-                            && other.is_pushable()
-                            && other.get_entity().riding_cooldown.load(Relaxed) == 0
+            let v = self_entity.velocity.load();
+            let moving = v.x * v.x + v.z * v.z >= 0.01;
+            let box_ = entity_bb.expand(0.200_000_002_98, 0.0, 0.200_000_002_98);
+            let mut others = world.get_entities_at_box(&box_);
+            others.extend(
+                world
+                    .get_players_at_box(&box_)
+                    .into_iter()
+                    .map(|p| p as Arc<dyn EntityBase>),
+            );
+            if is_rideable_minecart && moving {
+                for other in others {
+                    let oe = other.get_entity();
+                    if oe.entity_id == self_entity.entity_id || !other.is_pushable() {
+                        continue;
+                    }
+                    let other_type = oe.entity_type.id;
+                    if other.get_player().is_none()
+                        && other_type != EntityType::IRON_GOLEM.id
+                        && !is_minecart_fn(other_type)
+                        && !is_vehicle
+                        && !other.is_passenger()
+                    {
+                        if oe.riding_cooldown.load(Relaxed) == 0
                             && let Some(self_arc) = world.get_entity_by_id(self_entity.entity_id)
                         {
                             self_entity.add_passenger(self_arc, other.clone());
                             picked_up = true;
-                            break;
                         }
+                    } else {
+                        other.push(dyn_self);
                     }
                 }
-            }
-
-            let push_bb = entity_bb.expand(1.0e-7, 1.0e-7, 1.0e-7);
-
-            let other_entities = world.get_entities_at_box(&push_bb);
-            for other in other_entities {
-                if other.get_entity().entity_id != self_entity.entity_id {
-                    let other_type = other.get_entity().entity_type.id;
-                    let is_other_minecart = is_minecart_fn(other_type);
-                    let is_iron_golem = other_type == EntityType::IRON_GOLEM.id;
-
-                    if is_rideable_minecart {
-                        if (is_iron_golem
-                            || is_other_minecart
-                            || is_vehicle
-                            || !other.get_entity().has_vehicle())
-                            && other.is_pushable()
-                        {
-                            dyn_self.push(other.as_ref());
-                            pushed = true;
-                        }
-                    } else if !self.has_passenger(other.as_ref())
+            } else {
+                for other in others {
+                    if other.get_entity().entity_id != self_entity.entity_id
+                        && !self.has_passenger(other.as_ref())
                         && other.is_pushable()
-                        && is_other_minecart
+                        && is_minecart_fn(other.get_entity().entity_type.id)
                     {
                         dyn_self.push(other.as_ref());
-                        pushed = true;
                     }
-                }
-            }
-
-            let players = world.get_players_at_box(&push_bb);
-            for player in players {
-                if player.get_entity().entity_id != self_entity.entity_id && is_rideable_minecart {
-                    dyn_self.push(player.as_ref());
-                    pushed = true;
-                    // Non-rideable minecarts (hoppers, chests) do not push players in vanilla.
                 }
             }
         } else {
@@ -6609,8 +6593,11 @@ impl EntityBase for Entity {
 
                 self.fire_ticks.store(fire_ticks - 1, Ordering::Relaxed);
             }
-        } else if self.entity_type.id == EntityType::PLAYER.id {
-            // vanilla `Entity.baseTick`: `if (remainingFireTicks <= 0) setRemainingFireTicks(-getFireImmuneTicks())`
+        } else if self.entity_type.id == EntityType::PLAYER.id
+            && !self.no_physics.load(Ordering::Relaxed)
+        {
+            // vanilla `Entity.applyEffectsFromBlocks`: `if (!isOnFire() ...) setRemainingFireTicks(-getFireImmuneTicks())`;
+            // a spectator is not affected by blocks, so its counter stays at the 0 it was loaded with.
             self.fire_ticks.store(-20, Ordering::Relaxed);
         }
 

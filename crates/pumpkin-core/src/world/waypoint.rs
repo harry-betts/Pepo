@@ -136,11 +136,13 @@ pub fn set_icon(source: Uuid, style: Option<Option<String>>, color: Option<Optio
 }
 
 fn send(receiver: &Player, op: WaypointOperation, source: Uuid, target: WaypointTarget) {
+    // an untrack carries an empty waypoint (default icon, no target)
     let icon = ICONS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .as_ref()
-        .and_then(|m| m.get(&source).cloned());
+        .and_then(|m| m.get(&source).cloned())
+        .filter(|_| op != WaypointOperation::Untrack);
     let packet = match &icon {
         Some((style, color)) => CWaypoint::with_target(
             op,

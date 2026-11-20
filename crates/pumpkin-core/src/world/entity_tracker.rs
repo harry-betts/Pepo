@@ -43,6 +43,14 @@ use crate::world::World;
 use crate::world::chunker::get_view_distance;
 
 /// Vanilla `VecDeltaCodec.encode`: Java `Math.round` on the 1/4096
+/// Boats, minecarts and thrown projectiles: vanilla syncs these every tick, observed with their state after the
+/// entity's own tick of the same game tick (the other entities show the state of the previous tick).
+fn syncs_after_tick(name: &str) -> bool {
+    name.ends_with("_boat")
+        || name.ends_with("_raft")
+        || name.ends_with("minecart")
+}
+
 fn encode_pos(value: f64) -> i64 {
     (value * 4096.0 + 0.5).floor() as i64
 }
@@ -606,6 +614,16 @@ impl TrackedEntity {
 
     #[allow(clippy::too_many_lines)]
     pub fn add_pairing(&self, player: &Arc<Player>) {
+        tracing::debug!(
+            "pairing entity {} ({}) with {}: living={} equipment_lock_ok={}",
+            self.entity_id,
+            self.entity.get_entity().entity_type.resource_name,
+            player.gameprofile.name,
+            self.entity.get_living_entity().is_some(),
+            self.entity
+                .get_living_entity()
+                .is_some_and(|l| l.entity_equipment.try_lock().is_ok()),
+        );
         player.client.try_enqueue_spawn_packet(&self.entity);
         player.try_restore_vehicle(&self.entity);
 
@@ -696,6 +714,15 @@ impl TrackedEntity {
             }
         }
 
+        if crate::parity_trace() && self.entity.get_living_entity().is_some() {
+            eprintln!(
+                "[PARITY_TRACE pairing] entity={} type={} player={} java={}",
+                self.entity_id,
+                self.entity.get_entity().entity_type.resource_name,
+                player.gameprofile.name,
+                matches!(player.client.as_ref(), ClientPlatform::Java(_))
+            );
+        }
         // Vanilla `ServerEntity.sendPairingData`: a living entity's syncable attribute instances (a mob's movement speed)
         if self.entity.get_player().is_none()
             && let Some(living) = self.entity.get_living_entity()
@@ -758,6 +785,15 @@ impl TrackedEntity {
                     ))
                 })
                 .collect();
+            if crate::parity_trace() {
+                eprintln!(
+                    "[PARITY_TRACE pairing_attributes] entity={} type={} player={} properties={}",
+                    self.entity_id,
+                    self.entity.get_entity().entity_type.resource_name,
+                    player.gameprofile.name,
+                    properties.len()
+                );
+            }
             if !properties.is_empty() {
                 let packet = CUpdateAttributes::new(self.entity_id.into(), properties);
                 if let Ok(data) = client.serialize_packet(&packet) {
@@ -1397,6 +1433,21 @@ impl EntityTracker {
         }
     }
 
+    /// `update_all` leaves boats and minecarts out; they sync after the entities ticked.
+    pub fn send_vehicle_changes(&self, world: &World) {
+        let tracked_entities: Vec<Arc<TrackedEntity>> = self
+            .entity_map
+            .iter()
+            .filter(|entry| {
+                syncs_after_tick(entry.value().entity.get_entity().entity_type.resource_name)
+            })
+            .map(|entry| entry.value().clone())
+            .collect();
+        tracked_entities
+            .par_iter()
+            .for_each(|tracked| tracked.send_changes(world));
+    }
+
     pub fn update_all(&self, world: &World) {
         let players = world.players.load();
         let all_snapshots: Vec<PlayerViewSnapshot<'_>> = players
@@ -1459,6 +1510,9 @@ impl EntityTracker {
 
         tracked_entities.par_iter().for_each(|tracked| {
             if tracked.entity.get_player().is_none() {
+                if syncs_after_tick(tracked.entity.get_entity().entity_type.resource_name) {
+                    return;
+                }
                 tracked.send_changes(world);
             } else {
                 if let Some(living) = tracked.entity.get_living_entity() {

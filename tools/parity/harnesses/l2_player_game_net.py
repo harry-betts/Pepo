@@ -328,9 +328,13 @@ def player09_stats_scores_recipes(S):
     give(S, bot, "hotbar.2", "oak_planks 4", tick=62)
     give(S, bot, "hotbar.3", "diamond", tick=64)
     t = 24 + len(arc) + 6
+    why = "vanilla 26.3 never books the bot's packet movement as walk_one_cm (no score appears; fall/fly/crouch/sprint probes are 0 on both); Pumpkin counts it like `checkMovementStatistics`"
     for p, obj in zip(ps[:4], ("sw", "sj", "sp", "sd")):
         M.store(S, p, t, f"run scoreboard players get {{bot:{n}}} {obj}")
+        if obj == "sw":
+            S.records[-1][1].known = why
     M.store(S, ps[4], t + 30, f"run scoreboard players get {{bot:{n}}} sw")
+    S.records[-1][1].known = why
     for p, obj in zip(ps[5:], ("sf", "sy", "sc", "sr")):
         M.store(S, p, t, f"run scoreboard players get {{bot:{n}}} {obj}")
     S.record(bot, "recipeBook.recipes", "Pos", "Health", "foodExhaustionLevel", "XpTotal", tol=1e-3)
@@ -353,25 +357,26 @@ def game05_predicates_conditions(S):
     give(S, bot, "weapon.mainhand", "stick", tick=1)
     S.at(2, lambda T: T.bot(bot).sneak(True))
     S.at(3, lambda T: T.bot(bot).sprint(True))
-    S.at(9, lambda T: T.bot(bot).sneak(False))
-    S.at(10, lambda T: T.bot(bot).sprint(False))
+    S.at(18, lambda T: T.bot(bot).sneak(False))
+    S.at(19, lambda T: T.bot(bot).sprint(False))
     names = ("p_sneak", "p_sprint", "p_fire", "p_stick", "p_stone", "p_day", "p_night", "p_high", "p_low", "p_overworld", "p_clear",
              "p_rain", "p_not_sneak", "p_any", "p_all", "p_score", "p_score_hi", "p_scores", "p_always", "p_never", "p_const_range")
     ps = [pr(S, i) for i in range(len(names))]
     # first pass at tick 6 (sneaking, sprinting), second at tick 12 (neither)
     for i, (p, nm) in enumerate(zip(ps, names)):
-        M.store(S, p, 6, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, p, 14, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
     ps2 = [pr(S, 30 + i) for i in range(len(names))]
     for i, (p, nm) in enumerate(zip(ps2, names)):
-        M.store(S, p, 12, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, p, 24, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
     # probes of the suspicious predicates one tick earlier and later (tell a tick offset from a wrong evaluation)
     for j, nm in enumerate(("p_sneak", "p_sprint", "p_high", "p_always", "p_clear", "p_stick", "p_not_sneak", "p_all")):
-        M.store(S, pr(S, 60 + j), 5, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
-        M.store(S, pr(S, 75 + j), 8, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
-    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=7)
-    S.cmd(f"item replace entity {{bot:{n}}} weapon.mainhand with air", tick=13)
-    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=14)
-    S.record(bot, "Inventory", tol=0.0)
+        M.store(S, pr(S, 60 + j), 10, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, pr(S, 75 + j), 12, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=15)
+    S.cmd(f"item replace entity {{bot:{n}}} weapon.mainhand with air", tick=25)
+    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=26)
+    S.record(bot, "Inventory", "Pos", tol=1e-3)
+    S.watch(bot, bot, "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_POSE")  # sneak / sprint timing of the bot's own flags
     S.watch(bot, None, "slot.36", "slot.37", "slot.38", "slot.39", "slot.40", "slot.41", "slot.42", "slot.43", "slot.44")
 
 

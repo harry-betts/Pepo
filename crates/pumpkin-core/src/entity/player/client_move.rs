@@ -216,7 +216,8 @@ impl Player {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .is_some()
         {
-            self.apply_and_broadcast_look(requested);
+            // vanilla `absSnapRotationTo`: the tracker reports the new rotation with the next sendChanges
+            self.apply_look(requested);
             return ClientMoveOutcome::Ignored;
         }
 
@@ -247,7 +248,9 @@ impl Player {
 
         if self.sleeping_since.load().is_some()
             && let Some(pos) = target
-            && (pos - last_pos).length_squared() > 1.0
+            // vanilla `handlePlayerPositionChange`: measured from `firstGood` (position at the start of the tick), so a
+            // reply sent from the pre-sleep position in the tick the player went to bed is teleported back again
+            && (pos - self.first_good_pos.load()).length_squared() > 1.0
         {
             self.reject_client_move();
             return ClientMoveOutcome::Rejected;

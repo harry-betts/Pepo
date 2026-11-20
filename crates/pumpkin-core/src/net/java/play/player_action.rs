@@ -251,11 +251,18 @@ impl JavaClient {
                         return;
                     }
 
-                    // Vanilla 26.3 (observed on the oracle server): a finish for the current destroy target breaks
-                    // the block at once, whatever the server-side progress is (haste, fatigue and no effect alike).
-                    player.stop_mining();
-                    player.break_block(&location);
-                    self.sync_block_state_to_client(&world, location);
+                    // Vanilla `STOP_DESTROY_BLOCK`: the block breaks at once only when the server-side progress
+                    // (`getDestroyProgress * (ticksSpent + 1)`) reached 0.7; otherwise the finish is kept as a delayed destroy
+                    // that `tick_delayed_destroy` completes when the progress reaches 1.0.
+                    let ticks_spent = player.tick_counter.load(Ordering::Relaxed)
+                        - player.start_mining_time.load(Ordering::Relaxed);
+                    if speed * (ticks_spent + 1) as f32 >= 0.7 {
+                        player.stop_mining();
+                        player.break_block(&location);
+                        self.sync_block_state_to_client(&world, location);
+                    } else {
+                        player.start_delayed_destroy(location);
+                    }
 
                     self.update_sequence(player_action.sequence.0);
                 }

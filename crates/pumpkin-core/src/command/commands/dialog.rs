@@ -48,6 +48,58 @@ static REGISTRY_ERROR: LiteralCommandErrorType = LiteralCommandErrorType::new(
     "Registry-defined dialogs are not yet supported. Please specify the dialog inline using SNBT.",
 );
 
+fn tag_is(tag: &pumpkin_nbt::tag::NbtTag, value: f64) -> bool {
+    use pumpkin_nbt::tag::NbtTag;
+    match tag {
+        NbtTag::Byte(v) => f64::from(*v) == value,
+        NbtTag::Short(v) => f64::from(*v) == value,
+        NbtTag::Int(v) => f64::from(*v) == value,
+        NbtTag::Long(v) => *v as f64 == value,
+        NbtTag::Float(v) => f64::from(*v) == value,
+        NbtTag::Double(v) => *v == value,
+        _ => false,
+    }
+}
+
+/// Vanilla re-encodes a dialog through its codec before sending it, which drops every field that equals its default
+/// (`columns` 2, input and message `width` 200, an item stack `count` of 1). Do the same so the bytes agree.
+fn drop_default_fields(compound: &mut pumpkin_nbt::compound::NbtCompound) {
+    use pumpkin_nbt::tag::NbtTag;
+    let kind = compound.get_string("type").map(str::to_owned);
+    match kind.as_deref() {
+        Some("minecraft:multi_action" | "minecraft:server_links" | "minecraft:dialog_list") => {
+            if compound.get("columns").is_some_and(|t| tag_is(t, 2.0)) {
+                compound.child_tags.remove("columns");
+            }
+        }
+        Some(
+            "minecraft:text" | "minecraft:number_range" | "minecraft:single_option"
+            | "minecraft:plain_message",
+        ) => {
+            if compound.get("width").is_some_and(|t| tag_is(t, 200.0)) {
+                compound.child_tags.remove("width");
+            }
+        }
+        _ => {}
+    }
+    if compound.get_string("id").is_some() && compound.get("count").is_some_and(|t| tag_is(t, 1.0)) {
+        compound.child_tags.remove("count");
+    }
+    for tag in compound.child_tags.values_mut() {
+        match tag {
+            NbtTag::Compound(c) => drop_default_fields(c),
+            NbtTag::List(list) => {
+                for item in list {
+                    if let NbtTag::Compound(c) = item {
+                        drop_default_fields(c);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 struct DialogShowExecutor;
 
 impl CommandExecutor for DialogShowExecutor {
@@ -58,7 +110,9 @@ impl CommandExecutor for DialogShowExecutor {
         match dialog_arg {
             DialogArg::Nbt(compound) => {
                 let count = targets.len();
-                let dialog_nbt = DialogNBT::from_nbt(compound);
+                let mut compound = compound.clone();
+                drop_default_fields(&mut compound);
+                let dialog_nbt = DialogNBT::from_nbt(&compound);
                 let packet = CPlayShowDialog::new(IdOr::Value(dialog_nbt));
 
                 for player in &targets {

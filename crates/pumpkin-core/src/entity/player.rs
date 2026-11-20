@@ -280,7 +280,7 @@ use pumpkin_protocol::codec::var_ulong::VarULong;
 use pumpkin_protocol::java::client::play::{
     Animation, CAcknowledgeBlockChange, CActionBar, CAwardStats, CBlockUpdate, CChangeDifficulty,
     CCloseContainer, CCombatDeath, CCustomPayload, CDisguisedChatMessage, CEntityAnimation,
-    CEntityPositionSync, CEntityVelocity, CGameEvent, CHurtAnimation, CItemCooldown, CMapItemData,
+    CEntityVelocity, CGameEvent, CHurtAnimation, CItemCooldown, CMapItemData,
     COpenBook, COpenMountScreen, COpenScreen, COpenSignEditor, CParticle, CPlayServerLinks,
     CPlayerAbilities, CPlayerInfoUpdate, CPlayerPosition, CRespawn,
     CSetCamera, CSetContainerContent, CSetContainerProperty, CSetContainerSlot, CSetCursorItem,
@@ -622,6 +622,8 @@ pub struct Player {
     pub levitation_start_y: AtomicCell<Option<f64>>,
     /// The player's sleep status
     pub sleeping_since: AtomicCell<Option<u8>>,
+    /// Vanilla `ServerGamePacketListenerImpl.firstGoodX/Y/Z`: the position at the start of the current tick.
+    pub first_good_pos: AtomicCell<Vector3<f64>>,
     /// Head position of the bed the player is currently sleeping in.
     pub sleeping_bed_pos: AtomicCell<Option<BlockPos>>,
     /// Whether the player is ignored when calculating the percentage of sleeping players needed to skip the night.
@@ -931,7 +933,10 @@ impl Player {
         ));
         // Vanilla `Entity.invulnerable` stays false for creative/spectator (`abilities.invulnerable`
         // covers damage), and the fire counter idles at `-getFireImmuneTicks()` (20 for players).
-        living_entity.entity.fire_ticks.store(-20, Ordering::Relaxed);
+        living_entity.entity.fire_ticks.store(
+            if gamemode == GameMode::Spectator { 0 } else { -20 },
+            Ordering::Relaxed,
+        );
         living_entity
             .entity
             .no_physics
@@ -1027,6 +1032,7 @@ impl Player {
             entered_nether_position: std::sync::Mutex::new(None),
             levitation_start_y: AtomicCell::new(None),
             sleeping_since: AtomicCell::new(None),
+            first_good_pos: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
             sleeping_bed_pos: AtomicCell::new(None),
             sleeping_ignored: AtomicBool::new(false),
             // We want this to be an impossible watched section so that `chunker::update_position`
@@ -3426,6 +3432,7 @@ impl Player {
         }
 
         self.try_bedrock_spawn();
+        self.first_good_pos.store(self.living_entity.entity.pos.load());
         self.tick_counter.fetch_add(1, Ordering::Relaxed);
         self.living_entity
             .entity
@@ -3506,10 +3513,11 @@ impl Player {
             self.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::Location,
             );
-            self.trigger_advancement(
-                crate::entity::player::advancement::trigger::AdvancementTrigger::Tick,
-            );
         }
+        // vanilla `ServerPlayer.tick` fires `CriteriaTriggers.TICK` every tick (a failed join-time grant is retried)
+        self.trigger_advancement(
+            crate::entity::player::advancement::trigger::AdvancementTrigger::Tick,
+        );
         // Vanilla PlayerList.tick: tab list latency column is refreshed every 600 ticks from the keep-alive ping.
         if self.tick_counter.load(Ordering::Relaxed) % 600 == 599 {
             self.set_tab_list_latency(i32::try_from(self.ping.load(Ordering::Relaxed)).unwrap_or(i32::MAX));
@@ -5178,6 +5186,12 @@ impl Player {
                 );
                 if let Ok(data) = client.serialize_packet(&packet) {
                     client.try_enqueue_packet(data);
+                    if crate::parity_trace() {
+                        eprintln!(
+                            "[PARITY_TRACE teleport] {} id={teleport_id} pos={position:?} yaw={yaw}",
+                            self.gameprofile.name
+                        );
+                    }
                 }
             }
             ClientPlatform::Bedrock(client) => {
@@ -8262,21 +8276,9 @@ impl EntityBase for Player {
             // Same world
             let yaw = yaw.unwrap_or_else(|| self.living_entity.entity.yaw.load());
             let pitch = pitch.unwrap_or_else(|| self.living_entity.entity.pitch.load());
+            // Vanilla sends nothing to the viewers here: `ServerEntity.sendChanges` reports the new position
+            // (a relative move, or an absolute sync when the delta overflows or the ground flag flips).
             self.request_teleport(position, yaw, pitch);
-            let entity = self.get_entity();
-            let chunk_pos = entity.chunk_pos.load();
-            entity.world.load().broadcast_to_chunk_except(
-                chunk_pos,
-                &[self.living_entity.entity.entity_uuid],
-                &CEntityPositionSync::new(
-                    self.living_entity.entity.entity_id.into(),
-                    position,
-                    Vector3::new(0.0, 0.0, 0.0),
-                    yaw,
-                    pitch,
-                    entity.on_ground.load(Ordering::SeqCst),
-                ),
-            );
         } else if let Some(player_arc) = self.world().get_player_by_uuid(self.gameprofile.id) {
             self.spawn_task(async move {
                 player_arc.teleport_world(world, position, yaw, pitch).await;

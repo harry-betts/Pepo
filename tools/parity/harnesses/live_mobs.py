@@ -281,7 +281,7 @@ def mob03d_creeper_fears_cat(S):
     S.summon("cat", 0.5, 0, 2.5, f"{P},NoAI:1b")
     c = S.summon("creeper", 0.5, 0, 6.5, f"{P},Rotation:[180f,0f]")
     S.record(c, "Pos[2]", mode="final", tol=3.0, known=KI_RANDOM)
-    S.record(bot, "Health", mode="changed")
+    S.record(bot, "Health", mode="changed", known=KI_RANDOM)
 
 
 def mob03e_creeper_disc(S):

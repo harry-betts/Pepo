@@ -63,8 +63,36 @@ impl PlacedFeature {
         }) else {
             return false;
         };
+        // A `ProtoChunk` used as a generation cache wraps x/z with `& 15`, so a feature that reaches over the chunk edge
+        // (sculk spreading, ancient city sequence / overlay) would read and write the wrong columns. Sculk patches run on
+        // the bounds-aware view; sequences and overlays are walked here so their patch member takes that path.
         if let ConfiguredFeature::SculkPatch(feature) = feature {
             feature.generate_in_proto_chunk(chunk, random, pos)
+        } else if let ConfiguredFeature::Sequence(sequence) = feature {
+            for wrapper in &sequence.features {
+                let (name, placed) = match wrapper {
+                    PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                    PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
+                };
+                if !placed.is_some_and(|placed| {
+                    placed.generate_in_proto_chunk(chunk, block_registry, name, random, pos)
+                }) {
+                    return false;
+                }
+            }
+            true
+        } else if let ConfiguredFeature::Overlay(overlay) = feature {
+            let mut any = false;
+            for wrapper in &overlay.features {
+                let (name, placed) = match wrapper {
+                    PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                    PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
+                };
+                if let Some(placed) = placed {
+                    any |= placed.generate_in_proto_chunk(chunk, block_registry, name, random, pos);
+                }
+            }
+            any
         } else {
             let min_y = chunk.generation_bottom_y();
             let height = chunk.generation_height();

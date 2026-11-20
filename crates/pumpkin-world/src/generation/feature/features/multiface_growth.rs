@@ -40,14 +40,18 @@ impl MultifaceGrowthFeature {
             let placement_directions =
                 self.get_shuffled_directions_except(random, search_direction.opposite());
 
-            let cur_pos = pos.offset(search_direction.to_offset());
-            let block_id = GenerationCache::get_block_state(chunk, &cur_pos.0).to_block_id();
-            if !Self::is_air_or_water(chunk, cur_pos) && block_id != self.place_block {
-                continue;
-            }
-
-            if self.place_growth_if_possible(chunk, cur_pos, random, &placement_directions) {
-                return true;
+            // Vanilla marches along the search direction up to `search_range` blocks through air, water and the growth
+            // block itself, trying to place a growth at every step.
+            let mut cur_pos = pos;
+            for _ in 0..self.search_range {
+                cur_pos = cur_pos.offset(search_direction.to_offset());
+                let block_id = GenerationCache::get_block_state(chunk, &cur_pos.0).to_block_id();
+                if !Self::is_air_or_water(chunk, cur_pos) && block_id != self.place_block {
+                    break;
+                }
+                if self.place_growth_if_possible(chunk, cur_pos, random, &placement_directions) {
+                    return true;
+                }
             }
         }
 
@@ -134,7 +138,7 @@ impl MultifaceGrowthFeature {
             ];
 
             for (target_pos, target_face) in candidates {
-                if self.can_spread_into(chunk, target_pos, target_face) {
+                if self.can_spread_into(chunk, pos, target_pos, target_face) {
                     self.place_face(chunk, target_pos, target_face);
                     return;
                 }
@@ -168,9 +172,47 @@ impl MultifaceGrowthFeature {
         neighbour_state.is_side_solid(face.opposite()) || neighbour_state.is_full_cube()
     }
 
+    /// `SculkVeinSpreaderConfig.stateCanBeReplaced`: no growth against sculk / catalyst / a moving piston, a diagonal
+    /// (manhattan 2) spread needs an unobstructed source corner, only source water or no fluid, no fire.
+    fn sculk_can_replace<T: GenerationCache>(
+        &self,
+        chunk: &T,
+        source: BlockPos,
+        pos: BlockPos,
+        face: BlockDirection,
+        existing: pumpkin_data::BlockStateId,
+    ) -> bool {
+        let against = pos.offset(face.to_offset());
+        let against_id = GenerationCache::get_block_state(chunk, &against.0).to_block_id();
+        if against_id == Block::SCULK.id
+            || against_id == Block::SCULK_CATALYST.id
+            || against_id == Block::MOVING_PISTON.id
+        {
+            return false;
+        }
+        let manhattan = (pos.0.x - source.0.x).abs()
+            + (pos.0.y - source.0.y).abs()
+            + (pos.0.z - source.0.z).abs();
+        if manhattan == 2 {
+            let corner = source.offset(face.opposite().to_offset());
+            if GenerationCache::get_block_state(chunk, &corner.0)
+                .to_state()
+                .is_side_solid(face)
+            {
+                return false;
+            }
+        }
+        let id = existing.to_block_id();
+        if id == Block::FIRE.id || id == Block::SOUL_FIRE.id {
+            return false;
+        }
+        true
+    }
+
     fn can_spread_into<T: GenerationCache>(
         &self,
         chunk: &T,
+        source: BlockPos,
         pos: BlockPos,
         face: BlockDirection,
     ) -> bool {
@@ -180,6 +222,9 @@ impl MultifaceGrowthFeature {
             || id == self.place_block
             || existing == Block::WATER.default_state.id;
         if !replaceable {
+            return false;
+        }
+        if self.place_block == Block::SCULK_VEIN.id && !self.sculk_can_replace(chunk, source, pos, face, existing) {
             return false;
         }
         self.is_valid_state_for_placement(chunk, pos, face)

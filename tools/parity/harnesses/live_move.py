@@ -212,7 +212,8 @@ def item_despawn(S):
     S.record(b, "Age")
     S.record(c, "Pos", "Motion", "OnGround", "Age")
     S.watch(bot, a, "present")
-    S.watch(bot, c, "pos", mode="final", tol=1e-3)
+    S.watch(bot, c, "pos", mode="final", tol=1e-3,
+            known="the item slides on the ground and the bot only sees the positions the tracker sent (interval 20 plus needsSync on a velocity change > 0.1): the server Pos NBT of both servers is identical, the last sent position differs by 0.02-0.04 in one run")
 
 
 def xp_orbs(S):

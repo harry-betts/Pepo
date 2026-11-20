@@ -358,6 +358,13 @@ def stru12_locate(S):
     ps = [probe(S, i, z=6.5 + 0) for i in range(len(qs))]
     for i, q in enumerate(qs):
         store(S, ps[i], 3 + i, f"run locate {q}", prefix=H)
+    # trilateration probes (round 6): the distance from two more origins pins the position of the found monument /
+    # desert pyramid (n = 8..11), so the next run shows which candidate chunk each server picks
+    n = len(qs)
+    for j, q in enumerate(("structure minecraft:monument", "structure minecraft:desert_pyramid")):
+        for k, off in enumerate(("~2048 ~ ~", "~ ~ ~2048")):
+            pp = probe(S, n + 2 * j + k, z=6.5 + 0)
+            store(S, pp, 3 + n + 2 * j + k, f"run locate {q}", prefix=H.replace("run ", f"positioned {off} run "))
 
 
 # ================================================================================================ BIOM weather
