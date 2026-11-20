@@ -163,7 +163,8 @@ def world16_weather_and_daylight(S):
     for i, t in enumerate((23, 24, 25)):
         mask_probe(S, probe(S, i), t, [("", rain)])
     for i, t in enumerate((130, 131, 132)):
-        mask_probe(S, probe(S, 3 + i), t, [("", thunder)])
+        mask_probe(S, probe(S, 3 + i), t, [("", thunder)],
+                   known="KNOWN_ISSUES l2 round 3 (d): vanilla runs the level's weather tick before the console commands of a tick, Pumpkin after them, so `thunderLevel * rainLevel > 0.9` turns true one probe tick later (rain crossing matches because its probes straddle the phase)")
     for i, t in enumerate((60, 120, 200)):
         p = probe(S, 6 + i)
         S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=t)
@@ -209,6 +210,9 @@ def world12_forceload_lifecycle(S):
 
 
 # ================================================================================================ WORLD-13
+LIGHT_KNOWN = "KNOWN_ISSUES 30a / WORLD-13: Pumpkin's light engine does not show the relight of the 2nd..6th edit (torch removal, glowstone, partition, skylight shaft) 3 ticks after it (probe bits 0 where vanilla has the new level); the first edit matches; light engine rework open"
+
+
 def world13_light_propagation_and_updates(S):
     """WORLD-13. Light levels in an enclosed 13x9x13 room (no sky light) read with `light` predicates (min = max = the level
     vanilla computes: torch 14 minus Manhattan distance, glowstone 15, a partition wall blocks it, a skylight shaft gives 15
@@ -228,17 +232,17 @@ def world13_light_propagation_and_updates(S):
     mask_probe(S, probe(S, 0), 6, [lv(-4, 0, 0, 14), lv(-3, 0, 0, 13), lv(-2, 0, 0, 12), lv(-1, 0, 0, 11), lv(1, 0, 0, 9),
                                    lv(4, 0, 0, 6), lv(6, 0, 0, 4), lv(-2, 0, 3, 9), lv(-4, 5, 0, 9), lv(-4, 8, 0, 6)])
     S.cmd("setblock %d %d %d minecraft:air" % S.abs(-4, 0, 0), tick=8)
-    mask_probe(S, probe(S, 1), 11, [lv(-4, 0, 0, 0), lv(-3, 0, 0, 0), lv(1, 0, 0, 0), lv(6, 0, 0, 0)])
+    mask_probe(S, probe(S, 1), 11, [lv(-4, 0, 0, 0), lv(-3, 0, 0, 0), lv(1, 0, 0, 0), lv(6, 0, 0, 0)], known=LIGHT_KNOWN)
     S.cmd("setblock %d %d %d minecraft:glowstone" % S.abs(4, 3, 4), tick=13)
     mask_probe(S, probe(S, 2), 16, [lv(4, 3, 3, 14), lv(4, 3, 0, 11), lv(-2, 3, 4, 9), lv(4, 4, 4, 14), lv(0, 3, 4, 11),
-                                    lv(4, 0, 4, 12), lv(-6, 3, 4, 5)])
+                                    lv(4, 0, 4, 12), lv(-6, 3, 4, 5)], known=LIGHT_KNOWN)
     S.cmd("fill %d %d %d %d %d %d minecraft:stone" % (*S.abs(2, 0, -6), *S.abs(2, 8, 6)), tick=18)
-    mask_probe(S, probe(S, 3), 21, [lv(3, 3, 4, 14), lv(1, 3, 4, 0), lv(-2, 3, 4, 0), lv(3, 3, 0, 10)])
+    mask_probe(S, probe(S, 3), 21, [lv(3, 3, 4, 14), lv(1, 3, 4, 0), lv(-2, 3, 4, 0), lv(3, 3, 0, 10)], known=LIGHT_KNOWN)
     S.cmd("setblock %d %d %d minecraft:air" % S.abs(0, 9, 0), tick=24)
     mask_probe(S, probe(S, 4), 28, [lv(0, 8, 0, 15), lv(0, 0, 0, 15), lv(0, 4, 0, 15), lv(1, 0, 0, 14), lv(-1, 0, 0, 14),
-                                    lv(0, 0, 1, 14), lv(-3, 0, 0, 12), lv(1, 8, 0, 14)])
+                                    lv(0, 0, 1, 14), lv(-3, 0, 0, 12), lv(1, 8, 0, 14)], known=LIGHT_KNOWN)
     S.cmd("setblock %d %d %d minecraft:stone" % S.abs(0, 9, 0), tick=32)
-    mask_probe(S, probe(S, 5), 36, [lv(0, 8, 0, 0), lv(0, 0, 0, 0), lv(1, 0, 0, 0)])
+    mask_probe(S, probe(S, 5), 36, [lv(0, 8, 0, 0), lv(0, 0, 0, 0), lv(1, 0, 0, 0)], known=LIGHT_KNOWN)
 
 
 # ================================================================================================ WORLD-14
@@ -312,7 +316,8 @@ def world01_custom_dimensions_flat_debug(S):
     S.cmd(f"{F}tp {{bot:Wc}} 0.5 4 0.5", tick=16)
     S.record(bot, "Dimension", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
     S.record(bot, "Pos", tol=1e-3, mode="final", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
-    S.watch(bot, None, events=("respawn", "player_position", "game_event"))
+    S.watch(bot, None, events=("respawn", "player_position", "game_event"),
+            event_known=("event only", "KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08): the teleport into `parity:flat_test` never happens, so no respawn / player_position / game_event follows"))
 
 
 SCENARIOS = [

@@ -995,7 +995,8 @@ def _near_filter(ev, s):
     """`Scenario.near_events`: keep block change packets within the radius of the scenario origin only (and none at
     ticks 0-1: the arena the harness builds in the setup reaches Pumpkin bots as block updates there)."""
     r = s.near_events
-    inside = lambda p: abs(p[0] - s.ox) <= r and abs(p[2] - s.oz) <= r  # noqa: E731
+    # (terrain far below or above the arena is noise as well: the box is cubic around the arena floor)
+    inside = lambda p: abs(p[0] - s.ox) <= r and abs(p[2] - s.oz) <= r and abs(p[1] - Y0) <= r  # noqa: E731
     out = {}
     for t, d in ev.items():
         nd = {}

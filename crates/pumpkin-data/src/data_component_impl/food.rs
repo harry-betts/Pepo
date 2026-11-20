@@ -344,13 +344,14 @@ impl ConsumableImpl {
     }
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let compound = data.extract_compound()?;
-        let consume_seconds = compound.get_numeric_float("consume_seconds")?;
-        let animation = compound
-            .get_string("animation")?
-            .parse::<ConsumeAnimation>()
-            .ok()?;
+        // Vanilla `Consumable.CODEC`: every field is optional (1.6 s, eat, eat sound, particles on, no effects).
+        let consume_seconds = compound.get_numeric_float("consume_seconds").unwrap_or(1.6);
+        let animation = match compound.get_string("animation") {
+            Some(name) => name.parse::<ConsumeAnimation>().ok()?,
+            None => ConsumeAnimation::Eat,
+        };
         let sound_event = get_idor(compound, "sound", Sound::EntityGenericEat);
-        let consume_particles = compound.get_bool("has_consume_particles").unwrap_or(false);
+        let consume_particles = compound.get_bool("has_consume_particles").unwrap_or(true);
         let opt_list = compound.get_list("on_consume_effects");
         let effects: Cow<'static, [ConsumeEffect]> = if let Some(effect_list) = opt_list {
             effect_list
@@ -372,12 +373,23 @@ impl ConsumableImpl {
 impl DataComponentImpl for ConsumableImpl {
     fn write_data(&self) -> NbtTag {
         let mut compound = NbtCompound::new();
-        compound.put_float("consume_seconds", self.consume_seconds);
-        compound.put_string("animation", self.animation.to_str().to_string());
-        put_idor(&mut compound, "sound", &self.sound_event);
-        compound.put_bool("has_consume_particles", self.consume_particles);
-        let nbt_vec = self.effects.iter().map(|x| x.as_nbt()).collect();
-        compound.put_list("on_consume_effects", nbt_vec);
+        // `optionalFieldOf(name, default)` drops values equal to their default when encoding.
+        if self.consume_seconds != 1.6 {
+            compound.put_float("consume_seconds", self.consume_seconds);
+        }
+        if self.animation != ConsumeAnimation::Eat {
+            compound.put_string("animation", self.animation.to_str().to_string());
+        }
+        if self.sound_event != IdOr::Id(Sound::EntityGenericEat) {
+            put_idor(&mut compound, "sound", &self.sound_event);
+        }
+        if !self.consume_particles {
+            compound.put_bool("has_consume_particles", false);
+        }
+        if !self.effects.is_empty() {
+            let nbt_vec = self.effects.iter().map(|x| x.as_nbt()).collect();
+            compound.put_list("on_consume_effects", nbt_vec);
+        }
         NbtTag::Compound(compound)
     }
     fn get_hash(&self) -> i32 {

@@ -813,7 +813,7 @@ impl StructurePieceBase for PoolElementStructurePiece {
         chunk: &mut crate::ProtoChunk,
         block_registry: &dyn crate::world::WorldPortalExt,
         random: &mut pumpkin_util::random::RandomGenerator,
-        _seed: i64,
+        seed: i64,
         chunk_box: &pumpkin_util::math::block_box::BlockBox,
     ) {
         let origin =
@@ -836,7 +836,7 @@ impl StructurePieceBase for PoolElementStructurePiece {
                     }
                     ProcessorListRef::Empty => Arc::from([]),
                 };
-                crate::generation::structure::template::place_template(
+                crate::generation::structure::template::place_template_with_seed(
                     chunk,
                     &template,
                     placement_origin,
@@ -846,6 +846,8 @@ impl StructurePieceBase for PoolElementStructurePiece {
                     self.liquid_settings == LiquidSettings::ApplyWaterlog,
                     processors.as_ref(),
                     Some(chunk_box),
+                    false,
+                    Some((seed, origin)),
                 );
                 crate::generation::structure::template::place_template_entities(
                     chunk,

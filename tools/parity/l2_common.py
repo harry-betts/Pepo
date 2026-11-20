@@ -360,10 +360,10 @@ def probe(S, n=0, x=-6.5, z=6.5):
     return S.summon("zombie", x + n, 0, z, PNOAI, label=f"lp{n}_{S.idx}")
 
 
-def store(S, p, tick, expr, how="result", prefix=""):
+def store(S, p, tick, expr, how="result", prefix="", known=""):
     """`execute store <how> entity <p> AbsorptionAmount float 1 <expr>`; the probe's final value is compared."""
     S.cmd(f"{prefix}execute store {how} entity {U(p)} AbsorptionAmount float 1 {expr}", tick=tick)
-    S.record(p, "AbsorptionAmount", mode="final")
+    S.record(p, "AbsorptionAmount", mode="final", known=known)
 
 
 def floor(S, half=30, z0=-8, z1=20):

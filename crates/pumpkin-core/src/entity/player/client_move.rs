@@ -87,6 +87,8 @@ impl Player {
                 PlayerToggleSneakEvent::new(player, sneak);
                 'after: {
                     entity.set_sneaking(event.is_sneaking);
+                    // vanilla applies the pose in the same connection tick as the input, so flag and pose reach trackers together
+                    self.update_player_pose();
                     if event.is_sneaking {
                         dismount_if_riding(entity);
                     }
@@ -256,9 +258,10 @@ impl Player {
             let moved_sq = (pos - last_pos).length_squared();
             let known_sq = entity.movement.load().length_squared();
             let limit = if entity.is_fall_flying() { 300.0 } else { 100.0 };
-            // Vanilla only runs the speed check while the tick rate manager runs normally (not while frozen).
-            let too_quick =
-                server.tick_rate_manager.runs_normally() && moved_sq - known_sq > limit;
+            // Vanilla only runs the speed check while the tick rate manager runs normally (not while frozen). Packets
+            // are handled when they arrive here, not in the tick, so `runs_normally` is stale right after a step:
+            // a frozen server never checks.
+            let too_quick = !server.tick_rate_manager.is_frozen() && moved_sq - known_sq > limit;
             if too_quick || self.moves_into_new_collision(last_pos, pos) {
                 self.reject_client_move();
                 return ClientMoveOutcome::Rejected;
@@ -511,11 +514,16 @@ impl Player {
     }
 }
 
+/// Vanilla `VecDeltaCodec.delta`: `Math.round(pos * 4096) - Math.round(base * 4096)`, so the rounding errors of
+/// successive moves cancel and observers never drift from the real position.
 fn packed_delta(last_pos: Vector3<f64>, pos: Vector3<f64>) -> Vector3<i16> {
+    fn enc(v: f64) -> i64 {
+        (v * 4096.0 + 0.5).floor() as i64
+    }
     Vector3::new(
-        pos.x.mul_add(4096.0, -(last_pos.x * 4096.0)) as i16,
-        pos.y.mul_add(4096.0, -(last_pos.y * 4096.0)) as i16,
-        pos.z.mul_add(4096.0, -(last_pos.z * 4096.0)) as i16,
+        (enc(pos.x) - enc(last_pos.x)) as i16,
+        (enc(pos.y) - enc(last_pos.y)) as i16,
+        (enc(pos.z) - enc(last_pos.z)) as i16,
     )
 }
 

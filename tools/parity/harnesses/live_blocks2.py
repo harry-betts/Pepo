@@ -489,8 +489,12 @@ def blast_smoker_menu(S):
     click(S, bot, 25, 2, 0, 1)
     click(S, bot, 26, 30, 0, 1)
     close(S, bot, 28)
-    S.record(bot, "Inventory", "XpLevel", "XpTotal", "XpP")
-    S.watch(bot, None, "xp", "held", S.blk(1, 0, 3), S.blk(-1, 0, 3), **EV)
+    why = ("furnace recipe xp is rounded at random (`createExperience`: 0.7 / 0.35 per item, `nextFloat() < fraction` "
+           "rounds up): the totals are a random draw per run")
+    S.record(bot, "Inventory")
+    S.record(bot, "XpLevel", "XpTotal", "XpP", known=why)
+    S.watch(bot, None, "xp", mode="tick", known=why)
+    S.watch(bot, None, "held", S.blk(1, 0, 3), S.blk(-1, 0, 3), **EV)
 
 
 def stonecutter_menu(S):

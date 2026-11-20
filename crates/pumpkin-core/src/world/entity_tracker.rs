@@ -120,7 +120,15 @@ impl TrackedEntity {
         base.last_sent_velocity.store(base.velocity.load());
         base.last_sent_pitch.store(rot[0], Relaxed);
         base.last_sent_yaw.store(rot[1], Relaxed);
-        base.last_sent_head_yaw.store(rot[2], Relaxed);
+        // Vanilla `Entity.getYHeadRot` is 0 for everything that is not a living entity (add packet and head rotation).
+        base.last_sent_head_yaw.store(
+            if entity.get_living_entity().is_some() || entity.get_player().is_some() {
+                rot[2]
+            } else {
+                0
+            },
+            Relaxed,
+        );
         let last_section_pos = chunk_section_from_pos(&base.block_pos.load());
         Self {
             entity,
@@ -227,7 +235,11 @@ impl TrackedEntity {
 
         // Java `CHeadRot` is per-tick. Bedrock watchers of this entity get head yaw from
         // `send_bedrock_move` (`MoveActorDelta` HAS_HEAD_YAW), not from this packet.
-        let head_yaw = pack_degrees(entity.head_yaw.load());
+        let head_yaw = if self.entity.get_living_entity().is_some() {
+            pack_degrees(entity.head_yaw.load())
+        } else {
+            0
+        };
         if head_yaw != entity.last_sent_head_yaw.load(Relaxed) {
             self.send_to_tracking_players(&CHeadRot::new(VarInt(self.entity_id), head_yaw), world);
             entity.last_sent_head_yaw.store(head_yaw, Relaxed);
@@ -1273,7 +1285,28 @@ impl EntityTracker {
         if range == 0 {
             return;
         }
-        let update_interval = entity_type.update_interval;
+        // Vanilla 26.3 sends boats, minecarts and thrown projectiles every tick while they move (observed on the
+        // wire: motion + position per tick regardless of the registry `updateInterval` 3/10/20), so those use 1.
+        let name = entity_type.resource_name;
+        let every_tick = name.ends_with("_boat")
+            || name.ends_with("_raft")
+            || name.ends_with("minecart")
+            || matches!(
+                name,
+                "arrow"
+                    | "spectral_arrow"
+                    | "snowball"
+                    | "egg"
+                    | "ender_pearl"
+                    | "splash_potion"
+                    | "lingering_potion"
+                    | "experience_bottle"
+            );
+        let update_interval = if every_tick {
+            1
+        } else {
+            entity_type.update_interval
+        };
         let track_deltas = entity_type.track_deltas;
         let entity_id = entity.get_entity().entity_id;
 

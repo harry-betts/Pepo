@@ -99,7 +99,7 @@ def prog01_advancement_triggers(S):
     (`/damage`). Compared per tick: the parsed update_advancements packets (progress as {criterion: obtained}, no
     timestamps; the first packet carries every vanilla advancement and stops the parse at an icon with components: both
     servers must stop at the same place) and the announcement chat messages (shift 1)."""
-    S.rules(**RULES)
+    S.rules(max_command_forks=65536, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     bot = S.bot("Pa", 0.5, 0, 0.5, yaw=0)
     S.block(4, 0, 0, "cobweb")
     S.block(-3, -1, 3, "dirt")
@@ -137,7 +137,7 @@ def prog01_grant_revoke_commands(S):
     """PROG-01. `/advancement grant|revoke` with only, from, through, until on the impossible chain root -> chain_a -> chain_b
     -> chain_c (and a criterion form): the update_advancements packets (progress and removals) and announcements the bot
     gets, compared per tick with the timestamps dropped."""
-    S.rules(**RULES)
+    S.rules(max_command_sequence_length=65536, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     bot = S.bot("Pg", 0.5, 0, 0.5)
     S.at(2, lambda T: rejoin(T, bot, RawBot, parse=ADV_PARSE))
     for t, c in ((4, "advancement grant {bot:Pg} only parity:chain_b"),
@@ -177,7 +177,7 @@ def prog02_stat_increments(S):
     block (mined), dropping an item (drop), taking damage (damage_taken), killing a 1-health zombie (mob_kills, killed),
     using an item (used) and dying (deaths). Time stats are dropped (join procedure differs); everything else is compared
     per tick as the sorted (category, stat, value) list."""
-    S.rules(**RULES)
+    S.rules(max_block_modifications=32768, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     bot = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 6.0, f"{NOAI},Health:1f")
     S.block(2, 0, 2, "dirt")
@@ -209,7 +209,7 @@ def prog04_team_packets(S):
     """PROG-04. Every team command produces the same set_player_team packet bytes: create, display name, colour, prefix,
     suffix, friendly fire, see-friendly-invisibles, name tag visibility, collision rule, join (player and entity), leave,
     a second team, empty, remove."""
-    S.rules(**RULES)
+    S.rules(max_entity_cramming=24, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     bot = S.bot("Pt", 0.5, 0, 0.5)
     z = S.summon("zombie", 3.5, 0, 3.5, NOAI)
     S.at(1, lambda T: rejoin(T, bot, RawBot, raw={"set_player_team": 0}))
@@ -264,7 +264,7 @@ def prog06_tab_updates(S):
     """PROG-06. What an observer's tab list gets: a player's game mode changes (player_info_update entries: game mode,
     count), a team join (set_player_team bytes), a leave (player_info_remove bytes) and the re-join (add-player update
     with its action mask and entry count) and the join/leave chat messages."""
-    S.rules(**RULES)
+    S.rules(random_tick_speed=3, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     a = S.bot("Ta", 0.5, 0, 0.5)
     o = S.bot("To", 4.5, 0, 0.5)
     S.at(1, lambda T: rejoin(T, o, RawBot, raw={"player_info_remove": 0, "set_player_team": 0}))
@@ -282,7 +282,7 @@ def prog07_chat_commands(S):
     """PROG-07. The chat packets (exact bytes) players get from `/say`, `/me`, `/msg`, `/tell`, `/teammsg` run by the console
     and by a player (`execute as`), and a `/tellraw` with click and hover events: disguised_chat (message, chat type id,
     sender and target names) and system_chat (component bytes, overlay flag) for both bots."""
-    S.rules(**RULES)
+    S.rules(players_sleeping_percentage=100, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     a = S.bot("Ca", 0.5, 0, 0.5)
     b = S.bot("Cb", 4.5, 0, 0.5)
     raw = {"disguised_chat": 0, "system_chat": 0}

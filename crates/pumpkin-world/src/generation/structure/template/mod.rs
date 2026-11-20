@@ -30,6 +30,7 @@ pub mod processor;
 mod structure_template;
 mod template_piece;
 
+use pumpkin_data::Block;
 use pumpkin_data::BlockStateId;
 use pumpkin_data::Mirror;
 use pumpkin_data::Rotation;
@@ -99,7 +100,7 @@ pub fn place_template(
     );
 }
 
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+#[allow(clippy::too_many_arguments)]
 pub fn place_template_with_options(
     placer: &mut impl BlockPlacer,
     template: &StructureTemplate,
@@ -112,14 +113,222 @@ pub fn place_template_with_options(
     chunk_box: Option<&pumpkin_util::math::block_box::BlockBox>,
     keep_jigsaws: bool,
 ) {
+    place_template_with_seed(
+        placer,
+        template,
+        origin,
+        offset,
+        rotation,
+        skip_air,
+        apply_waterlogging,
+        processors,
+        chunk_box,
+        keep_jigsaws,
+        None,
+    );
+}
+
+/// Resolves the state (and block entity data) of one template block before the processors run: structure blocks are
+/// dropped (vanilla `BlockIgnoreProcessor.STRUCTURE_BLOCK`), jigsaws become their final state, structure void is kept
+/// out of the list.
+fn resolve_template_block(
+    template: &StructureTemplate,
+    block: &TemplateBlock,
+    rotation: Rotation,
+    keep_jigsaws: bool,
+) -> Option<(&'static BlockState, Option<NbtCompound>)> {
+    let palette_entry = &template.palette[block.state as usize];
+    if palette_entry.name == "minecraft:structure_block" {
+        return None;
+    }
+    let mut block_entity_nbt = block.nbt.clone();
+    let jigsaw_entry: PaletteEntry;
+    let placed_entry = if !keep_jigsaws && palette_entry.name == "minecraft:jigsaw" {
+        let final_state = block_entity_nbt
+            .as_ref()
+            .and_then(|nbt| nbt.get_string("final_state"))
+            .unwrap_or("minecraft:air");
+        jigsaw_entry = PaletteEntry::from_string(final_state);
+        block_entity_nbt = None;
+        &jigsaw_entry
+    } else {
+        palette_entry
+    };
+    if placed_entry.name == "minecraft:structure_void" {
+        return None;
+    }
+    let state = BlockStateResolver::resolve(placed_entry, rotation, Mirror::default())?;
+    Some((state, block_entity_nbt))
+}
+
+/// Vanilla `CappedProcessor.finalizeProcessing`, which runs over the whole piece (`evaluatesEntirePieceState`), not over
+/// the chunk being generated: it shuffles every surviving block index with
+/// `RandomSource.createThreadLocalInstance(worldSeed).forkPositional().at(piecePos)` and lets the delegate change the
+/// first `limit` blocks that really change (`!processed.equals(result)`). Returns, for each top-level `Capped`
+/// processor in list order, the template block indices its delegate is applied to.
+#[allow(clippy::too_many_arguments)]
+fn select_capped_blocks(
+    placer: &impl BlockPlacer,
+    template: &StructureTemplate,
+    world_x: i32,
+    world_z: i32,
+    origin_y: i32,
+    rotation: Rotation,
+    keep_jigsaws: bool,
+    processors: &[StructureProcessor],
+    seed: i64,
+    piece_pos: Vector3<i32>,
+) -> Option<Vec<std::collections::HashSet<usize>>> {
+    use pumpkin_util::random::RandomDeriverImpl;
+
+    let capped: Vec<&StructureProcessor> = processors
+        .iter()
+        .filter(|p| matches!(p, StructureProcessor::Capped { .. }))
+        .collect();
+    if capped.is_empty()
+        || capped.iter().any(|p| {
+            matches!(
+                p,
+                StructureProcessor::Capped { delegate, .. }
+                    if matches!(delegate.as_ref(), StructureProcessor::Capped { .. })
+            )
+        })
+    {
+        return None;
+    }
+
+    // The processed list: block index, world position, state, block entity data after every other processor.
+    let mut context = processor::ProcessorContext::default();
+    context.structure_start = Vector3::new(world_x, origin_y, world_z);
+    let mut items: Vec<(usize, Vector3<i32>, &'static BlockState, Option<NbtCompound>)> = Vec::new();
+    'blocks: for (idx, block) in template.blocks.iter().enumerate() {
+        let Some((mut state, mut nbt)) = resolve_template_block(template, block, rotation, keep_jigsaws)
+        else {
+            continue;
+        };
+        let local_pos = rotation.transform_pos(block.pos, template.size);
+        let world_pos = Vector3::new(
+            world_x + local_pos.x,
+            origin_y + local_pos.y,
+            world_z + local_pos.z,
+        );
+        let mut capped_idx = 0;
+        for processor in processors {
+            if matches!(processor, StructureProcessor::Capped { .. }) {
+                continue;
+            }
+            let mut rng = LegacyRand::from_seed(
+                hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
+            );
+            let Some(next) = processor.process_with_context(
+                placer,
+                world_pos,
+                state,
+                &mut nbt,
+                &mut context,
+                &mut capped_idx,
+                &mut rng,
+            ) else {
+                continue 'blocks;
+            };
+            state = next;
+        }
+        items.push((idx, world_pos, state, nbt));
+    }
+
+    let mut selected = Vec::with_capacity(capped.len());
+    for processor in capped {
+        let StructureProcessor::Capped { limit, delegate } = processor else {
+            continue;
+        };
+        let mut chosen = std::collections::HashSet::new();
+        let mut rng = LegacyRand::from_seed(seed as u64)
+            .next_splitter()
+            .split_pos(piece_pos.x, piece_pos.y, piece_pos.z);
+        let n = items.len();
+        let max = limit.get(&mut rng).min(n as i32);
+        if max >= 1 {
+            // `Util.toShuffledList(IntStream.range(0, size), random)`
+            let mut order: Vec<usize> = (0..n).collect();
+            for j in (2..=n).rev() {
+                let k = rng.next_bounded_i32(j as i32) as usize;
+                order.swap(j - 1, k);
+            }
+            let mut changed = 0;
+            for i in order {
+                if changed >= max {
+                    break;
+                }
+                let (block_idx, world_pos, state, nbt) = &mut items[i];
+                let mut new_nbt = nbt.clone();
+                let mut capped_idx = 0;
+                let mut drng = LegacyRand::from_seed(
+                    hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
+                );
+                let result = delegate.process_with_context(
+                    placer,
+                    *world_pos,
+                    *state,
+                    &mut new_nbt,
+                    &mut context,
+                    &mut capped_idx,
+                    &mut drng,
+                );
+                if let Some(new_state) = result
+                    && (new_state.id != state.id || new_nbt != *nbt)
+                {
+                    changed += 1;
+                    chosen.insert(*block_idx);
+                    *state = new_state;
+                    *nbt = new_nbt;
+                }
+            }
+        }
+        selected.push(chosen);
+    }
+    Some(selected)
+}
+
+/// [`place_template_with_options`] plus the whole-piece `Capped` processor selection: `capped = Some((world_seed,
+/// piece_position))` makes `Capped` processors pick their blocks over the entire piece like vanilla; `None` caps per
+/// placed chunk.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+pub fn place_template_with_seed(
+    placer: &mut impl BlockPlacer,
+    template: &StructureTemplate,
+    origin: Vector3<i32>,
+    offset: (i32, i32),
+    rotation: Rotation,
+    skip_air: bool,
+    apply_waterlogging: bool,
+    processors: &[StructureProcessor],
+    chunk_box: Option<&pumpkin_util::math::block_box::BlockBox>,
+    keep_jigsaws: bool,
+    capped: Option<(i64, Vector3<i32>)>,
+) {
     let (rotated_ox, rotated_oz) = rotation.rotate_offset(offset.0, offset.1);
     let world_x = origin.x + rotated_ox;
     let world_z = origin.z + rotated_oz;
 
     let mut context_rng = LegacyRand::from_seed(hash_block_pos(world_x, origin.y, world_z) as u64);
     let mut context = processor::ProcessorContext::new(origin, processors, &mut context_rng);
+    if let Some((seed, piece_pos)) = capped {
+        context.capped_selected = select_capped_blocks(
+            placer,
+            template,
+            world_x,
+            world_z,
+            origin.y,
+            rotation,
+            keep_jigsaws,
+            processors,
+            seed,
+            piece_pos,
+        );
+    }
 
-    for block in &template.blocks {
+    for (block_idx, block) in template.blocks.iter().enumerate() {
+        context.current_block = block_idx;
         // Rotate block position within template bounds
         let local_pos = rotation.transform_pos(block.pos, template.size);
 
@@ -244,6 +453,99 @@ pub fn place_template_with_options(
 
             placer.add_block_entity(placed_nbt);
         }
+    }
+}
+
+/// Vanilla `StructureTemplate.updateShapeAtEdge` for stairs (`StructurePlaceSettings.knownShape == false`, the default for
+/// shipwrecks and ocean ruins): every placed stair that has a placed-set edge on a horizontal face (the neighbour in that
+/// direction was not placed) recomputes its shape from the final neighbours (`StairBlock.getStairsShape`), so a shape the
+/// template saved for a corner partner that is not there (ignored air, outside the piece) becomes `straight`. Faces to a
+/// neighbour outside `bounds` (another chunk) are not visited; that chunk's own pass handles its side.
+pub fn update_stair_shapes_at_edge(
+    chunk: &mut ProtoChunk,
+    placed: &std::collections::HashSet<(i32, i32, i32)>,
+    bounds: &pumpkin_util::math::block_box::BlockBox,
+) {
+    use pumpkin_data::block_properties::{
+        HorizontalFacing, StairsShape, WhiteWoolStairsLikeProperties as Stairs,
+    };
+    use pumpkin_data::tag::Taggable;
+
+    let inside = |p: &Vector3<i32>| {
+        p.x >= bounds.min.x && p.x <= bounds.max.x && p.z >= bounds.min.z && p.z <= bounds.max.z
+    };
+    let read = |chunk: &ProtoChunk, p: Vector3<i32>| -> Option<Stairs> {
+        if !inside(&p) {
+            return None;
+        }
+        let id = chunk.get_block_state(&p);
+        Block::from_state_id(id)
+            .has_tag(&pumpkin_data::tag::Block::MINECRAFT_STAIRS)
+            .then(|| Stairs::from_state_id(id))
+    };
+    let same_axis = |a: HorizontalFacing, b: HorizontalFacing| {
+        (a.to_offset().x != 0) == (b.to_offset().x != 0)
+    };
+    let horizontals = [
+        HorizontalFacing::North,
+        HorizontalFacing::East,
+        HorizontalFacing::South,
+        HorizontalFacing::West,
+    ];
+
+    let mut updates = Vec::new();
+    for &(x, y, z) in placed {
+        let pos = Vector3::new(x, y, z);
+        let Some(state) = read(chunk, pos) else {
+            continue;
+        };
+        let on_edge = horizontals.iter().any(|d| {
+            let n = pos + d.to_offset();
+            inside(&n) && !placed.contains(&(n.x, n.y, n.z))
+        });
+        if !on_edge {
+            continue;
+        }
+        let can_take_shape = |face: HorizontalFacing| {
+            read(chunk, pos + face.to_offset())
+                .is_none_or(|o| o.facing != state.facing || o.half != state.half)
+        };
+        let facing = state.facing;
+        let mut shape = StairsShape::Straight;
+        let mut decided = false;
+        if let Some(front) = read(chunk, pos + facing.to_offset())
+            && front.half == state.half
+            && !same_axis(front.facing, facing)
+            && can_take_shape(front.facing.opposite())
+        {
+            shape = if front.facing == facing.rotate_counter_clockwise() {
+                StairsShape::OuterLeft
+            } else {
+                StairsShape::OuterRight
+            };
+            decided = true;
+        }
+        if !decided
+            && let Some(back) = read(chunk, pos + facing.opposite().to_offset())
+            && back.half == state.half
+            && !same_axis(back.facing, facing)
+            && can_take_shape(back.facing)
+        {
+            shape = if back.facing == facing.rotate_counter_clockwise() {
+                StairsShape::InnerLeft
+            } else {
+                StairsShape::InnerRight
+            };
+        }
+        if shape != state.shape {
+            updates.push((pos, state, shape));
+        }
+    }
+    for (pos, mut state, shape) in updates {
+        let block = Block::from_state_id(chunk.get_block_state(&pos));
+        state.shape = shape;
+        let id = state.to_state_id(block);
+        chunk.set_block_state(pos.x, pos.y, pos.z, BlockState::from_id(id));
     }
 }
 

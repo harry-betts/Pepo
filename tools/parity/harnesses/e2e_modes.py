@@ -75,9 +75,11 @@ def status_ping(port):
         with socket.create_connection(("127.0.0.1", port), timeout=6) as s:
             s.settimeout(6)
             w = W().varint(PROTOCOL).string("127.0.0.1").u16(port).varint(1).bytes()
+            out = b""
             for pid, body in ((0, w), (0, b"")):
                 data = bytes([pid]) + body
-                s.sendall(bytes([len(data)]) + data)
+                out += bytes([len(data)]) + data
+            s.sendall(out)                                # one write, like a real client (vanilla drops the split form)
             buf = b""
             n = shift = 0
             while True:

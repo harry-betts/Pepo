@@ -427,6 +427,7 @@ def m3_block_events(S):
     block played by redstone (block event, note particle), a bell powered by redstone, a chest opened by a second bot; the
     observer's event multisets and the block states."""
     S.rules(**RULES)
+    S.near_events = 24                 # terrain fluid ticks far from the arena are noise
     o = S.bot("Bo", 5.5, 0, 0.5)
     a = S.bot("Ba", 0.5, 0, 0.5)
     S.block(-3, 0, 4, "piston[facing=east]")

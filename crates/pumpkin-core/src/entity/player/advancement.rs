@@ -770,31 +770,90 @@ impl PlayerAdvancement {
         if dynamics.is_empty() && !self.visible.iter().any(|a| is_dynamic(a)) {
             return;
         }
-        let is_done = |this: &Self, id: &Identifier| -> bool {
-            let key = id.to_string();
-            find_advancement(&key)
-                .and_then(|a| this.progress.map.get(a))
-                .is_some_and(AdvancementProgress::is_done)
-        };
-        let mut wanted: Vec<&'static Advancement> = Vec::new();
-        for dynamic in &dynamics {
-            let adv = dynamic.advancement;
-            let Some(display) = adv.display else { continue };
-            let done = self.progress.map.get(adv).is_some_and(AdvancementProgress::is_done);
-            let visible = if done {
-                true
-            } else if display.hidden {
-                false
-            } else if let Some(parent) = &adv.parent {
-                is_done(self, parent)
-                    || find_advancement(&parent.to_string())
-                        .and_then(|p| p.parent.as_ref())
-                        .is_some_and(|gp| is_done(self, gp))
-            } else {
-                true
+        // Same algorithm as the static tree (`visibility_evaluator`, vanilla `AdvancementVisibilityEvaluator`): a node is
+        // visible when it or a descendant is done, or the nearest of itself and its two ancestors that is done (show)
+        // or hidden-and-unfinished (hide) says show.
+        #[derive(Clone, Copy, PartialEq, Eq)]
+        enum Rule {
+            Show,
+            Hide,
+            NoChange,
+        }
+        let ids: Vec<String> = dynamics
+            .iter()
+            .map(|d| d.advancement.id.to_string())
+            .collect();
+        let parent_index: Vec<Option<usize>> = dynamics
+            .iter()
+            .map(|d| {
+                d.advancement
+                    .parent
+                    .as_ref()
+                    .and_then(|p| ids.iter().position(|i| *i == p.to_string()))
+            })
+            .collect();
+        let mut done_flags: Vec<bool> = Vec::with_capacity(dynamics.len());
+        for d in &dynamics {
+            done_flags.push(
+                self.progress
+                    .map
+                    .get(d.advancement)
+                    .is_some_and(AdvancementProgress::is_done),
+            );
+        }
+        fn eval(
+            idx: usize,
+            dynamics: &[DynamicAdvancement],
+            parent_index: &[Option<usize>],
+            done_flags: &[bool],
+            stack: &mut Vec<Rule>,
+            visible: &mut Vec<bool>,
+        ) -> bool {
+            let rule = match dynamics[idx].advancement.display {
+                None => Rule::Hide,
+                Some(_) if done_flags[idx] => Rule::Show,
+                Some(display) if display.hidden => Rule::Hide,
+                Some(_) => Rule::NoChange,
             };
-            if visible {
-                wanted.push(adv);
+            stack.push(rule);
+            let mut any_done = done_flags[idx];
+            for child in 0..dynamics.len() {
+                if parent_index[child] == Some(idx) {
+                    any_done |= eval(child, dynamics, parent_index, done_flags, stack, visible);
+                }
+            }
+            let start = stack.len().saturating_sub(3);
+            let by_rule = stack[start..]
+                .iter()
+                .rev()
+                .find_map(|r| match r {
+                    Rule::Show => Some(true),
+                    Rule::Hide => Some(false),
+                    Rule::NoChange => None,
+                })
+                .unwrap_or(false);
+            stack.pop();
+            visible[idx] = any_done || by_rule;
+            any_done
+        }
+        let mut visible_flags = vec![false; dynamics.len()];
+        let mut stack = Vec::new();
+        for idx in 0..dynamics.len() {
+            if parent_index[idx].is_none() {
+                eval(
+                    idx,
+                    &dynamics,
+                    &parent_index,
+                    &done_flags,
+                    &mut stack,
+                    &mut visible_flags,
+                );
+            }
+        }
+        let mut wanted: Vec<&'static Advancement> = Vec::new();
+        for (idx, dynamic) in dynamics.iter().enumerate() {
+            if dynamic.advancement.display.is_some() && visible_flags[idx] {
+                wanted.push(dynamic.advancement);
             }
         }
         for &adv in &wanted {

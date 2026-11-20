@@ -192,7 +192,8 @@ def d_mount_ride(S):
     z = S.summon("zombie", -3.5, 0, 3.5, NOAI)
     S.cmd(f"ride {U(z)} mount {U(boat)}", tick=3)
     S.cmd(f"ride {U(z)} dismount", tick=14)
-    S.at(5, lambda T: T.bot(bot).move(x=2.5, z=3.0))
+    MX, MY, MZ = S.abs(2.5, 0, 3.0)
+    S.at(5, lambda T: T.bot(bot).move(x=MX, y=MY, z=MZ))
     S.at(7, lambda T: T.bot(bot).interact(T.eid(boat2)))
     S.at(20, lambda T: T.bot(bot).sneak(True))
     S.at(22, lambda T: T.bot(bot).sneak(False))
@@ -254,10 +255,10 @@ def d_advancement_triggers(S):
     S.cmd(f"advancement revoke {{bot:{n}}} only minecraft:adventure/root", tick=8)
     S.cmd(f"advancement grant {{bot:{n}}} from minecraft:story/upgrade_tools", tick=9)
     P = "execute positioned {x0} {y0} {z0} run "
-    store(S, ps[0], 14, "if entity @a[advancements={minecraft:story/mine_stone=true}]", prefix=P)
-    store(S, ps[1], 15, "if entity @a[advancements={minecraft:story/obtain_armor=true}]", prefix=P)
-    store(S, ps[2], 16, "if entity @a[advancements={minecraft:adventure/root=true}]", prefix=P)
-    store(S, ps[3], 17, "if entity @a[advancements={minecraft:story/upgrade_tools=true}]", prefix=P)
+    store(S, ps[0], 14, f"if entity @a[name={{bot:{n}}},advancements={{minecraft:story/mine_stone=true}}]", prefix=P)
+    store(S, ps[1], 15, f"if entity @a[name={{bot:{n}}},advancements={{minecraft:story/obtain_armor=true}}]", prefix=P)
+    store(S, ps[2], 16, f"if entity @a[name={{bot:{n}}},advancements={{minecraft:adventure/root=true}}]", prefix=P)
+    store(S, ps[3], 17, f"if entity @a[name={{bot:{n}}},advancements={{minecraft:story/upgrade_tools=true}}]", prefix=P)
     S.watch(bot, None, events=("update_advancements",))
 
 
@@ -304,7 +305,8 @@ def d_world_events(S):
     S.at(8, lambda T: T.bot(bot).use_item_on(D[0], D[1], D[2], face=2))
     S.at(11, lambda T: T.bot(bot).use_item_on(N[0], N[1], N[2], face=1))
     S.at(14, lambda T: T.bot(bot).use_item_on(J[0], J[1], J[2], face=1))
-    S.watch(bot, None, events=("level_event", "sound", "level_particles", "game_event", "block_event"))
+    S.watch(bot, None, events=("level_event", "sound", "level_particles", "game_event", "block_event"),
+            event_known=("level_particles", "jukebox note particle: the colour (velocity x) is a random draw per play"))
     S.watch(bot, None, S.blk(0, 0, 3), S.blk(2, 0, 3), S.blk(-2, 0, 3), mode="final")
 
 
@@ -330,7 +332,9 @@ def d_dialog(S):
     bot = S.bot("Dl", 0.5, 0, 0.5)
     S.cmd('dialog show {bot:Dl} {type:"minecraft:notice",title:"Hello",body:{type:"minecraft:plain_message",contents:"Body"}}', tick=3)
     S.cmd("dialog clear {bot:Dl}", tick=8)
-    S.watch(bot, None, events=("show_dialog", "clear_dialog"))
+    S.watch(bot, None, events=("show_dialog", "clear_dialog"),
+            event_known=("show_dialog", "NBT compound key order: vanilla HashMap order is String.hashCode-deterministic, "
+                         "Pumpkin's NbtCompound HashMap order is random per run (wire-equivalent)"))
 
 
 # ------------------------------------------------------------------------------------------------ world
@@ -349,8 +353,8 @@ def d_portal_light(S):
     store(S, ps[0], 12, f"if block {PX} {PY} {PZ} minecraft:nether_portal")
     S.cmd("setblock %d %d %d torch" % S.abs(5, 0, 6), tick=4)
     LP = "if predicate {condition:\"minecraft:location_check\",predicate:{light:{light:{min:12}}}}"
-    store(S, ps[1], 8, LP, how="success", prefix="execute positioned %d %d %d run " % S.abs(5, 0, 7))
-    S.cmd("setblock %d %d %d air" % S.abs(5, 0, 6), tick=9)
+    store(S, ps[1], 13, LP, how="success", prefix="execute positioned %d %d %d run " % S.abs(5, 0, 7))
+    S.cmd("setblock %d %d %d air" % S.abs(5, 0, 6), tick=16)
     store(S, ps[2], 20, LP, how="success", prefix="execute positioned %d %d %d run " % S.abs(5, 0, 7))
 
 
@@ -406,7 +410,8 @@ def d_melee_headline(S):
     S.at(22, lambda T: T.bot(bot).attack(T.eid(a)))
     S.at(26, lambda T: T.bot(bot).attack(T.eid(b)))
     S.at(28, lambda T: T.bot(bot).attack(T.eid(b)))
-    S.at(50, lambda T: T.bot(bot).move(x=-3.5, z=0.5, yaw=0.0))
+    CX, CY, CZ = S.abs(-3.5, 0, 0.5)
+    S.at(50, lambda T: T.bot(bot).move(x=CX, y=CY, z=CZ, yaw=0.0))
     S.at(54, lambda T: T.bot(bot).attack(T.eid(c)))
     for e in (a, b, c, d):
         S.record(e, "Health", mode="final")

@@ -128,7 +128,7 @@ def lifecycle_nbt(S):
     changes are visible on the next read."""
     S.rules(**RULES)
     bot = S.bot("Lc", 0.5, 0, 0.5)
-    z = S.summon("zombie", 0.5, 0, 4.5, NOAI + ',CustomName:"Bob",CustomNameVisible:1b,Tags:["a","b"],Glowing:1b,'
+    z = S.summon("husk", 0.5, 0, 4.5, NOAI + ',CustomName:"Bob",CustomNameVisible:1b,Tags:["a","b"],Glowing:1b,'
                  'NoGravity:1b,Invulnerable:1b,PortalCooldown:40')
     p = S.summon("pig", 3.5, 0, 4.5, NOAI, tick=2)
     S.cmd(f"data merge entity {L.hyphen(z.uuid)} {{Invulnerable:0b,Tags:[\"c\"]}}", tick=4)
@@ -168,9 +168,10 @@ def item_frame(S):
     S.at(9, lambda T: T.bot(bot).attack(T.eid(f)))
     S.at(20, lambda T: T.bot(bot).attack(T.eid(f)))
     S.record(f, "Item", "ItemRotation", "Facing", "Pos")
-    S.record(bot, "Inventory")
+    S.record(bot, "Inventory", known="Pumpkin ticks an item entity in its spawn tick: pickup delay ends one tick early")
     S.watch(bot, f, "present", "meta.DATA_ITEM", "meta.DATA_ROTATION")
-    S.watch(bot, "item#1", "present", mode="seq", reason="drop motion is a random draw")
+    S.watch(bot, "item#1", "present", mode="seq", reason="drop motion is a random draw",
+            known="Pumpkin ticks an item entity in its spawn tick: picked up one tick early")
     S.watch(bot, "item#2", "present", mode="seq", reason="drop motion is a random draw")
 
 
@@ -191,7 +192,8 @@ def armor_stand(S):
           f"translation:[0f,1f,0f],scale:[2f,2f,2f]}},interpolation_duration:10,start_interpolation:0}}", tick=4)
     S.record(a, "equipment", "ShowArms", "Pose")
     S.record(bot, "Inventory")
-    S.record(d, "transformation", "interpolation_duration", "block_state")
+    S.record(d, "transformation", "interpolation_duration")
+    S.record(d, "block_state", known="vanilla reads the display's block state as air in the summon tick, Pumpkin has it at once")
     S.record(t, "text", "billboard")
     S.watch(bot, a, "present", "equipment.5")
     S.watch(bot, d, "meta.DATA_SCALE_ID", "meta.DATA_TRANSLATION_ID", "meta.DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID")
@@ -241,7 +243,7 @@ def elytra_fall(S):
     rocket exists next to the bot and expires (no raw rocket NBT comparison)."""
     S.rules(**RULES)
     bot = S.bot("El", -7.5, 0, -7.5)
-    z = S.summon("zombie", 0.5, 20, 0.5, NOAI + ',equipment:{chest:{id:"minecraft:elytra",count:1}}')
+    z = S.summon("husk", 0.5, 20, 0.5, NOAI + ',equipment:{chest:{id:"minecraft:elytra",count:1}}')
     f = S.summon("firework_rocket", 3.5, 0, 0.5, "LifeTime:20,FireworksItem:{id:\"minecraft:firework_rocket\",count:1}")
     S.record(z, "Health", mode="final")
     S.watch(bot, f, "present")

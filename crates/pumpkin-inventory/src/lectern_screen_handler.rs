@@ -2,7 +2,7 @@ use std::any::Any;
 use std::sync::Arc;
 
 use crate::screen_handler::{
-    InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
+    InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenHandlerListener, ScreenProperty,
 };
 use crate::slot::NormalSlot;
 
@@ -39,6 +39,17 @@ impl PropertyDelegate for PageDelegate {
     }
 }
 
+/// Sends a changed page to the client (vanilla `ContainerListener.dataChanged`: `ClientboundContainerSetDataPacket`).
+struct PageSyncListener;
+
+impl ScreenHandlerListener for PageSyncListener {
+    fn on_property_update(&self, screen_handler: &ScreenHandlerBehaviour, property: u8, value: i32) {
+        if let Some(sync_handler) = screen_handler.sync_handler.as_ref() {
+            sync_handler.update_property(screen_handler, i32::from(property), value);
+        }
+    }
+}
+
 /// Vanilla `LecternScreenHandler`: a single book slot, no player slots and the
 /// current page synced as property 0. Page navigation and taking the book are
 /// plain button clicks sent by the client.
@@ -68,6 +79,7 @@ impl LecternScreenHandler {
 
         handler.add_slot(Arc::new(NormalSlot::new(inventory, 0)));
         handler.add_property(ScreenProperty::new(Arc::new(PageDelegate(controller)), 0));
+        handler.add_listener(Arc::new(PageSyncListener));
 
         handler
     }
@@ -94,10 +106,12 @@ impl ScreenHandler for LecternScreenHandler {
         match id {
             Self::PREVIOUS_PAGE_BUTTON_ID => {
                 self.controller.set_page(self.controller.current_page() - 1);
+                self.send_content_updates();
                 true
             }
             Self::NEXT_PAGE_BUTTON_ID => {
                 self.controller.set_page(self.controller.current_page() + 1);
+                self.send_content_updates();
                 true
             }
             Self::TAKE_BOOK_BUTTON_ID => {
@@ -114,6 +128,7 @@ impl ScreenHandler for LecternScreenHandler {
             }
             _ if id >= Self::JUMP_TO_PAGE_OFFSET => {
                 self.controller.set_page(id - Self::JUMP_TO_PAGE_OFFSET);
+                self.send_content_updates();
                 true
             }
             _ => false,

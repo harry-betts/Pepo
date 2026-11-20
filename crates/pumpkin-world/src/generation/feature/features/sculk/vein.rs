@@ -346,7 +346,7 @@ impl VeinRules {
         // Accept replaceable states, air, the same vein block, or a
         // water source.
         existing.to_state().replaceable()
-            || existing_id == BlockId::AIR
+            || existing.to_state().is_air()
             || existing_id == BlockId::SCULK_VEIN
             || (existing_id == BlockId::WATER && level.sculk_is_water_source(placement_pos))
     }
