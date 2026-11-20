@@ -481,7 +481,9 @@ impl EntitySelectorPredicate {
     #[allow(clippy::too_many_lines)]
     pub fn test(&self, entity: &dyn EntityBase) -> bool {
         match self {
-            Self::IsAlive => entity.get_entity().is_alive(),
+            Self::IsAlive => entity
+                .get_living_entity()
+                .map_or_else(|| entity.get_entity().is_alive(), |l| l.is_alive()),
             Self::GameMode(mode, invert) => entity
                 .get_player()
                 .is_some_and(|p| (p.gamemode.load() == *mode) ^ invert),

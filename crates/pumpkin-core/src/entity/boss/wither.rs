@@ -439,11 +439,13 @@ impl WitherEntity {
             if new_count <= 0 {
                 let pos = entity.pos.load();
                 let eye_y = pos.y + entity.get_eye_height();
-                world.explode(
-                    Vector3::new(pos.x, eye_y, pos.z),
-                    7.0,
-                    ExplosionInteraction::Mob,
-                );
+                // vanilla `level.explode(this, ...)`: the wither is the damage source (other withers are immune to it)
+                let center = Vector3::new(pos.x, eye_y, pos.z);
+                if let Some(source) = world.get_entity_by_id(entity.entity_id) {
+                    world.explode_from_entity(source, center, 7.0, ExplosionInteraction::Mob);
+                } else {
+                    world.explode(center, 7.0, ExplosionInteraction::Mob);
+                }
 
                 if !entity.silent.load(Ordering::Relaxed) {
                     world.sync_world_event(
@@ -614,6 +616,15 @@ impl Mob for WitherEntity {
 
     fn mob_init_data_tracker(&self) {
         let entity = &self.mob_entity.living_entity.entity;
+        // Vanilla defaults (0): only sent once they change.
+        for tracked in [
+            tracked_data::wither::DATA_TARGET_A,
+            tracked_data::wither::DATA_TARGET_B,
+            tracked_data::wither::DATA_TARGET_C,
+            tracked_data::wither::DATA_ID_INV,
+        ] {
+            entity.synched_data.define(tracked, VarInt(0));
+        }
         entity.set_synced_data(
             tracked_data::wither::DATA_TARGET_A,
             VarInt(self.get_alternative_target(0)),
@@ -683,7 +694,7 @@ impl Mob for WitherEntity {
         let entity = &self.mob_entity.living_entity.entity;
         if !entity.is_alive() || self.mob_entity.living_entity.health.load() <= 0.0 {
             let world = entity.world.load_full();
-            self.remove_all_bossbar(&world);
+            // the bossbar is removed with the entity (`on_removed`, vanilla `stopSeenByPlayer`), not at death
             if !self.dropped_loot.swap(true, Ordering::SeqCst) {
                 let pos = entity.get_entity().block_pos.load();
                 world.drop_stack(&pos, ItemStack::new(1, &Item::NETHER_STAR));

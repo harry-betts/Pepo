@@ -4,7 +4,6 @@ use std::sync::{
     atomic::{AtomicBool, AtomicI32, AtomicI64, Ordering},
 };
 
-use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::world::WorldEvent;
 use pumpkin_data::{Block, BlockId};
 use pumpkin_util::Difficulty;
@@ -190,25 +189,7 @@ impl EntityBase for LightningBoltEntity {
 
         if life == 2 {
             let world = entity.world.load();
-            let pos = entity.pos.load();
-
-            let pitch_thunder = 0.8 + rand::rng().random::<f32>() * 0.2;
-            world.play_sound_fine(
-                Sound::EntityLightningBoltThunder,
-                SoundCategory::Weather,
-                &pos,
-                10000.0,
-                pitch_thunder,
-            );
-            let pitch_impact = 0.5 + rand::rng().random::<f32>() * 0.2;
-            world.play_sound_fine(
-                Sound::EntityLightningBoltImpact,
-                SoundCategory::Weather,
-                &pos,
-                2.0,
-                pitch_impact,
-            );
-
+            // Vanilla plays the thunder/impact sounds client-side only (LightningBolt.tick isClientSide branch).
             let difficulty = world.level_info.load().difficulty;
             if difficulty == Difficulty::Normal || difficulty == Difficulty::Hard {
                 self.spawn_fire(&world, 4);

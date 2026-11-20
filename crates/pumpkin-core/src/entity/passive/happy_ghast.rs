@@ -219,6 +219,36 @@ impl Mob for HappyGhastEntity {
             return self.animal_interact(player, item_stack);
         }
 
+        // Vanilla `HappyGhast.mobInteract`: wearing a harness (body slot) and not sneaking -> `doPlayerRide`
+        // (`canAddPassenger`: fewer than 4 passengers).
+        let wearing_harness = self
+            .mob_entity
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .equipment
+            .get(&pumpkin_data::data_component_impl::EquipmentSlot::BODY)
+            .is_some_and(|stack| !stack.is_empty());
+        let ent = &self.mob_entity.living_entity.entity;
+        if wearing_harness
+            && !player.get_entity().is_sneaking()
+            && ent
+                .passengers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .len()
+                < 4
+        {
+            let world = player.world();
+            if let Some(vehicle) = world.get_entity_by_id(ent.entity_id)
+                && let Some(passenger) = world.get_player_by_id(player.entity_id())
+            {
+                ent.add_passenger(vehicle, passenger as Arc<dyn EntityBase>);
+            }
+            return true;
+        }
+
         self.animal_interact(player, item_stack)
     }
 }

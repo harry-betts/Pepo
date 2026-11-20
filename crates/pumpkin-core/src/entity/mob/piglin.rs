@@ -958,13 +958,9 @@ impl Mob for PiglinEntity {
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         self.write_brain_memories(nbt);
-        if self.is_immune_to_zombification() {
-            nbt.put_bool("IsImmuneToZombification", true);
-        }
+        nbt.put_bool("IsImmuneToZombification", self.is_immune_to_zombification());
         let time_in_overworld = self.time_in_overworld.load(Ordering::Relaxed);
-        if time_in_overworld > 0 {
-            nbt.put_int("TimeInOverworld", time_in_overworld);
-        }
+        nbt.put_int("TimeInOverworld", time_in_overworld);
         if self.is_baby() {
             nbt.put_bool("IsBaby", true);
         }

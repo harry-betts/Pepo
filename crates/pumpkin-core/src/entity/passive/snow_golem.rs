@@ -97,22 +97,25 @@ impl SnowGolemEntity {
         let mob_pos = entity.pos.load();
         let target_entity = target.get_entity();
         let target_pos = target_entity.pos.load();
-        let target_height = f64::from(target_entity.entity_dimension.load().height);
 
         let dx = target_pos.x - mob_pos.x;
-        let dy = (target_pos.y + target_height / 3.0) - snowball.get_entity().pos.load().y;
+        // Vanilla `performRangedAttack`: aims at the target's eye minus 1.1.
+        let dy = (target_entity.get_eye_y() - 1.1) - snowball.get_entity().pos.load().y;
         let dz = target_pos.z - mob_pos.z;
         let horizontal_distance = dx.hypot(dz);
         let yo = horizontal_distance * 0.2;
 
         snowball.thrown.set_velocity(dx, dy + yo, dz, 1.6, 12.0);
 
-        if !entity.silent.load(Ordering::Relaxed) {
-            world.play_sound(Sound::EntitySnowballThrow, SoundCategory::Neutral, &mob_pos);
-        }
-
         let snowball_arc: Arc<dyn EntityBase> = Arc::new(snowball);
         world.spawn_entity(snowball_arc);
+
+        // Vanilla plays the snow golem's own shoot sound after spawning the snowball.
+        self.play_entity_sound(
+            Sound::EntitySnowGolemShoot,
+            1.0,
+            1.0 / (rand::random::<f32>() * 0.4 + 0.8),
+        );
     }
 }
 
@@ -174,6 +177,10 @@ impl Mob for SnowGolemEntity {
 
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
+        // Vanilla default (pumpkin worn): only sent once it changes.
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::snow_golem::DATA_PUMPKIN_ID, 16i8);
         let flags = if self.has_pumpkin() { 16u8 } else { 0u8 };
         entity.set_synced_data(
             pumpkin_data::tracked_data::snow_golem::DATA_PUMPKIN_ID,
@@ -199,7 +206,14 @@ impl Mob for SnowGolemEntity {
             }
             self.set_has_pumpkin(false);
             let pos = entity.pos.load();
-            world.play_sound(Sound::EntitySnowGolemShear, SoundCategory::Players, &pos);
+            // Vanilla `Level.playSound(null, entity, ..)`: an entity-bound sound.
+            world.play_sound_at_entity(
+                Sound::EntitySnowGolemShear,
+                SoundCategory::Players,
+                entity,
+                1.0,
+                1.0,
+            );
             let drops = world
                 .get_loot_table("minecraft:shearing/snow_golem")
                 .map_or_else(
@@ -217,7 +231,16 @@ impl Mob for SnowGolemEntity {
                 );
             for drop_stack in drops {
                 let item_entity = Arc::new(ItemEntity::new(
-                    Entity::new(world.clone(), pos, &EntityType::ITEM),
+                    // Vanilla `spawnAtLocation(level, stack, getEyeHeight())`.
+                    Entity::new(
+                        world.clone(),
+                        pos + pumpkin_util::math::vector3::Vector3::new(
+                            0.0,
+                            f64::from(entity.entity_dimension.load().eye_height),
+                            0.0,
+                        ),
+                        &EntityType::ITEM,
+                    ),
                     drop_stack,
                 ));
                 world.spawn_entity(item_entity);

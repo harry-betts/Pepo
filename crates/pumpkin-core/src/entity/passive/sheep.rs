@@ -295,6 +295,13 @@ impl Mob for SheepEntity {
 
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
+        // Vanilla defaults: only sent once they change.
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::sheep::DATA_BABY_ID, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::sheep::WOOL_ID, 0_i8);
         if self.is_baby() {
             entity.set_synced_data(pumpkin_data::tracked_data::sheep::DATA_BABY_ID, true);
         }

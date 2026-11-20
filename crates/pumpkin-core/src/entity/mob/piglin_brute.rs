@@ -182,13 +182,9 @@ impl Mob for PiglinBruteEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
-        if self.is_immune_to_zombification() {
-            nbt.put_bool("IsImmuneToZombification", true);
-        }
+        nbt.put_bool("IsImmuneToZombification", self.is_immune_to_zombification());
         let time_in_overworld = self.time_in_overworld.load(Ordering::Relaxed);
-        if time_in_overworld > 0 {
-            nbt.put_int("TimeInOverworld", time_in_overworld);
-        }
+        nbt.put_int("TimeInOverworld", time_in_overworld);
         nbt.put_bool("CanPickUpLoot", true);
     }
 

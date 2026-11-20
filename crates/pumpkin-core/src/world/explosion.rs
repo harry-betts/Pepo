@@ -253,6 +253,14 @@ impl Explosion {
         self
     }
 
+    /// Vanilla sends `playSound = !(source != null && source.isSilent())` in the explode packet.
+    #[must_use]
+    pub fn plays_sound(&self) -> bool {
+        self.direct_source
+            .as_ref()
+            .is_none_or(|source| !source.get_entity().is_silent())
+    }
+
     #[must_use]
     pub fn with_direct_source(mut self, source: Arc<dyn EntityBase>) -> Self {
         self.source_entity_id = Some(source.get_entity().entity_id);

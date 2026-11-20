@@ -331,11 +331,11 @@ impl AllayEntity {
         } else {
             return false;
         }
-        world.play_sound_raw_expect(
-            player,
-            sound as u16,
+        world.play_sound_at_entity_except(
+            Some(player),
+            sound,
             SoundCategory::Neutral,
-            &entity.pos.load(),
+            entity,
             2.0,
             1.0,
         );

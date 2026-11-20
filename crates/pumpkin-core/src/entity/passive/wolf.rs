@@ -97,8 +97,12 @@ impl WolfEntity {
             // Goal selector (matching Vanilla registerGoals):
             // 1: SwimGoal (FloatGoal)
             goal_selector.add_goal(1, Box::new(SwimGoal::default()));
-            // 1: EscapeDangerGoal (TamableAnimalPanicGoal)
-            goal_selector.add_goal(1, EscapeDangerGoal::new(1.5));
+            // 1: TamableAnimalPanicGoal (#panic_environmental_causes: a hit by an entity does not make it flee)
+            goal_selector.add_goal(
+                1,
+                EscapeDangerGoal::tamable(1.5)
+                    .panicking_on(&tag::DamageType::MINECRAFT_PANIC_ENVIRONMENTAL_CAUSES),
+            );
             // 2: SitWhenOrderedToGoal
             goal_selector.add_goal(2, Box::new(SitWhenOrderedToGoal::new()));
             // 3: WolfAvoidEntityGoal (Llama)
@@ -358,6 +362,15 @@ impl Mob for WolfEntity {
         if is_baby {
             entity.set_synced_data(pumpkin_data::tracked_data::wolf::BABY_ID, true);
         }
+        // Vanilla defaults (red collar, classic sound variant): only sent once they change.
+        entity.synched_data.define(
+            pumpkin_data::tracked_data::wolf::COLLAR_COLOR,
+            VarInt(14),
+        );
+        entity.synched_data.define(
+            pumpkin_data::tracked_data::wolf::DATA_SOUND_VARIANT_ID,
+            VarInt(WolfSoundVariant::Classic as i32),
+        );
         entity.set_synced_data(
             pumpkin_data::tracked_data::wolf::TAMEABLE_FLAGS,
             self.get_tame_flags(),
@@ -417,9 +430,28 @@ impl Mob for WolfEntity {
                     && !self.is_baby()
                 {
                     let armor = item_stack.copy_with_count(1);
+                    let equip_sound = armor
+                        .get_data_component::<pumpkin_data::data_component_impl::EquippableImpl>()
+                        .map(|equippable| equippable.equip_sound.clone());
                     self.mob_entity
                         .set_item_slot_and_drop_when_killed(&EquipmentSlot::BODY, armor);
                     item_stack.decrement_unless_creative(player.gamemode.load(), 1);
+                    // Vanilla `onEquipItem`: the equip sound unless silent, then the Equip game event.
+                    let entity = self.get_entity();
+                    let world = entity.world.load();
+                    if let Some(sound) = equip_sound
+                        && !entity.is_silent()
+                    {
+                        world.play_sound_event(
+                            &sound,
+                            pumpkin_data::sound::SoundCategory::Neutral,
+                            &entity.pos.load(),
+                        );
+                    }
+                    world.emit_game_event(
+                        pumpkin_data::game_event::GameEvent::Equip.name(),
+                        entity.pos.load(),
+                    );
                     return true;
                 }
 
@@ -451,6 +483,11 @@ impl Mob for WolfEntity {
 }
 
 impl CustomSound for WolfEntity {
+    /// Vanilla `Wolf.getSoundVolume`.
+    fn sound_volume(&self) -> f32 {
+        0.4
+    }
+
     fn death_sound(&self) -> Option<pumpkin_data::sound::Sound> {
         let is_baby = self.is_baby();
         let sound_variant = WolfSoundVariant::from_id(self.sound_variant.load(Ordering::Relaxed))

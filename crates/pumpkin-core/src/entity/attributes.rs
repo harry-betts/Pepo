@@ -229,19 +229,10 @@ pub fn pack_attributes(living: &LivingEntity) -> Vec<NbtTag> {
                     Attributes::WAYPOINT_TRANSMIT_RANGE.id,
                 ]
                 .contains(id);
-            // `Zombie.setBaby` (finalizeSpawn / readAdditionalSaveData) creates the movement speed instance.
-            let touched_by_zombie = id == &Attributes::MOVEMENT_SPEED.id
-                && [
-                    &EntityType::ZOMBIE,
-                    &EntityType::HUSK,
-                    &EntityType::DROWNED,
-                    &EntityType::ZOMBIE_VILLAGER,
-                    &EntityType::ZOMBIFIED_PIGLIN,
-                    &EntityType::GIANT,
-                    // observed on the oracle: a summoned skeleton also holds a movement speed instance
-                    &EntityType::SKELETON,
-                ]
-                .contains(&living.entity.entity_type);
+            // `LivingEntity.aiStep` calls `removeFrost` every tick, whose `getAttribute(MOVEMENT_SPEED)` creates the
+            // instance lazily: every ticking living entity holds (and saves) a movement speed instance
+            // (also `Zombie.setBaby`, `setSprinting`).
+            let touched_by_zombie = id == &Attributes::MOVEMENT_SPEED.id;
             if !touched_by_player_tick
                 && !touched_by_zombie
                 && !instance.touched

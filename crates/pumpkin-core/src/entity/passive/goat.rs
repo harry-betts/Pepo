@@ -186,6 +186,19 @@ impl Mob for GoatEntity {
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
         let is_baby = entity.age.load(Ordering::Relaxed) < 0;
+        // Vanilla defaults: only sent once they change.
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::goat::DATA_BABY_ID, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::goat::DATA_IS_SCREAMING_GOAT, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::goat::DATA_HAS_LEFT_HORN, true);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::goat::DATA_HAS_RIGHT_HORN, true);
         if is_baby {
             entity.set_synced_data(pumpkin_data::tracked_data::goat::DATA_BABY_ID, true);
         }

@@ -119,6 +119,7 @@ impl CommandExecutor for SetBlockExecutor {
                 // placing the state that is then already there fails
                 let old_block = Block::from_state_id(world.get_block_state_id(&pos));
                 if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
+                    world.broadcast_destroy_block_effect(&pos, world.get_block_state_id(&pos));
                     // vanilla `destroyBlock(pos, true)`: drops the loot and runs the block entity side effects
                     if world
                         .break_block(&pos, None, BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE)

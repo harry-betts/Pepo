@@ -275,7 +275,12 @@ impl Mob for SlimeEntity {
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
-        self.set_size(nbt.get_int("Size").unwrap_or(0) + 1, false);
+        // Vanilla reads Size first and then `Health` (default: max health), so a summon without
+        // `Health` starts at size * size instead of the random-size health from construction.
+        self.set_size(
+            nbt.get_int("Size").unwrap_or(0) + 1,
+            nbt.get_float("Health").is_none(),
+        );
         self.cube.was_on_ground.store(
             nbt.get_bool("wasOnGround").unwrap_or(false),
             Ordering::Relaxed,
@@ -320,7 +325,9 @@ impl Mob for SlimeEntity {
     }
 
     fn post_tick(&self) {
+        // Vanilla splits in `remove` (after the 20 tick death animation), not at death.
         if self.entity.living_entity.dead.load(Ordering::Relaxed)
+            && self.entity.living_entity.death_time.load(Ordering::Relaxed) >= 20
             && self.get_size() > 1
             && self
                 .has_split
