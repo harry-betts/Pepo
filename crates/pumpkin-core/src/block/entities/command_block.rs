@@ -48,16 +48,18 @@ impl CommandBlockEntity {
                 .to_string(),
         );
         nbt.put_bool("conditionMet", self.condition_met.load(Ordering::SeqCst));
-        nbt.put_string(
-            "LastOutput",
-            self.last_output
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .to_string(),
-        );
+        // Vanilla only stores `LastOutput` once the block produced output.
+        let last_output = self
+            .last_output
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .to_string();
+        if !last_output.is_empty() {
+            nbt.put_string("LastOutput", last_output);
+        }
         nbt.put_bool("powered", self.powered.load(Ordering::SeqCst));
         nbt.put_bool("TrackOutput", self.track_output.load(Ordering::SeqCst));
-        nbt.put_bool("UpdateLastExecution", false);
+        nbt.put_bool("UpdateLastExecution", true);
         nbt.put_int(
             "SuccessCount",
             self.success_count.load(Ordering::SeqCst).cast_signed(),

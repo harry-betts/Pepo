@@ -832,7 +832,7 @@ impl EntityBase for ArrowEntity {
         });
         let slowed = entity.velocity.load().multiply(inertia, inertia, inertia);
         entity.velocity.store(slowed);
-        if !self.in_ground.load(Ordering::Relaxed) {
+        if !self.in_ground.load(Ordering::Relaxed) && !entity.has_no_gravity() {
             let mut v = entity.velocity.load();
             v.y -= Self::GRAVITY;
             entity.velocity.store(v);

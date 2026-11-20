@@ -227,8 +227,17 @@ impl EntityBase for SplashPotionEntity {
         ));
         world.broadcast_to_chunk(
             to_chunk_pos(&Vector2::new(block_pos.0.x, block_pos.0.z)),
-            &CWorldEvent::new(event_id, block_pos, color, false),
+            // Vanilla `PotionContents.getColor` is opaque ARGB
+            &CWorldEvent::new(event_id, block_pos, color | 0xFF00_0000_u32 as i32, false),
         );
+        // Vanilla `AbstractThrownPotion.onHit`: the glass-break sound event unless silent
+        if !self.get_entity().silent.load(std::sync::atomic::Ordering::Relaxed) {
+            world.sync_world_event(
+                pumpkin_data::world::WorldEvent::SoundSpellPotionSplash,
+                block_pos,
+                0,
+            );
+        }
 
         if self.hurts_water_sensitive_entities() {
             let owner = self.thrown.owner.get(&world);

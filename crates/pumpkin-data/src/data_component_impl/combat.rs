@@ -464,13 +464,13 @@ impl ToolImpl {
                 {
                     rules.push(ToolRule {
                         blocks,
-                        speed: rule_compound.get_float("speed"),
+                        speed: rule_compound.get_numeric_float("speed"),
                         correct_for_drops: rule_compound.get_bool("correct_for_drops"),
                     });
                 }
             }
         }
-        let default_mining_speed = compound.get_float("default_mining_speed").unwrap_or(1.0);
+        let default_mining_speed = compound.get_numeric_float("default_mining_speed").unwrap_or(1.0);
         let damage_per_block = compound.get_int("damage_per_block").unwrap_or(1).max(0) as u32;
         let can_destroy_blocks_in_creative = compound
             .get_bool("can_destroy_blocks_in_creative")
@@ -537,7 +537,7 @@ impl WeaponImpl {
             .unwrap_or(1)
             .max(0) as u32;
         let disable_blocking_for_seconds = compound
-            .get_float("disable_blocking_for_seconds")
+            .get_numeric_float("disable_blocking_for_seconds")
             .unwrap_or(0.0);
         Some(Self {
             item_damage_per_attack,
@@ -577,12 +577,12 @@ impl AttackRangeImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let compound = data.extract_compound()?;
         Some(Self {
-            min_reach: compound.get_float("min_reach").unwrap_or(0.0),
-            max_reach: compound.get_float("max_reach").unwrap_or(3.0),
-            min_creative_reach: compound.get_float("min_creative_reach").unwrap_or(0.0),
-            max_creative_reach: compound.get_float("max_creative_reach").unwrap_or(5.0),
-            hitbox_margin: compound.get_float("hitbox_margin").unwrap_or(0.3),
-            mob_factor: compound.get_float("mob_factor").unwrap_or(1.0),
+            min_reach: compound.get_numeric_float("min_reach").unwrap_or(0.0),
+            max_reach: compound.get_numeric_float("max_reach").unwrap_or(3.0),
+            min_creative_reach: compound.get_numeric_float("min_creative_reach").unwrap_or(0.0),
+            max_creative_reach: compound.get_numeric_float("max_creative_reach").unwrap_or(5.0),
+            hitbox_margin: compound.get_numeric_float("hitbox_margin").unwrap_or(0.3),
+            mob_factor: compound.get_numeric_float("mob_factor").unwrap_or(1.0),
         })
     }
     fn values(&self) -> [f32; 6] {
@@ -919,8 +919,8 @@ impl KineticConditionImpl {
         let condition = compound.get_compound(key)?;
         Some(Self {
             max_duration_ticks: condition.get_int("max_duration_ticks")?,
-            min_speed: condition.get_float("min_speed").unwrap_or(0.0),
-            min_relative_speed: condition.get_float("min_relative_speed").unwrap_or(0.0),
+            min_speed: condition.get_numeric_float("min_speed").unwrap_or(0.0),
+            min_relative_speed: condition.get_numeric_float("min_relative_speed").unwrap_or(0.0),
         })
     }
     fn write(&self, compound: &mut NbtCompound, key: &str) {
@@ -965,8 +965,8 @@ impl KineticWeaponImpl {
             dismount_conditions: KineticConditionImpl::read(compound, "dismount_conditions"),
             knockback_conditions: KineticConditionImpl::read(compound, "knockback_conditions"),
             damage_conditions: KineticConditionImpl::read(compound, "damage_conditions"),
-            forward_movement: compound.get_float("forward_movement").unwrap_or(0.0),
-            damage_multiplier: compound.get_float("damage_multiplier").unwrap_or(1.0),
+            forward_movement: compound.get_numeric_float("forward_movement").unwrap_or(0.0),
+            damage_multiplier: compound.get_numeric_float("damage_multiplier").unwrap_or(1.0),
             sound: get_optional_idor(compound, "sound"),
             hit_sound: get_optional_idor(compound, "hit_sound"),
         })
@@ -1212,7 +1212,7 @@ impl MobVisibilityImpl {
         let compound = data.extract_compound()?;
         let targeting_entity_types =
             IDSet::<EntityType>::read(compound.get("targeting_entity_types")?)?;
-        let visibility = compound.get_float("visibility")?;
+        let visibility = compound.get_numeric_float("visibility")?;
         Self::is_valid_visibility(visibility).then_some(Self {
             targeting_entity_types,
             visibility,

@@ -15,6 +15,9 @@ pub struct Worldborder {
     pub old_diameter: f64,
     pub new_diameter: f64,
     pub speed: i64,
+    /// World age (ticks) at which the current lerp started and its length in ticks (0 = no lerp).
+    pub lerp_start: i64,
+    pub lerp_ticks: i64,
     pub portal_teleport_boundary: i32,
     pub warning_blocks: i32,
     pub warning_time: i32,
@@ -38,12 +41,24 @@ impl Worldborder {
             old_diameter: diameter,
             new_diameter: diameter,
             speed,
+            lerp_start: 0,
+            lerp_ticks: 0,
             portal_teleport_boundary: 29_999_984,
             warning_blocks,
             warning_time,
-            damage_per_block: 0.0,
-            buffer: 0.0,
+            damage_per_block: 0.2,
+            buffer: 5.0,
         }
+    }
+
+    /// Vanilla `WorldBorder.getSize`: the lerped diameter at world age `now`.
+    #[must_use]
+    pub fn current_diameter(&self, now: i64) -> f64 {
+        if self.lerp_ticks <= 0 || now - self.lerp_start >= self.lerp_ticks {
+            return self.new_diameter;
+        }
+        let progress = ((now - self.lerp_start).max(0) as f64) / self.lerp_ticks as f64;
+        self.old_diameter + (self.new_diameter - self.old_diameter) * progress
     }
 
     pub fn init_client(&self, client: &JavaClient) {
@@ -69,8 +84,16 @@ impl Worldborder {
     }
 
     pub fn set_diameter(&mut self, world: &World, diameter: f64, speed: Option<i64>) {
-        self.old_diameter = self.new_diameter;
+        let now = world
+            .level_time
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .world_age;
+        // Vanilla lerps from the size at this moment.
+        self.old_diameter = self.current_diameter(now);
         self.new_diameter = diameter;
+        self.lerp_start = now;
+        self.lerp_ticks = speed.unwrap_or(0);
 
         match speed {
             Some(speed) => {
@@ -116,6 +139,7 @@ impl Worldborder {
         self.old_diameter = 29_999_984.0;
         self.new_diameter = 29_999_984.0;
         self.speed = 0;
+        self.lerp_ticks = 0;
         self.portal_teleport_boundary = 29_999_984;
         self.warning_blocks = 5;
         self.warning_time = 15;

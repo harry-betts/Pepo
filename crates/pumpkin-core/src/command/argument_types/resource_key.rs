@@ -74,9 +74,20 @@ impl ArgumentType<CommandSource> for ResourceKeyArgument {
         suggestions_builder: SuggestionsBuilder,
     ) -> Suggestions {
         if self.0 == ADVANCEMENT_REGISTRY {
-            let advancements = context.server().advancement_manager.get_advancements();
+            let mut advancements: Vec<String> = context
+                .server()
+                .advancement_manager
+                .get_advancements()
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            advancements.extend(
+                crate::entity::player::advancement::all_dynamic_advancements()
+                    .iter()
+                    .map(|a| a.id.to_string()),
+            );
             suggestions_builder
-                .filter_and_suggest_iter(advancements.iter().map(ToString::to_string))
+                .filter_and_suggest_iter(advancements.into_iter())
                 .build()
         } else if self.0 == BIOME_REGISTRY {
             let biomes = pumpkin_data::biome::Biome::ALL
@@ -133,8 +144,19 @@ impl ResourceKeyArgument {
             &ERROR_INVALID_ADVANCEMENT,
         )?;
         Some(&resource_key.identifier)
-            .filter(|identifier| identifier.is_vanilla())
-            .and_then(|identifier| Advancement::from_name(identifier.path()))
+            .and_then(|identifier| {
+                if identifier.is_vanilla() {
+                    Advancement::from_name(identifier.path()).or_else(|| {
+                        crate::entity::player::advancement::find_dynamic_advancement(
+                            &identifier.to_string(),
+                        )
+                    })
+                } else {
+                    crate::entity::player::advancement::find_dynamic_advancement(
+                        &identifier.to_string(),
+                    )
+                }
+            })
             .ok_or_else(|| {
             ERROR_INVALID_ADVANCEMENT.create_without_context(TextComponent::text(
                 resource_key.identifier.to_string(),

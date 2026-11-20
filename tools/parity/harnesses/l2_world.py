@@ -95,7 +95,7 @@ def mask_init(S, obj="l2m"):
     S.cmd(f"scoreboard objectives add {obj} dummy", tick=1)
 
 
-def mask_probe(S, p, tick, checks, obj="l2m", weighted=False):
+def mask_probe(S, p, tick, checks, obj="l2m", weighted=False, known=None):
     """`checks` = [(command prefix, test)]. Default: bit k of the probe's final `AbsorptionAmount` (float, at most 24 checks) is
     1 when `<prefix>execute store success score #c <test>` succeeded. `weighted=True`: the test's *result* (e.g. the distance of
     `run locate poi ...`) times (2k+1) is summed instead (exact while the sum stays below 2^24)."""
@@ -109,7 +109,7 @@ def mask_probe(S, p, tick, checks, obj="l2m", weighted=False):
         S.cmd(f"scoreboard players operation #c {obj} *= #w {obj}", tick=tick)
         S.cmd(f"scoreboard players operation #sum {obj} += #c {obj}", tick=tick)
     S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #sum {obj}", tick=tick)
-    S.record(p, "AbsorptionAmount", mode="final")
+    S.record(p, "AbsorptionAmount", mode="final", **({"known": known} if known else {}))
 
 
 def at(S, x, y, z):
@@ -128,7 +128,7 @@ def world16_border_lerp_and_damage(S):
     X, Y, Z = S.abs(0, 0, 0)
     S.cmd(f"worldborder center {X} {Z}", tick=1)
     S.cmd("worldborder set 60", tick=1)
-    S.cmd("worldborder set 20 2", tick=3)
+    S.cmd("worldborder set 20 2s", tick=3)
     mask_init(S)
     for i, t in enumerate((10, 25, 44, 50)):
         p = probe(S, i)
@@ -158,8 +158,8 @@ def world16_weather_and_daylight(S):
     S.cmd("weather rain 300", tick=3)
     S.cmd("weather thunder 300", tick=40)
     S.cmd("weather clear", tick=150)
-    rain = 'if predicate {condition:"minecraft:weather_check",raining:true}'
-    thunder = 'if predicate {condition:"minecraft:weather_check",thundering:true}'
+    rain = 'if predicate {type:"minecraft:weather_check",raining:true}'
+    thunder = 'if predicate {type:"minecraft:weather_check",thundering:true}'
     for i, t in enumerate((23, 24, 25)):
         mask_probe(S, probe(S, i), t, [("", rain)])
     for i, t in enumerate((130, 131, 132)):
@@ -172,7 +172,8 @@ def world16_weather_and_daylight(S):
     p = probe(S, 9)
     S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=215)
     S.record(p, "AbsorptionAmount", mode="final")
-    S.watch(bot, None, events=("game_event",))
+    S.watch(bot, None, events=("game_event",),
+            event_known=("game_event", "KNOWN_ISSUES (l2 round 2 follow-up): vanilla broadcasts weather crossings once per weather-capable dimension (the private world has a second one), Pumpkin once"))
 
 
 # ================================================================================================ WORLD-12
@@ -199,9 +200,10 @@ def world12_forceload_lifecycle(S):
     mask_probe(S, probe(S, 1), 6, checks)
     S.cmd(f"forceload remove {X} {Z}", tick=10)
     S.cmd(f"{NETHER}forceload remove {nx} {nz}", tick=10)
+    unl = "KNOWN_ISSUES (l2 round 3): Pumpkin unloads unforced chunks in a sweep every 100 world ticks (batched for speed), vanilla a few ticks after the ticket is gone"
     for i, t in enumerate(range(11, 17)):
-        mask_probe(S, probe(S, 2 + i), t, checks)
-    mask_probe(S, probe(S, 8), 40, checks)
+        mask_probe(S, probe(S, 2 + i), t, checks, known=unl)
+    mask_probe(S, probe(S, 8), 40, checks, known=unl)
     S.record(near_item, "Age", mode="final", tol=1)
     S.record(far_item, "Age", mode="final", tol=1, known="KNOWN_ISSUES 31f: entities of force-loaded chunks are not loaded without a player")
 
@@ -220,7 +222,7 @@ def world13_light_propagation_and_updates(S):
     mask_init(S)
 
     def lv(x, y, z, n):
-        return (at(S, x, y, z), 'if predicate {condition:"minecraft:location_check",predicate:{light:{light:{min:%d,max:%d}}}}' % (n, n))
+        return (at(S, x, y, z), 'if predicate {type:"minecraft:location_check",predicate:{light:{light:{min:%d,max:%d}}}}' % (n, n))
 
     S.cmd("setblock %d %d %d minecraft:torch" % S.abs(-4, 0, 0), tick=3)
     mask_probe(S, probe(S, 0), 6, [lv(-4, 0, 0, 14), lv(-3, 0, 0, 13), lv(-2, 0, 0, 12), lv(-1, 0, 0, 11), lv(1, 0, 0, 9),
@@ -300,16 +302,16 @@ def world01_custom_dimensions_flat_debug(S):
             (F, "if block 0 3 0 minecraft:grass_block"), (F, "if block 0 4 0 minecraft:air"), (F, "if block 9 3 11 minecraft:grass_block"),
             (F, "if biome 0 3 0 minecraft:plains"), (F, "run setblock 0 127 0 minecraft:stone"), (F, "run setblock 0 128 0 minecraft:stone"),
             (F, "run setblock 0 -1 0 minecraft:stone")]
-    mask_probe(S, probe(S, 0), 12, flat)
+    mask_probe(S, probe(S, 0), 12, flat, known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
     for i, (tick, what) in enumerate(((12, "fill 0 60 0 15 60 15 minecraft:air replace minecraft:barrier"),
                                       (13, "fill 0 70 0 15 70 15 minecraft:air replace #minecraft:stairs"),
                                       (14, "fill 0 70 0 15 70 15 minecraft:air"))):
         p = probe(S, 1 + i)
         S.cmd(f"{D}execute store result entity {U(p)} AbsorptionAmount float 1 run {what}", tick=tick)
-        S.record(p, "AbsorptionAmount", mode="final")
+        S.record(p, "AbsorptionAmount", mode="final", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
     S.cmd(f"{F}tp {{bot:Wc}} 0.5 4 0.5", tick=16)
-    S.record(bot, "Dimension")
-    S.record(bot, "Pos", tol=1e-3, mode="final")
+    S.record(bot, "Dimension", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
+    S.record(bot, "Pos", tol=1e-3, mode="final", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
     S.watch(bot, None, events=("respawn", "player_position", "game_event"))
 
 

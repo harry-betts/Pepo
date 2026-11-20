@@ -66,6 +66,9 @@ SKIPPED = [
 ]
 
 
+LAST_PING_ERROR = {}
+
+
 def status_ping(port):
     """True when a status request is answered with a JSON document, False otherwise (closed / timeout / garbage)."""
     try:
@@ -80,6 +83,7 @@ def status_ping(port):
             while True:
                 b = s.recv(1)
                 if not b:
+                    LAST_PING_ERROR[port] = "connection closed before the status response length"
                     return False
                 buf += b
                 n |= (b[0] & 0x7F) << shift
@@ -90,14 +94,20 @@ def status_ping(port):
             while len(data) < n:
                 part = s.recv(n - len(data))
                 if not part:
+                    LAST_PING_ERROR[port] = "connection closed inside the status response"
                     return False
                 data += part
             r = Buf(data)
-            if r.varint() != 0:
+            pid = r.varint()
+            if pid != 0:
+                LAST_PING_ERROR[port] = f"first packet id {pid} (hex {data[:24].hex()})"
                 return False
             js = json.loads(r.string())
+            if not (isinstance(js, dict) and "version" in js):
+                LAST_PING_ERROR[port] = f"status JSON without version: {str(js)[:100]}"
             return isinstance(js, dict) and "version" in js
-    except Exception:  # noqa: BLE001 - any failure = not answered
+    except Exception as e:  # noqa: BLE001 - any failure = not answered
+        LAST_PING_ERROR[port] = f"{type(e).__name__}: {str(e)[:120]}"
         return False
 
 
@@ -131,8 +141,8 @@ def start(perf, lab, e2e_import, kind, var):
     base = lab.LOCAL / "worlds" / f"modes-{kind}"
     if kind == "vanilla":
         props = {"network-compression-threshold": str(thr), "enforce-secure-profile": "false", "spawn-protection": "0"}
-        if not var.get("enable_status", True):
-            props["enable-status"] = "false"
+        # always written: the world dir is reused, so a previous status_off run would leave `false` behind
+        props["enable-status"] = "true" if var.get("enable_status", True) else "false"
         jvm = [f"-Xmx{os.environ.get('PARITY_XMX', '1536m')}", "-XX:+UseG1GC"]
         s = perf.Server("vanilla", base, seed=SEED, jvm=jvm, vd=4, sd=3, props=props)
     else:
@@ -148,6 +158,8 @@ def session(s):
     """One bot session; returns the observables dict."""
     obs = {}
     obs["status_ping"] = status_ping(s.port)
+    if not obs["status_ping"]:
+        obs["status_ping_error"] = LAST_PING_ERROR.get(s.port, "closed or not a JSON status document")
     for c in ("gamerule send_command_feedback false", "gamerule spawn_mobs false", "time set 6000", "gamerule advance_time false"):
         s.cmd(c)
     time.sleep(0.5)

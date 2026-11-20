@@ -189,7 +189,17 @@ impl FluidBehaviour for FlowingLava {
             entity.set_on_fire_for(15.0);
 
             // Also apply lava damage
-            base_entity.damage(entity, 4.0, DamageType::LAVA);
+            // Vanilla `Entity.lavaHurt`: a successful hit plays the burn sound.
+            if base_entity.damage(entity, 4.0, DamageType::LAVA) && !base_entity.is_silent() {
+                let pitch = 0.4f32.mul_add(rand::random::<f32>(), 2.0);
+                base_entity.world.load().play_sound_fine(
+                    pumpkin_data::sound::Sound::EntityGenericBurn,
+                    entity.sound_source(),
+                    &base_entity.pos.load(),
+                    0.4,
+                    pitch,
+                );
+            }
         }
     }
 

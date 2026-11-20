@@ -463,6 +463,90 @@ impl DatapackManager {
             .tags
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = all_tags;
+        self.install_tag_overlay();
+    }
+
+    /// Resolves the data pack tags of non-`minecraft` namespaces (nested `#tag` references flattened, optional
+    /// unknown ids dropped) into the `pumpkin_data::dynamic_tags` overlay consulted by `get_tag_values`/`get_tag_ids`.
+    fn install_tag_overlay(&self) {
+        use pumpkin_data::tag::RegistryKey;
+        fn resolve(
+            key: RegistryKey,
+            id: &str,
+            cat: &HashMap<String, tag_loader::DynamicTagEntry>,
+            visiting: &mut Vec<String>,
+            out: &mut Vec<String>,
+        ) {
+            if visiting.iter().any(|v| v == id) {
+                return;
+            }
+            visiting.push(id.to_owned());
+            if let Some(entry) = cat.get(id) {
+                for value in &entry.values {
+                    if let Some(nested) = value.strip_prefix('#') {
+                        let nested = if nested.contains(':') {
+                            nested.to_owned()
+                        } else {
+                            format!("minecraft:{nested}")
+                        };
+                        if cat.contains_key(&nested) {
+                            resolve(key, &nested, cat, visiting, out);
+                        } else if let Some(names) = pumpkin_data::tag::get_tag_values(key, &nested)
+                        {
+                            out.extend(names.iter().map(|n| (*n).to_owned()));
+                        }
+                    } else {
+                        let name = value.strip_prefix("minecraft:").unwrap_or(value);
+                        out.push(name.to_owned());
+                    }
+                }
+            }
+            visiting.pop();
+        }
+        let guard = self
+            .tags
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut installs: Vec<(usize, String, Vec<String>, Vec<u16>)> = Vec::new();
+        for (category, cat) in guard.iter() {
+            let Some(key) = RegistryKey::from_string(category) else {
+                continue;
+            };
+            for id in cat.keys().filter(|id| !id.starts_with("minecraft:")) {
+                let mut names = Vec::new();
+                resolve(key, id, cat, &mut Vec::new(), &mut names);
+                let mut ids: Vec<u16> = Vec::new();
+                let mut kept = Vec::new();
+                for name in names {
+                    let numeric = match key {
+                        RegistryKey::Block => {
+                            pumpkin_data::Block::from_name(&name).map(|b| b.id.as_u16())
+                        }
+                        RegistryKey::Item => {
+                            pumpkin_data::item::Item::from_registry_key(&name).map(|i| i.id)
+                        }
+                        RegistryKey::EntityType => {
+                            pumpkin_data::entity::EntityType::from_name(&name).map(|e| e.id)
+                        }
+                        _ => None,
+                    };
+                    match (key, numeric) {
+                        (RegistryKey::Block | RegistryKey::Item | RegistryKey::EntityType, None) => {}
+                        (_, n) => {
+                            if let Some(n) = n {
+                                ids.push(n);
+                            }
+                            kept.push(name);
+                        }
+                    }
+                }
+                ids.sort_unstable();
+                ids.dedup();
+                installs.push((key as usize, id.clone(), kept, ids));
+            }
+        }
+        drop(guard);
+        pumpkin_data::dynamic_tags::install(installs);
     }
 
     #[must_use]

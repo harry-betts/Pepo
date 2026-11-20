@@ -60,9 +60,10 @@ def away(S, label="Aw", x=-7.5, z=-7.5, mode="survival"):
 
 
 def adv(title, icon, criteria, parent=None, rewards=None, announce=True, requirements=None):
-    d = {"display": {"icon": {"id": icon}, "title": title, "description": title,
-                     "background": "minecraft:gui/advancements/backgrounds/stone", "announce_to_chat": announce,
+    d = {"display": {"icon": {"id": icon}, "title": title, "description": title, "announce_to_chat": announce,
                      "show_toast": False, "hidden": False}, "criteria": criteria}
+    if not parent:  # 26.3: only advancement roots may have a background
+        d["display"]["background"] = "minecraft:gui/advancements/backgrounds/stone"
     if parent:
         d["parent"] = parent
     if rewards:
@@ -77,10 +78,12 @@ def inv(item):
 
 
 def ent(flag_pred):
-    return json.dumps({"condition": "minecraft:entity_properties", "entity": "this", "predicate": flag_pred})
+    # 26.3: the entity predicate is a map of entity sub-predicate ids (minecraft:flags, minecraft:equipment, ...)
+    return json.dumps({"type": "minecraft:entity_properties", "entity": "this",
+                       "predicate": {"minecraft:" + k: v for k, v in flag_pred.items()}})
 
 
-REF = lambda n: {"condition": "minecraft:reference", "name": "parity:" + n}  # noqa: E731
+REF = lambda n: "parity:" + n  # 26.3: a predicate reference is the plain resource location string  # noqa: E731
 
 DATAPACKS = {
     "l2_pack": {
@@ -90,33 +93,33 @@ DATAPACKS = {
         "data/parity/predicate/p_fire.json": ent({"flags": {"is_on_fire": True}}),
         "data/parity/predicate/p_stick.json": ent({"equipment": {"mainhand": {"items": "minecraft:stick"}}}),
         "data/parity/predicate/p_stone.json": ent({"equipment": {"mainhand": {"items": "minecraft:stone"}}}),
-        "data/parity/predicate/p_day.json": json.dumps({"condition": "minecraft:time_check", "value": {"min": 0, "max": 11999}, "period": 24000}),
-        "data/parity/predicate/p_night.json": json.dumps({"condition": "minecraft:time_check", "value": {"min": 13000, "max": 23000}, "period": 24000}),
-        "data/parity/predicate/p_high.json": json.dumps({"condition": "minecraft:location_check", "predicate": {"position": {"y": {"min": 150}}}}),
-        "data/parity/predicate/p_low.json": json.dumps({"condition": "minecraft:location_check", "predicate": {"position": {"y": {"max": 100}}}}),
-        "data/parity/predicate/p_overworld.json": json.dumps({"condition": "minecraft:location_check", "predicate": {"dimension": "minecraft:overworld"}}),
-        "data/parity/predicate/p_clear.json": json.dumps({"condition": "minecraft:weather_check", "raining": False}),
-        "data/parity/predicate/p_rain.json": json.dumps({"condition": "minecraft:weather_check", "raining": True}),
-        "data/parity/predicate/p_not_sneak.json": json.dumps({"condition": "minecraft:inverted", "term": REF("p_sneak")}),
-        "data/parity/predicate/p_any.json": json.dumps({"condition": "minecraft:any_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
-        "data/parity/predicate/p_all.json": json.dumps({"condition": "minecraft:all_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
-        "data/parity/predicate/p_score.json": json.dumps({"condition": "minecraft:value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps"},
-                                                           "range": {"min": 5, "max": 10}}),
-        "data/parity/predicate/p_score_hi.json": json.dumps({"condition": "minecraft:value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps"},
-                                                              "range": {"min": 11}}),
-        "data/parity/predicate/p_scores.json": json.dumps({"condition": "minecraft:entity_scores", "entity": "this", "scores": {"ps": {"min": 7, "max": 7}}}),
-        "data/parity/predicate/p_always.json": json.dumps({"condition": "minecraft:random_chance", "chance": 1.0}),
-        "data/parity/predicate/p_never.json": json.dumps({"condition": "minecraft:random_chance", "chance": 0.0}),
-        "data/parity/predicate/p_const_range.json": json.dumps({"condition": "minecraft:value_check", "value": 5, "range": {"min": 5, "max": 5}}),
+        "data/parity/predicate/p_day.json": json.dumps({"type": "minecraft:time_check", "clock": "minecraft:overworld", "value": {"min": 0, "max": 11999}, "period": 24000}),
+        "data/parity/predicate/p_night.json": json.dumps({"type": "minecraft:time_check", "clock": "minecraft:overworld", "value": {"min": 13000, "max": 23000}, "period": 24000}),
+        "data/parity/predicate/p_high.json": json.dumps({"type": "minecraft:location_check", "predicate": {"position": {"y": {"min": 150}}}}),
+        "data/parity/predicate/p_low.json": json.dumps({"type": "minecraft:location_check", "predicate": {"position": {"y": {"max": 100}}}}),
+        "data/parity/predicate/p_overworld.json": json.dumps({"type": "minecraft:location_check", "predicate": {"dimension": "minecraft:overworld"}}),
+        "data/parity/predicate/p_clear.json": json.dumps({"type": "minecraft:weather_check", "raining": False}),
+        "data/parity/predicate/p_rain.json": json.dumps({"type": "minecraft:weather_check", "raining": True}),
+        "data/parity/predicate/p_not_sneak.json": json.dumps({"type": "minecraft:inverted", "term": REF("p_sneak")}),
+        "data/parity/predicate/p_any.json": json.dumps({"type": "minecraft:any_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
+        "data/parity/predicate/p_all.json": json.dumps({"type": "minecraft:all_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
+        "data/parity/predicate/p_score.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps"},
+                                                           "test": {"min": 5, "max": 10}}),
+        "data/parity/predicate/p_score_hi.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps"},
+                                                              "test": {"min": 11}}),
+        "data/parity/predicate/p_scores.json": json.dumps({"type": "minecraft:entity_scores", "entity": "this", "scores": {"ps": {"min": 7, "max": 7}}}),
+        "data/parity/predicate/p_always.json": json.dumps({"type": "minecraft:random_chance", "chance": 1.0}),
+        "data/parity/predicate/p_never.json": json.dumps({"type": "minecraft:random_chance", "chance": 0.0}),
+        "data/parity/predicate/p_const_range.json": json.dumps({"type": "minecraft:int_value_check", "value": 5, "test": {"min": 5, "max": 5}}),
         "data/parity/loot_table/cond.json": json.dumps({"type": "minecraft:chest", "pools": [
             {"rolls": 1, "entries": [
-                {"type": "minecraft:item", "name": "minecraft:stone", "conditions": [REF("p_sneak")]},
-                {"type": "minecraft:item", "name": "minecraft:dirt", "conditions": [REF("p_not_sneak")]}]},
-            {"rolls": 1, "conditions": [REF("p_stick")], "entries": [{"type": "minecraft:item", "name": "minecraft:diamond"}]},
+                {"type": "minecraft:item", "name": "minecraft:stone", "condition": REF("p_sneak")},
+                {"type": "minecraft:item", "name": "minecraft:dirt", "condition": REF("p_not_sneak")}]},
+            {"rolls": 1, "condition": REF("p_stick"), "entries": [{"type": "minecraft:item", "name": "minecraft:diamond"}]},
             {"rolls": 2, "bonus_rolls": 0, "entries": [{"type": "minecraft:item", "name": "minecraft:apple",
-                                                          "functions": [{"function": "minecraft:set_count", "count": 3}]}]},
+                                                          "modifier": {"type": "minecraft:set_count", "count": 3}}]},
             {"rolls": 1, "entries": [{"type": "minecraft:alternatives", "children": [
-                {"type": "minecraft:item", "name": "minecraft:emerald", "conditions": [REF("p_never")]},
+                {"type": "minecraft:item", "name": "minecraft:emerald", "condition": REF("p_never")},
                 {"type": "minecraft:item", "name": "minecraft:coal"}]}]}]}),
         "data/parity/advancement/a_root.json": adv("Root", "minecraft:stone", {"t": {"trigger": "minecraft:tick"}}),
         "data/parity/advancement/a_child.json": adv("Child", "minecraft:diamond", {"d": inv("minecraft:diamond")},
@@ -656,7 +659,9 @@ def net05_inventory_entity_payloads(S):
     S.cmd(f"fill {X} {Y} {Zz} {X + 3} {Y + 7} {Zz + 3} glass", tick=10)
     S.record(bot, "Inventory", "equipment", tol=0.0)
     S.record(z, "equipment", "Health", "CustomName", "attributes", tol=1e-5)
-    S.watch(bot, None, *[f"slot.{n}" for n in range(0, 46)], events=("set_cursor_item", "container_set_slot", "set_player_inventory"))
+    # `state` is the menu's state id counter (server-internal; vanilla and Pumpkin resync at different rates)
+    S.watch(bot, None, *[f"slot.{n}" for n in range(0, 46)], events=("set_cursor_item", "container_set_slot", "set_player_inventory"),
+            event_ignore=("state",))
     S.watch(bot, z, "equipment.mainhand", "equipment.feet", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_CUSTOM_NAME", "meta.DATA_HEALTH_ID",
             "attributes", events=("set_equipment", "set_entity_data", "update_attributes"))
     S.watch(bot, None, S.blk(-2, 4, 2), S.blk(1, 11, 5), mode="shift", shift=1, events=("section_blocks_update", "block_update"), event_ignore=("blocks",), event_shift=1)

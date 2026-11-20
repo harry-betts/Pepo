@@ -30597,11 +30597,11 @@ pub const fn get_latest_map(key: RegistryKey) -> &'static phf::Map<&'static str,
 }
 #[must_use]
 pub fn get_tag_values(tag_category: RegistryKey, tag: &str) -> Option<&'static [&'static str]> {
-    get_latest_map(tag_category).get(tag).map(|t| t.0)
+    get_latest_map(tag_category).get(tag).map(|t| t.0).or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.0))
 }
 #[must_use]
 pub fn get_tag_ids(tag_category: RegistryKey, tag: &str) -> Option<&'static [u16]> {
-    get_latest_map(tag_category).get(tag).map(|t| t.1)
+    get_latest_map(tag_category).get(tag).map(|t| t.1).or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.1))
 }
 #[must_use]
 pub const fn get_registry_key_tags(

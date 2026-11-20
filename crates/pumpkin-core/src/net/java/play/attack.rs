@@ -45,6 +45,15 @@ impl JavaClient {
             if player_victim.living_entity.health.load() <= 0.0 {
                 return;
             }
+            // Vanilla `ServerPlayer.canHarmPlayer`: with the `pvp` rule off the hit fails and plays the no-damage sound.
+            if !world.level_info.load().game_rules.pvp {
+                world.play_sound(
+                    Sound::EntityPlayerAttackNodamage,
+                    SoundCategory::Players,
+                    &player.position(),
+                );
+                return;
+            }
             if config.protect_creative && player_victim.gamemode.load() == GameMode::Creative {
                 world.play_sound(
                     Sound::EntityPlayerAttackNodamage,

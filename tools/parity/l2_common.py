@@ -32,6 +32,81 @@ from live_conn import ConnBot, tolerant, _wait_gone  # noqa: E402,F401
 from proto import CB_NAME, Buf, W  # noqa: E402,F401
 
 
+def _nbt_payload(t, b, p):
+    """Canonical bytes of the payload of an NBT tag of type `t` at `b[p:]`, and the end offset (compounds sorted by key)."""
+    def need(n):
+        if p + n > len(b):
+            raise ValueError("short")
+    if t in (1, 2, 3, 4, 5, 6):
+        n = {1: 1, 2: 2, 3: 4, 4: 8, 5: 4, 6: 8}[t]
+        need(n)
+        return b[p:p + n], p + n
+    if t == 8:
+        need(2)
+        n = int.from_bytes(b[p:p + 2], "big")
+        need(2 + n)
+        return b[p:p + 2 + n], p + 2 + n
+    if t in (7, 11, 12):
+        need(4)
+        n = int.from_bytes(b[p:p + 4], "big")
+        if n > 1 << 20:
+            raise ValueError("big")
+        w = {7: 1, 11: 4, 12: 8}[t] * n
+        need(4 + w)
+        return b[p:p + 4 + w], p + 4 + w
+    if t == 9:
+        need(5)
+        it, n = b[p], int.from_bytes(b[p + 1:p + 5], "big")
+        if n > 1 << 16 or it > 12 or (it == 0 and n):
+            raise ValueError("list")
+        out, q = bytearray(b[p:p + 5]), p + 5
+        for _ in range(n):
+            part, q = _nbt_payload(it, b, q)
+            out += part
+        return bytes(out), q
+    if t == 10:
+        ents, q = [], p
+        while True:
+            need(1)
+            it = b[q]
+            q += 1
+            if it == 0:
+                break
+            if it > 12:
+                raise ValueError("tag")
+            need(2)
+            n = int.from_bytes(b[q:q + 2], "big")
+            need(2 + n)
+            name = b[q + 2:q + 2 + n]
+            q += 2 + n
+            part, q = _nbt_payload(it, b, q)
+            ents.append((name, bytes([it]) + n.to_bytes(2, "big") + name + part))
+        ents.sort(key=lambda e: e[0])
+        return b"".join(e[1] for e in ents) + b"\0", q
+    raise ValueError("type")
+
+
+def canon_nbt(payload):
+    """Re-emit every NBT compound found in a packet payload with its keys sorted. Vanilla writes compound entries in
+    hash-map order, Pumpkin in insertion order: the client reads both the same, so only the key order is normalised
+    (compounds are found by scanning for a TAG_Compound byte that parses as a complete compound)."""
+    out, i = bytearray(), 0
+    while i < len(payload):
+        if payload[i] == 0x0A:
+            try:
+                body, end = _nbt_payload(10, payload, i + 1)
+            except (ValueError, IndexError):
+                body = None
+            if body is not None and end > i + 2:
+                out.append(0x0A)
+                out += body
+                i = end
+                continue
+        out.append(payload[i])
+        i += 1
+    return bytes(out)
+
+
 class RawBot(ConnBot):
     def __init__(self, name, raw=None, cfg=(), parse=None):
         super().__init__(name)
@@ -47,7 +122,7 @@ class RawBot(ConnBot):
             if isinstance(skip, tuple):       # ("sha", skip): digest instead of the bytes (large packets)
                 self._syn("raw:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload[skip[1]:]).hexdigest()[:16]})
             else:
-                self._syn("raw:" + name, {"hex": payload[skip:].hex()})
+                self._syn("raw:" + name, {"hex": canon_nbt(payload[skip:]).hex()})
         elif st == "play" and name in self.parse:
             try:
                 d = self.parse[name](Buf(payload))

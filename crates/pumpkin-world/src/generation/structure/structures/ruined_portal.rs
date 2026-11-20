@@ -482,6 +482,10 @@ impl RuinedPortalPiece {
                 let Some(current_state) = processed_state else {
                     break;
                 };
+                // vanilla seeds every processor call with `Mth.getSeed(pos)` (`RuleProcessor`, `settings.getRandom(pos)`)
+                let mut block_rng = LegacyRand::from_seed(
+                    hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
+                );
                 processed_state = processor.process_with_context(
                     &*chunk,
                     world_pos,
@@ -489,7 +493,7 @@ impl RuinedPortalPiece {
                     &mut block_entity_nbt,
                     &mut context,
                     &mut capped_idx,
-                    &mut context_rng,
+                    &mut block_rng,
                 );
             }
 

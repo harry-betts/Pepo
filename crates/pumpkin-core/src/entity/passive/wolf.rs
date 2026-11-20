@@ -378,6 +378,9 @@ impl Mob for WolfEntity {
             pumpkin_data::tracked_data::wolf::DATA_SOUND_VARIANT_ID,
             VarInt(WolfSoundVariant::Classic as i32),
         );
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::wolf::TAMEABLE_FLAGS, 0u8);
         entity.set_synced_data(
             pumpkin_data::tracked_data::wolf::TAMEABLE_FLAGS,
             self.get_tame_flags(),

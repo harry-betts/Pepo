@@ -206,9 +206,11 @@ impl CustomBossbars {
             };
 
             bossbar.max = max_value;
+            // Vanilla `ServerBossEvent.setProgress` only broadcasts when the progress changed.
+            let progress_changed = (bossbar.bossbar_data.health - health).abs() > f32::EPSILON;
             bossbar.bossbar_data.health = health;
 
-            if !bossbar.visible {
+            if !bossbar.visible || !progress_changed {
                 return Ok(());
             }
 

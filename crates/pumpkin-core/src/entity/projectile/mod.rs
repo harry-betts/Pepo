@@ -117,6 +117,8 @@ impl ThrownItemEntity {
         let mut owner_pos = owner.pos.load();
         owner_pos.y += owner.get_eye_height() - 0.1;
         entity.set_pos(owner_pos);
+        // Vanilla `Projectile.getAddEntityPacket`: the spawn packet's data is the owner's entity id.
+        entity.data.store(owner.entity_id, std::sync::atomic::Ordering::Relaxed);
         Self {
             entity,
             owner: owner::ProjectileOwner::new(Some(owner)),
@@ -189,7 +191,9 @@ impl ThrownItemEntity {
 
         // Apply gravity and inertia
         let mut velocity = entity.velocity.load();
-        velocity.y -= self.get_gravity();
+        if !entity.has_no_gravity() {
+            velocity.y -= self.get_gravity();
+        }
 
         // vanilla `ThrowableProjectile.applyInertia`: float 0.8F in water, `getAirDrag()` float 0.99F otherwise
         let inertia = inertia_override.unwrap_or_else(|| {

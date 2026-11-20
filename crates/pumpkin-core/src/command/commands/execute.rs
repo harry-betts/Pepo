@@ -56,7 +56,7 @@ use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProvide
 use crate::command::suggestion::suggestions::SuggestionsBuilder;
 use crate::entity::EntityBase;
 use crate::entity::r#type::from_type;
-use crate::world::loot::{LootContextParameters, evaluate_predicate};
+use crate::world::loot::{LootContextParameters, evaluate_predicate, evaluate_predicate_value};
 use crate::world::scoreboard::Scoreboard;
 use crate::world::stopwatches::Stopwatches;
 use pumpkin_data::translation;
@@ -227,6 +227,30 @@ fn execute_if_entity_modifier(
     }
 }
 
+/// SNBT -> JSON for an inline predicate (bytes `0b`/`1b` become booleans, like vanilla's codec leniency).
+fn inline_predicate_json(tag: &NbtTag) -> Option<serde_json::Value> {
+    use serde_json::Value;
+    Some(match tag {
+        NbtTag::Byte(v) => Value::Bool(*v != 0),
+        NbtTag::Short(v) => Value::from(*v),
+        NbtTag::Int(v) => Value::from(*v),
+        NbtTag::Long(v) => Value::from(*v),
+        NbtTag::Float(v) => Value::from(f64::from(*v)),
+        NbtTag::Double(v) => Value::from(*v),
+        NbtTag::String(v) => Value::String(v.to_string()),
+        NbtTag::Compound(c) => Value::Object(
+            c.child_tags
+                .iter()
+                .map(|(k, v)| Some((k.to_string(), inline_predicate_json(v)?)))
+                .collect::<Option<_>>()?,
+        ),
+        NbtTag::List(v) => {
+            Value::Array(v.iter().map(inline_predicate_json).collect::<Option<Vec<_>>>()?)
+        }
+        _ => return None,
+    })
+}
+
 fn execute_if_predicate_modifier(context: &CommandContext) -> RedirectModifierResult {
     let predicate = IdStringArgumentType::get(context, "predicate")?.to_string();
     let world = context.source.world.as_deref();
@@ -237,7 +261,17 @@ fn execute_if_predicate_modifier(context: &CommandContext) -> RedirectModifierRe
         world_time: world.map_or(0, |world| world.get_time_of_day().max(0) as u64),
         ..LootContextParameters::default()
     };
-    if evaluate_predicate(&predicate, &params) {
+    let matched = if predicate.starts_with('{') {
+        // Inline predicate (vanilla `ResourceOrIdArgument` accepts SNBT): decode to JSON and evaluate directly.
+        let mut reader = crate::command::string_reader::StringReader::new(predicate.as_str());
+        crate::command::snbt::SnbtParser::parse_for_commands(&mut reader)
+            .ok()
+            .and_then(|tag| inline_predicate_json(&tag))
+            .is_some_and(|value| evaluate_predicate_value(&value, &params))
+    } else {
+        evaluate_predicate(&predicate, &params)
+    };
+    if matched {
         Ok(vec![context.source.clone()])
     } else {
         Ok(vec![])

@@ -228,6 +228,21 @@ impl Mob for CowEntity {
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
         let is_baby = self.is_baby();
+        // Vanilla defaults (not baby, not age locked, temperate variant, classic sounds) are left out of the data
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::cow::DATA_BABY_ID, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::cow::AGE_LOCKED, false);
+        entity.synched_data.define(
+            pumpkin_data::tracked_data::cow::DATA_VARIANT_ID,
+            VarInt(i32::from(CowVariant::default().id())),
+        );
+        entity.synched_data.define(
+            pumpkin_data::tracked_data::cow::DATA_SOUND_VARIANT_ID,
+            VarInt(CowSoundVariant::default() as u8 as i32),
+        );
         if is_baby {
             entity.set_synced_data(pumpkin_data::tracked_data::cow::DATA_BABY_ID, true);
         }

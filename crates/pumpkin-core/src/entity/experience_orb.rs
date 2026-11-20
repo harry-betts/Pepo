@@ -341,7 +341,8 @@ impl EntityBase for ExperienceOrbEntity {
         }
         entity.velocity.store(velocity);
 
-        let age = self.orb_age.fetch_add(1, Ordering::Relaxed);
+        // Vanilla `if (++this.age >= 6000) discard()`
+        let age = self.orb_age.fetch_add(1, Ordering::Relaxed) + 1;
         if age >= 6000 {
             entity.remove();
         }

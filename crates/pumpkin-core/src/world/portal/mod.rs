@@ -135,9 +135,14 @@ impl PortalType {
                         {
                             match player.client.as_ref() {
                                 crate::net::ClientPlatform::Java(client) => {
+                                    // Vanilla `ServerPlayer.showEndCredits` always sends 0.0 (the client shows the
+                                    // credits whatever the value) and marks the credits as seen.
+                                    player
+                                        .seen_credits
+                                        .store(true, std::sync::atomic::Ordering::Relaxed);
                                     if let Ok(data) = client.serialize_packet(&pumpkin_protocol::java::client::play::CGameEvent::new(
                                         pumpkin_protocol::java::client::play::GameEvent::WinGame,
-                                        1.0,
+                                        0.0,
                                     )) {
                                         client.try_enqueue_packet(data);
                                     }
@@ -305,11 +310,13 @@ impl PortalProcessor {
         if self.inside_portal_this_tick {
             self.inside_portal_this_tick = false;
             if allowed_to_teleport {
+                // Vanilla `portalTime++ >= transitionTime`: compares the value before the increment.
+                let waited = self.portal_time;
                 self.portal_time += 1;
                 let transition_time = self
                     .portal_type
                     .get_portal_transition_time(current_world, entity);
-                self.portal_time >= transition_time
+                waited >= transition_time
             } else {
                 false
             }

@@ -6,7 +6,8 @@ impl JavaClient {
         player.update_last_action_time();
         let slot = held.slot;
         if !(0..=8).contains(&slot) {
-            self.try_kick(&TextComponent::text("Invalid held slot"));
+            // Vanilla `handleSetCarriedItem` only logs `tried to set an invalid carried item`.
+            warn!("{} tried to set an invalid carried item", player.gameprofile.name);
             return;
         }
         let slot = slot as u8;

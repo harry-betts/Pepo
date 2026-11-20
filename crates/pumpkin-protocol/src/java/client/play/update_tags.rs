@@ -118,8 +118,10 @@ impl ClientPacket for CUpdateTagsPlay<'_> {
                 p.write_var_int(&VarInt::from(0))?;
                 return Ok(());
             };
-            p.write_var_int(&values.len().try_into().map_err(|_| {
-                WritingError::Message(format!("{} isn't representable as a VarInt", values.len()))
+            let extras = pumpkin_data::dynamic_tags::entries(registry_key as usize);
+            let total = values.len() + extras.len();
+            p.write_var_int(&total.try_into().map_err(|_| {
+                WritingError::Message(format!("{total} isn't representable as a VarInt"))
             })?)?;
 
             for (key, values) in values.entries() {
@@ -134,6 +136,18 @@ impl ClientPacket for CUpdateTagsPlay<'_> {
                     p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 } else {
                     p.write_list(values.1, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                }
+            }
+            for (key, ids) in extras {
+                p.write_string_bounded(key, u16::MAX as usize)?;
+                if let Some(t) = old_tables {
+                    let ids: Vec<u16> = ids
+                        .iter()
+                        .filter_map(|&id| crate::java::multiversion::tag_entry(t, registry_key, id))
+                        .collect();
+                    p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                } else {
+                    p.write_list(ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 }
             }
 

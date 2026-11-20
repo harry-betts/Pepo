@@ -54,7 +54,8 @@ def save02_entity_zoo(S):
     S.setup.append(f"forceload add {X} {Z}")
     hs = []
     for i, (et, nbt, paths) in enumerate(ZOO):
-        h = S.summon(et, 0.5 + (i % 6) * 2, 0, 100.5 + (i // 6) * 3, nbt, tick=1)
+        # the scenario origin is 8 blocks into its chunk (x) and 12 (z): keep every entity inside that one forced chunk
+        h = S.summon(et, -6.5 + (i % 6) * 2, 0, 100.5 + (i // 6) * 1.5, nbt, tick=1)
         hs.append((h, paths))
     S.cmd("save-all flush", tick=3)
     S.cmd(f"forceload remove {X} {Z}", tick=4)
@@ -78,7 +79,8 @@ BES = [
     ("white_banner", 'white_banner{patterns:[{pattern:"minecraft:stripe_top",color:"red"}]}', ('{patterns:[{pattern:"minecraft:stripe_top",color:"red"}]}',)),
     ("beacon", 'beacon{primary_effect:"minecraft:speed",secondary_effect:"minecraft:regeneration"}',
      ('{primary_effect:"minecraft:speed"}', '{secondary_effect:"minecraft:regeneration"}')),
-    ("decorated_pot", 'decorated_pot{sherds:["minecraft:angler_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:arms_up_pottery_sherd"]}',
+    # 26.x: setblock reads the `minecraft:pot_decorations` data component (`sherds:[..]` is ignored there), the block entity saves/reads `sherds`
+    ("decorated_pot", 'decorated_pot{components:{"minecraft:pot_decorations":["minecraft:angler_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:arms_up_pottery_sherd"]}}',
      ('{sherds:["minecraft:angler_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:arms_up_pottery_sherd"]}',)),
     ("shulker_box", 'shulker_box{Items:[{Slot:26b,id:"minecraft:emerald",count:9}]}', ('{Items:[{Slot:26b,id:"minecraft:emerald",count:9}]}',)),
     ("bee_nest", 'bee_nest{bees:[{entity_data:{id:"minecraft:bee"},ticks_in_hive:5,min_ticks_in_hive:100}]}', ('{bees:[{min_ticks_in_hive:100}]}',)),
@@ -99,10 +101,12 @@ def save02_block_entities(S):
     S.bot("Sb", 0.5, 0, 0.5)
     X, Y, Z = S.abs(0, 0, 100)
     S.setup.append(f"forceload add {X} {Z}")
-    S.cmd("fill %d %d %d %d %d %d minecraft:air" % (X - 1, Y, Z - 1, X + 2 * len(BES) + 1, Y + 2, Z + 1), tick=0)
+    # the origin is 8 blocks into its chunk in x and 12 in z: two rows of 8 stay inside the one forced chunk
+    pos = [(X - 8 + 2 * (i % 8), Z + 2 * (i // 8)) for i in range(len(BES))]
+    S.cmd("fill %d %d %d %d %d %d minecraft:air" % (X - 8, Y, Z - 1, X + 7, Y + 2, Z + 3), tick=0)
     probes = []
     for i, (blk, spec, snippets) in enumerate(BES):
-        S.cmd(f"setblock {X + 2 * i} {Y} {Z} minecraft:{spec}", tick=1)
+        S.cmd(f"setblock {pos[i][0]} {Y} {pos[i][1]} minecraft:{spec}", tick=1)
         for j, sn in enumerate(snippets):
             probes.append((i, sn))
     S.cmd("save-all flush", tick=3)
@@ -111,7 +115,7 @@ def save02_block_entities(S):
     S.cmd(f"forceload add {X} {Z}", tick=12)
     ps = [S.summon("zombie", -6.5 + k % 14, 0, 8.5 + k // 14, C.PNOAI, label=f"sp{k}_{S.idx}") for k in range(len(probes))]
     for p, (i, sn) in zip(ps, probes):
-        store(S, p, 24, f"if data block {X + 2 * i} {Y} {Z} {sn}", how="success")
+        store(S, p, 24, f"if data block {pos[i][0]} {Y} {pos[i][1]} {sn}", how="success")
 
 
 def save04_light_after_reload(S):
@@ -136,7 +140,7 @@ def save04_light_after_reload(S):
     for dx, dy, dz in spots:
         for lv in (4, 7, 10, 13):
             p = S.summon("zombie", -6.5 + k % 14, 0, 8.5 + k // 14, C.PNOAI, label=f"lp{k}_{S.idx}")
-            pred = '{condition:"minecraft:location_check",predicate:{light:{light:{min:%d}}}}' % lv
+            pred = '{type:"minecraft:location_check",predicate:{light:{light:{min:%d}}}}' % lv
             store(S, p, 24, f"if predicate {pred}", how="success", prefix=f"execute positioned {X + dx} {Y + dy} {Z + dz} run ")
             k += 1
 

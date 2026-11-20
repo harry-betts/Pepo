@@ -339,6 +339,8 @@ impl DataAccessor for EntityDataAccessor {
     fn get_data(&self) -> Result<NbtCompound, CommandSyntaxError> {
         let mut nbt = NbtCompound::new();
         self.entity.write_nbt(&mut nbt);
+        // vanilla `EntityDataAccessor.getData` uses `saveWithoutId`
+        nbt.child_tags.remove("id");
         Ok(nbt)
     }
 

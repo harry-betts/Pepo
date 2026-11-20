@@ -136,7 +136,13 @@ impl ExperienceState {
     /// `Player.giveExperiencePoints`. Returns whether a level boundary that is a multiple of five was reached
     /// on the way up (see [`Self::give_levels`]).
     pub fn give_points(&mut self, points: i32) -> bool {
-        let mut five = false;
+        self.give_points_at(points).is_some()
+    }
+
+    /// Like [`Self::give_points`], returning the level at which the first multiple of five was reached (vanilla
+    /// plays the level-up sound inside `giveExperienceLevels`, with that level's volume).
+    pub fn give_points_at(&mut self, points: i32) -> Option<i32> {
+        let mut five = None;
         self.progress += points as f32 / self.xp_needed_for_next_level() as f32;
         // Vanilla adds in `int` (wrapping) and then clamps to [0, i32::MAX].
         self.total = self.total.wrapping_add(points).max(0);
@@ -152,7 +158,9 @@ impl ExperienceState {
         }
         while self.progress >= 1.0 {
             self.progress = (self.progress - 1.0) * self.xp_needed_for_next_level() as f32;
-            five |= self.give_levels(1);
+            if self.give_levels(1) && five.is_none() {
+                five = Some(self.level);
+            }
             self.progress /= self.xp_needed_for_next_level() as f32;
         }
         five

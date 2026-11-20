@@ -35,6 +35,9 @@ pub struct FallingEntity {
     start_y: AtomicF64Bits,
     /// Vanilla `cancelDrop` (a destroyed anvil does not drop).
     cancel_drop: AtomicBool,
+    /// Vanilla `setHurtsEntities(perDistance, max)` of a falling stalactite tip: `f32` bits of the damage per block
+    /// fallen and the maximum damage; 0 max = does not hurt.
+    stalactite_damage: (std::sync::atomic::AtomicU32, AtomicI32),
 }
 
 /// `f64` stored as bits for lock free access.
@@ -58,11 +61,22 @@ impl FallingEntity {
             time: AtomicI32::new(0),
             start_y: AtomicF64Bits::new(start_y),
             cancel_drop: AtomicBool::new(false),
+            stalactite_damage: (std::sync::atomic::AtomicU32::new(0), AtomicI32::new(0)),
         }
     }
 
     /// Replaced the current Block and Spawns a new Falling one (synchronous)
     pub fn replace_spawn(world: &Arc<World>, position: BlockPos, block_state: BlockStateId) {
+        Self::replace_spawn_hurting(world, position, block_state, None);
+    }
+
+    /// [`Self::replace_spawn`] with vanilla `setHurtsEntities(perDistance, max)` (falling pointed dripstone tip).
+    pub fn replace_spawn_hurting(
+        world: &Arc<World>,
+        position: BlockPos,
+        block_state: BlockStateId,
+        hurts: Option<(f32, i32)>,
+    ) {
         // vanilla `FallingBlockEntity.fall`: the cell becomes the block's fluid (a waterlogged block leaves water)
         let leftover = if world.get_block_state(&position).is_waterlogged() {
             Block::WATER.default_state.id
@@ -76,8 +90,15 @@ impl FallingEntity {
         entity
             .data
             .store(i32::from(block_state.as_u16()), Ordering::Relaxed);
-        let entity = Arc::new(Self::new(entity, block_state));
-        world.spawn_entity_non_save(entity);
+        let entity = Self::new(entity, block_state);
+        if let Some((per_distance, max)) = hurts {
+            entity
+                .stalactite_damage
+                .0
+                .store(per_distance.to_bits(), Ordering::Relaxed);
+            entity.stalactite_damage.1.store(max, Ordering::Relaxed);
+        }
+        world.spawn_entity_non_save(Arc::new(entity));
     }
 }
 
@@ -90,15 +111,30 @@ impl FallingEntity {
         const ANVIL_FALL_DAMAGE_PER_DISTANCE: f32 = 2.0;
         const ANVIL_FALL_DAMAGE_MAX: i32 = 40;
         let block = Block::from_state_id(*state_id);
-        if !block.has_tag(&tag::Block::MINECRAFT_ANVIL) {
+        let is_anvil = block.has_tag(&tag::Block::MINECRAFT_ANVIL);
+        let stalactite_max = self.stalactite_damage.1.load(Ordering::Relaxed);
+        if !is_anvil && stalactite_max <= 0 {
             return;
         }
+        let (per_distance, max_damage, damage_type) = if is_anvil {
+            (
+                ANVIL_FALL_DAMAGE_PER_DISTANCE,
+                ANVIL_FALL_DAMAGE_MAX,
+                DamageType::FALLING_ANVIL,
+            )
+        } else {
+            (
+                f32::from_bits(self.stalactite_damage.0.load(Ordering::Relaxed)),
+                stalactite_max,
+                DamageType::FALLING_STALACTITE,
+            )
+        };
         let fall_distance = (self.start_y.load() - self.entity.pos.load().y).max(0.0);
         let i = (fall_distance - 1.0).ceil() as i32;
         if i < 0 {
             return;
         }
-        let damage = ((i as f32 * ANVIL_FALL_DAMAGE_PER_DISTANCE).floor() as i32).min(ANVIL_FALL_DAMAGE_MAX) as f32;
+        let damage = ((i as f32 * per_distance).floor() as i32).min(max_damage) as f32;
         let world = self.entity.world.load_full();
         let own_id = self.entity.entity_id;
         for target in world.get_all_at_box(&self.entity.bounding_box.load()) {
@@ -123,13 +159,13 @@ impl FallingEntity {
             target.damage_with_context(
                 target.as_ref(),
                 damage,
-                DamageType::FALLING_ANVIL,
+                damage_type,
                 None,
                 Some(caller),
                 Some(caller),
             );
         }
-        if damage > 0.0 && rand::random::<f32>() < 0.05 + i as f32 * 0.05 {
+        if is_anvil && damage > 0.0 && rand::random::<f32>() < 0.05 + i as f32 * 0.05 {
             if let Some(damaged) = crate::block::blocks::anvil::AnvilBlock::damage(*state_id) {
                 *state_id = damaged;
                 self.block_state_id

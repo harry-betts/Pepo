@@ -282,7 +282,7 @@ use pumpkin_protocol::java::client::play::{
     CCloseContainer, CCombatDeath, CCustomPayload, CDisguisedChatMessage, CEntityAnimation,
     CEntityPositionSync, CEntityVelocity, CGameEvent, CHurtAnimation, CItemCooldown, CMapItemData,
     COpenBook, COpenMountScreen, COpenScreen, COpenSignEditor, CParticle, CPlayServerLinks,
-    CPlayerAbilities, CPlayerInfoUpdate, CPlayerPosition, CPlayerSpawnPosition, CRespawn,
+    CPlayerAbilities, CPlayerInfoUpdate, CPlayerPosition, CRespawn,
     CSetCamera, CSetContainerContent, CSetContainerProperty, CSetContainerSlot, CSetCursorItem,
     CSetExperience, CSetHealth, CSetPlayerInventory, CSetSelectedSlot, CSoundEffect, CStopSound,
     CSubtitle, CSystemChatMessage, CTabList, CTitleAnimation, CTitleText, CUnloadChunk,
@@ -1890,7 +1890,7 @@ impl Player {
                                 .squared_distance_to_vec(&attacker_pos)
                                 < 9.0
                         {
-                            other_victim.damage_with_context(
+                            let hurt = other_victim.damage_with_context(
                                 other_victim.as_ref(),
                                 sweep_damage,
                                 DamageType::PLAYER_ATTACK,
@@ -1898,6 +1898,27 @@ impl Player {
                                 Some(self),
                                 Some(self),
                             );
+                            // Vanilla `doSweepAttack`: a hurt entity also gets `knockback(0.4F, sin(yaw), -cos(yaw))`
+                            // on top of its default hit knockback.
+                            if hurt && config.knockback {
+                                let yaw = attacker_entity.yaw.load();
+                                let kx = f64::from(yaw.to_radians().sin());
+                                let kz = f64::from(-yaw.to_radians().cos());
+                                let handled = other_victim
+                                    .get_mob()
+                                    .is_some_and(|mob| mob.mob_knockback(0.4, kx, kz, Some(attacker_entity), sweep_damage, false));
+                                if !handled {
+                                    let resistance = other_victim.get_living_entity().map_or(0.0, |l| {
+                                        l.get_attribute_value(&Attributes::KNOCKBACK_RESISTANCE)
+                                    });
+                                    other_victim.get_entity().apply_knockback(
+                                        combat::knockback_after_resistance(0.4, resistance),
+                                        kx,
+                                        kz,
+                                        Some(attacker_entity),
+                                    );
+                                }
+                            }
                         }
                     }
                 }
@@ -2237,21 +2258,21 @@ impl Player {
             "minecraft:the_end" => 2,
             _ => 0,
         };
-        self.client.try_enqueue_packet_editioned(
-            &CPlayerSpawnPosition::new(
-                final_block_pos,
-                yaw,
-                pitch,
-                dimension.minecraft_name.to_owned(),
-            ),
-            &pumpkin_protocol::bedrock::client::CSetSpawnPosition {
-                spawn_position_type:
-                    pumpkin_protocol::bedrock::client::SpawnPositionType::PlayerRespawn,
-                block_position: final_block_pos,
-                dimension_type: bedrock_dimension.into(),
-                spawn_block_pos: final_block_pos,
-            },
-        );
+        // Vanilla `setRespawnPosition` sends nothing to a Java client (the level spawn packet is the world's); only
+        // Bedrock needs the player respawn position pushed.
+        if let ClientPlatform::Bedrock(bedrock) = self.client.as_ref()
+            && let Ok(data) = bedrock.serialize_packet(
+                &pumpkin_protocol::bedrock::client::CSetSpawnPosition {
+                    spawn_position_type:
+                        pumpkin_protocol::bedrock::client::SpawnPositionType::PlayerRespawn,
+                    block_position: final_block_pos,
+                    dimension_type: bedrock_dimension.into(),
+                    spawn_block_pos: final_block_pos,
+                },
+            )
+        {
+            bedrock.try_enqueue_packet(data);
+        }
 
         *self
             .respawn_point
@@ -2334,7 +2355,7 @@ impl Player {
             if block_safe && above_safe {
                 let position = Vector3::new(
                     f64::from(pos.0.x) + 0.5,
-                    f64::from(pos.0.y),
+                    f64::from(pos.0.y) + 0.1,
                     f64::from(pos.0.z) + 0.5,
                 );
                 debug!(
@@ -2359,7 +2380,7 @@ impl Player {
             if let Some(spawn_pos) = Self::find_bed_spawn_position(&world, pos, facing, respawn_point.yaw) {
                 return Some(CalculatedRespawnPoint {
                     position: spawn_pos,
-                    yaw: respawn_point.yaw,
+                    yaw: Self::respawn_angle_towards(&spawn_pos, pos),
                     pitch: 0.0,
                     dimension: respawn_point.dimension.clone(),
                 });
@@ -2388,10 +2409,20 @@ impl Player {
                     new_props.to_state_id(block),
                     pumpkin_world::world::BlockFlags::NOTIFY_ALL,
                 );
+                // Vanilla `RespawnAnchorBlock.findRespawnPosition`: deplete sound at the (uncentred) block corner.
+                world.play_sound(
+                    pumpkin_data::sound::Sound::BlockRespawnAnchorDeplete,
+                    pumpkin_data::sound::SoundCategory::Blocks,
+                    &Vector3::new(
+                        f64::from(pos.0.x),
+                        f64::from(pos.0.y),
+                        f64::from(pos.0.z),
+                    ),
+                );
 
                 return Some(CalculatedRespawnPoint {
                     position: spawn_pos,
-                    yaw: respawn_point.yaw,
+                    yaw: Self::respawn_angle_towards(&spawn_pos, pos),
                     pitch: 0.0,
                     dimension: respawn_point.dimension.clone(),
                 });
@@ -2400,6 +2431,19 @@ impl Player {
         }
 
         None
+    }
+
+    /// Vanilla `ServerPlayer.RespawnPosAngle.of(pos, lookAt)`: the player faces the bed/anchor block (bottom centre)
+    /// after spawning next to it (`Mth.atan2` and the float-precision degree factor `57.2957763671875`).
+    fn respawn_angle_towards(from: &Vector3<f64>, look_at: &BlockPos) -> f32 {
+        let dx = f64::from(look_at.0.x) + 0.5 - from.x;
+        let dy = f64::from(look_at.0.y) - from.y;
+        let dz = f64::from(look_at.0.z) + 0.5 - from.z;
+        let len = (dx * dx + dy * dy + dz * dz).sqrt();
+        if len == 0.0 {
+            return 0.0;
+        }
+        pumpkin_util::math::wrap_degrees_f64((dz / len).atan2(dx / len) * 57.295_776_367_187_5 - 90.0) as f32
     }
 
     /// Vanilla `BedBlock.findStandUpPosition` for a respawn at a bed.
@@ -2485,7 +2529,7 @@ impl Player {
 
         // Create player-sized bounding box at this position
         let x = f64::from(pos.0.x) + 0.5;
-        let y = f64::from(pos.0.y) + 0.1;
+        let y = f64::from(pos.0.y);
         let z = f64::from(pos.0.z) + 0.5;
         let spawn_pos = Vector3::new(x, y, z);
 
@@ -2526,6 +2570,11 @@ impl Player {
             statistics::CustomStatistic::TimeSinceRest as i32,
             0,
         );
+        // Vanilla `ServerPlayer.startSleeping`: `connection.teleport` to the bed position.
+        let entity = self.get_entity();
+        self.request_teleport(entity.pos.load(), entity.yaw.load(), entity.pitch.load());
+        // Vanilla `startSleepInBed` calls `updateSleepingPlayerList` at once.
+        self.world().update_sleeping_player_list();
     }
 
     pub fn get_off_ground_speed(&self) -> f64 {
@@ -2678,8 +2727,38 @@ impl Player {
             );
         }
 
+        // Vanilla `Player.stopSleepInBed`: stand up beside the bed, facing it.
+        let found_stand_pos = if bed.has_tag(&tag::Block::MINECRAFT_BEDS) {
+            let facing =
+                pumpkin_data::block_properties::WhiteBedLikeProperties::from_state_id(bed_state).facing;
+            Self::find_bed_spawn_position(
+                &world,
+                &bed_pos,
+                facing,
+                self.living_entity.entity.yaw.load(),
+            )
+        } else {
+            None
+        };
+        let stand_pos = found_stand_pos.unwrap_or_else(|| {
+            Vector3::new(
+                f64::from(bed_pos.0.x) + 0.5,
+                f64::from(bed_pos.0.y) + 1.0,
+                f64::from(bed_pos.0.z) + 0.5,
+            )
+        });
+        let to_bed = Vector3::new(
+            f64::from(bed_pos.0.x) + 0.5 - stand_pos.x,
+            0.0,
+            f64::from(bed_pos.0.z) + 0.5 - stand_pos.z,
+        );
+        let stand_yaw = if to_bed.x == 0.0 && to_bed.z == 0.0 {
+            self.living_entity.entity.yaw.load()
+        } else {
+            pumpkin_util::math::wrap_degrees((to_bed.z.atan2(to_bed.x).to_degrees() - 90.0) as f32)
+        };
+
         self.living_entity.entity.set_pose(EntityPose::Standing);
-        self.living_entity.entity.set_pos(self.position());
         self.living_entity.entity.set_synced_data(
             pumpkin_data::tracked_data::player::SLEEPING_POS_ID,
             None::<BlockPos>,
@@ -2699,6 +2778,10 @@ impl Player {
 
         self.sleeping_since.store(Some(Self::FULL_SLEEP_TICKS));
         self.sleeping_bed_pos.store(None);
+        // Vanilla `ServerPlayer.stopSleepInBed`: `connection.teleport` to the stand-up position.
+        self.request_teleport(stand_pos, stand_yaw, 0.0);
+        // Vanilla `stopSleepInBed(.., true)` calls `updateSleepingPlayerList`.
+        world.update_sleeping_player_list();
     }
 
     #[must_use]
@@ -3414,6 +3497,10 @@ impl Player {
             adv.flush_dirty(self, true);
         }
 
+        // Vanilla `ServerPlayer.tick`: the damage cooldown counts down in the entity tick phase.
+        if self.living_entity.hurt_cooldown.load(Ordering::Relaxed) > 0 {
+            self.living_entity.hurt_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
         // experience handling
         self.tick_experience();
         // `tick_health` (vanilla `ServerPlayer.doTick`) runs after the level tick, see World::tick
@@ -4096,17 +4183,17 @@ impl Player {
     pub fn send_stats(&self) {
         if let ClientPlatform::Java(java) = self.client.as_ref() {
             let packet_stats: Vec<Statistic> = {
-                let stats_guard = self
+                let mut stats_guard = self
                     .stats
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 stats_guard
-                    .stats
-                    .iter()
+                    .take_dirty()
+                    .into_iter()
                     .map(|((category, stat), value)| Statistic {
-                        category_id: VarInt(*category),
-                        statistic_id: VarInt(*stat),
-                        value: VarInt(*value),
+                        category_id: VarInt(category),
+                        statistic_id: VarInt(stat),
+                        value: VarInt(value),
                     })
                     .collect()
             };
@@ -5791,6 +5878,11 @@ impl Player {
     }
 
     pub fn handle_killed(&self, death_msg: &TextComponent) {
+        // Vanilla `LivingEntity.die`: a sleeping entity gets up first (`stopSleeping`: stand-up teleport, bed freed,
+        // sleeping player list refreshed).
+        if self.is_sleeping() {
+            self.wake_up();
+        }
         self.release_shoulders();
         self.trigger_advancement(
             crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilled,
@@ -5889,10 +5981,9 @@ impl Player {
         }
 
         let gamemode = event.new_gamemode;
+        // Vanilla `ServerPlayerGameMode.changeGameModeForPlayer`: the previous mode is the one being left.
+        self.previous_gamemode.store(Some(self.gamemode.load()));
         self.gamemode.store(gamemode);
-        // TODO: Fix this when mojang fixes it
-        // This is intentional to keep the pure vanilla mojang experience
-        // self.previous_gamemode.store(self.previous_gamemode.load());
         {
             // Use another scope so that we instantly unlock `abilities`.
             let mut abilities = self
@@ -6645,14 +6736,7 @@ impl Player {
     }
 
     pub fn remove_effect(&self, effect_type: &'static StatusEffect) -> bool {
-        let effect_id = VarInt(i32::from(effect_type.id));
-        self.try_send_client_packet(
-            &pumpkin_protocol::java::client::play::CRemoveMobEffect::new(
-                self.entity_id().into(),
-                effect_id,
-            ),
-        );
-
+        // `LivingEntity::remove_effect` broadcasts the removal to the tracking players and to this player
         self.living_entity.remove_effect(effect_type)
 
         // TODO broadcast metadata
@@ -6671,13 +6755,6 @@ impl Player {
             .collect();
         for effect in effects {
             effect_list.push(effect);
-            let effect_id = VarInt(i32::from(effect.id));
-            self.try_send_client_packet(
-                &pumpkin_protocol::java::client::play::CRemoveMobEffect::new(
-                    self.entity_id().into(),
-                    effect_id,
-                ),
-            );
             succeeded = true;
         }
 
@@ -6718,10 +6795,10 @@ impl Player {
         }
 
         let mut state = self.experience_state();
-        let five = state.give_points(added_points);
+        let five = state.give_points_at(added_points);
         self.apply_experience_state(state);
-        if five {
-            self.play_level_up_sound(state.level);
+        if let Some(level) = five {
+            self.play_level_up_sound(level);
         }
     }
 

@@ -100,6 +100,7 @@ def run(lab_, fresh=False, show=8):
         for fam, (cx, cz) in pk:
             block_n[fam] += 1
             diffs, ha, hb = 0, [], []
+            pairs = collections.Counter()
             for dx in (-1, 0, 1):
                 for dz in (-1, 0, 1):
                     k = (cx + dx, cz + dz)
@@ -109,10 +110,16 @@ def run(lab_, fresh=False, show=8):
                     a, b = vch[k][1], pch[k][1]
                     ha.append(_sha(a))
                     hb.append(_sha(b))
-                    diffs += sum(1 for x, y in zip(a, b) if x != y)
+                    for x, y in zip(a, b):
+                        if x != y:
+                            diffs += 1
+                            nx, ny = x.split('[')[0], y.split('[')[0]
+                            pairs[(x, y) if nx == ny else (nx, ny)] += 1      # same block, other properties: show the states
             if diffs:
                 block_bad[fam] += 1
                 print(f"    {fam} {dim} seed={seed} start chunk {(cx, cz)}: {diffs} differing blocks (vanilla {_sha(ha)} pumpkin {_sha(hb)})")
+                for (x, y), n in pairs.most_common(8):          # triage aid: which block pairs differ
+                    print(f"        vanilla={x} pumpkin={y}: {n}")
     for row, fam, pre in fams:
         if fam == "all_starts":
             continue

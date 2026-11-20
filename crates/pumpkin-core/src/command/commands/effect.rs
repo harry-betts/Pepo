@@ -88,26 +88,29 @@ impl CommandExecutor for GiveExecutor {
             let Some(living) = target.get_living_entity() else {
                 continue;
             };
-            let should_skip = living
-                .get_effect(effect)
-                .is_some_and(|existing| existing.amplifier >= amplifier);
-
-            if !should_skip {
-                let new_effect = Effect {
-                    effect_type: effect,
-                    duration: duration_ticks,
-                    amplifier,
-                    ambient: false,
-                    show_particles: !hide_particles,
-                    // vanilla `new MobEffectInstance(effect, duration, amplifier, false, visible)`: showIcon = visible
-                    show_icon: !hide_particles,
-                    blend: false,
-                };
-                if let Some(player) = target.get_player() {
-                    player.add_effect(new_effect);
-                } else {
-                    living.add_effect(new_effect);
-                }
+            // Vanilla `LivingEntity.addEffect` merges with an active effect (a longer duration or a higher
+            // amplifier replaces it) and the command counts the targets whose effect changed.
+            let snapshot = |l: &crate::entity::living::LivingEntity| {
+                l.get_effect(effect)
+                    .map(|e| (e.duration, e.amplifier, e.show_particles, e.show_icon, e.ambient))
+            };
+            let before = snapshot(living);
+            let new_effect = Effect {
+                effect_type: effect,
+                duration: duration_ticks,
+                amplifier,
+                ambient: false,
+                show_particles: !hide_particles,
+                // vanilla `new MobEffectInstance(effect, duration, amplifier, false, visible)`: showIcon = visible
+                show_icon: !hide_particles,
+                blend: false,
+            };
+            if let Some(player) = target.get_player() {
+                player.add_effect(new_effect);
+            } else {
+                living.add_effect(new_effect);
+            }
+            if instantaneous || before != snapshot(living) {
                 successes += 1;
             }
         }

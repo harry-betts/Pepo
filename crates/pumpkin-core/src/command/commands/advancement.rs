@@ -265,11 +265,11 @@ impl Mode {
 ///
 /// A vector of references to advancements matching the specified mode. If the target advancement
 /// is not found in the tree, a vector containing only the target is returned.
-fn get_advancements(target: &Advancement, mode: Mode) -> Vec<&Advancement> {
+fn get_advancements(target: &'static Advancement, mode: Mode) -> Vec<&'static Advancement> {
     let tree = &ADVANCEMENT_TREE;
     let target_node = tree.get_node_from_id(&target.id);
     target_node.map_or_else(
-        || vec![target],
+        || dynamic_relations(target, mode),
         |target_node| {
             let mut advancements = Vec::new();
             if mode.parents() {
@@ -287,6 +287,37 @@ fn get_advancements(target: &Advancement, mode: Mode) -> Vec<&Advancement> {
             advancements
         },
     )
+}
+
+/// Data pack advancements are not in the static tree: walk their `parent` links instead.
+fn dynamic_relations(target: &'static Advancement, mode: Mode) -> Vec<&'static Advancement> {
+    use crate::entity::player::advancement::{all_dynamic_advancements, find_dynamic_advancement};
+    let all = all_dynamic_advancements();
+    let mut out = Vec::new();
+    if mode.parents() {
+        let mut parent = target.parent.as_ref();
+        while let Some(parent_id) = parent {
+            let Some(found) = find_dynamic_advancement(&parent_id.to_string()) else {
+                break;
+            };
+            out.push(found);
+            parent = found.parent.as_ref();
+        }
+    }
+    out.push(target);
+    if mode.children() {
+        let mut frontier = vec![target];
+        while let Some(current) = frontier.pop() {
+            for child in all
+                .iter()
+                .filter(|a| a.parent.as_ref().is_some_and(|p| p == &current.id))
+            {
+                out.push(child);
+                frontier.push(child);
+            }
+        }
+    }
+    out
 }
 
 fn add_children(parent: &AdvancementNode, output: &mut Vec<&Advancement>) {

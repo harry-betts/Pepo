@@ -6,6 +6,9 @@ impl JavaClient {
         // If no movement packet arrived this tick the player is standing still —
         // zero out the known movement so consumers (e.g. riptide speed) see 0.
         // Matches vanilla ServerGamePacketListenerImpl#handleClientTickEnd.
+        self.sends_client_tick_end.store(true, Ordering::Relaxed);
+        self.received_position_this_tick
+            .store(false, Ordering::Relaxed);
         if !self
             .received_movement_this_tick
             .swap(false, Ordering::Relaxed)

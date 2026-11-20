@@ -441,6 +441,8 @@ impl Server {
         }
 
         let mut worlds_vec = Vec::new();
+        let shared_scoreboard: Arc<std::sync::Mutex<crate::world::scoreboard::Scoreboard>> =
+            Arc::default();
         for dim in &server.dimensions {
             info!(
                 "Loading {}",
@@ -450,12 +452,13 @@ impl Server {
             );
             let config = Arc::new(server.advanced_config.world.clone());
             let level = into_level(dim.clone(), &config, world_path.clone(), seed);
-            let world = Arc::new(World::load(
+            let world = Arc::new(World::load_with_scoreboard(
                 level.clone(),
                 server.level_info.clone(),
                 dim.clone(),
                 block_registry.clone(),
                 Arc::downgrade(&server),
+                shared_scoreboard.clone(),
             ));
             let portal: Arc<dyn WorldPortalExt> = Arc::new(WorldPortal(world.clone()));
             level.world_portal.store(Arc::new(Some(portal)));
@@ -551,7 +554,20 @@ impl Server {
 
         let level =
             pumpkin_world::dimension::into_level(dimension.clone(), &config, world_path, seed);
-        let world: World = World::load(level.clone(), l_info, dimension, registry, weak);
+        let scoreboard = self
+            .worlds
+            .load()
+            .first()
+            .map(|world| world.scoreboard.clone())
+            .unwrap_or_default();
+        let world: World = World::load_with_scoreboard(
+            level.clone(),
+            l_info,
+            dimension,
+            registry,
+            weak,
+            scoreboard,
+        );
         let world = Arc::new(world);
         let portal: Arc<dyn WorldPortalExt> = Arc::new(WorldPortal(world.clone()));
         level.world_portal.store(Arc::new(Some(portal)));
@@ -599,8 +615,39 @@ impl Server {
         Ok(())
     }
 
+    /// `level.dat` data with the overworld's current game time, clock and weather (they live in the world, not in
+    /// `level_info`, while the server runs).
+    fn level_data_with_overworld_state(&self) -> Arc<LevelData> {
+        let mut info = (**self.level_info.load()).clone();
+        if let Some(world) = self
+            .worlds
+            .load()
+            .iter()
+            .find(|w| w.dimension.minecraft_name == Dimension::OVERWORLD.minecraft_name)
+        {
+            {
+                let time = world
+                    .level_time
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                info.day_time = time.time_of_day;
+                info.game_time = time.world_age;
+            }
+            let weather = world
+                .weather
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            info.clear_weather_time = weather.clear_weather_time;
+            info.raining = weather.raining;
+            info.rain_time = weather.rain_time;
+            info.thundering = weather.thundering;
+            info.thunder_time = weather.thunder_time;
+        }
+        Arc::new(info)
+    }
+
     pub fn save_world_info(&self) -> Result<(), WorldInfoError> {
-        let level_data = self.level_info.load();
+        let level_data = self.level_data_with_overworld_state();
         let world_path = self.basic_config.get_world_path();
         self.world_info_writer
             .write_world_info(&level_data, &world_path)?;
@@ -621,6 +668,27 @@ impl Server {
     }
 
     pub fn reload_datapacks(&self, server: &Arc<Self>) {
+        // Vanilla `ReloadCommand.discoverNewPacks`: world packs found on reload that are not in the disabled list
+        // are enabled (after the packs already selected).
+        let mut discovered: Vec<String> =
+            crate::data::datapack::DatapackManager::get_available_packs(self)
+                .into_iter()
+                .filter(|name| name.starts_with("file/"))
+                .collect();
+        discovered.sort();
+        if !discovered.is_empty() {
+            self.level_info.rcu(|level_info| {
+                let mut new_info = (**level_info).clone();
+                for name in &discovered {
+                    if !new_info.data_packs.enabled.contains(name)
+                        && !new_info.data_packs.disabled.contains(name)
+                    {
+                        new_info.data_packs.enabled.push(name.clone());
+                    }
+                }
+                new_info
+            });
+        }
         let enabled_packs = self.level_info.load().data_packs.enabled.clone();
         let world_path = self.basic_config.get_world_path();
         self.datapack_manager
@@ -639,6 +707,23 @@ impl Server {
                     &dynamic_recipes,
                 );
                 if let Ok(data) = java_client.serialize_packet(&add_packet) {
+                    java_client.try_enqueue_packet(data);
+                }
+                // Vanilla `PlayerList.reloadResources` re-sends the tags (data pack tags included).
+                let tags: Vec<pumpkin_data::tag::RegistryKey> =
+                    pumpkin_data::tag::RegistryKey::NETWORK_KEYS
+                        .iter()
+                        .copied()
+                        .filter(|key| {
+                            pumpkin_data::tag::get_registry_key_tags(
+                                java_client.version.load(),
+                                *key,
+                            )
+                            .is_some_and(|map| !map.is_empty())
+                        })
+                        .collect();
+                let tags_packet = pumpkin_protocol::java::client::play::CUpdateTagsPlay::new(&tags);
+                if let Ok(data) = java_client.serialize_packet(&tags_packet) {
                     java_client.try_enqueue_packet(data);
                 }
             }
@@ -914,7 +999,7 @@ impl Server {
         for world in self.worlds.load().iter() {
             world.shutdown().await;
         }
-        let level_data = self.level_info.load();
+        let level_data = self.level_data_with_overworld_state();
         // then lets save the world info
 
         let world_path = self.basic_config.get_world_path();

@@ -61,7 +61,12 @@ impl CommandExecutor for TitleExecutor {
         let mode = self.0;
 
         for target in &targets {
-            target.show_title(&text, &mode);
+            let resolved = crate::command::component_resolver::resolve_component(
+                &context.source,
+                Some(target.as_ref() as &dyn crate::entity::EntityBase),
+                &text,
+            );
+            target.show_title(&resolved, &mode);
         }
 
         let mode_name = format!("{mode:?}").to_lowercase();

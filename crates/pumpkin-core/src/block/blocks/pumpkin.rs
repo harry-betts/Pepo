@@ -1,15 +1,12 @@
 use crate::block::UseWithItemArgs;
 use crate::block::registry::BlockActionResult;
-use crate::entity::Entity;
-use crate::entity::item::ItemEntity;
 use pumpkin_data::Block;
 use pumpkin_data::block_properties::WallTorchLikeProperties;
-use pumpkin_data::entity::EntityType;
+use pumpkin_data::HorizontalFacingExt;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_macros::pumpkin_block;
 use pumpkin_world::world::BlockFlags;
-use std::sync::Arc;
 
 #[pumpkin_block("minecraft:pumpkin")]
 pub struct PumpkinBlock;
@@ -54,10 +51,11 @@ impl crate::block::BlockBehaviour for PumpkinBlock {
                     crate::world::loot::generate_loot_from_handle(&handle, 0, &params)
                 },
             );
+        // Vanilla `Block.popResourceFromFace`: the seeds pop out of the carved face (the horizontal facing chosen above)
+        let pop_face = props.facing.to_block_direction();
         for drop_stack in drops {
-            let entity = Entity::new(args.world.clone(), drop_pos, &EntityType::ITEM);
-            let item_entity = Arc::new(ItemEntity::new(entity, drop_stack));
-            args.world.spawn_entity(item_entity);
+            args.world
+                .drop_stack_from_face(args.position, pop_face, drop_stack);
         }
         args.player.damage_item_in_slot(args.equipment_slot, 1);
         args.world.emit_game_event(

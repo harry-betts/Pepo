@@ -258,6 +258,9 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         self.get_entity().write_nbt(nbt);
         if let Some(living) = self.get_living_entity() {
             living.write_living_nbt(nbt);
+        } else {
+            // Vanilla `Entity.saveWithoutId` always writes `fall_distance` (non-living entities never accumulate it here).
+            nbt.put_double("fall_distance", self.get_entity().fall_distance.load());
         }
         if let Some(owner) = self.get_projectile_owner() {
             owner.write_nbt(nbt);
@@ -417,7 +420,41 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         pitch: Option<f32>,
         world: Arc<World>,
     ) {
-        self.get_entity().teleport(position, yaw, pitch, &world);
+        let base = self.get_entity();
+        let source = base.world.load_full();
+        // Vanilla `Entity.teleportTo` / `changeDimension`: a non-player entity (and its passengers) moves to the
+        // destination world; players are handled by `Player::teleport`.
+        if world.uuid != source.uuid
+            && self.get_player().is_none()
+            && let Some(registered) = source.get_entity_by_id(base.entity_id)
+        {
+            let old_pos = base.pos.load();
+            let passengers = base
+                .passengers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone();
+            source
+                .spawn_state
+                .load()
+                .remove_entity(&source, registered.as_ref());
+            source
+                .entity_tracker
+                .remove_entity(registered.as_ref(), &source);
+            source.entities.rcu(|current| {
+                let mut entities = (**current).clone();
+                entities.retain(|e| e.get_entity().entity_id != base.entity_id);
+                entities
+            });
+            base.set_world(world.clone());
+            base.set_pos(position);
+            world.add_entity_silent(registered);
+            for passenger in passengers {
+                let offset = passenger.get_entity().pos.load() - old_pos;
+                passenger.teleport(position + offset, None, None, world.clone());
+            }
+        }
+        base.teleport(position, yaw, pitch, &world);
     }
 
     fn is_pushed_by_fluids(&self) -> bool {
@@ -1530,6 +1567,9 @@ pub struct Entity {
     pub on_ground: AtomicBool,
     /// Indicates whether the entity is touching water
     pub touching_water: AtomicBool,
+    /// Vanilla `Entity.fallDistance` of non-living entities (boats, minecarts, items, ...); living entities keep
+    /// theirs in `LivingEntity::fall_distance`.
+    pub fall_distance: AtomicCell<f64>,
     /// Indicates the fluid height
     pub water_height: AtomicCell<f64>,
     /// Indicates whether the entity is touching lava
@@ -1623,6 +1663,8 @@ pub struct Entity {
     pub no_physics: AtomicBool,
     /// Vanilla `firstTick`: true until the first base tick has run.
     pub first_tick: AtomicBool,
+    /// Lava seen by the tick's fluid pass that the post-move `lavaIgnite`/`lavaHurt` has not applied yet.
+    pub lava_effect_pending: AtomicBool,
     pub synched_data: synched_entity_data::SynchedEntityData,
     /// Multiplies movement for one tick before being reset
     pub movement_multiplier: AtomicCell<Vector3<f64>>,
@@ -1831,6 +1873,7 @@ impl Entity {
             entity_type,
             on_ground: AtomicBool::new(false),
             touching_water: AtomicBool::new(false),
+            fall_distance: AtomicCell::new(0.0),
             water_height: AtomicCell::new(0.0),
             touching_lava: AtomicBool::new(false),
             lava_height: AtomicCell::new(0.0),
@@ -1905,7 +1948,17 @@ impl Entity {
             scoreboard_tags: std::sync::Mutex::new(HashSet::new()),
             no_physics: AtomicBool::new(false),
             first_tick: AtomicBool::new(true),
-            synched_data: synched_entity_data::SynchedEntityData::new(),
+            lava_effect_pending: AtomicBool::new(false),
+            synched_data: {
+                // Vanilla `Entity` defines these with the defaults the client assumes, so `packNonDefaultValues`
+                // and dirty updates leave them out while they have not changed.
+                let data = synched_entity_data::SynchedEntityData::new();
+                data.define(tracked_data::entity::DATA_AIR_SUPPLY_ID, VarInt(breath::MAX_AIR));
+                data.define(tracked_data::entity::DATA_CUSTOM_NAME_VISIBLE, false);
+                data.define(tracked_data::entity::DATA_SILENT, false);
+                data.define(tracked_data::entity::DATA_NO_GRAVITY, false);
+                data
+            },
             movement_multiplier: AtomicCell::new(Vector3::default()),
             velocity_dirty: AtomicBool::new(true),
             sync_velocity: AtomicBool::new(false),
@@ -2940,9 +2993,12 @@ impl Entity {
                 if block == &Block::POWDER_SNOW {
                     self.is_in_powder_snow.store(true, Relaxed);
                 }
-                // Vanilla armor stands never run `move`, which is where `applyEffectsFromBlocks` happens, so
-                // they cannot press pressure plates, trip wires or trigger other inside-block effects.
-                if self.entity_type != &EntityType::ARMOR_STAND
+                // Armor stands never run `move` but `LivingEntity.aiStep` still ends in `applyEffectsFromBlocks`, which
+                // makes a stand inside a nether portal travel (live trace dimn07); the other inside-block effects (pressure
+                // plates, trip wires) stay off for them.
+                if (self.entity_type != &EntityType::ARMOR_STAND
+                    || block == &Block::NETHER_PORTAL
+                    || block == &Block::END_PORTAL)
                     && let Some(server_arc) = world.server.upgrade()
                 {
                     world.block_registry.on_entity_collision(
@@ -3097,6 +3153,9 @@ impl Entity {
         if in_water {
             if let Some(living) = caller.get_living_entity() {
                 living.fall_distance.store(0.0);
+            } else {
+                // Vanilla `updateInWaterStateAndDoFluidPushing` -> `resetFallDistance`
+                self.fall_distance.store(0.0);
             }
 
             if !self.touching_water.load(Ordering::SeqCst)
@@ -3349,12 +3408,30 @@ impl Entity {
             self.velocity.store(delta);
         }
 
+        let (effect_pos, effect_block, effect_state) = self.get_block_with_y_offset(0.2);
+        let on_ground = self.on_ground.load(Ordering::SeqCst);
         if let Some(living) = caller.get_living_entity() {
-            let on_ground = self.on_ground.load(Ordering::SeqCst);
             living.fall(caller, final_move.y, on_ground);
+        } else {
+            // Vanilla `Entity.checkFallDamage` (boats only count a fall that has no water below the supporting block)
+            if on_ground {
+                self.fall_distance.store(0.0);
+            } else if final_move.y < 0.0 {
+                let name = self.entity_type.resource_name;
+                let is_boat = name.ends_with("_boat") || name.ends_with("_raft");
+                let counts = !is_boat || {
+                    let below = effect_pos.down();
+                    let world = self.world.load();
+                    let (fluid, state) = world.get_fluid_and_fluid_state(&below);
+                    state.is_empty || !fluid.matches_type(&Fluid::WATER)
+                };
+                if counts {
+                    self.fall_distance
+                        .store(self.fall_distance.load() - final_move.y);
+                }
+            }
         }
 
-        let (effect_pos, effect_block, effect_state) = self.get_block_with_y_offset(0.2);
         if is_living && motion.y != final_move.y {
             let world = self.world.load();
             world
@@ -3366,6 +3443,35 @@ impl Entity {
             return;
         }
         self.emit_movement(caller, final_move, &effect_pos, effect_state);
+        // Vanilla `applyEffectsFromBlocks`: the lava effect from the position after the move.
+        self.lava_effect_pending.store(false, Ordering::Relaxed);
+        self.apply_lava_inside_effect(caller);
+    }
+
+    /// Vanilla `LiquidBlock.entityInside` for lava: ignite and hurt once when the box overlaps a lava block.
+    fn apply_lava_inside_effect(&self, caller: &dyn EntityBase) {
+        const EPS: f64 = 1.0E-5;
+        let aabb = self.bounding_box.load();
+        let world = self.world.load();
+        let min_x = (aabb.min.x + EPS).floor() as i32;
+        let min_y = (aabb.min.y + EPS).floor() as i32;
+        let min_z = (aabb.min.z + EPS).floor() as i32;
+        let max_x = (aabb.max.x - EPS).floor() as i32;
+        let max_y = (aabb.max.y - EPS).floor() as i32;
+        let max_z = (aabb.max.z - EPS).floor() as i32;
+        for x in min_x..=max_x {
+            for y in min_y..=max_y {
+                for z in min_z..=max_z {
+                    let fluid = world.get_fluid(&BlockPos::new(x, y, z));
+                    if fluid.id == Fluid::FLOWING_LAVA.id || fluid.id == Fluid::LAVA.id {
+                        world
+                            .block_registry
+                            .on_entity_collision_fluid(fluid, caller);
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /// Vanilla `Entity.restituteMovementAfterCollisions` for entities that are not living: collided axes lose
@@ -3728,6 +3834,36 @@ impl Entity {
                             let yaw_val = transition.yaw;
                             let pitch = transition.pitch;
                             let teleport_pos = transition.position;
+
+                            // Vanilla `TeleportTransition.PLAY_PORTAL_SOUND`: level event 1032 to the traveller.
+                            if let Some(player) = entity_arc.get_player() {
+                                // Vanilla portal transitions send the velocity and the rotation relative (the
+                                // client keeps its look direction unless the portal turned the player).
+                                use pumpkin_protocol::PositionFlag;
+                                let mut flags = vec![
+                                    PositionFlag::XRot,
+                                    PositionFlag::DeltaX,
+                                    PositionFlag::DeltaY,
+                                    PositionFlag::DeltaZ,
+                                    PositionFlag::RotateDelta,
+                                ];
+                                let current_yaw = player.living_entity.entity.yaw.load();
+                                if yaw_val.is_none_or(|y| (y - current_yaw).abs() < 1.0e-4) {
+                                    flags.insert(0, PositionFlag::YRot);
+                                }
+                                *player
+                                    .pending_teleport_relatives
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(flags);
+                                player.try_send_client_packet(
+                                    &pumpkin_protocol::java::client::play::CWorldEvent::new(
+                                        1032,
+                                        BlockPos::new(0, 0, 0),
+                                        0,
+                                        false,
+                                    ),
+                                );
+                            }
 
                             // Teleport the main entity
                             entity_arc.teleport(teleport_pos, yaw_val, pitch, dest_world.clone());
@@ -4397,6 +4533,10 @@ impl Entity {
 
     /// Plays sound at this entity's position with the entity's sound category
     pub fn play_sound(&self, sound: Sound) {
+        // Vanilla `Entity.playSound`: a silent entity makes no sound
+        if self.silent.load(Ordering::Relaxed) {
+            return;
+        }
         self.world
             .load()
             .play_sound(sound, SoundCategory::Neutral, &self.pos.load());
@@ -6337,6 +6477,9 @@ impl Entity {
 pub fn applies_block_effects_after_tick(entity_type: &EntityType) -> bool {
     use pumpkin_data::tag::EntityType as Tag;
     entity_type == &EntityType::EGG
+        || entity_type == &EntityType::ARROW
+        || entity_type == &EntityType::SPECTRAL_ARROW
+        || entity_type == &EntityType::TRIDENT
         || entity_type == &EntityType::SNOWBALL
         || entity_type == &EntityType::ENDER_PEARL
         || entity_type == &EntityType::EXPERIENCE_BOTTLE
@@ -6412,11 +6555,22 @@ impl EntityBase for Entity {
             self.fire_ticks.store(-20, Ordering::Relaxed);
         }
 
+        // Vanilla applies the lava inside-effect (`applyEffectsFromBlocks`) after the entity moved, from the new
+        // position: non-player entities do that at the end of `move_entity`; a lava hit left over from a tick
+        // without a move is applied here, players keep the in-pass application.
+        if self.lava_effect_pending.swap(false, Ordering::Relaxed) {
+            self.apply_lava_inside_effect(caller);
+        }
+        let defer_lava = caller.get_player().is_none();
         for fluid in lava_fluids {
-            self.world
-                .load()
-                .block_registry
-                .on_entity_collision_fluid(fluid, caller);
+            if defer_lava {
+                self.lava_effect_pending.store(true, Ordering::Relaxed);
+            } else {
+                self.world
+                    .load()
+                    .block_registry
+                    .on_entity_collision_fluid(fluid, caller);
+            }
         }
 
         // Check if visual fire should be sent

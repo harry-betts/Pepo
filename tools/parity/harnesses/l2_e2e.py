@@ -64,6 +64,12 @@ DOCUMENTED = {
     ("E2E-01", "login_payload_after_entity_id"): "DEVIATIONS.md 'enforcesSecureChat in login (l2_e2e)': Pumpkin always sends true so the client does not show the unsigned-chat popup; the rest of the payload is identical",
     ("E2EX-04", "arrival_pos"): "KNOWN_ISSUES.md 'portals (BLOCK-13 / DIMN-01)': entity transfer / destination search (PortalForcer) is not compared and differs",
     ("E2EX-07", "datapack_list"): "DEVIATIONS.md 'command suggestions (CMD-09 / GAME-02)': Pumpkin's own `pumpkin-unit-test` pack is enabled by default",
+    ("E2E-02", "chat_console_lines"): "DEVIATIONS.md 'console log wording (l2_srvc)': Pumpkin logs chat as `<chat> Ann: text`, vanilla as `[Not Secure] <Ann> text`",
+    ("E2E-02", "whisper_feedback"): "DEVIATIONS.md 'console feedback of msg/say (l2_e2e)': Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
+    ("E2E-02", "say_feedback"): "DEVIATIONS.md 'console feedback of msg/say (l2_e2e)': Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
+    ("E2EX-01", "death_packet_names"): "DEVIATIONS.md 'experience sync on death (l2_e2e)': Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
+    ("E2EX-01", "respawn_packets"): "DEVIATIONS.md 'experience sync on death (l2_e2e)': Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
+    ("E2EX-05", "tp_to_player_feedback"): "DEVIATIONS.md 'console log wording (l2_srvc)': vanilla appends its own movement-validation log line `Player X standing on air - force-sending blocks below`; the command feedback is identical",
     ("E2EX-07", "advancement_revoke"): "DEVIATIONS.md 'advancement command and data pack advancements (l2_e2e)': /advancement only addresses the built-in advancements",
 }
 
@@ -408,7 +414,7 @@ def e2ex_01(c):
     n0 = len(b.log)
     out["kill_feedback"] = q(c, "kill Eve")
     time.sleep(0.8)
-    out["death_item_drops"] = qs(c, "execute as @e[type=item] run data get entity @s Item")
+    out["death_item_drops"] = qs(c, 'execute as @e[type=item,nbt={Item:{id:"minecraft:oak_planks"}}] run data get entity @s Item')  # only the planks: kelp of the ocean world breaks and drops at random
     out["death_xp_orbs"] = qs(c, "execute as @e[type=experience_orb] run data get entity @s Value")
     out["death_packet_names"] = names_seen(b, n0, ("player_combat_kill", "set_health", "entity_event", "game_event", "set_experience"))
     out["death_message_nbt"] = [e[2]["message"] for e in packets(b, ("player_combat_kill",), n0)]
@@ -738,10 +744,10 @@ def e2ex_07(c):
         {"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:dirt"], "result": {"id": "minecraft:diamond", "count": 2}}))
     (base / "loot_table" / "fixed.json").write_text(json.dumps(
         {"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:diamond",
-                                              "functions": [{"function": "minecraft:set_count", "count": 3}]}]}]}))
+                                              "modifier": [{"type": "minecraft:set_count", "count": 3}]}]}]}))
     (base / "loot_table" / "table_fn.json").write_text(json.dumps(
         {"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:emerald"}]}],
-         "functions": [{"function": "minecraft:set_count", "count": 4}]}))
+         "modifier": [{"type": "minecraft:set_count", "count": 4}]}))
     (base / "advancement" / "tick.json").write_text(json.dumps(
         {"criteria": {"t": {"trigger": "minecraft:tick"}}, "rewards": {"function": "l2:adv"}}))
     c.cmd("reload")
@@ -771,6 +777,8 @@ def e2ex_07(c):
     out["recipe_give_feedback"] = q(c, "recipe give Kai l2:dirt_to_diamond")
     out["recipe_take_feedback"] = q(c, "recipe take Kai l2:dirt_to_diamond")
     out["advancement_done_selector"] = c.test("if entity Kai[advancements={l2:tick=true}]")
+    time.sleep(0.6)
+    c.s.drain()   # the parse error of the selector above reaches vanilla's console late and must not leak into the next reply
     out["advancement_reward_score"] = q(c, "scoreboard players get #adv calc")
     out["advancement_revoke"] = q(c, "advancement revoke Kai only l2:tick")
     out["function_unknown"] = q(c, "function l2:nope")

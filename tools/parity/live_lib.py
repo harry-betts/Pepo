@@ -118,6 +118,8 @@ class Scenario:
         self.idx, self.name, self.ticks = idx, name, ticks
         self.ox, self.oz = idx * SPACING + 8, 8
         self.setup = []                       # tick-0 world commands (blocks)
+        self.near_events = None               # radius around (ox, oz): block_update/section_blocks_update events beyond it
+                                              # (terrain fluid ticks, the arena platform reaching Pumpkin at tick 1) are dropped
         self.spawns = []                      # (tick, handle, command)
         self.cmds = collections.defaultdict(list)
         self.actions = collections.defaultdict(list)
@@ -612,6 +614,10 @@ class Run:
         for s in self.scens:
             d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
                     f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
+        if d.side == "pumpkin":
+            # frozen Pumpkin flushes queued block changes once per 50 ms loop pass, not synchronously: wait so the setup
+            # reaches the bots before tick 0 (as on vanilla) instead of as tick-1 updates
+            time.sleep(0.25)
         for b in self.bots.values():
             d.settle_bot(b)
         for t in range(0, ticks + 1):
@@ -864,6 +870,8 @@ def compare_series(series_v, series_p, f, ticks, where):
     if f.mode in ("tick", "final"):
         for t in ticks:
             a, b = series_v.get(t, {}), series_p.get(t, {})
+            if t == ticks[0] and f.path.startswith("block.") and a != b and len(ticks) > 1 and series_p.get(ticks[1], {}) == a:
+                continue  # setup blocks reach a frozen Pumpkin bot as updates one tick after the join (see below)
             for k in sorted(set(a) | set(b)):
                 if k not in a or k not in b or not close(a[k], b[k], f.tol):
                     return [f"{where} {k} at tick {t}: vanilla={fmt(a.get(k))} pumpkin={fmt(b.get(k))}"]
@@ -883,6 +891,10 @@ def compare_series(series_v, series_p, f, ticks, where):
         sa = sa[1:]
         if len(sb) > len(sa) and (not sa or sb[0][1] != sa[0][1]):
             sb = sb[1:]
+    # join order: the arena the setup built reaches a Pumpkin bot as block updates one tick after the join (vanilla sends it
+    # inside the chunk), so Pumpkin's first entry is an empty state that vanilla never has
+    if sa and sb and (sb[0][1] == {} and sa[0][1] != {} or f.path.startswith('block.') and sb[0][1] != sa[0][1]) and len(sb) > 1 and sb[1][1] == sa[0][1] and sb[1][0] - sa[0][0] <= 1:
+        sb = sb[1:]
     for i in range(max(len(sa), len(sb))):
         if i >= len(sa) or i >= len(sb):
             extra = sa[i] if i < len(sa) else sb[i]
@@ -964,6 +976,8 @@ def compare(scens, V, P):
                         return True
                 ev = {t: {k2: c for k2, c in d.items() if keep(k2)} for t, d in ev.items()}
                 ep = {t: {k2: c for k2, c in d.items() if keep(k2)} for t, d in ep.items()}
+            if s.near_events:
+                ev, ep = _near_filter(ev, s), _near_filter(ep, s)
             r = compare_events(ev, ep, names, shift, ticks, f"{bh.label} events", ignore)
             for x in r:
                 if k:
@@ -975,6 +989,32 @@ def compare(scens, V, P):
         report[s.name] = bad
         known[s.name] = kn
     return report, excluded, known
+
+
+def _near_filter(ev, s):
+    """`Scenario.near_events`: keep block change packets within the radius of the scenario origin only (and none at
+    ticks 0-1: the arena the harness builds in the setup reaches Pumpkin bots as block updates there)."""
+    r = s.near_events
+    inside = lambda p: abs(p[0] - s.ox) <= r and abs(p[2] - s.oz) <= r  # noqa: E731
+    out = {}
+    for t, d in ev.items():
+        nd = {}
+        for (n, e), c in d.items():
+            if n in ("block_update", "section_blocks_update"):
+                if t <= 1:
+                    continue
+                j = json.loads(e)
+                if n == "block_update":
+                    if not inside(j["pos"]):
+                        continue
+                else:
+                    keep = sorted(b for b in j["blocks"] if inside(b[0]))
+                    if not keep:
+                        continue
+                    e = json.dumps({**j, "blocks": keep}, sort_keys=True)
+            nd[(n, e)] = nd.get((n, e), 0) + c
+        out[t] = nd
+    return out
 
 
 def _label_in(s, u):

@@ -222,12 +222,10 @@ fn handle_pumpkin(
                 crate::world::loot::generate_loot_from_handle(&handle, 0, &params)
             },
         );
+        // Vanilla `Block.popResourceFromFace`: the seeds pop out of the carved face
+        let pop_face = pumpkin_data::HorizontalFacingExt::to_block_direction(&props.facing);
         for drop_stack in drops {
-            let item_entity = Arc::new(ItemEntity::new(
-                Entity::new(world.clone(), drop_pos, &EntityType::ITEM),
-                drop_stack,
-            ));
-            world.spawn_entity(item_entity);
+            world.drop_stack_from_face(location, pop_face, drop_stack);
         }
         if player.gamemode.load() != pumpkin_util::GameMode::Creative {
             let _ = item.damage_item(1);

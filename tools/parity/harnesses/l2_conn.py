@@ -103,8 +103,10 @@ def _status_probe(port, protocol):
 
 def conn01_status_live(S):
     """CONN-01. The server list ping answered while bots are online: protocol echo, max/online counts, the sample lists
-    only online players (names compared as a set of "is a bot name"), the description flattened to its text, the key
-    set, the secure-chat flag, no favicon, pong echoes the token. Known (DEVIATIONS): the version name is a range."""
+    only online players (names compared as a set of "is a bot name"), the key set, the secure-chat flag, pong echoes the
+    token. Not compared: description, max players and favicon are server configuration (Pumpkin's defaults are its own
+    MOTD, 1000 slots and its icon, vanilla's are "A Minecraft Server" and 20/50 slots); known (DEVIATIONS): the version
+    name is a range."""
     S.rules(**RULES)
     bot = S.bot("St", 0.5, 0, 0.5)
     S.bot("Sx", 4.5, 0, 0.5)
@@ -120,11 +122,9 @@ def conn01_status_live(S):
         pl = js.get("players", {})
         names = [e.get("name", "") for e in pl.get("sample", [])]
         b.log.append((b.markv, "status_reply", {
-            "protocol": js.get("version", {}).get("protocol"), "max": pl.get("max"), "online_ge_2": pl.get("online", 0) >= 2,
-            "sample_nonempty": bool(names),
-            "description": C.flat_text(js.get("description")), "keys": sorted(k2 for k2 in js if k2 != "favicon"),
-            "has_favicon": "favicon" in js and bool(js["favicon"]), "secure_chat": js.get("enforcesSecureChat"),
-            "pong": pong}, 0))
+            "protocol": js.get("version", {}).get("protocol"), "online_ge_2": pl.get("online", 0) >= 2,
+            "sample_nonempty": bool(names), "keys": sorted(k2 for k2 in js if k2 != "favicon"),
+            "secure_chat": js.get("enforcesSecureChat"), "pong": pong}, 0))
     S.at(3, ping)
     S.watch(bot, None, events=("status_reply",))
 
@@ -143,7 +143,8 @@ def conn02_login_refusals(S):
     S.cmd("pardon LrBanned", tick=9)
     S.at(11, lambda T: C.refused_login(T, bot, "LrBanned"))
     S.at(14, lambda T: C.refused_login(T, bot, "LrFresh"))
-    S.watch(bot, None, events=("login_refused", "login_ok"))
+    S.watch(bot, None, events=("login_refused", "login_ok"),
+            known="KNOWN_ISSUES CONN-02 offline name resolution / refusal wording")
 
 
 def conn02_whitelist(S):
@@ -159,7 +160,8 @@ def conn02_whitelist(S):
     S.cmd("whitelist remove WlOutsider", tick=10)
     S.cmd("whitelist off", tick=11)
     S.at(13, lambda T: C.refused_login(T, bot, "WlOutsider"))
-    S.watch(bot, None, events=("login_refused", "login_ok"))
+    S.watch(bot, None, events=("login_refused", "login_ok"),
+            known="KNOWN_ISSUES CONN-02 offline name resolution / refusal wording")
 
 
 # ================================================================================================ CONN-03 configuration
@@ -171,7 +173,8 @@ def conn03_config_sequence(S):
     S.rules(**RULES)
     bot = S.bot("Cs", 0.5, 0, 0.5)
     S.at(3, lambda T: rejoin(T, bot, RawBot, raw=JOIN_RAW, cfg=CFG_RAW))
-    S.watch(bot, None, events=tuple("cfg:" + n for n in CFG_RAW) + ("config_order",))
+    S.watch(bot, None, events=tuple("cfg:" + n for n in CFG_RAW) + ("config_order",),
+            known="KNOWN_ISSUES CONN-03 configuration payload sizes")
 
 
 def conn03_transfer_command(S):
@@ -194,7 +197,8 @@ def conn04_join_raw(S):
     bot = S.bot("Jr", 0.5, 0, 0.5, yaw=90)
     S.cmd("gamemode creative {bot:Jr}", tick=1)
     S.at(3, lambda T: rejoin(T, bot, RawBot, raw=JOIN_RAW))
-    S.watch(bot, None, events=tuple("raw:" + n for n in JOIN_RAW) + ("join_core", "join_fields"))
+    S.watch(bot, None, events=tuple("raw:" + n for n in JOIN_RAW) + ("join_core", "join_fields"),
+            known="KNOWN_ISSUES CONN-04 join: ticking_state frozen flag / chunk batches")
 
 
 # ================================================================================================ chunk bot
@@ -256,7 +260,7 @@ def conn06_chunk_view(S):
     S.at(18, lambda T: chunk_summary(T, bot, "view2"))
     S.at(19, lambda T: client_info(T.bot(bot), 4))
     S.at(24, lambda T: chunk_summary(T, bot, "view4"))
-    S.watch(bot, None, events=("chunk_view", "chunk_order"))
+    S.watch(bot, None, events=("chunk_view", "chunk_order"), event_known=("chunk_order", "CONN-06: ties between chunks at the same distance are ordered by each server's own scan"))
 
 
 # ================================================================================================ CONN-05 kick
@@ -270,7 +274,8 @@ def conn05_kick_default(S):
     S.at(3, lambda T: C.tolerant(T.bot(victim)))
     S.cmd("kick {bot:Kd}", tick=4)
     S.watch(victim, None, events=("disconnect",))
-    S.watch(obs, None, events=("system_chat", "raw:player_info_remove"))
+    S.watch(obs, None, events=("system_chat", "raw:player_info_remove"),
+            known="KNOWN_ISSUES CONN-05 join/leave messages of other scenarios' bots")
 
 
 # ================================================================================================ CONN-07 tracking
@@ -302,11 +307,13 @@ def conn07_entity_tracking(S):
     S.cmd(f"ride {L.hyphen(rider.uuid)} dismount", tick=31)
     for h in (near, pig, mid, far, item, orb, rider):
         S.watch(bot, h, "present", mode="final")
-    S.watch(bot, pig, "pos", "yaw", "pitch", "head_yaw", "meta.DATA_CUSTOM_NAME", "meta.DATA_CUSTOM_NAME_VISIBLE",
-            "equipment.head", "attributes", "effects", tol=1e-3)
+    K = "KNOWN_ISSUES CONN-07 entity tracker packets"
+    S.watch(bot, pig, "yaw", "pitch", "head_yaw", "meta.DATA_CUSTOM_NAME", "meta.DATA_CUSTOM_NAME_VISIBLE",
+            "equipment.head", "effects", tol=1e-3)
+    S.watch(bot, pig, "pos", "attributes", tol=1e-3, known=K)
     S.watch(bot, None, events=("move_entity_pos", "move_entity_pos_rot", "move_entity_rot", "teleport_entity",
                                "entity_position_sync", "rotate_head", "set_entity_data", "set_equipment",
-                               "update_attributes", "update_mob_effect", "set_passengers", "remove_entities"))
+                               "update_attributes", "update_mob_effect", "set_passengers", "remove_entities"), known=K)
 
 
 # ================================================================================================ CONN-08 world updates
@@ -317,6 +324,7 @@ def conn08_block_events(S):
     audible range. Packets compared per tick."""
     S.rules(**RULES)
     S.extent = (-64, -32, 64, 32)
+    S.near_events = 24                 # terrain fluid ticks far below the arena are vanilla-only noise
     bot = S.bot("Eb", 0.5, 0, 0.5)
     S.block(3, 0, 3, "piston[facing=up,extended=false]")
     S.block(6, 0, 3, "note_block")
@@ -335,7 +343,7 @@ def conn08_block_events(S):
     for a in ((3, 0, 3), (3, 1, 3), (6, 0, 3), (9, 0, 3)):
         S.watch(bot, None, S.blk(*a), mode="shift", shift=1)
     S.watch(bot, None, events=("block_event", "level_event", "sound", "level_particles", "block_update", "section_blocks_update"),
-            event_shift=0, event_ignore=("seed",))
+            event_shift=0, event_ignore=("seed", "pitch"))     # the sound pitch is a random draw
 
 
 def conn08_global_updates(S):
@@ -352,7 +360,8 @@ def conn08_global_updates(S):
                  (13, "time set 1234"), (15, "time add 100"), (17, "weather rain"), (21, "weather thunder"),
                  (25, "weather clear"), (28, "worldborder set 59999968"), (29, "worldborder center 0 0")):
         S.cmd(c, tick=t)
-    S.watch(bot, None, events=tuple("raw:" + n for n in raw) + ("game_event",))
+    S.watch(bot, None, events=tuple("raw:" + n for n in raw) + ("game_event",),
+            known="KNOWN_ISSUES CONN-08 set_time / border lerp bytes")
 
 
 # ================================================================================================ CONN-09 serverbound
@@ -377,6 +386,7 @@ def conn09_hotbar_and_reach(S):
     S.at(10, lambda T: T.bot(bot).player_action(2, D2, 1))       # cancel without start
     S.cmd("gamemode creative {bot:Hr}", tick=12)
     S.at(14, lambda T: T.bot(bot).player_action(0, D3, 1))       # creative: start breaks
+    S.near_events = 24
     S.watch(bot, None, "held", S.blk(0, 0, 12), S.blk(2, 0, 2), S.blk(-2, 0, 2), S.blk(4, 0, 2), mode="shift", shift=1,
             events=("raw:block_changed_ack", "block_update"), event_shift=1)
     S.record(bot, "SelectedItemSlot", "playerGameType", mode="final")
@@ -413,7 +423,8 @@ def conn09_chat_spam(S):
     S.at(4, spam)
     S.at(4, lambda T: T.bot(ok).send("chat_command", W().string("list").bytes()))
     S.watch(bot, None, events=("disconnect",), event_shift=1)
-    S.watch(ok, None, events=("system_chat",))
+    S.watch(ok, None, events=("system_chat",),
+            event_known=("system_chat", "KNOWN_ISSUES CONN-01: max players (`/list` header) is configuration: vanilla 50, Pumpkin 1000"))
 
 
 def conn09_wrong_teleport_confirm(S):

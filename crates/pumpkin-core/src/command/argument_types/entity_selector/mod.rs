@@ -113,6 +113,10 @@ impl EntitySelector {
                 if let Some(entity) = world.get_entity_by_uuid(*uuid) {
                     return Ok(vec![entity]);
                 }
+                // Vanilla `level.getEntity(uuid)` also finds players, in whichever dimension they are.
+                if let Some(player) = world.get_player_by_uuid(*uuid) {
+                    return Ok(vec![player as Arc<dyn EntityBase>]);
+                }
             }
             Ok(Vec::new())
         } else {

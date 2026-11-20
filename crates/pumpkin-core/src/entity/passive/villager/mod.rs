@@ -1550,7 +1550,11 @@ impl Mob for VillagerEntity {
         };
 
         nbt.put_bool("VillagerDataFinalized", self.get_villager_data_finalized());
-        nbt.put_int("FoodLevel", self.food_level.load(Ordering::Relaxed));
+        // vanilla stores the food level as a byte
+        nbt.put_byte(
+            "FoodLevel",
+            self.food_level.load(Ordering::Relaxed).clamp(0, 127) as i8,
+        );
         nbt.put_int("Xp", self.xp.load(Ordering::Relaxed));
         nbt.put_long(
             "LastRestock",
@@ -1645,7 +1649,8 @@ impl Mob for VillagerEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entries();
-        if !gossip_entries.is_empty() {
+        // vanilla always writes `Gossips` (an empty list when nobody gossiped yet)
+        {
             let mut gossip_list = Vec::new();
             for (uuid, gossip_type, val) in gossip_entries {
                 let mut gossip_nbt = NbtCompound::new();
@@ -1675,7 +1680,10 @@ impl Mob for VillagerEntity {
             *data = VillagerData::read_nbt(villager_data_nbt, *data);
         }
 
-        if let Some(food) = nbt.get_int("FoodLevel") {
+        if let Some(food) = nbt
+            .get_int("FoodLevel")
+            .or_else(|| nbt.get_byte("FoodLevel").map(i32::from))
+        {
             self.food_level.store(food, Ordering::Relaxed);
         }
         if let Some(xp) = nbt.get_int("Xp") {

@@ -175,6 +175,8 @@ pub struct ContainerMeta {
     pub lock: LockCode,
     loot_table: Mutex<Option<String>>,
     loot_table_seed: AtomicI64,
+    /// Raw `CustomName` tag (vanilla `BaseContainerBlockEntity.name`), kept so it survives save/load.
+    custom_name: Option<NbtTag>,
 }
 
 impl Default for ContainerMeta {
@@ -183,6 +185,7 @@ impl Default for ContainerMeta {
             lock: LockCode::NO_LOCK,
             loot_table: Mutex::new(None),
             loot_table_seed: AtomicI64::new(0),
+            custom_name: None,
         }
     }
 }
@@ -199,6 +202,7 @@ impl ContainerMeta {
                 lock: LockCode::from_nbt(nbt),
                 loot_table: Mutex::new(table),
                 loot_table_seed: AtomicI64::new(nbt.get_long("LootTableSeed").unwrap_or(0)),
+                custom_name: nbt.get("CustomName").cloned(),
             },
             pending,
         )
@@ -208,6 +212,9 @@ impl ContainerMeta {
     /// Returns `true` when the loot table was written (the items are then not saved).
     pub fn write_nbt(&self, nbt: &mut NbtCompound) -> bool {
         self.lock.write_nbt(nbt);
+        if let Some(name) = &self.custom_name {
+            nbt.put("CustomName", name.clone());
+        }
         let table = self
             .loot_table
             .lock()

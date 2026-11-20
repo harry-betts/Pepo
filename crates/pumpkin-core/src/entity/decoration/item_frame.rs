@@ -298,12 +298,22 @@ impl EntityBase for ItemFrameEntity {
         nbt.put_byte("Facing", self.facing.load(Ordering::Relaxed) as i8);
         nbt.put_bool("Invisible", self.invisible.load(Ordering::Relaxed));
         nbt.put_bool("Fixed", self.fixed.load(Ordering::Relaxed));
+        // vanilla `HangingEntity` saves its block position; a vanilla server cannot load a frame without it
+        let pos = self.entity.block_pos.load();
+        nbt.put(
+            "block_pos",
+            pumpkin_nbt::tag::NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]),
+        );
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         if let Some(item_compound) = nbt.get_compound("Item")
-            && let Some(stack) = ItemStack::read_item_stack(item_compound)
+            && let Some(mut stack) = ItemStack::read_item_stack(item_compound)
         {
+            // Vanilla `ItemFrame.setItem` keeps a single item whatever the saved count.
+            if !stack.is_empty() {
+                stack.item_count = 1;
+            }
             *self
                 .item_stack
                 .lock()
@@ -364,7 +374,15 @@ impl EntityBase for ItemFrameEntity {
     }
 
     fn send_java_spawn_packet(&self, client: &crate::net::java::JavaClient) {
-        let spawn_packet = self.entity.create_spawn_packet();
+        let mut spawn_packet = self.entity.create_spawn_packet();
+        // Vanilla `HangingEntity.getAddEntityPacket` sends the frame's block position (lower corner), not its
+        // offset-from-the-wall position.
+        let block_pos = self.entity.block_pos.load();
+        spawn_packet.position = Vector3::new(
+            f64::from(block_pos.0.x),
+            f64::from(block_pos.0.y),
+            f64::from(block_pos.0.z),
+        );
         if let Ok(data) = client.serialize_packet(&spawn_packet) {
             client.try_enqueue_packet(data);
         }

@@ -84,8 +84,10 @@ pub fn run(args: &[String]) {
                     pumpkin_core::entity::Entity::set_next_entity_id(next);
                 }
                 "players" => {
-                    for p in world.players.load().iter() {
-                        println!("P\t{}\t{:032x}\t{}", p.gameprofile.name, p.gameprofile.id.as_u128(), p.entity_id());
+                    for w in server.worlds.load().iter() {
+                        for p in w.players.load().iter() {
+                            println!("P\t{}\t{:032x}\t{}", p.gameprofile.name, p.gameprofile.id.as_u128(), p.entity_id());
+                        }
                     }
                 }
                 "dump" => {
@@ -95,11 +97,13 @@ pub fn run(args: &[String]) {
                     for u in parts.filter(|u| !u.is_empty()) {
                         let Ok(id) = uuid::Uuid::parse_str(u) else { continue };
                         let mut nbt = NbtCompound::new();
-                        let eid = if let Some(p) = world.get_player_by_uuid(id) {
+                        // every dimension: a player or entity that left the overworld is still queried (`data get entity`)
+                        let worlds = server.worlds.load();
+                        let eid = if let Some(p) = worlds.iter().find_map(|w| w.get_player_by_uuid(id)) {
                             use pumpkin_core::entity::EntityBase;
                             p.write_nbt(&mut nbt);
                             p.entity_id()
-                        } else if let Some(e) = world.get_entity_by_uuid(id) {
+                        } else if let Some(e) = worlds.iter().find_map(|w| w.get_entity_by_uuid(id)) {
                             e.write_nbt(&mut nbt);
                             e.get_entity().entity_id
                         } else {

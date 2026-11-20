@@ -147,6 +147,8 @@ class Bot:
         elif name == "login":
             self.entity_id = d["entity"]
             self.ctx.setdefault("types", {})[self.entity_id] = "player"
+        elif name == "respawn":
+            self.need_loaded = True
         elif name == "chunk_batch_finished":
             self.send("chunk_batch_received", W().f32(25.0).bytes())
         elif name == "player_position":
@@ -165,6 +167,11 @@ class Bot:
             if not self.ready.is_set():
                 self.send("player_loaded")
                 self.ready.set()
+            elif getattr(self, "need_loaded", False):
+                # a vanilla client reports ServerboundPlayerLoaded again once the level of a respawn / dimension change is
+                # loaded (Pumpkin holds the player's actions until it arrives)
+                self.need_loaded = False
+                self.send("player_loaded")
         elif name == "set_health":
             self.health = d["health"]
         elif name == "award_stats":

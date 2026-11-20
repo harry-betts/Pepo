@@ -178,6 +178,7 @@ impl JavaClient {
                     player.sync_hand_slot(slot_index, item.clone());
                     inventory.set_stack_in_hand(hand, item);
                 }
+                Self::resync_use_item_on(player, &world, position, face);
                 return Ok(());
             }
         }
@@ -191,6 +192,7 @@ impl JavaClient {
         if item.is_empty() {
             // TODO item cool down
             // If the hand is empty we stop here
+            Self::resync_use_item_on(player, &world, position, face);
             return Ok(());
         }
 
@@ -282,7 +284,24 @@ impl JavaClient {
             inventory.set_stack_in_hand(hand, after);
         }
 
+        Self::resync_use_item_on(player, &world, position, face);
         Ok(())
+    }
+
+    /// Vanilla `handleUseItemOn` ends by sending the real state of the clicked block and of the block next to the
+    /// clicked face, so a client whose prediction (a placement that was refused) was wrong is corrected.
+    fn resync_use_item_on(
+        player: &Arc<Player>,
+        world: &Arc<World>,
+        position: BlockPos,
+        face: BlockDirection,
+    ) {
+        for pos in [position, position.offset(face.to_offset())] {
+            player.try_send_client_packet(&CBlockUpdate::new(
+                pos,
+                VarInt(i32::from(world.get_block_state_id(&pos).as_u16())),
+            ));
+        }
     }
 
     #[expect(clippy::too_many_arguments)]

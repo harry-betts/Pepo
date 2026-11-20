@@ -75,6 +75,12 @@ impl Weather {
         self.rain_level > 0.2
     }
 
+    /// Vanilla `Level.isThundering()`: `thunderLevel * rainLevel > 0.9` (the smoothed levels, not the raw flag).
+    #[must_use]
+    pub fn is_thundering_level(&self) -> bool {
+        self.thunder_level * self.rain_level > 0.9
+    }
+
     /// Vanilla `ServerLevel.advanceWeatherCycle` (only called for dimensions that can have weather).
     pub fn tick_weather(&mut self, world: &World, advance_cycle: bool) {
         let was_raining = self.is_raining_level();

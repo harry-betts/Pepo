@@ -218,6 +218,7 @@ def update_attributes(b, ctx):
         val = b.f64()
         mods = [(b.string(), b.f64(), b.u8()) for _ in range(b.varint())]
         props.append((ATTRIBUTES.get(aid, aid), val, sorted(mods)))
+    props.sort(key=lambda a: str(a[0]))  # order inside a packet is hash-map order on vanilla
     return {"entity": eid, "attributes": props}
 
 
@@ -357,8 +358,35 @@ def login(b, ctx):
     return {"entity": b.i32(), "rest_len": len(b.rest())}
 
 
+def _plain_arg(x):
+    if isinstance(x, bool):
+        return x
+    if isinstance(x, (int, float)):
+        return str(x)
+    if isinstance(x, dict) and set(x) == {""} and not isinstance(x[""], (dict, list)):
+        return _plain_arg(x[""])
+    return _text_args(x)
+
+
+def _text_args(c):
+    """Translation arguments that are numbers (vanilla `Component.translatable(key, 3, 8)`) and the same value as text
+    (Pumpkin has no numeric component argument) compare equal: numbers become their decimal text."""
+    if isinstance(c, dict):
+        out = {}
+        for k, v in c.items():
+            if k == "with" and isinstance(v, list):
+                v = [_plain_arg(x) for x in v]
+            else:
+                v = _text_args(v)
+            out[k] = v
+        return out
+    if isinstance(c, list):
+        return [_text_args(x) for x in c]
+    return c
+
+
 def system_chat(b, ctx):
-    return {"content": b.nbt(), "overlay": b.bool()}
+    return {"content": _text_args(b.nbt()), "overlay": b.bool()}
 
 
 def player_combat_kill(b, ctx):

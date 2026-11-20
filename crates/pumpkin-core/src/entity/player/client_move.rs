@@ -247,6 +247,24 @@ impl Player {
             return ClientMoveOutcome::Rejected;
         }
 
+        // Vanilla `handleMovePlayer`: "moved too quickly" and a move into a block it was not in before are
+        // refused with a teleport back to the last accepted position.
+        if let Some(pos) = target
+            && pos != last_pos
+            && !self.is_spectator()
+        {
+            let moved_sq = (pos - last_pos).length_squared();
+            let known_sq = entity.movement.load().length_squared();
+            let limit = if entity.is_fall_flying() { 300.0 } else { 100.0 };
+            // Vanilla only runs the speed check while the tick rate manager runs normally (not while frozen).
+            let too_quick =
+                server.tick_rate_manager.runs_normally() && moved_sq - known_sq > limit;
+            if too_quick || self.moves_into_new_collision(last_pos, pos) {
+                self.reject_client_move();
+                return ClientMoveOutcome::Rejected;
+            }
+        }
+
         if let Some(pos) = target
             && pos != last_pos
         {
@@ -271,6 +289,24 @@ impl Player {
         }
 
         let pos = target.unwrap_or(last_pos);
+        // Vanilla `Entity.move`: a long fall (move of at least a block) through a fall-damage-resetting block or water
+        // resets the fall distance even when the move ends past it (landing in water in one packet).
+        {
+            let travel = pos - last_pos;
+            if self.living_entity.fall_distance.load() != 0.0 && travel.length_squared() >= 1.0 {
+                let reach = travel.length().min(8.0);
+                let end = last_pos + travel.normalize() * reach;
+                let hit = self.world().clip(&pumpkin_world::clip::ClipContext::new(
+                    last_pos,
+                    end,
+                    pumpkin_world::clip::ClipBlock::FallDamageResetting,
+                    pumpkin_world::clip::ClipFluid::Water,
+                ));
+                if hit.is_hit() {
+                    self.living_entity.fall_distance.store(0.0);
+                }
+            }
+        }
         let was_on_ground = entity.on_ground.load(Ordering::Relaxed);
         entity.set_pos(pos);
 
@@ -337,6 +373,23 @@ impl Player {
         ClientMoveOutcome::Applied
     }
 
+    /// Vanilla `isPlayerCollidingWithAnythingNew`: the box at `to` hits a block while the box at `from` did not.
+    fn moves_into_new_collision(&self, from: Vector3<f64>, to: Vector3<f64>) -> bool {
+        let entity = self.get_entity();
+        let dimensions = entity.entity_dimension.load();
+        let world = self.world();
+        let box_at = |pos: Vector3<f64>| {
+            pumpkin_util::math::boundingbox::BoundingBox::new_from_pos(
+                pos.x,
+                pos.y,
+                pos.z,
+                &dimensions,
+            )
+            .contract_all(1.0E-5)
+        };
+        !world.is_space_empty(box_at(to)) && world.is_space_empty(box_at(from))
+    }
+
     fn look_changed(&self, requested: ClientMove) -> bool {
         let entity = self.get_entity();
         requested
@@ -381,7 +434,7 @@ impl Player {
         }
     }
 
-    fn kick_invalid_movement(&self) {
+    pub(crate) fn kick_invalid_movement(&self) {
         self.client.try_kick(
             DisconnectReason::Kicked,
             &TextComponent::translate_cross(
