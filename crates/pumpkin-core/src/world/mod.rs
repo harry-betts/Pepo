@@ -1895,6 +1895,19 @@ impl World {
         volume: f32,
         pitch: f32,
     ) {
+        self.play_sound_at_entity_except(None, sound, category, entity, volume, pitch);
+    }
+
+    /// Like [`Self::play_sound_at_entity`], skipping `except` (vanilla `Level.playSound(player, entity, ..)`).
+    pub fn play_sound_at_entity_except(
+        &self,
+        except: Option<&Player>,
+        sound: Sound,
+        category: SoundCategory,
+        entity: &Entity,
+        volume: f32,
+        pitch: f32,
+    ) {
         let seed = rand::rng().random::<i64>();
         let packet = pumpkin_protocol::java::client::play::CEntitySoundEffect::new(
             IdOr::Id(sound as u16),
@@ -1908,7 +1921,12 @@ impl World {
         let chunk_pos = entity.chunk_pos.load();
         let players = self.players.load();
         let recipients = players.iter().filter(|p| {
-            is_within_chebyshev_distance(chunk_pos, p.get_entity().chunk_pos.load(), audible_chunks)
+            except.is_none_or(|e| e.gameprofile.id != p.gameprofile.id)
+                && is_within_chebyshev_distance(
+                    chunk_pos,
+                    p.get_entity().chunk_pos.load(),
+                    audible_chunks,
+                )
         });
         let recipients_by_version = Self::collect_java_recipients_by_version(recipients);
         Self::broadcast_java_grouped(&packet, recipients_by_version);
@@ -4852,6 +4870,7 @@ impl World {
         let block_count = outcome.block_count;
         let particle = explosion.particle();
         let sound = IdOr::<SoundEvent>::Id(explosion.sound() as u16);
+        let plays_sound = explosion.plays_sound();
         for player in self.players.load().iter() {
             if player.position().squared_distance_to_vec(&position) > 4096.0 {
                 continue;
@@ -4869,6 +4888,7 @@ impl World {
                 VarInt(particle as i32),
                 sound.clone(),
             );
+            packet.play_sound = plays_sound;
             packet.default_block_particles = matches!(
                 particle,
                 pumpkin_data::particle::Particle::Explosion
@@ -6890,6 +6910,27 @@ impl World {
         }
 
         broken_state_id != new_state_id || !broken_block.is_air()
+    }
+
+    /// Vanilla `Level.destroyBlock`'s `levelEvent(2001, pos, stateId)` (break particles and sound), sent before the
+    /// block goes, except for fire. Callers that break blocks without a client doing it itself use this.
+    pub fn broadcast_destroy_block_effect(&self, position: &BlockPos, state_id: BlockStateId) {
+        let block = Block::from_state_id(state_id);
+        if block.is_air() || block == &Block::FIRE || block == &Block::SOUL_FIRE {
+            return;
+        }
+        let je_packet = CWorldEvent::new(
+            WorldEvent::ParticlesDestroyBlock as i32,
+            *position,
+            state_id.as_u16().into(),
+            false,
+        );
+        let be_packet = CLevelEvent {
+            event_id: VarInt(LevelEvent::ParticlesDestroyBlock as i32),
+            position: position.to_centered_f64().to_f32_lossy(),
+            data: VarInt(BlockState::to_be_network_id(state_id) as i32),
+        };
+        self.broadcast_to_chunk_editioned(position.chunk_position(), &je_packet, &be_packet);
     }
 
     #[must_use]

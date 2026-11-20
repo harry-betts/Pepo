@@ -4098,7 +4098,10 @@ impl LivingEntity {
             // Vanilla only sends `ClientboundHurtAnimationPacket` to the hurt player itself
             // (`ServerPlayer.animateHurt`); everyone else gets the damage event.
             if let Some(player) = caller.get_player() {
-                player.send_hurt_animation(hurt_yaw);
+                // Vanilla sends it from `dealDefaultKnockback`, which `no_knockback` damage (explosion, fall, ...) skips.
+                if !damage_type.has_tag(&tag::DamageType::MINECRAFT_NO_KNOCKBACK) {
+                    player.send_hurt_animation(hurt_yaw);
+                }
                 world.send_to_tracking_players_bedrock(&self.entity, &hurt_event);
             } else {
                 world.send_to_tracking_players_bedrock(&self.entity, &hurt_event);

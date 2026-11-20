@@ -224,13 +224,9 @@ impl Mob for HoglinEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
-        if self.is_immune_to_zombification() {
-            nbt.put_bool("IsImmuneToZombification", true);
-        }
+        nbt.put_bool("IsImmuneToZombification", self.is_immune_to_zombification());
         let time = self.time_in_overworld.load(Ordering::Relaxed);
-        if time > 0 {
-            nbt.put_int("TimeInOverworld", time);
-        }
+        nbt.put_int("TimeInOverworld", time);
         if self.cannot_be_hunted.load(Ordering::Relaxed) {
             nbt.put_bool("CannotBeHunted", true);
         }
@@ -296,12 +292,15 @@ pub struct HoglinRepelGoal {
     scan_cooldown: i32,
     repellent: Option<BlockPos>,
     target: Option<Vector3<f64>>,
+    /// Vanilla `PACIFIED` memory: tick until which the hoglin may not hold a target.
+    pacified_until: i32,
 }
 
 impl HoglinRepelGoal {
     const HORIZONTAL: i32 = 8;
     const VERTICAL: i32 = 4;
     const SCAN_INTERVAL: i32 = 10;
+    const PACIFY_TIME: i32 = 200;
 
     #[must_use]
     pub const fn new() -> Self {
@@ -309,6 +308,7 @@ impl HoglinRepelGoal {
             scan_cooldown: 0,
             repellent: None,
             target: None,
+            pacified_until: i32::MIN,
         }
     }
 
@@ -348,6 +348,17 @@ impl Goal for HoglinRepelGoal {
         if self.scan_cooldown <= 0 {
             self.scan_cooldown = Self::SCAN_INTERVAL;
             self.repellent = Self::scan(mob);
+        }
+        // Vanilla `BecomePassiveIfMemoryPresent(NEAREST_REPELLENT, 200)`: with a repellent in range a
+        // targeting hoglin is pacified for 200 ticks and drops its target; while pacified it finds none.
+        let now = mob.get_entity().tick_count.load(std::sync::atomic::Ordering::Relaxed);
+        let mob_entity = mob.get_mob_entity();
+        if self.repellent.is_some() && now >= self.pacified_until && mob_entity.get_target().is_some()
+        {
+            self.pacified_until = now + Self::PACIFY_TIME;
+        }
+        if now < self.pacified_until {
+            mob_entity.set_target(None);
         }
         let Some(repellent) = self.repellent else {
             return false;

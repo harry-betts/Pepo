@@ -23,6 +23,7 @@ pub struct EscapeDangerGoal {
     calm_while_mob_controlled: bool,
     teleport_to_owner: bool,
     water_search_xz: Option<i32>,
+    panic_causes: &'static tag::Tag,
 }
 
 impl EscapeDangerGoal {
@@ -36,6 +37,7 @@ impl EscapeDangerGoal {
             calm_while_mob_controlled: false,
             teleport_to_owner: false,
             water_search_xz: None,
+            panic_causes: &tag::DamageType::MINECRAFT_PANIC_CAUSES,
         })
     }
 
@@ -44,6 +46,14 @@ impl EscapeDangerGoal {
         let mut goal = Self::new(speed);
         goal.teleport_to_owner = true;
         goal
+    }
+
+    /// Only damage in `tag` makes the mob flee (vanilla `TamableAnimalPanicGoal(.., tag)`, the wolf's
+    /// `#minecraft:panic_environmental_causes` so a hit by a player or mob does not).
+    #[must_use]
+    pub fn panicking_on(mut self: Box<Self>, tag: &'static tag::Tag) -> Box<Self> {
+        self.panic_causes = tag;
+        self
     }
 
     /// Horses don't panic while they count as mob controlled.
@@ -69,13 +79,11 @@ impl EscapeDangerGoal {
 
     /// Only `#minecraft:panic_causes` damage makes a mob flee, and only while the source is still
     /// remembered.
-    fn should_panic(mob: &dyn Mob) -> bool {
+    fn should_panic(&self, mob: &dyn Mob) -> bool {
         mob.get_mob_entity()
             .living_entity
             .get_last_damage_type()
-            .is_some_and(|damage_type| {
-                damage_type.has_tag(&tag::DamageType::MINECRAFT_PANIC_CAUSES)
-            })
+            .is_some_and(|damage_type| damage_type.has_tag(self.panic_causes))
     }
 
     /// Nearest water within `xz_dist` blocks horizontally, only when the mob is not stuck in a block.
@@ -124,7 +132,7 @@ impl Goal for EscapeDangerGoal {
         let living = &mob.get_mob_entity().living_entity;
         let entity = &living.entity;
         let may_flee = running
-            || Self::should_panic(mob)
+            || self.should_panic(mob)
             || entity.fire_ticks.load(Relaxed) > 0
             || entity.frozen_ticks.load(Relaxed) > 0
             || entity.touching_lava.load(Relaxed)
@@ -137,7 +145,7 @@ impl Goal for EscapeDangerGoal {
     }
 
     fn can_start(&mut self, mob: &dyn Mob) -> bool {
-        if !Self::should_panic(mob)
+        if !self.should_panic(mob)
             || (self.calm_while_mob_controlled
                 && mob
                     .as_abstract_horse()

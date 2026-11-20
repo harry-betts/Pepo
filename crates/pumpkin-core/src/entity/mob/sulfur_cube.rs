@@ -256,6 +256,12 @@ impl SulfurCubeEntity {
         };
 
         sulfur_cube.register_goals();
+        {
+            // Vanilla `defineSynchedData` defaults: not sent in the spawn metadata until they change.
+            let data = &sulfur_cube.mob_entity.living_entity.entity.synched_data;
+            data.define(tracked_data::sulfur_cube::ID_SIZE, 1_i32);
+            data.define(tracked_data::sulfur_cube::MAX_FUSE, -1_i32);
+        }
         sulfur_cube.set_size(1, false);
 
         sulfur_cube

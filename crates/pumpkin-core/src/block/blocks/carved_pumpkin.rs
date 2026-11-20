@@ -58,7 +58,18 @@ pub fn find_golem_pattern(world: &Arc<World>, pos: &BlockPos) -> Option<GolemPat
         {
             return Some(GolemPattern {
                 entity_type: &EntityType::IRON_GOLEM,
-                blocks: vec![*pos, down_pos, down_pos.down(), arm1, arm2],
+                // Vanilla clears (and sends a destroy event for) every cell of the 3x3 pattern, the four `~` air cells included.
+                blocks: vec![
+                    *pos,
+                    down_pos,
+                    down_pos.down(),
+                    arm1,
+                    arm2,
+                    above_arm1,
+                    above_arm2,
+                    below_arm1,
+                    below_arm2,
+                ],
                 base: down_pos.down(),
             });
         }

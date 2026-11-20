@@ -132,6 +132,34 @@ pub struct BeeEntity {
 }
 
 impl BeeEntity {
+    /// Server half of vanilla `Bee.aiStep`: runs every tick, also for a `NoAI` bee (then from `mob_tick`).
+    fn tick_ai_step_timers(&self) {
+        let entity = self.get_entity();
+        if self.cannot_enter_hive_ticks.load(Ordering::Relaxed) > 0 {
+            self.cannot_enter_hive_ticks.fetch_sub(1, Ordering::Relaxed);
+        }
+        if self
+            .remaining_cooldown_before_locating_new_hive
+            .load(Ordering::Relaxed)
+            > 0
+        {
+            self.remaining_cooldown_before_locating_new_hive
+                .fetch_sub(1, Ordering::Relaxed);
+        }
+        if self
+            .remaining_cooldown_before_locating_new_flower
+            .load(Ordering::Relaxed)
+            > 0
+        {
+            self.remaining_cooldown_before_locating_new_flower
+                .fetch_sub(1, Ordering::Relaxed);
+        }
+        self.update_rolling();
+        if entity.tick_count.load(Ordering::Relaxed) % 20 == 0 && !self.is_hive_valid() {
+            self.set_hive_pos(None);
+        }
+    }
+
     pub fn new(entity: Entity) -> Arc<Self> {
         let mut mob_entity = MobEntity::new(entity);
         *mob_entity
@@ -1539,29 +1567,13 @@ impl Mob for BeeEntity {
         }
         self.update_persistent_anger();
 
-        // Bee.aiStep
-        if self.cannot_enter_hive_ticks.load(Ordering::Relaxed) > 0 {
-            self.cannot_enter_hive_ticks.fetch_sub(1, Ordering::Relaxed);
-        }
-        if self
-            .remaining_cooldown_before_locating_new_hive
-            .load(Ordering::Relaxed)
-            > 0
-        {
-            self.remaining_cooldown_before_locating_new_hive
-                .fetch_sub(1, Ordering::Relaxed);
-        }
-        if self
-            .remaining_cooldown_before_locating_new_flower
-            .load(Ordering::Relaxed)
-            > 0
-        {
-            self.remaining_cooldown_before_locating_new_flower
-                .fetch_sub(1, Ordering::Relaxed);
-        }
-        self.update_rolling();
-        if entity.tick_count.load(Ordering::Relaxed) % 20 == 0 && !self.is_hive_valid() {
-            self.set_hive_pos(None);
+        self.tick_ai_step_timers();
+    }
+
+    fn mob_tick(&self, _caller: &dyn EntityBase) {
+        // `server_ai_step` (and its `custom_server_ai_step`) is skipped for a `NoAI` bee.
+        if self.mob_entity.is_no_ai() {
+            self.tick_ai_step_timers();
         }
     }
 

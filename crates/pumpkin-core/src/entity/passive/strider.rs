@@ -162,6 +162,13 @@ impl Mob for StriderEntity {
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
         let is_baby = entity.age.load(Ordering::Relaxed) < 0;
+        // Vanilla defaults (false): only sent once they change.
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::strider::DATA_SUFFOCATING, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::strider::DATA_BABY_ID, false);
         if is_baby {
             entity.set_synced_data(pumpkin_data::tracked_data::strider::DATA_BABY_ID, true);
         }

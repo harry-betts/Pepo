@@ -31,6 +31,8 @@ pub struct CExplosion {
     pub block_particles_pool_size: VarInt,
     /// Send vanilla's `Level.DEFAULT_EXPLOSION_BLOCK_PARTICLES` pool (poof 0.5/1.0 and smoke 1.0/1.0, weight 1 each) on 26.3.
     pub default_block_particles: bool,
+    /// Vanilla `playSound` (false for a silent source entity), 26.3 only.
+    pub play_sound: bool,
 }
 
 impl CExplosion {
@@ -52,6 +54,7 @@ impl CExplosion {
             sound,
             block_particles_pool_size: VarInt(0),
             default_block_particles: false,
+            play_sound: true,
         }
     }
 }
@@ -108,7 +111,7 @@ impl ClientPacket for CExplosion {
 
             // Whether the explosion sound is played, added in 26.3
             if *version >= JavaMinecraftVersion::V_26_3 {
-                write.write_bool(true)?;
+                write.write_bool(self.play_sound)?;
             }
         } else {
             write.write_f32_be(self.radius)?;

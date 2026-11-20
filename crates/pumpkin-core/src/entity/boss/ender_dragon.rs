@@ -906,6 +906,13 @@ impl Mob for EnderDragonEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         nbt.put_int("DragonPhase", phase.vanilla_id());
+        nbt.put_int(
+            "DragonDeathTime",
+            *self
+                .dragon_death_time
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
     }
 
     fn mob_read_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
@@ -914,6 +921,12 @@ impl Mob for EnderDragonEntity {
             .and_then(EnderDragonPhase::from_vanilla_id)
         {
             self.set_phase(phase);
+        }
+        if let Some(time) = nbt.get_int("DragonDeathTime") {
+            *self
+                .dragon_death_time
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = time;
         }
     }
 

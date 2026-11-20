@@ -68,7 +68,8 @@ fn burn(mob: &dyn Mob) {
         .get(&slot);
 
     if stack.is_empty() {
-        entity.set_on_fire_for(BURN_SECONDS);
+        // Vanilla `igniteForSeconds` has no fire-immunity guard (a wither skeleton shows fire briefly).
+        entity.set_on_fire_for_ticks((BURN_SECONDS * 20.0).floor() as u32);
         return;
     }
     if !stack.is_damageable() {

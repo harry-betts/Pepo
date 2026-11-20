@@ -216,6 +216,10 @@ impl Mob for CreeperEntity {
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         if let Some(powered) = nbt.get_bool("powered") {
             self.charged.store(powered, Ordering::Relaxed);
+            self.mob_entity
+                .living_entity
+                .entity
+                .set_synced_data(pumpkin_data::tracked_data::creeper::CHARGED, powered);
         }
         if let Some(fuse) = nbt.get_short("Fuse") {
             self.fuse_time.store(i32::from(fuse), Ordering::Relaxed);
@@ -226,6 +230,13 @@ impl Mob for CreeperEntity {
         }
         if let Some(ignited) = nbt.get_bool("ignited") {
             self.ignited.store(ignited, Ordering::Relaxed);
+            if ignited {
+                // Vanilla `Creeper.readAdditionalSaveData` calls `ignite()`, which syncs DATA_IS_IGNITED.
+                self.mob_entity
+                    .living_entity
+                    .entity
+                    .set_synced_data(pumpkin_data::tracked_data::creeper::IS_IGNITED, true);
+            }
         }
     }
 

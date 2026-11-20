@@ -145,7 +145,12 @@ impl JavaClient {
                             }
                             if native_interaction.is_none() && !stack.are_equal(&before) {
                                 player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
-                                if before.is_damageable() && stack.is_empty() {
+                                // Only a stack that was at its last durability point broke; a damageable
+                                // item consumed whole (wolf armor put on a wolf) did not.
+                                if before.is_damageable()
+                                    && before.next_damage_will_break()
+                                    && stack.is_empty()
+                                {
                                     player.increment_stat(
                                         StatisticCategory::Broken,
                                         item_id as i32,
