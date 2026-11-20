@@ -674,7 +674,7 @@ impl EquippableImpl {
         let equip_on_interact = compound.get_bool("equip_on_interact").unwrap_or(false);
         let can_be_sheared = compound.get_bool("can_be_sheared").unwrap_or(false);
         let equip_sound = get_idor(compound, "equip_sound", Sound::ItemArmorEquipGeneric);
-        let shearing_sound = get_idor(compound, "shearing_sound_sound", Sound::ItemShearsSnip);
+        let shearing_sound = get_idor(compound, "shearing_sound", Sound::ItemShearsSnip);
         let allowed_entities = if let Some(nbt) = compound.get("allowed_entities") {
             IDSet::<EntityType>::read(nbt)
         } else {
@@ -722,10 +722,15 @@ impl DataComponentImpl for EquippableImpl {
         digest.finalize() as i32
     }
     fn write_data(&self) -> NbtTag {
+        // Vanilla `Equippable.CODEC` uses `optionalFieldOf(name, default)`, which drops a value equal to its default.
         let mut compound = NbtCompound::new();
         compound.put_string("slot", self.slot.to_name().to_string());
-        put_idor(&mut compound, "equip_sound", &self.equip_sound);
-        put_idor(&mut compound, "shearing_sound", &self.shearing_sound);
+        if self.equip_sound != IdOr::Id(Sound::ItemArmorEquipGeneric) {
+            put_idor(&mut compound, "equip_sound", &self.equip_sound);
+        }
+        if self.shearing_sound != IdOr::Id(Sound::ItemShearsSnip) {
+            put_idor(&mut compound, "shearing_sound", &self.shearing_sound);
+        }
         if let Some(asset_id) = &self.asset_id {
             compound.put_string("asset_id", asset_id.to_string());
         }
@@ -735,11 +740,21 @@ impl DataComponentImpl for EquippableImpl {
         if let Some(allowed_entities) = &self.allowed_entities {
             allowed_entities.write(&mut compound, "allowed_entities");
         }
-        compound.put_bool("dispensable", self.dispensable);
-        compound.put_bool("swappable", self.swappable);
-        compound.put_bool("damage_on_hurt", self.damage_on_hurt);
-        compound.put_bool("equip_on_interact", self.equip_on_interact);
-        compound.put_bool("can_be_sheared", self.can_be_sheared);
+        if !self.dispensable {
+            compound.put_bool("dispensable", false);
+        }
+        if !self.swappable {
+            compound.put_bool("swappable", false);
+        }
+        if !self.damage_on_hurt {
+            compound.put_bool("damage_on_hurt", false);
+        }
+        if self.equip_on_interact {
+            compound.put_bool("equip_on_interact", true);
+        }
+        if self.can_be_sheared {
+            compound.put_bool("can_be_sheared", true);
+        }
         NbtTag::Compound(compound)
     }
     default_impl!(Equippable);

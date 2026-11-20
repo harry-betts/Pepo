@@ -276,6 +276,7 @@ fn generate_and_add_piece(
     }
 }
 
+/// Vanilla `instanceof FallingBlock` (`BrushableBlock`, i.e. suspicious sand / gravel, extends `BaseEntityBlock` and is not one).
 const fn is_falling_block(block: &Block) -> bool {
     use pumpkin_data::BlockId;
     matches!(
@@ -283,8 +284,6 @@ const fn is_falling_block(block: &Block) -> bool {
         BlockId::SAND
             | BlockId::RED_SAND
             | BlockId::GRAVEL
-            | BlockId::SUSPICIOUS_SAND
-            | BlockId::SUSPICIOUS_GRAVEL
             | BlockId::ANVIL
             | BlockId::CHIPPED_ANVIL
             | BlockId::DAMAGED_ANVIL

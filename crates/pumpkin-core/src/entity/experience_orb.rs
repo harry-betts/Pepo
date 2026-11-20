@@ -49,6 +49,21 @@ impl ExperienceOrbEntity {
         Self::spawn_with_direction(world, position, Vector3::new(0.0, 0.0, 0.0), amount);
     }
 
+    /// Vanilla `new ExperienceOrb(level, x, y, z, value)` + `addFreshEntity`: one orb with the whole value, no
+    /// size splitting and no merge draw (used by `Villager.rewardTradeXp`).
+    pub fn spawn_single(world: &Arc<World>, position: Vector3<f64>, amount: u32) {
+        if amount == 0 {
+            return;
+        }
+        let orb = Arc::new(Self::new_with_direction(
+            world,
+            position,
+            Vector3::new(0.0, 0.0, 0.0),
+            amount,
+        ));
+        world.spawn_entity(orb);
+    }
+
     fn new_with_direction(
         world: &Arc<World>,
         position: Vector3<f64>,

@@ -145,6 +145,17 @@ impl EntityBase for EnderPearlEntity {
                 }
             }
 
+            // Vanilla `ThrownEnderpearl.onHit`: the transition keeps the rotation (`Relative.ROTATION`), so the
+            // position packet carries the YRot/XRot relative flags.
+            if let Some(player) = owner.get_player() {
+                *player
+                    .pending_teleport_relatives
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(vec![
+                    pumpkin_protocol::PositionFlag::YRot,
+                    pumpkin_protocol::PositionFlag::XRot,
+                ]);
+            }
             // In vanilla, teleport handles everything including sound
             owner.teleport(
                 teleport_pos,

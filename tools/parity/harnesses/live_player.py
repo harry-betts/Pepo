@@ -187,7 +187,8 @@ def advancement_grant(S):
 
 def sleep_respawn(S):
     """PLAYER-07: `/spawnpoint` sets the respawn point, `/kill` then respawn: position, health, food after respawn."""
-    S.rules(**RULES)
+    # the level-spawn fallback (unsafe /spawnpoint) starts its column search at a random offset within respawn_radius
+    S.rules(**RULES, respawn_radius=0)
     bot = S.bot("Sr", 0.5, 0, 0.5)
     S.cmd("spawnpoint {bot:Sr} 5 0 5", tick=2)
     S.cmd("kill {bot:Sr}", tick=5)

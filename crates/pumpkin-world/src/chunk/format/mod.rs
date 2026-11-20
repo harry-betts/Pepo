@@ -600,7 +600,11 @@ impl ChunkData {
                         format!("minecraft:{}", block.name)
                     };
                     let mut props_comp = None;
-                    if let Some(props) = block.properties(id) {
+                    // 26.x `BlockState` codec: the default state of a block is written as just its name (a bell with
+                    // `attachment=floor,facing=north,powered=false`, a hopper facing down, ...).
+                    if id != block.default_state.id
+                        && let Some(props) = block.properties(id)
+                    {
                         let prop_vec = props.to_props();
                         if !prop_vec.is_empty() {
                             let mut pc = NbtCompound::new();

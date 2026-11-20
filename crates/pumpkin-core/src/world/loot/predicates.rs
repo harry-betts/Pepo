@@ -877,7 +877,8 @@ pub(super) fn matches_location(
                 }
                 let block_light = i32::from(world.get_block_light_level(&position).unwrap_or(0));
                 let sky_light = i32::from(world.get_sky_light_level(&position));
-                let total = block_light.max(sky_light);
+                // vanilla `LightPredicate`: `getMaxLocalRawBrightness` (sky light minus the sky darkening)
+                let total = i32::from(world.get_max_local_raw_brightness(&position));
                 if expected.is_number()
                     || expected.get("min").is_some()
                     || expected.get("max").is_some()

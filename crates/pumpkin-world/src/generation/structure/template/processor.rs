@@ -377,6 +377,11 @@ pub struct ProcessorContext {
     pub structure_start: Vector3<i32>,
     pub capped_limits: Vec<i32>,
     pub capped_counts: Vec<i32>,
+    /// Whole-piece `Capped` selection (vanilla `CappedProcessor.finalizeProcessing`): for every `Capped` processor the
+    /// template block indices its delegate applies to. `None` keeps the per-chunk counting of `capped_limits`.
+    pub capped_selected: Option<Vec<std::collections::HashSet<usize>>>,
+    /// Template block index of the block being processed (key into `capped_selected`).
+    pub current_block: usize,
 }
 
 impl ProcessorContext {
@@ -393,6 +398,8 @@ impl ProcessorContext {
             structure_start,
             capped_limits,
             capped_counts,
+            capped_selected: None,
+            current_block: 0,
         }
     }
 }
@@ -522,6 +529,19 @@ impl StructureProcessor {
             Self::Capped { delegate, .. } => {
                 let idx = *capped_idx;
                 *capped_idx += 1;
+                if let Some(selected) = &context.capped_selected {
+                    // Vanilla picked the blocks over the whole piece: only those run the delegate.
+                    return if selected
+                        .get(idx)
+                        .is_some_and(|set| set.contains(&context.current_block))
+                    {
+                        delegate.process_with_context(
+                            placer, world_pos, state, nbt, context, capped_idx, rng,
+                        )
+                    } else {
+                        Some(state)
+                    };
+                }
                 if idx < context.capped_limits.len() {
                     let limit = context.capped_limits[idx];
                     let count = context.capped_counts[idx];

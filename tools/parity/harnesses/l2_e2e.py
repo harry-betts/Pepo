@@ -366,6 +366,9 @@ def e2ex_01(c):
     b.dig(1, Y, 0, face=1, status=0)
     time.sleep(2.0)
     out["flower_gone"] = c.test(f"unless block 1 {Y} 0 dandelion")
+    # the drop's random velocity can carry it out of the pickup box on either server: walk the player onto it first
+    c.cmd("tp Eve @e[type=item,limit=1,sort=nearest]")
+    time.sleep(1.0)
     out["inventory_after_pickup"] = data_entity(c, "Eve", "Inventory")
     es.clear_inv(c, "Eve")
     es.give(c, "Eve", "oak_planks", 4)

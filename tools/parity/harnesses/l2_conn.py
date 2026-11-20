@@ -343,7 +343,8 @@ def conn08_block_events(S):
     for a in ((3, 0, 3), (3, 1, 3), (6, 0, 3), (9, 0, 3)):
         S.watch(bot, None, S.blk(*a), mode="shift", shift=1)
     S.watch(bot, None, events=("block_event", "level_event", "sound", "level_particles", "block_update", "section_blocks_update"),
-            event_shift=0, event_ignore=("seed", "pitch"))     # the sound pitch is a random draw
+            event_shift=0, event_ignore=("seed", "pitch"),     # the sound pitch is a random draw
+            event_known=("_update {", "terrain fluid / plant ticks of the generated terrain next to the arena (y=57 caves, grass): `block_update` / `section_blocks_update` of random terrain events present on only one server; the arena's own block states are compared strictly above"))
 
 
 def conn08_global_updates(S):
@@ -388,7 +389,8 @@ def conn09_hotbar_and_reach(S):
     S.at(14, lambda T: T.bot(bot).player_action(0, D3, 1))       # creative: start breaks
     S.near_events = 24
     S.watch(bot, None, "held", S.blk(0, 0, 12), S.blk(2, 0, 2), S.blk(-2, 0, 2), S.blk(4, 0, 2), mode="shift", shift=1,
-            events=("raw:block_changed_ack", "block_update"), event_shift=1)
+            events=("raw:block_changed_ack", "block_update"), event_shift=1,
+            event_known=("block_update", "KNOWN_ISSUES l2_conn (f): the correction `block_update` of a dig stop / abort without a start: vanilla resends the state of its stored destroy position (initially the world origin / the last dug block), Pumpkin the state of the claimed position (same final client state; the acks are compared strictly)"))
     S.record(bot, "SelectedItemSlot", "playerGameType", mode="final")
 
 

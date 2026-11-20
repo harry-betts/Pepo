@@ -755,6 +755,8 @@ DOC_RULES = [
     (r"(pers04_(ent_data|ent_re|ent_saved)|xp_x_ent)_(armor_stand|wolf|boat|item_frame|minecart_chest|block_display|text_display|villager)$",
      "entity NBT gaps: attribute sets (vanilla saves armor/armor_toughness/max_health), boats ignore `NoGravity`, item frames use another position/rotation and no `block_pos`, "
      "minecart flags, display `glow_color_override`, villager `Gossips`; block_display `block_state` is read in the old `{Name}` form by Pumpkin only"),
+    (r"xv_x_ent_item_frame$",
+     "a vanilla item frame keeps the `Pos` / `Rotation` it was saved with (summon position, yaw 0); Pumpkin derives both from the hanging position and facing (face offset 0.46875, yaw of the facing) when it loads the entity (the frame's block_pos and facing are identical)"),
     (r"xv_x_ent_(armor_stand|wolf)$", "attribute sets: vanilla saves only the attribute instances that exist, Pumpkin saves armor/armor_toughness/max_health too"),
     (r"x[vp]_x_ent_(item|tnt|minecart_chest|boat)$",
      "the loading server ticks the entity for a moment: items, TNT and minecarts fall (`Pos[1]`) on the side that applies gravity; boats ignore `NoGravity` on Pumpkin"),

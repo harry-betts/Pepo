@@ -190,6 +190,10 @@ impl MobEntity {
     ) {
         flag.store(baby, std::sync::atomic::Ordering::Relaxed);
         let entity = &self.living_entity.entity;
+        // The client assumes "not baby": the default stays out of the spawn data and dirty updates (vanilla `defineSynchedData`).
+        if !entity.synched_data.contains(&tracked) {
+            entity.synched_data.define(tracked, false);
+        }
         entity.set_synced_data(tracked, baby);
         // Pumpkin's negative age is what reports the Bedrock baby flag.
         entity.age.store(

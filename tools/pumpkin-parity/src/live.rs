@@ -50,6 +50,17 @@ pub fn run(args: &[String]) {
             }
         });
         let world = server.get_world_from_dimension(&Dimension::OVERWORLD);
+        // The harness copies the finished vanilla world's `level.dat`/`weather.dat` (end-of-run game time and weather):
+        // start from a fresh world like the vanilla run did (`World::load` now restores saved time and weather).
+        world
+            .level_time
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .load_from(0, 0);
+        *world
+            .weather
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = pumpkin_core::world::weather::Weather::new();
         let source = pumpkin_core::command::CommandSender::Console.into_source(&server);
         println!("\u{1}READY");
         while let Some(line) = rx.recv().await {

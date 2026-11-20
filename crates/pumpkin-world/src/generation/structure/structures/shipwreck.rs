@@ -307,6 +307,7 @@ impl StructurePieceBase for ShipwreckPiece {
 
         // Place non-marker blocks
         let box_limit = self.piece.bounding_box;
+        let mut placed = std::collections::HashSet::new();
         for block in &self.template.blocks {
             let palette_entry = &self.template.palette[block.state as usize];
 
@@ -354,6 +355,7 @@ impl StructurePieceBase for ShipwreckPiece {
             }
 
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
+            placed.insert((world_pos.x, world_pos.y, world_pos.z));
 
             let final_block = pumpkin_data::Block::from_id(state.id.to_block_id());
             let block_entity_id =
@@ -392,6 +394,11 @@ impl StructurePieceBase for ShipwreckPiece {
                 chunk.add_block_entity(placed_nbt);
             }
         }
+
+        // Vanilla `StructureTemplate.updateShapeAtEdge` (shipwreck settings do not set `knownShape`).
+        crate::generation::structure::template::update_stair_shapes_at_edge(
+            chunk, &placed, chunk_box,
+        );
 
         // Process data markers
         for block in &self.template.blocks {

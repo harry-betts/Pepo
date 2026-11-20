@@ -1428,6 +1428,16 @@ impl World {
         self.broadcast_editioned(&je_packet, &be_packet);
     }
 
+    /// Vanilla `PlayerList.placeNewPlayer` broadcasts the join message before the new player is in the player list, so
+    /// the joining player itself never receives it.
+    pub fn broadcast_system_message_except(&self, message: &TextComponent, except: uuid::Uuid) {
+        for player in self.players.load().iter() {
+            if player.gameprofile.id != except {
+                player.send_system_message(message);
+            }
+        }
+    }
+
     fn component_to_bedrock_text(message: &TextComponent) -> SText<'static> {
         match &*message.0.content {
             pumpkin_util::text::TextContent::Translate {
@@ -4749,7 +4759,7 @@ impl World {
         server.plugin_manager.fire(server, &mut event).await;
 
         if !event.cancelled {
-            self.broadcast_system_message(&event.join_message, false);
+            self.broadcast_system_message_except(&event.join_message, player.gameprofile.id);
             // TODO: Switch to structured logging, e.g. info!(player = %name, "connected")
             info!("{}", event.join_message.to_pretty_console());
         }

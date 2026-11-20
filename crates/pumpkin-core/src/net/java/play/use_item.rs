@@ -152,6 +152,25 @@ impl JavaClient {
                 return;
             }
 
+            // `Equippable.swapWithEquipmentSlot`: from a stack of more than one only a single item is equipped, the
+            // item it replaces goes to the inventory (or is dropped) and the rest of the stack stays in hand.
+            if held.item_count > 1 {
+                let mut one = held.clone();
+                one.item_count = 1;
+                player.enqueue_equipment_change(&slot, &one);
+                held.decrement_unless_creative(player.gamemode.load(), 1);
+                inventory
+                    .entity_equipment
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .put(&slot, one);
+                inventory.set_stack_in_hand(hand, held.clone());
+                if !current_equipped.is_empty() {
+                    inventory.offer(current_equipped, true, player.as_ref());
+                }
+                return;
+            }
+
             player.enqueue_equipment_change(&slot, held);
 
             let equipped = if current_equipped.is_empty() {

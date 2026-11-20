@@ -213,7 +213,9 @@ def mob02e_skeleton_sun_burn(S):
     ws = S.summon("wither_skeleton", 2.5, 0, 2.5, f"{P},NoAI:1b")
     S.record(s, "Health", mode="changed")
     S.record(st, "Health", mode="changed")
-    S.record(ws, "Health", "Fire", mode="changed")
+    S.record(ws, "Health", mode="changed")
+    S.record(ws, "Fire", mode="changed", known="the wither skeleton is sun-ignited at random ticks (the roll) and vanilla clears "
+             "the fire on the next tick (fire immune): a one-tick Fire sample at tick 300 is a random draw")
 
 
 def mob02f_spider_jockey(S):

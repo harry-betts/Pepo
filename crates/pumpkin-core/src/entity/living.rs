@@ -825,6 +825,12 @@ impl LivingEntity {
             if !attribute_modifier_slot_matches(&item_mod.slot, slot) {
                 continue;
             }
+            // Vanilla skips modifiers for attributes the entity has no instance of; `attack_speed` is player only.
+            if item_mod.r#type.id == Attributes::ATTACK_SPEED.id
+                && self.entity.entity_type != &EntityType::PLAYER
+            {
+                continue;
+            }
             let operation = match item_mod.operation {
                 Operation::AddValue => ModifierOperation::Add,
                 Operation::AddMultipliedBase => ModifierOperation::MultiplyBase,
@@ -1544,6 +1550,12 @@ impl LivingEntity {
     }
 
     pub fn remove_effect(&self, effect_type: &'static StatusEffect) -> bool {
+        self.remove_effect_notify(effect_type, false)
+    }
+
+    /// [`Self::remove_effect`]; `already_removed` is set when the effect left `active_effects` before this call (the
+    /// expiry in `tick_effects`), the removal packet and the attribute cleanup are still due.
+    fn remove_effect_notify(&self, effect_type: &'static StatusEffect, already_removed: bool) -> bool {
         // Remove the effect
         let succeeded = self
             .active_effects
@@ -1558,7 +1570,7 @@ impl LivingEntity {
 
         // Broadcast effect removal (to the entity itself too when it is a player; vanilla only sends it when an effect
         // was removed)
-        if succeeded {
+        if succeeded || already_removed {
             self.entity
                 .world
                 .load()
@@ -1801,6 +1813,41 @@ impl LivingEntity {
         };
 
         world.broadcast_editioned(&je_packet, &be_packet);
+    }
+
+    /// Vanilla `LivingEntity.baseTick`: an entity whose box leaves the world border takes
+    /// `max(1, floor(-(distance + buffer) * damage_per_block))` damage while `distance + buffer < 0`. The border
+    /// bounds are the lerped size at the current world age, not the target size.
+    fn apply_border_damage(&self, caller: &dyn EntityBase) {
+        let amount = {
+            let world = self.entity.world.load_full();
+            let now = world
+                .level_time
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .world_age;
+            let border = world
+                .worldborder
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let half = border.current_diameter(now) / 2.0;
+            let bb = self.entity.bounding_box.load();
+            let within = bb.min.x > border.center_x - half
+                && bb.max.x < border.center_x + half
+                && bb.min.z > border.center_z - half
+                && bb.max.z < border.center_z + half;
+            let pos = self.entity.pos.load();
+            let distance = (pos.x - (border.center_x - half))
+                .min(border.center_x + half - pos.x)
+                .min(pos.z - (border.center_z - half))
+                .min(border.center_z + half - pos.z)
+                + f64::from(border.buffer);
+            (!within && distance < 0.0 && border.damage_per_block > 0.0)
+                .then(|| ((-distance * f64::from(border.damage_per_block)).floor() as f32).max(1.0))
+        };
+        if let Some(amount) = amount {
+            caller.damage(caller, amount, DamageType::OUTSIDE_BORDER);
+        }
     }
 
     fn tick_movement(&self, caller: &dyn EntityBase) {
@@ -3099,7 +3146,7 @@ impl LivingEntity {
 
         // Call the central removal function for each expired effect
         for effect_type in outcome.removed {
-            self.remove_effect(effect_type);
+            self.remove_effect_notify(effect_type, true);
         }
         // A hidden effect took over: refresh the attribute modifiers/clients with the resumed values.
         for effect_type in outcome.updated {
@@ -4399,6 +4446,9 @@ impl EntityBase for LivingEntity {
         }
         if (is_alive || in_death_animation) && !is_player {
             self.tick_movement(caller);
+            if is_alive {
+                self.apply_border_damage(caller);
+            }
             // Vanilla-like order: freeze logic runs after movement/collisions.
             self.entity.tick_frozen(caller);
         } else if is_alive {
@@ -4431,30 +4481,7 @@ impl EntityBase for LivingEntity {
             {
                 caller.damage(caller, 1.0, DamageType::IN_WALL);
             } else if is_player {
-                // Vanilla `LivingEntity.baseTick`: a player whose box leaves the world border takes
-                // `max(1, floor(-(distance + buffer) * damage_per_block))` damage while `distance + buffer < 0`.
-                let amount = {
-                    let world = self.entity.world.load_full();
-                    let border = world
-                        .worldborder
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    let bb = self.entity.bounding_box.load();
-                    let half = border.new_diameter / 2.0;
-                    let within = bb.min.x > border.center_x - half
-                        && bb.max.x < border.center_x + half
-                        && bb.min.z > border.center_z - half
-                        && bb.max.z < border.center_z + half;
-                    let pos = self.entity.pos.load();
-                    let distance =
-                        border.get_distance_to_border(pos.x, pos.z) + f64::from(border.buffer);
-                    (!within && distance < 0.0 && border.damage_per_block > 0.0).then(|| {
-                        ((-distance * f64::from(border.damage_per_block)).floor() as f32).max(1.0)
-                    })
-                };
-                if let Some(amount) = amount {
-                    caller.damage(caller, amount, DamageType::OUTSIDE_BORDER);
-                }
+                self.apply_border_damage(caller);
             }
 
             // Players push from `World::tick` once all players ticked

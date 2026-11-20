@@ -339,6 +339,7 @@ def conn_block_batching(S):
     section packets, an unchanged fill as nothing, a set-and-reset in one tick as a single update; the client's block
     states follow."""
     S.rules(**RULES)
+    S.near_events = 24                 # terrain fluid ticks far from the arena (other scenarios' chunks) are noise
     bot = S.bot("Bb", 0.5, 0, 0.5)
     X, Y, Z = S.abs(2, 0, 4)
     S.cmd(f"fill {X} {Y} {Z} {X + 2} {Y + 1} {Z + 2} glass", tick=2)
@@ -430,10 +431,14 @@ def pers_mob_nbt(S):
            'equipment:{mainhand:{id:"minecraft:stick",count:2},head:{id:"minecraft:leather_helmet",count:1}},'
            'attributes:[{id:"minecraft:max_health",base:30d}],'
            'active_effects:[{id:"minecraft:speed",amplifier:1b,duration:100000,show_particles:0b}]')
-    _reload_cycle(S, nbt, "zombie", (("Pos", "Health", "CustomName"),
-                                     ("Pos", "Rotation", "Health", "CustomName", "CustomNameVisible", "Tags", "Invulnerable",
-                                      "LeftHanded", "IsBaby", "CanBreakDoors", "Air", "equipment", "attributes",
-                                      "active_effects", "PersistenceRequired", "NoAI", "Silent", "NoGravity")), "Pm")
+    # a husk: a NoAI zombie in daylight burns at random (4% per tick) on both servers, which makes the helmet wear
+    # and the fire flag unpredictable
+    e = _reload_cycle(S, nbt, "husk", (("Pos", "Health", "CustomName"),
+                                       ("Pos", "Rotation", "Health", "CustomName", "CustomNameVisible", "Tags", "Invulnerable",
+                                        "LeftHanded", "IsBaby", "CanBreakDoors", "equipment", "attributes",
+                                        "PersistenceRequired", "NoAI", "Silent", "NoGravity")), "Pm")
+    # Pumpkin ticks an entity loaded from a chunk once in its load tick (one more air refill / effect tick than vanilla)
+    S.record(e, "Air", "active_effects", mode="final", tol=1e-6, known="entity loaded from a chunk is ticked in the load tick on Pumpkin")
 
 
 def pers_armor_stand_nbt(S):

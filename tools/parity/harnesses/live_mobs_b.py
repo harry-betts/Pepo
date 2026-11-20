@@ -257,7 +257,10 @@ def mob29d_drop_chances(S):
     S.cmd("kill @e[type=villager,tag=pb,x={x0},y={y0},z={z0},distance=..12]", tick=15)
     S.cmd("kill @e[type=villager,tag=pc,x={x0},y={y0},z={z0},distance=..12]", tick=25)
     for i in (1, 2, 3):
-        S.watch(bot, f"item#{i}", "present", "meta.DATA_ITEM", mode="seq")
+        S.watch(bot, f"item#{i}", "present", mode="seq")
+        S.watch(bot, f"item#{i}", "meta.DATA_ITEM", mode="seq",
+                known="a dropped damageable equipment stack gets a random damage (`Mob.dropFromEquipment`: max - "
+                      "nextInt(1 + nextInt(max - 3))): the `damage` component is a random draw")
 
 
 def mob29g_charged_creeper_head(S):
@@ -279,7 +282,9 @@ def mob29h_xp_amounts(S):
         m = S.summon(kind, x, 0, 2.5, f"{P},NoAI:1b,{nbt}Health:1f")
         S.cmd(SWORD % lab, tick=1)
         hit(S, b, m, 5)
-        S.watch(b, None, "xp", mode="final")
+        # a blaze's 10 xp is split in orbs (3 + 7) that reach the bot in a random order: the float progress differs in
+        # the last bit (0.33333337 vs 0.33333334), level and total are exact
+        S.watch(b, None, "xp", mode="final", tol=1e-6)
 
 
 # --------------------------------------------------------------------------------------------- MOB-30

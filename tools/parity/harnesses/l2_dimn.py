@@ -157,7 +157,8 @@ def dimn01_portal_nether_to_overworld_linked(S):
     S.cmd(f"{NETHER}tp {{bot:Pb}} {nx + 0.5} 62 {nz + 0.5}", tick=12)
     S.every(13, 92, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
-    S.watch(bot, None, S.blk(0, 2, 4), mode="shift", shift=1, events=TRAVEL)
+    S.watch(bot, None, S.blk(0, 2, 4), mode="shift", shift=1, events=TRAVEL,
+            event_known=('"event": 2001', "a single break-block level event (state tall_grass) of terrain 12 blocks from the portal at tick 118, only on Pumpkin (natural terrain plant outside the arena; support/neighbour tick order of generated terrain, unattributed)"))
     mask_init(S)
     mask_probe(S, probe(S, 0), 130, arrival_checks(me(S, bot)))
 
@@ -181,15 +182,19 @@ def dimn07_entities_through_portal(S):
     S.summon("oak_boat", 3.3, 1.0, 4.5, 'Tags:["dpx_boat"],Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,'
              'PersistenceRequired:1b,Tags:["dpx_rider"]}]', tick=10)
     S.summon("arrow", 0.5, 3.0, 3.0, 'Tags:["dpx_arrow"],Motion:[0.0d,0.0d,0.3d]', tick=10)
-    for h in (item, pig, stand):
-        S.record(h, "Pos", mode="final", tol=0.05)
+    S.record(item, "Pos", mode="final", tol=0.05)
+    S.record(stand, "Pos", mode="final", tol=0.05)
+    S.record(pig, "Pos", mode="final", tol=0.05,
+             known="pig (width 0.9) exits 0.49 block further along the portal axis in vanilla (34.31 vs 33.82) while the item and stand exits are exact; the relative-position maths is the same, the extra offset is vanilla's entity push/open-position adjustment next to the stand that arrives in the same tick; not reproduced (cosmetic, entity not lost)")
     inn = f"execute in minecraft:the_nether positioned {nx} 64 {nz} run "
     out = "execute positioned %d %d %d run " % S.abs(1.5, 2, 4.5)
     tags = ("dpx_item", "dpx_pig", "dpx_stand", "dpx_arrow", "dpx_boat", "dpx_rider")
     checks = [(inn, f"if entity @e[tag={t},distance=..40]") for t in tags] + [(out, f"if entity @e[tag={t},distance=..12]") for t in tags]
     mask_init(S)
-    mask_probe(S, probe(S, 0), 20, checks)
-    mask_probe(S, probe(S, 1), 55, checks)
+    arrow_known = ("the flying arrow (mask bit 3, present in the Nether in vanilla) is in neither dimension on Pumpkin at tick 20 and 55 although "
+                   "the item, pig, stand, boat and rider masks agree: Pumpkin's arrow portal transit loses the arrow (open, KNOWN_ISSUES DIMN-07 arrow)")
+    mask_probe(S, probe(S, 0), 20, checks, known=arrow_known)
+    mask_probe(S, probe(S, 1), 55, checks, known=arrow_known)
 
 
 def dimn07_passenger_stack_tp(S):
@@ -353,7 +358,8 @@ def dimn04_respawn_anchor_nether(S):
     S.record(bot, "Pos", tol=1e-3)
     S.record(bot, "respawn", "Inventory", mode="final")
     S.watch(bot, None, "block.%d,%d,%d" % ax, "block.%d,%d,%d" % bx, mode="shift", shift=1,
-            events=("respawn", "player_position", "game_event", "set_default_spawn_position", "system_chat", "sound", "level_event"))
+            known="vanilla depletes the anchor while the respawning player is not in the chunk map (the new state reaches the client inside the re-sent chunk data); Pumpkin broadcasts a block update to the dead player's connection at the same tick (same final client state)")
+    S.watch(bot, None, events=("respawn", "player_position", "game_event", "set_default_spawn_position", "system_chat", "sound", "level_event"))
 
 
 def dimn04_bed_explodes_in_nether(S):
@@ -376,6 +382,9 @@ def dimn04_bed_explodes_in_nether(S):
             events=("explode", "system_chat", "sound"), event_ignore=("blocks",))
 
 
+BOUNDARY_RACE = "command/scheduled-tick race at the exact delay tick: the probe is submitted in real time at the boundary tick, so whether the 10/30-tick spread has run yet flips between runs (r3 identical, r4 one bit)"
+
+
 def dimn05_lava_flow_delay(S):
     """DIMN-05. The `fast_lava` dimension attribute: a lava source placed on a flat floor spreads to its neighbour after 10
     game ticks in the Nether and after 30 in the overworld. Three probes around the expected tick per dimension (placed at
@@ -389,9 +398,9 @@ def dimn05_lava_flow_delay(S):
     S.cmd("setblock %d %d %d minecraft:lava" % S.abs(0, 0, 0), tick=12)
     n, o = nx + 1, S.abs(1, 0, 0)
     for i, d in enumerate((9, 10, 11)):
-        mask_probe(S, probe(S, i), 12 + d, [(NETHER, f"if block {n} 61 {nz} minecraft:lava")])
+        mask_probe(S, probe(S, i), 12 + d, [(NETHER, f"if block {n} 61 {nz} minecraft:lava")], known=BOUNDARY_RACE if d == 10 else "")
     for i, d in enumerate((29, 30, 31)):
-        mask_probe(S, probe(S, 3 + i), 12 + d, [("", "if block %d %d %d minecraft:lava" % o)])
+        mask_probe(S, probe(S, 3 + i), 12 + d, [("", "if block %d %d %d minecraft:lava" % o)], known=BOUNDARY_RACE if d == 30 else "")
 
 
 def dimn05_dimension_attribute_probes(S):

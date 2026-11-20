@@ -6794,6 +6794,8 @@ impl Player {
             added_points = event.amount;
         }
 
+        // vanilla `Player.giveExperiencePoints` starts with `increaseScore(points)` (the `Score` tag)
+        self.score.fetch_add(added_points, Ordering::Relaxed);
         let mut state = self.experience_state();
         let five = state.give_points_at(added_points);
         self.apply_experience_state(state);
@@ -7848,13 +7850,16 @@ impl Player {
         &self,
         advancement: &'static pumpkin_data::advancement::Advancement,
     ) -> bool {
-        self.advancements.try_lock().is_ok_and(|advancements| {
-            advancements
-                .progress
-                .map
-                .get(advancement)
-                .is_some_and(crate::entity::player::advancement::AdvancementProgress::is_done)
-        })
+        // A blocking lock: a contended `try_lock` made the answer spuriously false.
+        let advancements = self
+            .advancements
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        advancements
+            .progress
+            .map
+            .get(advancement)
+            .is_some_and(crate::entity::player::advancement::AdvancementProgress::is_done)
     }
 
     pub fn has_item_in_inventory(&self, item: &pumpkin_data::item::Item) -> bool {

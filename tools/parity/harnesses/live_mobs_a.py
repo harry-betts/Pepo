@@ -203,7 +203,7 @@ def mob24e_copper_golem_oxidation(S):
     g1 = S.summon("copper_golem", -3.5, 0, 2.5, f'{P},NoAI:1b,weather_state:"unaffected",next_weather_age:5L')
     g2 = S.summon("copper_golem", 3.5, 0, 2.5, f'{P},NoAI:1b,weather_state:"oxidized",next_weather_age:5L')
     S.record(g1, "weather_state", mode="ever")
-    S.watch(w, g2, "present", mode="ever")
+    S.watch(w, g2, "present", mode="ever", known="the oxidized golem turns into a statue with 0.58% per tick (random draw, ~37% within 80 ticks)")
 
 
 # --------------------------------------------------------------------------------------------- MOB-25 sniffer

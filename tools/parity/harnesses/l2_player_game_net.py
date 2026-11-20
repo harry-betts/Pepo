@@ -148,7 +148,9 @@ def player01_net01_login_rejoin_state(S):
     S.at(9, lambda T: rejoin(T, b))
     for h in (a, b):
         S.record(h, "abilities", "playerGameType", "Health", "foodLevel", "foodSaturationLevel", "XpLevel", "XpTotal", "Air",
-                 "Fire", "Invulnerable", "Dimension", tol=1e-4)
+                 "Invulnerable", "Dimension", tol=1e-4)
+        # tick 0 only, spectator bot only: vanilla has not run the first `baseTick` (-20 = `-getFireImmuneTicks`) yet
+        S.record(h, "Fire", tol=1e-4, window=(1, 10**6), reason="first-tick fire counter of a spectator")
         S.record(h, "Pos", tol=1e-3)
         S.watch(h, None, "health", "food", "saturation", "xp", "held", events=(
             "game_event", "player_abilities", "change_difficulty", "set_default_spawn_position", "login_finished",
@@ -182,7 +184,10 @@ def player02_look_sneak_tp_sync(S):
     S.record(a, "Pos", "Rotation", tol=1e-4)
     S.watch(a, None, events=("player_position",))
     S.watch(o, a, "pos", "yaw", "pitch", "head_yaw", "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3,
-            events=("move_entity_pos_rot", "move_entity_pos", "move_entity_rot", "rotate_head", "entity_position_sync", "teleport_entity"))
+            events=("move_entity_pos_rot", "move_entity_pos", "move_entity_rot", "rotate_head", "entity_position_sync", "teleport_entity"),
+            # `steps`: 26.3 lerp-step list of the delta (vanilla `PositionPath`; Pumpkin sends the plain delta, same sum); entities
+            # labelled `<type>@<id>` are naturally spawned mobs/items of the shared vanilla world, not scenario entities
+            event_ignore=("steps",), event_known=("@", "naturally spawned entities (pigs, items) of the vanilla world"))
 
 
 # ================================================================================================ PLAYER-04
@@ -203,7 +208,8 @@ def player04_xp_arithmetic_events(S):
     S.record(o1, "Pos", "Motion", tol=1e-6)
     S.record(bot, "XpP", tol=1e-6)
     S.record(bot, "XpLevel", "XpTotal", "Score")
-    S.watch(bot, None, "xp", events=("sound", "sound_entity", "take_item_entity"), event_ignore=NO_RANDOM)
+    S.watch(bot, None, "xp", events=("sound", "sound_entity", "take_item_entity"), event_ignore=NO_RANDOM,
+            event_known=("entity.player.levelup", "the level-up sound needs player tickCount > 100 since the last one: the server warm-up length before the scenario differs"))
 
 
 # ================================================================================================ PLAYER-07
@@ -542,7 +548,7 @@ def game11b_damage_rules(S):
     off then on while one bot punches another at full cooldown (no damage, then damage and knockback); `fire_damage`
     and `drowning_damage` off then on with `/damage` of the on_fire and drown types (no damage, then damage). Health, fall_distance and
     food (NBT, per tick), client health and damage packets."""
-    S.rules(max_command_forks=65536, **RULES)
+    S.rules(max_command_forks=65536, players_sleeping_percentage=100, **RULES)
     f = S.bot("Df", 0.5, 0, 0.5)
     r = S.bot("Dr", -3.5, 0, 0.5)
     p1 = S.bot("Dp", 0.5, 0, 6.5, yaw=0)
@@ -577,7 +583,8 @@ def game11b_damage_rules(S):
     S.at(44, lambda T: (T.bot(p1).look_at_entity(T.bot(p2).entity_id), T.bot(p1).attack(T.bot(p2).entity_id)))
     for h in (f, r, p1, p2, w):
         S.record(h, "Health", "fall_distance", "foodLevel", "foodSaturationLevel", "Fire", "Air", tol=1e-4)
-        S.watch(h, None, "health", events=("damage_event", "hurt_animation", "sound"), event_ignore=NO_RANDOM)
+        # event_self: other bots' damage events depend on whether the server tells later joiners about earlier bots (debug25)
+        S.watch(h, None, "health", events=("damage_event", "hurt_animation", "sound"), event_ignore=NO_RANDOM, event_self=True)
     S.record(p2, "Pos", tol=1e-3)
 
 
@@ -664,6 +671,7 @@ def net05_inventory_entity_payloads(S):
             event_ignore=("state",))
     S.watch(bot, z, "equipment.mainhand", "equipment.feet", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_CUSTOM_NAME", "meta.DATA_HEALTH_ID",
             "attributes", events=("set_equipment", "set_entity_data", "update_attributes"))
+    S.near_events = 14                 # terrain fluid ticks far below the arena are vanilla-only noise; setup blocks at tick 0-1 on Pumpkin
     S.watch(bot, None, S.blk(-2, 4, 2), S.blk(1, 11, 5), mode="shift", shift=1, events=("section_blocks_update", "block_update"), event_ignore=("blocks",), event_shift=1)
 
 
@@ -675,7 +683,7 @@ def net06_kick_keepalive_duplicate(S):
     `player_info_update`, the disconnect reason of each old connection, the new `login_finished` and the restored
     positions are compared. Encryption and compression negotiation need online mode / thresholds the corpus does not set
     (not coverable)."""
-    S.rules(max_command_sequence_length=65536, **RULES)
+    S.rules(max_command_sequence_length=65536, max_block_modifications=32768, **RULES)
     a = S.bot("Na", 0.5, 0, 0.5)
     b = S.bot("Nb", 2.5, 0, 0.5)
     c = S.bot("Nc", 4.5, 0, 0.5)
@@ -712,7 +720,7 @@ def net07_player_list_chat_sync(S):
     (`gamemode`), `/tellraw` to one bot and `/say` from the console reach the right clients, a `/team` message
     visibility change and a `/msg`-free direct component. The observers' `system_chat`, `disguised_chat` (raw),
     `player_info_update` and `player_info_remove` packets compared per tick (multisets)."""
-    S.rules(max_command_forks=65536, **RULES)
+    S.rules(max_command_forks=65536, max_entity_cramming=24, **RULES)
     a = S.bot("Ta", 0.5, 0, 0.5)
     b = S.bot("Tb", 3.5, 0, 0.5)
     c = S.bot("Tc", 6.5, 0, 0.5)
@@ -745,7 +753,7 @@ def net09_waypoint_lifecycle_exact(S):
     with `/waypoint modify`, reset, and bot B logs out. Every `waypoint` packet (op track/update/untrack, id, style, color,
     payload) each bot receives is compared at its tick. KNOWN_ISSUES NET-09 documents the current difference; this
     scenario is the exact trace to close it."""
-    S.rules(max_entity_cramming=24, **RULES)
+    S.rules(max_entity_cramming=24, random_tick_speed=3, **RULES)
     a = S.bot("Wa", -6.5, 0, 0.5)
     b = S.bot("Wb", 5.5, 0, 0.5)
 

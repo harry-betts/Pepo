@@ -3383,6 +3383,7 @@ impl Entity {
         }
 
         let final_move = self.adjust_movement_for_collisions(motion, caller);
+        let box_before_move = self.bounding_box.load();
 
         // Vanilla `Entity.move`: a collided move shorter than 0.0003 blocks does not change the position when
         // the requested move was clearly longer (a resting item pressing into the floor stays put).
@@ -3445,29 +3446,81 @@ impl Entity {
         self.emit_movement(caller, final_move, &effect_pos, effect_state);
         // Vanilla `applyEffectsFromBlocks`: the lava effect from the position after the move.
         self.lava_effect_pending.store(false, Ordering::Relaxed);
-        self.apply_lava_inside_effect(caller);
+        self.apply_lava_inside_effect(caller, Some(box_before_move));
     }
 
-    /// Vanilla `LiquidBlock.entityInside` for lava: ignite and hurt once when the box overlaps a lava block.
-    fn apply_lava_inside_effect(&self, caller: &dyn EntityBase) {
+    /// Vanilla `LiquidBlock.entityInside` for lava: ignite and hurt once when the entity's move (from `from_box`
+    /// to the current box) swept through the lava's own box (`Entity.collidedWithFluid`: `0..fluid height`, so the
+    /// lava surface is below the block top and a body above the surface does not ignite).
+    fn apply_lava_inside_effect(&self, caller: &dyn EntityBase, from_box: Option<BoundingBox>) {
         const EPS: f64 = 1.0E-5;
         let aabb = self.bounding_box.load();
+        let from_box = from_box.unwrap_or(aabb);
         let world = self.world.load();
-        let min_x = (aabb.min.x + EPS).floor() as i32;
-        let min_y = (aabb.min.y + EPS).floor() as i32;
-        let min_z = (aabb.min.z + EPS).floor() as i32;
-        let max_x = (aabb.max.x - EPS).floor() as i32;
-        let max_y = (aabb.max.y - EPS).floor() as i32;
-        let max_z = (aabb.max.z - EPS).floor() as i32;
+        let min_x = (aabb.min.x.min(from_box.min.x) + EPS).floor() as i32;
+        let min_y = (aabb.min.y.min(from_box.min.y) + EPS).floor() as i32;
+        let min_z = (aabb.min.z.min(from_box.min.z) + EPS).floor() as i32;
+        let max_x = (aabb.max.x.max(from_box.max.x) - EPS).floor() as i32;
+        let max_y = (aabb.max.y.max(from_box.max.y) - EPS).floor() as i32;
+        let max_z = (aabb.max.z.max(from_box.max.z) - EPS).floor() as i32;
+        let center = |b: &BoundingBox| {
+            Vector3::new(
+                f64::midpoint(b.min.x, b.max.x),
+                f64::midpoint(b.min.y, b.max.y),
+                f64::midpoint(b.min.z, b.max.z),
+            )
+        };
+        let (c0, c1) = (center(&from_box), center(&aabb));
+        let half = (
+            (aabb.max.x - aabb.min.x) * 0.5,
+            (aabb.max.y - aabb.min.y) * 0.5,
+            (aabb.max.z - aabb.min.z) * 0.5,
+        );
         for x in min_x..=max_x {
             for y in min_y..=max_y {
                 for z in min_z..=max_z {
-                    let fluid = world.get_fluid(&BlockPos::new(x, y, z));
+                    let pos = BlockPos::new(x, y, z);
+                    let (fluid, state) = world.get_fluid_and_fluid_state(&pos);
                     if fluid.id == Fluid::FLOWING_LAVA.id || fluid.id == Fluid::LAVA.id {
-                        world
-                            .block_registry
-                            .on_entity_collision_fluid(fluid, caller);
-                        return;
+                        let h = f64::from(world.get_fluid_height(&pos, fluid, &state));
+                        // `AABB.collidedAlongVector`: the lava box inflated by half the entity size contains
+                        // either end of the centre's path or is crossed by it.
+                        let lo = [
+                            f64::from(x) - half.0,
+                            f64::from(y) - half.1,
+                            f64::from(z) - half.2,
+                        ];
+                        let hi = [
+                            f64::from(x) + 1.0 + half.0,
+                            f64::from(y) + h + half.1,
+                            f64::from(z) + 1.0 + half.2,
+                        ];
+                        let o = [c0.x, c0.y, c0.z];
+                        let d = [c1.x - c0.x, c1.y - c0.y, c1.z - c0.z];
+                        let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+                        let mut hit = true;
+                        for i in 0..3 {
+                            if d[i].abs() < 1.0E-7 {
+                                if o[i] < lo[i] || o[i] > hi[i] {
+                                    hit = false;
+                                    break;
+                                }
+                            } else {
+                                let (a, b) = ((lo[i] - o[i]) / d[i], (hi[i] - o[i]) / d[i]);
+                                t0 = t0.max(a.min(b));
+                                t1 = t1.min(a.max(b));
+                                if t0 > t1 {
+                                    hit = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if hit {
+                            world
+                                .block_registry
+                                .on_entity_collision_fluid(fluid, caller);
+                            return;
+                        }
                     }
                 }
             }
@@ -6390,10 +6443,10 @@ impl Entity {
             .store(nbt.get_bool("Invulnerable").unwrap_or(false), Relaxed);
         self.portal_cooldown
             .store(nbt.get_int("PortalCooldown").unwrap_or(0) as u32, Relaxed);
-        if let Some(name) = nbt.get("CustomName") {
+        if let Some(component) = nbt.get("CustomName").and_then(TextComponent::try_from_nbt) {
             // Vanilla (1.21.5+) stores a text component tag; a string is literal text, even one that looks like
-            // JSON (`/data modify .. CustomName set value '{"text":"j"}'` keeps the braces; debug21).
-            let component = TextComponent::from_nbt(name);
+            // JSON (`/data modify .. CustomName set value '{"text":"j"}'` keeps the braces; debug21). A tag that
+            // is not a component is dropped (vanilla `parseCustomNameSafe`).
             // set_custom_name also updates the synced tracked data
             self.set_custom_name(component);
         } else {
@@ -6538,10 +6591,8 @@ impl EntityBase for Entity {
         let is_immune = self.is_fire_immune();
         if fire_ticks > 0 {
             if is_immune {
-                self.fire_ticks.store(fire_ticks - 4, Ordering::Relaxed);
-                if self.fire_ticks.load(Ordering::Relaxed) < 0 {
-                    self.extinguish();
-                }
+                // vanilla `Entity.baseTick`: `if (fireImmune()) clearFire()` (no more `-4` countdown)
+                self.extinguish();
             } else {
                 // lava deals its own damage.
                 if fire_ticks % 20 == 0 && !self.touching_lava.load(Ordering::SeqCst) {
@@ -6559,7 +6610,7 @@ impl EntityBase for Entity {
         // position: non-player entities do that at the end of `move_entity`; a lava hit left over from a tick
         // without a move is applied here, players keep the in-pass application.
         if self.lava_effect_pending.swap(false, Ordering::Relaxed) {
-            self.apply_lava_inside_effect(caller);
+            self.apply_lava_inside_effect(caller, None);
         }
         let defer_lava = caller.get_player().is_none();
         for fluid in lava_fluids {
