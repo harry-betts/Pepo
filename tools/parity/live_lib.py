@@ -630,7 +630,12 @@ class Run:
                 for fn in s.actions.get(t, []):
                     fn(TickCtx(self, s, t))
             for b in self.bots.values():
-                b.tick_end()
+                try:
+                    b.tick_end()
+                except ConnectionError as e:
+                    if not getattr(b, "_dead_noted", False):
+                        b._dead_noted = True
+                        self.notes.append(f"{d.side}: bot {b.name} disconnected at tick {t}: {e}")
             d.settle_bots(self.bots.values())
             if t > 0:
                 d.step(1)

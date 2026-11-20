@@ -33,16 +33,27 @@ from proto import CB_NAME, Buf, W  # noqa: E402,F401
 
 
 class RawBot(ConnBot):
-    def __init__(self, name, raw=None, cfg=()):
+    def __init__(self, name, raw=None, cfg=(), parse=None):
         super().__init__(name)
         self.raw = dict(raw or {})
         self.cfg = set(cfg)
+        self.parse = dict(parse or {})      # play packet name -> fn(Buf) -> dict, logged as `p:<name>`
 
     def _handle(self, pid, payload):
         st = self.state
         name = CB_NAME[st].get(pid, f"#{pid}")
         if st == "play" and name in self.raw:
-            self._syn("raw:" + name, {"hex": payload[self.raw[name]:].hex()})
+            skip = self.raw[name]
+            if isinstance(skip, tuple):       # ("sha", skip): digest instead of the bytes (large packets)
+                self._syn("raw:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload[skip[1]:]).hexdigest()[:16]})
+            else:
+                self._syn("raw:" + name, {"hex": payload[skip:].hex()})
+        elif st == "play" and name in self.parse:
+            try:
+                d = self.parse[name](Buf(payload))
+            except Exception as e:  # noqa: BLE001 - a layout surprise shows up as an event, not a crash
+                d = {"parse_error": type(e).__name__ + ":" + str(e)[:60]}
+            self._syn("p:" + name, d)
         elif st == "config" and name in self.cfg:
             self._syn("cfg:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload).hexdigest()[:16]})
         super()._handle(pid, payload)
@@ -154,6 +165,105 @@ def refused_login(T, h, name):
     old.log.append((old.markv, "login_refused", {"text": text}, 0))
 
 
+# ------------------------------------------------------------------------------------------------ packet parsers
+def flat_nbt(v):
+    """Flatten a component read with `Buf.nbt()` (string tag or compound)."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, list):
+        return "".join(flat_nbt(x) for x in v)
+    if isinstance(v, dict):
+        out = v.get("translate") or v.get("text") or ""
+        if "with" in v:
+            out += "(" + ",".join(flat_nbt(x) for x in v["with"]) + ")"
+        if "extra" in v:
+            out += "".join(flat_nbt(x) for x in v["extra"])
+        return out
+    return str(v)
+
+
+def parse_adv(b):
+    """update_advancements (26.3 layout, as written by Pumpkin and read by the vanilla client): reset flag, added
+    advancements (id, parent, display summary, requirements, telemetry flag, x/y), removed ids, progress per advancement as
+    {criterion: obtained?} (the obtained timestamp is wall-clock time and is dropped), show flag. Maps are sorted by id
+    (vanilla writes them in hash-map order). Icons with data components stop the parse: `error` names what was read."""
+    out = {"reset": b.bool(), "added": []}
+    try:
+        for _ in range(b.varint()):
+            a = {"id": b.string(), "parent": b.string() if b.bool() else None}
+            if b.bool():
+                a["title"] = flat_nbt(b.nbt())
+                a["description"] = flat_nbt(b.nbt())
+                icon = [b.varint(), b.varint()]
+                added, removed = b.varint(), b.varint()
+                if added or removed:
+                    raise ValueError("icon with components")
+                a["icon"] = icon
+                a["frame"] = b.varint()
+                flags = b.i32()
+                a["flags"] = flags
+                if flags & 1:
+                    a["background"] = b.string()
+            a["requirements"] = [[b.string() for _ in range(b.varint())] for _ in range(b.varint())]
+            a["telemetry"] = b.bool()
+            a["xy"] = [round(b.f32(), 3), round(b.f32(), 3)]
+            out["added"].append(a)
+    except Exception as e:  # noqa: BLE001
+        out["error"] = type(e).__name__ + ":" + str(e)[:40]
+        out["added"] = sorted(x["id"] for x in out["added"] if "id" in x)
+        return out
+    out["added"].sort(key=lambda a: a["id"])
+    out["removed"] = sorted(b.string() for _ in range(b.varint()))
+    prog = {}
+    for _ in range(b.varint()):
+        aid = b.string()
+        crit = {}
+        for _ in range(b.varint()):
+            c = b.string()
+            has = b.bool()
+            if has:
+                b.i64()
+            crit[c] = has
+        prog[aid] = dict(sorted(crit.items()))
+    out["progress"] = dict(sorted(prog.items()))
+    out["show"] = b.bool()
+    return out
+
+
+def parse_text(b):
+    return {"text": flat_nbt(b.nbt())}
+
+
+def parse_titles_animation(b):
+    return {"fade_in": b.i32(), "stay": b.i32(), "fade_out": b.i32()}
+
+
+def _custom_stat_names():
+    from proto import ROOT
+    return json.loads((ROOT / "assets" / "custom_stats.json").read_text())
+
+
+_TIME_STATS = {"play_time", "total_world_time", "time_since_death", "time_since_rest", "sneak_time", "leave_game"}
+
+
+def parse_award_stats(b):
+    """award_stats: sorted (category id, stat id or custom stat name, value) triples. Category 8 is `minecraft:custom`;
+    its stat ids are named and the time based ones (play time, world time, time since death/rest) are dropped: they count
+    ticks since the player joined, which differs between the servers' bot join procedures."""
+    names = _custom_stat_names()
+    out = []
+    for _ in range(b.varint()):
+        cat, sid, val = b.varint(), b.varint(), b.varint()
+        if cat == 8:
+            n = names[sid] if sid < len(names) else sid
+            if n in _TIME_STATS:
+                continue
+            out.append((cat, n, val))
+        else:
+            out.append((cat, sid, val))
+    return {"stats": sorted(out, key=lambda t: (t[0], str(t[1])))}
+
+
 # ------------------------------------------------------------------------------------------------ scenario helpers
 def bn(S, bot):
     return bot.label[:-len(str(S.idx))]
@@ -167,7 +277,7 @@ def U(h):
     return L.hyphen(h.uuid)
 
 
-PNOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f]"
+PNOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f],Invulnerable:1b"
 
 
 def probe(S, n=0, x=-6.5, z=6.5):

@@ -1,0 +1,513 @@
+"""L2 evidence for the world rows WORLD-01..07, 09, 12..16 (plus DIMN-08 custom dimensions): vanilla 26.3 vs Pumpkin.
+
+Three parts, selected with `L2WORLD_PART=live|gen|presets|all` (default all):
+
+LIVE  (live bot traces, `tools/parity/live_lib.py`, scenarios below; `LIVE_ONLY=<name,...>` works)
+  WORLD-16  world border lerp + border damage + warning/size packets; weather ramp (rain/thunder level game events every
+            tick, the exact tick the level crosses 0.2) and `advance_time` daylight progression via `time query`
+  WORLD-12  forced chunk lifecycle (loaded / forced probes before add, after add, every tick after remove, in the overworld
+            and the Nether) and the `Age` of an item in a far force-loaded chunk (KNOWN_ISSUES 31f)
+  WORLD-13  light propagation and update: torch, removal, glowstone, a partition wall, a skylight shaft and closing it,
+            read as exact light levels (`light` predicate min=max) in an enclosed room
+  WORLD-14  POI index: the distance `locate poi` reports for 20 POI types, and after breaking three of them
+  WORLD-01 / DIMN-08  a data pack (module DATAPACKS, same pack on both servers) that defines a custom dimension type,
+            a flat dimension and a debug dimension: blocks per layer, build limits, biome, the bot's `Dimension`/`respawn`
+            packet in it, and the debug grid counts. Disable with `L2WORLD_NO_PACK=1` if the pack stops a server booting.
+
+GEN   isolated chunk generation, vanilla oracle vs `pumpkin-parity features` (tools/parity/harnesses/worldgen_features.py
+      machinery), at status `terrain` (noise + surface rules + carvers) and `features`, over overworld, Nether and End, with
+      every block difference classified into the rows it belongs to:
+        WORLD-03  terrain stage, both blocks are solid materials (surface rules, bedrock, ice/snow, material placement)
+        WORLD-04  terrain stage, one block is air/fluid and the other is not (carvers, aquifers)
+        WORLD-05  features stage, a position that did not differ at terrain stage (placed features, vegetation, ores)
+        WORLD-02  both stages in total (stage order and transitions: the stage output must agree after each stage)
+        WORLD-09  features stage total (end result of the isolated chunk)
+        WORLD-01  every dimension's totals (the three dimensions generate from the same level.dat)
+        WORLD-06  the explicit structure start chunks of L2WORLD_STRUCT (default: the End spike / end city centres)
+      A row passes when its count is 0. Env: L2WORLD_GEN_CASES="seed:dim:cx0,cz0,cx1,cz1[:step];..." (worldgen_features
+      format), L2WORLD_STRUCT="seed:dim:x,z/x,z;...", L2WORLD_GEN_DETAIL=<n> prints the first n differing blocks per class.
+PRESETS  `level-type` world presets: vanilla creates a world with `level-type=flat` (and the debug preset), Pumpkin loads its
+      level.dat + data/ (generator settings live in `data/minecraft/world_gen_settings.dat`) and both answer block probes
+      (flat layers, barrier floor, biome). Covers DIMN-08 / WORLD-01 world creation by preset.
+
+WORLD-07 (blending) is not rerun here: `L2WORLD_BLEND=1` chains `world07_blending` (about 10 minutes); its L2 gap is the per-block
+difference near the seam which is still above the control run (a worldgen fix, not a harness gap).
+
+Not coverable here: stage transitions between `noise`/`surface`/`carvers`/`liquid_carvers` separately (the oracle exposes
+`terrain` and `features` only), the exact mid-generation scheduler order of neighbouring chunks (KNOWN_ISSUES 4), and light
+data written by worldgen (`isLightOn`, sky/block light arrays) which `l2_pers` compares in the saved chunks.
+"""
+import collections
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import live_lib as L  # noqa: E402
+
+NAME = "l2_world"
+AREA = "L2 world rows: border/weather/time, forced chunks, light, POI, custom dimensions (live); isolated chunk generation classified per row; level-type presets"
+
+RULES = dict(difficulty="normal", time=18000, keep_inventory=True, respawn_radius=0)
+NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f]"
+NETHER = "execute in minecraft:the_nether run "
+BORDER_EVENTS = ("initialize_border", "set_border_center", "set_border_lerp_size", "set_border_size",
+                 "set_border_warning_delay", "set_border_warning_distance")
+
+# ------------------------------------------------------------------------------------------------ data pack (WORLD-01 / DIMN-08)
+_PACK = {
+    "pack.mcmeta": json.dumps({"pack": {"description": "l2_world", "min_format": 121, "max_format": 121}}),
+    "data/parity/dimension_type/flat_type.json": json.dumps({
+        "ambient_light": 0.0, "coordinate_scale": 1.0, "has_ceiling": False, "has_ender_dragon_fight": False, "has_skylight": True,
+        "height": 128, "infiniburn": "#minecraft:infiniburn_overworld", "logical_height": 128, "min_y": 0,
+        "monster_spawn_block_light_limit": 0, "monster_spawn_light_level": 7, "attributes": {}, "timelines": "#minecraft:in_overworld"}),
+    "data/parity/dimension/flat_test.json": json.dumps({
+        "type": "parity:flat_type",
+        "generator": {"type": "minecraft:flat", "settings": {"biome": "minecraft:plains", "features": False, "lakes": False,
+                                                            "structure_overrides": [],
+                                                            "layers": [{"block": "minecraft:bedrock", "height": 1},
+                                                                       {"block": "minecraft:dirt", "height": 2},
+                                                                       {"block": "minecraft:grass_block", "height": 1}]}}}),
+    "data/parity/dimension/debug_test.json": json.dumps({"type": "minecraft:overworld", "generator": {"type": "minecraft:debug"}}),
+}
+DATAPACKS = {} if os.environ.get("L2WORLD_NO_PACK") else {"l2_world_pack": _PACK}
+
+
+# ------------------------------------------------------------------------------------------------ helpers
+def bn(S, bot):
+    return bot.label[:-len(str(S.idx))]
+
+
+def U(h):
+    return L.hyphen(h.uuid)
+
+
+def probe(S, n):
+    return S.summon("zombie", -6.5 + n % 14, 0, 6.5 - 1.5 * (n // 14), NOAI, label=f"wp{n}_{S.idx}")
+
+
+def mask_init(S, obj="l2m"):
+    S.cmd(f"scoreboard objectives add {obj} dummy", tick=1)
+
+
+def mask_probe(S, p, tick, checks, obj="l2m", weighted=False):
+    """`checks` = [(command prefix, test)]. Default: bit k of the probe's final `AbsorptionAmount` (float, at most 24 checks) is
+    1 when `<prefix>execute store success score #c <test>` succeeded. `weighted=True`: the test's *result* (e.g. the distance of
+    `run locate poi ...`) times (2k+1) is summed instead (exact while the sum stays below 2^24)."""
+    assert len(checks) <= 24
+    how = "result" if weighted else "success"
+    S.cmd(f"scoreboard players set #sum {obj} 0", tick=tick)
+    for k, (prefix, test) in enumerate(checks):
+        S.cmd(f"scoreboard players set #c {obj} 0", tick=tick)
+        S.cmd(f"{prefix}execute store {how} score #c {obj} {test}", tick=tick)
+        S.cmd(f"scoreboard players set #w {obj} {(2 * k + 1) if weighted else (1 << k)}", tick=tick)
+        S.cmd(f"scoreboard players operation #c {obj} *= #w {obj}", tick=tick)
+        S.cmd(f"scoreboard players operation #sum {obj} += #c {obj}", tick=tick)
+    S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #sum {obj}", tick=tick)
+    S.record(p, "AbsorptionAmount", mode="final")
+
+
+def at(S, x, y, z):
+    return "execute positioned %d %d %d run " % S.abs(x, y, z)
+
+
+# ================================================================================================ WORLD-16
+def world16_border_lerp_and_damage(S):
+    """WORLD-16. World border behaviour tick by tick (private run, the border is global): a 60-block border at the scenario
+    origin shrinks to 20 over 2 s (`worldborder set 20 2`, lerp progress by game time, probed with `worldborder get` at four
+    ticks), then damage amount 1 / buffer 0 / warning distance 3 are set and the bot is teleported 4 blocks outside: its
+    health series (a hit every 10 ticks, `max(1, floor(distance * damage))`), damage_event / hurt_animation and the border
+    packets (set_border_center / lerp_size / size / warning_*; initialize_border payload bytes) are compared."""
+    S.rules(**{**RULES, "time": 7001})
+    bot = S.bot("Wb", 0.5, 0, 0.5)
+    X, Y, Z = S.abs(0, 0, 0)
+    S.cmd(f"worldborder center {X} {Z}", tick=1)
+    S.cmd("worldborder set 60", tick=1)
+    S.cmd("worldborder set 20 2", tick=3)
+    mask_init(S)
+    for i, t in enumerate((10, 25, 44, 50)):
+        p = probe(S, i)
+        S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run worldborder get", tick=t)
+        S.record(p, "AbsorptionAmount", mode="final")
+    S.cmd("worldborder damage buffer 0", tick=46)
+    S.cmd("worldborder damage amount 1", tick=46)
+    S.cmd("worldborder warning distance 3", tick=46)
+    S.cmd("worldborder warning time 5", tick=46)
+    S.cmd(f"tp {{bot:Wb}} {X + 14.5} {Y} {Z + 0.5}", tick=48)
+    S.record(bot, "Health")
+    S.record(bot, "Pos", tol=1e-3)
+    S.watch(bot, None, "health", events=BORDER_EVENTS + ("damage_event", "hurt_animation"), event_self=True)
+
+
+def world16_weather_and_daylight(S):
+    """WORLD-16. Weather and time progression (private run): `weather rain 300` at tick 3, `weather thunder 300` at 40,
+    `weather clear` at 150. The bot's game_event packets (rain/thunder level change every tick of the 0.01 ramp, start/stop
+    raining) are compared per tick, and probes around the ticks where the rain level crosses 0.2 (tick 24) and the thunder
+    level crosses 0.9 (tick 131) give the exact tick at which `weather_check raining` / `thundering` turn true. Daylight: `time set 1000`, `advance_time true` at tick 2, `time query
+    daytime` at ticks 60 / 120 / 200 (must be 1000 + the ticks run), `advance_time false` at 205 and the value stays."""
+    S.rules(**{**RULES, "time": 7002})
+    bot = S.bot("Ww", 0.5, 0, 0.5)
+    mask_init(S)
+    S.cmd("time set 1000", tick=1)
+    S.cmd("gamerule advance_time true", tick=2)
+    S.cmd("weather rain 300", tick=3)
+    S.cmd("weather thunder 300", tick=40)
+    S.cmd("weather clear", tick=150)
+    rain = 'if predicate {condition:"minecraft:weather_check",raining:true}'
+    thunder = 'if predicate {condition:"minecraft:weather_check",thundering:true}'
+    for i, t in enumerate((23, 24, 25)):
+        mask_probe(S, probe(S, i), t, [("", rain)])
+    for i, t in enumerate((130, 131, 132)):
+        mask_probe(S, probe(S, 3 + i), t, [("", thunder)])
+    for i, t in enumerate((60, 120, 200)):
+        p = probe(S, 6 + i)
+        S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=t)
+        S.record(p, "AbsorptionAmount", mode="final")
+    S.cmd("gamerule advance_time false", tick=205)
+    p = probe(S, 9)
+    S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=215)
+    S.record(p, "AbsorptionAmount", mode="final")
+    S.watch(bot, None, events=("game_event",))
+
+
+# ================================================================================================ WORLD-12
+def world12_forceload_lifecycle(S):
+    """WORLD-12. Forced chunk lifecycle 100 blocks from the bot (outside its view): `if loaded` and `forceload query`
+    probes before the add (tick 1), after it (tick 6) and on every tick 11..16 after the remove at tick 10 (the unload
+    timing), plus the same pair in the Nether for a chunk nobody else loads. An item with NoGravity summoned in the far
+    forced chunk records `Age` at the end (vanilla ticks it, Pumpkin does not load entities of force-loaded chunks without a
+    player, KNOWN_ISSUES 31f) next to a control item beside the bot."""
+    S.rules(**RULES)
+    S.bot("Wf", 0.5, 0, 0.5)
+    mask_init(S)
+    X, Y, Z = S.abs(0, 0, 100)
+    far = f"execute positioned {X} {Y} {Z} run "
+    nx, nz = S.abs(0, 0, 0)[0] + 400, S.abs(0, 0, 0)[2] + 400
+    inn = f"execute in minecraft:the_nether positioned {nx} 100 {nz} run "
+    checks = [(far, f"if loaded {X} {Y} {Z}"), (far, f"run forceload query {X} {Z}"),
+              (inn, f"if loaded {nx} 100 {nz}"), (inn, f"run forceload query {nx} {nz}")]
+    mask_probe(S, probe(S, 0), 1, checks)
+    S.cmd(f"forceload add {X} {Z}", tick=2)
+    S.cmd(f"{NETHER}forceload add {nx} {nz}", tick=2)
+    far_item = S.summon("item", 0.5, 1.0, 100.5, 'Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,NoGravity:1b,Motion:[0.0d,0.0d,0.0d]', tick=4)
+    near_item = S.summon("item", 3.5, 1.0, 3.5, 'Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,NoGravity:1b,Motion:[0.0d,0.0d,0.0d]', tick=4)
+    mask_probe(S, probe(S, 1), 6, checks)
+    S.cmd(f"forceload remove {X} {Z}", tick=10)
+    S.cmd(f"{NETHER}forceload remove {nx} {nz}", tick=10)
+    for i, t in enumerate(range(11, 17)):
+        mask_probe(S, probe(S, 2 + i), t, checks)
+    mask_probe(S, probe(S, 8), 40, checks)
+    S.record(near_item, "Age", mode="final", tol=1)
+    S.record(far_item, "Age", mode="final", tol=1, known="KNOWN_ISSUES 31f: entities of force-loaded chunks are not loaded without a player")
+
+
+# ================================================================================================ WORLD-13
+def world13_light_propagation_and_updates(S):
+    """WORLD-13. Light levels in an enclosed 13x9x13 room (no sky light) read with `light` predicates (min = max = the level
+    vanilla computes: torch 14 minus Manhattan distance, glowstone 15, a partition wall blocks it, a skylight shaft gives 15
+    straight down and 14 beside it). One bit per check, one probe per phase: torch placed (tick 3, probed 6), torch removed
+    (8, probed 11), glowstone (13, probed 16), partition wall (18, probed 21), skylight shaft (24, probed 28), shaft closed
+    again (32, probed 36). Light recalculation after every edit must match exactly."""
+    S.rules(**{**RULES, "time": 6000})
+    S.bot("Wl", 0.5, 0, 0.5, gamemode="creative")
+    S.fill(-7, 0, -7, 7, 9, 7, "stone")
+    S.fill(-6, 0, -6, 6, 8, 6, "air")
+    mask_init(S)
+
+    def lv(x, y, z, n):
+        return (at(S, x, y, z), 'if predicate {condition:"minecraft:location_check",predicate:{light:{light:{min:%d,max:%d}}}}' % (n, n))
+
+    S.cmd("setblock %d %d %d minecraft:torch" % S.abs(-4, 0, 0), tick=3)
+    mask_probe(S, probe(S, 0), 6, [lv(-4, 0, 0, 14), lv(-3, 0, 0, 13), lv(-2, 0, 0, 12), lv(-1, 0, 0, 11), lv(1, 0, 0, 9),
+                                   lv(4, 0, 0, 6), lv(6, 0, 0, 4), lv(-2, 0, 3, 9), lv(-4, 5, 0, 9), lv(-4, 8, 0, 6)])
+    S.cmd("setblock %d %d %d minecraft:air" % S.abs(-4, 0, 0), tick=8)
+    mask_probe(S, probe(S, 1), 11, [lv(-4, 0, 0, 0), lv(-3, 0, 0, 0), lv(1, 0, 0, 0), lv(6, 0, 0, 0)])
+    S.cmd("setblock %d %d %d minecraft:glowstone" % S.abs(4, 3, 4), tick=13)
+    mask_probe(S, probe(S, 2), 16, [lv(4, 3, 3, 14), lv(4, 3, 0, 11), lv(-2, 3, 4, 9), lv(4, 4, 4, 14), lv(0, 3, 4, 11),
+                                    lv(4, 0, 4, 12), lv(-6, 3, 4, 5)])
+    S.cmd("fill %d %d %d %d %d %d minecraft:stone" % (*S.abs(2, 0, -6), *S.abs(2, 8, 6)), tick=18)
+    mask_probe(S, probe(S, 3), 21, [lv(3, 3, 4, 14), lv(1, 3, 4, 0), lv(-2, 3, 4, 0), lv(3, 3, 0, 10)])
+    S.cmd("setblock %d %d %d minecraft:air" % S.abs(0, 9, 0), tick=24)
+    mask_probe(S, probe(S, 4), 28, [lv(0, 8, 0, 15), lv(0, 0, 0, 15), lv(0, 4, 0, 15), lv(1, 0, 0, 14), lv(-1, 0, 0, 14),
+                                    lv(0, 0, 1, 14), lv(-3, 0, 0, 12), lv(1, 8, 0, 14)])
+    S.cmd("setblock %d %d %d minecraft:stone" % S.abs(0, 9, 0), tick=32)
+    mask_probe(S, probe(S, 5), 36, [lv(0, 8, 0, 0), lv(0, 0, 0, 0), lv(1, 0, 0, 0)])
+
+
+# ================================================================================================ WORLD-14
+POI_BLOCKS = [("armorer", "blast_furnace"), ("butcher", "smoker"), ("cartographer", "cartography_table"),
+              ("cleric", "brewing_stand"), ("farmer", "composter"), ("fisherman", "barrel"), ("fletcher", "fletching_table"),
+              ("leatherworker", "cauldron"), ("librarian", "lectern[facing=north]"), ("mason", "stonecutter"),
+              ("shepherd", "loom[facing=north]"), ("toolsmith", "smithing_table"), ("weaponsmith", "grindstone[face=floor,facing=north]"),
+              ("meeting", "bell[attachment=floor,facing=north]"), ("beehive", "beehive[facing=north]"),
+              ("bee_nest", "bee_nest[facing=north]"), ("lightning_rod", "lightning_rod[facing=up]"), ("lodestone", "lodestone")]
+
+
+def world14_poi_types_and_removal(S):
+    """WORLD-14. Point-of-interest index: 18 job-site/meeting/hive/rod/lodestone blocks plus a bed (home) and a nether portal
+    block are placed in a grid; the weighted sum of the distances `locate poi minecraft:<type>` reports (each distance
+    times 2k+1, so every type is pinned) is read at tick 5, three of them are then broken (lectern, composter, bell) and
+    it is read again at tick 9, and a third time after `save-all flush` plus a chunk unload/reload of the area (tick 30)."""
+    S.rules(**RULES)
+    S.bot("Wp", 7.5, 0, -7.5)
+    mask_init(S)
+    spots = {}
+    for i, (poi, blk) in enumerate(POI_BLOCKS):
+        x, z = -6 + 3 * (i % 5), -6 + 3 * (i // 5)
+        S.block(x, 0, z, blk)
+        spots[poi] = (x, z)
+    S.block(6, 0, 3, "red_bed[part=foot,facing=south]")
+    S.block(6, 0, 4, "red_bed[part=head,facing=south]")
+    S.fill(-1, 0, 5, 2, 4, 5, "obsidian")
+    S.fill(0, 1, 5, 1, 3, 5, "nether_portal[axis=x]")
+    here = at(S, 0, 0, 0)
+    checks = [(here, f"run locate poi minecraft:{poi}") for poi, _ in POI_BLOCKS] + \
+             [(here, "run locate poi minecraft:home"), (here, "run locate poi minecraft:nether_portal")]
+    mask_probe(S, probe(S, 0), 5, checks, weighted=True)
+    for poi in ("librarian", "farmer", "meeting"):
+        x, z = spots[poi]
+        S.cmd("setblock %d %d %d minecraft:air" % S.abs(x, 0, z), tick=6)
+    mask_probe(S, probe(S, 1), 9, checks, weighted=True)
+    X, Y, Z = S.abs(0, 0, 0)
+    S.cmd("save-all flush", tick=12)
+    S.cmd(f"forceload remove {X - 32} {Z - 32} {X + 32} {Z + 32}", tick=14)
+    S.cmd("save-all flush", tick=20)
+    S.cmd(f"forceload add {X - 32} {Z - 32} {X + 32} {Z + 32}", tick=24)
+    mask_probe(S, probe(S, 2), 30, checks, weighted=True)
+
+
+# ================================================================================================ WORLD-01 / DIMN-08 custom dimensions
+def world01_custom_dimensions_flat_debug(S):
+    """WORLD-01/DIMN-08. A data pack adds `parity:flat_type` (min_y 0, height 128), the flat dimension `parity:flat_test`
+    (bedrock, 2 dirt, grass block; features off) and the debug dimension `parity:debug_test`. Read with commands: each flat
+    layer and the air above it, the plains biome, the build limit (y=127 ok, 128 and -1 fail), and the debug grid as counts
+    (`fill ... replace` results: barrier floor, stairs, non-air blocks at y=70 in chunk 0). The bot is moved into the flat
+    dimension at tick 16: `Dimension`, `Pos` and the `respawn` packet bytes (the dimension type holder id of the synced
+    custom type) are compared."""
+    S.rules(**{**RULES, "time": 7003})
+    S.near_any = True
+    bot = S.bot("Wc", 0.5, 0, 0.5)
+    F, D = "execute in parity:flat_test run ", "execute in parity:debug_test run "
+    S.setup.append(F + "forceload add 0 0 15 15")
+    S.setup.append(D + "forceload add 0 0 15 15")
+    mask_init(S)
+    flat = [(F, "if block 0 0 0 minecraft:bedrock"), (F, "if block 0 1 0 minecraft:dirt"), (F, "if block 0 2 0 minecraft:dirt"),
+            (F, "if block 0 3 0 minecraft:grass_block"), (F, "if block 0 4 0 minecraft:air"), (F, "if block 9 3 11 minecraft:grass_block"),
+            (F, "if biome 0 3 0 minecraft:plains"), (F, "run setblock 0 127 0 minecraft:stone"), (F, "run setblock 0 128 0 minecraft:stone"),
+            (F, "run setblock 0 -1 0 minecraft:stone")]
+    mask_probe(S, probe(S, 0), 12, flat)
+    for i, (tick, what) in enumerate(((12, "fill 0 60 0 15 60 15 minecraft:air replace minecraft:barrier"),
+                                      (13, "fill 0 70 0 15 70 15 minecraft:air replace #minecraft:stairs"),
+                                      (14, "fill 0 70 0 15 70 15 minecraft:air"))):
+        p = probe(S, 1 + i)
+        S.cmd(f"{D}execute store result entity {U(p)} AbsorptionAmount float 1 run {what}", tick=tick)
+        S.record(p, "AbsorptionAmount", mode="final")
+    S.cmd(f"{F}tp {{bot:Wc}} 0.5 4 0.5", tick=16)
+    S.record(bot, "Dimension")
+    S.record(bot, "Pos", tol=1e-3, mode="final")
+    S.watch(bot, None, events=("respawn", "player_position", "game_event"))
+
+
+SCENARIOS = [
+    ("world16_border_lerp_and_damage", world16_border_lerp_and_damage, 90),
+    ("world16_weather_and_daylight", world16_weather_and_daylight, 260),
+    ("world12_forceload_lifecycle", world12_forceload_lifecycle, 45),
+    ("world13_light_propagation_and_updates", world13_light_propagation_and_updates, 40),
+    ("world14_poi_types_and_removal", world14_poi_types_and_removal, 34),
+]
+if DATAPACKS:
+    SCENARIOS.append(("world01_custom_dimensions_flat_debug", world01_custom_dimensions_flat_debug, 22))
+
+
+# ================================================================================================ GEN part
+AIR = {"air", "cave_air", "void_air"}
+FLUID = {"water", "lava"}
+FEATURE_WORDS = ("leaves", "log", "wood", "flower", "grass", "fern", "vine", "mushroom", "kelp", "seagrass", "lily", "bush", "ore",
+                 "azalea", "moss", "sapling", "cactus", "bamboo", "pumpkin", "melon", "dripstone", "amethyst", "glow_lichen", "sculk",
+                 "coral", "sea_pickle", "berry", "petals", "fungus", "roots", "nylium", "wart", "shroomlight", "weeping", "twisting",
+                 "chorus", "obsidian", "crying", "spore", "ice", "snow", "fire", "torch", "chest", "spawner", "lantern")
+
+
+def kind(a, b):
+    """Row class of one block difference at the terrain stage."""
+    if (a in AIR | FLUID) != (b in AIR | FLUID) or (a in AIR | FLUID and b in AIR | FLUID):
+        return "carve"
+    return "surface"
+
+
+def feature_kind(a, b):
+    both = (a + " " + b)
+    return "feature" if any(w in both for w in FEATURE_WORDS) else "other"
+
+
+def stage_diffs(wf, lab_, seed, dim, cs, stage):
+    """{(chunk x, chunk z, block index): (vanilla name, pumpkin name)} over the 3x3 areas of the isolated centres, and the
+    number of missing chunks."""
+    wf.STATUS = stage
+    vout, vworld = wf.vanilla_dump(seed, dim, cs)
+    pout = wf.pumpkin_dump(vworld, seed, dim, cs)
+    vch, _ = wf.parse(vout)
+    pch, _ = wf.parse(pout)
+    diffs, missing = {}, 0
+    for cx, cz in cs:
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                k = (cx + dx, cz + dz)
+                if k not in vch or k not in pch:
+                    missing += 1
+                    continue
+                a, b = vch[k][1], pch[k][1]
+                if a == b:
+                    continue
+                for i, (x, y) in enumerate(zip(a, b)):
+                    if x != y:
+                        diffs[(k[0], k[1], i, (cx, cz))] = (x.split("[")[0][10:], y.split("[")[0][10:])
+    return diffs, missing
+
+
+def run_gen(lab, fresh, show):
+    import worldgen_features as wf
+    detail = int(os.environ.get("L2WORLD_GEN_DETAIL", "0"))
+    saved_env = os.environ.get("WORLDGEN_FEATURES_CASES")
+    try:
+        os.environ["WORLDGEN_FEATURES_CASES"] = os.environ.get("L2WORLD_GEN_CASES") or (
+            "12345:overworld:24,24,39,39:5;12345:the_nether:24,24,39,39:5;12345:the_end:24,24,39,39:5")
+        gen_cases = wf.cases()
+        os.environ["WORLDGEN_FEATURES_CASES"] = os.environ.get("L2WORLD_STRUCT") or "12345:the_end:2,0/-3,0/62,24"
+        struct_cases = wf.cases()
+    finally:
+        if saved_env is None:
+            os.environ.pop("WORLDGEN_FEATURES_CASES", None)
+        else:
+            os.environ["WORLDGEN_FEATURES_CASES"] = saved_env
+    rows = collections.defaultdict(lambda: collections.Counter())
+    cases = bad_total = 0
+    for seed, dim, rect, step in gen_cases:
+        cs = wf.centres(rect, step)
+        t0 = time.time()
+        terr, miss_t = stage_diffs(wf, lab, seed, dim, cs, "terrain")
+        feat, miss_f = stage_diffs(wf, lab, seed, dim, cs, "features")
+        cases += 2 * len(cs)
+        by_kind = collections.Counter(kind(a, b) for a, b in terr.values())
+        new = {k: v for k, v in feat.items() if k not in terr}
+        by_feat = collections.Counter(feature_kind(a, b) for a, b in new.values())
+        tag = f"{dim}"
+        rows["WORLD-03"][tag] += by_kind["surface"]
+        rows["WORLD-04"][tag] += by_kind["carve"]
+        rows["WORLD-05"][tag] += len(new)
+        rows["WORLD-02"][tag] += len(terr) + len(feat) + miss_t + miss_f
+        rows["WORLD-09"][tag] += len(feat) + miss_f
+        rows["WORLD-01"][tag] += len(terr) + len(feat) + miss_t + miss_f
+        chunks_bad = len({k[3] for k in list(terr) + list(feat)})
+        bad_total += chunks_bad
+        print(f"  seed={seed} {dim} rect={rect} step={step}: {len(cs)} isolated chunks in {time.time() - t0:.0f}s; terrain stage {len(terr)} "
+              f"block diffs (surface {by_kind['surface']}, carve {by_kind['carve']}), features stage {len(feat)} (new {len(new)}: "
+              f"feature-like {by_feat['feature']}, other {by_feat['other']}); {chunks_bad} chunks differ; missing {miss_t + miss_f}")
+        pairs = collections.Counter(terr.values()) + collections.Counter(new.values())
+        for (a, b), c in pairs.most_common(show):
+            print(f"      vanilla={a} pumpkin={b}: {c}")
+        if detail:
+            for k, (a, b) in list(sorted(new.items()))[:detail]:
+                print(f"      features-only chunk {k[:2]} index {k[2]}: vanilla={a} pumpkin={b}")
+    for seed, dim, cs_, step in struct_cases:
+        cs = wf.centres(cs_, step)
+        d, miss = stage_diffs(wf, lab, seed, dim, cs, "features")
+        rows["WORLD-06"][f"{dim}:{len(cs)}centres"] += len(d) + miss
+        cases += len(cs)
+        bad_total += len({k[3] for k in d})
+        print(f"  structure centres seed={seed} {dim} {cs}: {len(d)} block diffs, {miss} missing")
+    for row in ("WORLD-01", "WORLD-02", "WORLD-03", "WORLD-04", "WORLD-05", "WORLD-06", "WORLD-09"):
+        c = rows[row]
+        total = sum(c.values())
+        print(f"[l2_world] {row}: {'PASS' if total == 0 and c else 'FAIL' if c else 'NOT RUN'} ({total} block diffs: {dict(c)})")
+    return {"cases": cases, "mismatches": bad_total}
+
+
+# ================================================================================================ PRESETS part
+PRESETS = [("minecraft:flat", [("flat", 0, -64, 0, "minecraft:bedrock"), ("flat", 0, -63, 0, "minecraft:dirt"), ("flat", 0, -62, 0, "minecraft:dirt"),
+                               ("flat", 0, -61, 0, "minecraft:grass_block"), ("flat", 0, -60, 0, "minecraft:air"),
+                               ("flat", 7, -61, 9, "minecraft:grass_block"), ("flat", 7, -64, 9, "minecraft:bedrock")]),
+           ("minecraft:debug_all_block_states", [("debug", 0, 60, 0, "minecraft:barrier"), ("debug", 5, 60, 5, "minecraft:barrier"),
+                                                 ("debug", 0, 61, 0, "minecraft:air"), ("debug", 0, 70, 0, "minecraft:air")])]
+
+
+def run_presets(lab, fresh, show):
+    import e2e_import as E
+    import perf
+    import vanilla_world
+    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    cases = bad = 0
+    for level, probes in PRESETS:
+        name = level.split(":")[1]
+        vdir = lab.LOCAL / "worlds" / f"l2w-preset-v-{name}"
+        shutil.rmtree(vdir, ignore_errors=True)
+        props = {"pause-when-empty-seconds": "-1", "view-distance": "4", "simulation-distance": "4", "max-players": "5",
+                 "white-list": "false", "level-type": level, "generate-structures": "false"}
+        vs = vanilla_world.Server(vdir, E.SEED, jvm_args=E.jvm(), extra_props=props)
+        vs.port = int(next(l.split("=")[1] for l in (vdir / "server.properties").read_text().splitlines() if l.startswith("server-port=")))
+        answers = {}
+        try:
+            vs.wait_for("Done (", 300)
+            E.forceload(vs, [(0, 0, 15, 15)], 180)
+            for p in probes:
+                answers[p] = E.probe(vs, p[1], p[2], p[3], p[4])
+            E.drain(vs)
+            vs.cmd("save-all flush")
+            E.wait_line(vs, r"Saved the game|Saved the world", 120)
+        finally:
+            vs.stop()
+        src = lab.LOCAL / "worlds" / f"l2w-preset-src-{name}"
+        shutil.rmtree(src, ignore_errors=True)
+        src.mkdir(parents=True)
+        shutil.copy(vdir / "world" / "level.dat", src / "level.dat")
+        if (vdir / "world" / "data").exists():
+            shutil.copytree(vdir / "world" / "data", src / "data")
+        ps = E.launch_pumpkin(perf, lab, lab.LOCAL / "worlds" / f"l2w-preset-p-{name}", world_src=src)
+        pans = {}
+        try:
+            ps.ready(timeout=240)
+            E.forceload(ps, [(0, 0, 15, 15)], 180)
+            for p in probes:
+                pans[p] = E.probe(ps, p[1], p[2], p[3], p[4])
+        finally:
+            ps.stop()
+        for p in probes:
+            cases += 1
+            same = answers[p] == pans[p]
+            bad += 0 if same else 1
+            if not same or os.environ.get("L2WORLD_SHOW_ALL"):
+                print(f"  preset {name} {p[1:]}: vanilla {answers[p]} pumpkin {pans[p]}: {'same' if same else 'MISMATCH'}")
+        print(f"[l2_world] preset {level}: {sum(1 for p in probes if answers[p] == pans[p])}/{len(probes)} probes identical")
+    return {"cases": cases, "mismatches": bad}
+
+
+# ================================================================================================ driver
+def run(lab, fresh=False, show=8):
+    part = os.environ.get("L2WORLD_PART", "all")
+    cases = mism = 0
+    parts = []
+    if part in ("all", "live"):
+        parts.append(("live", lambda: L.run_corpus(lab, sys.modules[__name__], fresh, show)))
+    if part in ("all", "gen"):
+        parts.append(("gen", lambda: run_gen(lab, fresh, show)))
+    if part in ("all", "presets"):
+        parts.append(("presets", lambda: run_presets(lab, fresh, show)))
+    if os.environ.get("L2WORLD_BLEND"):
+        import world07_blending
+        parts.append(("blend", lambda: world07_blending.run(lab, fresh, show)))
+    for name, fn in parts:
+        t0 = time.time()
+        try:
+            r = fn()
+        except SystemExit as e:
+            r = {"cases": 1, "mismatches": 1}
+            print(f"[l2_world] part {name} aborted: {e}")
+        print(f"[l2_world] part {name}: {r['cases']} cases, {r['mismatches']} mismatches in {time.time() - t0:.0f}s")
+        cases += r["cases"]
+        mism += r["mismatches"]
+    return {"cases": cases, "mismatches": mism}

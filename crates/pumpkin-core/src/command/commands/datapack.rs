@@ -63,8 +63,16 @@ fn find_pack_name(server: &Server, input: &str) -> Option<String> {
     crate::data::datapack::DatapackManager::find_pack_name(server, input)
 }
 
+/// Vanilla `Pack.getChatLink`: `[id (source)]` (`pack.nameAndSource` with `pack.source.*`).
 fn format_pack(name: &str) -> TextComponent {
-    TextComponent::text(format!("[{name}]")).color_named(NamedColor::Green)
+    let source = if name.starts_with("file/") {
+        "world"
+    } else if EXPERIMENTAL_FEATURE_PACKS.contains(&name) {
+        "feature"
+    } else {
+        "built-in"
+    };
+    TextComponent::text(format!("[{name} ({source})]")).color_named(NamedColor::Green)
 }
 
 const EXPERIMENTAL_FEATURE_PACKS: [&str; 3] = [
@@ -573,7 +581,7 @@ mod tests {
     #[test]
     fn format_pack_brackets() {
         let formatted = format_pack("vanilla");
-        assert!(formatted.to_pretty_console().contains("[vanilla]"));
+        assert!(formatted.to_pretty_console().contains("[vanilla (built-in)]"));
     }
 
     #[test]

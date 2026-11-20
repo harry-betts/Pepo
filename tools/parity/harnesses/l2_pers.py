@@ -1,0 +1,706 @@
+"""L2 evidence for the persistence rows PERS-01..06 and PERS-08 (and WORLD-01 / WORLD-15 world-creation and saved-data facts):
+the same script on a real vanilla 26.3 dedicated server and the real `pumpkin` binary (offline mode, same seed, Pumpkin with
+`[world.chunk] type = "anvil"`), then everything the servers wrote to disk and everything they answer after a restart is
+compared as named facts (like `server_ops` / `l2_srvc`; rows below are printed with same / documented / DIFF counts).
+
+Script (all on one world, in a 32x32-block force-loaded area whose floor is a stone platform at y=249 so heightmaps and
+light are terrain-independent; the clock is frozen with `tick freeze` before the pending ticks are scheduled):
+  PERS-05  28 block entities (chests with items/name/loot table, barrel, furnaces, brewing stand, hopper, dispenser/dropper,
+           shulker, signs, banner, beacon, jukebox, lectern, spawner, command block, decorated pot, campfire, ...) placed with
+           `setblock ...{nbt}`; facts: `data get block` as typed flat data (`be_data_<name>`) and the saved `block_entities` entry
+           in the chunk (`be_saved_<name>`)
+  PERS-04  16 entities (equipped zombie, pig with passenger, armor stand, item frame, minecart chest, item, villager, ...)
+           with fixed UUIDs: `data get entity` before the save (`ent_data_<label>`), the entry in the `entities/` region file
+           (`ent_saved_<label>`) and `data get entity` after the restart (`ent_re_<label>`)
+  PERS-01  chunk NBT layout of the four chunks: top-level key set, DataVersion, Status, section keys, block palette, heightmap
+           keys/values, `isLightOn`, `InhabitedTime`; region file header (chunk count, compression byte, timestamps non-zero,
+           sector alignment), external `.mcc` files; corruption recovery: chunk payload garbage / unknown compression byte,
+           restart, the damaged chunks are regenerated, the untouched one survives, the server stays up
+  PERS-06  POI region file records (beds, lectern, bell, portal), `block_ticks` / `fluid_ticks` saved while the clock is frozen,
+           block-light array of the torch section, structure keys, Status progression of the saved chunks
+  PERS-02 / WORLD-15 / WORLD-01  `level.dat` key set and the values of the keys both have, file tree of `world/`, the `data/`
+           files (names + top-level keys), random sequences / scoreboard / command storage / boss bars / world border / game
+           rules / time / weather / forced chunks after a restart (`re_*` queries), a vanilla server loading Pumpkin's saved
+           world and Pumpkin loading vanilla's saved world (every `re_*` answer must equal the origin server's)
+  PERS-03  a bot (`pdat`) joins, receives inventory/ender chest/xp/effects/attributes/game mode/spawn point/recipe/advancement,
+           leaves: `players/` tree, player `.dat` keys and values, advancement and stats JSON, `usercache.json`
+  PERS-08  two data packs written into `world/datapacks` while running: `/reload`, `/datapack list` (available, enabled),
+           enable/disable/`first`/`before`/`after`, an incompatible pack (`pack_format` too old), `function` of an enabled pack,
+           `schedule function` saved in the world, enabled list after the restart
+
+Run: python3 tools/parity/parity.py l2_pers        (about 12-15 minutes; vanilla results are cached by jar + harness source)
+Env: PUMPKIN_BIN, L2PERS_ONLY=<prefix,..> limits the printed checks, L2PERS_SHOW_ALL=1 prints every check, L2PERS_SKIP_CROSS=1 skips
+the two cross-loading runs, L2PERS_KEEP=1 keeps the scratch worlds. Result: .local/parity/l2_pers/{vanilla-*.json,pumpkin-last.json}
+Not covered: crash-safe write ordering and `session.lock` semantics (PERS-07, already L2), external `.mcc` chunk files larger than 1 MiB
+(listed only: no scenario makes a chunk that large), brain memories of villagers, maps/idcounts (WORLD-15 open item), per-dimension
+scoreboard (KNOWN_ISSUES 31e), entities of force-loaded chunks without a player (31f, shows as `ent_re_*` diffs).
+"""
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import sys
+import time
+import zlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "bot"))
+import e2e_import as E  # noqa: E402
+import server_ops as so  # noqa: E402
+import etrace_lib as et  # noqa: E402
+from client import Bot  # noqa: E402
+
+NAME = "l2_pers"
+AREA = "L2 persistence: region/chunk/entity/POI/block-entity/player/level.dat files, restart and cross-loading, data packs on disk"
+
+SEED = 424242
+PLAT_Y, TOP_Y = 249, 250
+DROP_KEYS = {"Age", "Air", "FallDistance", "fall_distance", "HurtTime", "HurtByTimestamp", "DeathTime", "OnGround", "LastUpdate",
+             "InhabitedTime", "ticks_frozen", "TicksFrozen", "Fire", "PortalCooldown"}
+UUID_RX = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+# ------------------------------------------------------------------------------------------------ script data
+def _items(*pairs):
+    return "Items:[" + ",".join(f'{{Slot:{s}b,id:"minecraft:{i}",count:{c}}}' for s, i, c in pairs) + "]"
+
+
+BLOCK_ENTITIES = [
+    ("chest", 'chest[facing=north]{' + _items((0, "diamond", 3), (5, "apple", 7)) + ',CustomName:"Chesty"}'),
+    ("chest_loot", 'chest[facing=south]{LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:12345L}'),
+    ("trapped_chest", "trapped_chest[facing=east]{" + _items((1, "stick", 9)) + "}"),
+    ("barrel", "barrel[facing=up]{" + _items((2, "cobblestone", 64)) + "}"),
+    ("furnace", "furnace[facing=north]{" + _items((0, "iron_ore", 5), (1, "coal", 8)) + "}"),
+    ("blast_furnace", "blast_furnace[facing=north]{" + _items((0, "gold_ore", 2)) + "}"),
+    ("smoker", "smoker[facing=north]{" + _items((0, "beef", 4)) + "}"),
+    ("brewing_stand", "brewing_stand{" + _items((0, "glass_bottle", 1), (3, "nether_wart", 2)) + "}"),
+    ("hopper", "hopper[facing=down]{" + _items((0, "gold_ingot", 11)) + "}"),
+    ("dispenser", "dispenser[facing=up]{" + _items((4, "arrow", 20)) + "}"),
+    ("dropper", "dropper[facing=up]{" + _items((8, "bone", 3)) + "}"),
+    ("shulker_box", "shulker_box{" + _items((0, "emerald", 5)) + ',CustomName:"Shulk"}'),
+    ("oak_sign", 'oak_sign[rotation=4]{front_text:{messages:["a","b","c","d"],color:"red",has_glowing_text:1b},'
+                 'back_text:{messages:["","","",""]},is_waxed:1b}'),
+    ("oak_hanging_sign", 'oak_hanging_sign[rotation=8]{front_text:{messages:["h1","h2","h3","h4"]},is_waxed:0b}'),
+    ("banner", 'white_banner[rotation=2]{patterns:[{pattern:"minecraft:border",color:"blue"}],CustomName:"Flag"}'),
+    ("beacon", 'beacon{primary_effect:"minecraft:speed"}'),
+    ("jukebox", 'jukebox{RecordItem:{id:"minecraft:music_disc_13",count:1}}'),
+    ("lectern", 'lectern[facing=north,has_book=true]{Book:{id:"minecraft:written_book",count:1,components:'
+                '{"minecraft:written_book_content":{title:"T",author:"A",pages:["p1"]}}},Page:0}'),
+    ("enchanting_table", 'enchanting_table{CustomName:"Ench"}'),
+    ("campfire", 'campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}],CookingTimes:[I;100,0,0,0],CookingTotalTimes:[I;600,0,0,0]}'),
+    ("chiseled_bookshelf", "chiseled_bookshelf{" + _items((0, "book", 1)) + "}"),
+    ("decorated_pot", 'decorated_pot{sherds:["minecraft:arms_up_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:brick"],'
+                      'item:{id:"minecraft:apple",count:2}}'),
+    ("spawner", 'spawner{SpawnData:{entity:{id:"minecraft:pig"}},SpawnCount:2s,SpawnRange:6s,Delay:123s,RequiredPlayerRange:10s,'
+                'MaxNearbyEntities:5s,MinSpawnDelay:50s,MaxSpawnDelay:100s}'),
+    ("command_block", 'command_block{Command:"say hi",auto:0b,TrackOutput:1b,CustomName:"cb"}'),
+    ("comparator", "comparator[facing=north]{OutputSignal:7}"),
+    ("end_gateway", "end_gateway{Age:20L,ExactTeleport:1b,exit_portal:[I;0,100,0]}"),
+    ("ender_chest", "ender_chest[facing=north]"),
+    ("suspicious_sand", 'suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:5L}'),
+]
+POI_BLOCKS = [("bed_foot", "red_bed[part=foot,facing=south]", (2, 10)), ("bed_head", "red_bed[part=head,facing=south]", (2, 11)),
+              ("lectern_poi", "lectern[facing=north]", (4, 10)), ("bell", "bell[attachment=floor,facing=north]", (6, 10)),
+              ("composter", "composter", (8, 10))]
+ENTITIES = [
+    ("zombie", "zombie", 'PersistenceRequired:1b,NoAI:1b,Silent:1b,CustomName:"Zed",CustomNameVisible:1b,Tags:["pa","pb"],Health:7f,'
+               'Invulnerable:1b,LeftHanded:1b,IsBaby:1b,CanBreakDoors:1b,Rotation:[90f,10f],'
+               'equipment:{mainhand:{id:"minecraft:stick",count:2},head:{id:"minecraft:leather_helmet",count:1}},'
+               'attributes:[{id:"minecraft:max_health",base:30d}],'
+               'active_effects:[{id:"minecraft:speed",amplifier:1b,duration:100000,show_particles:0b}]'),
+    ("pig_rider", "pig", 'NoAI:1b,Silent:1b,Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,PersistenceRequired:1b}],Saddle:1b'),
+    ("armor_stand", "armor_stand", 'ShowArms:1b,Small:1b,NoBasePlate:1b,DisabledSlots:4144959,Rotation:[90f,0f],'
+                                   'Pose:{Head:[10f,20f,30f],LeftArm:[0f,0f,45f]},CustomName:"Stand",equipment:{head:{id:"minecraft:iron_helmet",count:1}}'),
+    ("item_frame", "item_frame", 'Facing:5b,Item:{id:"minecraft:diamond",count:1},ItemRotation:3b,Invisible:1b'),
+    ("minecart_chest", "chest_minecart", "Items:[{Slot:0b,id:\"minecraft:gold_ingot\",count:4}]"),
+    ("item", "item", 'Item:{id:"minecraft:stone",count:3},PickupDelay:5s,Age:100s'),
+    ("villager", "villager", 'NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:librarian",level:2,type:"minecraft:plains"},Xp:10'),
+    ("sheep", "sheep", 'NoAI:1b,Silent:1b,PersistenceRequired:1b,Color:3b,Sheared:1b'),
+    ("creeper", "creeper", 'NoAI:1b,Silent:1b,PersistenceRequired:1b,powered:1b'),
+    ("wolf", "wolf", 'NoAI:1b,Silent:1b,PersistenceRequired:1b,CollarColor:3b'),
+    ("horse", "horse", 'NoAI:1b,Silent:1b,PersistenceRequired:1b,Tame:1b,Variant:258,SaddleItem:{id:"minecraft:saddle",count:1}'),
+    ("boat", "oak_boat", 'Tags:["bt"]'),
+    ("tnt", "tnt", "fuse:32000s"),
+    ("block_display", "block_display", 'block_state:{Name:"minecraft:stone"}'),
+    ("text_display", "text_display", 'text:"hi",line_width:100'),
+    ("marker", "marker", 'data:{a:1b}'),
+]
+
+
+def uuid_ints(i):
+    return [0x6000 + i, i + 1, 0x2222, 0x3333]
+
+
+def uuid_str(i):
+    a, b, c, d = (x & 0xffffffff for x in uuid_ints(i))
+    return f"{a:08x}-{b >> 16:04x}-{b & 0xffff:04x}-{c >> 16:04x}-{c & 0xffff:04x}{d:08x}"
+
+
+def be_pos(i):
+    return 2 + 2 * (i % 14), TOP_Y, 14 + 2 * (i // 14)
+
+
+def ent_pos(i):
+    return 3.5 + 3 * (i % 9), TOP_Y + 3.0, 4.5 + 3 * (i // 9)
+
+
+# ------------------------------------------------------------------------------------------------ server helpers
+def q(s, cmd, settle=0.5):
+    return so.console(s, cmd, settle)
+
+
+def passed(s, cmd):
+    lines = q(s, cmd)
+    return any("Test passed" in l for l in lines) if any(("Test passed" in l or "Test failed" in l) for l in lines) else "<no answer>"
+
+
+def snbt_flat(lines, drop=DROP_KEYS):
+    for l in lines:
+        if et.ENT_LINE in l or "has the following block data: " in l:
+            marker = et.ENT_LINE if et.ENT_LINE in l else "has the following block data: "
+            txt = l.split(marker, 1)[1]
+            try:
+                flat = et.flatten(et.parse_snbt(txt.strip()))
+            except Exception as e:  # noqa: BLE001
+                return f"<unparsable {type(e).__name__}: {txt[:80]}>"
+            return {k: v for k, v in flat.items() if not any(seg.split("[")[0] in drop for seg in k.split("."))}
+    return "<no data>" if not lines else " | ".join(lines)[:200]
+
+
+def start(perf, kind, workdir, extra_toml=()):
+    jvm = [f"-Xmx{os.environ.get('PARITY_XMX', '2g')}", "-XX:+UseG1GC", *so.NO_MOJANG_API]
+    if kind == "vanilla":
+        return perf.Server("vanilla", workdir, seed=SEED, jvm=jvm, vd=4, sd=3, gamemode="survival",
+                           props={"sync-chunk-writes": "true", "online-mode": "false", "spawn-protection": "0", "enforce-secure-profile": "false"})
+    orig = perf.Server._patch_config
+
+    def patch(self, seed, vd, sd, gamemode):
+        orig(self, seed, vd, sd, gamemode)
+        path = self.dir / "pumpkin.toml"
+        text = path.read_text()
+        for sec, k, v in (("world.chunk", "type", '"anvil"'), ("world.chunk.compression", "algorithm", '"ZLib"'),
+                          ("world.chunk.compression", "level", "6"), *extra_toml):
+            text = E.set_toml(text, sec, k, v)
+        path.write_text(text)
+
+    perf.Server._patch_config = patch
+    try:
+        return perf.Server("pumpkin", workdir, seed=SEED, vd=4, sd=3)
+    finally:
+        perf.Server._patch_config = orig
+
+
+def restart(perf, kind, srv):
+    return so._restart(perf, kind, srv)
+
+
+def wait_loaded(s, pts, timeout=90):
+    end = time.time() + timeout
+    while time.time() < end:
+        if E.loaded(s, pts, timeout=8):
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def anvil_mod():
+    return so._anvil()
+
+
+# ------------------------------------------------------------------------------------------------ world building (both servers)
+def build(s):
+    """Force-load, platform, block entities, POI blocks, entities, freeze, pending ticks, data-pack and world-data state."""
+    for c in ("gamerule spawn_mobs false", "gamerule advance_weather false", "gamerule advance_time false", "difficulty normal",
+              "forceload add 0 0 31 31"):
+        s.cmd(c)
+        time.sleep(0.2)
+    wait_loaded(s, [(4, 64, 4), (28, 64, 28), (4, 64, 28), (28, 64, 4)])
+    s.cmd(f"fill 0 {PLAT_Y} 0 31 {PLAT_Y} 31 stone")
+    s.cmd(f"fill 0 {TOP_Y} 0 31 {TOP_Y + 6} 31 air")
+    time.sleep(1.0)
+    for i, (_, blk) in enumerate(BLOCK_ENTITIES):
+        x, y, z = be_pos(i)
+        s.cmd(f"setblock {x} {y} {z} minecraft:{blk}")
+        time.sleep(0.05)
+    for _, blk, (x, z) in POI_BLOCKS:
+        s.cmd(f"setblock {x} {TOP_Y} {z} minecraft:{blk}")
+    s.cmd(f"fill 21 {TOP_Y} 8 24 {TOP_Y + 4} 8 obsidian")
+    s.cmd(f"fill 22 {TOP_Y + 1} 8 23 {TOP_Y + 3} 8 nether_portal[axis=x]")
+    s.cmd(f"setblock 30 {TOP_Y} 3 torch")
+    s.cmd(f"setblock 28 {TOP_Y} 3 glowstone")
+    s.cmd(f"setblock 28 {TOP_Y} 5 stone")                      # supports the item frame (it faces east, attached to the west block)
+    for i, (_, etype, nbt) in enumerate(ENTITIES):
+        x, y, z = ent_pos(i)
+        if etype == "item_frame":
+            x, y, z = 29, TOP_Y, 5
+        base = f"UUID:[I;{','.join(str(v) for v in uuid_ints(i))}]"
+        if etype not in ("item_frame", "item", "boat", "chest_minecart", "tnt"):
+            base += ",NoGravity:1b"
+        s.cmd(f"summon minecraft:{etype} {x} {y} {z} {{{base},{nbt}}}")
+        time.sleep(0.05)
+    time.sleep(1.0)
+
+
+def pending_ticks(s):
+    """Frozen clock, then blocks that schedule block/fluid ticks (their remaining delay is saved)."""
+    s.cmd("tick freeze")
+    time.sleep(0.8)
+    s.cmd(f"setblock 6 {TOP_Y} 3 water")
+    s.cmd(f"setblock 8 {TOP_Y + 3} 3 sand")
+    s.cmd(f"setblock 10 {TOP_Y} 3 repeater[facing=north,delay=3]")
+    s.cmd(f"setblock 11 {TOP_Y} 3 redstone_torch")
+    time.sleep(0.5)
+
+
+def world_state(s):
+    for c in ("scoreboard objectives add l2p dummy", "scoreboard players set #keep l2p 42", "team add kt", "bossbar add parity:keep \"Keep\"",
+              "bossbar set parity:keep max 77", "data modify storage parity:keep v set value 5",
+              "random value 1..1000 parity:seq", "time set 5000", "weather rain 6000", "worldborder set 900", "worldborder center 3 4",
+              "gamerule random_tick_speed 5", "difficulty hard", "setworldspawn 7 250 7"):
+        s.cmd(c)
+        time.sleep(0.25)
+
+
+def datapacks(s):
+    """PERS-08: data packs written while running, then `/reload` and the datapack commands. -> {check: lines}"""
+    out = {}
+    base = Path(s.dir) / "world" / "datapacks"
+    packs = {
+        "a_pack": {"pack": {"description": "A", "min_format": 121, "max_format": 121}},
+        "b_pack": {"pack": {"description": "B", "min_format": 121, "max_format": 121}},
+        "c_pack": {"pack": {"description": "C old", "pack_format": 15}},
+    }
+    for name, meta in packs.items():
+        d = base / name / "data" / "parity" / "function"
+        d.mkdir(parents=True, exist_ok=True)
+        (base / name / "pack.mcmeta").write_text(json.dumps(meta))
+        (d / "hello.mcfunction").write_text(f"scoreboard players set #{name[0]} l2p 7\n")
+    out["dp_reload"] = q(s, "reload", 1.5)
+    for tag, cmd in (("dp_list_before", "datapack list"), ("dp_list_available", "datapack list available"),
+                     ("dp_enable_a", 'datapack enable "file/a_pack"'), ("dp_enable_a_again", 'datapack enable "file/a_pack"'),
+                     ("dp_enable_b_first", 'datapack enable "file/b_pack" first'), ("dp_list_enabled", "datapack list enabled"),
+                     ("dp_enable_c_incompatible", 'datapack enable "file/c_pack"'), ("dp_enable_missing", 'datapack enable "file/nope"'),
+                     ("dp_fn_hello", "function parity:hello"), ("dp_score_a", "scoreboard players get #a l2p"),
+                     ("dp_disable_a", 'datapack disable "file/a_pack"'), ("dp_disable_a_again", 'datapack disable "file/a_pack"'),
+                     ("dp_enable_a_after_b", 'datapack enable "file/a_pack" after "file/b_pack"'),
+                     ("dp_enable_a_before", 'datapack enable "file/a_pack" before "file/b_pack"'),
+                     ("dp_list_enabled2", "datapack list enabled"), ("dp_schedule", "schedule function parity:hello 100000t")):
+        out[tag] = q(s, cmd, 0.7)
+    return out
+
+
+RESTART_Q = [
+    ("difficulty", "difficulty"), ("gr_advance_time", "gamerule advance_time"), ("gr_rts", "gamerule random_tick_speed"),
+    ("daytime", "time query daytime"), ("raining", 'execute if predicate {condition:"minecraft:weather_check",raining:true}'),
+    ("border", "worldborder get"),
+    ("score", "scoreboard players get #keep l2p"), ("objectives", "scoreboard objectives list"), ("team", "team list kt"),
+    ("bossbar", "bossbar get parity:keep max"), ("storage", "data get storage parity:keep v"), ("seed", "seed"),
+    ("forceload", "forceload query"), ("block_stone", f"execute if block 5 {PLAT_Y} 5 minecraft:stone"),
+    ("datapacks", "datapack list enabled"), ("random_next", "random value 1..1000 parity:seq"),
+    ("chest_items", f"data get block {be_pos(0)[0]} {TOP_Y} {be_pos(0)[2]} Items"),
+]
+
+
+def restart_facts(s, prefix):
+    out = {}
+    wait_loaded(s, [(4, 64, 4), (28, 64, 28)], 120)
+    time.sleep(1.0)
+    for name, cmd in RESTART_Q:
+        out[f"{prefix}{name}"] = [UUID_RX.sub("<uuid>", l) for l in q(s, cmd)]
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ file facts
+def level_facts(world):
+    out = {}
+    p = world / "level.dat"
+    if not p.exists():
+        return {"pers02_level_keys": "<missing>"}
+    anvil = anvil_mod()
+    data = anvil.parse_nbt(gzip.decompress(p.read_bytes()))
+    root = data.get("Data", data)
+    out["pers02_level_keys"] = sorted(root.keys())
+    watch = ("DataVersion", "LevelName", "GameType", "Difficulty", "DifficultyLocked", "hardcore", "allowCommands", "initialized",
+             "raining", "thundering", "rainTime", "thunderTime", "clearWeatherTime", "WasModded", "Version", "DataPacks",
+             "enabled_features", "WorldGenSettings", "BorderSize", "BorderCenterX", "BorderCenterZ", "SpawnX", "SpawnY", "SpawnZ",
+             "spawn", "difficulty_settings", "game_rules", "world_border", "WanderingTraderSpawnChance", "ServerBrands")
+    for k in watch:
+        out[f"pers02_level_{k}"] = anvil.canon(root[k]) if k in root else "<absent>"
+    return out
+
+
+def tree_facts(world):
+    files = []
+    for p in sorted(world.rglob("*")):
+        rel = p.relative_to(world).as_posix()
+        if p.is_dir():
+            continue
+        rel = UUID_RX.sub("<uuid>", rel)
+        if re.search(r"/(region|entities|poi)/r\.-?\d+\.-?\d+\.mca$", rel):
+            rel = re.sub(r"r\.-?\d+\.-?\d+\.mca$", "r.*.mca", rel)
+        files.append(rel)
+    files = sorted(set(files))
+    return {"pers02_tree": files, "pers02_dims": sorted({f.split("/")[2] for f in files if f.startswith("dimensions/minecraft/")})}
+
+
+def data_file_facts(world):
+    anvil = anvil_mod()
+    out = {}
+    names = []
+    for p in sorted((world / "data").rglob("*.dat")) if (world / "data").exists() else []:
+        rel = p.relative_to(world / "data").as_posix()
+        names.append(rel)
+        try:
+            root = anvil.parse_nbt(gzip.decompress(p.read_bytes()))
+            top = root.get("data", root)
+            out[f"pers02_datafile_{rel}"] = {"keys": sorted(top.keys()), "DataVersion": anvil.canon(root.get("DataVersion", "<none>"))}
+        except Exception as e:  # noqa: BLE001
+            out[f"pers02_datafile_{rel}"] = f"<unreadable {type(e).__name__}>"
+    out["pers02_datafiles"] = names
+    return out
+
+
+def region_header(path):
+    d = path.read_bytes()
+    n, comps, ts_ok, aligned = 0, set(), True, len(d) % 4096 == 0
+    for i in range(1024):
+        loc = struct.unpack_from(">I", d, i * 4)[0]
+        if loc >> 8 == 0 or loc & 0xff == 0:
+            continue
+        n += 1
+        comps.add(d[(loc >> 8) * 4096 + 4])
+        if struct.unpack_from(">I", d, 4096 + i * 4)[0] == 0:
+            ts_ok = False
+    return {"chunks": n, "compression": sorted(comps), "timestamps_set": ts_ok, "size_aligned": aligned}
+
+
+def dim_dir(world, sub):
+    for p in (world / "dimensions" / "minecraft" / "overworld" / sub, world / sub):
+        if p.exists():
+            return p
+    return world / "dimensions" / "minecraft" / "overworld" / sub
+
+
+def chunk_facts(world):
+    anvil = anvil_mod()
+    out = {}
+    rd = dim_dir(world, "region")
+    mca = sorted(rd.glob("r.*.*.mca")) if rd.exists() else []
+    out["pers01_region_files"] = [p.name for p in mca if p.name == "r.0.0.mca"] or [p.name for p in mca][:1]
+    out["pers01_external_chunks"] = sorted(p.name for p in rd.glob("*.mcc")) if rd.exists() else "<no region dir>"
+    f00 = rd / "r.0.0.mca"
+    if not f00.exists():
+        out["pers01_header"] = "<missing r.0.0.mca>"
+        return out
+    out["pers01_header"] = region_header(f00)
+    chunks = {c: n for c, n in ((cx, nbt) for cx, nbt in (((x, z), nbt) for x, z, nbt in anvil.read_region(f00)))}
+    for c in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        ch = chunks.get(c)
+        k = f"c{c[0]}_{c[1]}"
+        if ch is None:
+            out[f"pers01_{k}"] = "<chunk missing>"
+            continue
+        secs = {int(sec["Y"]): sec for sec in ch.get("sections", [])}
+        top = secs.get(15, {})
+        hm = ch.get("Heightmaps", {})
+        out[f"pers01_{k}_keys"] = sorted(ch.keys())
+        out[f"pers01_{k}_head"] = {x: anvil.canon(ch[x]) if x in ch else "<absent>" for x in ("DataVersion", "Status", "xPos", "zPos", "yPos", "isLightOn", "InhabitedTime")}
+        out[f"pers01_{k}_section15"] = {"keys": sorted(top.keys()), "block_palette": sorted(anvil.canon(p) for p in top.get("block_states", {}).get("palette", []))}
+        out[f"pers01_{k}_heightmaps"] = {n: hashlib.md5(anvil.canon(v).encode()).hexdigest()[:10] for n, v in sorted(hm.items())}
+        out[f"pers06_{k}_blocklight"] = hashlib.md5(anvil.canon(top.get("BlockLight", "<none>")).encode()).hexdigest()[:10]
+        st = ch.get("structures")
+        out[f"pers06_{k}_structures"] = {n: sorted(x.keys()) if isinstance(x, dict) else "<not a compound>" for n, x in st.items()} if isinstance(st, dict) else "<absent>"
+        out[f"pers06_{k}_ticks"] = {n: sorted(anvil.canon(t) for t in ch.get(n, [])) for n in ("block_ticks", "fluid_ticks")}
+        out[f"pers06_{k}_post_processing"] = anvil.canon(ch.get("PostProcessing", "<absent>"))
+        for i, (name, _) in enumerate(BLOCK_ENTITIES):
+            x, y, z = be_pos(i)
+            if (x >> 4, z >> 4) == c:
+                be = next((b for b in ch.get("block_entities", []) if (b.get("x"), b.get("y"), b.get("z")) == (x, y, z)), None)
+                out[f"pers05_be_saved_{name}"] = anvil.canon(be) if be is not None else "<absent>"
+    poi = dim_dir(world, "poi") / "r.0.0.mca"
+    if poi.exists():
+        pc = {(x, z): n for x, z, n in anvil.read_region(poi)}.get((0, 0))
+        out["pers06_poi_chunk"] = anvil.canon(pc) if pc is not None else "<absent>"
+    else:
+        out["pers06_poi_chunk"] = "<no poi region file>"
+    ent = dim_dir(world, "entities") / "r.0.0.mca"
+    saved = {}
+    if ent.exists():
+        for x, z, n in anvil.read_region(ent):
+            for e in n.get("Entities", []):
+                saved[tuple(int(v) & 0xffffffff for v in e.get("UUID", []))] = e
+    for i, (label, _, _) in enumerate(ENTITIES):
+        key = tuple(v & 0xffffffff for v in uuid_ints(i))
+        e = saved.get(key)
+        if e is None:
+            out[f"pers04_ent_saved_{label}"] = "<absent>" if ent.exists() else "<no entities region file>"
+        else:
+            out[f"pers04_ent_saved_{label}"] = anvil.canon({k: v for k, v in e.items() if k not in DROP_KEYS})
+    return out
+
+
+def player_facts(world, srv_dir):
+    anvil = anvil_mod()
+    out = {}
+    pdir = world / "players"
+    tree = sorted(UUID_RX.sub("<uuid>", p.relative_to(world).as_posix()) for p in pdir.rglob("*") if p.is_file()) if pdir.exists() else "<no players dir>"
+    out["pers03_tree"] = tree
+    dats = sorted(pdir.rglob("*.dat")) if pdir.exists() else []
+    if not dats:
+        out["pers03_dat"] = "<no player dat>"
+    else:
+        root = anvil.parse_nbt(gzip.decompress(dats[0].read_bytes()))
+        root = root.get("data", root) if "Inventory" not in root else root
+        out["pers03_dat_keys"] = sorted(root.keys())
+        for k in ("Inventory", "EnderItems", "equipment", "XpLevel", "XpP", "XpTotal", "playerGameType", "abilities", "foodLevel",
+                  "Health", "Dimension", "respawn", "SelectedItemSlot", "seenCredits", "DataVersion", "SpawnX", "SpawnY", "SpawnZ",
+                  "SpawnDimension", "SpawnForced", "Score", "recipeBook"):
+            v = root.get(k, "<absent>")
+            if k in ("recipeBook",) and isinstance(v, dict):
+                v = {kk: sorted(vv) if isinstance(vv, list) else vv for kk, vv in v.items()}
+            out[f"pers03_dat_{k}"] = anvil.canon(v) if not isinstance(v, str) else v
+        out["pers03_dat_attributes"] = sorted(anvil.canon(a) for a in root.get("attributes", []))
+        out["pers03_dat_active_effects"] = sorted(anvil.canon(a) for a in root.get("active_effects", []))
+    for sub, name in (("advancements", "pers03_advancements"), ("stats", "pers03_stats")):
+        files = sorted((pdir / sub).glob("*.json")) if (pdir / sub).exists() else []
+        if not files:
+            out[name] = f"<no {sub} json>"
+            continue
+        txt = files[0].read_text()
+        txt = re.sub(r'"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}"', '"<date>"', txt)
+        try:
+            js = json.loads(txt)
+        except json.JSONDecodeError:
+            out[name] = "<bad json>"
+            continue
+        if sub == "stats":
+            out[name] = {k: sorted(v.keys()) if isinstance(v, dict) else v for k, v in js.items()}
+        else:
+            out[name] = js
+    uc = srv_dir / "usercache.json"
+    try:
+        rows = json.loads(uc.read_text())
+        out["pers03_usercache"] = sorted(json.dumps({"name": r.get("name"), "uuid": r.get("uuid"), "has_expires": "expiresOn" in r}, sort_keys=True) for r in rows)
+    except Exception as e:  # noqa: BLE001
+        out["pers03_usercache"] = f"<{type(e).__name__}>"
+    return out
+
+
+def corrupt(world):
+    """Chunk (0,1): garbage payload with a valid header; chunk (1,1): unknown compression byte. Chunk (0,0) stays intact."""
+    f = dim_dir(world, "region") / "r.0.0.mca"
+    d = bytearray(f.read_bytes())
+    for idx, mode in ((32, "garbage"), (33, "compression")):
+        loc = struct.unpack_from(">I", d, idx * 4)[0]
+        pos = (loc >> 8) * 4096
+        if mode == "garbage":
+            n = struct.unpack_from(">I", d, pos)[0]
+            d[pos + 5:pos + 4 + n] = b"\xff" * (n - 1)
+        else:
+            d[pos + 4] = 99
+    f.write_bytes(bytes(d))
+
+
+# ------------------------------------------------------------------------------------------------ one side
+def run_side(lab, perf, kind, workdir, keep_world=None):
+    res = {}
+    srv = start(perf, kind, workdir)
+    try:
+        srv.ready(300)
+        time.sleep(1.0)
+        build(srv)
+        # data facts while the server runs (PERS-05 / PERS-04)
+        for i, (name, _) in enumerate(BLOCK_ENTITIES):
+            x, y, z = be_pos(i)
+            res[f"pers05_be_data_{name}"] = snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4))
+        for i, (label, _, _) in enumerate(ENTITIES):
+            res[f"pers04_ent_data_{label}"] = snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4))
+        res.update({f"pers08_{k}": v for k, v in datapacks(srv).items()})
+        world_state(srv)
+        # PERS-03: a player session
+        try:
+            b = Bot("pdat").connect("127.0.0.1", srv.port, timeout=90)
+            time.sleep(2.0)
+            for c in ("tp pdat 6.5 250 6.5", "gamemode adventure pdat", "item replace entity pdat hotbar.0 with diamond_sword[enchantments={sharpness:3}]",
+                      "item replace entity pdat armor.head with iron_helmet", "item replace entity pdat enderchest.3 with emerald 7",
+                      "xp set pdat 5 levels", "effect give pdat speed 1000 1 true", "attribute pdat minecraft:max_health base set 24",
+                      "spawnpoint pdat 5 250 5", "recipe give pdat minecraft:crafting_table", "advancement grant pdat only minecraft:story/root"):
+                srv.cmd(c)
+                time.sleep(0.3)
+            time.sleep(1.0)
+            b.close()
+            time.sleep(2.0)
+        except Exception as e:  # noqa: BLE001
+            res["pers03_bot"] = f"<{type(e).__name__}: {e}>"
+        pending_ticks(srv)
+        srv.drain()
+        srv.cmd("save-all flush")
+        time.sleep(2.5)
+        res["pers02_save_flush"] = [l for l in q(srv, "save-all flush", 1.0)]
+        srv.drain()
+        srv.cmd("stop")
+        srv.p.wait(timeout=120)
+        world = Path(workdir) / "world"
+        res.update(level_facts(world))
+        res.update(tree_facts(world))
+        res.update(data_file_facts(world))
+        res.update(chunk_facts(world))
+        res.update(player_facts(world, Path(workdir)))
+        saved = Path(workdir).parent / (Path(workdir).name + "-saved")
+        shutil.rmtree(saved, ignore_errors=True)
+        shutil.copytree(world, saved, ignore=shutil.ignore_patterns("session.lock"))
+        # restart: state, entities and random sequences must survive
+        srv = restart(perf, kind, srv)
+        srv.ready(300)
+        res.update(restart_facts(srv, "pers02_re_"))
+        for i, (label, _, _) in enumerate(ENTITIES):
+            res[f"pers04_ent_re_{label}"] = snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4))
+        for i, (name, _) in enumerate(BLOCK_ENTITIES):
+            x, y, z = be_pos(i)
+            res[f"pers05_be_re_{name}"] = snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4))
+        srv.drain()
+        srv.cmd("stop")
+        srv.p.wait(timeout=120)
+        # PERS-01 corruption recovery
+        corrupt(world)
+        srv = restart(perf, kind, srv)
+        srv.ready(300)
+        wait_loaded(srv, [(4, 64, 4)], 120)
+        time.sleep(1.5)
+        res["pers01_corrupt_alive"] = bool(q(srv, "list"))
+        res["pers01_corrupt_intact_chunk_kept"] = passed(srv, f"execute if block 4 {PLAT_Y} 4 minecraft:stone")
+        res["pers01_corrupt_garbage_chunk_regenerated"] = passed(srv, f"execute if block 4 {PLAT_Y} 20 minecraft:air")
+        res["pers01_corrupt_compression_chunk_regenerated"] = passed(srv, f"execute if block 20 {PLAT_Y} 20 minecraft:air")
+        res["pers01_corrupt_marker_gone"] = passed(srv, f"execute if block {be_pos(14)[0]} {TOP_Y} {be_pos(14)[2]} minecraft:white_banner")
+        srv.drain()
+        srv.cmd("stop")
+        srv.p.wait(timeout=120)
+    finally:
+        try:
+            srv.stop()
+        except Exception:  # noqa: BLE001
+            pass
+    return res, saved
+
+
+def cross_load(lab, perf, loader, src_saved, tag):
+    """`loader` ("vanilla"/"pumpkin") boots on a copy of the other server's saved world; -> {query: lines}."""
+    root = lab.LOCAL / "worlds" / f"l2pers-x-{tag}"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    out = {}
+    if loader == "vanilla":
+        shutil.copytree(src_saved, root / "world", ignore=shutil.ignore_patterns("session.lock"))
+        srv = E.vanilla(lab, root)
+    else:
+        srv = E.launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=src_saved)
+    try:
+        srv.ready(300) if loader == "pumpkin" else None
+        out.update(restart_facts(srv, "x_"))
+        for i, (label, _, _) in enumerate(ENTITIES):
+            out[f"x_ent_{label}"] = snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4))
+        for i, (name, _) in enumerate(BLOCK_ENTITIES):
+            x, y, z = be_pos(i)
+            out[f"x_be_{name}"] = snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4))
+    finally:
+        srv.stop()
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ comparison
+ROWS = {
+    "PERS-01": ("pers01_",),
+    "PERS-02": ("pers02_",),
+    "PERS-03": ("pers03_",),
+    "PERS-04": ("pers04_",),
+    "PERS-05": ("pers05_",),
+    "PERS-06": ("pers06_",),
+    "PERS-08": ("pers08_",),
+    "WORLD-15": ("pers02_",),
+    "WORLD-01": ("pers02_tree", "pers02_dims", "pers02_level"),
+}
+LEVEL_LAYOUT = "Pumpkin writes the pre-26.x level.dat layout (KNOWN_ISSUES 31b); the keys both have are compared separately"
+DOCUMENTED = {
+    "pers02_level_keys": LEVEL_LAYOUT,
+    "pers02_re_objectives": "objective list order follows the hash order of each server (KNOWN_ISSUES 31d)",
+    "pers02_save_flush": "console wording of the save feedback differs by server; only the files matter (DEVIATIONS.md `Console log wording`)",
+}
+NAME_NOISE = re.compile(r"^pers02_(re_seed)$")
+
+
+def rows_of(name):
+    return [r for r, pre in ROWS.items() if any(name.startswith(p) for p in pre)]
+
+
+def norm(v):
+    return json.loads(json.dumps(v, sort_keys=True, default=str))
+
+
+def run(lab, fresh=False, show=8):
+    import perf
+    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    out = lab.LOCAL / "l2_pers"
+    out.mkdir(parents=True, exist_ok=True)
+    key = lab.sha(lab.jar_id(), Path(__file__).read_text())[:16]
+    cache = out / f"vanilla-{key}.json"
+    saved_v = out / "vanilla-saved"
+    if cache.exists() and not fresh and saved_v.exists():
+        v = json.loads(cache.read_text())
+    else:
+        v, saved = run_side(lab, perf, "vanilla", out / "vanilla")
+        shutil.rmtree(saved_v, ignore_errors=True)
+        shutil.copytree(saved, saved_v)
+        cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
+    p, saved_p = run_side(lab, perf, "pumpkin", out / "pumpkin")
+    if not os.environ.get("L2PERS_SKIP_CROSS"):
+        try:
+            xv = cross_load(lab, perf, "vanilla", saved_p, "v-in-p")        # vanilla reading Pumpkin's world
+            for k, val in xv.items():
+                p["xv_" + k] = val
+                v["xv_" + k] = p.get("pers02_re_" + k[2:], p.get("pers04_ent_re_" + k[6:]) if k.startswith("x_ent_") else
+                                     p.get("pers05_be_re_" + k[5:]) if k.startswith("x_be_") else "<absent>")
+        except BaseException as e:  # noqa: BLE001
+            p["xv_failure"] = f"{type(e).__name__}: {e}"
+            v["xv_failure"] = "ok"
+        try:
+            xp = cross_load(lab, perf, "pumpkin", saved_v, "p-in-v")        # Pumpkin reading vanilla's world
+            for k, val in xp.items():
+                p["xp_" + k] = val
+                v["xp_" + k] = v.get("pers02_re_" + k[2:], v.get("pers04_ent_re_" + k[6:]) if k.startswith("x_ent_") else
+                                     v.get("pers05_be_re_" + k[5:]) if k.startswith("x_be_") else "<absent>")
+        except BaseException as e:  # noqa: BLE001
+            p["xp_failure"] = f"{type(e).__name__}: {e}"
+            v["xp_failure"] = "ok"
+    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    if not os.environ.get("L2PERS_KEEP"):
+        shutil.rmtree(saved_p, ignore_errors=True)
+    only = [x for x in os.environ.get("L2PERS_ONLY", "").split(",") if x]
+    per_row = {r: {"same": 0, "doc": 0, "diff": 0} for r in ROWS}
+    bad, doc = [], []
+    keys = sorted(set(v) | set(p))
+    for k in keys:
+        a, b = norm(v.get(k, "<absent>")), norm(p.get(k, "<absent>"))
+        kind = "same" if a == b else ("doc" if k in DOCUMENTED else "diff")
+        if kind == "doc":
+            doc.append(k)
+        elif kind == "diff":
+            bad.append(k)
+        rows = rows_of(k) or (["PERS-02", "WORLD-15"] if k.startswith(("xv_", "xp_")) else [])
+        for r in rows:
+            per_row[r][kind] += 1
+        if os.environ.get("L2PERS_SHOW_ALL") or (a != b and (not only or any(k.startswith(o) for o in only))):
+            mark = "==" if a == b else "~=" if kind == "doc" else "!="
+            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:500]}\n      pumpkin: {json.dumps(b, default=str)[:500]}")
+    for r, st in per_row.items():
+        print(f"[l2_pers] {r}: {st['same']} same, {st['doc']} documented, {st['diff']} DIFF")
+    for reason in sorted({DOCUMENTED[k] for k in doc}):
+        print(f"  documented: {reason}")
+    same = len(keys) - len(bad) - len(doc)
+    print(f"[l2_pers] {same}/{len(keys)} checks identical, {len(doc)} documented, {len(bad)} undocumented: {', '.join(bad[:60])}")
+    return {"cases": len(keys), "mismatches": len(bad)}

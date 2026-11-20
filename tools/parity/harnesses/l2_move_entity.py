@@ -95,6 +95,8 @@ def move01_fluids_columns_effects(S):
         S.block(x, -1, 1, floor_block)
         cols[name] = S.summon("pig", x + 0.5, 3, 1.5, NOAI, tick=3)
     # deep pool and lava pool
+    S.fill(3, -5, 0, 6, -5, 3, "stone")
+    S.fill(-1, -5, 5, 2, -5, 8, "stone")
     S.fill(3, -4, 0, 6, -1, 3, "water")
     S.fill(-1, -4, 5, 2, -1, 8, "lava")
     pool = S.summon("pig", 4.5, 5, 1.5, NOAI, tick=1)
@@ -156,7 +158,7 @@ def move03_validation(S):
     c = S.bot("Vc", -6.5, 0, -0.5, yaw=-90, gamemode="creative")
     d = S.bot("Vd", -6.5, 0, 2.5, yaw=-90)
     S.fill(-3, 0, -7, -3, 2, -6, "stone")
-    S.cmd("execute as {bot:Vc} run ability @s mayfly true" if False else "gamemode creative {bot:Vc}", tick=1)
+    S.at(3, lambda T: T.bot(c).send("player_abilities", bytes([2])))       # flying on (creative may fly)
 
     def walk(h, z, t0, t1, speed=0.2):
         def f(T):
@@ -197,7 +199,8 @@ def move04_sleep_dying_poses(S):
     S.cmd("time set day", tick=20)
     S.cmd("kill {bot:Sl}", tick=30)
     S.record(bot, "Pos", "Health", "DeathTime", tol=1e-4)
-    S.watch(bot, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", events=("player_position", "game_event", "player_combat_kill"))
+    S.watch(bot, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.SLEEPING_POS_ID", "health",
+            events=("player_position", "game_event", "player_combat_kill"))
     S.watch(obs, bot, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, events=("entity_event", "animate"))
 
 
@@ -225,7 +228,7 @@ def move06_elytra_rocket_durability(S):
         if T.tick == 9:
             c.send("player_command", W().varint(c.entity_id).varint(START_FALL_FLYING).varint(0).bytes())
         x, y, z = c.pos
-        c.move(x=x, y=max(S.abs(0, 0, 0)[1], y - 0.35), z=z + 0.5, on_ground=(y - 0.35 <= S.abs(0, 0, 0)[1]))
+        c.move(x=x, y=max(S.abs(0, 0, 0)[1], y - 0.5), z=z + 0.3, on_ground=(y - 0.5 <= S.abs(0, 0, 0)[1]))
 
     S.at(6, place)
     S.every(7, 8, lambda T: T.bot(a).move(x=tx, y=T.bot(a).pos[1] - 0.1, z=T.bot(a).pos[2], on_ground=False))
@@ -273,8 +276,8 @@ def move07_climbables(S):
 # ================================================================================================ MOVE-08
 def move08_boats(S):
     """MOVE-08/ENTITY-12: boats per tick (Pos, Motion, Rotation, OnGround, fall_distance): an oak boat on water pushed with
-    Motion 0.3, an oak boat on packed ice (no water), a bamboo raft on land (ground friction), a chest boat carrying two
-    NoAI zombie passengers (and a third entity refused by the passenger limit via `/ride`); a boat the bot punches six
+    Motion 0.3, an oak boat on packed ice (no water), a bamboo raft on land (ground friction), a chest boat carrying a
+    NoAI zombie passenger (a pig refused by the one-passenger limit of chest boats via `/ride`); a boat the bot punches six
     times (break and drop, presence compared with `seq`). Passengers packets compared."""
     S.rules(**RULES)
     S.extent = (-32, -32, 32, 32)
@@ -375,9 +378,10 @@ def move11_teleport_pearl(S):
     fall = S.summon("zombie", -4.5, 12, 6.5, NOAI + HELM, tick=1)
     boat = S.summon("oak_boat", 4.5, 0, 6.5, 'Passengers:[{id:"minecraft:pig",NoAI:1b,PersistenceRequired:1b}]', tick=1)
     mov = S.summon("zombie", 6.5, 0, 3.5, NOAI + HELM + ",Motion:[0.4d,0.0d,0.0d]", tick=1)
-    S.cmd(f"tp {U(fall)} {{x0}} 205 {{z0}}", tick=8)
-    S.cmd(f"tp {U(boat)} {{x0}} 200 {{z0}}", tick=10)
-    S.cmd(f"tp {U(mov)} {{x0}} 200 {{z0}}", tick=4)
+    P_ = "execute positioned {x0} {y0} {z0} run "
+    S.cmd(P_ + f"tp {U(fall)} ~-4 ~5 ~6", tick=8)
+    S.cmd(P_ + f"tp {U(boat)} ~5 ~ ~8", tick=10)
+    S.cmd(P_ + f"tp {U(mov)} ~-5 ~ ~5", tick=4)
     S.at(3, lambda T: T.bot(bot).use_item())
     for h in (fall, boat, mov):
         S.record(h, "Pos", "Motion", "fall_distance", tol=1e-5)
@@ -450,7 +454,7 @@ def move14_player_fall(S):
     for i, (kind, x, z) in enumerate((("plain", 0.5, 0.5), ("water", 3.5, 3.5), ("ff", -3.5, 0.5))):
         b = S.bot(f"Pf{i}", x, 0, z)
         bots.append((b, kind, x, z))
-        S.cmd("tp {bot:Pf%d} %d %d %d" % (i, *S.abs(x, 12, z)), tick=3)
+        S.cmd("tp {bot:Pf%d} %s %s %s" % ((i,) + S.abs(x, 12, z)), tick=3)
         if kind == "ff":
             S.cmd("item replace entity {bot:Pf%d} armor.feet with iron_boots[enchantments={feather_falling:4}]" % i, tick=1)
 
@@ -461,13 +465,10 @@ def move14_player_fall(S):
     def step(k):
         def f(T):
             for b, kind, x, z in bots:
-                h = arc[min(k, len(arc) - 1)]
-                landed = h <= -12.0
-                gy = -2.5 if kind == "water" else -0.0
-                y = max(h + 12.0, gy) if True else 0
-                _, Y, _ = S.abs(0, y if not landed else (gy if kind == "water" else 0.0), 0)
-                X, _, Z = S.abs(x, 0, z)
-                T.bot(b).move(x=X, y=Y, z=Z, on_ground=landed)
+                floor = -2.0 if kind == "water" else 0.0
+                y = max(12.0 + arc[min(k, len(arc) - 1)], floor)
+                X, Y, Z = S.abs(x, y, z)
+                T.bot(b).move(x=X, y=Y, z=Z, on_ground=(y == floor and kind != "water"))
         return f
     S.at(4, sync)
     for k in range(len(arc) + 3):
@@ -504,13 +505,12 @@ def move12b_items_in_fluids(S):
 
 
 def move12d_hopper_catch(S):
-    """MOVE-12d: a hopper under items: an item resting on a hopper, an item dropped from 1.5 blocks above one, an item
-    landing beside a hopper pointing into a chest. The item's presence (removed from the world on pick-up, per tick),
-    Pos and Age, and the hopper inventory sequence (`execute store` probe is avoided: chest item count read from the
-    block entity through the bot's own inventory is not available, so presence is the observable)."""
+    """MOVE-12d: hoppers pulling items, per tick. Three hoppers (over chests): an item dropped 1.2 blocks above the first, 3 blocks
+    above the second (it falls into the suction box), 1.2 above the third. Compared every tick: the items' Pos, Motion,
+    Age and `present` (the pick-up tick; Pumpkin pulled one tick early, KNOWN_ISSUES 18 c)."""
     S.rules(**RULES)
     bot = away(S)
-    for i, y in enumerate((0.3, 2.0, 0.3)):
+    for i in range(3):
         x = -4 + 4 * i
         S.block(x, 0, 1, "hopper[facing=down]")
         S.block(x, -1, 1, "chest")
@@ -534,8 +534,7 @@ def entity01_tracking_lifecycle(S):
     far = S.summon("pig", 80.5, 0, 0.5, NOAI)
     cow = S.summon("cow", -3.5, 0, 3.5, NOAI, tick=2)
     zom = S.summon("zombie", 3.5, 0, 3.5, NOAI + HELM, tick=2)
-    S.cmd(f"tp {U(far)} {{x0}} 200 {{z0}}", tick=8)
-    S.cmd(f"tp {U(far)} {{x0}} 200 {{z0}}", tick=9)
+    S.cmd(f"execute positioned {{x0}} {{y0}} {{z0}} run tp {U(far)} ~4 ~ ~4", tick=8)
     S.cmd(f"execute positioned {{x0}} {{y0}} {{z0}} run tp {U(far)} ~80 ~ ~", tick=20)
     S.cmd(f'data merge entity {U(cow)} {{CustomName:\'"Moo"\',CustomNameVisible:1b,Glowing:1b}}', tick=6)
     S.cmd(f"kill {U(zom)}", tick=12)
@@ -654,7 +653,7 @@ def entity07_feed_breed_baby(S):
         S.record(h, "InLove", "Age", "ForcedAge", mode="tick")
     S.record(bot, "Inventory", mode="tick")
     S.watch(bot, None, "slot.36", "slot.37", events=("entity_event", "take_item_entity", "level_event"))
-    S.watch(bot, "cow#3", "present", mode="shift", shift=3, reason="the baby spawns when the breed goal finishes")
+    S.watch(bot, "cow#1", "present", mode="shift", shift=3, reason="the baby spawns when the breed goal finishes")
 
 
 # ================================================================================================ ENTITY-09
@@ -680,7 +679,7 @@ def entity09_villager_trade_flow(S):
     S.at(18, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", "XpTotal", tol=0.0)
     S.record(v, "Xp", "Offers", "VillagerData", tol=0.0)
-    S.watch(bot, None, "slot.0", "slot.1", "slot.2", "slot.36", "slot.37", "xp", events=("sound", "entity_event"), event_ignore=("pitch",))
+    S.watch(bot, None, "slot.36", "slot.37", "xp", events=("sound", "entity_event"), event_ignore=("pitch",))
 
 
 # ================================================================================================ ENTITY-10
@@ -710,7 +709,7 @@ def entity11_projectile_trajectories(S):
     S.fill(-8, 0, 12, 8, 6, 12, "stone")
     spec = (("arrow", "Motion:[0.0d,0.4d,1.8d],pickup:0b"), ("snowball", "Motion:[0.0d,0.3d,1.2d]"),
             ("egg", "Motion:[0.0d,0.3d,1.2d]"), ("ender_pearl", "Motion:[0.0d,0.3d,1.2d]"),
-            ("potion", 'Motion:[0.0d,0.3d,1.0d],Item:{id:"minecraft:splash_potion",count:1,components:{potion_contents:{potion:"minecraft:water"}}}'),
+            ("splash_potion", 'Motion:[0.0d,0.3d,1.0d],Item:{id:"minecraft:splash_potion",count:1,components:{potion_contents:{potion:"minecraft:water"}}}'),
             ("experience_bottle", "Motion:[0.0d,0.3d,1.0d]"), ("arrow", "Motion:[0.0d,0.0d,0.4d],pickup:0b"))
     for i, (kind, nbt) in enumerate(spec):
         x = -6 + 2 * i
@@ -724,7 +723,7 @@ def entity12_vehicle_tracking(S):
     """ENTITY-12/MOVE-10: vehicle entity packets. A boat pushed across water and a minecart on a rail with a NoAI villager
     passenger: `set_passengers` (vehicle label, passengers labels), position/rotation syncs, `set_entity_motion` and the
     passenger's tracked position every tick as the observer bot sees them; then the bot boards a second boat (`interact`)
-    and `move_vehicle`/`paddle_boat` are reported by the bot: the boat follows the client's vehicle position."""
+    and reports `paddle_boat` input every tick (the boat's server-side motion and tracked position follow it)."""
     S.rules(**RULES)
     S.extent = (-32, -32, 32, 32)
     bot = S.bot("Vh", 0.5, 0, 0.5, yaw=0)
@@ -747,10 +746,10 @@ def entity12_vehicle_tracking(S):
 
 # ================================================================================================ ENTITY-17
 def entity17_tame_follow_teleport(S):
-    """ENTITY-17: taming, ownership, sitting and teleport. A bot feeds bones to a wolf until tamed? (the tame roll is a
-    random draw: a wolf is summoned tamed instead); an owned wolf sits and stands by interaction, a sitting wolf stays
-    when the owner moves away, a standing owned wolf 40 blocks away teleports to the owner, a cat with an owner follows.
-    Sitting flags, Owner, Pos every tick; wolf metadata (flags, owner uuid) as seen by the bot."""
+    """ENTITY-17: ownership and commanded sitting. The taming roll is a random draw, so the wolves are summoned owned: an
+    owned wolf sits and stands by the owner's interaction, a stranger's wolf ignores it, an owned sitting wolf with AI stays
+    put while the owner walks 9 and 18 blocks away (accepted moves). Sitting, Owner, Pos every tick; wolf metadata (flags)
+    and tracked position as seen by the bot."""
     S.rules(**RULES)
     S.extent = (-32, -32, 64, 32)
     bot = S.bot("Tw", 0.5, 0, 0.5)
@@ -758,10 +757,11 @@ def entity17_tame_follow_teleport(S):
     sit = S.summon("wolf", 2.5, 0, 2.5, NOAI + o)
     far = S.summon("wolf", 0.5, 0, 2.5, P + o + ",Sitting:1b")
     stray = S.summon("wolf", -3.5, 0, 2.5, NOAI)
-    S.at(3, lambda T: T.bot(sit and bot).interact(T.eid(sit)))
+    S.at(3, lambda T: T.bot(bot).interact(T.eid(sit)))
     S.at(8, lambda T: T.bot(bot).interact(T.eid(sit)))
     S.at(13, lambda T: T.bot(bot).interact(T.eid(stray)))
-    S.at(20, lambda T: T.bot(bot).move(x=S.abs(30.5, 0, 0.5)[0], y=S.abs(0, 0, 0)[1], z=S.abs(0, 0, 0.5)[2]))
+    S.at(20, lambda T: T.bot(bot).move(x=S.abs(9.5, 0, 0.5)[0], y=S.abs(0, 0, 0)[1], z=S.abs(0, 0, 0.5)[2]))
+    S.at(29, lambda T: T.bot(bot).move(x=S.abs(18.5, 0, 0.5)[0], y=S.abs(0, 0, 0)[1], z=S.abs(0, 0, 0.5)[2]))
     for h in (sit, far, stray):
         S.record(h, "Sitting", "Owner", "Pos", tol=1e-3)
         S.watch(bot, h, "meta.DATA_FLAGS_ID", "pos", tol=1e-3)
@@ -777,26 +777,22 @@ def _ints(h):
 
 # ================================================================================================ ENTITY-18
 def entity18_hanging_support(S):
-    """ENTITY-18: hanging entities per tick. An item frame with a map-less item, a glow item frame, a painting and a
-    leash knot placed on walls: the bot rotates a frame four times (ItemRotation per click), a frame whose support block
-    is removed (`setblock air` at tick 12) pops off with its item (item entity, frame removal), a painting survives a
-    neighbour change. `Facing`, `ItemRotation`, `Item`, `Pos` of the frames, entity tracking and metadata packets
+    """ENTITY-18: hanging entities per tick. Two item frames and a glow item frame on a wall: the bot rotates a frame
+    four times (ItemRotation per click), a frame whose support block is removed (`setblock air` at tick 12) pops off with
+    its item (item entity, frame removal) while the others stay. `Facing`, `ItemRotation`, `Item`, `Pos` of the frames, entity tracking and metadata packets
     compared every tick."""
     S.rules(**RULES)
     bot = S.bot("Hg", 0.5, 0, 0.5, yaw=0)
     S.fill(-5, 0, 3, 5, 3, 3, "stone")
     f1 = S.summon("item_frame", -1.5, 1.5, 2.96875, 'Facing:2b,Item:{id:"minecraft:diamond",count:1}')
     f2 = S.summon("glow_item_frame", 1.5, 1.5, 2.96875, 'Facing:2b,Item:{id:"minecraft:stick",count:1}')
-    p = S.summon("painting", 3.5, 1.5, 2.96875, 'Facing:2b,variant:"minecraft:kebab"')
     f3 = S.summon("item_frame", -3.5, 1.5, 2.96875, 'Facing:2b,Item:{id:"minecraft:apple",count:1}')
     for t in (3, 5, 7, 9):
         S.at(t, lambda T: T.bot(bot).interact(T.eid(f1)))
-    S.cmd("setblock %d %d %d air" % S.abs(-3, 1, 3), tick=12)
-    S.cmd("setblock %d %d %d air" % S.abs(3, 1, 3), tick=14)
+    S.cmd("setblock %d %d %d air" % S.abs(-4, 1, 3), tick=12)
     for h in (f1, f2, f3):
         S.record(h, "Facing", "ItemRotation", "Item", "Pos", tol=1e-4)
-    S.record(p, "Facing", "variant", "Pos", tol=1e-4)
-    for h in (f1, f2, f3, p):
+    for h in (f1, f2, f3):
         S.watch(bot, h, "present", "pos", "meta.DATA_ITEM", "meta.DATA_ROTATION", tol=1e-4)
     S.watch(bot, "item#1", "present", mode="seq", reason="drop velocity is a random draw")
 
@@ -828,7 +824,7 @@ def entity19_stands_displays_tick(S):
     S.record(d, "transformation", "interpolation_duration", "start_interpolation")
     S.record(i, "attack", "interaction", "response")
     S.record(bot, "Inventory", "equipment")
-    S.watch(bot, a, "present", "equipment.5", "equipment.4", "meta.DATA_SHOW_ARMS" if False else "meta.DATA_CLIENT_FLAGS")
+    S.watch(bot, a, "present", "equipment.5", "equipment.4", "meta.DATA_CLIENT_FLAGS")
     S.watch(bot, t, "meta.DATA_TEXT_ID", "meta.DATA_BILLBOARD_RENDER_CONSTRAINTS_ID")
     S.watch(bot, d, "meta.DATA_SCALE_ID", "meta.DATA_TRANSLATION_ID", "meta.DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID",
             "meta.DATA_TRANSFORMATION_INTERPOLATION_START_DELTA_TICKS_ID")

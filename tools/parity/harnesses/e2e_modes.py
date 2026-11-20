@@ -163,9 +163,9 @@ def session(s):
         time.sleep(2.0)                                   # 40 ticks
         names = {e[1] for e in b.log}
         obs["play_packets"] = sorted(names - NOISE)
-        # chat: message, timestamp, salt, no signature, acknowledged offset 0, 20-bit ack bitset
+        # chat: message, timestamp, salt, no signature, acknowledged offset 0, 20-bit ack bitset, checksum byte
         n0 = len(b.log)
-        b.send("chat", W().string(MSG).i64(int(time.time() * 1000)).i64(0).bool(False).varint(0).raw(b"\x00\x00\x00").bytes())
+        b.send("chat", W().string(MSG).i64(int(time.time() * 1000)).i64(0).bool(False).varint(0).raw(b"\x00\x00\x00\x00").bytes())
         time.sleep(1.2)
         needle = MSG.encode().hex()
         obs["chat_echo"] = any(e[1] in ("player_chat", "disguised_chat", "system_chat") and isinstance(e[3], str) and needle in e[3]

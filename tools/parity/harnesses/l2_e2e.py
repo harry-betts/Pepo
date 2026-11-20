@@ -24,6 +24,10 @@ sequence, armour reduction, creeper explosion damage, wolf owner, breeding), E2E
 and dragon/crystal counts, end portal activation), E2EX-05 (multiplayer: hand-over, relog persistence, team/score
 feedback, join/leave lines), E2EX-07 (datapack: functions, recipe/loot/advancement feedback, command block).
 E2EX-06 and E2EX-08 have their own harnesses: `e2e_import` and `l2_e2e_modes`.
+Rig notes: both servers run with allow-flight (the bot never simulates ground physics, vanilla would kick it for floating)
+and max-players 200 (the login payload carries it), respawn_radius 0 and a fixed world spawn (the first-join position is
+otherwise drawn from the world random), stray item entities from the vanilla terrain the platform fill clears are removed
+before each measured drop, and natural regeneration / sunlight burning are off where a health value is compared.
 Not covered (needs a richer bot): villager trading, bow/shield, elytra flight, dialogs.
 
 Run: python3 tools/parity/parity.py l2_e2e        (about 12-15 minutes: two sequential server runs)
@@ -56,6 +60,11 @@ NOISE = {"keep_alive", "ping", "set_time", "move_entity_pos", "move_entity_pos_r
 # (row, check) -> reason. Only differences understood and recorded in KNOWN_ISSUES.md / DEVIATIONS.md belong here.
 DOCUMENTED = {
     ("E2E-02", "ann_add_entity_for_ben"): "docs/parity/round/perf22.md: vanilla 26.3 does not send the first joiner's add_entity to the second joiner in this rig, Pumpkin does",
+    ("E2E-01", "join_packet_order"): "DEVIATIONS.md 'join packet order (l2_e2e)': Pumpkin sends player_info_update/ticking_state/ticking_step early and set_health before player_position",
+    ("E2E-01", "login_payload_after_entity_id"): "DEVIATIONS.md 'enforcesSecureChat in login (l2_e2e)': Pumpkin always sends true so the client does not show the unsigned-chat popup; the rest of the payload is identical",
+    ("E2EX-04", "arrival_pos"): "KNOWN_ISSUES.md 'portals (BLOCK-13 / DIMN-01)': entity transfer / destination search (PortalForcer) is not compared and differs",
+    ("E2EX-07", "datapack_list"): "DEVIATIONS.md 'command suggestions (CMD-09 / GAME-02)': Pumpkin's own `pumpkin-unit-test` pack is enabled by default",
+    ("E2EX-07", "advancement_revoke"): "DEVIATIONS.md 'advancement command and data pack advancements (l2_e2e)': /advancement only addresses the built-in advancements",
 }
 
 NO_ANSWER = re.compile(r"Unknown or incomplete|Incorrect argument|Unknown (command|rule|item|block|entity)|Expected|Invalid|Unrecognised|Unrecognized", re.I)
@@ -109,6 +118,23 @@ def count(c, sel):
     c.cmd(f"execute store result score #n l2n if entity {sel}")
     time.sleep(0.2)
     return q(c, "scoreboard players get #n l2n")
+
+
+def dedupe(seq):
+    """Consecutive duplicates removed: vanilla re-sends the clicked and the adjacent block after every use_item_on (ack
+    updates), Pumpkin only sends changes; the state ids the client ends up with are what is compared."""
+    out = []
+    for x in seq:
+        if not out or out[-1] != x:
+            out.append(x)
+    return out
+
+
+def clear_items(c):
+    """Remove stray item/xp entities (the vanilla terrain around the platform drops items when the fill clears it)."""
+    c.cmd("kill @e[type=item]")
+    c.cmd("kill @e[type=experience_orb]")
+    time.sleep(0.4)
 
 
 def packets(b, names, start=0):
@@ -166,7 +192,7 @@ def connect_raw(c, name):
 
 
 def chat(b, msg):
-    b.send("chat", W().string(msg).i64(int(time.time() * 1000)).i64(0).bool(False).varint(0).raw(b"\x00\x00\x00").bytes())
+    b.send("chat", W().string(msg).i64(int(time.time() * 1000)).i64(0).bool(False).varint(0).raw(b"\x00\x00\x00\x00").bytes())
 
 
 def sprint_wait(c, ticks):
@@ -185,6 +211,29 @@ def sprint_wait(c, ticks):
 
 def player_state(c, who, keys=("Pos", "Health", "foodLevel", "XpLevel", "Inventory", "playerGameType", "Dimension")):
     return {k: data_entity(c, who, k) for k in keys}
+
+
+class _FlyPerf:
+    """perf shim: the same Server with allow-flight (vanilla kicks a bot that stands without sending ground packets) and
+    the same max-players on both servers."""
+
+    def __init__(self, perf):
+        self._perf = perf
+
+    def Server(self, *a, **k):  # noqa: N802
+        k["props"] = dict(k.get("props") or {}, **{"allow-flight": "true", "max-players": "200"})
+        return self._perf.Server(*a, **k)
+
+    def __getattr__(self, name):
+        return getattr(self._perf, name)
+
+
+class L2Ctx(es.Ctx):
+    def __init__(self, perf, lab, kind):
+        super().__init__(_FlyPerf(perf), lab, kind)
+        self.cmd("gamerule respawn_radius 0")
+        self.cmd("setworldspawn 0 100 0")
+        time.sleep(0.5)
 
 
 # ------------------------------------------------------------------------------------------------ scenarios
@@ -304,8 +353,9 @@ def e2ex_01(c):
     es.clear_inv(c, "Eve")
     out["start"] = player_state(c, "Eve", ("Health", "foodLevel", "foodSaturationLevel", "XpLevel", "Inventory", "playerGameType"))
     c.cmd("time set 6000")
+    c.cmd(f"setblock 1 {Y - 1} 0 grass_block")
     c.cmd(f"setblock 1 {Y} 0 dandelion")
-    time.sleep(0.5)
+    clear_items(c)
     b.look_at(1.5, Y + 0.3, 0.5)
     b.dig(1, Y, 0, face=1, status=0)
     time.sleep(2.0)
@@ -344,7 +394,9 @@ def e2ex_01(c):
     time.sleep(2.0)
     out["sleeping_pos"] = data_entity(c, "Eve", "sleeping_pos")
     time.sleep(6)
-    out["day_after_sleep"] = q(c, "time query day")
+    day = q(c, "time query day")
+    m = re.search(r"at (\d+) tick", day)
+    out["day_after_sleep"] = "morning" if m and int(m.group(1)) < 400 else day   # a few ticks of jitter in the wait
     out["spawn_data"] = [data_entity(c, "Eve", k) for k in ("SpawnX", "SpawnY", "SpawnZ", "respawn")]
     c.cmd("gamerule advance_time false")
     c.cmd("time set 6000")
@@ -352,6 +404,7 @@ def e2ex_01(c):
     es.give(c, "Eve", "cobblestone", 5)
     c.cmd("xp set Eve 5 levels")
     c.cmd("gamerule keep_inventory false")
+    clear_items(c)
     n0 = len(b.log)
     out["kill_feedback"] = q(c, "kill Eve")
     time.sleep(0.8)
@@ -403,8 +456,8 @@ def e2ex_02(c):
     time.sleep(1.0)
     out["lever_state_on"] = state_is(c, 6, Y, 5, "lever[face=wall,facing=east,powered=true]")
     out["lamp_state_on"] = state_is(c, 5, Y, 5, "redstone_lamp[lit=true]")
-    out["lamp_state_ids_seen"] = block_changes(b, (5, Y, 5), n0)
-    out["lever_state_ids_seen"] = block_changes(b, (6, Y, 5), n0)
+    out["lamp_state_ids_seen"] = dedupe(block_changes(b, (5, Y, 5), n0))
+    out["lever_state_ids_seen"] = dedupe(block_changes(b, (6, Y, 5), n0))
     c.cmd(f"setblock 8 {Y} 5 piston[facing=east]")
     n1 = len(b.log)
     c.cmd(f"setblock 8 {Y} 4 redstone_block")
@@ -412,7 +465,7 @@ def e2ex_02(c):
     out["piston_base"] = state_is(c, 8, Y, 5, "piston[extended=true,facing=east]")
     out["piston_head"] = state_is(c, 9, Y, 5, "piston_head[facing=east,short=false,type=normal]")
     out["piston_block_event"] = block_events(b, (8, Y, 5), n1)
-    out["piston_head_state_ids_seen"] = block_changes(b, (9, Y, 5), n1)
+    out["piston_head_state_ids_seen"] = dedupe(block_changes(b, (9, Y, 5), n1))
     c.cmd(f"setblock 12 {Y} 5 chest")
     c.cmd(f"tp Finn 11.5 {Y} 3.5")
     time.sleep(0.8)
@@ -427,6 +480,7 @@ def e2ex_02(c):
     time.sleep(5)
     out["chest_items"] = q(c, f"data get block 12 {Y} 5 Items")
     es.clear_inv(c, "Finn")
+    clear_items(c)
     b.look_at(0.5, Y + 0.2, 5.5)
     b.dig(0, Y, 5, face=1, status=0)
     time.sleep(1.8)
@@ -441,6 +495,9 @@ def e2ex_02(c):
 def e2ex_03(c):
     """Combat: exact sword damage sequence on a NoAI zombie, armour reduction, creeper explosion damage, wolf owner, breeding."""
     out = {}
+    # night (no sunlight burning on the zombie) and no natural regeneration (health is compared 2 s after the damage)
+    c.cmd("time set 18000")
+    c.cmd("gamerule natural_health_regeneration false")
     b = c.bot("Gus", 0.5, 0.5)
     c.cmd("gamemode survival Gus")
     es.clear_inv(c, "Gus")
@@ -514,8 +571,15 @@ def e2ex_03(c):
     time.sleep(9)
     out["cow_count_after_breed"] = count(c, "@e[type=cow]")
     out["baby_cow_present"] = c.test("if entity @e[type=cow,nbt={Age:-24000}]") or c.test("if entity @e[type=cow,nbt={Age:-23999}]")
-    out["parent_ages"] = qs(c, "execute as @e[type=cow,nbt=!{Age:-24000}] run data get entity @s Age")
+    ages = []
+    for line in qs(c, "execute as @e[type=cow,nbt=!{Age:-24000}] run data get entity @s Age"):
+        m = re.search(r"data: (-?\d+)$", line)
+        ages.append(int(m.group(1)) if m else line)
+    # the breeding cooldown is 6000 ticks, counted down while the harness waits (a few ticks of jitter): bucketed
+    out["parent_age_buckets"] = sorted("cooldown" if isinstance(a, int) and 5000 <= a <= 6000 else "baby" if isinstance(a, int) and a < 0 else a for a in ages)
     c.cmd("kill @e[type=!player]")
+    c.cmd("gamerule natural_health_regeneration true")
+    c.cmd("time set 6000")
     c.drop_bot(b)
     return out
 
@@ -600,6 +664,7 @@ def e2ex_05(c):
     for n in ("Iris", "Jack"):
         c.cmd(f"gamemode survival {n}")
         es.clear_inv(c, n)
+    clear_items(c)
     es.give(c, "Iris", "gold_ingot", 3)
     a.hotbar(0)
     a.look(-90, 0)
@@ -612,7 +677,7 @@ def e2ex_05(c):
     out["jack_after_pickup"] = data_entity(c, "Jack", "Inventory")
     out["items_left_in_world"] = count(c, "@e[type=item]")
     out["team_add"] = q(c, "team add reds")
-    out["team_join"] = q(c, "team join reds Iris Jack")
+    out["team_join"] = [q(c, "team join reds Iris"), q(c, "team join reds Jack")]
     out["team_list"] = q(c, "team list reds")
     out["sb_add"] = q(c, "scoreboard objectives add e2e dummy")
     out["sb_set"] = q(c, "scoreboard players set Iris e2e 7")
@@ -674,6 +739,9 @@ def e2ex_07(c):
     (base / "loot_table" / "fixed.json").write_text(json.dumps(
         {"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:diamond",
                                               "functions": [{"function": "minecraft:set_count", "count": 3}]}]}]}))
+    (base / "loot_table" / "table_fn.json").write_text(json.dumps(
+        {"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:emerald"}]}],
+         "functions": [{"function": "minecraft:set_count", "count": 4}]}))
     (base / "advancement" / "tick.json").write_text(json.dumps(
         {"criteria": {"t": {"trigger": "minecraft:tick"}}, "rewards": {"function": "l2:adv"}}))
     c.cmd("reload")
@@ -694,12 +762,15 @@ def e2ex_07(c):
     out["emerald_block"] = c.test(f"if block 33 {Y + 1} 30 emerald_block")
     out["storage_v"] = q(c, "data get storage l2:s v")
     out["storage_list_index"] = q(c, "data get storage l2:s v.l[3]")
+    clear_items(c)
     out["loot_spawn_feedback"] = q(c, f"loot spawn 20 {Y} 20 loot l2:fixed")
     time.sleep(0.5)
     out["loot_item"] = qs(c, "execute as @e[type=item,x=20,y=0,z=20,distance=..200] run data get entity @s Item")
+    clear_items(c)
+    out["loot_table_function_feedback"] = q(c, f"loot spawn 20 {Y} 20 loot l2:table_fn")
     out["recipe_give_feedback"] = q(c, "recipe give Kai l2:dirt_to_diamond")
     out["recipe_take_feedback"] = q(c, "recipe take Kai l2:dirt_to_diamond")
-    out["advancement_test"] = q(c, "advancement test Kai l2:tick")
+    out["advancement_done_selector"] = c.test("if entity Kai[advancements={l2:tick=true}]")
     out["advancement_reward_score"] = q(c, "scoreboard players get #adv calc")
     out["advancement_revoke"] = q(c, "advancement revoke Kai only l2:tick")
     out["function_unknown"] = q(c, "function l2:nope")
@@ -720,7 +791,7 @@ SCENARIOS = [("E2E-01", e2e_01), ("E2E-02", e2e_02), ("E2E-03", e2e_03), ("E2EX-
 # ------------------------------------------------------------------------------------------------ driver
 def run_kind(perf, lab, kind, only):
     res, errs = {}, []
-    c = es.Ctx(perf, lab, kind)
+    c = L2Ctx(perf, lab, kind)
     try:
         for row, fn in SCENARIOS:
             if only and row not in only:

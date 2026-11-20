@@ -4,6 +4,8 @@ use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
 
+use pumpkin_command::argument_types::core::JavaNumber;
+
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::coordinates::vec3::Vec3ArgumentType;
 use crate::command::argument_types::core::float::FloatArgumentType;
@@ -37,7 +39,7 @@ fn send_damage_result(
         TextComponent::translate_cross(
             translation::java::COMMANDS_DAMAGE_SUCCESS,
             translation::bedrock::COMMANDS_DAMAGE_SUCCESS,
-            [TextComponent::text(amount.to_string()), target_name],
+            [TextComponent::text(JavaNumber::java_string(&amount)), target_name],
         ),
         true,
     );

@@ -42,6 +42,8 @@ class Server:
                  "enable-jmx-monitoring": "false", "spawn-monsters": "false", "spawn-animals": "false",
                  "spawn-npcs": "false", "generate-structures": "true", "level-type": "minecraft:normal",
                  "enable-query": "false", "enable-rcon": "false", "sync-chunk-writes": "false"}
+        if os.environ.get("LIVE_ALLOW_FLIGHT"):
+            props["allow-flight"] = "true"
         props.update(extra_props or {})
         (self.dir / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in props.items()))
         self.q = queue.Queue()

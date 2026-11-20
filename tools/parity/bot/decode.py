@@ -423,6 +423,14 @@ def boss_event(b, ctx):
     d = {"action": action}
     if action == 0:
         d["style"] = b.rest().hex()[-14:]      # progress, color, overlay, flags (the name component is cosmetic)
+    elif action == 2:                          # update progress
+        d["progress"] = b.f32()
+    elif action == 4:                          # update style
+        d["color"], d["overlay"] = b.varint(), b.varint()
+    elif action == 5:                          # update flags
+        d["flags"] = b.u8()
+    elif action == 3:
+        b.rest()                               # title component: cosmetic
     return d
 
 
@@ -450,6 +458,61 @@ DECODERS = {f.__name__: f for f in (
     explode, level_event, block_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
     projectile_power, boss_event, waypoint, set_passengers, cooldown, disconnect, player_info_update)}
 DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
+
+
+def map_item_data(b, ctx):
+    """GAME-09: map id, scale, lock flag, decoration count and a digest of the colour patch (the patch is large)."""
+    import hashlib
+    d = {"map": b.varint(), "scale": b.i8(), "locked": b.bool()}
+    if b.bool():
+        decos = []
+        for _ in range(b.varint()):
+            t = b.varint()
+            x, y, r = b.i8(), b.i8(), b.i8()
+            decos.append((t, x, y, r, b.nbt() if b.bool() else None))
+        d["decorations"] = decos
+    cols = b.u8()
+    if cols:
+        rows, x, z = b.u8(), b.u8(), b.u8()
+        n = b.varint()
+        d["patch"] = (cols, rows, x, z, n, hashlib.md5(b.take(n)).hexdigest())
+    return d
+
+
+def _raw(b, ctx):
+    """Packets compared byte for byte (their content is fixed by the command or action that causes them, no entity ids,
+    no clocks): titles, action bar, tab list, scoreboard/team sync, dialogs, stop_sound, spawn position, abilities."""
+    return {"hex": b.rest().hex()}
+
+
+RAW_PACKETS = ("set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text", "stop_sound",
+               "tab_list", "set_default_spawn_position", "set_player_team", "set_objective", "set_score", "set_display_objective",
+               "reset_score", "show_dialog", "clear_dialog", "game_rule_values", "player_abilities", "change_difficulty",
+               "disguised_chat", "set_border_center", "set_border_size", "set_border_lerp_size", "set_border_warning_delay",
+               "set_border_warning_distance", "initialize_border", "delete_chat", "player_info_remove", "block_destruction",
+               "player_rotation", "player_look_at", "container_set_data", "open_screen", "container_close", "recipe_book_remove",
+               "recipe_book_settings", "set_cursor_item", "set_simulation_distance", "set_chunk_cache_radius", "server_links",
+               "set_camera", "player_combat_enter", "player_combat_end", "block_changed_ack")
+DECODERS["map_item_data"] = map_item_data
+for _n in RAW_PACKETS:
+    DECODERS.setdefault(_n, _raw)
+
+
+def _raw(b, ctx):
+    """Whole payload as hex: packets whose exact bytes are the evidence (respawn, spawn position, border, difficulty)."""
+    return {"raw": b.rest().hex()}
+
+
+def set_time(b, ctx):
+    """Absolute game time is a per-server counter (the two servers do not tick the same number of times before a
+    scenario starts): kept as `game_time` so scenarios drop it with `event_ignore=("game_time",)`; the clock states stay."""
+    return {"game_time": b.i64(), "clocks": b.rest().hex()}
+
+
+for _name in ("respawn", "set_default_spawn_position", "change_difficulty", "initialize_border", "set_border_center",
+              "set_border_lerp_size", "set_border_size", "set_border_warning_delay", "set_border_warning_distance"):
+    DECODERS[_name] = _raw
+DECODERS["set_time"] = set_time
 
 
 def decode(name, payload, ctx):
