@@ -2299,9 +2299,15 @@ mod test {
         let hover = show_entity.get_compound("hover_event").unwrap();
         assert_eq!(hover.get_string("action"), Some("show_entity"));
         assert_eq!(hover.get_string("id"), Some("minecraft:pig"));
+        // `UUIDUtil.CODEC` writes the four-int array form
         assert_eq!(
-            hover.get_string("uuid"),
-            Some("6ba1a740-9a3b-4b7c-8f2c-8f5a5c1a0a11")
+            hover.get("uuid"),
+            Some(&pumpkin_nbt::tag::NbtTag::IntArray(vec![
+                0x6ba1_a740_u32 as i32,
+                0x9a3b_4b7c_u32 as i32,
+                0x8f2c_8f5a_u32 as i32,
+                0x5c1a_0a11_u32 as i32,
+            ]))
         );
         assert!(hover.get_compound("entity").is_none());
     }
