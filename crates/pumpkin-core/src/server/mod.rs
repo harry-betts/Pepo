@@ -763,6 +763,22 @@ impl Server {
 
         if let Some(mut nbt_data) = nbt {
             player.read_nbt(&mut nbt_data);
+            // Vanilla `PlayerList.calculateGameModeForNewPlayer`: `force-gamemode` replaces the saved
+            // game mode of a returning player with the world's default game mode.
+            if self
+                .management_hub
+                .settings
+                .force_game_mode
+                .load(Ordering::Relaxed)
+                && player.gamemode.load() != gamemode
+            {
+                player.gamemode.store(gamemode);
+                player
+                    .abilities
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .set_for_gamemode(gamemode);
+            }
             // The data file itself proves this is a returning player. Older Bedrock
             // sessions could persist HasPlayedBefore as false and mask a valid Pos.
             player.has_played_before.store(true, Ordering::Relaxed);

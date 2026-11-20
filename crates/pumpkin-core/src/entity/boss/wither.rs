@@ -162,6 +162,7 @@ impl WitherEntity {
     pub fn make_invulnerable(&self) {
         self.set_invulnerable_ticks(INVULNERABLE_TICKS);
         self.bossbar_progress.store(0.0);
+        self.bossbar_sent_progress.store(0.0);
         self.mob_entity
             .living_entity
             .set_health(self.mob_entity.living_entity.get_max_health() / 3.0);
@@ -294,7 +295,9 @@ impl WitherEntity {
             if !bossbar_players.contains(&uid) {
                 if let Some(p) = players.iter().find(|p| p.gameprofile.id == uid) {
                     let mut bar = self.make_bossbar();
-                    bar.health = progress;
+                    // vanilla `startSeenByPlayer` adds the bar with the event's current progress (what `setProgress`
+                    // last stored), a fresh wither's 0.0, not the value this tick is about to broadcast
+                    bar.health = self.bossbar_sent_progress.load();
                     p.send_bossbar(&bar);
                 }
                 bossbar_players.push(uid);
@@ -413,7 +416,7 @@ impl WitherEntity {
         }
 
         if !entity.is_alive() || self.mob_entity.living_entity.health.load() <= 0.0 {
-            self.remove_all_bossbar(&world);
+            // the bar goes with the entity removal (`on_removed`), after the death animation
             if !self.dropped_loot.swap(true, Ordering::SeqCst) {
                 let pos = entity.block_pos.load();
                 world.drop_stack(&pos, ItemStack::new(1, &Item::NETHER_STAR));
@@ -448,7 +451,8 @@ impl WitherEntity {
                 }
 
                 if !entity.silent.load(Ordering::Relaxed) {
-                    world.sync_world_event(
+                    // vanilla `globalLevelEvent(1023, ...)`: every player in the world hears it
+                    world.sync_global_world_event(
                         WorldEvent::SoundWitherBossSpawn,
                         entity.block_pos.load(),
                         0,

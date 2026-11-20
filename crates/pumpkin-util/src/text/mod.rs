@@ -44,7 +44,7 @@ impl Serialize for TextComponent {
 }
 
 /// The base structure for a text component containing content, style, and children.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub struct TextComponentBase {
     /// The actual content of this component (text, translation, etc.).
@@ -60,6 +60,37 @@ pub struct TextComponentBase {
         deserialize_with = "short_form::components"
     )]
     pub extra: Vec<Self>,
+}
+
+/// Borrowed object form of [`TextComponentBase`] used for serialization.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TextComponentObject<'a> {
+    #[serde(flatten)]
+    content: &'a TextContent,
+    #[serde(flatten)]
+    style: &'a Style,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    extra: &'a Vec<TextComponentBase>,
+}
+
+impl Serialize for TextComponentBase {
+    /// Like vanilla's `ComponentSerialization` codec, a plain unstyled literal without
+    /// siblings is written as a bare string, at every nesting level.
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if let TextContent::Text { text } = &*self.content
+            && self.style.is_empty()
+            && self.extra.is_empty()
+        {
+            return serializer.serialize_str(text);
+        }
+        TextComponentObject {
+            content: &self.content,
+            style: &self.style,
+            extra: &self.extra,
+        }
+        .serialize(serializer)
+    }
 }
 
 impl TextComponentBase {

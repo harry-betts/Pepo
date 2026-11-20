@@ -919,7 +919,8 @@ impl EntityBase for ArrowEntity {
                 let sound_packet = CSoundEffect::new(
                     IdOr::Id(Sound::EntityArrowHit as u16),
                     SoundCategory::Neutral,
-                    &hit_pos,
+                    // vanilla `playSound` at the arrow's own (stepped back) position
+                    &entity.pos.load(),
                     1.0,
                     sound_pitch,
                     0,

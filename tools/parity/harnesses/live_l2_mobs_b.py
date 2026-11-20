@@ -502,7 +502,9 @@ def mob21a_21c_21e_horse_feed_equip(S):
         S.at(4 + 6 * i, lambda T, i=i: T.bot(bot).hotbar(i))
         S.at(5 + 6 * i, lambda T, h=h: (T.bot(bot).look_at_entity(T.eid(h)), T.bot(bot).interact(T.eid(h))))
         handles.append(h)
-        S.record(h, "Health", "Temper", "Age", "Tame")
+        S.record(h, "Temper", "Age", "Tame")
+        # AbstractHorse.aiStep heals 1 HP with random.nextInt(900)==0: a random +1 on either side (observed horse5 at tick 47)
+        S.record(h, "Health", known=KI_RANDOM)
     d = S.summon("donkey", 6.5, 0, 3.5, f"{LOUD},Tame:1b,Owner:{uuid_ints(bot)}")
     c = S.summon("camel", 10.5, 0, 3.5, f"{LOUD},Tame:1b,Owner:{uuid_ints(bot)}")
     S.cmd("item replace entity {bot:%s} hotbar.6 with chest 1" % bn(S, bot), tick=1)
@@ -530,7 +532,8 @@ def mob21d_llama_spit(S):
     hit(S, bot, ll, 5)
     S.record(ll, "@target", mode="shift", shift=30)
     S.watch(bot, "llama_spit#1", "present", mode="ever")
-    S.watch(bot, None, "health", mode="ever")
+    # whether the random-spread spit (LlamaSpit.shoot gaussian spread) actually reaches the bot is a random draw
+    S.watch(bot, None, "health", mode="ever", known=KI_RANDOM)
 
 
 def mob21f_skeleton_trap(S):
@@ -557,9 +560,11 @@ def mob22a_22d_wolf_anger_cat_sit(S):
     tick (NoAI cat; `mobInteract` runs regardless)."""
     S.rules(difficulty="normal", time=DAY)
     floor(S)
-    b1 = S.bot("Wo", -6.5, 0, 0.5, yaw=0)
+    # far from the cat's bot (> 16 blocks): the wolf's chase/bite timing is a random draw (MeleeAttackGoal path recalc delay)
+    # and its sounds must not reach the sound-comparing bot below
+    b1 = S.bot("Wo", -24.5, 0, 0.5, yaw=0)
     tough(S, [b1])
-    wf = S.summon("wolf", -6.5, 0, 2.5, f"{P}")
+    wf = S.summon("wolf", -24.5, 0, 2.5, f"{P}")
     hit(S, b1, wf, 3)
     S.record(wf, "@target", mode="shift", shift=30)
     S.watch(b1, None, "health", mode="ever")
@@ -569,7 +574,8 @@ def mob22a_22d_wolf_anger_cat_sit(S):
     poke(S, b2, ct, 12)
     S.record(ct, "Sitting")
     S.watch(b2, ct, "meta.DATA_FLAGS_ID", "meta.DATA_FLAGS")
-    S.watch(b2, None, events=("sound", "entity_event"), **SND)
+    # a tame cat's ambient sound is `nextInt(4) == 0 ? purreow : ambient` after the random ambient-sound timer
+    S.watch(b2, None, events=("sound", "entity_event"), event_known=("entity.cat.purreow", KI_RANDOM), **SND)
 
 
 def mob22b_22c_wolf_armor_variants_collar(S):
@@ -694,10 +700,13 @@ def mob24c_snow_golem(S):
     poke(S, bot, g, 4)
     S.record(g, "Pumpkin", "Health")
     S.watch(bot, g, "meta.DATA_PUMPKIN_ID")
-    S.watch(bot, "item#1", "present", "meta.DATA_ITEM")
+    # the creative bot picks the pumpkin item up once its pickup delay is over; the item's random pop velocity decides the tick
+    S.watch(bot, "item#1", "present", "meta.DATA_ITEM", known=KI_RANDOM)
     S.watch(bot, None, "slot.36", events=("sound", "sound_entity"), **SND)
-    g2 = S.summon("snow_golem", 10.5, 0, 2.5, f"{P}")
-    S.summon("zombie", 10.5, 0, 10.5, f"{NOAI}")
+    # > 16 blocks from the sound-comparing bot: the first throw tick depends on NearestAttackableTargetGoal's random scan
+    # interval and the golem's random stroll position, so its shoot sounds must not reach that bot
+    g2 = S.summon("snow_golem", -24.5, 0, 2.5, f"{P}")
+    S.summon("zombie", -24.5, 0, 10.5, f"{NOAI}")
     S.record(g2, "@target", mode="shift", shift=30)
     S.watch(bot, "snowball#1", "present", mode="ever", known=KI_RANDOM)
 
@@ -716,12 +725,13 @@ def mob25a_25c_allay_armadillo(S):
     poke(S, bot, a, 4)
     S.record(a, "equipment.mainhand", "DuplicationCooldown")
     S.watch(bot, a, "equipment.mainhand", "pos", tol=1e-6)
-    S.watch(bot, None, "slot.36", events=("sound", "entity_event"), **SND)
+    AMB = ("entity.allay.ambient", "KI live_l2_mobs_b: random AI outcome (ambient sound draw `nextInt(1000) < ambientSoundTime`, Entity.random not reproduced)")
+    S.watch(bot, None, "slot.36", events=("sound", "entity_event"), event_known=AMB, **SND)
     w = watcher(S, 8.5, -3.5, "Ar")
     ar = S.summon("armadillo", 8.5, 0, 2.5, f"{LOUD},scute_time:5")
     S.record(ar, "scute_time", "state", window=(0, 8))
     S.watch(w, "item#1", "present", "meta.DATA_ITEM")
-    S.watch(w, None, events=("sound",), **SND)
+    S.watch(w, None, events=("sound",), event_known=AMB, **SND)
 
 
 def mob25b_bat_roost(S):

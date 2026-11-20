@@ -3425,6 +3425,9 @@ impl LivingEntity {
     }
 
     fn death_sound(&self, entity: &dyn EntityBase) -> Sound {
+        if self.entity.entity_type == &EntityType::PLAYER {
+            return Sound::EntityPlayerDeath;
+        }
         if let Some(sound_source) = entity.get_mob().and_then(|x| x.as_custom_sound())
             && let Some(audio) = sound_source.death_sound()
         {
@@ -4087,7 +4090,10 @@ impl LivingEntity {
             let hurt_yaw = source.map_or(0.0, |source| {
                 let src = source.get_entity().pos.load();
                 let tgt = self.entity.pos.load();
-                (src.z - tgt.z).atan2(src.x - tgt.x).to_degrees() as f32 - self.entity.yaw.load()
+                // Vanilla `(float)(Mth.atan2(zd, xd) * 57.2957763671875 - getYRot())`: that degrees constant is the
+                // float rounding of 180/pi, so a straight-on hit reports 89.99999 rather than 90.
+                ((src.z - tgt.z).atan2(src.x - tgt.x) * 57.295_776_367_187_5
+                    - f64::from(self.entity.yaw.load())) as f32
             });
             let hurt_event = SActorEvent {
                 target_runtime_id: VarULong(entity_id as u64),
@@ -4125,7 +4131,20 @@ impl LivingEntity {
             if let Some(mob) = caller.get_mob() {
                 mob.reset_ambient_sound_time();
             }
-            self.make_voice_sound(caller, self.hurt_sound(caller));
+            // Vanilla `Player.getHurtSound`: the damage type's `effects` pick the player hurt sound.
+            let hurt_sound = if self.entity.entity_type == &EntityType::PLAYER {
+                use pumpkin_data::damage::DamageEffects;
+                match damage_type.effects {
+                    Some(DamageEffects::Drowning) => Sound::EntityPlayerHurtDrown,
+                    Some(DamageEffects::Burning) => Sound::EntityPlayerHurtOnFire,
+                    Some(DamageEffects::Poking) => Sound::EntityPlayerHurtSweetBerryBush,
+                    Some(DamageEffects::Freezing) => Sound::EntityPlayerHurtFreeze,
+                    _ => Sound::EntityPlayerHurt,
+                }
+            } else {
+                self.hurt_sound(caller)
+            };
+            self.make_voice_sound(caller, hurt_sound);
         }
 
         // Full blocks returned early, so `!blocked || damage > 0` always holds here

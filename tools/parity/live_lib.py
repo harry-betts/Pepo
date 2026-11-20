@@ -195,20 +195,21 @@ class Scenario:
             self.records.append((handle, _spec(f, tol, mode, shift, reason, known, window)))
 
     def watch(self, bot, target=None, *fields, tol=0.0, mode="tick", shift=0, reason="", events=(), event_shift=0,
-              event_ignore=(), known="", window=None, event_self=False):
+              event_ignore=(), known="", window=None, event_self=False, event_known=None):
         """Client-visible state of `target` (default: the bot itself) folded from `bot`'s packets: `pos`, `motion`,
         `yaw`, `head_yaw`, `meta.<DATA_NAME>`, `effects`, `attributes.<id>`, `equipment.<slot>`, `present`, and for the
         bot itself `health`, `food`, `saturation`, `xp`, `held`, `slot.<n>`. `events` names packets compared per tick
         as multisets (sound, sound_entity, entity_event, damage_event, hurt_animation, animate, level_particles,
         explode, take_item_entity, ...), each event may move by `event_shift` ticks; `event_ignore` drops decoded fields
         from the comparison (e.g. `("pitch",)` for sounds whose pitch is a random draw). `event_self=True` keeps only events about the watching bot itself (damage_event `entity` field; for scenarios where every bot is
-        only interested in its own events and vanilla does not tell later joiners about earlier bots, debug25). `known="KNOWN_ISSUES #n"` (also on
+        only interested in its own events and vanilla does not tell later joiners about earlier bots, debug25). `event_known=(substring, reason)` marks only the event mismatches whose text contains `substring` as known (a random
+        draw such as an ambient sound) while the others stay strict. `known="KNOWN_ISSUES #n"` (also on
         `record`) marks an open, documented difference: its mismatches are printed as KNOWN and not counted."""
         if isinstance(target, str):              # an entity the bot saw but the scenario did not summon: "<type>#<n>"
             target = Handle(target, None, "seen")
         self.watches.append((bot, target or bot, [_spec(f, tol, mode, shift, reason, known, window) for f in fields]))
         if events:
-            self.events.append((bot, tuple(events), event_shift, known, tuple(event_ignore), event_self))
+            self.events.append((bot, tuple(events), event_shift, known, tuple(event_ignore), event_self, event_known))
 
     def exclude(self, handle, path, reason):
         self.records.append((handle, F(path, mode="random", reason=reason)))
@@ -948,7 +949,7 @@ def compare(scens, V, P):
                 sp = {t: _select(sp_all.get(t, {}), target.label, f.path) for t in ticks}
                 r = compare_series(sv, sp, f, ticks, f"{bh.label} sees {target.label}.{f.path}")
                 (kn if f.known else bad).extend(f"[{f.known}] {x}" if f.known else x for x in r)
-        for bh, names, shift, k, ignore, only_self in s.events:
+        for bh, names, shift, k, ignore, only_self, ek in s.events:
             (_, ev), (_, ep) = folded[("v", bh.label)], folded[("p", bh.label)]
             if only_self:
                 def keep(e, lab=bh.label):
@@ -959,7 +960,13 @@ def compare(scens, V, P):
                 ev = {t: {k2: c for k2, c in d.items() if keep(k2)} for t, d in ev.items()}
                 ep = {t: {k2: c for k2, c in d.items() if keep(k2)} for t, d in ep.items()}
             r = compare_events(ev, ep, names, shift, ticks, f"{bh.label} events", ignore)
-            (kn if k else bad).extend(f"[{k}] {x}" if k else x for x in r)
+            for x in r:
+                if k:
+                    kn.append(f"[{k}] {x}")
+                elif ek and ek[0] in x:
+                    kn.append(f"[{ek[1]}] {x}")
+                else:
+                    bad.append(x)
         report[s.name] = bad
         known[s.name] = kn
     return report, excluded, known

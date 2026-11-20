@@ -1382,7 +1382,12 @@ fn get_operators(server: &Server) -> Vec<OperatorDto> {
 fn get_gamerules(server: &Server) -> Vec<TypedGameRule> {
     let level_data = server.level_info.load();
     let mut rules = Vec::new();
+    // Vanilla lists only the rules enabled by the active feature flags.
+    let minecart_improvements = server.is_feature_enabled("minecraft:minecart_improvements");
     for rule in GameRule::all() {
+        if *rule == GameRule::MaxMinecartSpeed && !minecart_improvements {
+            continue;
+        }
         match level_data.game_rules.get(rule) {
             GameRuleValue::Int(v) => {
                 rules.push(TypedGameRule {

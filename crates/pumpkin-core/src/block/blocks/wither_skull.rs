@@ -19,7 +19,7 @@ use crate::{
 };
 
 pub struct WitherPattern {
-    blocks: [BlockPos; 7],
+    blocks: [BlockPos; 9],
     center: BlockPos,
 }
 
@@ -66,7 +66,11 @@ pub fn find_wither_pattern(world: &Arc<World>, skull_pos: &BlockPos) -> Option<W
                 && world.get_block_state(&under_arm2).is_air()
             {
                 return Some(WitherPattern {
-                    blocks: [center, skull1_pos, skull2_pos, top_middle, arm1, arm2, base],
+                    // the two air cells under the arms are part of vanilla's 3x3 pattern and get their own break event
+                    blocks: [
+                        center, skull1_pos, skull2_pos, top_middle, arm1, arm2, base, under_arm1,
+                        under_arm2,
+                    ],
                     center: base,
                 });
             }
@@ -95,7 +99,7 @@ fn spawn_wither(world: &Arc<World>, pattern: &WitherPattern) {
             BlockFlags::NOTIFY_LISTENERS,
         );
         world.sync_world_event(
-            WorldEvent::ParticlesDestroyBlock,
+            WorldEvent::ParticlesAndSoundDestroyBlock,
             pos,
             i32::from(state_id.as_u16()),
         );

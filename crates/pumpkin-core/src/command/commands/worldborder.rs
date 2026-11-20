@@ -32,11 +32,11 @@ const ERROR_TOO_SMALL: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_WORLDBORDER_SET_FAILED_SMALL,
     translation::java::COMMANDS_WORLDBORDER_SET_FAILED_SMALL,
 );
-const ERROR_TOO_BIG: CommandErrorType<0> = CommandErrorType::new(
+const ERROR_TOO_BIG: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_WORLDBORDER_SET_FAILED_BIG,
     translation::java::COMMANDS_WORLDBORDER_SET_FAILED_BIG,
 );
-const ERROR_TOO_FAR_OUT: CommandErrorType<0> = CommandErrorType::new(
+const ERROR_TOO_FAR_OUT: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_WORLDBORDER_SET_FAILED_FAR,
     translation::java::COMMANDS_WORLDBORDER_SET_FAILED_FAR,
 );
@@ -77,7 +77,7 @@ fn set_size(
             return Err(ERROR_TOO_SMALL.create_without_context());
         }
         if distance > 5.999_996_8e7 {
-            return Err(ERROR_TOO_BIG.create_without_context());
+            return Err(ERROR_TOO_BIG.create_without_context(TextComponent::text("5.9999968E7")));
         }
 
         let speed = (time_in_ticks > 0).then(|| time_in_ticks * 50); // ticks to milliseconds
@@ -142,7 +142,7 @@ fn set_center(source: &CommandSource, center: Vector2<f64>) -> Result<i32, Comma
     }
 
     if center.x.abs() > 2.999_998_4e7 || center.y.abs() > 2.999_998_4e7 {
-        return Err(ERROR_TOO_FAR_OUT.create_without_context());
+        return Err(ERROR_TOO_FAR_OUT.create_without_context(TextComponent::text("2.9999984E7")));
     }
 
     border.set_center(&world, center.x, center.y);
