@@ -6,7 +6,7 @@ import re, subprocess, sys, os, glob
 prev, out = sys.argv[1], sys.argv[2]
 extra = sys.argv[3:]
 WHOLE = {"l2_stru", "l2_world", "l2_pers", "l2_perf", "l2_save", "l2_save_region", "l2_e2e", "l2_e2e_modes", "l2_conn", "e2e_smoke"}
-for f in sorted(glob.glob(f"/tmp/{prev}_*.out")):
+for f in sorted(glob.glob(f".local/parity/queue/{prev}_*.out")):
     h = os.path.basename(f)[len(prev) + 1:-4]
     txt = open(f).read()
     fails = re.findall(r'^  (\w+): \d+ mismatch', txt, re.M)
@@ -20,6 +20,6 @@ for f in sorted(glob.glob(f"/tmp/{prev}_*.out")):
         env["LIVE_ONLY"] = ",".join(fails)
     r = subprocess.run(["systemd-run", "--user", "--scope", "-p", "MemoryMax=6G", "python3", "tools/parity/parity.py", "--show", "60", h],
                        env=env, capture_output=True, text=True, timeout=7200)
-    open(f"/tmp/{out}_{h}.out", "w").write(r.stdout + r.stderr)
+    open(f".local/parity/queue/{out}_{h}.out", "w").write(r.stdout + r.stderr)
     m = re.findall(r'\[%s\] \d+ cases, \d+ mismatches' % h, r.stdout)
     print(h, m[-1] if m else "no result", flush=True)
