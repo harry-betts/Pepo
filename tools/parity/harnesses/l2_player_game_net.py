@@ -118,14 +118,14 @@ DATAPACKS = {
         "data/parity/predicate/p_not_sneak.json": json.dumps({"type": "minecraft:inverted", "term": REF("p_sneak")}),
         "data/parity/predicate/p_any.json": json.dumps({"type": "minecraft:any_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
         "data/parity/predicate/p_all.json": json.dumps({"type": "minecraft:all_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
-        "data/parity/predicate/p_score.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps"},
-                                                           "test": {"min": 5, "max": 10}}),
-        "data/parity/predicate/p_score_hi.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps"},
-                                                              "test": {"min": 11}}),
+        "data/parity/predicate/p_score.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps", "fallback": 0},
+                                                           "range": {"min": 5, "max": 10}}),
+        "data/parity/predicate/p_score_hi.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps", "fallback": 0},
+                                                              "range": {"min": 11}}),
         "data/parity/predicate/p_scores.json": json.dumps({"type": "minecraft:entity_scores", "entity": "this", "scores": {"ps": {"min": 7, "max": 7}}}),
         "data/parity/predicate/p_always.json": json.dumps({"type": "minecraft:random_chance", "chance": 1.0}),
         "data/parity/predicate/p_never.json": json.dumps({"type": "minecraft:random_chance", "chance": 0.0}),
-        "data/parity/predicate/p_const_range.json": json.dumps({"type": "minecraft:int_value_check", "value": 5, "test": {"min": 5, "max": 5}}),
+        "data/parity/predicate/p_const_range.json": json.dumps({"type": "minecraft:int_value_check", "value": 5, "range": {"min": 5, "max": 5}}),
         "data/parity/loot_table/cond.json": json.dumps({"type": "minecraft:chest", "pools": [
             {"rolls": 1, "entries": [
                 {"type": "minecraft:item", "name": "minecraft:stone", "condition": REF("p_sneak")},
@@ -190,7 +190,10 @@ def player02_look_sneak_tp_sync(S):
         k = T.tick - 2
         X, Y, Z = S.abs(0.5 + 0.15 * k, 0, 0.5)
         c.move(x=X, y=Y, z=Z, yaw=5.0 * k, pitch=(k % 7) * 2.0, on_ground=True)
-    S.every(3, 40, walk)
+    # no walk packet around the `/tp` (tick 22): the bot answers the teleport with its own position packet and a second
+    # position before the next `client_tick_end` disconnects it (vanilla `receivedPositionThisTick`), racily on either server
+    S.every(3, 21, walk)
+    S.every(25, 40, walk)
     S.at(6, lambda T: T.bot(a).sneak(True))
     S.at(12, lambda T: T.bot(a).sneak(False))
     S.at(14, lambda T: T.bot(a).sprint(True))
@@ -355,26 +358,26 @@ def game05_predicates_conditions(S):
     S.cmd("scoreboard objectives add ps dummy", tick=0)
     S.cmd(f"scoreboard players set {{bot:{n}}} ps 7", tick=1)
     give(S, bot, "weapon.mainhand", "stick", tick=1)
-    S.at(2, lambda T: T.bot(bot).sneak(True))
-    S.at(3, lambda T: T.bot(bot).sprint(True))
-    S.at(18, lambda T: T.bot(bot).sneak(False))
-    S.at(19, lambda T: T.bot(bot).sprint(False))
+    S.at(12, lambda T: T.bot(bot).sneak(True))
+    S.at(13, lambda T: T.bot(bot).sprint(True))
+    S.at(24, lambda T: T.bot(bot).sneak(False))
+    S.at(25, lambda T: T.bot(bot).sprint(False))
     names = ("p_sneak", "p_sprint", "p_fire", "p_stick", "p_stone", "p_day", "p_night", "p_high", "p_low", "p_overworld", "p_clear",
              "p_rain", "p_not_sneak", "p_any", "p_all", "p_score", "p_score_hi", "p_scores", "p_always", "p_never", "p_const_range")
     ps = [pr(S, i) for i in range(len(names))]
     # first pass at tick 6 (sneaking, sprinting), second at tick 12 (neither)
     for i, (p, nm) in enumerate(zip(ps, names)):
-        M.store(S, p, 14, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, p, 18, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
     ps2 = [pr(S, 30 + i) for i in range(len(names))]
     for i, (p, nm) in enumerate(zip(ps2, names)):
-        M.store(S, p, 24, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, p, 30, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
     # probes of the suspicious predicates one tick earlier and later (tell a tick offset from a wrong evaluation)
     for j, nm in enumerate(("p_sneak", "p_sprint", "p_high", "p_always", "p_clear", "p_stick", "p_not_sneak", "p_all")):
-        M.store(S, pr(S, 60 + j), 10, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
-        M.store(S, pr(S, 75 + j), 12, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
-    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=15)
-    S.cmd(f"item replace entity {{bot:{n}}} weapon.mainhand with air", tick=25)
-    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=26)
+        M.store(S, pr(S, 60 + j), 16, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, pr(S, 75 + j), 20, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=19)
+    S.cmd(f"item replace entity {{bot:{n}}} weapon.mainhand with air", tick=32)
+    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=33)
     S.record(bot, "Inventory", "Pos", tol=1e-3)
     S.watch(bot, bot, "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_POSE")  # sneak / sprint timing of the bot's own flags
     S.watch(bot, None, "slot.36", "slot.37", "slot.38", "slot.39", "slot.40", "slot.41", "slot.42", "slot.43", "slot.44")
@@ -417,7 +420,7 @@ def game06_chat_components(S):
     S.cmd("title {bot:Ca} reset", tick=26)
     for h in (a, b):
         S.watch(h, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text"),
-                event_known=("set_subtitle_text", "NBT compound key order of a two-key component (vanilla hash-map order, Pumpkin insertion order); wire-equivalent"))
+                event_known=("_text", "title/subtitle NBT compound key order of a two-key component (vanilla hash-map order, Pumpkin insertion order); wire-equivalent"))
 
 
 # ================================================================================================ GAME-07

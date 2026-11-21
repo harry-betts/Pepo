@@ -361,6 +361,13 @@ def stru12_locate(S):
     # trilateration probes (round 6): the distance from two more origins pins the position of the found monument /
     # desert pyramid (n = 8..11), so the next run shows which candidate chunk each server picks
     n = len(qs)
+    # biome of the two candidates only Pumpkin accepts (round 7 trace: monument chunk (138,-16), desert pyramid chunk (-188,76)):
+    # does the structure's biome tag hold there on vanilla too (probes 12..)? absolute coordinates, bit-per-probe
+    cands = [("minecraft:has_structure/ocean_monument", 2216, y, -248) for y in (30, 45, 62)] + \
+            [("minecraft:has_structure/desert_pyramid", -3000, y, 1224) for y in (62, 70, 80)]
+    for j, (tag, cx, cy, cz) in enumerate(cands):
+        pb = probe(S, 12 + j, z=6.5 + 0)
+        store(S, pb, 6 + j, f"if biome {cx} {cy} {cz} #{tag}", how="success")
     for j, q in enumerate(("structure minecraft:monument", "structure minecraft:desert_pyramid")):
         for k, off in enumerate(("~2048 ~ ~", "~ ~ ~2048")):
             pp = probe(S, n + 2 * j + k, z=6.5 + 0)

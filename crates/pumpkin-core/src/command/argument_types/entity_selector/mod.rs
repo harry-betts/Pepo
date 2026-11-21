@@ -577,6 +577,9 @@ impl EntitySelectorPredicate {
                 for (adv_id, expected_done) in advancements_map {
                     if let Some(advancement) =
                         Advancement::from_name(adv_id.strip_prefix("minecraft:").unwrap_or(adv_id))
+                            .or_else(|| {
+                                crate::entity::player::advancement::find_dynamic_advancement(adv_id)
+                            })
                     {
                         let is_done = player.has_advancement(advancement);
                         if is_done != *expected_done {

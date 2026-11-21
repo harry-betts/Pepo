@@ -1515,11 +1515,35 @@ impl EntityTracker {
                 }
                 tracked.send_changes(world);
             } else {
+                if let Some(player) = tracked.entity.get_player()
+                    && player.teleport_sync_pending.swap(false, Relaxed)
+                {
+                    let entity = player.get_entity();
+                    tracked.send_move(
+                        entity,
+                        MoveSync::Absolute,
+                        pack_degrees(entity.yaw.load()),
+                        pack_degrees(entity.pitch.load()),
+                        world,
+                    );
+                    entity.last_sent_pos.store(entity.pos.load());
+                }
                 if let Some(living) = tracked.entity.get_living_entity() {
                     crate::entity::attributes::flush_attribute_updates_for_living(living);
                 }
                 if tracked.entity.get_entity().synched_data.is_dirty() {
                     tracked.entity.get_entity().send_dirty_entity_data();
+                }
+                // Vanilla `sendChanges`: the head follows the body in the player's own tick, so the head packet of a
+                // look change comes one tick after the body packet.
+                let player_entity = tracked.entity.get_entity();
+                let head = pack_degrees(player_entity.head_yaw.load());
+                if head != player_entity.last_sent_head_yaw.load(Relaxed) {
+                    tracked.send_to_tracking_players(
+                        &CHeadRot::new(VarInt(tracked.entity_id), head),
+                        world,
+                    );
+                    player_entity.last_sent_head_yaw.store(head, Relaxed);
                 }
             }
         });

@@ -128,6 +128,13 @@ impl CommandExecutor for TeamAddExecutor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
+        if crate::parity_trace() {
+            eprintln!(
+                "[PARITY_TRACE team] add {team_name_owned} existing={} players_in_world={}",
+                scoreboard.get_teams().contains_key(&team_name_owned),
+                world.players.load().len()
+            );
+        }
         if scoreboard.get_teams().contains_key(&team_name_owned) {
             return Err(DUPLICATE_TEAM_ERROR.create_without_context());
         }

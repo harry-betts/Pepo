@@ -40,18 +40,16 @@ impl MultifaceGrowthFeature {
             let placement_directions =
                 self.get_shuffled_directions_except(random, search_direction.opposite());
 
-            // Vanilla marches along the search direction up to `search_range` blocks through air, water and the growth
-            // block itself, trying to place a growth at every step.
-            let mut cur_pos = pos;
-            for _ in 0..self.search_range {
-                cur_pos = cur_pos.offset(search_direction.to_offset());
-                let block_id = GenerationCache::get_block_state(chunk, &cur_pos.0).to_block_id();
-                if !Self::is_air_or_water(chunk, cur_pos) && block_id != self.place_block {
-                    break;
-                }
-                if self.place_growth_if_possible(chunk, cur_pos, random, &placement_directions) {
-                    return true;
-                }
+            // Vanilla loops `search_range` times, but `setWithOffset(pos, direction)` is relative to the origin, not to
+            // the previous step: every iteration tests the same neighbour and a failed attempt consumes no random, so
+            // one attempt is equivalent.
+            let cur_pos = pos.offset(search_direction.to_offset());
+            let block_id = GenerationCache::get_block_state(chunk, &cur_pos.0).to_block_id();
+            if !Self::is_air_or_water(chunk, cur_pos) && block_id != self.place_block {
+                continue;
+            }
+            if self.place_growth_if_possible(chunk, cur_pos, random, &placement_directions) {
+                return true;
             }
         }
 

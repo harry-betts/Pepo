@@ -158,9 +158,8 @@ pub struct LivingEntity {
     pub attributes: RwLock<FxHashMap<u8, AttributeInstance>>,
     /// Attributes changed since the tracker last synced them (vanilla `AttributeMap.attributesToSync`): one packet per tick.
     pub pending_attribute_updates: std::sync::Mutex<Vec<Attributes>>,
-    /// Set by the living tick (`refreshDirtyAttributes`) after the attributes were queued: the tracker sends them on
-    /// its next pass, one tick after the change like vanilla.
-    pub attribute_sync_ready: AtomicBool,
+    /// Attribute changes made in the entity tick; they join `pending_attribute_updates` at the next living tick.
+    pub deferred_attribute_updates: std::sync::Mutex<Vec<Attributes>>,
     /// Modifier ids applied from the current item in each equipment slot.
     /// Used to remove them on unequip without the previous stack.
     equipment_attribute_modifier_ids: std::sync::Mutex<FxHashMap<EquipmentSlot, Vec<(u8, String)>>>,
@@ -411,7 +410,7 @@ impl LivingEntity {
         let mut max_health: f32 = 20.0; // Overridden by attribute base below
         let this = Self {
             pending_attribute_updates: std::sync::Mutex::new(Vec::new()),
-            attribute_sync_ready: AtomicBool::new(false),
+            deferred_attribute_updates: std::sync::Mutex::new(Vec::new()),
             // Populate local attribute instances from the default registry and get initial vars
             attributes: {
                 let mut m = FxHashMap::default();
@@ -750,7 +749,7 @@ impl LivingEntity {
             }
         }
         if !changed.is_empty() {
-            crate::entity::attributes::send_attribute_updates_for_living(self, changed);
+            crate::entity::attributes::send_attribute_updates_deferred(self, changed);
         }
     }
 
@@ -767,7 +766,7 @@ impl LivingEntity {
             self.apply_equipment_slot_attribute_modifiers(slot, stack, &mut touched);
         }
         if !touched.is_empty() {
-            crate::entity::attributes::send_attribute_updates_for_living(self, touched);
+            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
         }
     }
 
@@ -1193,7 +1192,15 @@ impl LivingEntity {
 
     /// Vanilla `refreshDirtyAttributes`: reports every attribute modified since the last refresh.
     fn refresh_dirty_attributes(&self, caller: &dyn EntityBase) {
-        self.attribute_sync_ready.store(true, Relaxed);
+        let deferred = std::mem::take(
+            &mut *self
+                .deferred_attribute_updates
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        if !deferred.is_empty() {
+            crate::entity::attributes::send_attribute_updates_for_living(self, deferred);
+        }
         let updated: Vec<u8> = self
             .attributes
             .write()
