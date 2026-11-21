@@ -55,6 +55,30 @@ impl SculkPatchFeature {
         true
     }
 
+    /// Region entry point: the patch runs on any [`SculkLevel`] (a type-erased 3x3 generation cache for structure pieces).
+    pub fn generate_dyn(
+        &self,
+        level: &mut dyn sculk::SculkLevel,
+        random: &mut RandomGenerator,
+        pos: BlockPos,
+    ) -> bool {
+        if !sculk::can_spread_from(level, pos) {
+            return false;
+        }
+        let mut spreader = SculkSpreader::new_world_gen_spreader();
+        let total_rounds = self.spread_rounds + self.growth_rounds;
+        for round in 0..total_rounds {
+            for _ in 0..self.charge_count {
+                spreader.add_cursors(pos, self.amount_per_charge);
+            }
+            for _ in 0..self.spread_attempts {
+                spreader.update_cursors(level, pos, random, round < self.spread_rounds);
+            }
+            spreader.clear();
+        }
+        true
+    }
+
     /// In-chunk (proto-chunk) generation entry point used during terrain.
     pub fn generate_in_proto_chunk(
         &self,

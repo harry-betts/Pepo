@@ -1615,6 +1615,9 @@ pub struct Entity {
     leash_angular_momentum: AtomicCell<f64>,
     /// Cooldown before entity can mount again after dismounting
     pub riding_cooldown: AtomicI32,
+    /// Spawned while the player packets were handled: vanilla does not tick it in that game tick (set by
+    /// `World::spawn_entity_non_save`, cleared by the entity tick loop).
+    pub skip_next_tick: AtomicBool,
     /// Vanilla `moveDist`, `flyDist` and `nextStep`, which pace step sounds and movement game events.
     pub move_dist: AtomicCell<f32>,
     pub fly_dist: AtomicCell<f32>,
@@ -1920,6 +1923,7 @@ impl Entity {
             leash_angular_momentum: AtomicCell::new(0.0),
 
             riding_cooldown: AtomicI32::new(0),
+            skip_next_tick: AtomicBool::new(false),
             move_dist: AtomicCell::new(0.0),
             fly_dist: AtomicCell::new(0.0),
             next_step: AtomicCell::new(1.0),

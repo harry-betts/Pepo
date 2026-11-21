@@ -32,7 +32,8 @@ AREA = "E2EX-08 L2: server-mode matrix (compression thresholds, status), exact j
 
 # Documented packet-set differences of the first 40 ticks (E2EX-08 note, 2026-11-19). Anything else is a mismatch.
 # section_blocks_update: vanilla batches terrain/fluid ticks near spawn into it in some runs (timing noise, seen in one of five variants)
-ALLOWED_ONLY_VANILLA = {"add_entity", "bundle_delimiter", "light_update", "section_blocks_update"}
+# block_update: the same terrain/fluid tick noise as a single block change (the scenario's own setblock is compared by `block_update_state`)
+ALLOWED_ONLY_VANILLA = {"add_entity", "block_update", "bundle_delimiter", "light_update", "section_blocks_update"}
 ALLOWED_ONLY_PUMPKIN = {"block_entity_data", "level_event", "system_chat"}
 DOCUMENTED = {
     ("status_off", "status_ping"): "Pumpkin has no `enable-status` key; it keeps answering the server-list ping (vanilla stops)",

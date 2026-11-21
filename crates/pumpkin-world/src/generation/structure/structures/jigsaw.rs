@@ -808,6 +808,27 @@ impl StructurePieceBase for PoolElementStructurePiece {
         &mut self.piece
     }
 
+    /// Feature pool elements (the ancient city sculk patches) are placed through the 3x3 region like vanilla's
+    /// `WorldGenRegion`, so a patch spreads over the chunk edges. Template elements keep the single-chunk path.
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        block_registry: &dyn crate::world::WorldPortalExt,
+        random: &mut pumpkin_util::random::RandomGenerator,
+        _seed: i64,
+        _chunk_box: &pumpkin_util::math::block_box::BlockBox,
+    ) -> bool {
+        let Some(feature) = self.element.feature() else {
+            return false;
+        };
+        if let Some(placed_feature) =
+            crate::generation::feature::placed_features::PLACED_FEATURES.get(&feature)
+        {
+            placed_feature.generate_in_region(cache, block_registry, feature, random, self.pos);
+        }
+        true
+    }
+
     fn place(
         &mut self,
         chunk: &mut crate::ProtoChunk,

@@ -210,16 +210,26 @@ impl Player {
         }
 
         // Vanilla `absSnapRotationTo` while awaiting a teleport: look only.
-        if self
+        let pending = self
             .awaiting_teleport
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_some()
-        {
+            .as_ref()
+            .map(|(_, position)| *position);
+        let now = self.tick_counter.load(Ordering::Relaxed);
+        if let Some(position) = pending {
+            // vanilla `updateAwaitingTeleport`: a move packet that comes more than 20 ticks after the last teleport /
+            // accepted move repeats the teleport (new id) instead of being applied
+            if now - self.awaiting_teleport_time.load(Ordering::Relaxed) > 20 {
+                self.awaiting_teleport_time.store(now, Ordering::Relaxed);
+                let entity = self.get_entity();
+                self.request_teleport(position, entity.yaw.load(), entity.pitch.load());
+            }
             // vanilla `absSnapRotationTo`: the tracker reports the new rotation with the next sendChanges
             self.apply_look(requested);
             return ClientMoveOutcome::Ignored;
         }
+        self.awaiting_teleport_time.store(now, Ordering::Relaxed);
 
         let entity = self.get_entity();
         let last_pos = entity.pos.load();

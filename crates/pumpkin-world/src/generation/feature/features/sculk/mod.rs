@@ -193,6 +193,45 @@ impl<T: GenerationCache> SculkLevel for T {
     }
 }
 
+/// The same view for a type-erased cache (the `WorldGenRegion` of a structure piece placed in the 3x3 region).
+pub struct DynCacheSculkLevel<'a>(pub &'a mut dyn GenerationCache);
+
+impl SculkLevel for DynCacheSculkLevel<'_> {
+    fn sculk_get(&self, pos: BlockPos) -> Option<BlockStateId> {
+        Some(GenerationCache::get_block_state(&*self.0, &pos.0))
+    }
+
+    fn sculk_set(&mut self, pos: BlockPos, state: &'static BlockState) {
+        GenerationCache::set_block_state(&mut *self.0, &pos.0, state);
+    }
+
+    fn sculk_is_air(&self, pos: BlockPos) -> bool {
+        GenerationCache::is_air(&*self.0, &pos.0)
+    }
+
+    fn sculk_is_water_source(&self, pos: BlockPos) -> bool {
+        let (fluid, fluid_state) = GenerationCache::get_fluid_and_fluid_state(&*self.0, &pos.0);
+        fluid == Fluid::WATER && fluid_state.is_source
+    }
+
+    fn sculk_is_water(&self, pos: BlockPos) -> bool {
+        let (fluid, _fluid_state) = GenerationCache::get_fluid_and_fluid_state(&*self.0, &pos.0);
+        fluid == Fluid::WATER
+    }
+
+    fn sculk_is_face_sturdy(&self, pos: BlockPos, face: BlockDirection) -> bool {
+        GenerationCache::get_block_state(&*self.0, &pos.0)
+            .to_state()
+            .is_side_solid(face)
+    }
+
+    fn sculk_is_full_cube(&self, pos: BlockPos) -> bool {
+        GenerationCache::get_block_state(&*self.0, &pos.0)
+            .to_state()
+            .is_full_cube()
+    }
+}
+
 // ProtoChunk wrapper for world-gen (bounds-aware) case.
 
 use crate::ProtoChunk;

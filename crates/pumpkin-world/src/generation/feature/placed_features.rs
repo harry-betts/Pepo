@@ -49,6 +49,66 @@ pub enum Feature {
 }
 
 impl PlacedFeature {
+    /// Like [`Self::generate_in_proto_chunk`] for a structure piece placed through the 3x3 region: sculk patches (also
+    /// inside sequences / overlays) spread across the chunk edges and write into the neighbours; every other feature
+    /// runs on the centre chunk.
+    pub fn generate_in_region(
+        &self,
+        cache: &mut dyn GenerationCache,
+        block_registry: &dyn crate::world::WorldPortalExt,
+        feature_name: pumpkin_data::placed_feature::PlacedFeature,
+        random: &mut RandomGenerator,
+        pos: BlockPos,
+    ) -> bool {
+        let Some(feature) = (match &self.feature {
+            Feature::Named(name) => CONFIGURED_FEATURES.get(name),
+            Feature::Inlined(feature) => Some(feature.as_ref()),
+        }) else {
+            return false;
+        };
+        match feature {
+            ConfiguredFeature::SculkPatch(patch) => patch.generate_dyn(
+                &mut super::features::sculk::DynCacheSculkLevel(cache),
+                random,
+                pos,
+            ),
+            ConfiguredFeature::Sequence(sequence) => {
+                for wrapper in &sequence.features {
+                    let (name, placed) = match wrapper {
+                        PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                        PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
+                    };
+                    if !placed.is_some_and(|placed| {
+                        placed.generate_in_region(cache, block_registry, name, random, pos)
+                    }) {
+                        return false;
+                    }
+                }
+                true
+            }
+            ConfiguredFeature::Overlay(overlay) => {
+                let mut any = false;
+                for wrapper in &overlay.features {
+                    let (name, placed) = match wrapper {
+                        PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                        PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
+                    };
+                    if let Some(placed) = placed {
+                        any |= placed.generate_in_region(cache, block_registry, name, random, pos);
+                    }
+                }
+                any
+            }
+            _ => self.generate_in_proto_chunk(
+                cache.get_center_chunk_mut(),
+                block_registry,
+                feature_name,
+                random,
+                pos,
+            ),
+        }
+    }
+
     pub fn generate_in_proto_chunk(
         &self,
         chunk: &mut crate::ProtoChunk,

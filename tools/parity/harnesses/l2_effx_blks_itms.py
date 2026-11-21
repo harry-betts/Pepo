@@ -176,6 +176,7 @@ def effx04_sensory_effects(S):
     S.watch(obs, bot, "effects")
     S.watch(bot, None, "health", "effects", events=("damage_event", "update_mob_effect", "remove_mob_effect"))
     S.record(bot, "Health", tol=1e-4)
+    S.record(bot, "HurtTime", "Fire", "Air", mode="tick", known="PROBE (round 9): hurt cooldown / fire state around the fire-resistant damage commands")
 
 
 def _beacon(S, x, z, levels, nbt, above=None):
@@ -653,6 +654,7 @@ def blks20_break_and_drops(S):
         give(S, bot, "hotbar.0", tool, tick=3 + 8 * i)
         plan(S, bot, [(4 + 8 * i, "hot", 0), (5 + 8 * i, "dig", (x, 0, 5), 2)])
     t = 3 + 8 * len(cells)
+    S.block(-8, -1, 9, "dirt")                # a poppy needs a dirt block: on stone it pops at the first neighbour update (order of the setup)
     S.block(-8, 0, 9, "poppy")
     S.block(-8, 0, 10, "sticky_piston[facing=south,extended=false]")
     S.block(-5, 0, 9, "torch")
