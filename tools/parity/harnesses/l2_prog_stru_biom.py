@@ -529,6 +529,10 @@ def data15_tag_pack_reload(S):
     after enabling it again; the update_tags digest each reload sends. Results stored in probes."""
     S.rules(**RULES)
     bot = S.bot("Dt", 0.5, 0, 0.5)
+    # round 13: the Pumpkin world starts from the level.dat of the FINISHED vanilla run, where this scenario's
+    # `datapack disable` left l2_tags in `DataPacks.Disabled` (no pack tags at all on Pumpkin, even at startup and
+    # after /reload). Enable it again first (a no-op error on vanilla, where it is still enabled at the start).
+    S.cmd('datapack enable "file/l2_tags"', tick=0)
     S.at(1, lambda T: rejoin(T, bot, RawBot, raw={"update_tags": ("tags", 0)}))
     X, Y, Z = S.abs(2, 0, 3)
     S.block(2, 0, 3, "oak_log")

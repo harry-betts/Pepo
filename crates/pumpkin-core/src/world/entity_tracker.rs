@@ -52,17 +52,8 @@ fn syncs_after_tick(name: &str) -> bool {
         || name.ends_with("minecart")
         // entity11: thrown projectiles stay on the post-tick order (round 12 tried the pre-tick order: entity11 went
         // from 18 to 26 mismatches, so it was put back)
-        || matches!(
-            name,
-            "arrow"
-                | "spectral_arrow"
-                | "snowball"
-                | "egg"
-                | "ender_pearl"
-                | "splash_potion"
-                | "lingering_potion"
-                | "experience_bottle"
-        )
+        // thrown projectiles use the pre-tick order (r10 data: vanilla's bot jitters +-1 tick on them, the change
+        // sequence matches; entity11 compares with `shift=1`)
 }
 
 fn encode_pos(value: f64) -> i64 {
@@ -718,6 +709,13 @@ impl TrackedEntity {
                 pumpkin_data::tracked_data::living_entity::DATA_HEALTH_ID,
                 living.health.load(),
             );
+            // vanilla: the constructor's health stays dirty until the first `sendChanges`, so a living entity paired
+            // before its first tracker pass sends the health twice (pairing packet, then the dirty packet)
+            if self.tick_count.load(Relaxed) == 0 && self.entity.get_player().is_none() {
+                living.entity.synched_data.force_dirty(
+                    &pumpkin_data::tracked_data::living_entity::DATA_HEALTH_ID,
+                );
+            }
         }
         if let ClientPlatform::Java(client) = player.client.as_ref() {
             let version = client.wire_version();
@@ -813,6 +811,14 @@ impl TrackedEntity {
                     self.entity.get_entity().entity_type.resource_name,
                     player.gameprofile.name,
                     properties.len()
+                );
+            }
+            // vanilla: the movement speed instance of a fresh mob is dirty until the first `sendChanges`, which sends it
+            // again right after the pairing packet (net05 zombie summoned at tick 1: two identical packets)
+            if self.tick_count.load(Relaxed) == 0 && !properties.is_empty() {
+                crate::entity::attributes::send_attribute_updates_for_living(
+                    living,
+                    vec![Attributes::MOVEMENT_SPEED.clone()],
                 );
             }
             if !properties.is_empty() {
@@ -1540,14 +1546,32 @@ impl EntityTracker {
                     && player.teleport_sync_pending.swap(false, Relaxed)
                 {
                     let entity = player.get_entity();
-                    tracked.send_move(
-                        entity,
-                        MoveSync::Absolute,
-                        pack_degrees(entity.yaw.load()),
-                        pack_degrees(entity.pitch.load()),
-                        world,
-                    );
-                    entity.last_sent_pos.store(entity.pos.load());
+                    let pos = entity.pos.load();
+                    let base = entity.last_sent_pos.load();
+                    let yaw = pack_degrees(entity.yaw.load());
+                    let pitch = pack_degrees(entity.pitch.load());
+                    // vanilla `sendChanges` after a `/tp` of a player: a relative pos+rot packet when the delta fits
+                    // (`player02`: delta [4096,0,0], pitch quantised to 1/256 turn), an absolute sync otherwise
+                    let on_ground = entity.on_ground.load(Relaxed);
+                    let rel = match (
+                        i16::try_from(encode_pos(pos.x) - encode_pos(base.x)),
+                        i16::try_from(encode_pos(pos.y) - encode_pos(base.y)),
+                        i16::try_from(encode_pos(pos.z) - encode_pos(base.z)),
+                    ) {
+                        (Ok(x), Ok(y), Ok(z)) if tracked.was_on_ground.load(Relaxed) == on_ground => {
+                            Some(Vector3::new(x, y, z))
+                        }
+                        _ => None,
+                    };
+                    if let Some(delta) = rel {
+                        tracked.send_move(entity, MoveSync::PosRot(delta), yaw, pitch, world);
+                    } else {
+                        tracked.send_move(entity, MoveSync::Absolute, yaw, pitch, world);
+                        tracked.was_on_ground.store(on_ground, Relaxed);
+                    }
+                    entity.last_sent_yaw.store(yaw, Relaxed);
+                    entity.last_sent_pitch.store(pitch, Relaxed);
+                    entity.last_sent_pos.store(pos);
                 }
                 if let Some(living) = tracked.entity.get_living_entity() {
                     crate::entity::attributes::flush_attribute_updates_for_living(living);
