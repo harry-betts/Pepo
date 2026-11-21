@@ -845,7 +845,15 @@ impl TrackedEntity {
                                 .collect();
                             let packet = CSetEquipment::new(self.entity_id.into(), equipment);
                             if let Ok(data) = client.serialize_packet(&packet) {
-                                client.try_enqueue_packet(data);
+                                client.try_enqueue_packet(data.clone());
+                                // vanilla `LivingEntity.tick` -> `detectEquipmentUpdates` in the first tick: the last
+                                // equipment is empty, so every worn slot is "changed" and sent again right after the
+                                // pairing packet (net05 zombie helmet from NBT)
+                                if self.tick_count.load(Relaxed) == 0
+                                    && self.entity.get_player().is_none()
+                                {
+                                    client.try_enqueue_packet(data);
+                                }
                             }
                         }
                         ClientPlatform::Bedrock(client) => {
@@ -1454,6 +1462,24 @@ impl EntityTracker {
             tracked.last_section_pos.store(new_pos);
             let players = world.players.load();
             tracked.update_players(players.as_ref(), world);
+        }
+    }
+
+    /// Sends the pending entity data and attribute changes of every tracked non-player entity now, without the
+    /// movement sync. The parity probe calls it after a console command: vanilla's frozen server loop flushes
+    /// `sendChanges` in an idle pass right after the command, so its observers see the change in the same tick.
+    pub fn flush_pending_data(&self) {
+        let tracked: Vec<Arc<TrackedEntity>> = self.entity_map.iter().map(|e| e.value().clone()).collect();
+        for tracked in tracked {
+            if tracked.entity.get_player().is_some() {
+                continue;
+            }
+            if let Some(living) = tracked.entity.get_living_entity() {
+                crate::entity::attributes::flush_attribute_updates_for_living(living);
+            }
+            if tracked.entity.get_entity().synched_data.is_dirty() {
+                tracked.entity.get_entity().send_dirty_entity_data();
+            }
         }
     }
 

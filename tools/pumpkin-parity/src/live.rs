@@ -78,6 +78,9 @@ pub fn run(args: &[String]) {
                 "cmd" => {
                     let dispatcher = server.command_dispatcher.load();
                     dispatcher.handle_command(&source, rest);
+                    for w in server.worlds.load().iter() {
+                        w.entity_tracker.flush_pending_data();
+                    }
                 }
                 "tick" => {
                     for _ in 0..rest.parse::<u32>().unwrap() {

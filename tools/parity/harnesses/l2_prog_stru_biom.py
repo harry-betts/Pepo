@@ -271,6 +271,11 @@ def prog04_friendly_fire(S):
     hit(S, a, v, 40)
     S.watch(v, None, "health", mode="shift", shift=1, events=("damage_event", "hurt_animation"), event_self=True, event_shift=1)
     S.record(v, "Health", mode="final")
+    # round 15 probe: the r11 final health differs (18.33 vs 19.04) and the first difference is at tick 20; saturation,
+    # food and exhaustion per tick of both bots tell a regeneration difference from a damage difference
+    S.record(v, "foodSaturationLevel", "foodLevel", "foodExhaustionLevel", mode="tick", tol=1e-4, known="PROBE (round 15): food state around the hits")
+    S.record(a, "foodSaturationLevel", "foodExhaustionLevel", mode="tick", tol=1e-4, known="PROBE (round 15): attacker exhaustion")
+    S.record(v, "Health", mode="tick", tol=1e-4, known="PROBE (round 15): victim health per tick")
 
 
 # ================================================================================================ PROG-05 boss bars
@@ -392,6 +397,12 @@ def stru12_locate(S):
     for j, (cx, cy, cz) in enumerate(sur):
         pb = probe(S, 18 + j, z=6.5 + 0)
         store(S, pb, 6 + (j % 7), f"if biome {cx} {cy} {cz} #minecraft:required_ocean_monument_surrounding", how="success")
+    # round 15: `/place structure` bypasses the start biome predicate (vanilla `PlaceCommand` passes `biome -> true`) but keeps the
+    # structure's own validity checks (monument: `getBiomesWithin(centre, seaLevel, 29)` all in the surrounding tag): success
+    # 0/1 at the two candidate chunks tells whether the start itself is rejected (both servers place into far chunks)
+    for j, (q, px, pz) in enumerate((("minecraft:monument", 2216, -248), ("minecraft:desert_pyramid", -3000, 1224))):
+        pq = probe(S, 40 + j, z=6.5 + 0)
+        store(S, pq, 9 + j, f"run place structure {q} {px} 63 {pz}", how="success")
     for j, (tag, cx, cy, cz) in enumerate(cands):
         pb = probe(S, 12 + j, z=6.5 + 0)
         store(S, pb, 6 + j, f"if biome {cx} {cy} {cz} #{tag}", how="success")

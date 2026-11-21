@@ -877,25 +877,78 @@ def mob13b_shulker_attachment(S):
 
 
 # --------------------------------------------------------------------------------------------- round 3 additions
-def mob29e_cow_loot_xp(S):
-    """MOB-29e. A cow killed by the bot drops loot and an experience orb."""
-    S.rules(difficulty="normal", time=DAY)
-    bot = S.bot("Lc", 0.5, 0, 0.5, yaw=0)
-    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f")
-    S.cmd("item replace entity {bot:Lc} hotbar.0 with diamond_sword 1", tick=1)
+def mob26i_cure_discounts(S):
+    """MOB-26i. A zombie villager that carries offers, gossip and xp is cured (ConversionTime 10, ConversionPlayer = the bot):
+    the cured villager (a new random UUID, selected by position) keeps VillagerData/Xp/Offers, its Gossips gain the curing
+    player's major/minor positive entries (20/25), and the offers get the gossip special price. Recorded by selector."""
+    S.rules(difficulty="normal", time=NIGHT)
+    bot = watcher(S, 0.5, -7.5, "Cd")
+    offers = ('Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:8},sell:{id:"minecraft:book",count:1},maxUses:12,uses:0,'
+              'xp:5,priceMultiplier:0.05f,specialPrice:0,demand:0},{buy:{id:"minecraft:paper",count:24},'
+              'sell:{id:"minecraft:emerald",count:1},maxUses:16,uses:0,xp:2,priceMultiplier:0.05f,specialPrice:0,demand:0}]}')
+    gossips = 'Gossips:[{Type:"minor_negative",Target:[I;11,12,13,14],Value:30},{Type:"trading",Target:[I;21,22,23,24],Value:12}]'
+    S.summon("zombie_villager", 0.5, 0, 2.5,
+             f'{P},NoAI:1b,ConversionTime:10,ConversionPlayer:{uuid_ints(bot)},VillagerData:{{type:"minecraft:plains",'
+             f'profession:"minecraft:librarian",level:2}},Xp:50,{offers},{gossips}')
+    v = S.select("@e[type=villager,x={x0},y={y0},z={z0},distance=..8,limit=1]", "cured")
+    S.record(v, "VillagerData", "Xp", "Offers", "Gossips", mode="changed", window=(3, 40))
+    S.watch(bot, "villager#1", "present", mode="seq")
+
+
+def _cow_kill(S, label, sword, extra="", watch_xp=True):
+    bot = S.bot(label, 0.5, 0, 0.5, yaw=0)
+    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f{extra}")
+    S.cmd("item replace entity {bot:%s} hotbar.0 with %s" % (label, sword), tick=1)
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
+    return bot, c
+
+
+def mob29e_cow_loot_xp(S):
+    """MOB-29e. A cow killed by the bot with a Looting III sword drops loot and an experience orb: the cow is dead,
+    a beef item (at least 1, looting raises the maximum) and an orb appear, the bot collects the orb (its xp changes
+    once, the value 1..3 is random so only the change is compared) and the item slot types after pickup match."""
+    S.rules(difficulty="normal", time=DAY)
+    bot, c = _cow_kill(S, "Lc", "diamond_sword[enchantments={looting:3}]")
+    S.record(c, "Health", "DeathTime", mode="changed")
     S.watch(bot, "item#1", "present", mode="ever")
     S.watch(bot, "experience_orb#1", "present", mode="ever")
+    S.watch(bot, None, "xp", mode="ever")
+    S.watch(bot, c, "present", mode="seq")
+    S.watch(bot, None, events=("take_item_entity",), event_ignore=("amount",))
+
+
+def mob29e_cow_plain_loot(S):
+    """MOB-29e. Same cow killed with a plain sword (no looting): same item/orb presence, death and pickup events."""
+    S.rules(difficulty="normal", time=DAY)
+    bot, c = _cow_kill(S, "Lp", "diamond_sword")
+    S.record(c, "Health", "DeathTime", mode="changed")
+    S.watch(bot, "item#1", "present", mode="ever")
+    S.watch(bot, "experience_orb#1", "present", mode="ever")
+    S.watch(bot, None, "xp", mode="ever")
+    S.watch(bot, c, "present", mode="seq")
 
 
 def mob29f_baby_cow_no_xp(S):
-    """MOB-29f. A baby cow killed by the bot drops no experience orb (loot only if the table allows)."""
+    """MOB-29f. A baby cow killed by the bot drops no experience orb (the bot's xp never changes) and no orb is seen;
+    the baby's beef/leather loot table still drops (item presence compared)."""
     S.rules(difficulty="normal", time=DAY)
-    bot = S.bot("Lb", 0.5, 0, 0.5, yaw=0)
-    c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f,Age:-24000")
-    S.cmd("item replace entity {bot:Lb} hotbar.0 with diamond_sword 1", tick=1)
-    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).attack(T.eid(c))))
+    bot, c = _cow_kill(S, "Lb", "diamond_sword", ",Age:-24000")
     S.watch(bot, "experience_orb#1", "present", mode="ever")
+    S.watch(bot, "item#1", "present", mode="ever")
+    S.watch(bot, None, "xp", mode="ever")
+    S.watch(bot, c, "present", mode="seq")
+
+
+def mob29f_cow_not_killed_by_player(S):
+    """MOB-29f. An adult cow killed by /kill (no player involved) drops its items but no experience orb (xp orbs need
+    a recent player hit)."""
+    S.rules(difficulty="normal", time=DAY)
+    bot = S.bot("Lk", 0.5, 0, 0.5, yaw=0)
+    S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b", label="cowk")
+    S.cmd("kill @e[type=cow,x={x0},y={y0},z={z0},distance=..6]", tick=5)
+    S.watch(bot, "item#1", "present", mode="ever")
+    S.watch(bot, "experience_orb#1", "present", mode="ever")
+    S.watch(bot, None, "xp", mode="ever")
 
 
 def mob28j_evoker_fangs(S):
@@ -993,8 +1046,11 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob12c_dragon_death", mob12c_dragon_death, 260),
     ("mob13a_shulker_closed_armor", mob13a_shulker_closed_armor, 20),
     ("mob13b_shulker_attachment", mob13b_shulker_attachment, 20),
-    ("mob29e_cow_loot_xp", mob29e_cow_loot_xp, 30),
-    ("mob29f_baby_cow_no_xp", mob29f_baby_cow_no_xp, 30),
+    ("mob26i_cure_discounts", mob26i_cure_discounts, 40),
+    ("mob29e_cow_loot_xp", mob29e_cow_loot_xp, 40),
+    ("mob29f_baby_cow_no_xp", mob29f_baby_cow_no_xp, 40),
+    ("mob29e_cow_plain_loot", mob29e_cow_plain_loot, 40),
+    ("mob29f_cow_not_killed_by_player", mob29f_cow_not_killed_by_player, 40),
     ("mob28j_evoker_fangs", mob28j_evoker_fangs, 30),
     ("mob28n_furnace_minecart", mob28n_furnace_minecart, 10),
     ("mob27c_trader_milk", mob27c_trader_milk, 120),

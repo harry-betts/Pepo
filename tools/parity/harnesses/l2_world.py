@@ -327,7 +327,52 @@ def world01_custom_dimensions_flat_debug(S):
             event_known=("event only", "KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08): the teleport into `parity:flat_test` never happens, so no respawn / player_position / game_event follows"))
 
 
+# ================================================================================================ sculk patch statistics
+SCULK_N = 5
+SCULK_TOL = {"sculk": float(os.environ.get("L2WORLD_SCULK_TOL_SCULK", 300)),
+             "sculk_vein": float(os.environ.get("L2WORLD_SCULK_TOL_VEIN", 200)),
+             "sculk_sensor": float(os.environ.get("L2WORLD_SCULK_TOL_SENSOR", 8))}
+
+
+def world_sculk_patch_statistics(S):
+    """WORLD-09 (sculk). `/place feature minecraft:sculk_patch_ancient_city` and `minecraft:sculk_patch_deep_dark` are placed N
+    times each in the live world (a 31x31 box with a deepslate floor and an air cavity per placement, spread out so the patches
+    do not touch); the blocks of each kind are counted with `fill .. replace` and summed per feature. The two servers draw
+    different random numbers, so the sums are compared with a tolerance (L2WORLD_SCULK_TOL_*): a systematic difference (vanilla
+    has about 3x more sculk than Pumpkin in structure and deep dark generation) shows."""
+    S.rules(**RULES)
+    S.extent = (-40, -40, 2 * SCULK_N * 34 + 40, 40)
+    S.bot("Sk", 0.5, 0, 0.5, gamemode="creative")
+    S.cmd("scoreboard objectives add l2s dummy", tick=1)
+    feats = ["minecraft:sculk_patch_ancient_city", "minecraft:sculk_patch_deep_dark"]
+    boxes = []
+    for fi in range(2):
+        for i in range(SCULK_N):
+            cx = 40 + (fi * SCULK_N + i) * 34
+            boxes.append((fi, cx))
+            S.fill(cx - 15, 1, -15, cx + 15, 6, 15, "deepslate")
+            S.fill(cx - 15, 7, -15, cx + 15, 16, 15, "air")
+            S.cmd("place feature %s %d %d %d" % ((feats[fi],) + S.abs(cx, 7, 0)), tick=4 + i)
+    n = 0
+    for fi in range(2):
+        for kind, repl in (("sculk", "dirt"), ("sculk_vein", "air"), ("sculk_sensor", "air")):
+            t = 12 + n
+            S.cmd("scoreboard players set #sum l2s 0", tick=t)
+            for (bf, cx) in boxes:
+                if bf != fi:
+                    continue
+                a, b = S.abs(cx - 15, 1, -15), S.abs(cx + 15, 16, 15)
+                S.cmd("execute store result score #t l2s run fill %d %d %d %d %d %d minecraft:%s replace minecraft:%s"
+                      % (a + b + (repl, kind)), tick=t)
+                S.cmd("scoreboard players operation #sum l2s += #t l2s", tick=t)
+            p = probe(S, n)
+            S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #sum l2s", tick=t)
+            S.record(p, "AbsorptionAmount", mode="final", tol=SCULK_TOL[kind])
+            n += 1
+
+
 SCENARIOS = [
+    ("world_sculk_patch_statistics", world_sculk_patch_statistics, 26),
     ("world16_border_lerp_and_damage", world16_border_lerp_and_damage, 90),
     ("world16_weather_and_daylight", world16_weather_and_daylight, 260),
     ("world12_forceload_lifecycle", world12_forceload_lifecycle, 45),

@@ -183,7 +183,9 @@ def move03_validation(S):
         T.bot(d).move(x=T.bot(d).pos[0], y=T.bot(d).pos[1] + 0.5, z=T.bot(d).pos[2], on_ground=False)
     S.every(5, 20, up)
     for h in (a, b, c, d):
-        S.record(h, "Pos", "OnGround", "Health", tol=1e-3)
+        S.record(h, "Pos", "Health", tol=1e-3)
+        S.record(h, "OnGround", tol=1e-3,
+                 known="one tick of the post-teleport phase of bot B (tick 14): vanilla handles the bot's packets in its idle frozen passes, so the confirm/walk packet order around the rejected jump differs from Pumpkin's in-tick handling (same race as the wall bot)" if h is b else "")
         S.watch(h, None, events=("player_position",))
 
 
@@ -204,7 +206,8 @@ def move04_sleep_dying_poses(S):
     S.record(bot, "Pos", "Health", "DeathTime", tol=1e-4)
     S.watch(bot, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.SLEEPING_POS_ID", "health",
             events=("player_position", "game_event", "player_combat_kill"), event_shift=1)
-    S.watch(obs, bot, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, events=("entity_event", "animate"))
+    S.watch(obs, bot, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, events=("entity_event", "animate"),
+            known="vanilla's headless observer never sees the earlier-joined bot (no entity data at all, KNOWN_ISSUES effx04): only Pumpkin's view exists")
 
 
 # ================================================================================================ MOVE-06
@@ -423,8 +426,10 @@ def move13_xp_orbs_mending_merge(S):
     S.record(big, "Pos", tol=TOL)
     S.record(bot, "equipment", "XpTotal", "XpLevel", "XpP", tol=1e-5)
     S.watch(bot, None, "xp", events=("take_item_entity", "sound"), event_ignore=("pitch",))
-    S.watch(bot, m1, "present", "pos", tol=1e-4)
-    S.watch(bot, m2, "present", "pos", tol=1e-4)
+    S.watch(bot, m1, "present", tol=1e-4)
+    S.watch(bot, m1, "pos", tol=1e-4, known="the vanilla headless bot simulates a still orb (the add packet carries no motion) for one tick of gravity before the first move packet (y 199.91 vs 200.0, KNOWN_ISSUES l2_move_entity round 3)")
+    S.watch(bot, m2, "present", tol=1e-4)
+    S.watch(bot, m2, "pos", tol=1e-4, known="the vanilla headless bot simulates a still orb (the add packet carries no motion) for one tick of gravity before the first move packet (y 199.91 vs 200.0, KNOWN_ISSUES l2_move_entity round 3)")
     for h in (m1, m2):
         S.record(h, "Pos", "Motion", "Value", "Age", "NoGravity", "OnGround", tol=1e-5, known="PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, old, "present")

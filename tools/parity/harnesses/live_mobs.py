@@ -167,7 +167,8 @@ def mob02a_skeleton_shoots_bot(S):
     sk = S.summon("skeleton", 0.5, 0, 10.5, f"{P},equipment:{{{eq('mainhand', 'bow')}}},Rotation:[180f,0f]")
     S.record(bot, "Health", mode="changed")
     S.watch(bot, "arrow#1", "present", mode="ever")
-    S.record(sk, "@target", mode="seq", window=(0, 150))
+    S.record(sk, "@target", mode="seq", window=(0, 150),
+             known="the skeleton drops its target when the bot dies or leaves line of sight, which follows the random arrow hits (bow inaccuracy and charge draws) of this run; the tick at which the bot is finished varies by several ticks")
 
 
 def mob02b_tipped_arrows(S):

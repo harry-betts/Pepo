@@ -3197,27 +3197,26 @@ impl Entity {
         fluids.into_values().collect()
     }
 
+    /// Vanilla `EntityFluidInteraction.CurrentAccumulator.applyTo`.
     fn push_by_fluid(&self, speed: f64, mut push: Vector3<f64>, n: usize) {
-        if push.length_squared() != 0.0 {
-            if n > 0 {
-                push = push * (1.0 / (n as f64));
-            }
-
-            if self.entity_type != &EntityType::PLAYER {
-                push = push.normalize();
-            }
-
-            push = push * speed;
-
-            let velo = self.velocity.load();
-
-            if velo.x.abs() < 0.003 && velo.z.abs() < 0.003 && velo.length_squared() < 0.000_020_25
-            {
-                push = push.normalize() * 0.0045;
-            }
-
-            self.velocity.store(velo + push);
+        // an accumulated current shorter than sqrt(1e-5) is ignored
+        if n == 0 || push.length_squared() < f64::from(1.0e-5_f32) {
+            return;
         }
+        if self.entity_type == &EntityType::PLAYER {
+            push = push * (1.0 / (n as f64));
+        } else {
+            push = push.normalize();
+        }
+        push = push * speed;
+
+        let velo = self.velocity.load();
+        // a nearly still entity gets at least 0.0045 of the current (the bound is the push's own length)
+        if velo.x.abs() < 0.003 && velo.z.abs() < 0.003 && push.length() < 0.0045 {
+            push = push.normalize() * 0.0045;
+        }
+
+        self.velocity.store(velo + push);
     }
 
     fn get_pos_with_y_offset(

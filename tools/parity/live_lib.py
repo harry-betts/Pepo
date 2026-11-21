@@ -52,7 +52,7 @@ UNORDERED_LISTS = ("recipeBook.recipes", "recipeBook.toBeDisplayed")
 
 # Vanilla `AttributeMap` is a HashMap keyed by identity-hashed holders: `attributes` is saved in random order. Compounds
 # of these lists are reordered by their `id` (whole compounds move, nothing is dropped).
-UNORDERED_COMPOUND_LISTS = ("attributes", "active_effects")
+UNORDERED_COMPOUND_LISTS = ("attributes", "active_effects", "Gossips")   # Gossips: a HashMap keyed by target UUID
 
 
 def _sort_compound_lists(flat):
@@ -64,7 +64,8 @@ def _sort_compound_lists(flat):
                 groups.setdefault(i, []).append(k)
         if len(groups) < 2:
             continue
-        order = sorted(groups, key=lambda i: str(flat.get(f"{base}[{i}].id")))
+        order = sorted(groups, key=lambda i: (str(flat.get(f"{base}[{i}].id")), str(flat.get(f"{base}[{i}].Type")),
+                                              [str(flat.get(f"{base}[{i}].Target[{j}]")) for j in range(4)]))
         moved = {}
         for new, old in enumerate(order):
             for k in groups[old]:
@@ -182,6 +183,12 @@ class Scenario:
         tag = "{UUID:[I;" + ",".join(str(i) for i in ints) + "]" + ("," + nbt if nbt else "") + "}"
         self.spawns.append((tick, h, f"summon {etype} {X} {Y} {Z} {tag}"))
         return h
+
+    def select(self, selector, label):
+        """Handle for an entity without a fixed UUID (a villager cured from a zombie villager, a split slime, ...):
+        `selector` (`{x0}`/`{y0}`/`{z0}` expand, relative to the scenario origin; must match one entity, add `limit=1`)
+        is run as `data get entity <selector> <path>` each tick on both servers. Only `record` works on it (no bot view)."""
+        return Handle(f"{label}_{self.idx}", None, "selector", selector)
 
     def at(self, tick, fn):
         """fn(T) runs before tick `tick` is stepped; T.bot(h) is the Bot client, T.eid(h) the entity id on this server,
@@ -673,7 +680,7 @@ class Run:
             if t > s.ticks:
                 continue
             for h, f in s.records:
-                if f.path == "@target":
+                if f.path == "@target" or h.kind == "selector":
                     continue
                 root = f.path.split(".")[0].split("[")[0]
                 if (h.uuid, root) not in pairs:
@@ -685,6 +692,24 @@ class Run:
             for p, v in _sort_unordered_lists(flat or {}).items():
                 row[(h.label, p)] = v
             if not flat:                          # missing and empty compounds/lists compare equal
+                row[(h.label, root)] = "<absent>"
+        sel = []                                  # (handle, root key, command) of selector handles
+        for s in self.scens:
+            if t > s.ticks:
+                continue
+            for h, f in s.records:
+                if h.kind == "selector":
+                    root = f.path.split(".")[0].split("[")[0]
+                    if (h.label, root) not in [(x[0].label, x[1]) for x in sel]:
+                        sel.append((h, root, s.expand(f"data get entity {h.etype} {root}")))
+        for (h, root, _), lines in zip(sel, self.d.feedback_many([c for _, _, c in sel])):
+            flat = None
+            for line in lines:
+                if et.ENT_LINE in line:
+                    flat = et.flatten(et.parse_snbt(line.split(et.ENT_LINE, 1)[1].strip()), root)
+            for p, v in _sort_unordered_lists(flat or {}).items():
+                row[(h.label, p)] = v
+            if not flat:
                 row[(h.label, root)] = "<absent>"
         targets = [h for s in self.scens if t <= s.ticks for h, f in s.records if f.path == "@target"]
         replies = self.d.feedback_many([f"execute as {hyphen(h.uuid)} on target run data get entity @s UUID" for h in targets])
@@ -951,6 +976,17 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
         else:
             hit[3] = x[3] = True
     bad += [f"{where} event only on pumpkin at tick {y[0]}: {y[1]} {y[2][:EVENT_WIDTH]}" for y in b if not y[3]]
+    # unmatched pair of the same packet at the same tick: where the two payloads first differ (long raw hex is cut in the
+    # lines above)
+    for x in a:
+        if x[3]:
+            continue
+        y = next((y for y in b if not y[3] and y[1] == x[1] and y[0] == x[0]), None)
+        if y is not None:
+            k = next((i for i, (p, q) in enumerate(zip(x[2], y[2])) if p != q), min(len(x[2]), len(y[2])))
+            bad.append(f"{where} NOTE first difference of {x[1]} at tick {x[0]}: offset {k} (lengths vanilla {len(x[2])} / pumpkin {len(y[2])}) "
+                       f"vanilla ...{x[2][max(0, k - 60):k + 100]} / pumpkin ...{y[2][max(0, k - 60):k + 100]}")
+            y[3] = True
     # diagnostics for the next run: per packet name with an unmatched event, the totals and every event of that name the
     # other side has (tick, content) so a missing packet is told from a differently-timed or differently-encoded one
     for n in sorted({x[1] for x in a if not x[3]} | {y[1] for y in b if not y[3]}):
