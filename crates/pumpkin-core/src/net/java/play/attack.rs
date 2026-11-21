@@ -39,6 +39,14 @@ impl JavaClient {
             return;
         };
         if !player.can_interact_with_entity(target.as_ref(), 3.0) {
+            if crate::parity_trace() {
+                eprintln!(
+                    "[PARITY_TRACE attack] {} -> id={entity_id:?} out of reach (player {:?} target {:?})",
+                    player.gameprofile.name,
+                    player_entity.pos.load(),
+                    target.get_entity().pos.load()
+                );
+            }
             return;
         }
         if let Some(player_victim) = &player_target {

@@ -5057,6 +5057,8 @@ impl Entity {
         pitch: Option<f32>,
         world: &World,
     ) {
+        let before = self.pos.load();
+        let ground_before = self.on_ground.load(Ordering::SeqCst);
         // Update server-side position and bounding box
         self.set_pos(position);
         if let Some(yaw) = yaw {
@@ -5079,6 +5081,33 @@ impl Entity {
                 .store((pitch * 256.0 / 360.0).rem_euclid(256.0) as u8, Relaxed);
         }
         let chunk_pos = self.chunk_pos.load();
+        // A player is not reported by the tracker's move logic: like vanilla's `sendChanges` a short teleport is a
+        // relative move (`move_entity_pos_rot`), only a large one (or a ground flag flip) an absolute sync.
+        if self.entity_type == &EntityType::PLAYER {
+            let enc = |v: f64| (v * 4096.0 + 0.5).floor() as i64;
+            let delta = (
+                i16::try_from(enc(position.x) - enc(before.x)),
+                i16::try_from(enc(position.y) - enc(before.y)),
+                i16::try_from(enc(position.z) - enc(before.z)),
+            );
+            if let (Ok(dx), Ok(dy), Ok(dz)) = delta
+                && ground_before == self.on_ground.load(Ordering::SeqCst)
+            {
+                let pack = |deg: f32| (deg * 256.0 / 360.0).rem_euclid(256.0) as u8;
+                world.broadcast_to_chunk_except(
+                    chunk_pos,
+                    &[self.entity_uuid],
+                    &pumpkin_protocol::java::client::play::CUpdateEntityPosRot::new(
+                        self.entity_id.into(),
+                        Vector3::new(dx, dy, dz),
+                        pack(self.yaw.load()),
+                        pack(self.pitch.load()),
+                        self.on_ground.load(Ordering::SeqCst),
+                    ),
+                );
+                return;
+            }
+        }
         world.broadcast_to_chunk(
             chunk_pos,
             &CEntityPositionSync::new(

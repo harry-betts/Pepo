@@ -258,6 +258,7 @@ def mob29d_drop_chances(S):
     S.cmd("kill @e[type=villager,tag=pc,x={x0},y={y0},z={z0},distance=..12]", tick=25)
     for i in (1, 2, 3):
         S.watch(bot, f"item#{i}", "present", mode="seq")
+        S.watch(bot, f"item#{i}", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
         S.watch(bot, f"item#{i}", "meta.DATA_ITEM", mode="seq",
                 known="a dropped damageable equipment stack gets a random damage (`Mob.dropFromEquipment`: max - "
                       "nextInt(1 + nextInt(max - 3))): the `damage` component is a random draw")

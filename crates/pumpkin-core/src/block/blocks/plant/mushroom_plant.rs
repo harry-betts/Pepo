@@ -227,9 +227,19 @@ impl BlockBehaviour for MushroomPlantBlock {
             // World generation (no `World`): chunks are not lit yet and vanilla's light engine reports
             // sky light 15 there, so the "dark enough" branch never passes and only blocks that override
             // the light requirement (podzol, mycelium, nylium ...) can hold a mushroom.
+            let below = args.position.down();
+            if args.block_accessor.worldgen_without_skylight() {
+                // Nether / End: no sky light and unlit chunks read 0, so the light requirement (< 13) holds and only the
+                // block below has to sustain the plant.
+                return Self::may_place_on(args.block_accessor.get_block_state(&below))
+                    || args
+                        .block_accessor
+                        .get_block(&below)
+                        .has_tag(&tag::Block::MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT);
+            }
             return args
                 .block_accessor
-                .get_block(&args.position.down())
+                .get_block(&below)
                 .has_tag(&tag::Block::MINECRAFT_OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT);
         }
         Self::can_survive(args.block_accessor, args.world, args.position)

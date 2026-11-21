@@ -174,6 +174,7 @@ def item_frame(S):
     S.watch(bot, "item#1", "present", mode="seq", reason="drop motion is a random draw",
             known="Pumpkin ticks an item entity in its spawn tick: picked up one tick early")
     S.watch(bot, "item#2", "present", mode="seq", reason="drop motion is a random draw")
+    S.watch(bot, "item#1", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
 
 
 def armor_stand(S):

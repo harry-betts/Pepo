@@ -418,6 +418,8 @@ def move13_xp_orbs_mending_merge(S):
     S.watch(bot, None, "xp", events=("take_item_entity", "sound"), event_ignore=("pitch",))
     S.watch(bot, m1, "present", "pos", tol=1e-4)
     S.watch(bot, m2, "present", "pos", tol=1e-4)
+    for h in (m1, m2):
+        S.record(h, "Pos", "Motion", "Value", "Age", "NoGravity", "OnGround", tol=1e-5, known="PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, old, "present")
 
 
@@ -687,6 +689,9 @@ def entity09_villager_trade_flow(S):
     S.at(18, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", "XpTotal", tol=0.0)
     S.record(v, "Xp", "Offers", "VillagerData", tol=0.0)
+    S.watch(bot, "experience_orb#1", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
+    S.watch(bot, "experience_orb#2", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
+    S.record(bot, "Pos", "XpTotal", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, None, "slot.36", "slot.37", "xp", events=("sound", "entity_event"), event_ignore=("pitch",))
 
 

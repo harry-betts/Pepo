@@ -214,6 +214,7 @@ def prog02_stat_increments(S):
     # registered last: the request of a tick must follow that tick's bot actions (vanilla answers the previous tick's
     # REQUEST_STATS after the same tick's packets)
     request_stats(S, bot, range(1, 46))
+    S.watch(bot, None, S.blk(2, 0, 2), mode="shift", shift=1)   # round 8: the tick the dirt block turns to air on each server
     S.watch(bot, None, events=("p:award_stats",))
 
 
@@ -365,6 +366,13 @@ def stru12_locate(S):
     # does the structure's biome tag hold there on vanilla too (probes 12..)? absolute coordinates, bit-per-probe
     cands = [("minecraft:has_structure/ocean_monument", 2216, y, -248) for y in (30, 45, 62)] + \
             [("minecraft:has_structure/desert_pyramid", -3000, y, 1224) for y in (62, 70, 80)]
+    # round 8: the first probes agreed on both servers (the centre biome is not the difference), so test the 59x59 surrounding
+    # area `OceanMonumentStructure` requires (`required_ocean_monument_surrounding`) at the corners / edges, y = 34, 63, 92
+    sur = [(2217 + dx, y, -247 + dz) for (dx, dz) in ((-29, -29), (29, -29), (-29, 29), (29, 29), (0, 0)) for y in (34, 92)] \
+        + [(2217 + dx, 63, -247 + dz) for (dx, dz) in ((-29, 0), (29, 0), (0, -29), (0, 29))]
+    for j, (cx, cy, cz) in enumerate(sur):
+        pb = probe(S, 18 + j, z=6.5 + 0)
+        store(S, pb, 6 + (j % 7), f"if biome {cx} {cy} {cz} #minecraft:required_ocean_monument_surrounding", how="success")
     for j, (tag, cx, cy, cz) in enumerate(cands):
         pb = probe(S, 12 + j, z=6.5 + 0)
         store(S, pb, 6 + j, f"if biome {cx} {cy} {cz} #{tag}", how="success")
