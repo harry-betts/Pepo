@@ -49,12 +49,21 @@ impl ClientPacket for CUpdateTags<'_> {
                 return Ok(());
             };
             let extras = pumpkin_data::dynamic_tags::entries(registry_key as usize);
-            let total = values.len() + extras.len();
+            // Pumpkin's own `c:` convention tags (used by block handlers) are not vanilla data: vanilla's
+            // `ClientboundUpdateTagsPacket` carries only the `minecraft:` tags of the loaded data packs.
+            let vanilla = values
+                .entries()
+                .filter(|(key, _)| key.starts_with("minecraft:"))
+                .count();
+            let total = vanilla + extras.len();
             p.write_var_int(&total.try_into().map_err(|_| {
                 WritingError::Message(format!("{total} isn't representable as a VarInt"))
             })?)?;
 
             for (key, values) in values.entries() {
+                if !key.starts_with("minecraft:") {
+                    continue;
+                }
                 // This is technically a `ResourceLocation` but same thing
                 p.write_string_bounded(key, u16::MAX as usize)?;
                 if let Some(t) = old_tables {

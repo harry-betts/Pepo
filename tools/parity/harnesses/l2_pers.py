@@ -100,8 +100,8 @@ BLOCK_ENTITIES = [
     ("enchanting_table", 'enchanting_table{CustomName:"Ench"}'),
     ("campfire", 'campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}],CookingTimes:[I;100,0,0,0],CookingTotalTimes:[I;600,0,0,0]}'),
     ("chiseled_bookshelf", "chiseled_bookshelf{" + _items((0, "book", 1)) + "}"),
-    # 26.x: the sherds are the `minecraft:pot_decorations` data component (`sherds:[..]` is ignored by vanilla)
-    ("decorated_pot", 'decorated_pot{components:{"minecraft:pot_decorations":["minecraft:arms_up_pottery_sherd","minecraft:brick","minecraft:brick","minecraft:brick"]},'
+    # 26.x `PotDecorations.CODEC` is the object {back,left,right,front} of item templates (the pre-26 list is not read)
+    ("decorated_pot", 'decorated_pot{components:{"minecraft:pot_decorations":{back:{id:"minecraft:arms_up_pottery_sherd"},left:{id:"minecraft:brick"},right:{id:"minecraft:brick"},front:{id:"minecraft:brick"}}},'
                       'item:{id:"minecraft:apple",count:2}}'),
     ("spawner", 'spawner{SpawnData:{entity:{id:"minecraft:pig"}},SpawnCount:2s,SpawnRange:6s,Delay:123s,RequiredPlayerRange:10s,'
                 'MaxNearbyEntities:5s,MinSpawnDelay:50s,MaxSpawnDelay:100s}'),

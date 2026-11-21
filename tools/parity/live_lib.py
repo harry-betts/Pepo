@@ -940,6 +940,13 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
         else:
             hit[3] = x[3] = True
     bad += [f"{where} event only on pumpkin at tick {y[0]}: {y[1]} {y[2][:EVENT_WIDTH]}" for y in b if not y[3]]
+    # diagnostics for the next run: per packet name with an unmatched event, the totals and every event of that name the
+    # other side has (tick, content) so a missing packet is told from a differently-timed or differently-encoded one
+    for n in sorted({x[1] for x in a if not x[3]} | {y[1] for y in b if not y[3]}):
+        av, bp = [x for x in a if x[1] == n], [y for y in b if y[1] == n]
+        bad.append(f"{where} NOTE {n}: vanilla {len(av)} (ticks {sorted({x[0] for x in av})[:12]}) / pumpkin {len(bp)} (ticks {sorted({y[0] for y in bp})[:12]})")
+        if len(bp) <= 6:
+            bad += [f"{where} NOTE   pumpkin has {n} at tick {y[0]}: {y[2][:EVENT_WIDTH]}" for y in bp if y[3] is False or True]
     return bad
 
 
@@ -984,13 +991,19 @@ def compare(scens, V, P):
             if s.near_events:
                 ev, ep = _near_filter(ev, s), _near_filter(ep, s)
             r = compare_events(ev, ep, names, shift, ticks, f"{bh.label} events", ignore)
+            nb0 = len(bad)
+            notes = [x for x in r if " NOTE " in x]
             for x in r:
+                if " NOTE " in x:
+                    continue
                 if k:
                     kn.append(f"[{k}] {x}")
                 elif ek and ek[0] in x:
                     kn.append(f"[{ek[1]}] {x}")
                 else:
                     bad.append(x)
+            if notes:                      # diagnostics follow the strict mismatches only (known ones keep the count honest)
+                (bad if len(bad) > nb0 else kn).extend(notes if len(bad) > nb0 else [f"[diagnostic] {x}" for x in notes])
         report[s.name] = bad
         known[s.name] = kn
     return report, excluded, known

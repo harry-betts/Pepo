@@ -173,13 +173,23 @@ def prog01_grant_revoke_commands(S):
 
 # ================================================================================================ PROG-02 statistics
 class StatsBot(RawBot):
-    """Drops empty `award_stats` (vanilla's per-tick REQUEST_STATS sync answers carry only changed statistics, so most
-    are empty); Pumpkin gets the same request from `request_stats` below."""
+    """Accumulates `award_stats` (vanilla answers every REQUEST_STATS with only the changed statistics and the answer tick
+    depends on the round trip: the harness cadence differs from Pumpkin's, so the per-tick packets are not comparable).
+    The last value of every (category, stat) is logged once as `p:stats_final` by `final()`."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.acc = {}
 
     def _syn(self, kind, d=None):
-        if kind == "p:award_stats" and d is not None and not d.get("stats"):
+        if kind == "p:award_stats":
+            for cat, stat, val in (d or {}).get("stats", []):
+                self.acc[(cat, str(stat))] = val
             return None
         return super()._syn(kind, d)
+
+    def final(self):
+        super()._syn("p:stats_final", {"stats": sorted([c, s, v] for (c, s), v in self.acc.items())})
 
 
 def request_stats(S, bot, ticks):
@@ -221,7 +231,8 @@ def prog02_stat_increments(S):
     # REQUEST_STATS after the same tick's packets)
     request_stats(S, bot, range(1, 46))
     S.watch(bot, None, S.blk(2, 0, 2), mode="shift", shift=1)   # round 8: the tick the dirt block turns to air on each server
-    S.watch(bot, None, events=("p:award_stats",))
+    S.at(45, lambda T: T.bot(bot).final())
+    S.watch(bot, None, events=("p:stats_final",))
 
 
 # ================================================================================================ PROG-04 teams
@@ -518,7 +529,7 @@ def data15_tag_pack_reload(S):
     after enabling it again; the update_tags digest each reload sends. Results stored in probes."""
     S.rules(**RULES)
     bot = S.bot("Dt", 0.5, 0, 0.5)
-    S.at(1, lambda T: rejoin(T, bot, RawBot, raw={"update_tags": ("sha", 0)}))
+    S.at(1, lambda T: rejoin(T, bot, RawBot, raw={"update_tags": ("tags", 0)}))
     X, Y, Z = S.abs(2, 0, 3)
     S.block(2, 0, 3, "oak_log")
     S.block(3, 0, 3, "stone")
@@ -526,8 +537,14 @@ def data15_tag_pack_reload(S):
     S.block(5, 0, 3, "birch_planks")
     give(S, bot, "hotbar.0", "iron_sword", tick=2)
     S.summon("pig", -3.5, 0, 3.5, NOAI)
-    ps = [probe(S, i % 14, x=-6.5, z=8.5 + i // 14) for i in range(18)]
+    # one probe per query (the old `i % 14` labels made the third pass overwrite the first, so the first-pass block
+    # queries were never compared); 18..20 are controls with vanilla tags: they tell "the query path is broken" from
+    # "the data pack tag overlay is empty"
+    ps = [probe(S, i, x=-6.5 - 14 * (i // 14), z=8.5 + i // 14) for i in range(21)]
     H = "execute positioned {x0} {y0} {z0} run "
+    store(S, ps[18], 5, f"if block {X} {Y} {Z} #minecraft:logs", how="success")
+    store(S, ps[19], 6, "run clear @a #minecraft:swords 0", how="result")
+    store(S, ps[20], 7, "if entity @e[type=#minecraft:undead]", how="success")
 
     def queries(t0, idx):
         qs = [(f"if block {X} {Y} {Z} #parity:pb", "success"), (f"if block {X + 1} {Y} {Z} #parity:pb", "success"),

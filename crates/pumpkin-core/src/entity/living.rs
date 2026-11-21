@@ -3683,6 +3683,10 @@ impl LivingEntity {
         }
         self.entity
             .set_glowing_from_effect(active_effects.contains_key(&StatusEffect::GLOWING));
+        // Vanilla `updateInvisibilityStatus` runs for the loaded effects in the first tick.
+        if active_effects.contains_key(&StatusEffect::INVISIBILITY) {
+            self.entity.set_invisible(true);
+        }
 
         // Vanilla LivingEntity.readAdditionalSaveData defaults to the mob's own max health,
         // not a flat 20; a hoglin (40 max) or iron golem (100 max) with no saved Health would

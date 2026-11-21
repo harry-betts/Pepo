@@ -6498,7 +6498,13 @@ impl World {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         for passenger in passengers {
-            base_entity.remove_passenger(passenger.get_entity().entity_id);
+            // Vanilla `Entity.ejectPassengers` -> `stopRiding` only unlinks: a mob keeps its seat position (and falls from
+            // there) and the removed vehicle sends no passenger list; only players get the dismount search.
+            if passenger.get_player().is_some() {
+                base_entity.remove_passenger(passenger.get_entity().entity_id);
+            } else {
+                base_entity.remove_passenger_before_teleport(passenger.get_entity().entity_id);
+            }
         }
 
         self.spawn_state.load().remove_entity(self, entity);

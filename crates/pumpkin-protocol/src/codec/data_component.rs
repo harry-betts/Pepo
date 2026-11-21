@@ -2959,32 +2959,37 @@ impl DataComponentCodec<Self> for BaseColorImpl {
 }
 
 impl DataComponentCodec<Self> for PotDecorationsImpl {
+    // 26.x `PotDecorations.STREAM_CODEC`: back, left, right, front, each `Optional<ItemStackTemplate>` (boolean, item id,
+    // count, empty component patch).
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_var_int(&VarInt::from(self.sherds.len() as i32))?;
-        for sherd in &self.sherds {
-            let name = sherd.strip_prefix("minecraft:").unwrap_or(sherd);
-            let id = pumpkin_data::item::Item::from_registry_key(name)
-                .map_or(pumpkin_data::item::Item::BRICK.id as i32, |item| {
-                    item.id as i32
-                });
-            seq.write_var_int(&VarInt::from(id))?;
+        for i in 0..4 {
+            let name = self.sherds.get(i).map_or("", |s| s.strip_prefix("minecraft:").unwrap_or(s));
+            match pumpkin_data::item::Item::from_registry_key(name) {
+                Some(item) if !name.is_empty() => {
+                    seq.write_bool(true)?;
+                    seq.write_var_int(&VarInt::from(i32::from(item.id)))?;
+                    seq.write_var_int(&VarInt::from(1))?;
+                    seq.write_var_int(&VarInt::from(0))?;
+                    seq.write_var_int(&VarInt::from(0))?;
+                }
+                _ => seq.write_bool(false)?,
+            }
         }
         Ok(())
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        let len = seq.get_var_int()?.0 as usize;
-        let mut sherds = Vec::with_capacity(len.min(16));
-        for _ in 0..len {
-            let id = seq.get_var_int()?.0 as u16;
-            let name = pumpkin_data::item::Item::from_id(id)
-                .map_or("minecraft:brick", |item| item.registry_key);
-            let full_name = if name.starts_with("minecraft:") {
-                Cow::Borrowed(name)
+        let mut sherds = Vec::with_capacity(4);
+        for _ in 0..4 {
+            if seq.get_bool()? {
+                let stack = deserialize_item_stack_template(seq)?;
+                sherds.push(Cow::Owned(format!("minecraft:{}", stack.item.registry_key.trim_start_matches("minecraft:"))));
             } else {
-                Cow::Owned(format!("minecraft:{name}"))
-            };
-            sherds.push(full_name);
+                sherds.push(Cow::Borrowed(""));
+            }
+        }
+        if sherds.iter().all(|s| s.is_empty()) {
+            sherds.clear();
         }
         Ok(Self { sherds })
     }

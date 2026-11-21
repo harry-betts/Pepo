@@ -107,6 +107,47 @@ def canon_nbt(payload):
     return bytes(out)
 
 
+def canon_tags(p):
+    """`update_tags` payload (registry -> [(tag id, [ids])]) as an order independent digest plus the tag counts: vanilla
+    writes tags in hash-map order, Pumpkin in table order."""
+    pos = 0
+
+    def var():
+        nonlocal pos
+        v = sh = 0
+        while True:
+            b = p[pos]
+            pos += 1
+            v |= (b & 0x7F) << sh
+            sh += 7
+            if not b & 0x80:
+                return v
+
+    def string():
+        nonlocal pos
+        n = var()
+        s = p[pos:pos + n].decode("utf-8", "replace")
+        pos += n
+        return s
+
+    regs = {}
+    try:
+        for _ in range(var()):
+            reg = string()
+            tags = {}
+            for _ in range(var()):
+                tid = string()
+                tags[tid] = sorted(var() for _ in range(var()))
+            regs[reg] = tags
+    except IndexError:
+        return {"len": len(p), "parse_error": True}
+    body = json.dumps(regs, sort_keys=True)
+    return {"len": len(p), "sha1": hashlib.sha1(body.encode()).hexdigest()[:16],
+            "tags": {r: len(t) for r, t in sorted(regs.items())},
+            "parity": {r: sorted(k for k in t if not k.startswith("minecraft:")) for r, t in sorted(regs.items())
+                       if any(not k.startswith("minecraft:") for k in t)}}
+
+
 class RawBot(ConnBot):
     def __init__(self, name, raw=None, cfg=(), parse=None):
         super().__init__(name)
@@ -119,7 +160,9 @@ class RawBot(ConnBot):
         name = CB_NAME[st].get(pid, f"#{pid}")
         if st == "play" and name in self.raw:
             skip = self.raw[name]
-            if isinstance(skip, tuple):       # ("sha", skip): digest instead of the bytes (large packets)
+            if isinstance(skip, tuple) and skip[0] == "tags":   # update_tags: digest independent of the (hash map) order
+                self._syn("raw:" + name, canon_tags(payload[skip[1]:]))
+            elif isinstance(skip, tuple):       # ("sha", skip): digest instead of the bytes (large packets)
                 self._syn("raw:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload[skip[1]:]).hexdigest()[:16]})
             else:
                 self._syn("raw:" + name, {"hex": canon_nbt(payload[skip:]).hex()})

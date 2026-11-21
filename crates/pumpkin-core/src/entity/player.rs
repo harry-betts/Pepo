@@ -6000,15 +6000,8 @@ impl Player {
                 let stack = inventory.get_slot(slot);
                 if !stack.is_empty() {
                     inventory.set_slot(slot, ItemStack::EMPTY.clone());
-                    self.increment_stat(
-                        statistics::StatisticCategory::Dropped,
-                        stack.item.id as i32,
-                        stack.item_count as i32,
-                    );
-                    self.increment_custom_stat(
-                        statistics::CustomStatistic::Drop,
-                        stack.item_count as i32,
-                    );
+                    // `Inventory.dropAll` creates the item entities directly: no `dropped` / `drop` statistics
+                    // (they come from `ServerPlayer.drop`).
                     self.drop_item_randomly(stack);
                 }
             }
@@ -6387,10 +6380,8 @@ impl Player {
             item_stack.item.id as i32,
             item_stack.item_count as i32,
         );
-        self.increment_custom_stat(
-            statistics::CustomStatistic::Drop,
-            item_stack.item_count as i32,
-        );
+        // `ServerPlayer.drop`: `awardStat(Stats.DROP)` is one per dropped stack, not per item.
+        self.increment_custom_stat(statistics::CustomStatistic::Drop, 1);
         let item_pos = self.living_entity.entity.pos.load()
             + Vector3::new(0.0, self.living_entity.entity.get_eye_height() - 0.3, 0.0);
         let entity = Entity::new(self.world(), item_pos, &EntityType::ITEM);
@@ -8424,7 +8415,8 @@ impl EntityBase for Player {
             return display_name.clone();
         }
         let name = EntityBase::format_name_for_team(self, self.get_name());
-        let name_clone = name.clone();
+        // vanilla `Entity.createHoverEvent`: the tooltip carries `getName()` (no team colour / prefix / suffix)
+        let name_clone = self.get_name();
         let mut name = name.click_event(ClickEvent::SuggestCommand {
             command: format!("/tell {} ", self.gameprofile.name.clone()).into(),
         });

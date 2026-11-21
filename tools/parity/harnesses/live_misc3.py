@@ -657,7 +657,9 @@ def m3_map_extend(S):
     S.block(2, 0, 2, "crafting_table")
     give(S, bot, "hotbar.0", "map")
     give(S, bot, "hotbar.1", "paper 8")
-    S.at(3, lambda T: T.bot(bot).use_item())
+    # tick 4, not 3: `m3_map_clone` uses its map at tick 3 in the same server run, and map ids are handed out in tick/player order
+    # (vanilla served the extend scenario first, Pumpkin the clone first: clone id 1 vs 0)
+    S.at(4, lambda T: T.bot(bot).use_item())
     use_on(S, bot, 6, 2, 0, 2)
     click(S, bot, 8, 37)
     click(S, bot, 9, 5)

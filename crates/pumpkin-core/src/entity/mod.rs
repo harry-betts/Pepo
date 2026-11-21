@@ -1256,7 +1256,8 @@ pub trait EntityBase: Send + Sync + std::any::Any {
     fn get_display_name(&self) -> TextComponent {
         let entity = self.get_entity();
         let mut name = self.format_name_for_team(self.get_name());
-        let name_clone = name.clone();
+        // vanilla `Entity.createHoverEvent`: the tooltip carries `getName()` (no team colour / prefix / suffix)
+        let name_clone = self.get_name();
         name = name.hover_event(HoverEvent::show_entity(
             entity.entity_uuid.to_string(),
             format!("minecraft:{}", entity.entity_type.resource_name),
@@ -3000,7 +3001,10 @@ impl Entity {
                 // Armor stands never run `move` but `LivingEntity.aiStep` still ends in `applyEffectsFromBlocks`, which
                 // makes a stand inside a nether portal travel (live trace dimn07); the other inside-block effects (pressure
                 // plates, trip wires) stay off for them.
+                // `ArmorStand.readAdditionalSaveData` sets `noPhysics = marker || noGravity`: only those stands are not
+                // affected by blocks (a plain summoned stand presses plates, live trace mob28a).
                 if (self.entity_type != &EntityType::ARMOR_STAND
+                    || (!self.has_no_gravity() && !caller.is_ignoring_block_triggers())
                     || block == &Block::NETHER_PORTAL
                     || block == &Block::END_PORTAL)
                     && let Some(server_arc) = world.server.upgrade()
@@ -5996,6 +6000,8 @@ impl Entity {
                 // vanilla sends the dismounting player the packet twice: its own `ServerPlayer` send and the tracker broadcast
                 player.try_enqueue_packet_editioned(&passengers_packet, &be_unlink);
                 world.broadcast_to_chunk_editioned(chunk_pos, &passengers_packet, &be_unlink);
+            } else if self.removed.load(Ordering::Acquire) {
+                // the vehicle is being removed: its tracker entry is gone before the next `sendChanges`, no packet
             } else {
                 world.broadcast_to_chunk_editioned(chunk_pos, &passengers_packet, &be_unlink);
             }

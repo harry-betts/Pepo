@@ -117,6 +117,7 @@ fn rail_pos(world: &crate::world::World, x: f64, y: f64, z: f64) -> Option<Vecto
 }
 
 pub struct MinecartEntity {
+    stored: std::sync::Mutex<NbtCompound>,
     pub vehicle: VehicleEntity,
     kind: MinecartKind,
 }
@@ -129,6 +130,21 @@ enum MinecartKind {
     Tnt(TntMinecart),
     Other,
 }
+
+/// Keys that a command block / spawner minecart keeps through save and load (vanilla `MinecartCommandBlock` and
+/// `MinecartSpawner` -> `BaseSpawner`). The cart does not run the command or spawn mobs yet; its settings round-trip.
+const COMMAND_BLOCK_KEYS: [&str; 3] = ["Command", "TrackOutput", "LastOutput"];
+const SPAWNER_KEYS: [&str; 9] = [
+    "Delay",
+    "MinSpawnDelay",
+    "MaxSpawnDelay",
+    "SpawnCount",
+    "MaxNearbyEntities",
+    "RequiredPlayerRange",
+    "SpawnRange",
+    "SpawnData",
+    "SpawnPotentials",
+];
 
 impl MinecartEntity {
     fn max_speed(&self) -> f64 {
@@ -404,7 +420,22 @@ impl MinecartEntity {
             id if id == EntityType::TNT_MINECART.id => MinecartKind::Tnt(TntMinecart::new()),
             _ => MinecartKind::Other,
         };
+        let mut stored = NbtCompound::new();
+        if entity.entity_type.id == EntityType::COMMAND_BLOCK_MINECART.id {
+            stored.put_string("Command", String::new());
+            stored.put_bool("TrackOutput", true);
+        } else if entity.entity_type.id == EntityType::SPAWNER_MINECART.id {
+            // vanilla `BaseSpawner` defaults
+            stored.put_short("Delay", 20);
+            stored.put_short("MinSpawnDelay", 200);
+            stored.put_short("MaxSpawnDelay", 800);
+            stored.put_short("SpawnCount", 4);
+            stored.put_short("MaxNearbyEntities", 6);
+            stored.put_short("RequiredPlayerRange", 16);
+            stored.put_short("SpawnRange", 4);
+        }
         Self {
+            stored: std::sync::Mutex::new(stored),
             vehicle: VehicleEntity::new(entity),
             kind,
         }
@@ -465,7 +496,13 @@ impl EntityBase for MinecartEntity {
             MinecartKind::Furnace(minecart) => minecart.write_nbt(nbt),
             MinecartKind::Hopper(minecart) => minecart.write_nbt(nbt),
             MinecartKind::Tnt(minecart) => minecart.write_nbt(nbt),
-            MinecartKind::Rideable(_) | MinecartKind::Other => {}
+            MinecartKind::Rideable(_) | MinecartKind::Other => {
+                if let Ok(stored) = self.stored.lock() {
+                    for (key, value) in &stored.child_tags {
+                        nbt.put(key, value.clone());
+                    }
+                }
+            }
         }
     }
 
@@ -475,7 +512,24 @@ impl EntityBase for MinecartEntity {
             MinecartKind::Furnace(minecart) => minecart.read_nbt(nbt),
             MinecartKind::Hopper(minecart) => minecart.read_nbt(nbt),
             MinecartKind::Tnt(minecart) => minecart.read_nbt(nbt),
-            MinecartKind::Rideable(_) | MinecartKind::Other => {}
+            MinecartKind::Rideable(_) | MinecartKind::Other => {
+                let keys: &[&str] = if self.vehicle.entity.entity_type.id
+                    == EntityType::COMMAND_BLOCK_MINECART.id
+                {
+                    &COMMAND_BLOCK_KEYS
+                } else if self.vehicle.entity.entity_type.id == EntityType::SPAWNER_MINECART.id {
+                    &SPAWNER_KEYS
+                } else {
+                    &[]
+                };
+                if let Ok(mut stored) = self.stored.lock() {
+                    for key in keys {
+                        if let Some(value) = nbt.get(key) {
+                            stored.put(key, value.clone());
+                        }
+                    }
+                }
+            }
         }
     }
 
