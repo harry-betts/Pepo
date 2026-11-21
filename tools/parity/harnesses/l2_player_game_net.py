@@ -119,13 +119,13 @@ DATAPACKS = {
         "data/parity/predicate/p_any.json": json.dumps({"type": "minecraft:any_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
         "data/parity/predicate/p_all.json": json.dumps({"type": "minecraft:all_of", "terms": [REF("p_sneak"), REF("p_stick")]}),
         "data/parity/predicate/p_score.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps", "fallback": 0},
-                                                           "range": {"min": 5, "max": 10}}),
+                                                           "test": {"min": 5, "max": 10}}),
         "data/parity/predicate/p_score_hi.json": json.dumps({"type": "minecraft:int_value_check", "value": {"type": "minecraft:score", "target": "this", "score": "ps", "fallback": 0},
-                                                              "range": {"min": 11}}),
+                                                              "test": {"min": 11}}),
         "data/parity/predicate/p_scores.json": json.dumps({"type": "minecraft:entity_scores", "entity": "this", "scores": {"ps": {"min": 7, "max": 7}}}),
         "data/parity/predicate/p_always.json": json.dumps({"type": "minecraft:random_chance", "chance": 1.0}),
         "data/parity/predicate/p_never.json": json.dumps({"type": "minecraft:random_chance", "chance": 0.0}),
-        "data/parity/predicate/p_const_range.json": json.dumps({"type": "minecraft:int_value_check", "value": 5, "range": {"min": 5, "max": 5}}),
+        "data/parity/predicate/p_const_range.json": json.dumps({"type": "minecraft:int_value_check", "value": 5, "test": {"min": 5, "max": 5}}),
         "data/parity/loot_table/cond.json": json.dumps({"type": "minecraft:chest", "pools": [
             {"rolls": 1, "entries": [
                 {"type": "minecraft:item", "name": "minecraft:stone", "condition": REF("p_sneak")},
