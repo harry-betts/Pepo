@@ -24,10 +24,10 @@ def eq(slot, item, count=1):
     return f'{slot}:{{id:"minecraft:{item}",count:{count}}}'
 
 
-KI_LOOT = "KI live_mobs: mob loot draws"
-KI_RANDOM = "KI live_mobs: random AI outcome"
-KI_SPIDER_TARGET = "KI live_mobs: spider loses its target on the pillar"
-KI_DOOR = "KI live_mobs: zombie stops at the broken door"
+KI_LOOT = "D1: KI live_mobs: mob loot draws"
+KI_RANDOM = "D1: KI live_mobs: random AI outcome"
+KI_SPIDER_TARGET = "B4: KI live_mobs: spider loses its target on the pillar"
+KI_DOOR = "B5: KI live_mobs: zombie stops at the broken door"
 
 
 def ground(fn, r=14):
@@ -71,7 +71,7 @@ def mob01d_zombie_breaks_door(S):
     z = S.summon("zombie", 0.5, 0, 6.5, f"{P},CanBreakDoors:1b,Rotation:[180f,0f]")
     S.cmd("effect give {bot:Db} resistance 60 4 true", tick=1)
     S.watch(bot, None, S.blk(0, 0, 3), mode="ever",
-            known="vanilla itself is not deterministic here: its zombie sometimes wanders off (random pathing/target draws) and never reaches the door within 600 ticks (round 5: vanilla False, earlier runs True)")
+            known="D1: vanilla itself is not deterministic here: its zombie sometimes wanders off (random pathing/target draws) and never reaches the door within 600 ticks (round 5: vanilla False, earlier runs True)")
     S.record(z, "@target", mode="ever")
     S.record(z, "@target", mode="seq", known=KI_DOOR)
     S.record(z, "Pos[2]", mode="final", tol=2.5, known=KI_DOOR)
@@ -168,7 +168,7 @@ def mob02a_skeleton_shoots_bot(S):
     S.record(bot, "Health", mode="changed")
     S.watch(bot, "arrow#1", "present", mode="ever")
     S.record(sk, "@target", mode="seq", window=(0, 150),
-             known="the skeleton drops its target when the bot dies or leaves line of sight, which follows the random arrow hits (bow inaccuracy and charge draws) of this run; the tick at which the bot is finished varies by several ticks")
+             known="D1: the skeleton drops its target when the bot dies or leaves line of sight, which follows the random arrow hits (bow inaccuracy and charge draws) of this run; the tick at which the bot is finished varies by several ticks")
 
 
 def mob02b_tipped_arrows(S):
@@ -216,7 +216,7 @@ def mob02e_skeleton_sun_burn(S):
     S.record(s, "Health", mode="changed")
     S.record(st, "Health", mode="changed")
     S.record(ws, "Health", mode="changed")
-    S.record(ws, "Fire", mode="changed", known="the wither skeleton is sun-ignited at random ticks (the roll) and vanilla clears "
+    S.record(ws, "Fire", mode="changed", known="D1: the wither skeleton is sun-ignited at random ticks (the roll) and vanilla clears "
              "the fire on the next tick (fire immune): a one-tick Fire sample at tick 300 is a random draw")
 
 

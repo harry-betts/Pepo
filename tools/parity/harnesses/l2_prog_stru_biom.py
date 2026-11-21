@@ -273,9 +273,9 @@ def prog04_friendly_fire(S):
     S.record(v, "Health", mode="final")
     # round 15 probe: the r11 final health differs (18.33 vs 19.04) and the first difference is at tick 20; saturation,
     # food and exhaustion per tick of both bots tell a regeneration difference from a damage difference
-    S.record(v, "foodSaturationLevel", "foodLevel", "foodExhaustionLevel", mode="tick", tol=1e-4, known="PROBE (round 15): food state around the hits")
-    S.record(a, "foodSaturationLevel", "foodExhaustionLevel", mode="tick", tol=1e-4, known="PROBE (round 15): attacker exhaustion")
-    S.record(v, "Health", mode="tick", tol=1e-4, known="PROBE (round 15): victim health per tick")
+    S.record(v, "foodSaturationLevel", "foodLevel", "foodExhaustionLevel", mode="tick", tol=1e-4, known="D58: PROBE (round 15): food state around the hits")
+    S.record(a, "foodSaturationLevel", "foodExhaustionLevel", mode="tick", tol=1e-4, known="D58: PROBE (round 15): attacker exhaustion")
+    S.record(v, "Health", mode="tick", tol=1e-4, known="D58: PROBE (round 15): victim health per tick")
 
 
 # ================================================================================================ PROG-05 boss bars
@@ -506,7 +506,7 @@ def biom09_powder_snow_freeze(S):
     give(S, b, "armor.head", "leather_helmet")
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Fz} ~4.5 ~ ~3.5", tick=2)
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Fy} ~-4.5 ~ ~3.5", tick=2)
-    why = ("KNOWN_ISSUES round 5 (biom09): TicksFrozen counts +1 per tick in powder snow on both servers; the entity / bot is in "
+    why = ("D58: KNOWN_ISSUES round 5 (biom09): TicksFrozen counts +1 per tick in powder snow on both servers; the entity / bot is in "
            "the snow a different number of setup ticks before tick 0 (vanilla 9 / 70 / 70, Pumpkin 11 / 73 / 71 at the first "
            "sample), so the damage ticks (140 + 40n) shift by that offset")
     S.record(cow, "TicksFrozen", "Health", known=why)

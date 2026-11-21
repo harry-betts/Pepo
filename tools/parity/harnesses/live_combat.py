@@ -13,11 +13,11 @@ NAME = "live_combat"
 AREA = "player combat, ranged weapons, death and enchantment effects (live vanilla server vs Pumpkin, bot)"
 
 RULES = dict(difficulty="hard", time=18000)
-KI_ORDER = "KI live_trace: player tick order"
-KI_PHYS = "KI live_trace: server-side player physics"
-KI_TRACK = "KI live_trace: entity tracker cadence"
-KI_HURTYAW = "KI live_trace: hurt_animation yaw"
-KI_SAVE = "KI live_trace: player equipment saved twice"
+KI_ORDER = "D59: KI live_trace: player tick order"
+KI_PHYS = "D2: KI live_trace: server-side player physics"
+KI_TRACK = "D56: KI live_trace: entity tracker cadence"
+KI_HURTYAW = "D52: KI live_trace: hurt_animation yaw"
+KI_SAVE = "B8: KI live_trace: player equipment saved twice"
 
 TARGET = "PersistenceRequired:1b,NoAI:1b,Rotation:[180f,0f]"
 
@@ -296,7 +296,7 @@ def frost_walker(S):
     # the updates arrive as section_blocks_update (far-away terrain noise arrives as block_update): watch the client's view of
     # the blocks around the walked path instead (scenario fix, debug16)
     S.watch(bot, bot, *[S.blk(x, y, z) for x in range(-3, 4) for z in range(2, 8) for y in (-1,)], mode="final",
-            known="frosted ice ages and melts by random block ticks (age 0-3 and the melt tick are random draws): the final cell state at the end of the run differs")
+            known="D1: frosted ice ages and melts by random block ticks (age 0-3 and the melt tick are random draws): the final cell state at the end of the run differs")
 
 
 def bed_sleep(S):

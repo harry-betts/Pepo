@@ -306,7 +306,7 @@ def d_world_events(S):
     S.at(11, lambda T: T.bot(bot).use_item_on(N[0], N[1], N[2], face=1))
     S.at(14, lambda T: T.bot(bot).use_item_on(J[0], J[1], J[2], face=1))
     S.watch(bot, None, events=("level_event", "sound", "level_particles", "game_event", "block_event"),
-            event_known=("level_particles", "jukebox note particle: the colour (velocity x) is a random draw per play"))
+            event_known=("level_particles", "D1: jukebox note particle: the colour (velocity x) is a random draw per play"))
     S.watch(bot, None, S.blk(0, 0, 3), S.blk(2, 0, 3), S.blk(-2, 0, 3), mode="final")
 
 
@@ -333,7 +333,7 @@ def d_dialog(S):
     S.cmd('dialog show {bot:Dl} {type:"minecraft:notice",title:"Hello",body:{type:"minecraft:plain_message",contents:"Body"}}', tick=3)
     S.cmd("dialog clear {bot:Dl}", tick=8)
     S.watch(bot, None, events=("show_dialog", "clear_dialog"),
-            event_known=("show_dialog", "NBT compound key order: vanilla HashMap order is String.hashCode-deterministic, "
+            event_known=("show_dialog", "D60: NBT compound key order: vanilla HashMap order is String.hashCode-deterministic, "
                          "Pumpkin's NbtCompound HashMap order is random per run (wire-equivalent)"))
 
 
@@ -355,7 +355,7 @@ def d_portal_light(S):
     LP = "if predicate {condition:\"minecraft:location_check\",predicate:{light:{light:{min:12}}}}"
     S.cmd(f"execute positioned %d %d %d run execute store success entity {U(ps[1])} AbsorptionAmount float 1 {LP}" % S.abs(5, 0, 7), tick=13)
     S.record(ps[1], "AbsorptionAmount", mode="final",
-             known="vanilla's light engine runs on its own thread: nine ticks after the torch was placed vanilla's `light` predicate sometimes still reads the old level (round 5: vanilla 0, earlier runs 1); Pumpkin relights synchronously")
+             known="D58: vanilla's light engine runs on its own thread: nine ticks after the torch was placed vanilla's `light` predicate sometimes still reads the old level (round 5: vanilla 0, earlier runs 1); Pumpkin relights synchronously")
     S.cmd("setblock %d %d %d air" % S.abs(5, 0, 6), tick=16)
     store(S, ps[2], 20, LP, how="success", prefix="execute positioned %d %d %d run " % S.abs(5, 0, 7))
 

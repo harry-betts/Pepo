@@ -761,7 +761,7 @@ DOC_RULES = [
     (r"x[vp]_x_ent_(item|tnt|minecart_chest|boat)$",
      "the loading server ticks the entity for a moment: items, TNT and minecarts fall (`Pos[1]`) on the side that applies gravity; boats ignore `NoGravity` on Pumpkin"),
     (r"pers04_ent_data_pig_rider$", "the zombie passenger burns in the daylight and loses one hp more or less depending on tick alignment of the burn (timing, not data)"),
-    (r"pers05_be_(data|re|saved)_(command_block|decorated_pot|lectern)$|xp_x_be_command_block$",
+    (r"pers05_be_(data|re|saved)_(command_block|decorated_pot|lectern)$|xp_x_be_command_block$|xp_x_be_decorated_pot$",
      "block entity gaps: command block `CustomName`/`LastOutput` as component, decorated pot `sherds` (vanilla drops them in this form), lectern book `resolved`"),
     (r"pers08_dp_(list_before|list_available)$", "`datapack list available` shows the experimental feature packs (vanilla hides packs whose features are off)"),
 ]

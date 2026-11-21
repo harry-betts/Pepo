@@ -100,7 +100,7 @@ def minecart_ride(S):
     S.record(c2, "Pos", "Motion")
     S.watch(bot, None, events=("set_passengers",))
     S.watch(bot, c1, "pos", tol=0.05, mode="final",
-            known="vehicle physics/sync one tick apart (KNOWN_ISSUES round 5: entity12 boats and minecarts lag vanilla by one tick, 0.4 blocks at full cart speed)")
+            known="D59: vehicle physics/sync one tick apart (KNOWN_ISSUES round 5: entity12 boats and minecarts lag vanilla by one tick, 0.4 blocks at full cart speed)")
 
 
 def teleports(S):
@@ -169,12 +169,12 @@ def item_frame(S):
     S.at(9, lambda T: T.bot(bot).attack(T.eid(f)))
     S.at(20, lambda T: T.bot(bot).attack(T.eid(f)))
     S.record(f, "Item", "ItemRotation", "Facing", "Pos")
-    S.record(bot, "Inventory", known="Pumpkin ticks an item entity in its spawn tick: pickup delay ends one tick early")
+    S.record(bot, "Inventory", known="D59: Pumpkin ticks an item entity in its spawn tick: pickup delay ends one tick early")
     S.watch(bot, f, "present", "meta.DATA_ITEM", "meta.DATA_ROTATION")
     S.watch(bot, "item#1", "present", mode="seq", reason="drop motion is a random draw",
-            known="Pumpkin ticks an item entity in its spawn tick: picked up one tick early")
+            known="D59: Pumpkin ticks an item entity in its spawn tick: picked up one tick early")
     S.watch(bot, "item#2", "present", mode="seq", reason="drop motion is a random draw")
-    S.watch(bot, "item#1", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
+    S.watch(bot, "item#1", "pos", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
 
 
 def armor_stand(S):
@@ -195,7 +195,7 @@ def armor_stand(S):
     S.record(a, "equipment", "ShowArms", "Pose")
     S.record(bot, "Inventory")
     S.record(d, "transformation", "interpolation_duration")
-    S.record(d, "block_state", known="vanilla reads the display's block state as air in the summon tick, Pumpkin has it at once")
+    S.record(d, "block_state", known="D59: vanilla reads the display's block state as air in the summon tick, Pumpkin has it at once")
     S.record(t, "text", "billboard")
     S.watch(bot, a, "present", "equipment.5")
     S.watch(bot, d, "meta.DATA_SCALE_ID", "meta.DATA_TRANSLATION_ID", "meta.DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID")
@@ -214,7 +214,7 @@ def item_despawn(S):
     S.record(c, "Pos", "Motion", "OnGround", "Age")
     S.watch(bot, a, "present")
     S.watch(bot, c, "pos", mode="final", tol=1e-3,
-            known="the item slides on the ground and the bot only sees the positions the tracker sent (interval 20 plus needsSync on a velocity change > 0.1): the server Pos NBT of both servers is identical, the last sent position differs by 0.02-0.04 in one run")
+            known="D56: the item slides on the ground and the bot only sees the positions the tracker sent (interval 20 plus needsSync on a velocity change > 0.1): the server Pos NBT of both servers is identical, the last sent position differs by 0.02-0.04 in one run")
 
 
 def xp_orbs(S):

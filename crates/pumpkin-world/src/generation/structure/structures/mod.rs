@@ -951,6 +951,30 @@ pub struct StructureGeneratorContext<'a> {
     pub structure_key: Option<pumpkin_data::structures::StructureKeys>,
 }
 
+impl StructureGeneratorContext<'_> {
+    /// Vanilla `SinglePieceStructure.findGenerationPoint`: the structure is rejected when the lowest of the four corner
+    /// heights of its `width` x `depth` footprint from the chunk's minimum corner (`Structure.getCornerHeights`: highest
+    /// occupied block at `WORLD_SURFACE_WG`) is below sea level. Without a height sampler nothing is rejected.
+    pub fn single_piece_too_low(&mut self, width: i32, depth: i32) -> bool {
+        let x = self.chunk_x * 16;
+        let z = self.chunk_z * 16;
+        let sea_level = self.sea_level;
+        let Some(sampler) = self.height_sampler.as_deref_mut() else {
+            return false;
+        };
+        [
+            sampler.estimate_height(x, z),
+            sampler.estimate_height(x, z + depth),
+            sampler.estimate_height(x + width, z),
+            sampler.estimate_height(x + width, z + depth),
+        ]
+        .into_iter()
+        .map(|h| h - 1)
+        .min()
+        .is_some_and(|lowest| lowest < sea_level)
+    }
+}
+
 #[must_use]
 pub fn create_chunk_random(seed: i64, chunk_x: i32, chunk_z: i32) -> RandomGenerator {
     let mut seeder = LegacyRand::from_seed(seed as u64);

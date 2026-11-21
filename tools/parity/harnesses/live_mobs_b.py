@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_lib as L  # noqa: E402
 from live_mobs import DAY, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # noqa: E402
 
-KI_GAP = "KI live_mobs: mob gaps (rows left at L0)"
+KI_GAP = "B1: KI live_mobs: mob gaps (rows left at L0)"
 
 NAME = "live_mobs_b"
 AREA = "mob behaviour smoke scenarios, set B (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
@@ -141,7 +141,7 @@ def mob19d_frog_eats_slime(S):
     S.summon("frog", 12.5, 0, 2.5, P)
     mc = S.summon("magma_cube", 12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
     S.watch(w, sl, "present", mode="seq")
-    S.watch(w, mc, "present", mode="seq", known="KI live_mobs: frog eats the magma cube later (tick 162 vs 86)")
+    S.watch(w, mc, "present", mode="seq", known="B6: KI live_mobs: frog eats the magma cube later (tick 162 vs 86)")
 
 
 # --------------------------------------------------------------------------------------------- MOB-21b
@@ -258,10 +258,10 @@ def mob29d_drop_chances(S):
     S.cmd("kill @e[type=villager,tag=pc,x={x0},y={y0},z={z0},distance=..12]", tick=25)
     for i in (1, 2, 3):
         S.watch(bot, f"item#{i}", "present", mode="seq",
-                known="the drop's random spawn velocity (`ItemEntity` ctor draws x/z in -0.1..0.1) decides whether it drifts into the bot's pickup box before it settles: the pickup tick is a random outcome") if i == 1 else S.watch(bot, f"item#{i}", "present", mode="seq")
-        S.watch(bot, f"item#{i}", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
+                known="D1: the drop's random spawn velocity (`ItemEntity` ctor draws x/z in -0.1..0.1) decides whether it drifts into the bot's pickup box before it settles: the pickup tick is a random outcome") if i == 1 else S.watch(bot, f"item#{i}", "present", mode="seq")
+        S.watch(bot, f"item#{i}", "pos", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
         S.watch(bot, f"item#{i}", "meta.DATA_ITEM", mode="seq",
-                known="a dropped damageable equipment stack gets a random damage (`Mob.dropFromEquipment`: max - "
+                known="D1: a dropped damageable equipment stack gets a random damage (`Mob.dropFromEquipment`: max - "
                       "nextInt(1 + nextInt(max - 3))): the `damage` component is a random draw")
 
 

@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_lib as L  # noqa: E402
 from live_mobs import DAY, KI_RANDOM, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # noqa: E402
 
-KI_GAP = "KI live_mobs: mob gaps (rows left at L0)"
+KI_GAP = "B1: KI live_mobs: mob gaps (rows left at L0)"
 
 NAME = "live_mobs_more"
 AREA = "mob behaviour smoke scenarios, second set (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
@@ -106,9 +106,9 @@ def mob08a_piglin_barter(S):
     pg = S.summon("piglin", 0.5, 0, 2.5, f"{P},IsImmuneToZombification:1b")
     use_on(S, bot, pg, 4, "gold_ingot")
     S.record(pg, "equipment.offhand.id", mode="seq")
-    S.watch(bot, "item#1", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
+    S.watch(bot, "item#1", "pos", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
     S.watch(bot, "item#1", "present", mode="seq",
-            known="the barter loot item is a random draw (loot table roll): a piglin or the bot collects some results (gold, food) and not others, so the item's presence history differs by loot")
+            known="D1: the barter loot item is a random draw (loot table roll): a piglin or the bot collects some results (gold, food) and not others, so the item's presence history differs by loot")
 
 
 def mob08b_piglin_gold_armor(S):

@@ -61,7 +61,7 @@ def break_drops(S):
     S.at(5, lambda T: T.bot(bot).dig(X, Y, Z, 1, 2))
     S.watch(bot, None, S.blk(-3, 0, 3), mode="final")
     S.watch(bot, None, S.blk(3, 0, 3), mode="final")
-    why = ("vanilla oracle: the setup-time wheat pops once (async light engine) and its two items (pre-tick eids) shift "
+    why = ("D58: vanilla oracle: the setup-time wheat pops once (async light engine) and its two items (pre-tick eids) shift "
            "the `item#n` numbering by two; Pumpkin has no pre-tick items")
     S.watch(bot, "item#1", "present", mode="final", known=why)
     S.watch(bot, "item#2", "present", mode="final", known=why)

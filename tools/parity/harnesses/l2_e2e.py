@@ -60,17 +60,17 @@ NOISE = {"keep_alive", "ping", "set_time", "move_entity_pos", "move_entity_pos_r
 # (row, check) -> reason. Only differences understood and recorded in KNOWN_ISSUES.md / DEVIATIONS.md belong here.
 DOCUMENTED = {
     ("E2E-02", "ann_add_entity_for_ben"): "docs/parity/round/perf22.md: vanilla 26.3 does not send the first joiner's add_entity to the second joiner in this rig, Pumpkin does",
-    ("E2E-01", "join_packet_order"): "DEVIATIONS.md 'join packet order (l2_e2e)': Pumpkin sends player_info_update/ticking_state/ticking_step early and set_health before player_position",
-    ("E2E-01", "login_payload_after_entity_id"): "DEVIATIONS.md 'enforcesSecureChat in login (l2_e2e)': Pumpkin always sends true so the client does not show the unsigned-chat popup; the rest of the payload is identical",
-    ("E2EX-04", "arrival_pos"): "KNOWN_ISSUES.md 'portals (BLOCK-13 / DIMN-01)': entity transfer / destination search (PortalForcer) is not compared and differs",
-    ("E2EX-07", "datapack_list"): "DEVIATIONS.md 'command suggestions (CMD-09 / GAME-02)': Pumpkin's own `pumpkin-unit-test` pack is enabled by default",
-    ("E2E-02", "chat_console_lines"): "DEVIATIONS.md 'console log wording (l2_srvc)': Pumpkin logs chat as `<chat> Ann: text`, vanilla as `[Not Secure] <Ann> text`",
-    ("E2E-02", "whisper_feedback"): "DEVIATIONS.md 'console feedback of msg/say (l2_e2e)': Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
-    ("E2E-02", "say_feedback"): "DEVIATIONS.md 'console feedback of msg/say (l2_e2e)': Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
-    ("E2EX-01", "death_packet_names"): "DEVIATIONS.md 'experience sync on death (l2_e2e)': Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
-    ("E2EX-01", "respawn_packets"): "DEVIATIONS.md 'experience sync on death (l2_e2e)': Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
-    ("E2EX-05", "tp_to_player_feedback"): "DEVIATIONS.md 'console log wording (l2_srvc)': vanilla appends its own movement-validation log line `Player X standing on air - force-sending blocks below`; the command feedback is identical",
-    ("E2EX-07", "advancement_revoke"): "DEVIATIONS.md 'advancement command and data pack advancements (l2_e2e)': /advancement only addresses the built-in advancements",
+    ("E2E-01", "join_packet_order"): "D34: join packet order (l2_e2e): Pumpkin sends player_info_update/ticking_state/ticking_step early and set_health before player_position",
+    ("E2E-01", "login_payload_after_entity_id"): "D35: enforcesSecureChat in login (l2_e2e): Pumpkin always sends true so the client does not show the unsigned-chat popup; the rest of the payload is identical",
+    ("E2EX-04", "arrival_pos"): "B19: KNOWN_ISSUES.md 'portals (BLOCK-13 / DIMN-01)': entity transfer / destination search (PortalForcer) is not compared and differs",
+    ("E2EX-07", "datapack_list"): "D15: command suggestions (CMD-09 / GAME-02): Pumpkin's own `pumpkin-unit-test` pack is enabled by default",
+    ("E2E-02", "chat_console_lines"): "D31: console log wording (l2_srvc): Pumpkin logs chat as `<chat> Ann: text`, vanilla as `[Not Secure] <Ann> text`",
+    ("E2E-02", "whisper_feedback"): "D38: console feedback of msg/say (l2_e2e): Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
+    ("E2E-02", "say_feedback"): "D38: console feedback of msg/say (l2_e2e): Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
+    ("E2EX-01", "death_packet_names"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
+    ("E2EX-01", "respawn_packets"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
+    ("E2EX-05", "tp_to_player_feedback"): "D31: console log wording (l2_srvc): vanilla appends its own movement-validation log line `Player X standing on air - force-sending blocks below`; the command feedback is identical",
+    ("E2EX-07", "advancement_revoke"): "D36: advancement command and data pack advancements (l2_e2e): /advancement only addresses the built-in advancements",
 }
 
 NO_ANSWER = re.compile(r"Unknown or incomplete|Incorrect argument|Unknown (command|rule|item|block|entity)|Expected|Invalid|Unrecognised|Unrecognized", re.I)

@@ -311,19 +311,63 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
         }
     }
 
-    /// Builds the container the way vanilla fills a biome section (`fillBiomesFromNoise`: x, then y, then z, one `set`
-    /// per cell), so the palette lists the values in the order they were first inserted. The `chunks_biomes` and chunk
-    /// packets expose that order.
-    pub(crate) fn from_fn_xyz_insertion(mut value_at: impl FnMut(usize, usize, usize) -> V) -> Self {
-        let mut container = Self::Homogeneous(value_at(0, 0, 0));
+    /// Builds the container the way vanilla fills a biome section (`LevelChunkSection.fillBiomesFromNoise`: a container
+    /// `recreate()`d with the registry default (plains) as its first palette entry, then x, y, z loops with one `set` per
+    /// cell). The palette therefore lists the default first (even when no cell uses it), then every other value in the
+    /// order it was first set; vanilla never removes an entry. The `chunks_biomes` and chunk packets expose that order.
+    /// A section whose cells all equal one value stays a single-value container.
+    pub(crate) fn from_fn_xyz_insertion(
+        default: V,
+        mut value_at: impl FnMut(usize, usize, usize) -> V,
+    ) -> Self {
+        let mut cube = Box::new([[[default; DIM]; DIM]; DIM]);
+        let mut palette: Vec<V> = vec![default];
+        let mut counts: Vec<u16> = vec![0];
+        let mut first = None;
+        let mut uniform = true;
         for x in 0..DIM {
             for y in 0..DIM {
                 for z in 0..DIM {
-                    container.set(x, y, z, value_at(x, y, z));
+                    let v = value_at(x, y, z);
+                    cube[y][z][x] = v;
+                    match first {
+                        None => first = Some(v),
+                        Some(f) if f != v => uniform = false,
+                        _ => {}
+                    }
+                    if let Some(i) = palette.iter().position(|p| *p == v) {
+                        counts[i] += 1;
+                    } else {
+                        palette.push(v);
+                        counts.push(1);
+                    }
                 }
             }
         }
-        container
+        if uniform {
+            return Self::Homogeneous(first.unwrap_or(default));
+        }
+        if palette.len() <= 256 && std::mem::size_of::<V>() > 1 {
+            let mut indices = Box::new([[[0u8; DIM]; DIM]; DIM]);
+            for y in 0..DIM {
+                for z in 0..DIM {
+                    for x in 0..DIM {
+                        indices[y][z][x] = palette.iter().position(|p| *p == cube[y][z][x]).unwrap_or(0) as u8;
+                    }
+                }
+            }
+            Self::Heterogeneous(Box::new(HeterogeneousPaletteData {
+                storage: PaletteStorage::Indexed(indices),
+                palette,
+                counts,
+            }))
+        } else {
+            Self::Heterogeneous(Box::new(HeterogeneousPaletteData {
+                storage: PaletteStorage::Dense(cube),
+                palette,
+                counts,
+            }))
+        }
     }
 
     /// Builds a complete palette without paying the bookkeeping cost of individual mutations.

@@ -8058,15 +8058,36 @@ impl Player {
         CommandSender::Player(self.clone()).into_source(server)
     }
 
+
+    /// Locks the advancement tracker, waiting briefly for another holder (a bounded wait instead of a blocking `lock()`:
+    /// round 15 made these locks blocking and the player tasks that re-entered the lock hung for good; round 16 bounded it).
+    pub(crate) fn lock_advancements(
+        &self,
+    ) -> Option<std::sync::MutexGuard<'_, crate::entity::player::advancement::PlayerAdvancement>> {
+        for attempt in 0..400u32 {
+            match self.advancements.try_lock() {
+                Ok(guard) => return Some(guard),
+                Err(std::sync::TryLockError::Poisoned(p)) => return Some(p.into_inner()),
+                Err(std::sync::TryLockError::WouldBlock) => {
+                    if attempt < 50 {
+                        std::thread::yield_now();
+                    } else {
+                        std::thread::sleep(std::time::Duration::from_micros(50));
+                    }
+                }
+            }
+        }
+        None
+    }
+
     pub fn has_advancement(
         &self,
         advancement: &'static pumpkin_data::advancement::Advancement,
     ) -> bool {
-        // A blocking lock: a contended `try_lock` made the answer spuriously false.
-        let advancements = self
-            .advancements
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // A short bounded wait: a contended `try_lock` made the answer spuriously false.
+        let Some(advancements) = self.lock_advancements() else {
+            return false;
+        };
         advancements
             .progress
             .map
@@ -8104,7 +8125,7 @@ impl Player {
         criterion: &str,
     ) {
         let Some((player, result)) =
-            Some(self.advancements.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+            self.lock_advancements()
                 .and_then(|mut advancements| {
                     let player = advancements.player.upgrade()?;
                     let result = advancements.award(advancement, criterion);

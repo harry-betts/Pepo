@@ -205,8 +205,8 @@ def player02_look_sneak_tp_sync(S):
             events=("move_entity_pos_rot", "move_entity_pos", "move_entity_rot", "rotate_head", "entity_position_sync", "teleport_entity"),
             # `steps`: 26.3 lerp-step list of the delta (vanilla `PositionPath`; Pumpkin sends the plain delta, same sum); entities
             # labelled `<type>@<id>` are naturally spawned mobs/items of the shared vanilla world, not scenario entities
-            event_ignore=("steps",), event_known=[("@", "naturally spawned entities (pigs, items) of the vanilla world"),
-                         ('"delta": [0, 0, 0]', "vanilla `ServerEntity.sendChanges` sends a zero-delta move_entity_pos when its own tickCount % 60 == 0 (`positionChanged`); that counter also advances in the oracle's idle loops between tick steps, so the phase is arbitrary (ticks 0/4/11/18/26/34/43). Pumpkin's tracker has the same rule for non-players")])
+            event_ignore=("steps",), event_known=[("@", "D58: naturally spawned entities (pigs, items) of the vanilla world"),
+                         ('"delta": [0, 0, 0]', "D58: vanilla `ServerEntity.sendChanges` sends a zero-delta move_entity_pos when its own tickCount % 60 == 0 (`positionChanged`); that counter also advances in the oracle's idle loops between tick steps, so the phase is arbitrary (ticks 0/4/11/18/26/34/43). Pumpkin's tracker has the same rule for non-players")])
 
 
 # ================================================================================================ PLAYER-04
@@ -228,7 +228,7 @@ def player04_xp_arithmetic_events(S):
     S.record(bot, "XpP", tol=1e-6)
     S.record(bot, "XpLevel", "XpTotal", "Score")
     S.watch(bot, None, "xp", events=("sound", "sound_entity", "take_item_entity"), event_ignore=NO_RANDOM,
-            event_known=("entity.player.levelup", "the level-up sound needs player tickCount > 100 since the last one: the server warm-up length before the scenario differs"))
+            event_known=("entity.player.levelup", "D58: the level-up sound needs player tickCount > 100 since the last one: the server warm-up length before the scenario differs"))
 
 
 # ================================================================================================ PLAYER-07
@@ -258,7 +258,7 @@ def player07_sleep_quorum_respawn(S):
         S.record(h, "respawn", mode="final")
         S.watch(h, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", events=("system_chat", "game_event", "player_combat_kill", "player_position"),
                 event_ignore=("teleport",),
-                event_known=("200.6875", "vanilla 26.3 sends the sleep `player_position` twice in the tick a bot goes to bed (trigger of the second not identified); teleport ids ignored"))
+                event_known=("200.6875", "D60: vanilla 26.3 sends the sleep `player_position` twice in the tick a bot goes to bed (trigger of the second not identified); teleport ids ignored"))
 
 
 # ================================================================================================ PLAYER-08
@@ -334,7 +334,7 @@ def player09_stats_scores_recipes(S):
     give(S, bot, "hotbar.2", "oak_planks 4", tick=62)
     give(S, bot, "hotbar.3", "diamond", tick=64)
     t = 24 + len(arc) + 6
-    why = "vanilla 26.3 never books the bot's packet movement as walk_one_cm (no score appears; fall/fly/crouch/sprint probes are 0 on both); Pumpkin counts it like `checkMovementStatistics`"
+    why = "D2: vanilla 26.3 never books the bot's packet movement as walk_one_cm (no score appears; fall/fly/crouch/sprint probes are 0 on both); Pumpkin counts it like `checkMovementStatistics`"
     for p, obj in zip(ps[:4], ("sw", "sj", "sp", "sd")):
         M.store(S, p, t, f"run scoreboard players get {{bot:{n}}} {obj}")
         if obj == "sw":
@@ -345,7 +345,7 @@ def player09_stats_scores_recipes(S):
         M.store(S, p, t, f"run scoreboard players get {{bot:{n}}} {obj}")
     S.record(bot, "recipeBook.recipes", "Pos", "Health", "foodExhaustionLevel", "XpTotal", tol=1e-3)
     S.watch(bot, None, "xp", events=("system_chat", "take_item_entity", "recipe_book_remove"),
-            event_known=("multiplayer.player.left", "a bot of another scenario of the shared server run leaves during this one: teardown timing differs between the servers"))
+            event_known=("multiplayer.player.left", "D58: a bot of another scenario of the shared server run leaves during this one: teardown timing differs between the servers"))
 
 
 # ================================================================================================ GAME-05
@@ -423,7 +423,7 @@ def game06_chat_components(S):
     S.cmd("title {bot:Ca} reset", tick=26)
     for h in (a, b):
         S.watch(h, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text"),
-                event_known=("_text", "title/subtitle NBT compound key order of a two-key component (vanilla hash-map order, Pumpkin insertion order); wire-equivalent"))
+                event_known=("_text", "D60: title/subtitle NBT compound key order of a two-key component (vanilla hash-map order, Pumpkin insertion order); wire-equivalent"))
 
 
 # ================================================================================================ GAME-07
@@ -491,9 +491,9 @@ def game08_events_sounds_particles(S):
     for h in (bot, obs):
         S.watch(h, None, events=("sound", "sound_entity", "level_particles", "level_event", "block_event", "game_event",
                                  "stop_sound"), event_ignore=NO_RANDOM, event_shift=0,
-                event_known=('"event": 2001', "the TNT explosion's destroyed-block level event names a randomly picked block (explosion rays are a random draw)"))
+                event_known=('"event": 2001', "D1: the TNT explosion's destroyed-block level event names a randomly picked block (explosion rays are a random draw)"))
         S.watch(h, None, events=("explode",), event_ignore=NO_RANDOM, event_shift=0,
-                event_known=("explode", "destroyed block count of the TNT explosion: the ray directions are a random draw (1065 vs 1061 of ~1065)"))
+                event_known=("explode", "D1: destroyed block count of the TNT explosion: the ray directions are a random draw (1065 vs 1061 of ~1065)"))
 
 
 # ================================================================================================ GAME-09
@@ -517,7 +517,7 @@ def game09_map_item_updates(S):
     S.cmd("setblock %d %d %d lime_wool" % S.abs(-8, -1, 3), tick=30)
     S.record(a, "Inventory", "Pos", tol=1e-3)
     S.watch(a, None, "slot.36", events=("map_item_data",),
-            event_known=("map_item_data", "the map covers 128x128 blocks of natural terrain around the arena; the colour runs differ where the two world generators differ (vanilla has plant-coloured leaves in the first rows where Pumpkin shows snow: a tree/snow-layer feature difference, not the map shading); the decoration list, patch rectangle and map id agree"))
+            event_known=("map_item_data", "D3: the map covers 128x128 blocks of natural terrain around the arena; the colour runs differ where the two world generators differ (vanilla has plant-coloured leaves in the first rows where Pumpkin shows snow: a tree/snow-layer feature difference, not the map shading); the decoration list, patch rectangle and map id agree"))
 
 
 # ================================================================================================ GAME-10
@@ -574,9 +574,9 @@ def game11a_client_rules(S):
     S.cmd("kill {bot:Gr}", tick=47)
     S.at(52, lambda T: T.bot(bot).respawn())
     S.record(bot, "Inventory", "equipment", "Health", tol=1e-3)
-    S.record(bot, "Pos", tol=1e-3, known="a respawn lands at a random point around the world spawn (spawn radius draw)")
+    S.record(bot, "Pos", tol=1e-3, known="D1: a respawn lands at a random point around the world spawn (spawn radius draw)")
     S.watch(bot, None, "health", "slot.36", "slot.5", events=("game_event", "entity_event", "game_rule_values", "player_combat_kill", "player_position"),
-            event_known=("player_position", "a respawn lands at a random point around the world spawn (spawn radius draw)"))
+            event_known=("player_position", "D1: a respawn lands at a random point around the world spawn (spawn radius draw)"))
     S.watch(bot, "item#1", "present", mode="seq", reason="drop velocity is a random draw")
 
 
@@ -653,7 +653,7 @@ def game11c_time_tick_rules(S):
     M.store(S, ps[1], 24, "run time query daytime")
     M.store(S, ps[2], 28, "run time query daytime")
     S.watch(bot, None, S.blk(3, 0, 3), S.blk(2, 0, 2), mode="ever",
-            known="whether a given crop's random tick grows it within the window is a random draw")
+            known="D1: whether a given crop's random tick grows it within the window is a random draw")
 
 
 # ================================================================================================ GAME-13
@@ -759,7 +759,7 @@ def net06_kick_keepalive_duplicate(S):
         S.record(h, "Pos", tol=1e-3, window=(22, 26))
         S.watch(h, None, events=("disconnect", "login_finished"))
     S.watch(o, None, events=("system_chat", "player_info_update", "player_info_remove"),
-            event_known=('"actions": 0', "vanilla broadcasts every player's latency (`player_info_update` UPDATE_LATENCY, decoded as actions 0) every 600 server ticks; its phase against the scenario differs between the runs"))
+            event_known=('"actions": 0', "D58: vanilla broadcasts every player's latency (`player_info_update` UPDATE_LATENCY, decoded as actions 0) every 600 server ticks; its phase against the scenario differs between the runs"))
 
 
 # ================================================================================================ NET-07
@@ -790,6 +790,8 @@ def net07_player_list_chat_sync(S):
     S.cmd("team join tv {bot:Ta} {bot:Tb}", tick=25)
     M.store(S, ps[1], 26, "run team modify tv deathMessageVisibility hideForOtherTeams")
     M.store(S, ps[2], 27, "run team list tv")
+    for q in ps:   # round 16 probe: the whole series shows when each result is stored (r13: ps[0] final 0 on vanilla, 1 on Pumpkin)
+        S.record(q, "AbsorptionAmount", mode="tick", known="D58: PROBE (round 16): command result series")
     S.cmd("kill {bot:Ta}", tick=28)
     S.at(32, lambda T: T.bot(a).respawn())
     for h in (b, c):
