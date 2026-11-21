@@ -46,7 +46,7 @@ def zombie_attacks_bot(S):
 
 
 def arrow_hits_bot(S):
-    """/summon arrow with explicit Motion flying into a standing bot (no owner, no crit, so damage = ceil(speed * 2)),
+    """CMB-12. /summon arrow with explicit Motion flying into a standing bot (no owner, no crit, so damage = ceil(speed * 2)),
     plus one arrow into a wall (inGround, life counter). Flight physics and the hit are deterministic."""
     S.rules(difficulty="normal", time=6000)
     bot = S.bot("Ab", 0.5, 0, 0.5, yaw=0)

@@ -80,7 +80,7 @@ def run_stores(S, bot, items, ps, t0, step=1):
 
 # ------------------------------------------------------------------------------------------------ commands
 def m3_cmd_feedback_results(S):
-    """CMD-09d: result values of effect/give/clear/enchant/xp/playsound/title/particle/attribute/tag/recipe/gamemode/
+    """CMD-09d, CMD-07: result values of effect/give/clear/enchant/xp/playsound/title/particle/attribute/tag/recipe/gamemode/
     list commands run through `execute store result` on a bot holding a sword; each result lands in a probe."""
     S.rules(**RULES)
     bot = S.bot("Cf", 0.5, 0, 0.5)
@@ -136,8 +136,38 @@ def m3_cmd_feedback_errors(S):
     S.record(bot, "Inventory", "XpLevel", mode="final")
 
 
+def cmd07_xp_time_rule_values(S):
+    """CMD-07. Game administration commands and the state they leave: `/xp add|set` with levels and points (XpLevel, XpP,
+    XpTotal of the bot and the xp packet), `/xp query`, `/time set|add|query daytime` results, boolean/int `/gamerule` queries
+    (`keep_inventory`, `respawn_radius`, `max_command_sequence_length`), `/gamerule respawn_radius` set and query again."""
+    S.rules(**RULES)
+    bot = S.bot("Cx", 0.5, 0, 0.5)
+    items = [("xp set @B 5 levels", "", "result"),
+             ("xp add @B 30 points", "", "result"),
+             ("xp query @B levels", "", "result"),
+             ("xp query @B points", "", "result"),
+             ("xp add @B -3 levels", "", "result"),
+             ("xp set @B 100000 points", "", "success"),
+             ("xp add @B 2 levels", "", "result"),
+             ("time set 1000", "", "result"),
+             ("time add 500", "", "result"),
+             ("time query daytime", "", "result"),
+             ("time set noon", "", "result"),
+             ("gamerule keep_inventory", "", "result"),
+             ("gamerule respawn_radius", "", "result"),
+             ("gamerule respawn_radius 7", "", "result"),
+             ("gamerule respawn_radius", "", "result"),
+             ("gamerule max_command_sequence_length", "", "result"),
+             ("gamerule keep_inventory notabool", "", "success")]
+    ps = probes(S, len(items))
+    run_stores(S, bot, items, ps, 4)
+    S.cmd("gamerule respawn_radius 0", tick=3 + len(items) + 3)
+    S.record(bot, "XpLevel", "XpTotal", "XpP", mode="final")
+    S.watch(bot, None, "xp", mode="final")
+
+
 def m3_locate_place(S):
-    """CMD-10a/CMD-10b/CMD-10c: success of `/locate biome|structure|poi` in the flat test world (nothing generated to find vs
+    """CMD-10a/CMD-10b/CMD-10c, CMD-10: success of `/locate biome|structure|poi` in the flat test world (nothing generated to find vs
     biome under the bot), a `/place feature` call and `/place template minecraft:igloo/top` followed by a count of the
     snow blocks it placed (fill ... replace result)."""
     S.rules(**RULES)
@@ -739,6 +769,7 @@ SCENARIOS = [
     ("m3_cmd_feedback_results", m3_cmd_feedback_results, 32),
     ("m3_cmd_feedback_errors", m3_cmd_feedback_errors, 20),
     ("m3_locate_place", m3_locate_place, 18),
+    ("cmd07_xp_time_rule_values", cmd07_xp_time_rule_values, 28),
     ("m3_data_item_components", m3_data_item_components, 18),
     ("m3_text_component_snbt", m3_text_component_snbt, 12),
     ("m3_chest_viewers", m3_chest_viewers, 44),

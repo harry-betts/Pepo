@@ -624,6 +624,8 @@ pub struct Player {
     pub sleeping_since: AtomicCell<Option<u8>>,
     /// Vanilla `ServerGamePacketListenerImpl.firstGoodX/Y/Z`: the position at the start of the current tick.
     pub first_good_pos: AtomicCell<Vector3<f64>>,
+    /// Ticks the `first_good_pos` refresh is skipped after a server side teleport.
+    pub first_good_hold: AtomicU8,
     /// A server side teleport the viewers have not been told about yet.
     pub teleport_sync_pending: AtomicBool,
     /// Head position of the bed the player is currently sleeping in.
@@ -1034,6 +1036,7 @@ impl Player {
             levitation_start_y: AtomicCell::new(None),
             sleeping_since: AtomicCell::new(None),
             first_good_pos: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
+            first_good_hold: AtomicU8::new(0),
             awaiting_teleport_time: AtomicI32::new(0),
             teleport_sync_pending: AtomicBool::new(false),
             sleeping_bed_pos: AtomicCell::new(None),
@@ -3445,15 +3448,12 @@ impl Player {
         }
 
         self.try_bedrock_spawn();
-        // `firstGood` stays at the pre-teleport position while a server side teleport waits for its confirmation: the
-        // bot's reply (confirm + move from the old position) is handled in the next tick here, in the same tick on
-        // vanilla (the sleeping check of `handlePlayerPositionChange` then teleports it back once more).
-        if self
-            .awaiting_teleport
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_none()
-        {
+        // Vanilla `firstGoodX/Y/Z` = the position at the start of every tick. The bot's reply to a server teleport is
+        // handled here one tick later than on vanilla (same tick there), so the tick that follows a teleport keeps the
+        // old `firstGood` (`first_good_hold`): the reply is then measured like vanilla measures it.
+        if self.first_good_hold.load(Ordering::Relaxed) > 0 {
+            self.first_good_hold.fetch_sub(1, Ordering::Relaxed);
+        } else {
             self.first_good_pos.store(self.living_entity.entity.pos.load());
         }
         self.tick_counter.fetch_add(1, Ordering::Relaxed);
@@ -5168,6 +5168,7 @@ impl Player {
         let teleport_id = i + 1;
         self.awaiting_teleport_time
             .store(self.tick_counter.load(Ordering::Relaxed), Ordering::Relaxed);
+        self.first_good_hold.store(1, Ordering::Relaxed);
         let old_pos = self.living_entity.entity.pos.load();
         let old_yaw = self.living_entity.entity.yaw.load();
         let old_pitch = self.living_entity.entity.pitch.load();

@@ -151,7 +151,7 @@ def world16_border_lerp_and_damage(S):
 
 
 def world16_weather_and_daylight(S):
-    """WORLD-16. Weather and time progression (private run): `weather rain 300` at tick 3, `weather thunder 300` at 40,
+    """WORLD-16, CMD-07. Weather and time progression (private run): `weather rain 300` at tick 3, `weather thunder 300` at 40,
     `weather clear` at 150. The bot's game_event packets (rain/thunder level change every tick of the 0.01 ramp, start/stop
     raining) are compared per tick, and probes around the ticks where the rain level crosses 0.2 (tick 24) and the thunder
     level crosses 0.9 (tick 131) give the exact tick at which `weather_check raining` / `thundering` turn true. Daylight: `time set 1000`, `advance_time true` at tick 2, `time query

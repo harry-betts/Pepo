@@ -2858,7 +2858,8 @@ impl LivingEntity {
                     ExperienceOrbEntity::spawn(&world, self.entity.pos.load(), amount);
                 }
             }
-            self.entity.pose.store(EntityPose::Dying);
+            // synced pose too: vanilla sends `DATA_POSE` DYING together with the zero health
+            self.entity.set_pose(EntityPose::Dying);
 
             // Vanilla `LivingEntity.dropEquipment` is empty and `Player.dropEquipment` only drops the inventory when
             // keepInventory is off (done in `Player::handle_killed`); the mob drop chances must not touch a player's
@@ -4245,6 +4246,14 @@ impl LivingEntity {
             if knockback_allowed && !damage_type.has_tag(&tag::DamageType::MINECRAFT_NO_KNOCKBACK) {
                 self.deal_default_knockback(caller, position, source, cause, amount);
             }
+        }
+
+        if let Some(player) = caller.get_player() {
+            player.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::EntityHurtPlayer {
+                    amount: f64::from(amount),
+                },
+            );
         }
 
         // Vanilla parity: actuallyHurt

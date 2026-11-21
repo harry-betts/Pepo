@@ -792,14 +792,11 @@ impl PlayerAdvancement {
                     .and_then(|p| ids.iter().position(|i| *i == p.to_string()))
             })
             .collect();
+        // Vanilla `AdvancementVisibilityEvaluator` asks `getOrStartProgress(...).isDone()` for every node, so each data
+        // pack advancement gets a progress entry and goes out with its progress once it becomes visible.
         let mut done_flags: Vec<bool> = Vec::with_capacity(dynamics.len());
         for d in &dynamics {
-            done_flags.push(
-                self.progress
-                    .map
-                    .get(d.advancement)
-                    .is_some_and(AdvancementProgress::is_done),
-            );
+            done_flags.push(self.progress.get_mut_or_start_progress(d.advancement).is_done());
         }
         fn eval(
             idx: usize,

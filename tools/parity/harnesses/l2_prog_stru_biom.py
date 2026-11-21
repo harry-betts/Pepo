@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import l2_common as C  # noqa: E402
 from l2_common import L, RawBot, W, rejoin, bn, give, probe, store, U, PNOAI  # noqa: E402
 
+L.EVENT_WIDTH = 4000   # whole packets in the event diffs of this harness (chat / tab / advancement packets)
 NAME = "l2_prog_stru_biom"
 AREA = "L2 traces: advancements, stats, teams, boss bars, tab list, chat, titles, /locate, weather, lightning, fire/rain, freezing, biome packets, tag packs (live, bot)"
 

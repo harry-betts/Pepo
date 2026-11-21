@@ -87,6 +87,8 @@ def _sort_unordered_lists(flat):
     return flat
 
 
+EVENT_WIDTH = int(os.environ.get("PARITY_EVENT_WIDTH", "240"))  # raise it to see whole packets in event diffs
+
 class F:
     """A compared field. mode: "tick" (every tick, |a-b| <= tol), "final" (last tick only), "seq" (sequence of distinct
     values, timing ignored), "shift" (same sequence, each change within `shift` ticks), "random" (recorded, never
@@ -934,10 +936,10 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
     for x in a:
         hit = next((y for y in b if not y[3] and y[1] == x[1] and y[2] == x[2] and abs(y[0] - x[0]) <= shift), None)
         if hit is None:
-            bad.append(f"{where} event only on vanilla at tick {x[0]}: {x[1]} {x[2][:240]}")
+            bad.append(f"{where} event only on vanilla at tick {x[0]}: {x[1]} {x[2][:EVENT_WIDTH]}")
         else:
             hit[3] = x[3] = True
-    bad += [f"{where} event only on pumpkin at tick {y[0]}: {y[1]} {y[2][:240]}" for y in b if not y[3]]
+    bad += [f"{where} event only on pumpkin at tick {y[0]}: {y[1]} {y[2][:EVENT_WIDTH]}" for y in b if not y[3]]
     return bad
 
 

@@ -599,7 +599,7 @@ def mob25e_goat_horns(S):
 
 # --------------------------------------------------------------------------------------------- MOB-26 villagers, MOB-27 trader
 def mob26f_villager_panic(S):
-    """A villager flees from a zombie."""
+    """MOB-26f. A villager flees from a zombie."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -9.5, "Vp")
     v = S.summon("villager", 0.5, 0, 2.5, f"{P}")
@@ -609,7 +609,7 @@ def mob26f_villager_panic(S):
 
 
 def mob26k_villager_pickup(S):
-    """A villager picks up bread lying next to it into its inventory."""
+    """MOB-26k. A villager picks up bread lying next to it into its inventory."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Vb")
     v = S.summon("villager", 0.5, 0, 2.5, f"{P},NoAI:0b")
@@ -619,7 +619,7 @@ def mob26k_villager_pickup(S):
 
 
 def mob26a_villager_profession(S):
-    """An unemployed villager next to a lectern becomes a librarian."""
+    """MOB-26a. An unemployed villager next to a lectern becomes a librarian."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Lb")
     S.block(2, 0, 2, "lectern")
@@ -629,7 +629,7 @@ def mob26a_villager_profession(S):
 
 
 def mob27a_wandering_trader(S):
-    """A wandering trader at night drinks an invisibility potion; one with a short DespawnDelay despawns."""
+    """MOB-27a, MOB-27b. A wandering trader at night drinks an invisibility potion; one with a short DespawnDelay despawns."""
     S.rules(difficulty="normal", time=NIGHT)
     w = watcher(S, 0.5, -7.5, "Wn")
     t1 = S.summon("wandering_trader", -2.5, 0, 2.5, f"{P}")
@@ -638,19 +638,58 @@ def mob27a_wandering_trader(S):
     S.watch(w, t2, "present", mode="seq")
 
 
+def mob27c_trader_milk(S):
+    """MOB-27c. In daylight an invisible wandering trader drinks milk (UseItemGoal: the bucket goes into the main hand
+    for the drink, the invisibility effect is removed, the shared invisible flag clears)."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Wm")
+    t = S.summon("wandering_trader", 0.5, 0, 2.5,
+                 f'{P},active_effects:[{{id:"minecraft:invisibility",amplifier:0b,duration:100000,show_particles:0b}}]')
+    S.watch(w, t, "meta.DATA_SHARED_FLAGS_ID", mode="seq")
+    S.record(t, "active_effects", mode="final")
+
+
+def mob28a_armor_stand_plate(S):
+    """MOB-28a. An armor stand on a stone and on a wooden pressure plate does not press either (powered stays false),
+    a NoAI zombie on a stone plate (control) and one on a wooden plate do."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Ap")
+    cases = [(-6, "stone_pressure_plate", "armor_stand"), (-3, "oak_pressure_plate", "armor_stand"),
+             (0, "stone_pressure_plate", "zombie"), (3, "oak_pressure_plate", "zombie")]
+    for x, plate, et in cases:
+        S.block(x, 0, 3, plate)
+        S.summon(et, x + 0.5, 0, 3.5, f"{P},NoAI:1b" if et == "zombie" else "", tick=3)
+        S.watch(w, None, S.blk(x, 0, 3), mode="seq")
+
+
+def mob28n_command_spawner_minecart(S):
+    """MOB-28n. A command block minecart keeps its command and a spawner minecart its spawn data and spawner settings
+    (RequiredPlayerRange 0: no spawns)."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Cm")
+    c = S.summon("command_block_minecart", -1.5, 0, 2.5, 'Command:"say hi",TrackOutput:0b')
+    m = S.summon("spawner_minecart", 2.5, 0, 2.5,
+                 'SpawnData:{entity:{id:"minecraft:pig"}},RequiredPlayerRange:0s,SpawnCount:2s,MaxSpawnDelay:400s')
+    S.record(c, "Command", "TrackOutput", mode="final")
+    S.record(m, "SpawnData", "RequiredPlayerRange", "SpawnCount", "MaxSpawnDelay", mode="final")
+    del w
+
+
 # --------------------------------------------------------------------------------------------- MOB-28 misc entities
 def mob28b_interaction(S):
-    """An interaction entity records the bot's attack and its use."""
+    """MOB-28b. An interaction entity records the bot's attack and its use."""
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("In", 0.5, 0, 0.5, yaw=0)
     i = S.summon("interaction", 0.5, 0, 2.5, "width:1f,height:2f,response:1b")
+    mk = S.summon("marker", 2.5, 0, 2.5, "data:{a:1b,b:\"x\"}")
+    S.record(mk, "data", mode="final")
     S.at(4, lambda T: (T.bot(bot).look_at_entity(T.eid(i)), T.bot(bot).attack(T.eid(i))))
     S.at(8, lambda T: T.bot(bot).interact(T.eid(i)))
     S.record(i, "attack.player", "interaction.player", mode="final")
 
 
 def mob28c_text_display(S):
-    """A text display keeps its text and is sent to the client."""
+    """MOB-28c. A text display keeps its text and is sent to the client."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Td")
     t = S.summon("text_display", 0.5, 1, 2.5, 'text:"hello",billboard:"center"')
@@ -659,7 +698,7 @@ def mob28c_text_display(S):
 
 
 def mob28d_leash_knot(S):
-    """A bot leashes a cow to a fence: a leash knot appears."""
+    """MOB-28d. A bot leashes a cow to a fence: a leash knot appears."""
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("Le", 0.5, 0, 0.5, yaw=0)
     cow = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b")
@@ -682,7 +721,7 @@ def mob28e_item_frame(S):
 
 
 def mob28f_mannequin(S):
-    """A mannequin exists and keeps its fields."""
+    """MOB-28f. A mannequin exists and keeps its fields."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Mn")
     m = S.summon("mannequin", 0.5, 0, 2.5, 'immovable:1b,description:"test"')
@@ -839,7 +878,7 @@ def mob13b_shulker_attachment(S):
 
 # --------------------------------------------------------------------------------------------- round 3 additions
 def mob29e_cow_loot_xp(S):
-    """A cow killed by the bot drops loot and an experience orb."""
+    """MOB-29e. A cow killed by the bot drops loot and an experience orb."""
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("Lc", 0.5, 0, 0.5, yaw=0)
     c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f")
@@ -850,7 +889,7 @@ def mob29e_cow_loot_xp(S):
 
 
 def mob29f_baby_cow_no_xp(S):
-    """A baby cow killed by the bot drops no experience orb (loot only if the table allows)."""
+    """MOB-29f. A baby cow killed by the bot drops no experience orb (loot only if the table allows)."""
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("Lb", 0.5, 0, 0.5, yaw=0)
     c = S.summon("cow", 0.5, 0, 2.5, f"{P},NoAI:1b,Health:1f,Age:-24000")
@@ -868,7 +907,7 @@ def mob28j_evoker_fangs(S):
 
 
 def mob28n_furnace_minecart(S):
-    """A furnace minecart keeps its fuel."""
+    """MOB-28n. A furnace minecart keeps its fuel."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Fm")
     m = S.summon("furnace_minecart", 0.5, 0, 2.5, "Fuel:200s")
@@ -958,6 +997,9 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob29f_baby_cow_no_xp", mob29f_baby_cow_no_xp, 30),
     ("mob28j_evoker_fangs", mob28j_evoker_fangs, 30),
     ("mob28n_furnace_minecart", mob28n_furnace_minecart, 10),
+    ("mob27c_trader_milk", mob27c_trader_milk, 120),
+    ("mob28a_armor_stand_plate", mob28a_armor_stand_plate, 30),
+    ("mob28n_command_spawner_minecart", mob28n_command_spawner_minecart, 10),
 ]]
 
 

@@ -2989,6 +2989,14 @@ impl Entity {
                 if block == &Block::POWDER_SNOW {
                     self.is_in_powder_snow.store(true, Relaxed);
                 }
+                // Vanilla `ServerPlayer.onInsideBlock`: `minecraft:enter_block` for every block the player is inside.
+                if let Some(player) = caller.get_player() {
+                    player.trigger_advancement(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::EnterBlock {
+                            block_id: format!("minecraft:{}", block.name),
+                        },
+                    );
+                }
                 // Armor stands never run `move` but `LivingEntity.aiStep` still ends in `applyEffectsFromBlocks`, which
                 // makes a stand inside a nether portal travel (live trace dimn07); the other inside-block effects (pressure
                 // plates, trip wires) stay off for them.
@@ -5094,9 +5102,8 @@ impl Entity {
                 i16::try_from(enc(position.y) - enc(before.y)),
                 i16::try_from(enc(position.z) - enc(before.z)),
             );
-            if let (Ok(dx), Ok(dy), Ok(dz)) = delta
-                && ground_before == self.on_ground.load(Ordering::SeqCst)
-            {
+            let _ = ground_before;
+            if let (Ok(dx), Ok(dy), Ok(dz)) = delta {
                 let pack = |deg: f32| (deg * 256.0 / 360.0).rem_euclid(256.0) as u8;
                 world.broadcast_to_chunk_except(
                     chunk_pos,
@@ -6070,8 +6077,12 @@ impl Entity {
 
             let below_state_id = world.get_block_state_id(&below_pos);
             // Vanilla: isWater checks specifically for water fluid, not any fluid
-            let is_water = Fluid::from_state_id(below_state_id)
-                .is_some_and(|f| f.id == Fluid::WATER.id || f.id == Fluid::FLOWING_WATER.id);
+            // only `AbstractBoat.getDismountLocationForPassenger` stops at water and tries the heights -1/+1; an animal
+            // (`Animal.getDismountLocationForPassenger`) walks the poses x offsets at its own block height
+            let is_boat = self.entity_type.boat.is_some();
+            let is_water = is_boat
+                && Fluid::from_state_id(below_state_id)
+                    .is_some_and(|f| f.id == Fluid::WATER.id || f.id == Fluid::FLOWING_WATER.id);
 
             let fallback_pos =
                 Vector3::new(self.pos.load().x, vehicle_box.max.y, self.pos.load().z);
@@ -6080,11 +6091,19 @@ impl Entity {
                 fallback_pos
             } else {
                 // Vanilla checks Standing, Crouching, Swimming poses and their respective height checks
-                let poses_and_heights = [
-                    (EntityPose::Standing, vec![0, 1, -1]),
-                    (EntityPose::Crouching, vec![0, 1, -1]),
-                    (EntityPose::Swimming, vec![0, 1]),
-                ];
+                let poses_and_heights = if is_boat {
+                    [
+                        (EntityPose::Standing, vec![0, 1, -1]),
+                        (EntityPose::Crouching, vec![0, 1, -1]),
+                        (EntityPose::Swimming, vec![0, 1]),
+                    ]
+                } else {
+                    [
+                        (EntityPose::Standing, vec![0]),
+                        (EntityPose::Crouching, vec![0]),
+                        (EntityPose::Swimming, vec![0]),
+                    ]
+                };
 
                 let vehicle_block_pos = self.block_pos.load();
                 let mut found = None;

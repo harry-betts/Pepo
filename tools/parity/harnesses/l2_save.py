@@ -93,7 +93,7 @@ BES = [
 
 
 def save02_block_entities(S):
-    """SAVE-02. Fourteen block entities (chest with named stacks, hopper, furnace, jukebox, sign with colour/glow/wax, banner
+    """SAVE-02, BLOCK-09, PERS-05. Fourteen block entities (chest with named stacks, hopper, furnace, jukebox, sign with colour/glow/wax, banner
     patterns, beacon powers, decorated pot sherds, shulker box, bee nest occupants, command block, spawner data, lectern book/page,
     brewing stand) created from NBT in a far chunk survive save, unload and reload: every `execute if data block` snippet
     still matches (probe 1) after the reload."""

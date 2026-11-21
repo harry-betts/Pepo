@@ -29,6 +29,8 @@ pub enum AdvancementTrigger {
         item_id: String,
     },
     DeflectedDamage,
+    /// A player took damage (`minecraft:entity_hurt_player`): the damage before armor / effects reduce it.
+    EntityHurtPlayer { amount: f64 },
     PlayerKilled,
     BredAnimal {
         parent_type: String,
@@ -416,6 +418,16 @@ impl Player {
             AdvancementTrigger::DeflectedDamage => {
                 self.trigger_criterion_event("minecraft:entity_hurt_player", |cond| match cond {
                     CriterionConditions::EntityHurtPlayer(pred) => pred.matches(true, true, None),
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
+            }
+
+            AdvancementTrigger::EntityHurtPlayer { amount } => {
+                self.trigger_criterion_event("minecraft:entity_hurt_player", |cond| match cond {
+                    CriterionConditions::EntityHurtPlayer(pred) => {
+                        pred.matches(false, false, Some(amount))
+                    }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
                 });

@@ -148,7 +148,7 @@ def d_entity_pack(S):
 
 # ------------------------------------------------------------------------------------------------ movement
 def d_firework_boom(S):
-    """MOVE-06/CMB-10g: a firework rocket with a small-ball explosion detonates (LifeTime 12) 1 block from a 100 HP zombie
+    """MOVE-06/CMB-10g, ITMS-07: a firework rocket with a small-ball explosion detonates (LifeTime 12) 1 block from a 100 HP zombie
     (explosion damage) and flies up first; final health of the zombie and rocket presence."""
     S.rules(**RULES)
     bot = S.bot("Fw", -7.5, 0, -7.5)
@@ -384,7 +384,7 @@ def d_dimension_transfer(S):
 
 
 def d_rain_effects(S):
-    """BIOM-02: `/weather rain` and clear: the game_event packets, a burning zombie under open sky is extinguished in rain
+    """BIOM-02, CMD-07: `/weather rain` and clear: the game_event packets, a burning zombie under open sky is extinguished in rain
     (and keeps burning in the covered spot), final Fire values."""
     S.rules(**RULES)
     bot = S.bot("Rn", 0.5, 0, 0.5)

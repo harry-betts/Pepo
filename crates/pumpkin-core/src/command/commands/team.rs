@@ -397,6 +397,7 @@ impl CommandExecutor for TeamListExecutor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
+        let result;
         if let Some(team_name) = team_name {
             let Some(team) = scoreboard.get_teams().get(&team_name) else {
                 return Err(
@@ -404,6 +405,7 @@ impl CommandExecutor for TeamListExecutor {
                 );
             };
 
+            result = i32::try_from(team.players.len()).unwrap_or(i32::MAX);
             if team.players.is_empty() {
                 context.source.send_feedback(
                     TextComponent::translate_cross(
@@ -440,6 +442,7 @@ impl CommandExecutor for TeamListExecutor {
             }
         } else {
             let teams = scoreboard.get_teams();
+            result = i32::try_from(teams.len()).unwrap_or(i32::MAX);
             if teams.is_empty() {
                 context.source.send_feedback(
                     TextComponent::translate_cross(
@@ -473,7 +476,7 @@ impl CommandExecutor for TeamListExecutor {
             }
         }
 
-        Ok(1)
+        Ok(result)
     }
 }
 

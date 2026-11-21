@@ -85,7 +85,7 @@ def mob11e_wither_destroys_blocks(S):
 
 # --------------------------------------------------------------------------------------------- MOB-16e
 def mob16e_phantom_cat_scare(S):
-    """MOB-16e. A phantom stops its sweep when a cat is within 16 blocks (the cat hisses): the bot next to a cat is never
+    """MOB-16e, MOB-22e. A phantom stops its sweep when a cat is within 16 blocks (the cat hisses): the bot next to a cat is never
     bitten, the one without a cat is."""
     S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-64, -64, 64, 64)
@@ -314,6 +314,24 @@ def mob30d_wolf_sit_blocks_follow(S):
     S.record(w2, "Pos", mode="changed", tol=1.0)
 
 
+# --------------------------------------------------------------------------------------------- ENTITY-06f
+def entity06f_far_despawn(S):
+    """ENTITY-06f. Far-away removal (`Mob.checkDespawn`, `removeWhenFarAway`, despawn distance 128): a zombie without
+    persistence 140 blocks from the only player (nearest player in the whole server is this scenario's bot; the next
+    scenario origin is 128 blocks away in x only) is discarded on the next ticks, an identical one with
+    PersistenceRequired stays, and a non-persistent one 100 blocks away stays (the soft despawn needs 600 idle ticks)."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-8, -8, 8, 150)
+    S.fill(-3, -1, 96, 3, -1, 104, "stone")
+    S.fill(-3, -1, 136, 3, -1, 144, "stone")
+    S.bot("Fd", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    far = S.summon("zombie", 0.5, 0, 140.5, "NoAI:1b")
+    kept = S.summon("zombie", 2.5, 0, 140.5, f"{P},NoAI:1b")
+    mid = S.summon("zombie", 0.5, 0, 100.5, "NoAI:1b")
+    for h in (far, kept, mid):
+        S.record(h, "Health", mode="seq")
+
+
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob01c_zombie_reinforcements_b", mob01c_zombie_reinforcements_b, 70),
     ("mob05c_enderman_carried_block", mob05c_enderman_carried_block, 40),
@@ -334,6 +352,7 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob29h_xp_amounts", mob29h_xp_amounts, 60),
     ("mob30a_sensors", mob30a_sensors, 100),
     ("mob30d_wolf_sit_blocks_follow", mob30d_wolf_sit_blocks_follow, 100),
+    ("entity06f_far_despawn", entity06f_far_despawn, 40),
 ]]
 
 

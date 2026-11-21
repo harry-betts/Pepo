@@ -71,7 +71,7 @@ def m_sharp_smite_bane(S):
 
 
 def m_fire_knockback(S):
-    """ENCH-02: fire aspect I + knockback I on one zombie, knockback II on a second, a plain sword on a third: the
+    """ENCH-02, CMB-13: fire aspect I + knockback I on one zombie, knockback II on a second, a plain sword on a third: the
     fire/visual-fire state, burn damage cadence, knockback motion, health."""
     S.rules(**RULES)
     bot = S.bot("Fk", 0.5, 0, 0.5, yaw=0)
@@ -329,7 +329,7 @@ def m_respawn_anchor(S):
 
 
 def m_world_spawn(S):
-    """DIMN-06: `/setworldspawn` and `/spawnpoint`: a bot without an own respawn point respawns at the world spawn
+    """DIMN-06, CMD-07: `/setworldspawn` and `/spawnpoint`: a bot without an own respawn point respawns at the world spawn
     (`spawn_radius 0`), a bot with `/spawnpoint` respawns at it (positions within 1.5 blocks, respawn NBT)."""
     S.rules(**RULES)
     wa = S.bot("Wa", 0.5, 0, 0.5)
