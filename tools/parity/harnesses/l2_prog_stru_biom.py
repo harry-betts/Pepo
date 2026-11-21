@@ -87,6 +87,11 @@ def _parse_adv_no_xy(b):
     for a in out.get("added", []):
         if isinstance(a, dict) and str(a.get("id", "")).startswith("parity:"):
             a.pop("xy", None)
+    try:   # round 10: the diff output cuts packets at 300 characters; keep the full parsed packets for comparison
+        with open("/tmp/l2_adv_parse.log", "a") as fh:
+            fh.write(json.dumps(out, sort_keys=True, default=str) + "\n")
+    except OSError:
+        pass
     return out
 
 
@@ -281,6 +286,7 @@ def prog06_tab_updates(S):
     S.rules(random_tick_speed=3, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     a = S.bot("Ta", 0.5, 0, 0.5)
     o = S.bot("To", 4.5, 0, 0.5)
+    S.cmd("team remove tab", tick=0)   # round 10: a team `tab` left by an earlier run showed up in the observer's join packets on Pumpkin
     S.at(1, lambda T: rejoin(T, o, RawBot, raw={"player_info_remove": 0, "set_player_team": 0}))
     for t, gm in ((3, "creative"), (5, "spectator"), (7, "adventure"), (9, "survival")):
         S.cmd(f"gamemode {gm} {{bot:Ta}}", tick=t)
@@ -302,6 +308,7 @@ def prog07_chat_commands(S):
     raw = {"disguised_chat": 0, "system_chat": 0}
     S.at(1, lambda T: rejoin(T, a, RawBot, raw=raw))
     S.at(1, lambda T: rejoin(T, b, RawBot, raw=raw))
+    S.cmd("team remove chat", tick=0)
     S.cmd("team add chat", tick=3)
     S.cmd("team join chat {bot:Ca} {bot:Cb}", tick=4)
     cmds = ["say hello world", "execute as {bot:Ca} run say hi from a", "me waves", "execute as {bot:Ca} run me waves",

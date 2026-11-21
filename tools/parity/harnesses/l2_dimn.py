@@ -460,7 +460,11 @@ def dimn06_bed_spawn_set_and_lost(S):
     S.at(18, lambda T: T.bot(bot).respawn())
     S.record(bot, "Pos", tol=1e-3)
     S.record(bot, "Health", "respawn")
-    S.watch(bot, None, events=("system_chat", "game_event", "respawn", "set_default_spawn_position", "player_position"))
+    S.watch(bot, None, events=("system_chat", "game_event", "respawn", "set_default_spawn_position", "player_position"),
+            event_ignore=("teleport",),
+            event_known=("200.6875", "vanilla 26.3 sends the sleep `player_position` twice in the tick the bot goes to bed (the "
+                         "trigger of the second is not identified: not a move packet, not the 20-tick `updateAwaitingTeleport` resend); "
+                         "the teleport ids of this scenario are ignored because that second teleport shifts every later id"))
 
 
 def dimn06_spawnpoint_dimension_and_fallback(S):

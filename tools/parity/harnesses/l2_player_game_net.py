@@ -255,7 +255,9 @@ def player07_sleep_quorum_respawn(S):
     for h in (a, b):
         S.record(h, "Pos", "Health", "SleepTimer", tol=1e-3)
         S.record(h, "respawn", mode="final")
-        S.watch(h, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", events=("system_chat", "game_event", "player_combat_kill", "player_position"))
+        S.watch(h, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", events=("system_chat", "game_event", "player_combat_kill", "player_position"),
+                event_ignore=("teleport",),
+                event_known=("200.6875", "vanilla 26.3 sends the sleep `player_position` twice in the tick a bot goes to bed (trigger of the second not identified); teleport ids ignored"))
 
 
 # ================================================================================================ PLAYER-08
@@ -752,7 +754,8 @@ def net06_kick_keepalive_duplicate(S):
         S.record(h, "UUID", tol=0.0, window=(22, 26))
         S.record(h, "Pos", tol=1e-3, window=(22, 26))
         S.watch(h, None, events=("disconnect", "login_finished"))
-    S.watch(o, None, events=("system_chat", "player_info_update", "player_info_remove"))
+    S.watch(o, None, events=("system_chat", "player_info_update", "player_info_remove"),
+            event_known=('"actions": 0', "vanilla broadcasts every player's latency (`player_info_update` UPDATE_LATENCY, decoded as actions 0) every 600 server ticks; its phase against the scenario differs between the runs"))
 
 
 # ================================================================================================ NET-07

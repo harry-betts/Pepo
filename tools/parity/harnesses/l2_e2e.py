@@ -556,8 +556,12 @@ def e2ex_03(c):
     b.hotbar(0)
     ids0 = set(b.entities)
     c.cmd(f"summon wolf 1.5 {Y} 2.2 {{NoAI:1b,PersistenceRequired:1b,Silent:1b}}")
-    time.sleep(1.5)
-    wid = next((e for e in b.entities if e not in ids0), None)
+    wid = None
+    for _ in range(20):  # the spawn can take a while to reach the bot on a busy vanilla server
+        time.sleep(0.5)
+        wid = next((e for e in b.entities if e not in ids0), None)
+        if wid is not None:
+            break
     tamed = False
     if wid is not None:
         for _ in range(24):

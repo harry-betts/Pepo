@@ -256,7 +256,7 @@ impl Player {
             return ClientMoveOutcome::Applied;
         }
 
-        if self.sleeping_since.load().is_some()
+        if self.is_sleeping()
             && let Some(pos) = target
             // vanilla `handlePlayerPositionChange`: measured from `firstGood` (position at the start of the tick), so a
             // reply sent from the pre-sleep position in the tick the player went to bed is teleported back again

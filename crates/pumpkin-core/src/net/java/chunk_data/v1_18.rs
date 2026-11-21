@@ -10,6 +10,54 @@ use pumpkin_world::chunk::format::LightContainer;
 use pumpkin_world::chunk::palette::{NetworkPalette, NetworkSerialization};
 use std::io::Write;
 
+/// The biome containers of every section, as the `chunks_biomes` packet carries them per chunk (the biome part of
+/// [`write_chunk_data`]).
+pub fn write_chunk_biomes(
+    chunk: &ChunkData,
+    mut write: impl Write,
+    version: &JavaMinecraftVersion,
+) -> Result<(), WritingError> {
+    let biome_sections = chunk
+        .section
+        .biome_sections
+        .read()
+        .map_err(|_| WritingError::Message("biome_sections read lock poisoned".into()))?;
+    let old_tables = pumpkin_data::multiversion::tables(*version);
+    let mut buf = Vec::new();
+    for biome_palette in biome_sections.iter() {
+        let mut biome_network = biome_palette.convert_network();
+        if let Some(tables) = old_tables {
+            remap_network(&mut biome_network, 64, tables.biome_bits, |id| {
+                u8::try_from(tables.data_registry_id("worldgen/biome", i32::from(id))).unwrap_or(0)
+            });
+        }
+        buf.write_u8(biome_network.bits_per_entry)?;
+        match biome_network.palette {
+            NetworkPalette::Single(registry_id) => buf.write_var_int(&registry_id.into())?,
+            NetworkPalette::Indirect(palette) => {
+                buf.write_var_int(&VarInt(palette.len() as i32))?;
+                for registry_id in palette {
+                    buf.write_var_int(&registry_id.into())?;
+                }
+            }
+            NetworkPalette::Direct => {}
+        }
+        if version <= &JavaMinecraftVersion::V_1_21_4 {
+            buf.write_list(&biome_network.packed_data, |b, &packed| b.write_i64_be(packed))?;
+        } else {
+            for packed in &biome_network.packed_data {
+                buf.write_i64_be(*packed)?;
+            }
+        }
+    }
+    write.write_var_int(&VarInt(1))?;
+    let packed_position = u64::from(chunk.x as u32) | (u64::from(chunk.z as u32) << 32);
+    write.write_i64_be(packed_position as i64)?;
+    write.write_var_int(&VarInt(buf.len() as i32))?;
+    write.write_slice(&buf)?;
+    Ok(())
+}
+
 /// Serializes chunk data for Minecraft 1.18+ through 26.2+.
 #[expect(clippy::too_many_lines)]
 pub fn write_chunk_data(

@@ -824,7 +824,10 @@ impl StructurePieceBase for PoolElementStructurePiece {
         if let Some(placed_feature) =
             crate::generation::feature::placed_features::PLACED_FEATURES.get(&feature)
         {
-            placed_feature.generate_in_region(cache, block_registry, feature, random, self.pos);
+            let placed = placed_feature.generate_in_region(cache, block_registry, feature, random, self.pos);
+            if std::env::var_os("PARITY_TRACE").is_some() {
+                eprintln!("[PARITY_TRACE feature_piece] {feature:?} pos={:?} placed={placed}", self.pos);
+            }
         }
         true
     }

@@ -503,6 +503,9 @@ impl DatapackManager {
             }
             visiting.pop();
         }
+        if crate::parity_trace() {
+            eprintln!("[PARITY_TRACE tag_overlay] install start");
+        }
         let guard = self
             .tags
             .read()
@@ -542,6 +545,9 @@ impl DatapackManager {
                 }
                 ids.sort_unstable();
                 ids.dedup();
+                if crate::parity_trace() {
+                    eprintln!("[PARITY_TRACE tag_overlay] {category}/{id}: names={kept:?} ids={ids:?}");
+                }
                 installs.push((key as usize, id.clone(), kept, ids));
             }
         }
