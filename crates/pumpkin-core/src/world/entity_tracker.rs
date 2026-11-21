@@ -50,7 +50,19 @@ fn syncs_after_tick(name: &str) -> bool {
     name.ends_with("_boat")
         || name.ends_with("_raft")
         || name.ends_with("minecart")
-    // entity11 (round 12): thrown projectiles use the pre-tick order again (r9: Pumpkin was one tick ahead).
+        // entity11: thrown projectiles stay on the post-tick order (round 12 tried the pre-tick order: entity11 went
+        // from 18 to 26 mismatches, so it was put back)
+        || matches!(
+            name,
+            "arrow"
+                | "spectral_arrow"
+                | "snowball"
+                | "egg"
+                | "ender_pearl"
+                | "splash_potion"
+                | "lingering_potion"
+                | "experience_bottle"
+        )
 }
 
 fn encode_pos(value: f64) -> i64 {
