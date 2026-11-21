@@ -685,26 +685,50 @@ pub struct PotDecorationsImpl {
 #[allow(non_upper_case_globals)]
 pub const PotDecorationsImpl: PotDecorationsImpl = PotDecorationsImpl { sherds: Vec::new() };
 impl PotDecorationsImpl {
+    /// The sides in vanilla `PotDecorations` order.
+    pub const SIDES: [&'static str; 4] = ["back", "left", "right", "front"];
+
+    /// 26.x `PotDecorations.CODEC`: `{back,left,right,front}` item templates (`{id:..}` or a bare id); an absent side is
+    /// stored as an empty string. The pre-26 list of four ids is still read.
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        let mut sherds = Vec::new();
-        if let NbtTag::List(list) = data {
-            for tag in list {
-                if let Some(s) = tag.extract_string() {
-                    sherds.push(Cow::Owned(s.to_string()));
+        let mut sherds: Vec<Cow<'static, str>> = Vec::new();
+        match data {
+            NbtTag::List(list) => {
+                for tag in list {
+                    sherds.push(Cow::Owned(tag.extract_string().unwrap_or("").to_string()));
                 }
             }
+            NbtTag::Compound(c) => {
+                for side in Self::SIDES {
+                    let id = match c.get(side) {
+                        Some(NbtTag::String(id)) => id.to_string(),
+                        Some(NbtTag::Compound(t)) => {
+                            t.get_string("id").unwrap_or_default().to_string()
+                        }
+                        _ => String::new(),
+                    };
+                    sherds.push(Cow::Owned(id));
+                }
+                if sherds.iter().all(|s| s.is_empty()) {
+                    sherds.clear();
+                }
+            }
+            _ => return None,
         }
         Some(Self { sherds })
     }
 }
 impl DataComponentImpl for PotDecorationsImpl {
     fn write_data(&self) -> NbtTag {
-        NbtTag::List(
-            self.sherds
-                .iter()
-                .map(|s| NbtTag::String(s.to_string().into()))
-                .collect(),
-        )
+        let mut out = NbtCompound::new();
+        for (side, id) in Self::SIDES.iter().zip(&self.sherds) {
+            if !id.is_empty() {
+                let mut item = NbtCompound::new();
+                item.put_string("id", id.to_string());
+                out.put_compound(side, item);
+            }
+        }
+        NbtTag::Compound(out)
     }
     default_impl!(PotDecorations);
 }

@@ -442,12 +442,14 @@ def game07_advancement_triggers_rewards(S):
     S.cmd(f"advancement revoke {{bot:{n}}} only parity:a_child d", tick=15)
     give(S, a, "hotbar.8", "diamond", tick=17)
     S.cmd(f"advancement revoke {{bot:{n}}} only parity:a_two a", tick=19)
-    ps = [M.probe(S, i) for i in range(11)]
-    # the tick-14 / tick-16 probes of the same advancements tell a delayed grant from a missing one
-    for p, adv_id, t in ((ps[0], "a_root", 6), (ps[1], "a_child", 10), (ps[2], "a_two", 12), (ps[3], "a_any", 12),
-                         (ps[4], "a_quiet", 12), (ps[5], "a_two", 20), (ps[6], "a_two", 14), (ps[7], "a_any", 14),
-                         (ps[8], "a_quiet", 14), (ps[9], "a_any", 16), (ps[10], "a_quiet", 16)):
-        M.store(S, p, t, "if entity @a[name={bot:%s},advancements={parity:%s=true}]" % (n, adv_id), prefix=PRE)
+    # one probe per advancement, rewritten EVERY tick from tick 4 to 26 and compared per tick: the full time series shows
+    # whether a read differs because of the grant tick, the selector or the probe timing (single reads were ambiguous)
+    for k, adv_id in enumerate(("a_root", "a_child", "a_two", "a_any", "a_quiet")):
+        p = M.probe(S, k)
+        for t in range(4, 27):
+            S.cmd(f"{PRE}execute store result entity {M.U(p)} AbsorptionAmount float 1 "
+                  f"if entity @a[name={{bot:{n}}},advancements={{parity:{adv_id}=true}}]", tick=t)
+        S.record(p, "AbsorptionAmount", mode="tick")
     S.record(a, "XpTotal", "XpLevel", tol=0.0)
     for h in (a, o):
         S.watch(h, None, "xp", events=("system_chat",))

@@ -696,13 +696,14 @@ def entity09_villager_trade_flow(S):
     S.at(16, lambda T: T.bot(bot).container_click(2, 0, 1))
     S.at(18, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", tol=0.0)
-    S.record(bot, "XpTotal", mode="shift", shift=1, reason="the trade orb has a random spawn velocity (vanilla draws it too) and has to drift 0.45 blocks into the pickup box: the pickup tick varies by one")
+    S.record(bot, "XpTotal", mode="shift", shift=1, reason="the trade orb has a random spawn velocity (vanilla draws it too) and has to drift 0.45 blocks into the pickup box: the pickup tick varies by one",
+             known="the trade reward is `3 + random.nextInt(4)` per trade (a world random draw), so the amount differs between runs/servers")
     S.record(v, "Xp", "Offers", "VillagerData", tol=0.0)
     S.watch(bot, "experience_orb#1", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, "experience_orb#2", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
     S.record(bot, "Pos", "XpTotal", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, None, "slot.36", "slot.37", events=("sound", "entity_event"), event_ignore=("pitch",))
-    S.watch(bot, None, "xp", mode="shift", shift=1)
+    S.watch(bot, None, "xp", mode="shift", shift=1, known="the trade reward is `3 + random.nextInt(4)` per trade (a world random draw), so the amount differs between runs/servers")
 
 
 # ================================================================================================ ENTITY-10

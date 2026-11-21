@@ -232,10 +232,18 @@ impl EntityBase for LightningBoltEntity {
                     if hit_entity.get_entity().entity_id == entity.entity_id {
                         continue;
                     }
+                    // vanilla `LightningBolt.tick`: every alive entity in the box is struck on every tick the bolt has
+                    // `life >= 0` (a bolt has 1-3 flashes), not once per bolt; the hurt cooldown limits the damage
+                    if hit_entity.get_entity().is_removed() {
+                        continue;
+                    }
                     let hit_id = hit_entity.get_entity().entity_id;
-                    if hit_guard.insert(hit_id) {
-                        hit_entity.on_lightning_strike(hit_entity.as_ref(), self);
-                        if let Some(player) = self.get_cause() {
+                    let first_hit = hit_guard.insert(hit_id);
+                    hit_entity.on_lightning_strike(hit_entity.as_ref(), self);
+                    if first_hit
+                        && let Some(player) = self.get_cause()
+                    {
+                        {
                             let type_name = format!(
                                 "minecraft:{}",
                                 hit_entity.get_entity().entity_type.resource_name

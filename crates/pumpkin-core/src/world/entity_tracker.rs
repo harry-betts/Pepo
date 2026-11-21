@@ -50,19 +50,7 @@ fn syncs_after_tick(name: &str) -> bool {
     name.ends_with("_boat")
         || name.ends_with("_raft")
         || name.ends_with("minecart")
-        // entity11: vanilla shows thrown projectiles one tick ahead of the pre-tick order too (arrow, snowball, egg,
-        // pearl, potions, bottle at tick 2/3: the state after the entity's own tick)
-        || matches!(
-            name,
-            "arrow"
-                | "spectral_arrow"
-                | "snowball"
-                | "egg"
-                | "ender_pearl"
-                | "splash_potion"
-                | "lingering_potion"
-                | "experience_bottle"
-        )
+    // entity11 (round 12): thrown projectiles use the pre-tick order again (r9: Pumpkin was one tick ahead).
 }
 
 fn encode_pos(value: f64) -> i64 {

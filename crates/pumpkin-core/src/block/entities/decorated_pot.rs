@@ -5,6 +5,50 @@ use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
 use std::sync::Mutex;
 
+const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
+
+/// The four sides of a `PotDecorations` tag in vanilla order (back, left, right, front) as item-id strings, an
+/// absent side as an empty string. `None` when the tag holds no decoration at all (vanilla `PotDecorations.EMPTY`).
+fn sherds_from_tag(tag: &NbtTag) -> Option<Vec<NbtTag>> {
+    let sides: Vec<String> = match tag {
+        NbtTag::Compound(c) => SHERD_SIDES
+            .iter()
+            .map(|side| match c.get(side) {
+                Some(NbtTag::String(id)) => id.to_string(),
+                Some(NbtTag::Compound(t)) => t
+                    .get_string("id")
+                    .map(ToString::to_string)
+                    .unwrap_or_default(),
+                _ => String::new(),
+            })
+            .collect(),
+        NbtTag::List(list) => list
+            .iter()
+            .map(|t| t.extract_string().map(ToString::to_string).unwrap_or_default())
+            .collect(),
+        _ => return None,
+    };
+    if sides.iter().all(String::is_empty) {
+        return None;
+    }
+    Some(sides.into_iter().map(|s| NbtTag::String(s.into())).collect())
+}
+
+/// Writes the vanilla 26.x `sherds` object (`{back:{id:..},left:{id:..},..}`, absent sides omitted).
+fn put_sherds(nbt: &mut NbtCompound, sherds: &[NbtTag]) {
+    let mut out = NbtCompound::new();
+    for (side, tag) in SHERD_SIDES.iter().zip(sherds) {
+        if let Some(id) = tag.extract_string()
+            && !id.is_empty()
+        {
+            let mut item = NbtCompound::new();
+            item.put_string("id", id.to_string());
+            out.put_compound(side, item);
+        }
+    }
+    nbt.put_compound("sherds", out);
+}
+
 pub struct DecoratedPotBlockEntity {
     pub position: BlockPos,
     pub sherds: Mutex<Option<Vec<NbtTag>>>,
@@ -24,12 +68,13 @@ impl BlockEntity for DecoratedPotBlockEntity {
     where
         Self: Sized,
     {
-        // a `components` block (setblock NBT / item data) carries them as `minecraft:pot_decorations`; saved chunks use `sherds`
+        // 26.x `PotDecorations.CODEC`: `{back,left,right,front}` item templates (a bare item id is accepted too);
+        // the data component form carries the same object. The pre-26 list form is still read.
         let sherds = nbt
             .get_compound("components")
-            .and_then(|c| c.get_list("minecraft:pot_decorations"))
-            .or_else(|| nbt.get_list("sherds"))
-            .map(<[_]>::to_vec);
+            .and_then(|c| c.get("minecraft:pot_decorations"))
+            .or_else(|| nbt.get("sherds"))
+            .and_then(sherds_from_tag);
         let item = nbt
             .get_compound("item")
             .and_then(ItemStack::read_item_stack);
@@ -45,7 +90,7 @@ impl BlockEntity for DecoratedPotBlockEntity {
             && let Some(sh) = sherds.as_ref()
         {
             // vanilla `DecoratedPotBlockEntity.saveAdditional` stores `sherds` (the data component only exists on the item)
-            nbt.put_list("sherds", sh.clone());
+            put_sherds(nbt, sh);
         }
         if let Ok(item) = self.item.lock()
             && let Some(it) = item.as_ref()
@@ -61,7 +106,7 @@ impl BlockEntity for DecoratedPotBlockEntity {
         if let Ok(sherds) = self.sherds.try_lock()
             && let Some(ref sh) = *sherds
         {
-            nbt.put_list("sherds", sh.clone());
+            put_sherds(&mut nbt, sh);
         }
         if let Ok(item) = self.item.try_lock()
             && let Some(ref it) = *item
@@ -88,10 +133,9 @@ impl BlockEntity for DecoratedPotBlockEntity {
         {
             let sherds_vec: Vec<std::borrow::Cow<'static, str>> = sh
                 .iter()
-                .filter_map(NbtTag::extract_string)
-                .map(|s| std::borrow::Cow::Owned(s.to_string()))
+                .map(|t| std::borrow::Cow::Owned(t.extract_string().unwrap_or("").to_string()))
                 .collect();
-            if !sherds_vec.is_empty() {
+            if sherds_vec.iter().any(|s| !s.is_empty()) {
                 stack.set_data_component(pumpkin_data::data_component_impl::PotDecorationsImpl {
                     sherds: sherds_vec,
                 });
@@ -117,10 +161,15 @@ impl BlockEntity for DecoratedPotBlockEntity {
                 .iter()
                 .map(|s| NbtTag::String(s.to_string().into()))
                 .collect();
-            *self
-                .sherds
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tags);
+            if tags
+                .iter()
+                .any(|t| t.extract_string().is_some_and(|s| !s.is_empty()))
+            {
+                *self
+                    .sherds
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tags);
+            }
         }
         if let Some(container) =
             stack.get_data_component::<pumpkin_data::data_component_impl::ContainerImpl>()
@@ -295,7 +344,13 @@ pub fn build_decorated_pot_actor(position: BlockPos, sherds: Option<&[NbtTag]>) 
     let sherd_tags = if let Some(tags) = sherds
         && tags.len() >= 4
     {
-        tags.iter().take(4).cloned().collect()
+        tags.iter()
+            .take(4)
+            .map(|t| match t.extract_string() {
+                Some("") | None => default_brick.clone(),
+                Some(_) => t.clone(),
+            })
+            .collect()
     } else {
         vec![
             default_brick.clone(),
