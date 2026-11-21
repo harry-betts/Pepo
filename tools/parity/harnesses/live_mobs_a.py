@@ -160,6 +160,26 @@ def mob23d_hive_rain_keeps_bees(S):
     S.watch(w, "bee#1", "present", mode="ever")
 
 
+def biom02f_bee_returns_villager_ignores_rain(S):
+    """BIOM-02f. Rain: a bee that is outside (hive_pos set, 8 blocks from its hive, carrying nectar) flies home and enters
+    the hive (it is gone from the world, the hive keeps one occupant); a villager standing in the open ignores the rain
+    (its schedule is time based: Pos stays within tolerance of the control villager under a roof). Thunder is not covered."""
+    S.rules(difficulty="normal", time=DAY)
+    w = watcher(S, 0.5, -7.5, "Bw")
+    S.cmd("weather rain", tick=0)
+    hx, hy, hz = S.abs(4, 0, 4)
+    S.block(4, 0, 4, 'beehive[facing=north,honey_level=0]{bees:[]}')
+    bee = S.summon("bee", 0.5, 1, 2.5, f"{P},HasNectar:1b,hive_pos:[I;{hx},{hy},{hz}]")
+    S.record(bee, "HasNectar", "hive_pos", mode="changed")
+    S.watch(w, bee, "present", mode="final")
+    S.watch(w, None, S.blk(4, 0, 4), mode="final")
+    v1 = S.summon("villager", -4.5, 0, 3.5, f"{P}")
+    S.fill(-7, 3, 5, -5, 3, 7, "stone")
+    v2 = S.summon("villager", -6.0, 0, 6.5, f"{P}")
+    S.record(v1, "Pos", mode="changed", tol=2.0)
+    S.record(v2, "Pos", mode="changed", tol=2.0)
+
+
 def mob23e_campfire_calms_hive(S):
     """MOB-23e: taking honey with a glass bottle from a full hive angers and releases its bees, but not when a lit
     campfire is below the hive (smoke): the second bot is stung (Poison), the first is not."""
@@ -310,6 +330,7 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob23a_bee_pollination", mob23a_bee_pollination, 800),
     ("mob23b_hive_nectar_honey_level", mob23b_hive_nectar_honey_level, 120),
     ("mob23d_hive_rain_keeps_bees", mob23d_hive_rain_keeps_bees, 120),
+    ("biom02f_bee_returns_villager_ignores_rain", biom02f_bee_returns_villager_ignores_rain, 200),
     ("mob23e_campfire_calms_hive", mob23e_campfire_calms_hive, 120),
     ("mob24d_copper_golem_chest_sorting", mob24d_copper_golem_chest_sorting, 500),
     ("mob24e_copper_golem_oxidation", mob24e_copper_golem_oxidation, 80),

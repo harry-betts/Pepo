@@ -223,6 +223,13 @@ def effx05_beacon_range_and_amp(S):
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Ef} ~25.5 ~ ~0.5", tick=2)
     store(S, ps[2], 170, "if entity @e[type=player,distance=..30,nbt={active_effects:[{id:\"minecraft:speed\"}]}]", how="result",
           prefix="execute positioned {x0} {y0} {z0} run ")
+    # round 15 diagnostics (counts of the selector with one option removed, to see which option makes Pumpkin count 0)
+    variants = ("@e[type=player,distance=..30]", "@e[type=player,nbt={active_effects:[{id:\"minecraft:speed\"}]}]",
+                "@e[distance=..30,nbt={active_effects:[{id:\"minecraft:speed\"}]}]", "@a[distance=..30,nbt={active_effects:[{id:\"minecraft:speed\"}]}]")
+    for k, sel in enumerate(variants):
+        d = probe(S, 3 + k, x=-6.5, z=8.5)
+        S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 if entity %s" % (U(d), sel), tick=170)
+        S.record(d, "AbsorptionAmount", mode="final", known="PROBE (round 15): selector option bisection for effx05")
 
 
 def effx05_beam_blockers(S):
@@ -480,7 +487,9 @@ def blks09_pointed_dripstone_fall(S):
     S.watch(bot, None, S.blk(0, 6, 4), S.blk(0, 7, 4), S.blk(0, 8, 4), mode="shift", shift=1,
             known="the stalactite blocks set at tick 0 reach the vanilla bot as block updates, Pumpkin sends them in the chunk (initial state, not a change)")
     p = probe(S, 0, x=-6.5, z=8.5)
-    store(S, p, 40, "if entity @e[type=item,distance=..30]", how="result", prefix="execute positioned {x0} {y0} {z0} run ")
+    S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 if entity @e[type=item,distance=..30]" % U(p), tick=40)
+    S.record(p, "AbsorptionAmount", mode="final",
+             known="the item count within 30 blocks includes drops of the neighbouring scenarios and merges of the drops by timing (item merge checks every other tick): 4 vs 5 is not a rule difference")
 
 
 PLANTS = (("oak_sapling", "grass_block"), ("oak_sapling", "stone"), ("dandelion", "dirt"), ("dandelion", "sand"),

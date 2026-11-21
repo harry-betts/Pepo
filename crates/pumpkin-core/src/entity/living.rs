@@ -4474,6 +4474,8 @@ impl EntityBase for LivingEntity {
             }
         }
 
+        self.tick_death_time();
+
         // Only tick movement if the entity is alive. This prevents a dead "corpse"
         // from continuing to be simulated (accumulating fall_distance/velocity).
         // We allow movement during death animation (20 ticks) so knockback is applied.
@@ -4823,6 +4825,29 @@ impl EntityBase for LivingEntity {
 
         self.refresh_dirty_attributes(caller);
 
+    }
+
+    fn get_entity(&self) -> &Entity {
+        &self.entity
+    }
+
+    fn get_living_entity(&self) -> Option<&LivingEntity> {
+        Some(self)
+    }
+
+    fn is_pushable(&self) -> bool {
+        self.can_be_pushed(EntityBase::on_climbable(self))
+    }
+
+    fn cast_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl LivingEntity {
+    /// Vanilla `LivingEntity.tickDeath`, called from `baseTick` (before `aiStep`): counts the death animation and removes
+    /// the entity once it reached 20 ticks. A mob killed by its own `aiStep` damage starts counting on the next tick.
+    fn tick_death_time(&self) {
         if self.health.load() <= 0.0 {
             let time = self
                 .death_time
@@ -4871,22 +4896,6 @@ impl EntityBase for LivingEntity {
                 self.entity.remove();
             }
         }
-    }
-
-    fn get_entity(&self) -> &Entity {
-        &self.entity
-    }
-
-    fn get_living_entity(&self) -> Option<&LivingEntity> {
-        Some(self)
-    }
-
-    fn is_pushable(&self) -> bool {
-        self.can_be_pushed(EntityBase::on_climbable(self))
-    }
-
-    fn cast_any(&self) -> &dyn std::any::Any {
-        self
     }
 }
 

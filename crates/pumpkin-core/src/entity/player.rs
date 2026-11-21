@@ -4288,9 +4288,11 @@ impl Player {
         } else {
             amount
         };
-        if let Ok(mut stats) = self.stats.try_lock() {
-            stats.increment(category, stat, final_amount);
-        }
+        // a blocking lock: `try_lock` dropped an increment that raced with the stats request of the same tick
+        self.stats
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .increment(category, stat, final_amount);
         self.update_stat_scoreboard(category, stat, final_amount);
     }
 
@@ -8102,9 +8104,7 @@ impl Player {
         criterion: &str,
     ) {
         let Some((player, result)) =
-            self.advancements
-                .try_lock()
-                .ok()
+            Some(self.advancements.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
                 .and_then(|mut advancements| {
                     let player = advancements.player.upgrade()?;
                     let result = advancements.award(advancement, criterion);

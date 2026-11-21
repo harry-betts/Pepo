@@ -115,6 +115,8 @@ impl EntityReference {
 pub struct ProjectileOwner {
     owner: EntityReference,
     left_owner: AtomicBool,
+    /// Vanilla `Projectile.hasBeenShot`: `PROJECTILE_SHOOT` is emitted in the first tick.
+    has_been_shot: AtomicBool,
 }
 
 impl ProjectileOwner {
@@ -123,6 +125,7 @@ impl ProjectileOwner {
         Self {
             owner: EntityReference::none(),
             left_owner: AtomicBool::new(false),
+            has_been_shot: AtomicBool::new(false),
         }
     }
 
@@ -131,6 +134,7 @@ impl ProjectileOwner {
         Self {
             owner: EntityReference::new(owner),
             left_owner: AtomicBool::new(false),
+            has_been_shot: AtomicBool::new(false),
         }
     }
 
@@ -141,6 +145,18 @@ impl ProjectileOwner {
 
     /// Vanilla `checkLeftOwner`, once per tick before moving.
     pub fn check_left_owner(&self, projectile: &Entity) {
+        // Vanilla `Projectile.tick` start: the first tick emits `PROJECTILE_SHOOT` (vibration frequency 3) at the projectile.
+        if !self.has_been_shot.swap(true, Relaxed) {
+            let world = projectile.world.load();
+            let owner = self.owner.get(&world);
+            world.emit_game_event_with_context(
+                pumpkin_data::game_event::GameEvent::ProjectileShoot.name(),
+                projectile.pos.load(),
+                &crate::world::game_event::GameEventContext {
+                    source_entity: owner.as_deref(),
+                },
+            );
+        }
         if self.left_owner.load(Relaxed) {
             return;
         }

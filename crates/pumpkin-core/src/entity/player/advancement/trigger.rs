@@ -175,12 +175,11 @@ impl Player {
         predicate_matcher: impl Fn(&CriterionConditions) -> bool,
     ) -> bool {
         let to_finish = {
-            let Ok(mut adv) = self.advancements.try_lock() else {
-                if std::env::var_os("PARITY_TRACE").is_some() {
-                    eprintln!("[PARITY_TRACE adv] {} {trigger_type} lock busy", self.gameprofile.name);
-                }
-                return false;
-            };
+            // blocking: a busy lock used to drop the trigger to the next tick (game07 / prog01 one-tick grant lag)
+            let mut adv = self
+                .advancements
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
 
             let Some(listeners) = adv.active_listeners.get(trigger_type) else {
                 return true;
@@ -247,8 +246,13 @@ impl Player {
                 let mut slots_empty = 0;
                 let mut slots_occupied = 0;
 
-                let mut inventory_readable = true;
-                if let Ok(main_inv) = self.inventory.main_inventory.try_read() {
+                let inventory_readable = true;
+                {
+                    let main_inv = self
+                        .inventory
+                        .main_inventory
+                        .read()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
                     for stack in main_inv.iter() {
                         if stack.is_empty() {
                             slots_empty += 1;
@@ -265,10 +269,12 @@ impl Player {
                         }
                     }
                 }
-                if self.inventory.main_inventory.try_read().is_err() {
-                    inventory_readable = false;
-                }
-                if let Ok(equipment) = self.inventory.entity_equipment.try_lock() {
+                {
+                    let equipment = self
+                        .inventory
+                        .entity_equipment
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
                     for stack in equipment.equipment.values() {
                         if !stack.is_empty() {
                             inventory_items.push((
@@ -317,7 +323,7 @@ impl Player {
                 let feet_item = self
                     .living_entity
                     .entity_equipment
-                    .try_lock()
+                    .lock()
                     .ok()
                     .and_then(|guard| {
                         guard

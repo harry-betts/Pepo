@@ -64,6 +64,11 @@ static FEATURE_INVALID: CommandErrorType<1> = CommandErrorType::new(
     "commands.place.feature.invalid",
 );
 
+static FEATURE_FAILED: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_PLACE_FEATURE_FAILED,
+    "commands.place.feature.failed",
+);
+
 const CHUNK_DIM: i32 = 16;
 
 /// Clamps a world Y into valid chunk bounds, placing the surface one block below the target.
@@ -566,6 +571,41 @@ impl CommandExecutor for PlaceStructureExecutor {
     }
 }
 
+/// `SculkLevel` over the live world (reads and writes loaded chunks, neighbours included).
+struct WorldSculkLevel(std::sync::Arc<crate::world::World>);
+
+impl pumpkin_world::generation::feature::features::sculk::SculkLevel for WorldSculkLevel {
+    fn sculk_get(&self, pos: BlockPos) -> Option<BlockStateId> {
+        Some(self.0.get_block_state(&pos).id)
+    }
+
+    fn sculk_set(&mut self, pos: BlockPos, state: &'static pumpkin_data::BlockState) {
+        self.0
+            .set_block_state(&pos, state.id, pumpkin_world::world::BlockFlags::NOTIFY_ALL);
+    }
+
+    fn sculk_is_air(&self, pos: BlockPos) -> bool {
+        self.0.get_block_state(&pos).is_air()
+    }
+
+    fn sculk_is_water_source(&self, pos: BlockPos) -> bool {
+        let (fluid, state) = self.0.get_fluid_and_fluid_state(&pos);
+        fluid.id == pumpkin_data::fluid::Fluid::WATER.id && state.is_source
+    }
+
+    fn sculk_is_water(&self, pos: BlockPos) -> bool {
+        self.0.get_fluid(&pos).id == pumpkin_data::fluid::Fluid::WATER.id
+    }
+
+    fn sculk_is_face_sturdy(&self, pos: BlockPos, face: pumpkin_data::BlockDirection) -> bool {
+        self.0.get_block_state(&pos).is_side_solid(face)
+    }
+
+    fn sculk_is_full_cube(&self, pos: BlockPos) -> bool {
+        self.0.get_block_state(&pos).is_full_cube()
+    }
+}
+
 struct PlaceFeatureExecutor;
 
 impl CommandExecutor for PlaceFeatureExecutor {
@@ -594,6 +634,35 @@ impl CommandExecutor for PlaceFeatureExecutor {
             let p = context.source.position;
             BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
         });
+
+        // Live-world mode (vanilla `/place feature` places in the real chunks): a sculk patch sequence runs its patch
+        // over the loaded world, neighbouring chunks included.
+        if let pumpkin_world::generation::feature::configured_features::ConfiguredFeature::Sequence(seq) = configured
+            && let Some(pumpkin_world::generation::feature::placed_features::PlacedFeatureWrapper::Direct(first)) = seq.features.first()
+            && let pumpkin_world::generation::feature::placed_features::Feature::Inlined(inner) = &first.feature
+            && let pumpkin_world::generation::feature::configured_features::ConfiguredFeature::SculkPatch(patch) = &**inner
+        {
+            let mut level = WorldSculkLevel(context.world().clone());
+            let seed = hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64
+                ^ rand::random::<u64>();
+            let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(seed));
+            let placed = patch.generate_dyn(&mut level, &mut random, block_pos);
+            if !placed {
+                return Err(FEATURE_FAILED.create_without_context(TextComponent::text(feature_name)));
+            }
+            context.source.send_feedback(
+                pumpkin_macros::translate_cross!(
+                    translation::java::COMMANDS_PLACE_FEATURE_SUCCESS,
+                    translation::bedrock::COMMANDS_PLACE_SUCCESS,
+                    TextComponent::text(feature_name),
+                    TextComponent::text(block_pos.0.x.to_string()),
+                    TextComponent::text(block_pos.0.y.to_string()),
+                    TextComponent::text(block_pos.0.z.to_string())
+                ),
+                true,
+            );
+            return Ok(1);
+        }
 
         let world_gen = context.world().level.world_gen();
         let cx = block_pos.0.x >> 4;

@@ -257,7 +257,8 @@ def mob29d_drop_chances(S):
     S.cmd("kill @e[type=villager,tag=pb,x={x0},y={y0},z={z0},distance=..12]", tick=15)
     S.cmd("kill @e[type=villager,tag=pc,x={x0},y={y0},z={z0},distance=..12]", tick=25)
     for i in (1, 2, 3):
-        S.watch(bot, f"item#{i}", "present", mode="seq")
+        S.watch(bot, f"item#{i}", "present", mode="seq",
+                known="the drop's random spawn velocity (`ItemEntity` ctor draws x/z in -0.1..0.1) decides whether it drifts into the bot's pickup box before it settles: the pickup tick is a random outcome") if i == 1 else S.watch(bot, f"item#{i}", "present", mode="seq")
         S.watch(bot, f"item#{i}", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
         S.watch(bot, f"item#{i}", "meta.DATA_ITEM", mode="seq",
                 known="a dropped damageable equipment stack gets a random damage (`Mob.dropFromEquipment`: max - "
@@ -315,6 +316,9 @@ def mob30d_wolf_sit_blocks_follow(S):
 
 
 # --------------------------------------------------------------------------------------------- ENTITY-06f
+HELM6 = 'equipment:{head:{id:"minecraft:stone",count:1}}'   # no daylight burn (a per-tick random draw) in the health sequences
+
+
 def entity06f_far_despawn(S):
     """ENTITY-06f. Far-away removal (`Mob.checkDespawn`, `removeWhenFarAway`, despawn distance 128): a zombie without
     persistence 140 blocks from the only player (nearest player in the whole server is this scenario's bot; the next
@@ -325,9 +329,9 @@ def entity06f_far_despawn(S):
     S.fill(-3, -1, 96, 3, -1, 104, "stone")
     S.fill(-3, -1, 136, 3, -1, 144, "stone")
     S.bot("Fd", 0.5, 0, 0.5, yaw=0, gamemode="creative")
-    far = S.summon("zombie", 0.5, 0, 140.5, "NoAI:1b")
-    kept = S.summon("zombie", 2.5, 0, 140.5, f"{P},NoAI:1b")
-    mid = S.summon("zombie", 0.5, 0, 100.5, "NoAI:1b")
+    far = S.summon("zombie", 0.5, 0, 140.5, "NoAI:1b,"+HELM6)
+    kept = S.summon("zombie", 2.5, 0, 140.5, f"{P},NoAI:1b,"+HELM6)
+    mid = S.summon("zombie", 0.5, 0, 100.5, "NoAI:1b,"+HELM6)
     for h in (far, kept, mid):
         S.record(h, "Health", mode="seq")
 
