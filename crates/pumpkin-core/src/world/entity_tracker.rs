@@ -813,18 +813,15 @@ impl TrackedEntity {
                     properties.len()
                 );
             }
-            // vanilla: the movement speed instance of a fresh mob is dirty until the first `sendChanges`, which sends it
-            // again right after the pairing packet (net05 zombie summoned at tick 1: two identical packets)
-            if self.tick_count.load(Relaxed) == 0 && !properties.is_empty() {
-                crate::entity::attributes::send_attribute_updates_for_living(
-                    living,
-                    vec![Attributes::MOVEMENT_SPEED.clone()],
-                );
-            }
             if !properties.is_empty() {
                 let packet = CUpdateAttributes::new(self.entity_id.into(), properties);
                 if let Ok(data) = client.serialize_packet(&packet) {
-                    client.try_enqueue_packet(data);
+                    client.try_enqueue_packet(data.clone());
+                    // vanilla: a fresh mob's attribute instances are dirty until the first `sendChanges` of the SAME tick,
+                    // which repeats the pairing packet (net05 / itms10 / entity04 zombies: two identical packets)
+                    if self.tick_count.load(Relaxed) == 0 {
+                        client.try_enqueue_packet(data);
+                    }
                 }
             }
         }

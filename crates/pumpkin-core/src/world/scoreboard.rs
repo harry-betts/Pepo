@@ -179,6 +179,16 @@ impl Scoreboard {
         self.objectives.get(name)
     }
 
+    /// Names of the objectives whose criterion is one of `criteria`.
+    #[must_use]
+    pub fn objectives_with_criterion(&self, criteria: &[&str]) -> Vec<String> {
+        self.objectives
+            .values()
+            .filter(|o| criteria.contains(&o.criterion.as_str()))
+            .map(|o| o.name.clone())
+            .collect()
+    }
+
     pub fn get_objective_mut(&mut self, name: &str) -> Option<&mut ScoreboardObjective> {
         self.objectives.get_mut(name)
     }

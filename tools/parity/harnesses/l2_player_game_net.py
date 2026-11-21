@@ -205,7 +205,8 @@ def player02_look_sneak_tp_sync(S):
             events=("move_entity_pos_rot", "move_entity_pos", "move_entity_rot", "rotate_head", "entity_position_sync", "teleport_entity"),
             # `steps`: 26.3 lerp-step list of the delta (vanilla `PositionPath`; Pumpkin sends the plain delta, same sum); entities
             # labelled `<type>@<id>` are naturally spawned mobs/items of the shared vanilla world, not scenario entities
-            event_ignore=("steps",), event_known=("@", "naturally spawned entities (pigs, items) of the vanilla world"))
+            event_ignore=("steps",), event_known=[("@", "naturally spawned entities (pigs, items) of the vanilla world"),
+                         ('"delta": [0, 0, 0]', "vanilla `ServerEntity.sendChanges` sends a zero-delta move_entity_pos when its own tickCount % 60 == 0 (`positionChanged`); that counter also advances in the oracle's idle loops between tick steps, so the phase is arbitrary (ticks 0/4/11/18/26/34/43). Pumpkin's tracker has the same rule for non-players")])
 
 
 # ================================================================================================ PLAYER-04

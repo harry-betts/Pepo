@@ -379,6 +379,7 @@ def m3_level_events(S):
     """GAME-08: level events and sounds: a dispenser fired by a redstone block (click + smoke events, the arrow), fire punched
     out by a bot (extinguish event), a bell rung by a bot (block event, bell sound)."""
     S.rules(**RULES)
+    S.near_events = 40   # a natural block break far below the arena (y=65, tick 22) reached Pumpkin's bot only
     bot = S.bot("Le", 0.5, 0, 0.5, yaw=0)
     S.block(3, 0, 3, 'dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:stone",count:1}]}')
     S.block(-2, -1, 3, "netherrack")

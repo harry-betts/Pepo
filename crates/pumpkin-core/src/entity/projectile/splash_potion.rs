@@ -163,12 +163,7 @@ impl EntityBase for SplashPotionEntity {
             .clone();
         extinguish_fire_if_water_potion(&world, hit_pos, &stack);
 
-        // Send impact entity status (plays break particles)
-        world.send_entity_status(
-            self.get_entity(),
-            pumpkin_data::entity::EntityStatus::Death,
-            pumpkin_protocol::bedrock::server::actor_event::ActorEventID::Death,
-        );
+        // vanilla `AbstractThrownPotion.onHit` sends the level event only, no entity event 3
 
         let effects = crate::item::potion::PotionContents::read_potion_effects(&stack);
 

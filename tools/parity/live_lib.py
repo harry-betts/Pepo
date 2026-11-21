@@ -1009,8 +1009,8 @@ def compare(scens, V, P):
                     continue
                 if k:
                     kn.append(f"[{k}] {x}")
-                elif ek and ek[0] in x:
-                    kn.append(f"[{ek[1]}] {x}")
+                elif ek and (hit := next((e for e in (ek if isinstance(ek[0], (tuple, list)) else [ek]) if e[0] in x), None)):
+                    kn.append(f"[{hit[1]}] {x}")
                 else:
                     bad.append(x)
             if notes:                      # diagnostics follow the strict mismatches only (known ones keep the count honest)
@@ -1042,6 +1042,10 @@ def _near_filter(ev, s):
                     if not keep:
                         continue
                     e = json.dumps({**j, "blocks": keep}, sort_keys=True)
+            elif n == "level_event":     # far terrain events (natural block breaks 130 blocks below the arena) are noise too
+                j = json.loads(e)
+                if "pos" in j and not inside(j["pos"]):
+                    continue
             nd[(n, e)] = nd.get((n, e), 0) + c
         out[t] = nd
     return out

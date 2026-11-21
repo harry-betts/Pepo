@@ -3060,7 +3060,10 @@ impl LivingEntity {
                 self.entity.entity_type.id as i32,
                 1,
             );
+            // vanilla `Player.awardKillScore`: `totalKillCount` for every victim, `playerKillCount` for players
+            killer_player.add_criteria_score(&["totalKillCount"], 1);
             if dyn_self.get_player().is_some() {
+                killer_player.add_criteria_score(&["playerKillCount"], 1);
                 killer_player.increment_stat(
                     StatisticCategory::Custom,
                     CustomStatistic::PlayerKills as i32,
@@ -4295,11 +4298,14 @@ impl LivingEntity {
                 if damage_type.exhaustion > 0.0 {
                     player.add_exhaustion(damage_type.exhaustion);
                 }
-                player.increment_stat(
-                    StatisticCategory::Custom,
-                    CustomStatistic::DamageTaken as i32,
-                    (dmg_to_health * 10.0).round() as i32,
-                );
+                // vanilla `Player.actuallyHurt`: `if (damage < 3.4028235E37F) awardStat(DAMAGE_TAKEN, ..)` (not for /kill)
+                if dmg_to_health < 3.402_823_5e37 {
+                    player.increment_stat(
+                        StatisticCategory::Custom,
+                        CustomStatistic::DamageTaken as i32,
+                        (dmg_to_health * 10.0).round() as i32,
+                    );
+                }
             }
 
             let health_before = self.health.load();

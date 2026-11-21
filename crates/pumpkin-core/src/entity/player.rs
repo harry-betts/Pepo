@@ -4291,6 +4291,75 @@ impl Player {
         if let Ok(mut stats) = self.stats.try_lock() {
             stats.increment(category, stat, final_amount);
         }
+        self.update_stat_scoreboard(category, stat, final_amount);
+    }
+
+    /// Vanilla `ServerPlayer.awardStat` -> `Scoreboard.forAllObjectives(stat, ..)`: objectives whose criterion is the
+    /// statistic (`minecraft.mined:minecraft.dirt`, `minecraft.custom:minecraft.damage_taken`) or `deathCount` gain the
+    /// amount. (`health`, `level`, `food`, `air`, ... criteria are not updated.)
+    fn update_stat_scoreboard(&self, category: statistics::StatisticCategory, stat: i32, amount: i32) {
+        use statistics::StatisticCategory as C;
+        if amount == 0 {
+            return;
+        }
+        let (type_name, value) = match category {
+            C::Mined => (
+                "mined",
+                u16::try_from(stat)
+                    .ok()
+                    .and_then(pumpkin_data::BlockId::new)
+                    .map(|id| pumpkin_data::Block::from_id(id).name.to_string()),
+            ),
+            C::Crafted | C::Used | C::Broken | C::PickedUp | C::Dropped => (
+                match category {
+                    C::Crafted => "crafted",
+                    C::Used => "used",
+                    C::Broken => "broken",
+                    C::PickedUp => "picked_up",
+                    _ => "dropped",
+                },
+                u16::try_from(stat)
+                    .ok()
+                    .and_then(pumpkin_data::item::Item::from_id)
+                    .map(|item| item.registry_key.trim_start_matches("minecraft:").to_string()),
+            ),
+            C::Killed | C::KilledBy => (
+                if matches!(category, C::Killed) { "killed" } else { "killed_by" },
+                u16::try_from(stat)
+                    .ok()
+                    .and_then(pumpkin_data::entity::EntityType::from_raw)
+                    .map(|t| t.resource_name.to_string()),
+            ),
+            C::Custom => (
+                "custom",
+                statistics::CustomStatistic::from_i32(stat).map(|c| {
+                    let mut out = String::new();
+                    for (i, ch) in format!("{c:?}").chars().enumerate() {
+                        if ch.is_ascii_uppercase() && i > 0 {
+                            out.push('_');
+                        }
+                        out.push(ch.to_ascii_lowercase());
+                    }
+                    out
+                }),
+            ),
+        };
+        let Some(value) = value else {
+            return;
+        };
+        let criterion = format!("minecraft.{type_name}:minecraft.{value}");
+        let death = matches!(category, C::Custom)
+            && statistics::CustomStatistic::from_i32(stat) == Some(statistics::CustomStatistic::Deaths);
+        let world = self.world();
+        let mut scoreboard = world
+            .scoreboard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let objectives: Vec<String> = scoreboard
+            .objectives_with_criterion(&[criterion.as_str(), if death { "deathCount" } else { "" }]);
+        for objective in objectives {
+            scoreboard.add_score(&world, self.gameprofile.name.clone(), objective, amount);
+        }
     }
 
     pub fn set_stat(&self, category: statistics::StatisticCategory, stat: i32, value: i32) {
@@ -5614,7 +5683,51 @@ impl Player {
         }
     }
 
+    /// Adds `amount` to this player's score in every objective with one of the given criteria (vanilla
+    /// `Scoreboard.forAllObjectives`).
+    pub fn add_criteria_score(&self, criteria: &[&str], amount: i32) {
+        let world = self.world();
+        let mut scoreboard = world
+            .scoreboard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for objective in scoreboard.objectives_with_criterion(criteria) {
+            scoreboard.add_score(&world, self.gameprofile.name.clone(), objective, amount);
+        }
+    }
+
+    /// Vanilla `ServerPlayer.doTick`: the `health`, `food`, `air`, `armor`, `xp` and `level` scoreboard criteria follow
+    /// the player's values (health is `ceil`).
+    fn update_tick_scoreboard_criteria(&self) {
+        let world = self.world();
+        let mut scoreboard = world
+            .scoreboard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let wanted = [
+            ("health", self.living_entity.health.load().ceil() as i32),
+            ("food", i32::from(self.hunger_manager.level.load())),
+            ("air", self.breath_manager.air_supply.load(Ordering::Relaxed)),
+            (
+                "armor",
+                self.living_entity
+                    .get_attribute_value(&pumpkin_data::attributes::Attributes::ARMOR)
+                    .floor() as i32,
+            ),
+            ("xp", self.get_total_experience()),
+            ("level", self.experience_level.load(Ordering::Relaxed)),
+        ];
+        for (criterion, value) in wanted {
+            for objective in scoreboard.objectives_with_criterion(&[criterion]) {
+                if scoreboard.get_score_value(&self.gameprofile.name, &objective) != Some(value) {
+                    scoreboard.set_score_value(&world, self.gameprofile.name.clone(), objective, value);
+                }
+            }
+        }
+    }
+
     pub fn tick_health(&self) {
+        self.update_tick_scoreboard_criteria();
         // vanilla `ServerPlayer.doTick` sends the health packet whenever it differs from the last sent one, whether or not
         // the client has reported `player_loaded` (a respawned client gets it on the next tick)
         // vanilla compares the float health (`getHealth() != lastSentHealth`), so fractional regeneration is sent

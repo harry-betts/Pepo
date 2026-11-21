@@ -11,10 +11,9 @@ use crate::{
     server::Server,
 };
 use pumpkin_data::damage::DamageType;
-use pumpkin_data::entity::{EntityPose, EntityStatus};
+use pumpkin_data::entity::EntityPose;
 use pumpkin_data::particle::Particle;
 use pumpkin_data::sound::{Sound, SoundCategory};
-use pumpkin_protocol::bedrock::server::actor_event::ActorEventID;
 use pumpkin_util::math::vector3::Vector3;
 
 const GRAVITY: f64 = 0.03;
@@ -184,6 +183,6 @@ impl EntityBase for EnderPearlEntity {
             }
         }
 
-        world.send_entity_status(entity, EntityStatus::Death, ActorEventID::Death);
+        // vanilla `ThrownEnderpearl.onHit` broadcasts no entity event
     }
 }
