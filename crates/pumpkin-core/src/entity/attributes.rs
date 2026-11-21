@@ -257,6 +257,7 @@ pub fn apply_attributes(living: &LivingEntity, packed: &[NbtTag]) {
         .attributes
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut loaded: Vec<Attributes> = Vec::new();
     for packed in packed {
         let Some(packed) = packed.extract_compound() else {
             continue;
@@ -271,7 +272,16 @@ pub fn apply_attributes(living: &LivingEntity, packed: &[NbtTag]) {
         };
         if let Some(instance) = attributes.get_mut(&attribute.id) {
             instance.apply(packed);
+            if attribute.client_syncable {
+                loaded.push(attribute.clone());
+            }
         }
+    }
+    drop(attributes);
+    // vanilla `AttributeInstance.load` marks the instance dirty: `/data merge entity` (full save) resends every
+    // syncable instance it carried, in one packet at the next tracker pass (net05 tick 7)
+    if !loaded.is_empty() && living.entity.entity_type != &pumpkin_data::entity::EntityType::PLAYER {
+        send_attribute_updates_for_living(living, loaded);
     }
 }
 

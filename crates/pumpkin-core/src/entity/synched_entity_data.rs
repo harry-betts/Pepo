@@ -143,6 +143,21 @@ impl SynchedEntityData {
         true
     }
 
+    /// Marks an already stored value dirty again without changing it (vanilla keeps a value dirty from its constructor
+    /// until the first `ServerEntity.sendChanges`, which runs after the pairing data went out).
+    pub fn force_dirty(&self, tracked: &TrackedData) {
+        let mut items = self
+            .items
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(item) = items.get_mut(tracked)
+            && !item.is_default
+        {
+            item.dirty = true;
+            self.is_dirty.store(true, Ordering::Release);
+        }
+    }
+
     /// Whether `tracked` has been defined or set on this entity.
     #[must_use]
     pub fn contains(&self, tracked: &TrackedData) -> bool {

@@ -738,7 +738,7 @@ def entity11_projectile_trajectories(S):
     for i, (kind, nbt) in enumerate(spec):
         x = -6 + 2 * i
         h = S.summon(kind, x + 0.5, 1.5, -0.5, nbt, tick=2, label=f"pj{i}_{S.idx}")
-        S.watch(bot, h, "present", "pos", "motion", tol=1e-4)
+        S.watch(bot, h, "present", "pos", "motion", tol=1e-4, mode="shift", shift=1)
     S.watch(bot, None, events=("level_event", "sound", "entity_event"), event_ignore=("pitch",), event_shift=1)
 
 

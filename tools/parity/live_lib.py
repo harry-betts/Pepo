@@ -438,6 +438,17 @@ class PumpkinDriver:
                 f.write_text(text)
         shutil.copy(vanilla_root / "world" / "level.dat", root / "level.dat")
         shutil.copytree(vanilla_root / "world" / "data", root / "data")
+        # the vanilla world is copied AFTER its run: its saved scoreboard (teams, objectives), maps, boss bars, scheduled
+        # events, command storage and raids are the END state of the vanilla run (net07: team `tv` already existed on
+        # Pumpkin, so `team add tv` failed and sent nothing; map ids started after vanilla's). Keep only the seed data.
+        dd = root / "data" / "minecraft"
+        for rel in ("scoreboard.dat", "custom_boss_events.dat", "scheduled_events.dat", "stopwatches.dat", "raids.dat",
+                    "raids_end.dat", "wandering_trader.dat", "random_sequences.dat"):
+            (dd / rel).unlink(missing_ok=True)
+        shutil.rmtree(dd / "maps", ignore_errors=True)
+        shutil.rmtree(dd / "command_storage", ignore_errors=True)
+        for f in dd.glob("command_storage_*.dat"):
+            f.unlink()
         self.port = _free_port()
         env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED))
         self.err = open(root.parent / (root.name + ".stderr"), "w")
