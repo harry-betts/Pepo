@@ -299,7 +299,8 @@ def move08_boats(S):
     for h in (boat, ice, raft, chest, broken):
         S.record(h, "Pos", "Motion", "OnGround", "fall_distance", tol=TOL)
         S.record(h, "Rotation", tol=1e-3)
-    S.watch(bot, None, events=("set_passengers", "entity_event", "take_item_entity"))
+    S.watch(bot, None, events=("set_passengers", "entity_event", "take_item_entity"),
+            event_known=("rabbit@", "naturally spawned rabbits of the vanilla world hop at their own ticks; they are not scenario entities"))
     S.watch(bot, broken, "present", mode="shift", shift=1)
     S.watch(bot, "item#1", "present", mode="seq", reason="drop velocity is a random draw")
 

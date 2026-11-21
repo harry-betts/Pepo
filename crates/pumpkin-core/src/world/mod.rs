@@ -2198,6 +2198,10 @@ impl World {
                 if !level_for_entities.is_chunk_loaded(&entity_chunk) {
                     return None;
                 }
+                // spawned by a player packet this tick: its first tick is the next one
+                if entity.get_entity().skip_next_tick.swap(false, Ordering::Relaxed) {
+                    return None;
+                }
                 Some((entity, entity_chunk))
             })
             .collect();
@@ -6295,7 +6299,10 @@ impl World {
 
     #[expect(clippy::needless_pass_by_value)]
     pub fn spawn_entity_non_save(&self, entity: Arc<dyn EntityBase>) {
-        let _base_entity = entity.get_entity();
+        let base_entity = entity.get_entity();
+        if self.packet_phase.load(Ordering::Acquire) {
+            base_entity.skip_next_tick.store(true, Ordering::Relaxed);
+        }
         self.entity_tracker.add_entity(&entity, self);
         self.spawn_state.load().add_entity(self, entity.as_ref());
 

@@ -665,6 +665,8 @@ pub struct Player {
     pub mining: AtomicBool,
     pub start_mining_time: AtomicI32,
     pub tick_counter: AtomicI32,
+    /// Vanilla `awaitingTeleportTime`: the connection tick of the last teleport or accepted move packet.
+    pub awaiting_teleport_time: AtomicI32,
     pub mining_pos: Mutex<BlockPos>,
     /// Vanilla `hasDelayedDestroy`: a finish below the progress threshold continues in tick.
     pub has_delayed_destroy: AtomicBool,
@@ -1032,6 +1034,7 @@ impl Player {
             levitation_start_y: AtomicCell::new(None),
             sleeping_since: AtomicCell::new(None),
             first_good_pos: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
+            awaiting_teleport_time: AtomicI32::new(0),
             teleport_sync_pending: AtomicBool::new(false),
             sleeping_bed_pos: AtomicCell::new(None),
             sleeping_ignored: AtomicBool::new(false),
@@ -5153,6 +5156,8 @@ impl Player {
         let i = self.teleport_id_count.fetch_add(1, Ordering::Relaxed);
         self.chunk_send_epoch.fetch_add(1, Ordering::Relaxed);
         let teleport_id = i + 1;
+        self.awaiting_teleport_time
+            .store(self.tick_counter.load(Ordering::Relaxed), Ordering::Relaxed);
         let old_pos = self.living_entity.entity.pos.load();
         let old_yaw = self.living_entity.entity.yaw.load();
         let old_pitch = self.living_entity.entity.pitch.load();

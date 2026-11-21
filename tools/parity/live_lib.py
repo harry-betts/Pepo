@@ -348,6 +348,9 @@ class VanillaDriver:
         end = time.time() + 120
         while time.time() < end and self._gametime() < start + n:
             time.sleep(0.005)
+        # vanilla syncs tracked entities from its idle server-loop passes while the tick is frozen; give one pass
+        # time to run so the bots' view of the stepped tick does not flip between runs (oracle jitter)
+        time.sleep(0.06)
 
     def freeze(self):
         self.srv.cmd("tick freeze")

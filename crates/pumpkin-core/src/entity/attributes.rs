@@ -305,8 +305,9 @@ pub fn send_attribute_updates_deferred(
     living: &crate::entity::living::LivingEntity,
     attributes: Vec<Attributes>,
 ) {
-    // a player's inventory changes are applied by the command itself (`setItemSlot`), a mob's in its own tick
-    if living.entity.entity_type == &pumpkin_data::entity::EntityType::PLAYER {
+    // Round 9 vanilla trace (zombie summoned at tick 1): the boots modifiers reach the viewer in the tick of the
+    // command, like a player's. The deferral below is kept for a mob whose equipment is set from its own tick.
+    if true {
         send_attribute_updates_for_living(living, attributes);
         return;
     }
