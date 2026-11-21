@@ -1034,13 +1034,13 @@ def _label_in(s, u):
 # ------------------------------------------------------------------------------------------------ corpus runner
 # Bump when Run/VanillaDriver change what the vanilla run records (the comparison and the packet decoders do not
 # invalidate cached vanilla runs: logs keep the raw payload and are decoded again at comparison time).
-RUN_REV = 3
+RUN_REV = 4   # live_lib.py is NOT hashed any more: bump this by hand when the vanilla driver/recording changes
 
 
 def _source_key(module):
     h = hashlib.sha256(str(RUN_REV).encode())
     bot = Path(__file__).parent / "bot"
-    for p in [Path(inspect.getfile(module)), Path(__file__), bot / "client.py", bot / "proto.py", Path(__file__).parent / "oracle" / "ParityAgent.java"]:
+    for p in [Path(inspect.getfile(module)), bot / "client.py", bot / "proto.py", Path(__file__).parent / "oracle" / "ParityAgent.java"]:
         h.update(p.read_bytes())
     return h.hexdigest()[:16]
 
