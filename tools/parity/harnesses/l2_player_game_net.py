@@ -222,7 +222,7 @@ def player04_xp_arithmetic_events(S):
                  (19, "xp add {bot:Xa} 2000 points")):
         S.cmd(c, tick=t)
     o1 = S.summon("experience_orb", 0.5, 0, 3.5, "Value:7s,Motion:[0.0d,0.0d,0.0d]", tick=21)
-    o2 = S.summon("experience_orb", 0.5, 1.5, 0.5, "Value:100s,Motion:[0.0d,0.0d,0.0d]", tick=36)
+    o2 = S.summon("experience_orb", 0.5, 1.5, 0.5, "Value:100s,Motion:[0.0d,0.0d,0.0d]", tick=42)  # after the first orb is taken: with two in reach the pick is a random draw (vanilla and Pumpkin)
     S.record(o1, "Pos", "Motion", tol=1e-6)
     S.record(bot, "XpP", tol=1e-6)
     S.record(bot, "XpLevel", "XpTotal", "Score")
@@ -356,28 +356,28 @@ def game05_predicates_conditions(S):
     bot = S.bot("Gp", 0.5, 0, 0.5)
     n = bn(S, bot)
     S.cmd("scoreboard objectives add ps dummy", tick=0)
-    S.cmd(f"scoreboard players set {{bot:{n}}} ps 7", tick=1)
-    give(S, bot, "weapon.mainhand", "stick", tick=1)
-    S.at(12, lambda T: T.bot(bot).sneak(True))
-    S.at(13, lambda T: T.bot(bot).sprint(True))
-    S.at(24, lambda T: T.bot(bot).sneak(False))
-    S.at(25, lambda T: T.bot(bot).sprint(False))
+    S.cmd(f"scoreboard players set {{bot:{n}}} ps 7", tick=14)
+    give(S, bot, "weapon.mainhand", "stick", tick=14)
+    S.at(15, lambda T: T.bot(bot).sneak(True))
+    S.at(16, lambda T: T.bot(bot).sprint(True))
+    S.at(32, lambda T: T.bot(bot).sneak(False))
+    S.at(33, lambda T: T.bot(bot).sprint(False))
     names = ("p_sneak", "p_sprint", "p_fire", "p_stick", "p_stone", "p_day", "p_night", "p_high", "p_low", "p_overworld", "p_clear",
              "p_rain", "p_not_sneak", "p_any", "p_all", "p_score", "p_score_hi", "p_scores", "p_always", "p_never", "p_const_range")
     ps = [pr(S, i) for i in range(len(names))]
     # first pass at tick 6 (sneaking, sprinting), second at tick 12 (neither)
     for i, (p, nm) in enumerate(zip(ps, names)):
-        M.store(S, p, 18, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, p, 24, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
     ps2 = [pr(S, 30 + i) for i in range(len(names))]
     for i, (p, nm) in enumerate(zip(ps2, names)):
-        M.store(S, p, 30, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, p, 36, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
     # probes of the suspicious predicates one tick earlier and later (tell a tick offset from a wrong evaluation)
     for j, nm in enumerate(("p_sneak", "p_sprint", "p_high", "p_always", "p_clear", "p_stick", "p_not_sneak", "p_all")):
-        M.store(S, pr(S, 60 + j), 16, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
-        M.store(S, pr(S, 75 + j), 20, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
-    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=19)
-    S.cmd(f"item replace entity {{bot:{n}}} weapon.mainhand with air", tick=32)
-    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=33)
+        M.store(S, pr(S, 60 + j), 22, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+        M.store(S, pr(S, 75 + j), 27, f"as {{bot:{n}}} at @s if predicate parity:{nm}")
+    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=28)
+    S.cmd(f"item replace entity {{bot:{n}}} weapon.mainhand with air", tick=38)
+    S.cmd(f"loot give {{bot:{n}}} loot parity:cond", tick=39)
     S.record(bot, "Inventory", "Pos", tol=1e-3)
     S.watch(bot, bot, "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_POSE")  # sneak / sprint timing of the bot's own flags
     S.watch(bot, None, "slot.36", "slot.37", "slot.38", "slot.39", "slot.40", "slot.41", "slot.42", "slot.43", "slot.44")
@@ -442,7 +442,7 @@ def game07_advancement_triggers_rewards(S):
     S.cmd(f"advancement revoke {{bot:{n}}} only parity:a_two a", tick=19)
     ps = [M.probe(S, i) for i in range(11)]
     # the tick-14 / tick-16 probes of the same advancements tell a delayed grant from a missing one
-    for p, adv_id, t in ((ps[0], "a_root", 3), (ps[1], "a_child", 10), (ps[2], "a_two", 12), (ps[3], "a_any", 12),
+    for p, adv_id, t in ((ps[0], "a_root", 6), (ps[1], "a_child", 10), (ps[2], "a_two", 12), (ps[3], "a_any", 12),
                          (ps[4], "a_quiet", 12), (ps[5], "a_two", 20), (ps[6], "a_two", 14), (ps[7], "a_any", 14),
                          (ps[8], "a_quiet", 14), (ps[9], "a_any", 16), (ps[10], "a_quiet", 16)):
         M.store(S, p, t, "if entity @a[name={bot:%s},advancements={parity:%s=true}]" % (n, adv_id), prefix=PRE)
@@ -689,7 +689,7 @@ def net05_inventory_entity_payloads(S):
     updates) and the block states the bot sees. Chunk and light data (bulk) are not compared byte for byte."""
     S.rules(**RULES)
     bot = S.bot("Np", 0.5, 0, 0.5)
-    z = S.summon("zombie", 0.5, 0, 4.5, NOAI + HELM)
+    z = S.summon("zombie", 0.5, 0, 4.5, NOAI + HELM, tick=1)  # inside the recorded window (a tick-0 summon is paired before it on Pumpkin)
     give(S, bot, "hotbar.0", "stone 40", tick=1)
     give(S, bot, "hotbar.1", "dirt 20", tick=1)
     give(S, bot, "hotbar.2", "iron_sword", tick=1)
@@ -777,9 +777,12 @@ def net07_player_list_chat_sync(S):
     S.cmd("gamemode survival {bot:Tb}", tick=20)
     S.cmd('tellraw {bot:Tc} {"text":"for c only"}', tick=22)
     S.cmd("say console to all", tick=23)
-    S.cmd("team add tv", tick=24)
+    # probes: the command results (stored into zombies) tell whether `team add` / `modify` run at all on both servers
+    ps = [M.probe(S, n) for n in range(3)]
+    M.store(S, ps[0], 24, "run team add tv")
     S.cmd("team join tv {bot:Ta} {bot:Tb}", tick=25)
-    S.cmd("team modify tv deathMessageVisibility hideForOtherTeams", tick=26)
+    M.store(S, ps[1], 26, "run team modify tv deathMessageVisibility hideForOtherTeams")
+    M.store(S, ps[2], 27, "run team list tv")
     S.cmd("kill {bot:Ta}", tick=28)
     S.at(32, lambda T: T.bot(a).respawn())
     for h in (b, c):

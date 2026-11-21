@@ -271,10 +271,10 @@ impl BedBlock {
         // Make sure player is close enough
         if !player
             .position()
-            .is_within_bounds(bed_head_pos.to_f64(), 3.0, 3.0, 3.0)
+            .is_within_bounds(bed_head_pos.to_f64(), 3.0, 2.0, 3.0)
             && !player
                 .position()
-                .is_within_bounds(bed_foot_pos.to_f64(), 3.0, 3.0, 3.0)
+                .is_within_bounds(bed_foot_pos.to_f64(), 3.0, 2.0, 3.0)
         {
             player.send_system_message_raw(
                 &pumpkin_macros::translate_cross!(

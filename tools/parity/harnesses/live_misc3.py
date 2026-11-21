@@ -683,6 +683,7 @@ def m3_durability_sites(S):
         S.at(16, lambda T, b=b: T.bot(b).use_item())
         S.at(38, lambda T, b=b: T.bot(b).release_use())
         S.record(b, "Inventory", mode="final")
+        S.record(b, "Inventory", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
     S.watch(a, None, "slot.36", "slot.37", "slot.38", "slot.39", mode="final")
 
 

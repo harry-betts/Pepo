@@ -94,6 +94,11 @@ pub trait BlockAccessor: Send + Sync {
 
     fn get_block_and_state(&self, position: &BlockPos) -> (&'static Block, &'static BlockState);
 
+    /// World generation only: the dimension has no sky light (Nether, End), so unlit chunks read light 0 instead of 15.
+    fn worldgen_without_skylight(&self) -> bool {
+        false
+    }
+
     /// Clips a ray segment against the block and fluid shapes in this accessor.
     fn clip(&self, context: &crate::clip::ClipContext) -> crate::clip::BlockHitResult {
         crate::clip::clip(self, context)

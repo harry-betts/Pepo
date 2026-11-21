@@ -994,6 +994,25 @@ impl PlayerAdvancement {
             server.plugin_manager.fire_blocking(&server, &mut event);
         }
         Self::grant_reward(player, advancement.reward);
+        // Every vanilla recipe advancement rewards the recipe of its `has_the_recipe` criterion; the generated table
+        // lost that reward for part of them (stonecutting, `*_from_*`), so derive it from the criterion.
+        if advancement.reward.recipes.is_empty() {
+            let derived: Vec<&'static str> = advancement
+                .criteria_definitions
+                .iter()
+                .filter_map(|c| match c.conditions {
+                    pumpkin_data::advancement_data::AdvancementCondition::RecipeUnlocked(r)
+                        if !r.is_empty() =>
+                    {
+                        Some(r)
+                    }
+                    _ => None,
+                })
+                .collect();
+            if !derived.is_empty() {
+                player.award_recipes(derived);
+            }
+        }
         if let Some(display) = advancement.display
             && display.announce_to_chat
             && player

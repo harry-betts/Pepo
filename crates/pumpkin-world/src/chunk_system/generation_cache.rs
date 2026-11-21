@@ -209,6 +209,11 @@ impl BlockAccessor for Cache {
         let id = GenerationCache::get_block_state(self, &position.0);
         BlockState::from_id_with_block(id)
     }
+
+    fn worldgen_without_skylight(&self) -> bool {
+        let center = GenerationCache::get_center_chunk(self);
+        center.bottom_y() == 0 && center.height() == 256
+    }
 }
 
 impl GenerationCache for Cache {

@@ -465,7 +465,9 @@ def campfire_cooking(S):
     use_on(S, bot, 3, 0, 0, 3)
     use_on(S, bot, 4, 0, 0, 3)
     S.watch(bot, None, S.blk(0, 0, 3), "slot.36", "held", mode="final", **EV)
-    S.watch(bot, "item#1", "present", mode="final")
+    S.watch(bot, "item#1", "present", mode="final",
+            known="the popped cooked beef gets a random drop velocity (`Containers.dropItemStack` triangle draw); the bot collects it only if it drifts into its pickup box (round 8: vanilla kept it, Pumpkin collected it)")
+    S.watch(bot, "item#1", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
 
 
 def blast_smoker_menu(S):

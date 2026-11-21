@@ -503,7 +503,18 @@ def map_item_data(b, ctx):
     if cols:
         rows, x, z = b.u8(), b.u8(), b.u8()
         n = b.varint()
-        d["patch"] = (cols, rows, x, z, n, hashlib.md5(b.take(n)).hexdigest())
+        data = b.take(n)
+        runs, prev, count = [], None, 0
+        for v in data:  # run-length view (colour id * 4 + brightness) of the first runs: a mismatch shows where
+            if v == prev:
+                count += 1
+            else:
+                if prev is not None:
+                    runs.append(f"{prev}x{count}")
+                prev, count = v, 1
+        if prev is not None:
+            runs.append(f"{prev}x{count}")
+        d["patch"] = (cols, rows, x, z, n, hashlib.md5(data).hexdigest(), " ".join(runs[:24]) + (f" ..{len(runs)} runs" if len(runs) > 24 else ""))
     return d
 
 

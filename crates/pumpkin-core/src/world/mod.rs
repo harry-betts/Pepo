@@ -5133,6 +5133,10 @@ impl World {
     }
 
     pub async fn respawn_player(self: &Arc<Self>, player: &Arc<Player>, alive: bool) {
+        // Vanilla `PlayerList.respawn` removes the old `ServerPlayer` from the level before the new one joins, so the
+        // sleep status passes through a state without this player (observers see "skipping the night" when the
+        // remaining sleepers are enough, then the progress message once the new player is added).
+        self.update_sleeping_player_list_without(Some(player.gameprofile.id));
         let last_death_location = player
             .last_death_location
             .lock()
@@ -5438,17 +5442,27 @@ impl World {
         player.request_teleport(position, yaw, pitch);
 
         target_world.refresh_java_player_for_bedrock(player).await;
+        // the new player counts as active again: progress message for everybody (vanilla `addNewPlayer`)
+        target_world.update_sleeping_player_list();
     }
 
     /// Vanilla `ServerLevel.updateSleepingPlayerList` / `announceSleepStatus`: when the number of active or sleeping
     /// players changed while somebody sleeps, every player of the level gets the overlay message with the progress.
     pub fn update_sleeping_player_list(&self) {
+        self.update_sleeping_player_list_without(None);
+    }
+
+    /// [`Self::update_sleeping_player_list`] as if `excluded` was not in the level.
+    fn update_sleeping_player_list_without(&self, excluded: Option<uuid::Uuid>) {
         let players = self.players.load();
         if players.is_empty() {
             return;
         }
         let (mut active, mut sleeping) = (0u32, 0u32);
         for player in players.iter() {
+            if excluded == Some(player.gameprofile.id) {
+                continue;
+            }
             if player.gamemode.load() != pumpkin_util::GameMode::Spectator {
                 active += 1;
                 if player.is_sleeping() {
@@ -5486,6 +5500,9 @@ impl World {
             )
         };
         for player in players.iter() {
+            if excluded == Some(player.gameprofile.id) {
+                continue;
+            }
             player.send_system_message_raw(&message, true);
         }
     }

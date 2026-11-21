@@ -935,10 +935,7 @@ impl Player {
         ));
         // Vanilla `Entity.invulnerable` stays false for creative/spectator (`abilities.invulnerable`
         // covers damage), and the fire counter idles at `-getFireImmuneTicks()` (20 for players).
-        living_entity.entity.fire_ticks.store(
-            if gamemode == GameMode::Spectator { 0 } else { -20 },
-            Ordering::Relaxed,
-        );
+        living_entity.entity.fire_ticks.store(0, Ordering::Relaxed);
         living_entity
             .entity
             .no_physics
@@ -1636,13 +1633,6 @@ impl Player {
 
         let inventory = self.inventory();
         let item_stack = inventory.held_item();
-        if !item_stack.is_empty() {
-            self.increment_stat(
-                statistics::StatisticCategory::Used,
-                item_stack.item.id as i32,
-                1,
-            );
-        }
 
         let base_damage = self
             .living_entity
@@ -1757,6 +1747,14 @@ impl Player {
         }
 
         let old_movement = victim_entity.velocity.load();
+        if crate::parity_trace() {
+            eprintln!(
+                "[PARITY_TRACE attack] {} -> id={} damage={damage} cooldown={attack_cooldown_progress} health={:?}",
+                self.gameprofile.name,
+                victim_entity.entity_id,
+                victim.get_living_entity().map(|l| l.health.load())
+            );
+        }
         if !victim.damage_with_context(
             victim.as_ref(),
             damage as f32,
@@ -1951,6 +1949,15 @@ impl Player {
         }
 
         combat::sync_hit_player_velocity(victim.as_ref(), old_movement);
+
+        // Vanilla `ItemStack.hurtEnemy`: a landed hit with an item that has the weapon component counts as a use.
+        if item_stack.get_data_component::<WeaponImpl>().is_some() {
+            self.increment_stat(
+                statistics::StatisticCategory::Used,
+                i32::from(item_stack.item.id),
+                1,
+            );
+        }
 
         // NOTE: TOCTOU race condition in single-player context.
         // The weapon cost is computed (cost = 1 or 2) with item_stack locked, then damage_held_item

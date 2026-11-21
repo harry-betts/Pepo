@@ -2080,6 +2080,11 @@ impl BlockAccessor for ProtoChunk {
         let id = self.get_block_state(&position.0);
         BlockState::from_id_with_block(id)
     }
+
+    fn worldgen_without_skylight(&self) -> bool {
+        // Nether and End (no sky light) are the 256-high dimensions starting at y 0.
+        self.bottom_y() == 0 && self.height() == 256
+    }
 }
 
 impl BlockPlacer for ProtoChunk {
