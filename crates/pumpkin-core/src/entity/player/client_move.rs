@@ -533,6 +533,11 @@ impl Player {
             );
         }
 
+        if pos_changed {
+            // the viewers' position base (vanilla `VecDeltaCodec`): a later teleport sync is relative to it
+            entity.last_sent_pos.store(pos);
+        }
+
         // The head packet follows one tick later from the entity tracker (`head_yaw` is set in `do_tick`).
     }
 }

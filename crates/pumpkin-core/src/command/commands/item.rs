@@ -254,6 +254,9 @@ impl CommandExecutor for EntityReplaceExecutor {
                             modified_count += 1;
                             // vanilla `ItemCommands` calls `containerMenu.broadcastChanges()` after every replace
                             player_arc.sync_inventory_to_client();
+                            // ... which fires `inventory_changed` in the same tick (game07: vanilla grants at the give tick)
+                            player_arc.inventory_changed.store(true, std::sync::atomic::Ordering::Relaxed);
+                            player_arc.check_inventory_advancements();
                         }
                     }
                 }
@@ -950,6 +953,8 @@ fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i3
                         .living_entity
                         .send_equipment_changes(&[(equipment_slot, stack)]);
                 }
+                player_arc.inventory_changed.store(true, std::sync::atomic::Ordering::Relaxed);
+                player_arc.check_inventory_advancements();
                 return 1;
             }
         }

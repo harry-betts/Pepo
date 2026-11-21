@@ -399,7 +399,7 @@ impl MinecartEntity {
                 entity.velocity.store(Vector3::new(dx, m.y, dz));
             }
         }
-        if entity.velocity.load().length_squared() == 0.0 {
+        if entity.velocity.load().length_squared() == 0.0 && entity.velocity_changed_since_sent() {
             entity.send_velocity();
         }
     }

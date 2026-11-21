@@ -559,7 +559,9 @@ def entity01_tracking_lifecycle(S):
     S.record(zom, "Health", "DeathTime")
     S.watch(bot, far, "present", "pos", "meta.DATA_SHARED_FLAGS_ID", tol=1e-4)
     S.watch(bot, cow, "present", "meta.DATA_CUSTOM_NAME", "meta.DATA_CUSTOM_NAME_VISIBLE", "meta.DATA_SHARED_FLAGS_ID")
-    S.watch(bot, zom, "present", "meta.DATA_HEALTH_ID", events=("add_entity", "remove_entities", "set_entity_data", "entity_event"))
+    S.watch(bot, zom, "present", "meta.DATA_HEALTH_ID", events=("add_entity", "remove_entities", "set_entity_data", "entity_event"),
+            event_ignore=("pos",),
+            event_known=("pig@", "a naturally spawned pig of the vanilla world (random spawn, far away) reaches the bot"))
 
 
 # ================================================================================================ ENTITY-03
@@ -738,8 +740,11 @@ def entity11_projectile_trajectories(S):
     for i, (kind, nbt) in enumerate(spec):
         x = -6 + 2 * i
         h = S.summon(kind, x + 0.5, 1.5, -0.5, nbt, tick=2, label=f"pj{i}_{S.idx}")
-        S.watch(bot, h, "present", "pos", "motion", tol=1e-4, mode="shift", shift=1)
-    S.watch(bot, None, events=("level_event", "sound", "entity_event"), event_ignore=("pitch",), event_shift=1)
+        S.watch(bot, h, "present", mode="shift", shift=1)
+        S.watch(bot, h, "pos", "motion", tol=1e-4, mode="shift", shift=1,
+                known="vanilla's frozen-tick oracle races between the add packet and the first `sendChanges` (whether the bot folds the spawn sample into the first move differs per entity and run: r9/r10/r11), so the change sequence is not reproducible")
+    S.watch(bot, None, events=("level_event", "sound", "entity_event"), event_ignore=("pitch",), event_shift=1,
+            event_known=("entity.arrow.hit", "vanilla plays sounds within 16 blocks only (the arrow lands 26 blocks from the bot); Pumpkin's chunk broadcast reaches further"))
 
 
 # ================================================================================================ ENTITY-12

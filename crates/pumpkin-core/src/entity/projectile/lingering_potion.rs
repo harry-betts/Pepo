@@ -7,9 +7,7 @@ use crate::{
     entity::{Entity, EntityBase, projectile::ThrownItemEntity},
     server::Server,
 };
-use pumpkin_data::entity::EntityStatus;
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_protocol::bedrock::server::actor_event::ActorEventID;
 use pumpkin_protocol::java::client::play::CWorldEvent;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::{Vector2, to_chunk_pos};
@@ -109,8 +107,7 @@ impl EntityBase for LingeringPotionEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
 
-        // Play impact particles
-        world.send_entity_status(self.get_entity(), EntityStatus::Death, ActorEventID::Death);
+        // vanilla sends no entity event 3 for a lingering potion
 
         let effects = crate::item::potion::PotionContents::read_potion_effects(&stack);
 

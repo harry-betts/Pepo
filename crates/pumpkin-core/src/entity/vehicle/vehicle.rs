@@ -53,7 +53,10 @@ impl VehicleEntity {
         }
 
         // Coalesce pushed velocity to once per tick (boats use the default push()).
-        if self.entity.velocity_dirty.swap(false, Ordering::SeqCst) {
+        // (only when it differs from what trackers already have: a vehicle summoned with `Motion` is announced with it)
+        if self.entity.velocity_dirty.swap(false, Ordering::SeqCst)
+            && self.entity.velocity_changed_since_sent()
+        {
             self.entity.send_velocity();
         }
     }
