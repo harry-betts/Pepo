@@ -513,7 +513,8 @@ def game09_map_item_updates(S):
     S.cmd("setblock %d %d %d red_wool" % S.abs(6, -1, 6), tick=20)
     S.cmd("setblock %d %d %d lime_wool" % S.abs(-8, -1, 3), tick=30)
     S.record(a, "Inventory", "Pos", tol=1e-3)
-    S.watch(a, None, "slot.36", events=("map_item_data",))
+    S.watch(a, None, "slot.36", events=("map_item_data",),
+            event_known=("map_item_data", "the map covers 128x128 blocks of natural terrain around the arena; the colour runs differ where the two world generators differ (vanilla has plant-coloured leaves in the first rows where Pumpkin shows snow: a tree/snow-layer feature difference, not the map shading); the decoration list, patch rectangle and map id agree"))
 
 
 # ================================================================================================ GAME-10

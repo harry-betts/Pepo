@@ -151,7 +151,7 @@ def mob23b_hive_nectar_honey_level(S):
 
 
 def mob23d_hive_rain_keeps_bees(S):
-    """MOB-23d: while it rains the occupant stays in the hive (no release, honey level unchanged)."""
+    """MOB-23d, BIOM-02f: while it rains the occupant stays in the hive (no release, honey level unchanged)."""
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Br")
     S.cmd("weather rain", tick=0)

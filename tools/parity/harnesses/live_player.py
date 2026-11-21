@@ -177,7 +177,7 @@ def honey_slide(S):
 
 
 def advancement_grant(S):
-    """PLAYER-09/PROG-01: `/advancement grant` of a criteria-free-ish advancement and a revoke; announcement chat."""
+    """PLAYER-09/PROG-01, CMD-07: `/advancement grant` of a criteria-free-ish advancement and a revoke; announcement chat."""
     S.rules(**RULES)
     bot = S.bot("Ag", 0.5, 0, 0.5)
     S.cmd("advancement grant {bot:Ag} only minecraft:story/mine_stone", tick=3)

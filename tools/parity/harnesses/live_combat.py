@@ -340,7 +340,7 @@ def spear_lunge(S):
     
 
 def wind_charges(S):
-    """CMB-10e/10d: a wind charge and a breeze wind charge fly into the bot (knockback/velocity packets, burst
+    """CMB-10e/10d, CMB-13: a wind charge and a breeze wind charge fly into the bot (knockback/velocity packets, burst
     particles, projectile removed)."""
     S.rules(**RULES)
     bot = S.bot("Wc", 0.5, 0, 0.5, yaw=0)
@@ -363,7 +363,7 @@ def fire_projectiles(S):
 
 
 def firework_damage(S):
-    """CMB-10g: a firework rocket with a large ball explosion detonates beside a NoAI zombie (explosion damage)."""
+    """CMB-10g, ITMS-07: a firework rocket with a large ball explosion detonates beside a NoAI zombie (explosion damage)."""
     S.rules(**RULES)
     bot = S.bot("Fw2", 0.5, 0, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 4.5, TARGET)

@@ -277,7 +277,7 @@ def doors_by_redstone(S):
 
 
 def crops_bonemeal(S):
-    """BLOCK-12 (crops): bone meal on wheat, carrots, beetroots and a sweet berry bush: 12 clicks each bring every
+    """BLOCK-12 (crops), BLOCK-12t: bone meal on wheat, carrots, beetroots and a sweet berry bush: 12 clicks each bring every
     plant to its maximum age (the number of clicks needed is random, the final age is not)."""
     S.rules(**RULES)
     floor(S)

@@ -311,6 +311,21 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
         }
     }
 
+    /// Builds the container the way vanilla fills a biome section (`fillBiomesFromNoise`: x, then y, then z, one `set`
+    /// per cell), so the palette lists the values in the order they were first inserted. The `chunks_biomes` and chunk
+    /// packets expose that order.
+    pub(crate) fn from_fn_xyz_insertion(mut value_at: impl FnMut(usize, usize, usize) -> V) -> Self {
+        let mut container = Self::Homogeneous(value_at(0, 0, 0));
+        for x in 0..DIM {
+            for y in 0..DIM {
+                for z in 0..DIM {
+                    container.set(x, y, z, value_at(x, y, z));
+                }
+            }
+        }
+        container
+    }
+
     /// Builds a complete palette without paying the bookkeeping cost of individual mutations.
     #[expect(clippy::too_many_lines)]
     pub(crate) fn from_fn(mut value_at: impl FnMut(usize, usize, usize) -> V) -> Self {

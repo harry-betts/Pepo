@@ -68,7 +68,7 @@ def break_drops(S):
 
 
 def anvil_fall(S):
-    """BLOCK-08k/08n: a falling anvil (HurtEntities) lands on a NoAI zombie: the zombie is hurt, the anvil entity is
+    """BLOCK-08k/08n, BLOCK-08m: a falling anvil (HurtEntities) lands on a NoAI zombie: the zombie is hurt, the anvil entity is
     removed. The landing block (anvil or damaged_anvil, random) is not compared."""
     S.rules(**RULES)
     S.extent = (-32, -32, 32, 32)
@@ -133,7 +133,7 @@ def spawner_piston(S):
 
 
 def azalea_bonemeal(S):
-    """BLOCK-12s: bone meal on an azalea (45% chance each): after 20 clicks the azalea has become a tree (the cell
+    """BLOCK-12s, BLOCK-12t: bone meal on an azalea (45% chance each): after 20 clicks the azalea has become a tree (the cell
     below the leaves changes). Random layout, so only the changed headline is compared."""
     S.rules(**RULES)
     S.extent = (-32, -32, 32, 32)

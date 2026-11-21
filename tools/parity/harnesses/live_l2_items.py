@@ -182,7 +182,7 @@ def menu10_close_resync(S):
 
 
 def effx06_potion_variants(S):
-    """EFFX-06: potion variants: drinking a swiftness potion and a custom-effects jump boost potion (32 ticks, bottle
+    """EFFX-06, MOB-28m: potion variants: drinking a swiftness potion and a custom-effects jump boost potion (32 ticks, bottle
     returned), a glass bottle filled from a water source the bot looks at (water bottle in the inventory), a tipped
     arrow stack made with `item replace` + potion_contents, a splash potion summoned with fixed Motion (poison, effect
     duration scales with the distance to the impact point) and an area_effect_cloud with custom weakness (applied every
@@ -219,12 +219,35 @@ def effx06_potion_variants(S):
     S.watch(bot, "splash_potion#1", "present", mode="ever")
 
 
+def item05_armor_equipment(S):
+    """ITEM-05. Armor in all four armor slots (a trimmed diamond helmet, an iron chestplate with an extra `armor`
+    attribute modifier component, netherite leggings, protection II chainmail boots) set through `item replace`: the
+    player's attributes (armor, toughness, knockback resistance), the equipment NBT (with the trim and modifier
+    components) and the packets the bot gets; then `/damage` of 10 (mob_attack) and of 4 (fall: not reduced by armor
+    points but by feather-less protection only) show armor reduction, enchantment protection and the durability loss."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ar", 0.5, 0, 0.5)
+    give(S, bot, "armor.head", 'diamond_helmet[trim={material:"minecraft:gold",pattern:"minecraft:sentry"}]')
+    give(S, bot, "armor.chest", 'iron_chestplate[attribute_modifiers=[{type:"minecraft:armor",id:"parity:extra",'
+                                'amount:4,operation:"add_value",slot:"chest"}]]')
+    give(S, bot, "armor.legs", "netherite_leggings")
+    give(S, bot, "armor.feet", "chainmail_boots[enchantments={protection:2}]")
+    S.cmd("damage {bot:Ar} 10 minecraft:mob_attack", tick=70)
+    S.cmd("damage {bot:Ar} 4 minecraft:fall", tick=90)
+    S.cmd("item replace entity {bot:Ar} armor.chest with minecraft:air", tick=100)
+    S.record(bot, "equipment", "attributes", "Health", mode="final")
+    S.watch(bot, None, "health", "slot.5", "slot.6", "slot.7", "slot.8", events=("container_set_slot", "damage_event"),
+            event_ignore=("state",))
+
+
 SCENARIOS = [
     ("item03_foods", item03_foods, 350),
     ("menu04_furnace_shift_click", menu04_furnace_shift_click, 40),
     ("item02_use_cooldowns", item02_use_cooldowns, 180),
     ("menu10_close_resync", menu10_close_resync, 32),
     ("effx06_potion_variants", effx06_potion_variants, 260),
+    ("item05_armor_equipment", item05_armor_equipment, 110),
 ]
 
 

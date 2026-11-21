@@ -275,7 +275,7 @@ def mob03c_charged_creeper(S):
 
 
 def mob03d_creeper_fears_cat(S):
-    """A creeper chasing the bot keeps away from a cat (AvoidEntityGoal for cats/ocelots)."""
+    """MOB-22e. A creeper chasing the bot keeps away from a cat (AvoidEntityGoal for cats/ocelots)."""
     S.rules(difficulty="normal", time=NIGHT)
     bot = S.bot("Ca", 0.5, 0, 0.5, yaw=0)
     S.summon("cat", 0.5, 0, 2.5, f"{P},NoAI:1b")

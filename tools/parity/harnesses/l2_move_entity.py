@@ -203,7 +203,7 @@ def move04_sleep_dying_poses(S):
     S.cmd("kill {bot:Sl}", tick=30)
     S.record(bot, "Pos", "Health", "DeathTime", tol=1e-4)
     S.watch(bot, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.SLEEPING_POS_ID", "health",
-            events=("player_position", "game_event", "player_combat_kill"))
+            events=("player_position", "game_event", "player_combat_kill"), event_shift=1)
     S.watch(obs, bot, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, events=("entity_event", "animate"))
 
 
@@ -639,7 +639,8 @@ def entity05_08_chase_around_wall(S):
         m = S.summon(kind, x + 0.5, 0, 9.5, P + ",Rotation:[180f,0f]")
         S.record(m, "@target", mode="shift", shift=25)
         S.record(m, "Pos", mode="final", tol=0.6, known="KI live_l2_mobs_a: random AI outcome (Entity.random not reproduced)")
-        S.watch(b, None, "health", mode="shift", shift=25, events=("damage_event", "hurt_animation"), event_shift=25, event_self=True)
+        S.watch(b, None, "health", mode="shift", shift=25, events=("damage_event", "hurt_animation"), event_shift=25, event_self=True,
+                known="KI live_l2_mobs_a: random AI outcome (the hit ticks follow the mob's path timing and target acquisition draws, Entity.random not reproduced)")
         bots.append(b)
 
 

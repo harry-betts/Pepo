@@ -50,6 +50,19 @@ fn syncs_after_tick(name: &str) -> bool {
     name.ends_with("_boat")
         || name.ends_with("_raft")
         || name.ends_with("minecart")
+        // entity11: vanilla shows thrown projectiles one tick ahead of the pre-tick order too (arrow, snowball, egg,
+        // pearl, potions, bottle at tick 2/3: the state after the entity's own tick)
+        || matches!(
+            name,
+            "arrow"
+                | "spectral_arrow"
+                | "snowball"
+                | "egg"
+                | "ender_pearl"
+                | "splash_potion"
+                | "lingering_potion"
+                | "experience_bottle"
+        )
 }
 
 fn encode_pos(value: f64) -> i64 {
@@ -699,6 +712,13 @@ impl TrackedEntity {
             }
         }
 
+        // vanilla `packNonDefaultValues` carries the current health of every living entity
+        if let Some(living) = self.entity.get_living_entity() {
+            living.entity.set_synced_data(
+                pumpkin_data::tracked_data::living_entity::DATA_HEALTH_ID,
+                living.health.load(),
+            );
+        }
         if let ClientPlatform::Java(client) = player.client.as_ref() {
             let version = client.wire_version();
             if let Some(non_default) = self

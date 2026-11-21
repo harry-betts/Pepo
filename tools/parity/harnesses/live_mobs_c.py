@@ -31,7 +31,7 @@ def mob11f_dragon_boss_bar(S):
 
 
 def entity19_display_and_stands(S):
-    """ENTITY-19. Armor stand pose/equipment/flags and display entity (item/block/text) fields round trip through
+    """ENTITY-19, MOB-28c. Armor stand pose/equipment/flags and display entity (item/block/text) fields round trip through
     summon and tick; an interaction entity keeps its size."""
     S.rules(difficulty="peaceful", time=DAY)
     a = S.summon("armor_stand", 0.5, 0, 0.5, f"{P},ShowArms:1b,Small:1b,Pose:{{Head:[10f,20f,30f],LeftArm:[0f,45f,0f]}},"
@@ -104,7 +104,7 @@ def entity10_wither_shoots(S):
 
 
 def block17q_tnt_knockback_packet(S):
-    """BLOCK-17q/17p. A primed TNT next to a survival bot sends it the explosion packet with knockback and damages it
+    """BLOCK-17q/17p, CMB-13. A primed TNT next to a survival bot sends it the explosion packet with knockback and damages it
     (damage event, bot health)."""
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("Tn", 0.5, 0, 0.5, yaw=0)
