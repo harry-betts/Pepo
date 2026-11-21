@@ -573,6 +573,12 @@ impl DisplayEntity {
             self.interpolation_start_delta_ticks
                 .store(start, Ordering::Relaxed);
         }
+        // vanilla `Display.readAdditionalSaveData` sets the start delta with `set(.., force = true)`: even the
+        // default 0 goes out (observed: `DATA_..._START_DELTA_TICKS_ID` 0 at the spawn of a block display)
+        self.entity.set_synced_data(
+            pumpkin_data::tracked_data::display::START_INTERPOLATION,
+            VarInt(self.interpolation_start_delta_ticks.load(Ordering::Relaxed)),
+        );
         if let Some(vr) = nbt.get_float("view_range") {
             *self
                 .view_range

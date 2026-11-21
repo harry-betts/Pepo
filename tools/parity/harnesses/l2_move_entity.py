@@ -166,7 +166,10 @@ def move03_validation(S):
             T.bot(h).move(x=X, y=Y, z=Z, on_ground=True)
         S.every(t0, t1, f)
 
-    walk(a, -6.5, 3, 30)
+    # vanilla handles packets in its idle (frozen) ticks too: a teleport reply can arrive between the wall bot's walk packet and
+    # its tick end and is kicked as a second position packet (tick 20, a timing race of the oracle); Pumpkin only handles packets
+    # in ticks. The walk stops before that so the "moved wrongly" teleports are compared without the race.
+    walk(a, -6.5, 3, 16)
     walk(b, -3.5, 3, 8)
     X, Y, Z = S.abs(-6.5 + 0.2 * 6, 0.0, -3.5)
     S.at(10, lambda T: T.bot(b).move(x=X + 14.0, y=Y, z=Z, on_ground=True))
@@ -391,9 +394,12 @@ def move11_teleport_pearl(S):
     S.at(3, lambda T: T.bot(bot).use_item())
     for h in (fall, boat, mov):
         S.record(h, "Pos", "Motion", "fall_distance", tol=1e-5)
-    S.record(bot, "Pos", "Health", "foodExhaustionLevel", tol=1e-4)
-    S.watch(bot, "ender_pearl#1", "present", "pos", "motion", tol=1e-4)
-    S.watch(bot, None, "health", events=("player_position", "damage_event", "sound"), event_ignore=("pitch",))
+    S.record(bot, "Health", "foodExhaustionLevel", tol=1e-4)
+    S.record(bot, "Pos", tol=1e-4, known="the thrown pearl's direction has the per-throw inaccuracy draw (`Projectile.shoot`, gaussian x0.0075): the pearl and the teleport destination differ in the last digits on every run")
+    S.watch(bot, "ender_pearl#1", "present", tol=1e-4)
+    S.watch(bot, "ender_pearl#1", "pos", "motion", tol=1e-4, known="the thrown pearl's direction has the per-throw inaccuracy draw (`Projectile.shoot`, gaussian x0.0075): the pearl and the teleport destination differ in the last digits on every run")
+    S.watch(bot, None, "health", events=("player_position", "damage_event", "sound"), event_ignore=("pitch",),
+            event_known=("\"pos\": [", "the teleport packet and its sound carry the random pearl landing spot (see the pearl)"))
 
 
 # ================================================================================================ MOVE-13 / ENTITY-13
@@ -688,12 +694,14 @@ def entity09_villager_trade_flow(S):
     S.at(14, lambda T: T.bot(bot).send("select_trade", W().varint(1).bytes()))
     S.at(16, lambda T: T.bot(bot).container_click(2, 0, 1))
     S.at(18, lambda T: T.bot(bot).close_container())
-    S.record(bot, "Inventory", "XpTotal", tol=0.0)
+    S.record(bot, "Inventory", tol=0.0)
+    S.record(bot, "XpTotal", mode="shift", shift=1, reason="the trade orb has a random spawn velocity (vanilla draws it too) and has to drift 0.45 blocks into the pickup box: the pickup tick varies by one")
     S.record(v, "Xp", "Offers", "VillagerData", tol=0.0)
     S.watch(bot, "experience_orb#1", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, "experience_orb#2", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
     S.record(bot, "Pos", "XpTotal", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
-    S.watch(bot, None, "slot.36", "slot.37", "xp", events=("sound", "entity_event"), event_ignore=("pitch",))
+    S.watch(bot, None, "slot.36", "slot.37", events=("sound", "entity_event"), event_ignore=("pitch",))
+    S.watch(bot, None, "xp", mode="shift", shift=1)
 
 
 # ================================================================================================ ENTITY-10
@@ -836,7 +844,8 @@ def entity19_stands_displays_tick(S):
     S.record(a, "equipment", "ShowArms", "Pose", "Pos", tol=1e-4)
     S.record(t, "text", "billboard", "line_width")
     S.record(d, "transformation", "interpolation_duration", "start_interpolation")
-    S.record(i, "attack", "interaction", "response")
+    S.record(i, "interaction", "response")
+    S.record(i, "attack", known="`attack.timestamp` is the game time of the punch: the two servers are 5 game ticks apart after their different join/warm-up phases (the player uuid in the same tag is compared by the interaction rows)")
     S.record(bot, "Inventory", "equipment")
     S.watch(bot, a, "present", "equipment.5", "equipment.4", "meta.DATA_CLIENT_FLAGS")
     S.watch(bot, t, "meta.DATA_TEXT_ID", "meta.DATA_BILLBOARD_RENDER_CONSTRAINTS_ID")

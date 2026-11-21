@@ -39,7 +39,7 @@ impl CommandExecutor for MsgExecutor {
                     &msg_text,
                     MSG_COMMAND_INCOMING,
                     &player.get_display_name(),
-                    Some(&target.get_display_name()),
+                    None,
                 );
             }
         } else {
@@ -48,7 +48,7 @@ impl CommandExecutor for MsgExecutor {
                     &msg_text,
                     MSG_COMMAND_INCOMING,
                     sender_name,
-                    Some(&target.get_display_name()),
+                    None,
                 );
             }
         }

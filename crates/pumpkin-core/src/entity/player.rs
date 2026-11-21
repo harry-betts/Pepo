@@ -3445,7 +3445,17 @@ impl Player {
         }
 
         self.try_bedrock_spawn();
-        self.first_good_pos.store(self.living_entity.entity.pos.load());
+        // `firstGood` stays at the pre-teleport position while a server side teleport waits for its confirmation: the
+        // bot's reply (confirm + move from the old position) is handled in the next tick here, in the same tick on
+        // vanilla (the sleeping check of `handlePlayerPositionChange` then teleports it back once more).
+        if self
+            .awaiting_teleport
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_none()
+        {
+            self.first_good_pos.store(self.living_entity.entity.pos.load());
+        }
         self.tick_counter.fetch_add(1, Ordering::Relaxed);
         self.living_entity
             .entity
@@ -6161,7 +6171,7 @@ impl Player {
     }
 
     /// Vanilla `Block.playerWillDestroy`: `gameEvent(player, BLOCK_DESTROY, pos)`.
-    fn emit_block_destroy_event(&self, world: &World, position: &BlockPos) {
+    pub(crate) fn emit_block_destroy_event(&self, world: &World, position: &BlockPos) {
         world.emit_game_event_with_context(
             pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
             position.to_centered_f64(),

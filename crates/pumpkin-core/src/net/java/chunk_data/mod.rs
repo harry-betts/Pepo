@@ -32,6 +32,25 @@ impl<'a> CChunkData<'a> {
     }
 }
 
+/// `chunks_biomes` for one chunk: the biome sections after a runtime biome change (`/fillbiome`).
+pub struct CChunksBiomesData<'a>(pub &'a ChunkData);
+
+impl MultiVersionJavaPacket for CChunksBiomesData<'_> {
+    fn to_id(version: JavaMinecraftVersion) -> i32 {
+        pumpkin_data::packet::clientbound::play::CHUNKS_BIOMES.to_id(version)
+    }
+}
+
+impl ClientPacket for CChunksBiomesData<'_> {
+    fn write_packet_data(
+        &self,
+        write: impl Write,
+        version: &JavaMinecraftVersion,
+    ) -> Result<(), WritingError> {
+        v1_18::write_chunk_biomes(self.0, write, version)
+    }
+}
+
 impl ClientPacket for CChunkData<'_> {
     fn write_packet_data(
         &self,

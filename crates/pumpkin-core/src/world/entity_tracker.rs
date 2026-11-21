@@ -45,10 +45,10 @@ use crate::world::chunker::get_view_distance;
 /// Vanilla `VecDeltaCodec.encode`: Java `Math.round` on the 1/4096
 /// Boats, minecarts and thrown projectiles: vanilla syncs these every tick, observed with their state after the
 /// entity's own tick of the same game tick (the other entities show the state of the previous tick).
-fn syncs_after_tick(name: &str) -> bool {
-    name.ends_with("_boat")
-        || name.ends_with("_raft")
-        || name.ends_with("minecart")
+fn syncs_after_tick(_name: &str) -> bool {
+    // Round 10: with the oracle's tracker wait fixed (60 ms per step) vanilla shows boats and minecarts one tick
+    // behind what the post-tick sync gave (entity12), i.e. the same pre-tick order as every other entity.
+    false
 }
 
 fn encode_pos(value: f64) -> i64 {

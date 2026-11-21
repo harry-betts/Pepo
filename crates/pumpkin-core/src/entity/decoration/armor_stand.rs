@@ -107,6 +107,11 @@ impl ArmorStandEntity {
     pub fn new(entity: Entity) -> Self {
         let living_entity = LivingEntity::new(entity);
         let packed_rotation = PackedRotation::default();
+        // vanilla `ArmorStand.DATA_CLIENT_FLAGS` (small, arms, no base plate, marker), default 0
+        living_entity.entity.synched_data.define(
+            pumpkin_data::tracked_data::armor_stand::DATA_CLIENT_FLAGS,
+            0_i8,
+        );
 
         Self {
             living_entity,
@@ -157,7 +162,15 @@ impl ArmorStandEntity {
             current & !(bit_field as u8)
         };
         self.armor_stand_flags.store(new_value, Ordering::Relaxed);
+        self.sync_client_flags();
         self.update_dimensions();
+    }
+
+    fn sync_client_flags(&self) {
+        self.living_entity.entity.set_synced_data(
+            pumpkin_data::tracked_data::armor_stand::DATA_CLIENT_FLAGS,
+            self.armor_stand_flags.load(Ordering::Relaxed) as i8,
+        );
     }
 
     /// Vanilla `ArmorStand.getDefaultDimensions`: a marker has no size, a small stand half.
@@ -343,6 +356,7 @@ impl EntityBase for ArmorStandEntity {
         }
 
         self.armor_stand_flags.store(flags, Ordering::Relaxed);
+        self.sync_client_flags();
         self.update_dimensions();
 
         if let Some(pose_tag) = nbt.get("Pose") {

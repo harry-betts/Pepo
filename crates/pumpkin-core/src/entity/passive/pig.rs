@@ -8,6 +8,7 @@ use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::pig_sound_variant::PigSoundVariant;
 use pumpkin_data::pig_variant::PigVariant;
+use crate::world::World;
 use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::{entity::EntityType, item::Item};
@@ -48,9 +49,8 @@ pub struct PigEntity {
 
 impl PigEntity {
     pub fn new(entity: Entity) -> Arc<Self> {
-        let world = entity.world.load();
-        let biome = world.get_biome(&entity.block_pos.load());
-        let variant = PigVariant::select_for_biome(biome.registry_id);
+        // the biome variant is chosen in `finalize_spawn` (a `/summon` with NBT keeps the default, like vanilla)
+        let variant = PigVariant::default();
         let mob_entity = MobEntity::new(entity);
         let pig = Self {
             mob_entity,
@@ -154,6 +154,17 @@ impl Animal for PigEntity {
 }
 
 impl Mob for PigEntity {
+    fn finalize_spawn(
+        &self,
+        world: &Arc<World>,
+        _reason: crate::entity::mob::spawn::EntitySpawnReason,
+        group_data: Option<crate::entity::mob::spawn::SpawnGroupData>,
+    ) -> Option<crate::entity::mob::spawn::SpawnGroupData> {
+        let biome = world.get_biome(&self.get_entity().block_pos.load());
+        self.set_variant(PigVariant::select_for_biome(biome.registry_id));
+        self.finalize_spawn_super(group_data)
+    }
+
     // Vanilla `Pig.thunderHit`: a zombified piglin with its default equipment, unless peaceful.
     fn mob_on_lightning_strike(
         &self,
