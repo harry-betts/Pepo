@@ -29,9 +29,9 @@ FACE = "Rotation:[180f,0f]"
 NIGHT = 18000
 DAY = 6000
 
-KI_RANDOM = "KI live_l2_mobs_b: random AI outcome (Entity.random not reproduced)"
-KI_LOOT = "KI live_l2_mobs_b: loot draws"
-KI_WARDEN_DIG = ("KI live_l2_mobs_b: Pumpkin warden has no brain DIG activity: a /summon-ed warden (no dig cooldown, no finalizeSpawn "
+KI_RANDOM = "D1: KI live_l2_mobs_b: random AI outcome (Entity.random not reproduced)"
+KI_LOOT = "D1: KI live_l2_mobs_b: loot draws"
+KI_WARDEN_DIG = ("B2: KI live_l2_mobs_b: Pumpkin warden has no brain DIG activity: a /summon-ed warden (no dig cooldown, no finalizeSpawn "
                  "emerge) digs from tick 3 and ignores hits while digging/emerging in vanilla")
 SND = dict(event_ignore=("pitch", "seed"))
 
@@ -683,7 +683,7 @@ def mob24b_build_iron_golem(S):
         S.watch(bot, None, S.blk(x, y, 6), window=(4, 40))
     S.watch(bot, None, S.blk(0, 2, 6))
     S.watch(bot, "iron_golem#1", "present")
-    S.watch(bot, "iron_golem#1", L.F("pos", tol=1e-6, known="KI live_l2_mobs_b: Pumpkin sends the spawn packet "
+    S.watch(bot, "iron_golem#1", L.F("pos", tol=1e-6, known="D59: KI live_l2_mobs_b: Pumpkin sends the spawn packet "
             "immediately (y+0.05) and the golem falls on its first own tick; vanilla's tracker sends after that tick"))
     S.watch(bot, None, events=("level_event", "sound"), **SND)
 
@@ -725,7 +725,7 @@ def mob25a_25c_allay_armadillo(S):
     poke(S, bot, a, 4)
     S.record(a, "equipment.mainhand", "DuplicationCooldown")
     S.watch(bot, a, "equipment.mainhand", "pos", tol=1e-6)
-    AMB = ("entity.allay.ambient", "KI live_l2_mobs_b: random AI outcome (ambient sound draw `nextInt(1000) < ambientSoundTime`, Entity.random not reproduced)")
+    AMB = ("entity.allay.ambient", "D1: KI live_l2_mobs_b: random AI outcome (ambient sound draw `nextInt(1000) < ambientSoundTime`, Entity.random not reproduced)")
     S.watch(bot, None, "slot.36", events=("sound", "entity_event"), event_known=AMB, **SND)
     w = watcher(S, 8.5, -3.5, "Ar")
     ar = S.summon("armadillo", 8.5, 0, 2.5, f"{LOUD},scute_time:5")

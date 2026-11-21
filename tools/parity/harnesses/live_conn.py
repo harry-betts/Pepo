@@ -442,7 +442,7 @@ def pers_mob_nbt(S):
                                         "LeftHanded", "IsBaby", "CanBreakDoors", "equipment", "attributes",
                                         "PersistenceRequired", "NoAI", "Silent", "NoGravity")), "Pm")
     # Pumpkin ticks an entity loaded from a chunk once in its load tick (one more air refill / effect tick than vanilla)
-    S.record(e, "Air", "active_effects", mode="final", tol=1e-6, known="entity loaded from a chunk is ticked in the load tick on Pumpkin")
+    S.record(e, "Air", "active_effects", mode="final", tol=1e-6, known="D59: entity loaded from a chunk is ticked in the load tick on Pumpkin")
 
 
 def pers_armor_stand_nbt(S):

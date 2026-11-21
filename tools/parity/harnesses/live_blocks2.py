@@ -254,7 +254,7 @@ def moving_piston_setblock(S):
     floor(S)
     bot = S.bot("Mp", 0.5, 0, -2.5)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~0 ~ ~3 moving_piston[facing=east,type=normal]", tick=2)
-    S.watch(bot, None, S.blk(0, 0, 3), mode="final", known="KNOWN_ISSUES 26 e")
+    S.watch(bot, None, S.blk(0, 0, 3), mode="final", known="B17: KNOWN_ISSUES 26 e")
 
 
 def doors_by_redstone(S):
@@ -466,8 +466,8 @@ def campfire_cooking(S):
     use_on(S, bot, 4, 0, 0, 3)
     S.watch(bot, None, S.blk(0, 0, 3), "slot.36", "held", mode="final", **EV)
     S.watch(bot, "item#1", "present", mode="final",
-            known="the popped cooked beef gets a random drop velocity (`Containers.dropItemStack` triangle draw); the bot collects it only if it drifts into its pickup box (round 8: vanilla kept it, Pumpkin collected it)")
-    S.watch(bot, "item#1", "pos", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
+            known="D1: the popped cooked beef gets a random drop velocity (`Containers.dropItemStack` triangle draw); the bot collects it only if it drifts into its pickup box (round 8: vanilla kept it, Pumpkin collected it)")
+    S.watch(bot, "item#1", "pos", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
 
 
 def blast_smoker_menu(S):
@@ -491,7 +491,7 @@ def blast_smoker_menu(S):
     click(S, bot, 25, 2, 0, 1)
     click(S, bot, 26, 30, 0, 1)
     close(S, bot, 28)
-    why = ("furnace recipe xp is rounded at random (`createExperience`: 0.7 / 0.35 per item, `nextFloat() < fraction` "
+    why = ("D1: furnace recipe xp is rounded at random (`createExperience`: 0.7 / 0.35 per item, `nextFloat() < fraction` "
            "rounds up): the totals are a random draw per run")
     S.record(bot, "Inventory")
     S.record(bot, "XpLevel", "XpTotal", "XpP", known=why)

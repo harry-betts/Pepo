@@ -316,13 +316,19 @@ def compare_regions(anvil, ref_dir, got_dir, cand):
             continue
         a, b = blocks_of(anvil, ref[c]), blocks_of(anvil, got[c])
         n = 0
-        for y in set(a) | set(b):
+        examples = []
+        for y in sorted(set(a) | set(b)):
             sa = a.get(y) or ["minecraft:air"] * 4096
             sb = b.get(y) or ["minecraft:air"] * 4096
             if sa != sb:
-                n += sum(1 for i in range(4096) if sa[i] != sb[i])
+                for i in range(4096):
+                    if sa[i] != sb[i]:
+                        n += 1
+                        if len(examples) < 6:      # section y, index = (y*16 + z)*16 + x
+                            examples.append(f"({c[0] * 16 + (i & 15)},{y * 16 + (i >> 8)},{c[1] * 16 + ((i >> 4) & 15)}) {sa[i]} / {sb[i]}")
         if n:
-            bad.append(f"chunk {c}: {n} block states differ (Status vanilla {ref[c].get('Status')} / pumpkin {got[c].get('Status')})")
+            bad.append(f"chunk {c}: {n} block states differ (Status vanilla {ref[c].get('Status')} / pumpkin {got[c].get('Status')}); "
+                       f"first (ref / got): " + "; ".join(examples))
     return len(cand), len(bad), bad
 
 

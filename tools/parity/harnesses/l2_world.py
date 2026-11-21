@@ -168,10 +168,10 @@ def world16_weather_and_daylight(S):
     thunder = 'if predicate {type:"minecraft:weather_check",thundering:true}'
     for i, t in enumerate((23, 24, 25)):
         mask_probe(S, probe(S, i), t, [("", rain)],
-                   known="KNOWN_ISSUES round 5 (WORLD-16): the vanilla console injects each command at an arbitrary moment of a server tick, so a probe next to a weather ramp crossing flips by one tick from run to run (23 false/24 true in round 3, 23 false/24 false/25 true in round 5); Pumpkin's driver runs it at a fixed phase")
+                   known="D58: KNOWN_ISSUES round 5 (WORLD-16): the vanilla console injects each command at an arbitrary moment of a server tick, so a probe next to a weather ramp crossing flips by one tick from run to run (23 false/24 true in round 3, 23 false/24 false/25 true in round 5); Pumpkin's driver runs it at a fixed phase")
     for i, t in enumerate((130, 131, 132)):
         mask_probe(S, probe(S, 3 + i), t, [("", thunder)],
-                   known="KNOWN_ISSUES l2 round 3 (d): vanilla runs the level's weather tick before the console commands of a tick, Pumpkin after them, so `thunderLevel * rainLevel > 0.9` turns true one probe tick later (rain crossing matches because its probes straddle the phase)")
+                   known="D59: KNOWN_ISSUES l2 round 3 (d): vanilla runs the level's weather tick before the console commands of a tick, Pumpkin after them, so `thunderLevel * rainLevel > 0.9` turns true one probe tick later (rain crossing matches because its probes straddle the phase)")
     for i, t in enumerate((60, 120, 200)):
         p = probe(S, 6 + i)
         S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=t)
@@ -181,7 +181,7 @@ def world16_weather_and_daylight(S):
     S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=215)
     S.record(p, "AbsorptionAmount", mode="final")
     S.watch(bot, None, events=("game_event",),
-            event_known=("game_event", "KNOWN_ISSUES (l2 round 2 follow-up): vanilla broadcasts weather crossings once per weather-capable dimension (the private world has a second one), Pumpkin once"))
+            event_known=("game_event", "D47: KNOWN_ISSUES (l2 round 2 follow-up): vanilla broadcasts weather crossings once per weather-capable dimension (the private world has a second one), Pumpkin once"))
 
 
 # ================================================================================================ WORLD-12
@@ -208,16 +208,16 @@ def world12_forceload_lifecycle(S):
     mask_probe(S, probe(S, 1), 6, checks)
     S.cmd(f"forceload remove {X} {Z}", tick=10)
     S.cmd(f"{NETHER}forceload remove {nx} {nz}", tick=10)
-    unl = "KNOWN_ISSUES (l2 round 3): Pumpkin unloads unforced chunks in a sweep every 100 world ticks (batched for speed), vanilla a few ticks after the ticket is gone"
+    unl = "D44: KNOWN_ISSUES (l2 round 3): Pumpkin unloads unforced chunks in a sweep every 100 world ticks (batched for speed), vanilla a few ticks after the ticket is gone"
     for i, t in enumerate(range(11, 17)):
         mask_probe(S, probe(S, 2 + i), t, checks, known=unl)
     mask_probe(S, probe(S, 8), 40, checks, known=unl)
     S.record(near_item, "Age", mode="final", tol=1)
-    S.record(far_item, "Age", mode="final", tol=1, known="KNOWN_ISSUES 31f: entities of force-loaded chunks are not loaded without a player")
+    S.record(far_item, "Age", mode="final", tol=1, known="B11: KNOWN_ISSUES 31f: entities of force-loaded chunks are not loaded without a player")
 
 
 # ================================================================================================ WORLD-13
-LIGHT_KNOWN = "KNOWN_ISSUES 30a / WORLD-13: Pumpkin's light engine does not show the relight of the 2nd..6th edit (torch removal, glowstone, partition, skylight shaft) 3 ticks after it (probe bits 0 where vanilla has the new level); the first edit matches; light engine rework open"
+LIGHT_KNOWN = "B9: KNOWN_ISSUES 30a / WORLD-13: Pumpkin's light engine does not show the relight of the 2nd..6th edit (torch removal, glowstone, partition, skylight shaft) 3 ticks after it (probe bits 0 where vanilla has the new level); the first edit matches; light engine rework open"
 
 
 def world13_light_propagation_and_updates(S):
@@ -313,18 +313,18 @@ def world01_custom_dimensions_flat_debug(S):
             (F, "if block 0 3 0 minecraft:grass_block"), (F, "if block 0 4 0 minecraft:air"), (F, "if block 9 3 11 minecraft:grass_block"),
             (F, "if biome 0 3 0 minecraft:plains"), (F, "run setblock 0 127 0 minecraft:stone"), (F, "run setblock 0 128 0 minecraft:stone"),
             (F, "run setblock 0 -1 0 minecraft:stone")]
-    mask_probe(S, probe(S, 0), 12, flat, known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
+    mask_probe(S, probe(S, 0), 12, flat, known="B12: KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
     for i, (tick, what) in enumerate(((12, "fill 0 60 0 15 60 15 minecraft:air replace minecraft:barrier"),
                                       (13, "fill 0 70 0 15 70 15 minecraft:air replace #minecraft:stairs"),
                                       (14, "fill 0 70 0 15 70 15 minecraft:air"))):
         p = probe(S, 1 + i)
         S.cmd(f"{D}execute store result entity {U(p)} AbsorptionAmount float 1 run {what}", tick=tick)
-        S.record(p, "AbsorptionAmount", mode="final", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
+        S.record(p, "AbsorptionAmount", mode="final", known="B12: KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
     S.cmd(f"{F}tp {{bot:Wc}} 0.5 4 0.5", tick=16)
-    S.record(bot, "Dimension", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
-    S.record(bot, "Pos", tol=1e-3, mode="final", known="KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
+    S.record(bot, "Dimension", known="B12: KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
+    S.record(bot, "Pos", tol=1e-3, mode="final", known="B12: KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08)")
     S.watch(bot, None, events=("respawn", "player_position", "game_event"),
-            event_known=("event only", "KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08): the teleport into `parity:flat_test` never happens, so no respawn / player_position / game_event follows"))
+            event_known=("event only", "B12: KNOWN_ISSUES (Round 30 l2_world): Pumpkin has no data-pack custom dimensions (DIMN-08): the teleport into `parity:flat_test` never happens, so no respawn / player_position / game_event follows"))
 
 
 # ================================================================================================ sculk patch statistics
@@ -368,6 +368,8 @@ def world_sculk_patch_statistics(S):
             p = probe(S, n)
             S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #sum l2s", tick=t)
             S.record(p, "AbsorptionAmount", mode="final", tol=SCULK_TOL[kind])
+            # exact sums as KNOWN lines (the tolerant record above passes silently): they show the real ratio
+            S.record(p, "AbsorptionAmount", mode="final", known="D3: sculk statistics: exact sums of %s over %d placements (RNG differs; the ratio is the evidence)" % (kind, SCULK_N))
             n += 1
 
 

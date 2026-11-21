@@ -185,7 +185,7 @@ def move03_validation(S):
     for h in (a, b, c, d):
         S.record(h, "Pos", "Health", tol=1e-3)
         S.record(h, "OnGround", tol=1e-3,
-                 known="one tick of the post-teleport phase of bot B (tick 14): vanilla handles the bot's packets in its idle frozen passes, so the confirm/walk packet order around the rejected jump differs from Pumpkin's in-tick handling (same race as the wall bot)" if h is b else "")
+                 known="D59: one tick of the post-teleport phase of bot B (tick 14): vanilla handles the bot's packets in its idle frozen passes, so the confirm/walk packet order around the rejected jump differs from Pumpkin's in-tick handling (same race as the wall bot)" if h is b else "")
         S.watch(h, None, events=("player_position",))
 
 
@@ -207,7 +207,7 @@ def move04_sleep_dying_poses(S):
     S.watch(bot, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.SLEEPING_POS_ID", "health",
             events=("player_position", "game_event", "player_combat_kill"), event_shift=1)
     S.watch(obs, bot, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, events=("entity_event", "animate"),
-            known="vanilla's headless observer never sees the earlier-joined bot (no entity data at all, KNOWN_ISSUES effx04): only Pumpkin's view exists")
+            known="D58: vanilla's headless observer never sees the earlier-joined bot (no entity data at all, KNOWN_ISSUES effx04): only Pumpkin's view exists")
 
 
 # ================================================================================================ MOVE-06
@@ -240,7 +240,7 @@ def move06_elytra_rocket_durability(S):
     S.every(7, 8, lambda T: T.bot(a).move(x=tx, y=T.bot(a).pos[1] - 0.1, z=T.bot(a).pos[2], on_ground=False))
     S.every(9, 70, glide)
     S.at(30, lambda T: T.bot(a).use_item())
-    known = "KNOWN_ISSUES Round 31 move06: the glide speed follows the rocket lifetime (Entity.random draw), so the crash and respawn ticks differ"
+    known = "D1: KNOWN_ISSUES Round 31 move06: the glide speed follows the rocket lifetime (Entity.random draw), so the crash and respawn ticks differ"
     S.record(a, "Pos", tol=1e-3, known=known)
     S.record(a, "equipment", "Health", "foodLevel", known=known)
     S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", events=("entity_event", "damage_event"), known=known)
@@ -306,7 +306,7 @@ def move08_boats(S):
         S.record(h, "Pos", "Motion", "OnGround", "fall_distance", tol=TOL)
         S.record(h, "Rotation", tol=1e-3)
     S.watch(bot, None, events=("set_passengers", "entity_event", "take_item_entity"),
-            event_known=("rabbit@", "naturally spawned rabbits of the vanilla world hop at their own ticks; they are not scenario entities"))
+            event_known=("rabbit@", "D58: naturally spawned rabbits of the vanilla world hop at their own ticks; they are not scenario entities"))
     S.watch(bot, broken, "present", mode="shift", shift=1)
     S.watch(bot, "item#1", "present", mode="seq", reason="drop velocity is a random draw")
 
@@ -398,11 +398,11 @@ def move11_teleport_pearl(S):
     for h in (fall, boat, mov):
         S.record(h, "Pos", "Motion", "fall_distance", tol=1e-5)
     S.record(bot, "Health", "foodExhaustionLevel", tol=1e-4)
-    S.record(bot, "Pos", tol=1e-4, known="the thrown pearl's direction has the per-throw inaccuracy draw (`Projectile.shoot`, gaussian x0.0075): the pearl and the teleport destination differ in the last digits on every run")
+    S.record(bot, "Pos", tol=1e-4, known="D1: the thrown pearl's direction has the per-throw inaccuracy draw (`Projectile.shoot`, gaussian x0.0075): the pearl and the teleport destination differ in the last digits on every run")
     S.watch(bot, "ender_pearl#1", "present", tol=1e-4)
-    S.watch(bot, "ender_pearl#1", "pos", "motion", tol=1e-4, known="the thrown pearl's direction has the per-throw inaccuracy draw (`Projectile.shoot`, gaussian x0.0075): the pearl and the teleport destination differ in the last digits on every run")
+    S.watch(bot, "ender_pearl#1", "pos", "motion", tol=1e-4, known="D1: the thrown pearl's direction has the per-throw inaccuracy draw (`Projectile.shoot`, gaussian x0.0075): the pearl and the teleport destination differ in the last digits on every run")
     S.watch(bot, None, "health", events=("player_position", "damage_event", "sound"), event_ignore=("pitch",),
-            event_known=("\"pos\": [", "the teleport packet and its sound carry the random pearl landing spot (see the pearl)"))
+            event_known=("\"pos\": [", "D1: the teleport packet and its sound carry the random pearl landing spot (see the pearl)"))
 
 
 # ================================================================================================ MOVE-13 / ENTITY-13
@@ -427,11 +427,11 @@ def move13_xp_orbs_mending_merge(S):
     S.record(bot, "equipment", "XpTotal", "XpLevel", "XpP", tol=1e-5)
     S.watch(bot, None, "xp", events=("take_item_entity", "sound"), event_ignore=("pitch",))
     S.watch(bot, m1, "present", tol=1e-4)
-    S.watch(bot, m1, "pos", tol=1e-4, known="the vanilla headless bot simulates a still orb (the add packet carries no motion) for one tick of gravity before the first move packet (y 199.91 vs 200.0, KNOWN_ISSUES l2_move_entity round 3)")
+    S.watch(bot, m1, "pos", tol=1e-4, known="D58: the vanilla headless bot simulates a still orb (the add packet carries no motion) for one tick of gravity before the first move packet (y 199.91 vs 200.0, KNOWN_ISSUES l2_move_entity round 3)")
     S.watch(bot, m2, "present", tol=1e-4)
-    S.watch(bot, m2, "pos", tol=1e-4, known="the vanilla headless bot simulates a still orb (the add packet carries no motion) for one tick of gravity before the first move packet (y 199.91 vs 200.0, KNOWN_ISSUES l2_move_entity round 3)")
+    S.watch(bot, m2, "pos", tol=1e-4, known="D58: the vanilla headless bot simulates a still orb (the add packet carries no motion) for one tick of gravity before the first move packet (y 199.91 vs 200.0, KNOWN_ISSUES l2_move_entity round 3)")
     for h in (m1, m2):
-        S.record(h, "Pos", "Motion", "Value", "Age", "NoGravity", "OnGround", tol=1e-5, known="PROBE (round 8): per-tick state for root-causing")
+        S.record(h, "Pos", "Motion", "Value", "Age", "NoGravity", "OnGround", tol=1e-5, known="D1: PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, old, "present")
 
 
@@ -495,9 +495,9 @@ def move14_player_fall(S):
     for b, kind, x, z in bots:
         S.record(b, "Health", "foodExhaustionLevel", "Pos", tol=1e-4)
         S.record(b, "fall_distance", tol=1e-4,
-                 known="the water bot stops 0.11 above the water surface; vanilla's fall distance there is 0 at tick 22 and the cause was not found (PARITY_TRACE fall: Pumpkin accumulates the whole 12 blocks on the last step, in_water false; vanilla `checkFallDamage` is the same code)" if kind == "water" else "")
+                 known="B15: the water bot stops 0.11 above the water surface; vanilla's fall distance there is 0 at tick 22 and the cause was not found (PARITY_TRACE fall: Pumpkin accumulates the whole 12 blocks on the last step, in_water false; vanilla `checkFallDamage` is the same code)" if kind == "water" else "")
         S.watch(b, None, "health", "food", events=("damage_event", "hurt_animation", "sound"), event_ignore=("pitch",),
-                event_known=("cow@", "naturally spawned cows of the vanilla world fall at the scenario's tick; they are not scenario entities"))
+                event_known=("cow@", "D58: naturally spawned cows of the vanilla world fall at the scenario's tick; they are not scenario entities"))
 
 
 # ================================================================================================ MOVE-12b / MOVE-12d
@@ -566,7 +566,7 @@ def entity01_tracking_lifecycle(S):
     S.watch(bot, cow, "present", "meta.DATA_CUSTOM_NAME", "meta.DATA_CUSTOM_NAME_VISIBLE", "meta.DATA_SHARED_FLAGS_ID")
     S.watch(bot, zom, "present", "meta.DATA_HEALTH_ID", events=("add_entity", "remove_entities", "set_entity_data", "entity_event"),
             event_ignore=("pos",),
-            event_known=("pig@", "a naturally spawned pig of the vanilla world (random spawn, far away) reaches the bot"))
+            event_known=("pig@", "D58: a naturally spawned pig of the vanilla world (random spawn, far away) reaches the bot"))
 
 
 # ================================================================================================ ENTITY-03
@@ -645,9 +645,9 @@ def entity05_08_chase_around_wall(S):
         S.fill(x - 3, 0, 4, x + 3, 2, 4, "stone")
         m = S.summon(kind, x + 0.5, 0, 9.5, P + ",Rotation:[180f,0f]")
         S.record(m, "@target", mode="shift", shift=25)
-        S.record(m, "Pos", mode="final", tol=0.6, known="KI live_l2_mobs_a: random AI outcome (Entity.random not reproduced)")
+        S.record(m, "Pos", mode="final", tol=0.6, known="D1: KI live_l2_mobs_a: random AI outcome (Entity.random not reproduced)")
         S.watch(b, None, "health", mode="shift", shift=25, events=("damage_event", "hurt_animation"), event_shift=25, event_self=True,
-                known="KI live_l2_mobs_a: random AI outcome (the hit ticks follow the mob's path timing and target acquisition draws, Entity.random not reproduced)")
+                known="D1: KI live_l2_mobs_a: random AI outcome (the hit ticks follow the mob's path timing and target acquisition draws, Entity.random not reproduced)")
         bots.append(b)
 
 
@@ -704,13 +704,13 @@ def entity09_villager_trade_flow(S):
     S.at(18, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", tol=0.0)
     S.record(bot, "XpTotal", mode="shift", shift=1, reason="the trade orb has a random spawn velocity (vanilla draws it too) and has to drift 0.45 blocks into the pickup box: the pickup tick varies by one",
-             known="the trade reward is `3 + random.nextInt(4)` per trade (a world random draw), so the amount differs between runs/servers")
+             known="D1: the trade reward is `3 + random.nextInt(4)` per trade (a world random draw), so the amount differs between runs/servers")
     S.record(v, "Xp", "Offers", "VillagerData", tol=0.0)
-    S.watch(bot, "experience_orb#1", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
-    S.watch(bot, "experience_orb#2", "pos", "present", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
-    S.record(bot, "Pos", "XpTotal", mode="tick", known="PROBE (round 8): per-tick state for root-causing")
+    S.watch(bot, "experience_orb#1", "pos", "present", mode="tick", known="D1: PROBE (round 8): per-tick state for root-causing")
+    S.watch(bot, "experience_orb#2", "pos", "present", mode="tick", known="D1: PROBE (round 8): per-tick state for root-causing")
+    S.record(bot, "Pos", "XpTotal", mode="tick", known="D1: PROBE (round 8): per-tick state for root-causing")
     S.watch(bot, None, "slot.36", "slot.37", events=("sound", "entity_event"), event_ignore=("pitch",))
-    S.watch(bot, None, "xp", mode="shift", shift=1, known="the trade reward is `3 + random.nextInt(4)` per trade (a world random draw), so the amount differs between runs/servers")
+    S.watch(bot, None, "xp", mode="shift", shift=1, known="D1: the trade reward is `3 + random.nextInt(4)` per trade (a world random draw), so the amount differs between runs/servers")
 
 
 # ================================================================================================ ENTITY-10
@@ -747,9 +747,9 @@ def entity11_projectile_trajectories(S):
         h = S.summon(kind, x + 0.5, 1.5, -0.5, nbt, tick=2, label=f"pj{i}_{S.idx}")
         S.watch(bot, h, "present", mode="shift", shift=1)
         S.watch(bot, h, "pos", "motion", tol=1e-4, mode="shift", shift=1,
-                known="vanilla's frozen-tick oracle races between the add packet and the first `sendChanges` (whether the bot folds the spawn sample into the first move differs per entity and run: r9/r10/r11), so the change sequence is not reproducible")
+                known="D58: vanilla's frozen-tick oracle races between the add packet and the first `sendChanges` (whether the bot folds the spawn sample into the first move differs per entity and run: r9/r10/r11), so the change sequence is not reproducible")
     S.watch(bot, None, events=("level_event", "sound", "entity_event"), event_ignore=("pitch",), event_shift=1,
-            event_known=("entity.arrow.hit", "vanilla plays sounds within 16 blocks only (the arrow lands 26 blocks from the bot); Pumpkin's chunk broadcast reaches further"))
+            event_known=("entity.arrow.hit", "D46: vanilla plays sounds within 16 blocks only (the arrow lands 26 blocks from the bot); Pumpkin's chunk broadcast reaches further"))
 
 
 # ================================================================================================ ENTITY-12
@@ -857,7 +857,7 @@ def entity19_stands_displays_tick(S):
     S.record(t, "text", "billboard", "line_width")
     S.record(d, "transformation", "interpolation_duration", "start_interpolation")
     S.record(i, "interaction", "response")
-    S.record(i, "attack", known="`attack.timestamp` is the game time of the punch: the two servers are 5 game ticks apart after their different join/warm-up phases (the player uuid in the same tag is compared by the interaction rows)")
+    S.record(i, "attack", known="D58: `attack.timestamp` is the game time of the punch: the two servers are 5 game ticks apart after their different join/warm-up phases (the player uuid in the same tag is compared by the interaction rows)")
     S.record(bot, "Inventory", "equipment")
     S.watch(bot, a, "present", "equipment.5", "equipment.4", "meta.DATA_CLIENT_FLAGS")
     S.watch(bot, t, "meta.DATA_TEXT_ID", "meta.DATA_BILLBOARD_RENDER_CONSTRAINTS_ID")

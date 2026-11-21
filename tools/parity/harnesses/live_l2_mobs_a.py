@@ -23,8 +23,8 @@ FACE = "Rotation:[180f,0f]"
 NIGHT = 18000
 DAY = 6000
 
-KI_RANDOM = "KI live_l2_mobs_a: random AI outcome (Entity.random not reproduced)"
-KI_LOOT = "KI live_l2_mobs_a: loot draws"
+KI_RANDOM = "D1: KI live_l2_mobs_a: random AI outcome (Entity.random not reproduced)"
+KI_LOOT = "D1: KI live_l2_mobs_a: loot draws"
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -249,7 +249,7 @@ def mob01f_zombie_villager_cure(S):
     S.watch(bot, "villager#1", "present", "pos")
     S.watch(bot, None, events=("sound",), event_ignore=("pitch", "seed"))
     S.watch(bot, None, events=("level_event",), event_ignore=("pitch", "seed"),
-            known="KI live_l2_mobs_a: Pumpkin broadcasts level events per chunk column (vanilla 64 blocks 3D): block-destroy particles "
+            known="D46: KI live_l2_mobs_a: Pumpkin broadcasts level events per chunk column (vanilla 64 blocks 3D): block-destroy particles "
                   "(2014) of the terrain 130 blocks below the platform reach the bot")
 
 
@@ -276,7 +276,7 @@ def _infection(S, diff):
     S.watch(w, "zombie_villager#1", "present", "pos")
     S.watch(w, "zombie_villager#1", "meta.DATA_CONVERTING_ID", "meta.DATA_BABY_ID", mode="seq")   # defaults are not sent by vanilla
     S.watch(w, None, events=("damage_event",))
-    S.watch(w, None, events=("entity_event",), known="KI live_l2_mobs_a: vanilla-only random rabbit hops (natural spawn) in the area")
+    S.watch(w, None, events=("entity_event",), known="D58: KI live_l2_mobs_a: vanilla-only random rabbit hops (natural spawn) in the area")
 
 
 def mob01h_02d_05f_conversion_timers(S):
@@ -620,7 +620,7 @@ def mob05c_enderman_take_block(S):
     # tick 0: the oracle's snapshot has no carriedBlockState (vanilla reads it with the summon NBT, so this is snapshot timing, unverified); compare from tick 1
     # tick 1: vanilla's `data get entity` still returns no carriedBlockState (readAdditionalSaveData reads the key `carriedBlockState`
     # with the summon NBT per bytecode, the value is `!isAir`-filtered: dirt passes), from tick 2 both agree: oracle snapshot timing, unverified
-    S.record(c, "carriedBlockState", window=(1, 1), known="KI live_l2_mobs_a: oracle snapshot timing of a NBT-summoned enderman at tick 1 (vanilla absent, equal from tick 2), unverified")
+    S.record(c, "carriedBlockState", window=(1, 1), known="D58: KI live_l2_mobs_a: oracle snapshot timing of a NBT-summoned enderman at tick 1 (vanilla absent, equal from tick 2), unverified")
     S.record(c, "carriedBlockState", window=(2, 160))
     # seq: vanilla sends no value for the empty default, Pumpkin sends 0 with the spawn (lib folds that in `seq` mode)
     S.watch(w, a, "meta.DATA_CARRY_STATE", mode="seq")
@@ -771,7 +771,7 @@ def mob07b_07d_slime_attack_and_lava(S):
         S.fill(x, 0, 2, x, 1, 2, "lava")
     mc = S.summon("magma_cube", 10.5, 0, 2.5, f"{NOAI},Size:1")
     sl = S.summon("slime", 14.5, 0, 2.5, f"{NOAI},Size:1")
-    KT = "KI live_l2_mobs_a: dying slime in lava: removal tick / entity-removal packet lands one tick apart (fire 300 vs 299 on the entry tick)"
+    KT = "D59: KI live_l2_mobs_a: dying slime in lava: removal tick / entity-removal packet lands one tick apart (fire 300 vs 299 on the entry tick)"
     S.record(mc, "Health", "Fire", "Pos", "Motion", tol=1e-6)
     S.watch(w, mc, "pos", "meta.DATA_HEALTH_ID", tol=1e-6)
     S.record(sl, "Health", tol=1e-6, known=KT)

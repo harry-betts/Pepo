@@ -228,7 +228,7 @@ impl Chunk {
             .into_boxed_slice();
         let biome_sections = (0..total_sections)
             .map(|section_index| {
-                BiomePalette::from_fn_xyz_insertion(|x, y, z| {
+                BiomePalette::from_fn_xyz_insertion(pumpkin_data::biome::Biome::PLAINS.id, |x, y, z| {
                     let y = section_index * BiomePalette::SIZE + y;
                     proto_chunk.get_biome_id(x as i32, biome_min_y + y as i32, z as i32)
                 })

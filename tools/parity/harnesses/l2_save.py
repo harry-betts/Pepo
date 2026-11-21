@@ -117,7 +117,7 @@ def save02_block_entities(S):
     for p, (i, sn) in zip(ps, probes):
         known = ""
         if sn.startswith("{sherds"):
-            known = ("vanilla 26.x drops the `minecraft:pot_decorations` component of a `setblock decorated_pot{components:{..}}` (the pot "
+            known = ("D57: vanilla 26.x drops the `minecraft:pot_decorations` component of a `setblock decorated_pot{components:{..}}` (the pot "
                      "keeps default sherds); Pumpkin applies it and saves `sherds` (more useful, same save format; DEVIATIONS.md)")
         store(S, p, 24, f"if data block {pos[i][0]} {Y} {pos[i][1]} {sn}", how="success", known=known)
 
@@ -145,7 +145,7 @@ def save04_light_after_reload(S):
         for lv in (4, 7, 10, 13):
             p = S.summon("zombie", -6.5 + k % 14, 0, 8.5 + k // 14, C.PNOAI, label=f"lp{k}_{S.idx}")
             pred = '{type:"minecraft:location_check",predicate:{light:{light:{min:%d}}}}' % lv
-            known = ("KNOWN_ISSUES 30a: sky light reads 0 after a save/unload/reload in Pumpkin (light engine), the open-sky, roofed and slab "
+            known = ("B10: KNOWN_ISSUES 30a: sky light reads 0 after a save/unload/reload in Pumpkin (light engine), the open-sky, roofed and slab "
                      "spots depend on it") if dx >= 9 else ""
             store(S, p, 24, f"if predicate {pred}", how="success", prefix=f"execute positioned {X + dx} {Y + dy} {Z + dz} run ", known=known)
             k += 1

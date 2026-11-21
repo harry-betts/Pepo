@@ -158,7 +158,7 @@ def dimn01_portal_nether_to_overworld_linked(S):
     S.every(13, 92, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
     S.watch(bot, None, S.blk(0, 2, 4), mode="shift", shift=1, events=TRAVEL,
-            event_known=('"event": 2001', "a single break-block level event (state tall_grass) of terrain 12 blocks from the portal at tick 118, only on Pumpkin (natural terrain plant outside the arena; support/neighbour tick order of generated terrain, unattributed)"))
+            event_known=('"event": 2001', "D3: a single break-block level event (state tall_grass) of terrain 12 blocks from the portal at tick 118, only on Pumpkin (natural terrain plant outside the arena; support/neighbour tick order of generated terrain, unattributed)"))
     mask_init(S)
     mask_probe(S, probe(S, 0), 130, arrival_checks(me(S, bot)))
 
@@ -184,15 +184,15 @@ def dimn07_entities_through_portal(S):
     S.summon("arrow", 0.5, 3.0, 3.0, 'Tags:["dpx_arrow"],Motion:[0.0d,0.0d,0.3d]', tick=10)
     S.record(item, "Pos", mode="final", tol=0.05)
     S.record(stand, "Pos", mode="final", tol=0.05,
-             known="the stand and the pig arrive at the same exit point in the same tick; vanilla's entity push separates them in an order that depends on the entity iteration order (the pig's known 0.49 offset is the same effect), the stand ends 2.0 blocks along the portal normal apart on the two servers; not reproduced")
+             known="D59: the stand and the pig arrive at the same exit point in the same tick; vanilla's entity push separates them in an order that depends on the entity iteration order (the pig's known 0.49 offset is the same effect), the stand ends 2.0 blocks along the portal normal apart on the two servers; not reproduced")
     S.record(pig, "Pos", mode="final", tol=0.05,
-             known="pig (width 0.9) exits 0.49 block further along the portal axis in vanilla (34.31 vs 33.82) while the item and stand exits are exact; the relative-position maths is the same, the extra offset is vanilla's entity push/open-position adjustment next to the stand that arrives in the same tick; not reproduced (cosmetic, entity not lost)")
+             known="D59: pig (width 0.9) exits 0.49 block further along the portal axis in vanilla (34.31 vs 33.82) while the item and stand exits are exact; the relative-position maths is the same, the extra offset is vanilla's entity push/open-position adjustment next to the stand that arrives in the same tick; not reproduced (cosmetic, entity not lost)")
     inn = f"execute in minecraft:the_nether positioned {nx} 64 {nz} run "
     out = "execute positioned %d %d %d run " % S.abs(1.5, 2, 4.5)
     tags = ("dpx_item", "dpx_pig", "dpx_stand", "dpx_arrow", "dpx_boat", "dpx_rider")
     checks = [(inn, f"if entity @e[tag={t},distance=..40]") for t in tags] + [(out, f"if entity @e[tag={t},distance=..12]") for t in tags]
     mask_init(S)
-    arrow_known = ("the flying arrow (mask bit 3, present in the Nether in vanilla) is in neither dimension on Pumpkin at tick 20 and 55 although "
+    arrow_known = ("B18: the flying arrow (mask bit 3, present in the Nether in vanilla) is in neither dimension on Pumpkin at tick 20 and 55 although "
                    "the item, pig, stand, boat and rider masks agree: Pumpkin's arrow portal transit loses the arrow (open, KNOWN_ISSUES DIMN-07 arrow)")
     mask_probe(S, probe(S, 0), 20, checks, known=arrow_known)
     mask_probe(S, probe(S, 1), 55, checks, known=arrow_known)
@@ -236,7 +236,7 @@ def dimn07_unloaded_destination(S):
     far = "execute in minecraft:the_nether positioned 3000 100 3000 run "
     for i, t in enumerate((6, 12, 40, 100)):
         mask_probe(S, probe(S, i), t, [(far, "if entity @e[tag=dun_item,distance=..5]"), (far, "if loaded 3000 100 3000")],
-                   known="vanilla leaves the item of a `tp` into an unloaded Nether column unreachable (selector finds nothing, `if loaded` false, even 6 ticks later); Pumpkin loads the destination chunk and keeps the entity (behaviour deviation, entity not lost)")
+                   known="D51: vanilla leaves the item of a `tp` into an unloaded Nether column unreachable (selector finds nothing, `if loaded` false, even 6 ticks later); Pumpkin loads the destination chunk and keeps the entity (behaviour deviation, entity not lost)")
 
 
 # ================================================================================================ DIMN-02 end
@@ -300,7 +300,7 @@ def dimn02_end_exit_portal_return_and_credits(S):
     S.cmd(f"{END}tp {{bot:Px}} 1.5 100 1.5", tick=30)
     S.every(31, 32, lambda T: T.bot(bot).move(dx=0.0))
     S.at(38, lambda T: T.bot(bot).respawn())
-    K = "KNOWN_ISSUES DIMN-02 end exit"          # Pumpkin returns the player at once, vanilla keeps it out of the world until PERFORM_RESPAWN
+    K = "B13: KNOWN_ISSUES DIMN-02 end exit"          # Pumpkin returns the player at once, vanilla keeps it out of the world until PERFORM_RESPAWN
     S.record(bot, "Dimension", "Health", known=K)
     S.record(bot, "Pos", "Rotation", tol=1e-3, known=K)
     S.record(bot, "seenCredits", mode="final")
@@ -324,7 +324,7 @@ def dimn02_dragon_kill_exit_portal_gateway_egg(S):
     # known: the fight's exit-portal podium is placed 3 ticks earlier than vanilla after the join, the platform fill of the
     # arena reaches Pumpkin bots as block updates at tick 1, and `EndPodiumFeature`'s block-destroy level events (2001) are missing
     S.watch(bot, None, events=("block_update", "section_blocks_update", "level_event", "game_event"),
-            known="KNOWN_ISSUES DIMN-02 dragon fight")
+            known="B13: KNOWN_ISSUES DIMN-02 dragon fight")
     mask_init(S)
     mask_probe(S, probe(S, 0), 150, [(END, "if entity @e[type=minecraft:ender_dragon]"),
                                      (END, "if entity @e[type=minecraft:end_crystal]")])
@@ -359,7 +359,7 @@ def dimn04_respawn_anchor_nether(S):
     S.record(bot, "Pos", tol=1e-3)
     S.record(bot, "respawn", "Inventory", mode="final")
     S.watch(bot, None, "block.%d,%d,%d" % ax, "block.%d,%d,%d" % bx, mode="shift", shift=1,
-            known="vanilla depletes the anchor while the respawning player is not in the chunk map (the new state reaches the client inside the re-sent chunk data); Pumpkin broadcasts a block update to the dead player's connection at the same tick (same final client state)")
+            known="D59: vanilla depletes the anchor while the respawning player is not in the chunk map (the new state reaches the client inside the re-sent chunk data); Pumpkin broadcasts a block update to the dead player's connection at the same tick (same final client state)")
     S.watch(bot, None, events=("respawn", "player_position", "game_event", "set_default_spawn_position", "system_chat", "sound", "level_event"))
 
 
@@ -383,7 +383,7 @@ def dimn04_bed_explodes_in_nether(S):
             events=("explode", "system_chat", "sound"), event_ignore=("blocks",))
 
 
-BOUNDARY_RACE = "command/scheduled-tick race at the exact delay tick: the probe is submitted in real time at the boundary tick, so whether the 10/30-tick spread has run yet flips between runs (r3 identical, r4 one bit)"
+BOUNDARY_RACE = "D58: command/scheduled-tick race at the exact delay tick: the probe is submitted in real time at the boundary tick, so whether the 10/30-tick spread has run yet flips between runs (r3 identical, r4 one bit)"
 
 
 def dimn05_lava_flow_delay(S):
@@ -435,7 +435,7 @@ def dimn05_dimension_attribute_probes(S):
               (END, "run setblock 8 255 8 minecraft:stone"), (END, "run setblock 8 256 8 minecraft:stone"),
               (END, "run setblock 8 -1 8 minecraft:stone")]
     mask_probe(S, probe(S, 0), 40, checks,
-               known="KNOWN_ISSUES round 5 (DIMN-05): bit 0 (sky light 15 in the overworld, tick 40) sits in the rain ramp, where the vanilla console command lands one tick earlier or later from run to run (the cached `skyDarken` is updated at the end of the level tick)")
+               known="D58: KNOWN_ISSUES round 5 (DIMN-05): bit 0 (sky light 15 in the overworld, tick 40) sits in the rain ramp, where the vanilla console command lands one tick earlier or later from run to run (the cached `skyDarken` is updated at the end of the level tick)")
 
 
 # ================================================================================================ DIMN-06 respawn points
@@ -462,7 +462,7 @@ def dimn06_bed_spawn_set_and_lost(S):
     S.record(bot, "Health", "respawn")
     S.watch(bot, None, events=("system_chat", "game_event", "respawn", "set_default_spawn_position", "player_position"),
             event_ignore=("teleport",),
-            event_known=("200.6875", "vanilla 26.3 sends the sleep `player_position` twice in the tick the bot goes to bed (the "
+            event_known=("200.6875", "D60: vanilla 26.3 sends the sleep `player_position` twice in the tick the bot goes to bed (the "
                          "trigger of the second is not identified: not a move packet, not the 20-tick `updateAwaitingTeleport` resend); "
                          "the teleport ids of this scenario are ignored because that second teleport shifts every later id"))
 

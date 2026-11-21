@@ -233,7 +233,7 @@ def m_invisible_glowing_seen(S):
     S.cmd("effect give {bot:Ia} glowing 30 0 true", tick=5)
     S.cmd("effect give {bot:Ia} slowness 30 1 true", tick=7)
     S.cmd("effect clear {bot:Ia} minecraft:invisibility", tick=20)
-    S.record(a, "active_effects", mode="seq", tol=4, known="oracle jitter: the vanilla run reads the effect duration 0-3 ticks later "
+    S.record(a, "active_effects", mode="seq", tol=4, known="D58: oracle jitter: the vanilla run reads the effect duration 0-3 ticks later "
              "than Pumpkin (596 vs 599 at the same trace tick, varies between vanilla runs)")
     S.watch(b, a, "meta.DATA_SHARED_FLAGS_ID", "equipment.head")
     S.watch(a, None, "effects")
@@ -358,7 +358,7 @@ def m_tick_step(S):
     S.cmd("tick step 3", tick=3)
     S.cmd("tick rate 20", tick=8)
     S.record(it, "Pos", mode="final")
-    S.record(it, "Age", mode="final", known="harness race: the Pumpkin driver's own `tick step 1` overwrites the pending "
+    S.record(it, "Age", mode="final", known="D58: harness race: the Pumpkin driver's own `tick step 1` overwrites the pending "
              "`frozen_ticks_to_run` of the scenario's `tick step 3` (vanilla steps through the agent, no race); "
              "Age is 3 ticks short on Pumpkin when the overwrite wins")
 

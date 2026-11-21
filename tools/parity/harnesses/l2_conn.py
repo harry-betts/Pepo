@@ -144,7 +144,7 @@ def conn02_login_refusals(S):
     S.at(11, lambda T: C.refused_login(T, bot, "LrBanned"))
     S.at(14, lambda T: C.refused_login(T, bot, "LrFresh"))
     S.watch(bot, None, events=("login_refused", "login_ok"),
-            known="KNOWN_ISSUES CONN-02 offline name resolution / refusal wording")
+            known="D26: KNOWN_ISSUES CONN-02 offline name resolution / refusal wording")
 
 
 def conn02_whitelist(S):
@@ -161,7 +161,7 @@ def conn02_whitelist(S):
     S.cmd("whitelist off", tick=11)
     S.at(13, lambda T: C.refused_login(T, bot, "WlOutsider"))
     S.watch(bot, None, events=("login_refused", "login_ok"),
-            known="KNOWN_ISSUES CONN-02 offline name resolution / refusal wording")
+            known="D26: KNOWN_ISSUES CONN-02 offline name resolution / refusal wording")
 
 
 # ================================================================================================ CONN-03 configuration
@@ -174,7 +174,7 @@ def conn03_config_sequence(S):
     bot = S.bot("Cs", 0.5, 0, 0.5)
     S.at(3, lambda T: rejoin(T, bot, RawBot, raw=JOIN_RAW, cfg=CFG_RAW))
     S.watch(bot, None, events=tuple("cfg:" + n for n in CFG_RAW) + ("config_order",),
-            known="KNOWN_ISSUES CONN-03 configuration payload sizes")
+            known="D48: KNOWN_ISSUES CONN-03 configuration payload sizes")
 
 
 def conn03_transfer_command(S):
@@ -198,7 +198,7 @@ def conn04_join_raw(S):
     S.cmd("gamemode creative {bot:Jr}", tick=1)
     S.at(3, lambda T: rejoin(T, bot, RawBot, raw=JOIN_RAW))
     S.watch(bot, None, events=tuple("raw:" + n for n in JOIN_RAW) + ("join_core", "join_fields"),
-            known="KNOWN_ISSUES CONN-04 join: ticking_state frozen flag / chunk batches")
+            known="D34: KNOWN_ISSUES CONN-04 join: ticking_state frozen flag / chunk batches")
 
 
 # ================================================================================================ chunk bot
@@ -260,7 +260,7 @@ def conn06_chunk_view(S):
     S.at(18, lambda T: chunk_summary(T, bot, "view2"))
     S.at(19, lambda T: client_info(T.bot(bot), 4))
     S.at(24, lambda T: chunk_summary(T, bot, "view4"))
-    S.watch(bot, None, events=("chunk_view", "chunk_order"), event_known=("chunk_order", "CONN-06: ties between chunks at the same distance are ordered by each server's own scan"))
+    S.watch(bot, None, events=("chunk_view", "chunk_order"), event_known=("D48: chunk_order", "D48: CONN-06: ties between chunks at the same distance are ordered by each server's own scan"))
 
 
 # ================================================================================================ CONN-05 kick
@@ -275,7 +275,7 @@ def conn05_kick_default(S):
     S.cmd("kick {bot:Kd}", tick=4)
     S.watch(victim, None, events=("disconnect",))
     S.watch(obs, None, events=("system_chat", "raw:player_info_remove"),
-            known="KNOWN_ISSUES CONN-05 join/leave messages of other scenarios' bots")
+            known="D58: KNOWN_ISSUES CONN-05 join/leave messages of other scenarios' bots")
 
 
 # ================================================================================================ CONN-07 tracking
@@ -307,7 +307,7 @@ def conn07_entity_tracking(S):
     S.cmd(f"ride {L.hyphen(rider.uuid)} dismount", tick=31)
     for h in (near, pig, mid, far, item, orb, rider):
         S.watch(bot, h, "present", mode="final")
-    K = "KNOWN_ISSUES CONN-07 entity tracker packets"
+    K = "D56: KNOWN_ISSUES CONN-07 entity tracker packets"
     S.watch(bot, pig, "yaw", "pitch", "head_yaw", "meta.DATA_CUSTOM_NAME", "meta.DATA_CUSTOM_NAME_VISIBLE",
             "equipment.head", "effects", tol=1e-3)
     S.watch(bot, pig, "pos", "attributes", tol=1e-3, known=K)
@@ -344,7 +344,7 @@ def conn08_block_events(S):
         S.watch(bot, None, S.blk(*a), mode="shift", shift=1)
     S.watch(bot, None, events=("block_event", "level_event", "sound", "level_particles", "block_update", "section_blocks_update"),
             event_shift=0, event_ignore=("seed", "pitch"),     # the sound pitch is a random draw
-            event_known=("_update {", "terrain fluid / plant ticks of the generated terrain next to the arena (y=57 caves, grass): `block_update` / `section_blocks_update` of random terrain events present on only one server; the arena's own block states are compared strictly above"))
+            event_known=("_update {", "D3: terrain fluid / plant ticks of the generated terrain next to the arena (y=57 caves, grass): `block_update` / `section_blocks_update` of random terrain events present on only one server; the arena's own block states are compared strictly above"))
 
 
 def conn08_global_updates(S):
@@ -362,7 +362,7 @@ def conn08_global_updates(S):
                  (25, "weather clear"), (28, "worldborder set 59999968"), (29, "worldborder center 0 0")):
         S.cmd(c, tick=t)
     S.watch(bot, None, events=tuple("raw:" + n for n in raw) + ("game_event",),
-            known="KNOWN_ISSUES CONN-08 set_time / border lerp bytes")
+            known="D60: KNOWN_ISSUES CONN-08 set_time / border lerp bytes")
 
 
 # ================================================================================================ CONN-09 serverbound
@@ -390,7 +390,7 @@ def conn09_hotbar_and_reach(S):
     S.near_events = 24
     S.watch(bot, None, "held", S.blk(0, 0, 12), S.blk(2, 0, 2), S.blk(-2, 0, 2), S.blk(4, 0, 2), mode="shift", shift=1,
             events=("raw:block_changed_ack", "block_update"), event_shift=1,
-            event_known=("block_update", "KNOWN_ISSUES l2_conn (f): the correction `block_update` of a dig stop / abort without a start: vanilla resends the state of its stored destroy position (initially the world origin / the last dug block), Pumpkin the state of the claimed position (same final client state; the acks are compared strictly)"))
+            event_known=("block_update", "D60: KNOWN_ISSUES l2_conn (f): the correction `block_update` of a dig stop / abort without a start: vanilla resends the state of its stored destroy position (initially the world origin / the last dug block), Pumpkin the state of the claimed position (same final client state; the acks are compared strictly)"))
     S.record(bot, "SelectedItemSlot", "playerGameType", mode="final")
 
 
@@ -426,7 +426,7 @@ def conn09_chat_spam(S):
     S.at(4, lambda T: T.bot(ok).send("chat_command", W().string("list").bytes()))
     S.watch(bot, None, events=("disconnect",), event_shift=1)
     S.watch(ok, None, events=("system_chat",),
-            event_known=("system_chat", "KNOWN_ISSUES CONN-01: max players (`/list` header) is configuration: vanilla 50, Pumpkin 1000"))
+            event_known=("system_chat", "D49: KNOWN_ISSUES CONN-01: max players (`/list` header) is configuration: vanilla 50, Pumpkin 1000"))
 
 
 def conn09_wrong_teleport_confirm(S):

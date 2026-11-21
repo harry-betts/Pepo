@@ -120,7 +120,7 @@ def net09_waypoint_two_bots(S):
     S.every(10, 18, walk, step=1)
     for h in (a, b):
         S.watch(h, None, "present", events=("waypoint",), event_shift=100, event_ignore=("rest",),
-                known="KNOWN_ISSUES NET-09 waypoints")
+                known="B14: KNOWN_ISSUES NET-09 waypoints")
 
 
 SCENARIOS = [

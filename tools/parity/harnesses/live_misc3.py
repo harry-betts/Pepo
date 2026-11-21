@@ -449,7 +449,7 @@ def m3_player_files(S):
     p = probe(S)
     store(S, p, 18, "if entity @a[name={bot:%s},advancements={minecraft:story/mine_stone=true}]" % n, prefix=P)
     S.record(bot, "active_effects", mode="final",
-             known="a player that logs in during a tick is ticked once more in that tick on Pumpkin (effect duration one tick ahead)")
+             known="D59: a player that logs in during a tick is ticked once more in that tick on Pumpkin (effect duration one tick ahead)")
     S.record(bot, "foodLevel", "XpLevel", "XpTotal", "respawn", "recipeBook", "EnderItems",
              "LastDeathLocation", "Health", mode="final")
     S.watch(bot, None, "xp", mode="final")
@@ -629,7 +629,7 @@ def m3_harvest_drops(S):
         S.at(t + 1, lambda T, s=slot: T.bot(bot).hotbar(s))
         S.at(t + 3, lambda T: T.bot(bot).dig(X, Y, Z, 1, 0))
         S.at(t + 10, lambda T: T.bot(bot).dig(X, Y, Z, 1, 2))
-    R = ("a mined block's drop leaves with a random velocity (`ItemEntity` spawn draw) and is collected only when it stays inside the "
+    R = ("D1: a mined block's drop leaves with a random velocity (`ItemEntity` spawn draw) and is collected only when it stays inside the "
          "pickup box: which of the stacks reach the bot differs from run to run on both servers (vanilla lacked the cobblestone in round 6, "
          "Pumpkin in round 5)")
     S.record(bot, "Inventory", mode="final", known=R)
@@ -716,7 +716,7 @@ def m3_durability_sites(S):
         S.at(16, lambda T, b=b: T.bot(b).use_item())
         S.at(38, lambda T, b=b: T.bot(b).release_use())
         S.record(b, "Inventory", mode="final")
-        S.record(b, "Inventory", mode="tick", known="PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
+        S.record(b, "Inventory", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
     S.watch(a, None, "slot.36", "slot.37", "slot.38", "slot.39", mode="final")
 
 

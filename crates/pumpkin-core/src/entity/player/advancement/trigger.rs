@@ -175,11 +175,10 @@ impl Player {
         predicate_matcher: impl Fn(&CriterionConditions) -> bool,
     ) -> bool {
         let to_finish = {
-            // blocking: a busy lock used to drop the trigger to the next tick (game07 / prog01 one-tick grant lag)
-            let mut adv = self
-                .advancements
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // bounded wait: a busy lock used to drop the trigger to the next tick (game07 / prog01 one-tick grant lag)
+            let Some(mut adv) = self.lock_advancements() else {
+                return false;
+            };
 
             let Some(listeners) = adv.active_listeners.get(trigger_type) else {
                 return true;
@@ -248,11 +247,32 @@ impl Player {
 
                 let inventory_readable = true;
                 {
-                    let main_inv = self
-                        .inventory
-                        .main_inventory
-                        .read()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let main_inv = {
+                        let mut guard = None;
+                        for attempt in 0..400u32 {
+                            match self.inventory.main_inventory.try_read() {
+                                Ok(g) => {
+                                    guard = Some(g);
+                                    break;
+                                }
+                                Err(std::sync::TryLockError::Poisoned(p)) => {
+                                    guard = Some(p.into_inner());
+                                    break;
+                                }
+                                Err(std::sync::TryLockError::WouldBlock) => {
+                                    if attempt < 50 {
+                                        std::thread::yield_now();
+                                    } else {
+                                        std::thread::sleep(std::time::Duration::from_micros(50));
+                                    }
+                                }
+                            }
+                        }
+                        guard
+                    };
+                    let main_inv: Vec<_> = main_inv
+                        .map(|g| g.iter().cloned().collect())
+                        .unwrap_or_default();
                     for stack in main_inv.iter() {
                         if stack.is_empty() {
                             slots_empty += 1;

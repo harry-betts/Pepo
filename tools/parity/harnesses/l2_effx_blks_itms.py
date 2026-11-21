@@ -84,7 +84,7 @@ def plan(S, bot, steps):
 def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None, known=""):
     """Per-tick client view: the given blocks, the hotbar/armor/offhand slots and the held slot; packets `events`."""
     S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore), known=known,
-            event_known=event_known or ("animate {\"action\": 2", "wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"))
+            event_known=event_known or ("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"))
     S.record(bot, "Inventory", mode="final")
 
 
@@ -114,7 +114,7 @@ def effx01_instant_effects(S):
                  (20, f"effect give {U(wc)} wind_charged 30 0"), (22, f"kill {U(wc)}"),
                  (20, f"effect give {U(wv)} weaving 30 0"), (22, f"kill {U(wv)}")):
         S.cmd(c, tick=t)
-    CD = ("vanilla's frozen server keeps ticking players between `tick step`s (ServerLevel entity loop exempts players from isEntityFrozen), "
+    CD = ("D58: vanilla's frozen server keeps ticking players between `tick step`s (ServerLevel entity loop exempts players from isEntityFrozen), "
           "so the bot's damageCooldownTime decrements 10 times in the 9 steps before the tick-11 instant_damage and vanilla applies it; "
           "the amount of wall-clock ticks is not reproducible, and the wind-burst explosion radius is a random draw (KNOWN_ISSUES effx01)")
     S.record(bot, "Health", "foodLevel", "foodSaturationLevel", "foodExhaustionLevel", tol=1e-4, known=CD)
@@ -172,11 +172,11 @@ def effx04_sensory_effects(S):
     S.cmd("damage {bot:Es} 3 minecraft:generic", tick=base + 6)
     S.watch(obs, z, "meta.DATA_SHARED_FLAGS_ID", "effects", "present")
     S.watch(obs, bot, "meta.DATA_SHARED_FLAGS_ID", mode="shift", shift=1,
-            known="vanilla sends no entity data of an earlier-joined bot to a later observer in this harness (cached trace: no set_entity_data for the bot at all); Pumpkin does")   # Pumpkin syncs the flag when the effect is added, vanilla with the tick's entity data
+            known="D58: vanilla sends no entity data of an earlier-joined bot to a later observer in this harness (cached trace: no set_entity_data for the bot at all); Pumpkin does")   # Pumpkin syncs the flag when the effect is added, vanilla with the tick's entity data
     S.watch(obs, bot, "effects")
     S.watch(bot, None, "health", "effects", events=("damage_event", "update_mob_effect", "remove_mob_effect"))
     S.record(bot, "Health", tol=1e-4)
-    S.record(bot, "HurtTime", "Fire", "Air", mode="tick", known="PROBE (round 9): hurt cooldown / fire state around the fire-resistant damage commands")
+    S.record(bot, "HurtTime", "Fire", "Air", mode="tick", known="D59: PROBE (round 9): hurt cooldown / fire state around the fire-resistant damage commands")
 
 
 def _beacon(S, x, z, levels, nbt, above=None):
@@ -229,7 +229,7 @@ def effx05_beacon_range_and_amp(S):
     for k, sel in enumerate(variants):
         d = probe(S, 3 + k, x=-6.5, z=8.5)
         S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 if entity %s" % (U(d), sel), tick=170)
-        S.record(d, "AbsorptionAmount", mode="final", known="PROBE (round 15): selector option bisection for effx05")
+        S.record(d, "AbsorptionAmount", mode="final", known="D58: PROBE (round 15): selector option bisection for effx05")
 
 
 def effx05_beam_blockers(S):
@@ -482,14 +482,14 @@ def blks09_pointed_dripstone_fall(S):
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~9 ~4 air", tick=4)
     S.record(cow, "Health", tol=1e-4)
     S.watch(bot, "falling_block#1", "present", mode="tick")
-    S.watch(bot, "falling_block#1", "pos", mode="tick", tol=1e-3, known="the vanilla headless bot simulates the falling block from the add packet motion (KNOWN_ISSUES l2_move_entity round 3, stalactite): the bot view differs from the server position")
+    S.watch(bot, "falling_block#1", "pos", mode="tick", tol=1e-3, known="D58: the vanilla headless bot simulates the falling block from the add packet motion (KNOWN_ISSUES l2_move_entity round 3, stalactite): the bot view differs from the server position")
     S.watch(bot, None, S.blk(0, 0, 4), mode="shift", shift=1)
     S.watch(bot, None, S.blk(0, 6, 4), S.blk(0, 7, 4), S.blk(0, 8, 4), mode="shift", shift=1,
-            known="the stalactite blocks set at tick 0 reach the vanilla bot as block updates, Pumpkin sends them in the chunk (initial state, not a change)")
+            known="D60: the stalactite blocks set at tick 0 reach the vanilla bot as block updates, Pumpkin sends them in the chunk (initial state, not a change)")
     p = probe(S, 0, x=-6.5, z=8.5)
     S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 if entity @e[type=item,distance=..30]" % U(p), tick=40)
     S.record(p, "AbsorptionAmount", mode="final",
-             known="the item count within 30 blocks includes drops of the neighbouring scenarios and merges of the drops by timing (item merge checks every other tick): 4 vs 5 is not a rule difference")
+             known="D58: the item count within 30 blocks includes drops of the neighbouring scenarios and merges of the drops by timing (item merge checks every other tick): 4 vs 5 is not a rule difference")
 
 
 PLANTS = (("oak_sapling", "grass_block"), ("oak_sapling", "stone"), ("dandelion", "dirt"), ("dandelion", "sand"),
@@ -520,7 +520,7 @@ def blks11_plant_survival(S):
         t = 4 + 3 * (idx % 9) + 30 * (idx // 9)
         plan(S, bot, [(t, "hot", idx % 9), (t + 1, "on", (x, -1, z), 1)])
     # twisting vines are placed with a random `age` (`GrowingPlantHeadBlock.getStateForPlacement`: `random.nextInt(25)`)
-    rnd = "random age of a placed twisting vine (GrowingPlantHeadBlock.getStateForPlacement random.nextInt(25))"
+    rnd = "D1: random age of a placed twisting vine (GrowingPlantHeadBlock.getStateForPlacement random.nextInt(25))"
     fixed = [c for i, c in enumerate(cells[:len(PLANTS)]) if PLANTS[i][0] != "twisting_vines"]
     vines = [c for i, c in enumerate(cells[:len(PLANTS)]) if PLANTS[i][0] == "twisting_vines"]
     S.watch(bot, None, *[S.blk(x, 0, z) for x, z in fixed], mode="shift", shift=1)
@@ -604,7 +604,7 @@ def blks18_portal_frame_and_light(S):
     S.extent = (-32, -32, 40, 56)
     X, Y, Z = S.abs(0, 0, 5)
     trace(S, bot, blocks=ring_state + [(0, 0, 4), (0, 0, 5), (0, 0, 6), (5, 0, 2)],
-          event_known=("level_event", "level events of other scenarios (lava fizz 1501, block break particles 2001 at tick 6): vanilla sends "
+          event_known=("level_event", "D46: level events of other scenarios (lava fizz 1501, block break particles 2001 at tick 6): vanilla sends "
                        "them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
     p = [probe(S, i, x=-6.5, z=8.5) for i in range(3)]
     store(S, p[0], 40, "if entity @e[type=pig,distance=..6]", how="result", prefix="execute positioned {x0} {y0} {z0} run ")
@@ -634,9 +634,9 @@ def blks19_golems_and_carving(S):
     S.watch(bot, "iron_golem#1", "present", mode="tick")
     S.watch(bot, "snow_golem#1", "present", mode="tick")
     S.watch(bot, "iron_golem#1", "pos", mode="tick", tol=1e-3,
-            known="the vanilla headless bot simulates a golem spawned 0.05 above the floor from the add packet (KNOWN_ISSUES l2_move_entity round 3: client-side simulation after the first move packet)")
+            known="D58: the vanilla headless bot simulates a golem spawned 0.05 above the floor from the add packet (KNOWN_ISSUES l2_move_entity round 3: client-side simulation after the first move packet)")
     S.watch(bot, "snow_golem#1", "pos", mode="tick", tol=1e-3,
-            known="the vanilla headless bot simulates a golem spawned 0.05 above the floor from the add packet (KNOWN_ISSUES l2_move_entity round 3: client-side simulation after the first move packet)")
+            known="D58: the vanilla headless bot simulates a golem spawned 0.05 above the floor from the add packet (KNOWN_ISSUES l2_move_entity round 3: client-side simulation after the first move packet)")
     S.watch(bot, None, *[S.blk(x, y, 7) for x in (-7, -6, -5, 0, 6) for y in (0, 1, 2)], S.blk(3, 0, 3), mode="shift", shift=1)
     S.record(bot, "Inventory", mode="final")
     p = probe(S, 0, x=-6.5, z=8.5)
@@ -678,7 +678,7 @@ def blks20_break_and_drops(S):
     # before Pumpkin's and the per-tick block/section updates of that column interleave differently (water decay/tick order
     # between the column and the neighbouring terrain; KNOWN_ISSUES round 5 blks20), the cells of the arena are compared strictly above
     S.watch(bot, None, events=("block_update", "section_blocks_update"), event_ignore=("pitch", "seed", "pos"),
-            known="water column below the arena: fluid tick phase of a long falling column differs by one tick (blks20)")
+            known="D59: water column below the arena: fluid tick phase of a long falling column differs by one tick (blks20)")
     ps = [probe(S, i, x=-6.5, z=14.5) for i in range(5)]
     pre = "execute positioned {x0} {y0} {z0} run "
     for p, it in zip(ps, ("cobblestone", "glass", "oak_leaves", "poppy", "dirt")):
@@ -706,7 +706,7 @@ def itms02_buckets_and_bottles(S):
                   (21, "hot", 4), (22, "look", (4.5, 0.2, 4.5)), (23, "use"),
                   (25, "hot", 5)])
     poke(S, bot, cow, 27)
-    PS = ("vanilla's powder snow bucket does not replace the scooped-water remnant (decaying flowing water) in the cell at tick 16 (no sound, "
+    PS = ("B16: vanilla's powder snow bucket does not replace the scooped-water remnant (decaying flowing water) in the cell at tick 16 (no sound, "
           "cell keeps water); Pumpkin replaces it; the vanilla rule (fluid decay vs replaceable check order) was not isolated (itms02)")
     trace(S, bot, blocks=[(0, 0, 3), (2, 0, 3), (4, 0, 4), (4, 1, 4), (5, 0, 4)],
           event_known=("item.bucket.empty_powder_snow", PS))
@@ -813,7 +813,7 @@ def itms10_armor_equip(S):
                   (15, "hot", 4), (16, "use"), (18, "hot", 5), (19, "use")])
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~5 ~-1 ~3 redstone_block", tick=22)
     trace(S, bot, extra=("attributes",), events=EV + ("update_attributes", "set_equipment"),
-          event_known=("item.goat_horn.sound", "goat horn of another scenario's bot (itms08, volume 16): vanilla sends it to players within 16 * 16 blocks, Pumpkin's chunk broadcast reaches further (performance/view distance deviation)"))
+          event_known=("item.goat_horn.sound", "D46: goat horn of another scenario's bot (itms08, volume 16): vanilla sends it to players within 16 * 16 blocks, Pumpkin's chunk broadcast reaches further (performance/view distance deviation)"))
     S.watch(bot, z, "equipment.head", "equipment.chest", mode="tick")
 
 
@@ -837,9 +837,9 @@ def itms12_components_use(S):
                   (115, "hot", 4), (116, "use"), (118, "hot", 5), (119, "use")])
     S.at(60, lambda T: T.bot(bot).release_use())
     trace(S, bot, events=("cooldown", "sound", "entity_event", "take_item_entity", "add_entity"), extra=("health", "food", "saturation"),
-          known="the bot decoder keeps the rest of the packet as `_raw` after a component it cannot decode (equippable): Pumpkin syncs the slot inside a "
+          known="D58: the bot decoder keeps the rest of the packet as `_raw` after a component it cannot decode (equippable): Pumpkin syncs the slot inside a "
                 "wider container packet than vanilla's single slot packet, so the raw tails differ",
-          event_known=("add_entity {", "the thrown pearl's inaccuracy is a random draw (motion differs in the last digits) and a falling block of another scenario is "
+          event_known=("add_entity {", "D1: the thrown pearl's inaccuracy is a random draw (motion differs in the last digits) and a falling block of another scenario is "
                        "tracked by vanilla's 128-block range only (performance/view distance deviation)"))
     S.watch(bot, "item#1", "present", mode="final")
     S.watch(bot, "item#2", "present", mode="final")

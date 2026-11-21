@@ -915,7 +915,18 @@ def compare_series(series_v, series_p, f, ticks, where):
                 continue  # setup blocks reach a frozen Pumpkin bot as updates one tick after the join (see below)
             for k in sorted(set(a) | set(b)):
                 if k not in a or k not in b or not close(a[k], b[k], f.tol):
-                    return [f"{where} {k} at tick {t}: vanilla={fmt(a.get(k))} pumpkin={fmt(b.get(k))}"]
+                    def changes(series):
+                        out, last = [], object()
+                        for tt in ticks:
+                            v = series.get(tt, {}).get(k)
+                            if v != last:
+                                out.append(f"{tt}:{fmt(v)}"[:40])
+                                last = v
+                        return " ".join(out[:40])
+                    msg = f"{where} {k} at tick {t}: vanilla={fmt(a.get(k))} pumpkin={fmt(b.get(k))}"
+                    if f.mode == "tick" and len(ticks) > 2:      # value changes of the whole series, to read the timing
+                        msg += f" || changes vanilla [{changes(series_v)}] pumpkin [{changes(series_p)}]"
+                    return [msg]
         return []
     # sequence modes
     def seq(series):

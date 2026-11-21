@@ -38,6 +38,9 @@ impl StructureGenerator for DesertPyramidGenerator {
         &self,
         mut context: StructureGeneratorContext<'_>,
     ) -> Option<StructurePosition> {
+        if context.single_piece_too_low(WIDTH, DEPTH) {
+            return None;
+        }
         let x = start_block_x(context.chunk_x);
         let z = start_block_z(context.chunk_z);
 

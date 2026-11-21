@@ -122,7 +122,7 @@ def run(lab, fresh=False, show=8):
     mism += bad
     print(f"[e2e_export] (c) vanilla region files after save vs the Pumpkin originals: {n} chunks, {bad} changed/missing")
     for d in detail[:show]:
-        print(f"    {d[:260]}".replace("Pumpkin region", "vanilla region"))
+        print(f"    {d[:700]}".replace("Pumpkin region", "vanilla region"))
     report["region_diffs"] = detail
     report["time_s"] = int(time.time() - t0)
     (out / "last.json").write_text(json.dumps(report, indent=1, default=str))
