@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use pumpkin_data::translation;
 use pumpkin_protocol::bedrock::client::CMovePlayer;
 use pumpkin_protocol::java::client::play::{
-    CEntityPositionSync, CHeadRot, CPlayerPosition, CSetCamera, CUpdateEntityPos,
+    CEntityPositionSync, CPlayerPosition, CSetCamera, CUpdateEntityPos,
     CUpdateEntityPosRot, CUpdateEntityRot,
 };
 use pumpkin_protocol::java::server::play::SPlayerInput;
@@ -451,9 +451,6 @@ impl Player {
             }
             (None, None) => {}
         }
-        if let Some(head_yaw) = requested.head_yaw {
-            entity.head_yaw.store(wrap_degrees(head_yaw) % 360.0);
-        }
     }
 
     pub(crate) fn kick_invalid_movement(&self) {
@@ -480,7 +477,6 @@ impl Player {
         let entity_id = entity.entity_id;
         let yaw = Self::packed_rot(entity.yaw.load());
         let pitch = Self::packed_rot(entity.pitch.load());
-        let head = Self::packed_rot(entity.head_yaw.load());
         let delta = pos - last_pos;
 
         if pos_changed && delta.length_squared() >= 64.0 {
@@ -527,9 +523,7 @@ impl Player {
             );
         }
 
-        if rot_changed {
-            world.send_to_tracking_players(entity, &CHeadRot::new(entity_id.into(), head));
-        }
+        // The head packet follows one tick later from the entity tracker (`head_yaw` is set in `do_tick`).
     }
 }
 

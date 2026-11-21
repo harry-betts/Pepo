@@ -624,6 +624,8 @@ pub struct Player {
     pub sleeping_since: AtomicCell<Option<u8>>,
     /// Vanilla `ServerGamePacketListenerImpl.firstGoodX/Y/Z`: the position at the start of the current tick.
     pub first_good_pos: AtomicCell<Vector3<f64>>,
+    /// A server side teleport the viewers have not been told about yet.
+    pub teleport_sync_pending: AtomicBool,
     /// Head position of the bed the player is currently sleeping in.
     pub sleeping_bed_pos: AtomicCell<Option<BlockPos>>,
     /// Whether the player is ignored when calculating the percentage of sleeping players needed to skip the night.
@@ -1033,6 +1035,7 @@ impl Player {
             levitation_start_y: AtomicCell::new(None),
             sleeping_since: AtomicCell::new(None),
             first_good_pos: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
+            teleport_sync_pending: AtomicBool::new(false),
             sleeping_bed_pos: AtomicCell::new(None),
             sleeping_ignored: AtomicBool::new(false),
             // We want this to be an impossible watched section so that `chunker::update_position`
@@ -3572,6 +3575,11 @@ impl Player {
     pub fn do_tick(&self, server: &Server) {
         self.tick_item_cooldowns();
         self.living_entity.tick(self, server);
+        // vanilla: a player's head follows its body in its own tick
+        {
+            let entity = self.get_entity();
+            entity.head_yaw.store(entity.yaw.load());
+        }
 
         self.breath_manager.tick(self);
 
@@ -3666,7 +3674,12 @@ impl Player {
         if speed <= 0.0 {
             self.has_delayed_destroy.store(false, Ordering::Relaxed);
             self.refuse_delayed_destroy(&world, position, state);
-        } else if self.continue_mining(position, &world, state, starting_time) {
+        } else if {
+            // The progress only drives the break animation: vanilla's value (`speed * (delayedTickStart + 1)`) is
+            // above 1.0 for any player that has been in the game a while, so the block breaks on this tick.
+            let _ = self.continue_mining(position, &world, state, starting_time);
+            true
+        } {
             self.has_delayed_destroy.store(false, Ordering::Relaxed);
             if !self.break_block(&position) {
                 self.refuse_delayed_destroy(&world, position, state);
@@ -8276,9 +8289,11 @@ impl EntityBase for Player {
             // Same world
             let yaw = yaw.unwrap_or_else(|| self.living_entity.entity.yaw.load());
             let pitch = pitch.unwrap_or_else(|| self.living_entity.entity.pitch.load());
-            // Vanilla sends nothing to the viewers here: `ServerEntity.sendChanges` reports the new position
-            // (a relative move, or an absolute sync when the delta overflows or the ground flag flips).
             self.request_teleport(position, yaw, pitch);
+            // Pumpkin's tracker never runs `send_changes` for players (client moves are broadcast on arrival): flag the
+            // teleport, the tracker sends the viewers one absolute sync at its next pass (vanilla `sendChanges`, one tick
+            // later, no own packet at the teleport call; `e2e_02` `ben_found` needs it, `player02` no extra packet).
+            self.teleport_sync_pending.store(true, Ordering::Relaxed);
         } else if let Some(player_arc) = self.world().get_player_by_uuid(self.gameprofile.id) {
             self.spawn_task(async move {
                 player_arc.teleport_world(world, position, yaw, pitch).await;

@@ -4204,6 +4204,20 @@ impl Entity {
 
     /// Removes the `Entity` from their current `World`
     pub fn remove(&self) {
+        if crate::parity_trace() && self.entity_type == &EntityType::ITEM {
+            eprintln!(
+                "[PARITY_TRACE item_remove] id={} pos={:?} from:\n{}",
+                self.entity_id,
+                self.pos.load(),
+                std::backtrace::Backtrace::force_capture()
+                    .to_string()
+                    .lines()
+                    .filter(|l| l.contains("pumpkin"))
+                    .take(8)
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
+        }
         self.world.load().remove_entity(self);
     }
 

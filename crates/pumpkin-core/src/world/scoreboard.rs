@@ -726,7 +726,9 @@ impl Scoreboard {
             return;
         }
 
-        tracing::debug!("scoreboard: create team {}", team.name);
+        if crate::parity_trace() {
+            eprintln!("[PARITY_TRACE team] create {}", team.name);
+        }
         let parameters = TeamParameters {
             display_name: &team.display_name,
             options: team.options,

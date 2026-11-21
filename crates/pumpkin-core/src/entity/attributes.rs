@@ -297,21 +297,32 @@ pub fn send_attribute_updates_for_living(
             pending.push(attribute);
         }
     }
-    living
-        .attribute_sync_ready
-        .store(false, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Like [`send_attribute_updates_for_living`] for changes vanilla makes in the entity tick (equipment modifiers,
+/// `detectEquipmentUpdates`): `sendChanges` already ran this tick, so the packet goes out one tick later.
+pub fn send_attribute_updates_deferred(
+    living: &crate::entity::living::LivingEntity,
+    attributes: Vec<Attributes>,
+) {
+    // a player's inventory changes are applied by the command itself (`setItemSlot`), a mob's in its own tick
+    if living.entity.entity_type == &pumpkin_data::entity::EntityType::PLAYER {
+        send_attribute_updates_for_living(living, attributes);
+        return;
+    }
+    let mut deferred = living
+        .deferred_attribute_updates
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for attribute in attributes {
+        if !deferred.iter().any(|a| a.id == attribute.id) {
+            deferred.push(attribute);
+        }
+    }
 }
 
 /// Sends the attributes queued by [`send_attribute_updates_for_living`] in a single packet.
 pub fn flush_attribute_updates_for_living(living: &crate::entity::living::LivingEntity) {
-    // vanilla marks an attribute for syncing in the entity tick (`refreshDirtyAttributes`), after this tick's
-    // `sendChanges` already ran: the packet goes out one tick after the change
-    if !living
-        .attribute_sync_ready
-        .load(std::sync::atomic::Ordering::Relaxed)
-    {
-        return;
-    }
     let attributes = {
         let mut pending = living
             .pending_attribute_updates
