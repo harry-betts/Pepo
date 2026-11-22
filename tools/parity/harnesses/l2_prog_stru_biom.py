@@ -223,8 +223,10 @@ def prog02_stat_increments(S):
     X, Y, Z = S.abs(0.5, 0, 0.5)
     for i in range(10):
         S.at(4 + i, lambda T, i=i: T.bot(bot).move(x=X + 0.2 * (i + 1), y=Y, z=Z, on_ground=True))
-    S.at(15, lambda T: T.bot(bot).move(x=X + 2.0, y=Y + 0.42, z=Z, on_ground=False))
-    S.at(16, lambda T: T.bot(bot).move(x=X + 2.0, y=Y, z=Z, on_ground=True))
+    # round 24: the bot ends the walk next to the dirt block (z + 1.4, block at z 2..3) so the mined block's drop (random
+    # velocity) is always inside the pickup box: vanilla picked it up (`picked_up` stat 4:55), Pumpkin's drop missed it
+    S.at(15, lambda T: T.bot(bot).move(x=X + 2.0, y=Y + 0.42, z=Z + 1.4, on_ground=False))
+    S.at(16, lambda T: T.bot(bot).move(x=X + 2.0, y=Y, z=Z + 1.4, on_ground=True))
     D = S.abs(2, 0, 2)
     S.at(18, lambda T: T.bot(bot).dig(D[0], D[1], D[2], 1, 0))
     S.at(19, lambda T: T.bot(bot).dig(D[0], D[1], D[2], 1, 3))

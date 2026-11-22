@@ -277,7 +277,7 @@ impl MansionTemplatePiece {
         chunk: &mut ProtoChunk,
         random: &mut RandomGenerator,
         chunk_box: &BlockBox,
-    ) {
+    ) -> std::collections::HashSet<(i32, i32, i32)> {
         let mut placed: std::collections::HashSet<(i32, i32, i32)> =
             std::collections::HashSet::new();
         for template_block in &self.template.blocks {
@@ -327,10 +327,7 @@ impl MansionTemplatePiece {
                 random,
             );
         }
-        // Vanilla `StructureTemplate.placeInWorld` shape pass (`knownShape` is false for the mansion pieces).
-        crate::generation::structure::template::shape::update_shapes_after_placement(
-            chunk, &placed, chunk_box,
-        );
+        placed
     }
 
     fn place_block_entity(
@@ -453,7 +450,24 @@ impl StructurePieceBase for MansionTemplatePiece {
         _seed: i64,
         chunk_box: &BlockBox,
     ) {
-        self.place_blocks(chunk, random, chunk_box);
+        let placed = self.place_blocks(chunk, random, chunk_box);
+        // Vanilla `StructureTemplate.placeInWorld` shape pass (`knownShape` is false for the mansion pieces).
+        crate::generation::structure::template::shape::update_shapes_after_placement(
+            chunk, &placed, chunk_box,
+        );
+    }
+
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        _block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        _seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        let placed = self.place_blocks(cache.get_center_chunk_mut(), random, chunk_box);
+        crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
+        true
     }
 }
 

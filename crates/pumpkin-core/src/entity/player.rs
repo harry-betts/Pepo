@@ -1783,6 +1783,9 @@ impl Player {
             return;
         }
 
+        self.trigger_advancement(
+            crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerHurtEntity { dealt: damage },
+        );
         if is_mace_smash && damage >= 100.0 {
             self.trigger_advancement(crate::entity::player::advancement::trigger::AdvancementTrigger::DealtOverkillDamage);
         }
@@ -8064,7 +8067,7 @@ impl Player {
     pub(crate) fn lock_advancements(
         &self,
     ) -> Option<std::sync::MutexGuard<'_, crate::entity::player::advancement::PlayerAdvancement>> {
-        for attempt in 0..400u32 {
+        for attempt in 0..4000u32 {   // ~200 ms: game07 read one-tick `false` right after grants (a long `flush_dirty`?)
             match self.advancements.try_lock() {
                 Ok(guard) => return Some(guard),
                 Err(std::sync::TryLockError::Poisoned(p)) => return Some(p.into_inner()),

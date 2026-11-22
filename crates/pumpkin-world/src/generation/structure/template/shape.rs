@@ -14,6 +14,7 @@ use pumpkin_data::{Block, BlockDirection, BlockState, BlockStateId};
 use pumpkin_util::math::{block_box::BlockBox, vector3::Vector3};
 
 use crate::ProtoChunk;
+use crate::generation::proto_chunk::GenerationCache;
 
 const HORIZONTALS: [HorizontalFacing; 4] = [
     HorizontalFacing::North,
@@ -37,23 +38,49 @@ fn dir(facing: HorizontalFacing) -> BlockDirection {
     BlockDirection::from_cardinal_direction(facing)
 }
 
-struct Reader<'a> {
-    chunk: &'a ProtoChunk,
+/// The blocks a shape update reads and writes: a single chunk (neighbours outside it are unreadable) or the 3x3 region.
+pub trait ShapeLevel {
+    fn read(&self, p: Vector3<i32>) -> Option<BlockStateId>;
+    fn write(&mut self, p: Vector3<i32>, state: &BlockState);
+}
+
+struct ChunkLevel<'a> {
+    chunk: &'a mut ProtoChunk,
     bounds: &'a BlockBox,
 }
 
-impl Reader<'_> {
-    fn readable(&self, p: &Vector3<i32>) -> bool {
-        p.x >= self.bounds.min.x
+impl ShapeLevel for ChunkLevel<'_> {
+    fn read(&self, p: Vector3<i32>) -> Option<BlockStateId> {
+        (p.x >= self.bounds.min.x
             && p.x <= self.bounds.max.x
             && p.z >= self.bounds.min.z
-            && p.z <= self.bounds.max.z
+            && p.z <= self.bounds.max.z)
+            .then(|| self.chunk.get_block_state(&p))
     }
 
-    fn read(&self, p: Vector3<i32>) -> Option<BlockStateId> {
-        self.readable(&p).then(|| self.chunk.get_block_state(&p))
+    fn write(&mut self, p: Vector3<i32>, state: &BlockState) {
+        self.chunk.set_block_state(p.x, p.y, p.z, state);
     }
 }
+
+struct RegionLevel<'a> {
+    cache: &'a mut dyn GenerationCache,
+}
+
+impl ShapeLevel for RegionLevel<'_> {
+    fn read(&self, p: Vector3<i32>) -> Option<BlockStateId> {
+        let chunk = self.cache.get_center_chunk();
+        let (cx, cz) = (p.x >> 4, p.z >> 4);
+        ((cx - chunk.x).abs() <= 1 && (cz - chunk.z).abs() <= 1)
+            .then(|| GenerationCache::get_block_state(&*self.cache, &p))
+    }
+
+    fn write(&mut self, p: Vector3<i32>, state: &BlockState) {
+        GenerationCache::set_block_state(&mut *self.cache, &p, state);
+    }
+}
+
+type Reader<'a> = &'a dyn ShapeLevel;
 
 fn set_side(props: &mut FenceLike, side: HorizontalFacing, value: bool) {
     match side {
@@ -80,7 +107,7 @@ fn fence_connects(from: &Block, to: &Block, to_state: &BlockState, side: Horizon
         || gate
 }
 
-fn update_fence(reader: &Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> BlockStateId {
+fn update_fence(reader: Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> BlockStateId {
     let block = Block::from_state_id(id);
     let mut props = FenceLike::from_state_id(id);
     for side in HORIZONTALS {
@@ -94,7 +121,7 @@ fn update_fence(reader: &Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> Blo
     props.to_state_id(block)
 }
 
-fn update_pane(reader: &Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> BlockStateId {
+fn update_pane(reader: Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> BlockStateId {
     let block = Block::from_state_id(id);
     let mut props = FenceLike::from_state_id(id);
     for side in HORIZONTALS {
@@ -190,7 +217,7 @@ fn wall_connects(block: &Block, side: HorizontalFacing, other_block: &Block, oth
     connected
 }
 
-fn update_wall(reader: &Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> BlockStateId {
+fn update_wall(reader: Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> BlockStateId {
     let block = Block::from_state_id(id);
     let mut props = Wall::from_state_id(id);
     let above_pos = pos + Vector3::new(0, 1, 0);
@@ -273,7 +300,7 @@ fn update_wall(reader: &Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> Bloc
     props.to_state_id(block)
 }
 
-fn stairs_at(reader: &Reader<'_>, p: Vector3<i32>) -> Option<Stairs> {
+fn stairs_at(reader: Reader<'_>, p: Vector3<i32>) -> Option<Stairs> {
     let id = reader.read(p)?;
     Block::from_state_id(id)
         .has_tag(&tag::Block::MINECRAFT_STAIRS)
@@ -281,7 +308,7 @@ fn stairs_at(reader: &Reader<'_>, p: Vector3<i32>) -> Option<Stairs> {
 }
 
 /// `StairBlock.getStairsShape`. `None` when a neighbour it needs is outside the readable area.
-fn stairs_shape(reader: &Reader<'_>, pos: Vector3<i32>, state: &Stairs) -> Option<StairsShape> {
+fn stairs_shape(reader: Reader<'_>, pos: Vector3<i32>, state: &Stairs) -> Option<StairsShape> {
     let same_axis = |a: HorizontalFacing, b: HorizontalFacing| {
         matches!(a, HorizontalFacing::East | HorizontalFacing::West)
             == matches!(b, HorizontalFacing::East | HorizontalFacing::West)
@@ -289,14 +316,12 @@ fn stairs_shape(reader: &Reader<'_>, pos: Vector3<i32>, state: &Stairs) -> Optio
     let facing = state.facing;
     let front_pos = pos + facing.to_offset();
     let back_pos = pos + facing.opposite().to_offset();
-    if !reader.readable(&front_pos) || !reader.readable(&back_pos) {
+    if reader.read(front_pos).is_none() || reader.read(back_pos).is_none() {
         return None;
     }
     let can_take_shape = |face: HorizontalFacing| -> Option<bool> {
         let p = pos + face.to_offset();
-        if !reader.readable(&p) {
-            return None;
-        }
+        reader.read(p)?;
         Some(stairs_at(reader, p).is_none_or(|o| o.facing != state.facing || o.half != state.half))
     };
     if let Some(front) = stairs_at(reader, front_pos)
@@ -324,45 +349,74 @@ fn stairs_shape(reader: &Reader<'_>, pos: Vector3<i32>, state: &Stairs) -> Optio
     Some(StairsShape::Straight)
 }
 
-/// Runs the shape pass over `placed` (world positions inside `bounds`), lowest block first.
+/// The updated state of the block at `pos` (a fence, wall, pane / bars or stairs recomputes from its neighbours).
+fn updated_state(level: Reader<'_>, pos: Vector3<i32>) -> Option<BlockStateId> {
+    let id = level.read(pos)?;
+    let block = Block::from_state_id(id);
+    let new_id = if block.has_tag(&tag::Block::MINECRAFT_FENCES) {
+        update_fence(level, pos, id)
+    } else if block.has_tag(&tag::Block::MINECRAFT_WALLS) {
+        update_wall(level, pos, id)
+    } else if block.has_tag(&tag::Block::C_GLASS_PANES) || block.has_tag(&tag::Block::MINECRAFT_BARS) {
+        update_pane(level, pos, id)
+    } else if block.has_tag(&tag::Block::MINECRAFT_STAIRS) {
+        let mut state = Stairs::from_state_id(id);
+        match stairs_shape(level, pos, &state) {
+            Some(shape) if shape != state.shape => {
+                state.shape = shape;
+                state.to_state_id(block)
+            }
+            _ => id,
+        }
+    } else {
+        id
+    };
+    (new_id != id).then_some(new_id)
+}
+
+fn run_pass(level: &mut dyn ShapeLevel, placed: &HashSet<(i32, i32, i32)>, with_edges: bool) {
+    const DIRS: [(i32, i32, i32); 6] = [(-1, 0, 0), (1, 0, 0), (0, 0, -1), (0, 0, 1), (0, -1, 0), (0, 1, 0)];
+    if with_edges {
+        // vanilla `updateShapeAtEdge`: a neighbour of a placed block that the template did not place is updated too
+        let mut edge: Vec<(i32, i32, i32)> = Vec::new();
+        for &(x, y, z) in placed {
+            for (dx, dy, dz) in DIRS {
+                let n = (x + dx, y + dy, z + dz);
+                if !placed.contains(&n) {
+                    edge.push(n);
+                }
+            }
+        }
+        edge.sort_by_key(|&(x, y, z)| (y, z, x));
+        edge.dedup();
+        for (x, y, z) in edge {
+            let pos = Vector3::new(x, y, z);
+            if let Some(new_id) = updated_state(&*level, pos) {
+                level.write(pos, BlockState::from_id(new_id));
+            }
+        }
+    }
+    let mut order: Vec<(i32, i32, i32)> = placed.iter().copied().collect();
+    order.sort_by_key(|&(x, y, z)| (y, z, x));
+    for (x, y, z) in order {
+        let pos = Vector3::new(x, y, z);
+        if let Some(new_id) = updated_state(&*level, pos) {
+            level.write(pos, BlockState::from_id(new_id));
+        }
+    }
+}
+
+/// Runs the shape pass over `placed` (world positions inside `bounds`), lowest block first, inside one chunk.
 pub fn update_shapes_after_placement(
     chunk: &mut ProtoChunk,
     placed: &HashSet<(i32, i32, i32)>,
     bounds: &BlockBox,
 ) {
-    let mut order: Vec<(i32, i32, i32)> = placed.iter().copied().collect();
-    order.sort_by_key(|&(x, y, z)| (y, z, x));
-    for (x, y, z) in order {
-        let pos = Vector3::new(x, y, z);
-        let new_id = {
-            let reader = Reader { chunk: &*chunk, bounds };
-            let Some(id) = reader.read(pos) else {
-                continue;
-            };
-            let block = Block::from_state_id(id);
-            if block.has_tag(&tag::Block::MINECRAFT_FENCES) {
-                update_fence(&reader, pos, id)
-            } else if block.has_tag(&tag::Block::MINECRAFT_WALLS) {
-                update_wall(&reader, pos, id)
-            } else if block.has_tag(&tag::Block::C_GLASS_PANES)
-                || block.has_tag(&tag::Block::MINECRAFT_BARS)
-            {
-                update_pane(&reader, pos, id)
-            } else if block.has_tag(&tag::Block::MINECRAFT_STAIRS) {
-                let mut state = Stairs::from_state_id(id);
-                match stairs_shape(&reader, pos, &state) {
-                    Some(shape) if shape != state.shape => {
-                        state.shape = shape;
-                        state.to_state_id(block)
-                    }
-                    _ => id,
-                }
-            } else {
-                id
-            }
-        };
-        if new_id != chunk.get_block_state(&pos) {
-            chunk.set_block_state(x, y, z, BlockState::from_id(new_id));
-        }
-    }
+    run_pass(&mut ChunkLevel { chunk, bounds }, placed, false);
+}
+
+/// The same pass through the 3x3 generation region (vanilla `WorldGenRegion`): neighbours in the adjacent chunks are read, and
+/// the outside neighbours of the placed blocks are updated as well (`updateShapeAtEdge`).
+pub fn update_shapes_in_region(cache: &mut dyn GenerationCache, placed: &HashSet<(i32, i32, i32)>) {
+    run_pass(&mut RegionLevel { cache }, placed, true);
 }

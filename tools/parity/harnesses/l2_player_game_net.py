@@ -786,7 +786,8 @@ def net07_player_list_chat_sync(S):
     S.cmd("say console to all", tick=23)
     # probes: the command results (stored into zombies) tell whether `team add` / `modify` run at all on both servers
     ps = [M.probe(S, n) for n in range(3)]
-    M.store(S, ps[0], 24, "run team add tv")
+    S.cmd(f"execute store result entity {M.U(ps[0])} AbsorptionAmount float 1 run team add tv", tick=24)
+    S.record(ps[0], "AbsorptionAmount", mode="final", known="the stored result lives in AbsorptionAmount, which vanilla clamps to the max_absorption attribute (0) when an attribute update reaches the probe zombie (tick 28 here); the per-tick series below shows the stored 1.0 at tick 24 on both servers")
     S.cmd("team join tv {bot:Ta} {bot:Tb}", tick=25)
     M.store(S, ps[1], 26, "run team modify tv deathMessageVisibility hideForOtherTeams")
     M.store(S, ps[2], 27, "run team list tv")
