@@ -1,0 +1,282 @@
+"""Live L3 item traces (vanilla 26.3 server vs Pumpkin, bots): item entity merging and stack operations (ITEM-01), use
+interruption and consumption rules (ITEM-02/ITEM-03), per-action tool durability (ITEM-04), equip paths of armor
+(ITEM-05) and the shift-click routing of container menus (ITEM-17). Same scenario DSL as live_l2_items.py
+(`tools/parity/live_lib.py`); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`. NOT RUN when written (code-only round): menu slot numbers
+follow the vanilla menus (hopper 0-4 / main 5-31 / hotbar 32-40, dispenser 0-8 / 9-35 / 36-44, shulker box 0-26 / 27-53 / 54-62,
+brewing 0-4 / 5-31 / 32-40, enchanting 0-1 / 2-28 / 29-37, anvil and grindstone 0-2 / 3-29 / 30-38, smithing and loom 0-3 /
+4-30 / 31-39, stonecutter 0-1 / 2-28 / 29-37)."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_lib as L  # noqa: E402
+
+NAME = "live_l3_items"
+AREA = "L3 item traces: stack merging, use interruption, tool durability, equip paths, quick-move routing (live, bot)"
+
+RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
+EV_SND = dict(events=("sound",), event_ignore=("pitch", "seed"))
+SLOT_EVENTS = dict(events=("open_screen", "container_set_content", "container_set_slot", "container_close"), event_ignore=("state",))
+D1 = "D1: random draw"
+D60 = "D60: wire-equivalent encoding"
+
+
+def _name(S, bot):
+    return bot.label[:-len(str(S.idx))]
+
+
+def give(S, bot, slot, item, tick=1):
+    S.cmd(f"item replace entity {{bot:{_name(S, bot)}}} {slot} with {item}", tick=tick)
+
+
+def U(h):
+    return L.hyphen(h.uuid)
+
+
+def floor(S, x0=-12, z0=-8, x1=12, z1=8):
+    S.extent = (-32, -32, 32, 32)
+    S.fill(x0, -1, z0, x1, -1, z1, "stone")
+
+
+def use_on(S, bot, tick, x, y, z, face=1):
+    X, Y, Z = S.abs(x, y, z)
+    S.at(tick, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face)))
+
+
+def hotbar(S, bot, tick, n):
+    S.at(tick, lambda T: T.bot(bot).hotbar(n))
+
+
+def use(S, bot, tick):
+    S.at(tick, lambda T: T.bot(bot).use_item())
+
+
+def release(S, bot, tick):
+    S.at(tick, lambda T: T.bot(bot).release_use())
+
+
+# ------------------------------------------------------------------------------------------------ ITEM-01
+def item01_stack_entities(S):
+    """ITEM-01: item stack identity and counts: item entities 0.4 blocks apart merge when their stacks are identical and fit
+    (stone 30 + 30 -> 60; stone 40 + 40 -> 64 + 16; stone + stone with a custom name: no merge; an apple + an apple with
+    lore: no merge; two enchanted books of the same enchantment: stack size 1, no merge; a stone with `max_stack_size` 10
+    next to a plain stone: no merge), then `/give` splits 70 stone into 64 + 6, a damaged sword keeps its Damage,
+    a potion keeps its contents and an apple with max_stack_size 5 splits 12 into 5 + 5 + 2. Item entities' Item/Age/PickupDelay
+    every tick, bot Inventory every tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Is", 0.5, 0, -6.5)
+    pd = "PickupDelay:60s"
+
+    def item(x, z, stack, extra=""):
+        return S.summon("item", x, 0, z, f"Item:{stack},{pd}{extra}")
+    st = lambda n, comp="": '{id:"minecraft:stone",count:%d%s}' % (n, (",components:{" + comp + "}") if comp else "")  # noqa: E731
+    pairs = [
+        (item(-9.5, 3.5, st(30)), item(-9.1, 3.5, st(30))),
+        (item(-6.5, 3.5, st(40)), item(-6.1, 3.5, st(40))),
+        (item(-3.5, 3.5, st(10)), item(-3.1, 3.5, st(10, '"minecraft:custom_name":\'"Named"\''))),
+        (item(-0.5, 3.5, '{id:"minecraft:apple",count:3}'),
+         item(-0.1, 3.5, '{id:"minecraft:apple",count:3,components:{"minecraft:lore":[\'"x"\']}}')),
+        (item(2.5, 3.5, '{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:sharpness":3}}}'),
+         item(2.9, 3.5, '{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:sharpness":3}}}')),
+        (item(5.5, 3.5, st(10, '"minecraft:max_stack_size":10')), item(5.9, 3.5, st(10))),
+    ]
+    for a, b in pairs:
+        S.record(a, "Item", "Age", "PickupDelay")
+        S.record(b, "Item", "Age", "PickupDelay")
+    S.cmd("give {bot:Is} minecraft:stone 70", tick=3)
+    S.cmd("give {bot:Is} minecraft:iron_sword[damage=7]", tick=3)
+    S.cmd("give {bot:Is} minecraft:potion[potion_contents={potion:\"minecraft:swiftness\"}]", tick=3)
+    S.cmd("give {bot:Is} minecraft:apple[max_stack_size=5] 12", tick=3)
+    S.record(bot, "Inventory")
+    S.watch(bot, None, *[f"slot.{n}" for n in range(9, 18)] + [f"slot.{n}" for n in range(36, 42)], mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ ITEM-02
+def item02_use_interrupt(S):
+    """ITEM-02: use animations and interruption on a bot with food 0 (hunger 255): an apple released after 10 ticks (not eaten,
+    using flag cleared), an apple eaten fully (32 ticks), an apple interrupted by a hotbar switch after 12 ticks, a spyglass
+    held 10 ticks, a shield raised 10 ticks, a potion released after 8 ticks and a potion drunk, milk drunk and honey. Per tick:
+    the bot's own living-entity flags (using item / hand), food, held stack, effects, sound events (pitch ignored)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Iu", 0.5, 0, 0.5)
+    items = ["apple 3", "apple 3", "apple 3", "spyglass", "shield", 'potion[potion_contents={potion:"minecraft:swiftness"}] 2',
+             "milk_bucket", "honey_bottle"]
+    for i, it in enumerate(items):
+        give(S, bot, f"hotbar.{i}", it)
+    give(S, bot, "hotbar.8", "stone")
+    S.cmd("effect give {bot:Iu} hunger 1 255 true", tick=1)
+    plan = [(0, 10, None), (1, 36, None), (2, 14, 8), (3, 12, None), (4, 12, None), (5, 10, None), (5, 36, None),
+            (6, 36, None), (7, 36, None)]
+    t = 5
+    for slot, dur, swap in plan:
+        hotbar(S, bot, t - 1, slot)
+        use(S, bot, t)
+        if swap is not None:
+            hotbar(S, bot, t + dur - 2, swap)
+        release(S, bot, t + dur)
+        t += dur + 3
+    S.record(bot, "Inventory", "foodLevel", "foodSaturationLevel", "active_effects")
+    S.watch(bot, None, "meta.DATA_LIVING_ENTITY_FLAGS", "food", "held", "effects")
+    S.watch(bot, None, **EV_SND)
+
+
+def item02_consume_rules(S):
+    """ITEM-02/ITEM-03: consumption rules: a bot with full food uses an apple and bread (not hungry: nothing happens), a golden
+    apple (can always eat: eaten), milk, honey (bottle returned), dried kelp and a cookie (not hungry: ignored) and a water
+    potion; a creative bot eats a golden apple and drinks milk (nothing consumed). Inventory, food, effects and held stack
+    per tick."""
+    S.rules(**RULES)
+    floor(S)
+    a = S.bot("Ic", -2.5, 0, 0.5)
+    c = S.bot("Ik", 3.5, 0, 0.5, gamemode="creative")
+    items = ["apple 2", "bread 2", "golden_apple 2", "milk_bucket", "honey_bottle", "dried_kelp 3", "cookie 3", "potion"]
+    for i, it in enumerate(items):
+        give(S, a, f"hotbar.{i}", it)
+    give(S, c, "hotbar.0", "golden_apple 2")
+    give(S, c, "hotbar.1", "milk_bucket")
+    t = 5
+    for i in range(len(items)):
+        hotbar(S, a, t - 1, i)
+        use(S, a, t)
+        release(S, a, t + 36)
+        t += 40
+    for i in range(2):
+        hotbar(S, c, 4 + i * 40, i)
+        use(S, c, 5 + i * 40)
+    S.record(a, "Inventory", "foodLevel", "foodSaturationLevel", "active_effects")
+    S.record(c, "Inventory", "foodLevel")
+    S.watch(a, None, "food", "held", "effects")
+    S.watch(c, None, "held")
+    S.watch(a, None, **EV_SND)
+
+
+# ------------------------------------------------------------------------------------------------ ITEM-04
+def item04_tool_durability(S):
+    """ITEM-04: durability lost per action (iron/diamond tools, no unbreaking): bot A breaks, in order, dirt with an iron shovel,
+    stone with a diamond pickaxe, an oak log with an iron axe, dirt with a sword (2 damage), dirt with a pickaxe (1), white
+    wool with shears, cobweb with a sword and a torch (hardness 0: free) with a pickaxe; bot B tills dirt with a hoe, strips a log
+    with an axe, paths a grass block with a shovel and lights netherrack with flint and steel (1 each). Bot Inventory
+    every tick and the final client-visible block states."""
+    S.rules(**RULES)
+    floor(S)
+    a = S.bot("Ta", -6.5, 0, 0.5, yaw=0)
+    b = S.bot("Tb", 6.5, 0, 0.5, yaw=0)
+    breaks = [("iron_shovel", "dirt"), ("diamond_pickaxe", "stone"), ("iron_axe", "oak_log"), ("iron_sword", "dirt"),
+              ("iron_pickaxe", "dirt"), ("shears", "white_wool"), ("iron_sword", "cobweb"), ("iron_pickaxe", "torch")]
+    cells = []
+    for k, (tool, blk) in enumerate(breaks):
+        bx = -10 + k
+        S.block(bx, 0, 2, blk)
+        give(S, a, f"hotbar.{k}", tool)
+        t = 5 + k * 28
+        X, Y, Z = S.abs(bx, 0, 2)
+        hotbar(S, a, t - 1, k)
+        S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(a).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(a).dig(X, Y, Z, 2, 0)))
+        S.at(t + 24, lambda T, X=X, Y=Y, Z=Z: T.bot(a).dig(X, Y, Z, 2, 2))
+        cells.append(S.blk(bx, 0, 2))
+    uses = [("iron_hoe", "dirt"), ("iron_axe", "oak_log"), ("iron_shovel", "grass_block"), ("flint_and_steel", "netherrack")]
+    cells_b = []
+    for k, (tool, blk) in enumerate(uses):
+        bx = 5 + k
+        S.block(bx, 0, 2, blk)
+        give(S, b, f"hotbar.{k}", tool)
+        t = 5 + k * 10
+        hotbar(S, b, t - 1, k)
+        use_on(S, b, t, bx, 0, 2, 1)
+        cells_b += [S.blk(bx, 0, 2), S.blk(bx, 1, 2)]
+    S.record(a, "Inventory")
+    S.record(b, "Inventory")
+    S.watch(a, a, *cells, mode="final")
+    S.watch(b, b, *cells_b, mode="final")
+    S.watch(a, None, **EV_SND)
+
+
+# ------------------------------------------------------------------------------------------------ ITEM-05
+def item05_equip_paths(S):
+    """ITEM-05: armor equip paths: an observer joins first; the worker right-clicks an iron helmet (equipped, equip sound), a
+    diamond helmet (swapped: the iron helmet returns to the hand), an iron chestplate, a turtle helmet over the diamond helmet,
+    an elytra and a carved pumpkin (head slot), then shift-clicks leather boots from the hotbar (-> feet slot) and
+    clicks a chestplate onto the leggings slot (rejected). The worker's equipment, attributes (armor, toughness), inventory
+    slots, equip sounds (pitch ignored) and the observer's view of the worker's equipment slots."""
+    S.rules(**RULES)
+    floor(S)
+    obs = S.bot("Io", 4.5, 0, 0.5)
+    w = S.bot("Iw", 0.5, 0, 0.5)
+    items = ["iron_helmet", "diamond_helmet", "iron_chestplate", "turtle_helmet", "elytra", "carved_pumpkin",
+             "leather_boots[dyed_color=255]", "diamond_chestplate"]
+    for i, it in enumerate(items):
+        give(S, w, f"hotbar.{i}", it)
+    t = 5
+    for i in range(6):
+        hotbar(S, w, t - 1, i)
+        use(S, w, t)
+        t += 6
+    S.at(t, lambda T: T.bot(w).container_click(42, 0, 1, container=0))     # leather boots (hotbar 6): shift-click
+    S.at(t + 3, lambda T: T.bot(w).container_click(43, 0, 0, container=0))  # pick up the diamond chestplate (hotbar 7)
+    S.at(t + 5, lambda T: T.bot(w).container_click(7, 0, 0, container=0))   # place it on the leggings slot (rejected)
+    S.at(t + 8, lambda T: T.bot(w).container_click(43, 0, 0, container=0))  # put it back
+    S.record(w, "equipment", "Inventory", "attributes")
+    S.watch(w, None, "slot.5", "slot.6", "slot.7", "slot.8", *[f"slot.{n}" for n in range(36, 44)])
+    S.watch(w, None, **EV_SND)
+    for sl in ("head", "chest", "legs", "feet"):
+        S.watch(obs, w, f"equipment.{sl}")
+
+
+# ------------------------------------------------------------------------------------------------ ITEM-17
+def _quick_move(S, label, x, stages):
+    """One bot, one stage per (block, hotbar start slot, hotbar items): the block is right-clicked, the six hotbar stacks are
+    shift-clicked in turn and the menu closed."""
+    bot = S.bot(label, x, 0, 0.5, yaw=0)
+    t = 4
+    for k, (blk, start, items) in enumerate(stages):
+        bx = int(round(x - 0.5)) + k - 2
+        S.block(bx, 0, 2, blk)
+        for i, it in enumerate(items):
+            give(S, bot, f"hotbar.{i}", it, tick=t - 2)
+        use_on(S, bot, t, bx, 0, 2, 1)
+        for i in range(len(items)):
+            S.at(t + 3 + 2 * i, lambda T, n=start + i: T.bot(bot).container_click(n, 0, 1))
+        S.at(t + 3 + 2 * len(items) + 1, lambda T: T.bot(bot).close_container())
+        t += 3 + 2 * len(items) + 4
+    S.record(bot, "Inventory")
+    S.watch(bot, None, **SLOT_EVENTS)
+    return bot
+
+
+def item17_quick_move_rules(S):
+    """ITEM-17: quick-move (shift-click) routing from the hotbar into container menus, per slot rules: bot A opens a hopper, a
+    dispenser, a shulker box (a shulker box item is rejected), a brewing stand (potions to the bottle slots, nether wart to
+    the ingredient slot, blaze powder to the fuel slot, a stone swaps within the player inventory) and an enchanting table (lapis
+    to slot 1, a tool to slot 0); bot B an anvil, a grindstone, a smithing table (template / base / addition slots), a loom (banner,
+    dye) and a stonecutter. Inventory NBT, container_set_slot/content packets (state ids ignored) and open/close packets."""
+    S.rules(**RULES)
+    floor(S)
+    hop = ["cobblestone 64", "shulker_box", "apple 5", "iron_sword", "stick 3", "shulker_box"]
+    _quick_move(S, "Qa", -6.5, [
+        ("hopper[facing=down]", 32, hop),
+        ("dispenser[facing=north]", 36, hop),
+        ("shulker_box", 54, hop),
+        ("brewing_stand", 32, ['potion', "nether_wart 8", "blaze_powder 5", "stone 3", "glass_bottle 3", "splash_potion"]),
+        ("enchanting_table", 29, ["lapis_lazuli 20", "iron_sword", "book", "stone", "diamond_pickaxe", "lapis_lazuli 3"])])
+    _quick_move(S, "Qb", 6.5, [
+        ("anvil[facing=north]", 30, ["iron_sword[damage=100]", "iron_ingot 5", "enchanted_book[stored_enchantments={sharpness:3}]", "stone", "iron_sword", "apple"]),
+        ("grindstone[face=floor,facing=north]", 30, ["iron_sword[enchantments={sharpness:3}]", "diamond_pickaxe[damage=10]", "stone", "book", "iron_sword", "apple"]),
+        ("smithing_table", 31, ["netherite_upgrade_smithing_template", "diamond_sword", "netherite_ingot", "stone", "iron_ingot", "diamond_chestplate"]),
+        ("loom[facing=north]", 31, ["white_banner", "red_dye 3", "stone", "black_banner", "bone_meal 2", "apple"]),
+        ("stonecutter[facing=north]", 29, ["stone 20", "cobblestone 5", "oak_planks 3", "apple", "iron_ingot", "stone_bricks 4"])])
+
+
+SCENARIOS = [
+    ("item01_stack_entities", item01_stack_entities, 30),
+    ("item02_use_interrupt", item02_use_interrupt, 300),
+    ("item02_consume_rules", item02_consume_rules, 330),
+    ("item04_tool_durability", item04_tool_durability, 240),
+    ("item05_equip_paths", item05_equip_paths, 70),
+    ("item17_quick_move_rules", item17_quick_move_rules, 120),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)

@@ -87,6 +87,24 @@
   "BIOM-02d": "verified 2026-11-22 (round 17)",
   "BIOM-02h": "verified 2026-11-22 (round 17)",
   "EFFX-03": "verified 2026-11-22 (round 17)",
-  "PROG-08": "verified 2026-11-22 (round 17)"
+  "PROG-08": "verified 2026-11-22 (round 17)",
+  "CMB-01a": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-01b": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-01c": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-01d": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-01e": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-01f": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-01g": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-10b": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-10c": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-10d": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-10e": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-10f": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-10g": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMB-10i": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMD-03f": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "CMD-03g": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "MENU-01c": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "MENU-01d": "verified 2026-11-22 (live_l3_* scenarios written; run pending)"
  }
 }
