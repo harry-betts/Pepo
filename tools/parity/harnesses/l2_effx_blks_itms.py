@@ -397,7 +397,7 @@ def blks02f_sculk_sensor_events(S):
     plan(S, bot, [(5, "hot", 0), (5, "on", (1, -1, 2)), (50, "dig", (1, 0, 2), 1), (95, "cmd", f"kill {U(z)}"),
                   (140, "cmd", "execute positioned {x0} {y0} {z0} run summon arrow ~3 ~3 ~2 {NoGravity:0b,Motion:[0.0d,-0.5d,0.0d],crit:0b}"),
                   (185, "cmd", "execute positioned {x0} {y0} {z0} run summon zombie ~2 ~ ~4 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"v\"]}"),
-                  (190, "cmd", "damage @e[tag=v,distance=..30] 1 minecraft:generic")])
+                  (190, "cmd", "execute positioned {x0} {y0} {z0} run damage @e[tag=v,distance=..30] 1 minecraft:generic")])
     for i in range(10):
         S.at(235 + i, lambda T, i=i: T.bot(bot).move(x=X + 0.2 * (i + 1), y=Y, z=Z, on_ground=True))
     R = ("the bot's own placement (tick 5) and creative break (ticks 50/51) arrive as `block_update` packets on Pumpkin; the vanilla headless "

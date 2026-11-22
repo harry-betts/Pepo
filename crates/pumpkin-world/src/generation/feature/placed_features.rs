@@ -272,6 +272,8 @@ pub enum PlacementModifier {
     RandomOffset(RandomOffsetPlacementModifier),
     Offset(OffsetPlacementModifier),
     FixedPlacement(Vec<BlockPos>),
+    Cuboid(CuboidPlacementModifier),
+    RandomlySelected(Vec<PlacementModifier>),
 }
 
 impl PlacementModifier {
@@ -319,6 +321,24 @@ impl PlacementModifier {
             Self::RandomOffset(modifier) => modifier.get_positions(random, pos),
             Self::Offset(modifier) => modifier.get_positions(random, pos),
             Self::FixedPlacement(positions) => Box::new(positions.clone().into_iter()),
+            Self::Cuboid(modifier) => modifier.get_positions(random, pos),
+            // vanilla `RandomlySelectedPlacement`: `Util.getRandom(placements, random)`, then that modifier
+            Self::RandomlySelected(placements) => {
+                if placements.is_empty() {
+                    return Box::new(iter::empty());
+                }
+                let index = random.next_bounded_i32(placements.len() as i32) as usize;
+                placements[index].get_positions(
+                    chunk,
+                    block_registry,
+                    min_y,
+                    height,
+                    sea_level,
+                    feature,
+                    random,
+                    pos,
+                )
+            }
         }
     }
 }
@@ -417,6 +437,51 @@ impl RandomOffsetPlacementModifier {
         let y = pos.0.y + self.y_spread.get(random);
         let z = pos.0.z + self.xz_spread.get(random);
         Box::new(iter::once(BlockPos(Vector3::new(x, y, z))))
+    }
+}
+
+/// Vanilla `CuboidPlacement`: positions of a box of random size starting at the origin (`y`, then `x`, then `z` size are
+/// drawn; loops run x, y, z).
+pub struct CuboidPlacementModifier {
+    pub xz_size: IntProvider,
+    pub y_size: IntProvider,
+    pub include_edges: bool,
+    pub include_interior: bool,
+}
+
+impl CuboidPlacementModifier {
+    pub fn get_positions(
+        &self,
+        random: &mut RandomGenerator,
+        pos: BlockPos,
+    ) -> Box<dyn Iterator<Item = BlockPos>> {
+        let height = self.y_size.get(random);
+        let width = self.xz_size.get(random);
+        let depth = self.xz_size.get(random);
+        let mut positions = Vec::new();
+        for x in 0..=width {
+            for y in 0..=height {
+                for z in 0..=depth {
+                    let edge_x = x == 0 || x == width;
+                    let edge_y = y == 0 || y == height;
+                    let edge_z = z == 0 || z == depth;
+                    if !self.include_edges
+                        && ((edge_x && edge_y) || (edge_z && edge_y) || (edge_x && edge_z))
+                    {
+                        continue;
+                    }
+                    if !self.include_interior && !edge_x && !edge_y && !edge_z {
+                        continue;
+                    }
+                    positions.push(BlockPos(Vector3::new(
+                        pos.0.x + x,
+                        pos.0.y + y,
+                        pos.0.z + z,
+                    )));
+                }
+            }
+        }
+        Box::new(positions.into_iter())
     }
 }
 
