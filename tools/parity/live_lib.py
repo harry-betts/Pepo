@@ -25,6 +25,7 @@ import json
 import math
 import os
 import queue
+import re
 import shutil
 import struct
 import subprocess
@@ -1056,7 +1057,7 @@ def compare(scens, V, P):
                     continue
                 if k:
                     kn.append(f"[{k}] {x}")
-                elif ek and (hit := next((e for e in (ek if isinstance(ek[0], (tuple, list)) else [ek]) if e[0] in x), None)):
+                elif ek and (hit := next((e for e in (ek if isinstance(ek[0], (tuple, list)) else [ek]) if _ek_sub(e[0]) in x), None)):
                     kn.append(f"[{hit[1]}] {x}")
                 else:
                     bad.append(x)
@@ -1106,6 +1107,11 @@ def _label_in(s, u):
         if h.uuid == u:
             return h.label
     return u
+
+
+def _ek_sub(sub):
+    """An `event_known` substring may carry the deviation id used by the L3 audit (`D58: text`): match on `text`."""
+    return re.sub(r"^[DB]\d+: ", "", sub)
 
 
 # ------------------------------------------------------------------------------------------------ corpus runner
