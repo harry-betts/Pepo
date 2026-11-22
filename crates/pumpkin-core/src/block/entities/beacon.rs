@@ -56,8 +56,9 @@ impl BeaconBlockEntity {
     pub fn get_data(&self, id: usize) -> i32 {
         match id {
             Self::DATA_LEVELS => self.levels.load(Ordering::Relaxed),
-            Self::DATA_PRIMARY => self.primary_effect.load(Ordering::Relaxed),
-            Self::DATA_SECONDARY => self.secondary_effect.load(Ordering::Relaxed),
+            // vanilla `BeaconMenu.encodeEffect`: registry id + 1, 0 for none (the field holds the registry id, -1 for none)
+            Self::DATA_PRIMARY => self.primary_effect.load(Ordering::Relaxed) + 1,
+            Self::DATA_SECONDARY => self.secondary_effect.load(Ordering::Relaxed) + 1,
             _ => 0,
         }
     }
@@ -65,8 +66,8 @@ impl BeaconBlockEntity {
     pub fn set_data(&self, id: usize, value: i32) {
         match id {
             Self::DATA_LEVELS => self.levels.store(value, Ordering::Relaxed),
-            Self::DATA_PRIMARY => self.primary_effect.store(value, Ordering::Relaxed),
-            Self::DATA_SECONDARY => self.secondary_effect.store(value, Ordering::Relaxed),
+            Self::DATA_PRIMARY => self.primary_effect.store(value - 1, Ordering::Relaxed),
+            Self::DATA_SECONDARY => self.secondary_effect.store(value - 1, Ordering::Relaxed),
             _ => {}
         }
         self.mark_dirty();
@@ -75,12 +76,12 @@ impl BeaconBlockEntity {
     #[must_use]
     pub const fn is_valid_primary_effect(effect_id: i32, levels: i32) -> bool {
         match effect_id {
-            // Speed (1), Haste (3)
-            1 | 3 => levels >= 1,
-            // Resistance (11), Jump Boost (8)
-            11 | 8 => levels >= 2,
-            // Strength (5)
-            5 => levels >= 3,
+            // registry ids (0-based, as sent by the client): Speed (0), Haste (2)
+            0 | 2 => levels >= 1,
+            // Resistance (10), Jump Boost (7)
+            10 | 7 => levels >= 2,
+            // Strength (4)
+            4 => levels >= 3,
             _ => false,
         }
     }
@@ -91,26 +92,27 @@ impl BeaconBlockEntity {
         secondary_id: i32,
         levels: i32,
     ) -> bool {
-        if secondary_id <= 0 {
+        if secondary_id < 0 {
             return true;
         }
         if levels < 4 {
             return false;
         }
-        // Regeneration (10) or identical to primary
-        secondary_id == 10 || secondary_id == primary_id
+        // Regeneration (9) or identical to primary
+        secondary_id == 9 || secondary_id == primary_id
     }
 
     #[must_use]
     pub fn validate_effects(primary: Option<i32>, secondary: Option<i32>, levels: i32) -> bool {
-        let primary_id = primary.unwrap_or(0);
-        let secondary_id = secondary.unwrap_or(0);
+        // registry ids (speed is 0), -1 for none
+        let primary_id = primary.unwrap_or(-1);
+        let secondary_id = secondary.unwrap_or(-1);
 
-        if primary_id > 0 && !Self::is_valid_primary_effect(primary_id, levels) {
+        if primary_id >= 0 && !Self::is_valid_primary_effect(primary_id, levels) {
             return false;
         }
 
-        if secondary_id > 0 && !Self::is_valid_secondary_effect(primary_id, secondary_id, levels) {
+        if secondary_id >= 0 && !Self::is_valid_secondary_effect(primary_id, secondary_id, levels) {
             return false;
         }
 
@@ -164,7 +166,8 @@ impl BeaconBlockEntity {
         let primary_id = self.primary_effect.load(Ordering::Relaxed);
         let secondary_id = self.secondary_effect.load(Ordering::Relaxed);
 
-        if primary_id <= 0 {
+        // the field holds the registry id (speed is 0), -1 for none
+        if primary_id < 0 {
             return;
         }
 

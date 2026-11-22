@@ -400,8 +400,12 @@ def blks02f_sculk_sensor_events(S):
                   (190, "cmd", "damage @e[tag=v,distance=..30] 1 minecraft:generic")])
     for i in range(10):
         S.at(235 + i, lambda T, i=i: T.bot(bot).move(x=X + 0.2 * (i + 1), y=Y, z=Z, on_ground=True))
+    R = ("the bot's own placement (tick 5) and creative break (ticks 50/51) arrive as `block_update` packets on Pumpkin; the vanilla headless "
+         "bot reports none for blocks it just acted on (it applies the ack'd prediction and the sequence-protected update is not surfaced); the block "
+         "state series of the cell itself is compared and agrees")
     S.watch(bot, None, S.blk(4, 0, 0), S.blk(1, 0, 2), mode="shift", shift=1, events=("block_update", "level_event", "sound"),
-            event_shift=1, event_ignore=("pitch", "seed", "pos"))
+            event_shift=1, event_ignore=("pitch", "seed", "pos"),
+            event_known=[('block_update {"state": 1}', R), ('block_update {"state": 0}', R)])
 
 
 def blks06_cauldron_composter_campfire_lectern(S):

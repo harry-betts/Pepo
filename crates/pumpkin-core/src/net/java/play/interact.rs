@@ -177,12 +177,12 @@ impl JavaClient {
 
                 'after: {
                     if event.action == ActionType::Attack {
-                        error!(
+                        tracing::debug!(
                             "Player id {} interacted with entity id {}, which was not found.",
                             player.entity_id(),
                             event.entity_id
                         );
-                        self.try_kick(&TextComponent::translate_cross(translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED, translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED, []));
+                        // vanilla ignores an unknown target id (no kick)
                     }
                 }
             }}

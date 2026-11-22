@@ -872,6 +872,7 @@ impl EntityBase for ItemDisplayEntity {
             };
             self.item_display.store(mode, Ordering::Relaxed);
         }
+        self.init_data_tracker();
     }
 
     fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {}
@@ -1157,6 +1158,9 @@ impl EntityBase for TextDisplayEntity {
             }
         }
         self.flags.store(flags, Ordering::Relaxed);
+        // `/data merge` changes reach the clients as dirty entity data (the text, width, background, opacity and flags
+        // were stored but never synced: entity19 text stayed "hi").
+        self.init_data_tracker();
     }
 
     fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {}

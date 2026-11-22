@@ -175,6 +175,8 @@ impl TemplatePiece {
             .template
             .get_bounding_box(&self.place_settings, self.template_position);
         let box_limit = self.piece.bounding_box;
+        let mut placed: std::collections::HashSet<(i32, i32, i32)> =
+            std::collections::HashSet::new();
 
         for block in &self.template.blocks {
             // Transform position to world coordinates
@@ -231,6 +233,7 @@ impl TemplatePiece {
 
             // Place the block
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
+            placed.insert((world_pos.x, world_pos.y, world_pos.z));
 
             let final_block = pumpkin_data::Block::from_id(state.id.to_block_id());
             let block_entity_id = super::get_block_entity_id(final_block.name);
@@ -270,6 +273,10 @@ impl TemplatePiece {
 
                 chunk.add_block_entity(placed_nbt);
             }
+        }
+        // Vanilla `StructureTemplate.placeInWorld` shape pass (default `knownShape == false`).
+        if !self.place_settings.get_known_shape() {
+            super::shape::update_shapes_after_placement(chunk, &placed, chunk_box);
         }
     }
 }

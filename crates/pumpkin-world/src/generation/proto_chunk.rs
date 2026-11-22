@@ -2099,6 +2099,25 @@ impl BlockPlacer for ProtoChunk {
     fn add_block_entity(&mut self, nbt: NbtCompound) {
         self.add_block_entity(nbt);
     }
+
+    fn surface_height(
+        &self,
+        heightmap: crate::generation::structure::template::processor::HeightmapType,
+        x: i32,
+        z: i32,
+    ) -> Option<i32> {
+        use crate::generation::structure::template::processor::HeightmapType as H;
+        Some(match heightmap {
+            H::WorldSurfaceWg => self.top_block_wg_height_exclusive(x, z),
+            H::OceanFloorWg => self.ocean_floor_wg_height_exclusive(x, z),
+            H::WorldSurface => self.top_block_height_exclusive(x, z),
+            H::OceanFloor => self.ocean_floor_height_exclusive(x, z),
+            H::MotionBlocking => self.top_motion_blocking_block_height_exclusive(x, z),
+            H::MotionBlockingNoLeaves => {
+                self.top_motion_blocking_block_no_leaves_height_exclusive(x, z)
+            }
+        })
+    }
 }
 
 impl GenerationCache for ProtoChunk {

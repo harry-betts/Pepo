@@ -27,6 +27,7 @@
 mod block_state_resolver;
 mod cache;
 pub mod processor;
+pub mod shape;
 mod structure_template;
 mod template_piece;
 
@@ -62,6 +63,12 @@ pub trait BlockPlacer {
     fn get_block_state(&self, pos: &Vector3<i32>) -> BlockStateId;
     fn set_block_state(&mut self, pos: &Vector3<i32>, state: &BlockState);
     fn add_block_entity(&mut self, nbt: NbtCompound);
+
+    /// First free y of the column for a `GravityProcessor` heightmap (vanilla `LevelReader.getHeight(type, x, z)`), when the
+    /// placer knows heightmaps.
+    fn surface_height(&self, _heightmap: processor::HeightmapType, _x: i32, _z: i32) -> Option<i32> {
+        None
+    }
 }
 
 /// Places a template at a world origin with an un-rotated XZ offset.
@@ -433,6 +440,23 @@ pub fn place_template_with_seed(
         if !should_place {
             continue;
         }
+        // Vanilla `GravityProcessor` (the `terrain_matching` projection adds `WORLD_SURFACE_WG`, offset -1 after the pool
+        // processors): the block moves to `height(x, z) + offset + local y`.
+        let gravity = processors.iter().find_map(|p| match p {
+            processor::StructureProcessor::Gravity { heightmap, offset } => Some((*heightmap, *offset)),
+            _ => None,
+        });
+        let (wy, world_pos) = match gravity {
+            Some((heightmap, offset)) => match placer.surface_height(heightmap, wx, wz) {
+                Some(height) => {
+                    let new_y = height + offset + (wy - origin.y);
+                    (new_y, Vector3::new(wx, new_y, wz))
+                }
+                None => (wy, world_pos),
+            },
+            None => (wy, world_pos),
+        };
+        let _ = world_pos;
         // Legacy pool elements ignore air after jigsaw replacement and custom processors.
         if skip_air && state.id.to_block_id() == pumpkin_data::Block::AIR.id {
             continue;

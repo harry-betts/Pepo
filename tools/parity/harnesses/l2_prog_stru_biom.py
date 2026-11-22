@@ -27,6 +27,10 @@ NIGHT = dict(difficulty="normal", time=18000)
 P = "PersistenceRequired:1b"
 NOAI = P + ",NoAI:1b,Silent:1b,NoGravity:1b"
 FACE = "Rotation:[180f,0f]"
+# a helmet takes the sun's damage: at noon a 1-health NoAI zombie burns to death within a few ticks on one server and not
+# on the other (random ignition), and the bot's attack on the vanished id kicked it (prog01 tick 70, prog02 tick 30)
+SUN_SAFE = ',equipment:{head:{id:"minecraft:iron_helmet",count:1}}'
+
 
 
 # ------------------------------------------------------------------------------------------------ data packs
@@ -86,7 +90,11 @@ def _parse_adv_no_xy(b):
     is not defined by the pack, so only the vanilla advancements keep their (extracted, fixed) positions."""
     out = C.parse_adv(b)
     for a in out.get("added", []):
-        if isinstance(a, dict) and str(a.get("id", "")).startswith("parity:"):
+        if isinstance(a, dict):
+            # round 22: ALL positions are dropped. The vanilla layout of the vanilla tabs moves with the data pack too (the
+            # same `minecraft:husbandry/balanced_diet` is at y 8.5, 11.0 ... in different vanilla runs: the children order
+            # follows the Java hash-map iteration order of every loaded advancement id, data pack ones included); Pumpkin's
+            # codegen positions are the pure-vanilla layout.
             a.pop("xy", None)
     try:   # round 10: the diff output cuts packets at 300 characters; keep the full parsed packets for comparison
         with open("/tmp/l2_adv_parse.log", "a") as fh:
@@ -120,9 +128,9 @@ def prog01_advancement_triggers(S):
     bot = S.bot("Pa", 0.5, 0, 0.5, yaw=0)
     S.block(4, 0, 0, "cobweb")
     S.block(-3, -1, 3, "dirt")
-    z1 = S.summon("zombie", 0.5, 0, 2.0, f"{NOAI},Health:1f")
-    z2 = S.summon("zombie", 2.5, 0, 2.0, NOAI)
-    z3 = S.summon("zombie", -1.5, 0, 2.0, NOAI)
+    z1 = S.summon("zombie", 0.5, 0, 2.0, f"{NOAI},Health:1f{SUN_SAFE}")
+    z2 = S.summon("zombie", 2.5, 0, 2.0, NOAI + SUN_SAFE)
+    z3 = S.summon("zombie", -1.5, 0, 2.0, NOAI + SUN_SAFE)
     S.at(2, lambda T: rejoin(T, bot, RawBot, parse=ADV_PARSE))
     S.cmd("effect give {bot:Pa} resistance 120 4 true", tick=3)
     give(S, bot, "hotbar.0", "golden_apple", tick=3)
@@ -206,7 +214,7 @@ def prog02_stat_increments(S):
     per tick as the sorted (category, stat, value) list."""
     S.rules(max_block_modifications=32768, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     bot = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
-    z = S.summon("zombie", 0.5, 0, 6.0, f"{NOAI},Health:1f")
+    z = S.summon("zombie", 0.5, 0, 6.0, f"{NOAI},Health:1f{SUN_SAFE}")
     S.block(2, 0, 2, "dirt")
     S.at(1, lambda T: rejoin(T, bot, StatsBot, parse={"award_stats": C.parse_award_stats}))
     S.cmd("effect give {bot:Ps} haste 99 4 true", tick=2)

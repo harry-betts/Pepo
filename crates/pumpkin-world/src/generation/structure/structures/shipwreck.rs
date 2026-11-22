@@ -396,7 +396,7 @@ impl StructurePieceBase for ShipwreckPiece {
         }
 
         // Vanilla `StructureTemplate.updateShapeAtEdge` (shipwreck settings do not set `knownShape`).
-        crate::generation::structure::template::update_stair_shapes_at_edge(
+        crate::generation::structure::template::shape::update_shapes_after_placement(
             chunk, &placed, chunk_box,
         );
 

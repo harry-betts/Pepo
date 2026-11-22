@@ -30,14 +30,22 @@ impl JavaClient {
             .as_ref()
             .map(|p| Arc::clone(p) as Arc<dyn EntityBase>)
             .or_else(|| world.get_entity_by_id(entity_id.0));
+        // vanilla `handleAttack`: an entity id that is not (or no longer) in the level is ignored (a mob that died or
+        // despawned while the client's attack packet was on its way); only attacking an item, an experience orb or an
+        // arrow kicks (`invalid_entity_attacked`)
         let Some(target) = target else {
+            return;
+        };
+        if target.get_entity().entity_type == &pumpkin_data::entity::EntityType::ITEM
+            || target.get_entity().entity_type == &pumpkin_data::entity::EntityType::EXPERIENCE_ORB
+        {
             self.try_kick(&TextComponent::translate_cross(
                 translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED,
                 translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED,
                 [],
             ));
             return;
-        };
+        }
         if !player.can_interact_with_entity(target.as_ref(), 3.0) {
             if crate::parity_trace() {
                 eprintln!(

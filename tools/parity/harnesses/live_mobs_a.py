@@ -176,8 +176,8 @@ def biom02f_bee_returns_villager_ignores_rain(S):
     v1 = S.summon("villager", -4.5, 0, 3.5, f"{P}")
     S.fill(-7, 3, 5, -5, 3, 7, "stone")
     v2 = S.summon("villager", -6.0, 0, 6.5, f"{P}")
-    S.record(v1, "Pos", mode="changed", tol=2.0)
-    S.record(v2, "Pos", mode="changed", tol=2.0)
+    S.record(v1, "Pos", mode="changed", tol=2.0, known="a villager's idle stroll (RandomStroll 1/120 per tick, a world random draw) may or may not start within 200 ticks: only the unroofed/roofed difference is the point, the draw varies per run")
+    S.record(v2, "Pos", mode="changed", tol=2.0, known="a villager's idle stroll (RandomStroll 1/120 per tick, a world random draw) may or may not start within 200 ticks: only the unroofed/roofed difference is the point, the draw varies per run")
 
 
 def mob23e_campfire_calms_hive(S):

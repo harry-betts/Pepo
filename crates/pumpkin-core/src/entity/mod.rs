@@ -1117,7 +1117,7 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         if is_abstract_minecart {
             // Vanilla `OldMinecartBehavior.pushAndPickupEntities`: the box is inflated by 0.2 horizontally; a rideable
             // cart that moves (horizontal speed^2 >= 0.01) picks up non-vehicle riders and gets everything else to
-            // push itself (`other.push(cart)`); any other cart pushes the minecarts it touches (`cart.push(other)`).
+            // push itself (`other.push(cart)`); any other cart gets the minecarts it touches to push it (`other.push(cart)` too).
             let is_vehicle = self.is_vehicle();
             let v = self_entity.velocity.load();
             let moving = v.x * v.x + v.z * v.z >= 0.01;
@@ -1159,7 +1159,9 @@ pub trait EntityBase: Send + Sync + std::any::Any {
                         && other.is_pushable()
                         && is_minecart_fn(other.get_entity().entity_type.id)
                     {
-                        dyn_self.push(other.as_ref());
+                        // vanilla `OldMinecartBehavior.pushAndPickupEntities`: `entity.push(this.minecart)` in both
+                        // branches (the touched cart does the push, with its own facing in the dot test)
+                        other.push(dyn_self);
                     }
                 }
             }

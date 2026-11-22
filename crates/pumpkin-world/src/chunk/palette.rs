@@ -313,8 +313,8 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
 
     /// Palette order of a vanilla biome section as the server sends it (`chunks_biomes`, chunk packets). Measured on 72
     /// vanilla sections (r14 `data07`): the palette lists the values in first-seen order when the cells are visited x
-    /// ascending, y ascending, z DESCENDING, with no unused entry (a default-plains-first model failed: the first entry
-    /// was a snowy biome). A section whose cells all equal one value stays a single-value container.
+    /// ascending, y ascending, z ascending, with no unused entry (the earlier z-descending finding was a little-endian
+    /// decoding error). A section whose cells all equal one value stays a single-value container.
     pub(crate) fn from_fn_xyz_insertion(mut value_at: impl FnMut(usize, usize, usize) -> V) -> Self {
         let default = value_at(0, 0, 0);
         let mut cube = Box::new([[[default; DIM]; DIM]; DIM]);
@@ -324,7 +324,7 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
         let mut uniform = true;
         for x in 0..DIM {
             for y in 0..DIM {
-                for z in (0..DIM).rev() {
+                for z in 0..DIM {
                     let v = value_at(x, y, z);
                     cube[y][z][x] = v;
                     match first {
@@ -795,13 +795,14 @@ impl BiomePalette {
             },
             Self::Heterogeneous(data) => {
                 // Vanilla's palette as sent: first-seen order of the final cells visited x ascending, y ascending, z
-                // DESCENDING, no unused entry (72 of 72 vanilla sections of `data07`, generated and after `/fillbiome`).
+                // ascending, no unused entry (72 of 72 vanilla sections of `data07`, generated and after `/fillbiome`; the
+                // network longs are BIG endian: the earlier z-descending finding decoded them little endian).
                 // Pumpkin's stored palette order depends on how the container was built or modified (disk reload,
                 // `swap_remove` on edits), so the order is derived from the cells here.
                 let mut ordered: Vec<u8> = Vec::new();
                 for x in 0..Self::SIZE {
                     for y in 0..Self::SIZE {
-                        for z in (0..Self::SIZE).rev() {
+                        for z in 0..Self::SIZE {
                             let v = data.get(x, y, z);
                             if !ordered.contains(&v) {
                                 ordered.push(v);
