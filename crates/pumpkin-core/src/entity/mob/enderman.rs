@@ -513,7 +513,7 @@ impl Mob for EndermanEntity {
             return;
         }
         let brightness =
-            world.get_light_level_dependent_magic_value(&entity.get_eye_pos().to_block_pos());
+            world.get_light_level_dependent_magic_value(&pumpkin_util::math::position::BlockPos::floored_v(entity.get_eye_pos()));
         if brightness > 0.5
             && world.can_see_sky(&entity.block_pos.load())
             && self.get_random().random::<f32>() * 30.0 < (brightness - 0.4) * 2.0

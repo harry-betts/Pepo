@@ -117,7 +117,7 @@ def run(lab, fresh=False, show=8):
         print(f"    {r[:260]}")
     report["probe_rows"] = rows
 
-    n, bad, detail = ei.compare_regions(anvil, ref_region, ei.region_dir(van_dir / "world"), cand)
+    n, bad, detail = ei.compare_regions(anvil, ref_region, ei.region_dir(van_dir / "world"), cand, growth_ok=True)  # vanilla random-ticks kelp / cave vines while it holds the world
     cases += n
     mism += bad
     print(f"[e2e_export] (c) vanilla region files after save vs the Pumpkin originals: {n} chunks, {bad} changed/missing")

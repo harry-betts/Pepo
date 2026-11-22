@@ -794,6 +794,53 @@ impl BiomePalette {
                 packed_data: Box::new([]),
             },
             Self::Heterogeneous(data) => {
+                // Vanilla's palette as sent: first-seen order of the final cells visited x ascending, y ascending, z
+                // DESCENDING, no unused entry (72 of 72 vanilla sections of `data07`, generated and after `/fillbiome`).
+                // Pumpkin's stored palette order depends on how the container was built or modified (disk reload,
+                // `swap_remove` on edits), so the order is derived from the cells here.
+                let mut ordered: Vec<u8> = Vec::new();
+                for x in 0..Self::SIZE {
+                    for y in 0..Self::SIZE {
+                        for z in (0..Self::SIZE).rev() {
+                            let v = data.get(x, y, z);
+                            if !ordered.contains(&v) {
+                                ordered.push(v);
+                            }
+                        }
+                    }
+                }
+                if ordered.len() == 1 {
+                    return NetworkSerialization {
+                        bits_per_entry: 0,
+                        palette: NetworkPalette::Single(ordered[0]),
+                        packed_data: Box::new([]),
+                    };
+                }
+                let raw_bits_per_entry = encompassing_bits(ordered.len());
+                if raw_bits_per_entry <= BIOME_NETWORK_MAX_MAP_BITS {
+                    let bits_per_entry = raw_bits_per_entry.max(BIOME_NETWORK_MIN_MAP_BITS);
+                    let values_per_i64 = (64 / bits_per_entry) as usize;
+                    let mut packed: Vec<i64> = Vec::with_capacity(Self::VOLUME.div_ceil(values_per_i64));
+                    let mut acc = 0u64;
+                    for i in 0..Self::VOLUME {
+                        let (y, z, x) = (i / (Self::SIZE * Self::SIZE), (i / Self::SIZE) % Self::SIZE, i % Self::SIZE);
+                        let v = data.get(x, y, z);
+                        let idx = ordered.iter().position(|p| *p == v).unwrap_or(0) as u64;
+                        acc |= idx << (u64::from(bits_per_entry) * (i % values_per_i64) as u64);
+                        if i % values_per_i64 == values_per_i64 - 1 {
+                            packed.push(acc as i64);
+                            acc = 0;
+                        }
+                    }
+                    if Self::VOLUME % values_per_i64 != 0 {
+                        packed.push(acc as i64);
+                    }
+                    return NetworkSerialization {
+                        bits_per_entry,
+                        palette: NetworkPalette::Indirect(ordered.into_boxed_slice()),
+                        packed_data: packed.into_boxed_slice(),
+                    };
+                }
                 let raw_bits_per_entry = encompassing_bits(data.counts.len());
                 if raw_bits_per_entry > BIOME_NETWORK_MAX_MAP_BITS {
                     let bits_per_entry = BIOME_NETWORK_MAX_BITS;

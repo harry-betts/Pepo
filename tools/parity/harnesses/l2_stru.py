@@ -53,6 +53,15 @@ def _is(line, prefixes):
     return any(sid.startswith(p) for p in prefixes)
 
 
+def _mansion_count(line):
+    """Pumpkin adds the foundation as one extra piece of the mansion (vanilla builds it in `Structure.afterPlace`): its start
+    reports one piece more; the last field of a `mansion ...` start line is the piece count."""
+    if line.startswith("mansion ") and line.rsplit(" ", 1)[-1].isdigit():
+        head, n = line.rsplit(" ", 1)
+        return f"{head} {int(n) - 1}"
+    return line
+
+
 def _sha(states):
     return hashlib.sha1("\n".join(states).encode()).hexdigest()[:12]
 
@@ -73,7 +82,7 @@ def run(lab_, fresh=False, show=8):
         for row, fam, pre in fams:
             for c in cs:
                 a = sorted(l for l in v.get(c, []) if _is(l, pre))
-                b = sorted(l for l in p.get(c, []) if _is(l, pre))
+                b = sorted(_mansion_count(l) for l in p.get(c, []) if _is(l, pre))
                 starts_n[fam] += len(a)
                 if a != b:
                     starts_bad[fam] += 1

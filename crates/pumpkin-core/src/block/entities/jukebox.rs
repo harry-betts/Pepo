@@ -91,6 +91,24 @@ impl BlockEntity for JukeboxBlockEntity {
         }
     }
 
+    /// Vanilla `JukeboxBlockEntity.preRemoveSideEffects` -> `popOutTheItem`: removal by anything but a player (whose
+    /// `broken` hook already popped the record) drops the disc and sends the stop-playing level event once.
+    fn on_block_replaced(self: Arc<Self>, world: &Arc<World>, position: &BlockPos) {
+        let has_record = !self
+            .record_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty();
+        if has_record {
+            crate::block::blocks::jukebox::JukeboxBlock::drop_record(position, world);
+            world.sync_world_event(
+                pumpkin_data::world::WorldEvent::SoundStopJukeboxSong,
+                *position,
+                0,
+            );
+        }
+    }
+
     fn on_added_to_world(&self, world: &Arc<World>) {
         self.world.get_or_init(|| Arc::downgrade(world));
     }

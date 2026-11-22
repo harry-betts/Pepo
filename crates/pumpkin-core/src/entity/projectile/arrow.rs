@@ -570,7 +570,7 @@ impl EntityBase for ArrowEntity {
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
-        self.owner.check_left_owner(entity);
+        self.owner.update_left_owner(entity);
 
         // Fire & Extinguish logic
         let mut fire_ticks = entity.fire_ticks.load(Ordering::Relaxed);
@@ -665,6 +665,8 @@ impl EntityBase for ArrowEntity {
         // Move arrow
         let new_pos = start_pos.add(&velocity);
         entity.set_pos(new_pos);
+        // vanilla `AbstractArrow.tick` moves first, then `super.tick` emits `PROJECTILE_SHOOT` at the new position
+        self.owner.emit_shoot_once(entity);
 
         // Spawn particles while arrow is flying
         if in_water {

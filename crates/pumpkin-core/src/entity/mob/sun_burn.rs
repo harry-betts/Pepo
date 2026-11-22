@@ -19,7 +19,7 @@ pub fn passes_burn_roll(sunlight: f32, roll: f32) -> bool {
 /// Sun reaches the mob this tick and the dice agree.
 fn is_sun_burn_tick(entity: &Entity) -> bool {
     let world = entity.world.load();
-    let eye = entity.get_eye_pos().to_block_pos();
+    let eye = pumpkin_util::math::position::BlockPos::floored_v(entity.get_eye_pos());
 
     if !world.monsters_burn(&eye) {
         return false;
