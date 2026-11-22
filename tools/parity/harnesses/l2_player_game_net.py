@@ -448,9 +448,12 @@ def game07_advancement_triggers_rewards(S):
     for k, adv_id in enumerate(("a_root", "a_child", "a_two", "a_any", "a_quiet")):
         p = M.probe(S, k)
         for t in range(4, 27):
-            S.cmd(f"{PRE}execute store result entity {M.U(p)} AbsorptionAmount float 1 "
+            # round 26: the probe value lives in Rotation[1] (pitch), NOT AbsorptionAmount: a mob clamps its absorption to
+            # `max_absorption` (0) on a periodic tick (net07 saw it vanish on vanilla at tick 28), and that showed up as a
+            # one-tick `false` every ~11 ticks per probe on both servers, at different ticks (game07 r19..r24)
+            S.cmd(f"{PRE}execute store result entity {M.U(p)} Rotation[1] float 1 "
                   f"if entity @a[name={{bot:{n}}},advancements={{parity:{adv_id}=true}}]", tick=t)
-        S.record(p, "AbsorptionAmount", mode="tick")
+        S.record(p, "Rotation[1]", mode="tick")
     S.record(a, "XpTotal", "XpLevel", tol=0.0)
     for h in (a, o):
         S.watch(h, None, "xp", events=("system_chat",))

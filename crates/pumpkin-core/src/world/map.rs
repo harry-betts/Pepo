@@ -299,7 +299,7 @@ impl MapData {
                     }
                 };
                 previous_height = height_sum;
-                if self.step <= 24 && z == 0 && std::env::var_os("PARITY_TRACE").is_some() {
+                if self.step <= 24 && z == 0 && crate::parity_trace() {
                     eprintln!(
                         "[PARITY_TRACE map] step={} x={x} z0 color={map_color} bright={brightness} h={height_sum} fluid={fluid_depth} block={} center=({center_x},{center_z}) p=({px},{pz}) y={min_y}",
                         self.step,

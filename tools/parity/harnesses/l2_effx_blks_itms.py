@@ -400,6 +400,11 @@ def blks02f_sculk_sensor_events(S):
                   (190, "cmd", "execute positioned {x0} {y0} {z0} run damage @e[tag=v,distance=..30] 1 minecraft:generic")])
     for i in range(10):
         S.at(235 + i, lambda T, i=i: T.bot(bot).move(x=X + 0.2 * (i + 1), y=Y, z=Z, on_ground=True))
+    # round 26 diagnostics: did the tick-190 damage reach the zombie (Health 19), and is it still alive/present at 195
+    for k, sel in enumerate(('@e[tag=v,nbt={Health:19.0f}]', '@e[tag=v]')):
+        d = probe(S, 20 + k, x=-6.5, z=8.5)
+        S.cmd("execute positioned {x0} {y0} {z0} run execute store success entity %s AbsorptionAmount float 1 if entity %s" % (U(d), sel), tick=195)
+        S.record(d, "AbsorptionAmount", mode="final", known="PROBE (round 26): blks02f damage reached the zombie")
     R = ("the bot's own placement (tick 5) and creative break (ticks 50/51) arrive as `block_update` packets on Pumpkin; the vanilla headless "
          "bot reports none for blocks it just acted on (it applies the ack'd prediction and the sequence-protected update is not surfaced); the block "
          "state series of the cell itself is compared and agrees")

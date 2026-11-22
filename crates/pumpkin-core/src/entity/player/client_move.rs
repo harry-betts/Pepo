@@ -329,6 +329,9 @@ impl Player {
         }
         let was_on_ground = entity.on_ground.load(Ordering::Relaxed);
         entity.set_pos(pos);
+        // vanilla `handleMovePlayer` applies the packet's `onGround` before `checkMovementStatistics`: the move that leaves
+        // the ground is an airborne (`fly_one_cm`) move
+        entity.on_ground.store(requested.on_ground, Ordering::Relaxed);
 
         let delta = Vector3::new(pos.x - last_pos.x, pos.y - last_pos.y, pos.z - last_pos.z);
         // Vanilla `checkMovementStatistics`: `Math.round(distance * 100)`; walking, sneaking, sprinting and wading use the
@@ -340,12 +343,15 @@ impl Player {
                 statistics::CustomStatistic::WalkOneCm
                 | statistics::CustomStatistic::CrouchOneCm
                 | statistics::CustomStatistic::SprintOneCm
-                | statistics::CustomStatistic::WalkOnWaterOneCm => delta.x.hypot(delta.z),
+                | statistics::CustomStatistic::WalkOnWaterOneCm
+                | statistics::CustomStatistic::FlyOneCm => delta.x.hypot(delta.z),
                 statistics::CustomStatistic::ClimbOneCm => delta.y.max(0.0),
                 _ => last_pos.squared_distance_to_vec(&pos).sqrt(),
             };
             let cm = (distance * 100.0).round() as i32;
-            if cm > 0 {
+            // vanilla: an airborne move counts as `fly_one_cm` only above 25 cm
+            let min_cm = if matches!(stat, statistics::CustomStatistic::FlyOneCm) { 25 } else { 0 };
+            if cm > min_cm {
                 self.increment_stat(StatisticCategory::Custom, stat as i32, cm);
             }
         }

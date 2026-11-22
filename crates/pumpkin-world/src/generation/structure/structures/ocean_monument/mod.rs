@@ -66,6 +66,19 @@ pub(crate) fn has_valid_biomes(
         return false;
     }
 
+    surrounding_biomes_valid(biome_supplier, sampler, chunk_x, chunk_z, sea_level)
+}
+
+/// Vanilla `OceanMonumentStructure.findGenerationPoint`: every biome within 29 blocks of the chunk's (9, 9) block, at
+/// sea level +- 29, must be in `required_ocean_monument_surrounding` (`/place structure` keeps this check although it
+/// bypasses the start biome).
+pub(crate) fn surrounding_biomes_valid(
+    biome_supplier: &dyn BiomeSupplier,
+    sampler: &mut MultiNoiseSampler,
+    chunk_x: i32,
+    chunk_z: i32,
+    sea_level: i32,
+) -> bool {
     let center_x = start_block_x(chunk_x) + 9;
     let center_z = start_block_z(chunk_z) + 9;
     let min_x = biome_coords::from_block(center_x - 29);
@@ -82,6 +95,18 @@ pub(crate) fn has_valid_biomes(
                 .all(|y| allowed.contains(&(biome_supplier.biome(x, y, z, sampler).id as u16)))
         })
     })
+}
+
+/// `surrounding_biomes_valid` for the overworld of `generator` (the `/place structure monument` path).
+#[must_use]
+pub fn place_surrounding_biomes_valid(
+    generator: &crate::generation::generator::VanillaGenerator,
+    chunk_x: i32,
+    chunk_z: i32,
+) -> bool {
+    let mut sampler = MultiNoiseSampler::generate(&generator.base_router.multi_noise);
+    let supplier: &dyn BiomeSupplier = &crate::biome::MultiNoiseBiomeSupplier::OVERWORLD;
+    surrounding_biomes_valid(supplier, &mut sampler, chunk_x, chunk_z, generator.settings.sea_level)
 }
 
 impl StructureGenerator for OceanMonumentGenerator {

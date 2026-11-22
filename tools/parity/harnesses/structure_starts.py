@@ -1,5 +1,7 @@
 """Structure starts (structure sets placement + generation of the start: position, bounding box, piece count) per chunk."""
 import collections
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,6 +34,63 @@ def parse(text):
         elif cur is not None:
             d[cur].append(line)
     return d
+
+
+def _norm_id(name):
+    name = name.split(":")[-1]
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+def parse_pieces(text):
+    """`piece cx cz id index minX minY minZ maxX maxY maxZ ...detail` -> {(cx, cz, id): [(index, box, detail)]}."""
+    d = collections.defaultdict(list)
+    for line in text.splitlines():
+        t = line.split()
+        if len(t) < 11 or t[0] != "piece":
+            continue
+        d[(int(t[1]), int(t[2]), _norm_id(t[3]))].append((int(t[4]), tuple(int(v) for v in t[5:11]), " ".join(t[11:])))
+    return d
+
+
+def compare_pieces(work, seed, dim, corpus, limit=20):
+    """STRUCTURE_PIECES=1: per start, compare piece count and the box of every piece by index (vanilla `StructuresOracle` piece
+    trace vs `pumpkin-parity structures` piece trace); print the first differing piece of each start as NOTE lines."""
+    vp, pp = work / "pieces.out", work / "pumpkin_pieces.out"
+    if not vp.exists():
+        tmp = work / "starts.tmp"
+        classes = lab.build_oracle("StructuresOracle")
+        r = subprocess.run(["java", "-Xmx3g", "--add-opens", "java.base/java.lang=ALL-UNNAMED", "-cp", lab.classpath([classes]),
+                            "StructuresOracle", str(corpus), str(tmp), str(vp.with_suffix(".tmp"))],
+                           cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if r.returncode or not vp.with_suffix(".tmp").exists():
+            print(f"NOTE pieces: StructuresOracle failed: {r.stderr[-800:]}")
+            return 0
+        vp.with_suffix(".tmp").rename(vp)
+    r = subprocess.run([str(lab.probe_binary()), "structures", str(seed), dim, str(corpus), str(work / "pumpkin.out"), str(pp)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        print(f"NOTE pieces: probe failed: {r.stderr[-800:]}")
+        return 0
+    v, p = parse_pieces(vp.read_text()), parse_pieces(pp.read_text())
+    bad = shown = 0
+    for key in sorted(set(v) | set(p)):
+        a = sorted(v.get(key, []), key=lambda e: e[0])
+        b = sorted(p.get(key, []), key=lambda e: e[0])
+        # mansion: Pumpkin has one extra (foundation) piece at the end
+        why = None
+        for i in range(min(len(a), len(b))):
+            if a[i][1] != b[i][1]:
+                why = f"piece #{i} box vanilla={a[i][1]} pumpkin={b[i][1]} | vanilla detail: {a[i][2][:120]} | pumpkin detail: {b[i][2][:120]}"
+                break
+        if why is None and len(a) != len(b):
+            why = f"piece count vanilla={len(a)} pumpkin={len(b)}"
+        if why:
+            bad += 1
+            if shown < limit:
+                shown += 1
+                print(f"NOTE piece-diff {dim} seed={seed} start-chunk=({key[0]},{key[1]}) {key[2]}: {why}")
+    print(f"NOTE pieces {dim} seed={seed}: {len(set(v) | set(p))} starts compared, {bad} with differing pieces")
+    return bad
 
 
 def run(lab_, fresh=False, show=8):
@@ -80,6 +139,8 @@ def run(lab_, fresh=False, show=8):
                     shown += 1
                     print(f"    chunk {c}\n      vanilla: {a}\n      pumpkin: {b}")
         total += len(cs); bad += nbad
+        if os.environ.get("STRUCTURE_PIECES"):
+            compare_pieces(work, seed, dim, work / "corpus.txt", int(os.environ.get("STRUCTURE_PIECES_LIMIT", "20")))
         print(f"  seed={seed} {dim}: {len(cs)} chunks, {nv} vanilla starts, {nbad} chunks differ")
         for (k, s), n in kinds.most_common(12):
             print(f"      {k} {s}: {n}")
