@@ -854,12 +854,28 @@ impl StructurePieceBase for PoolElementStructurePiece {
                     origin.y,
                     origin.z + corner.1.min(0),
                 );
-                let processors = match processor_list {
-                    ProcessorListRef::Named(name) => {
-                        crate::generation::structure::template::processor::load_processor_list(name)
-                    }
-                    ProcessorListRef::Empty => Arc::from([]),
-                };
+                let processors: Arc<[crate::generation::structure::template::processor::StructureProcessor]> =
+                    match processor_list {
+                        ProcessorListRef::Named(name) => {
+                            crate::generation::structure::template::processor::load_processor_list(name)
+                        }
+                        ProcessorListRef::Empty => Arc::from([]),
+                    };
+                // vanilla `SinglePoolElement.getSettings`: the `terrain_matching` projection appends a `GravityProcessor`
+                // (`WORLD_SURFACE_WG`, offset -1) after the pool's processors.
+                let processors: Arc<[crate::generation::structure::template::processor::StructureProcessor]> =
+                    if self.projection == JigsawProjection::TerrainMatching {
+                        let mut list = processors.to_vec();
+                        list.push(
+                            crate::generation::structure::template::processor::StructureProcessor::Gravity {
+                                heightmap: crate::generation::structure::template::processor::HeightmapType::WorldSurfaceWg,
+                                offset: -1,
+                            },
+                        );
+                        Arc::from(list)
+                    } else {
+                        processors
+                    };
                 crate::generation::structure::template::place_template_with_seed(
                     chunk,
                     &template,

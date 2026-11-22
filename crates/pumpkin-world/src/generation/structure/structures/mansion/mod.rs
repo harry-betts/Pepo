@@ -278,6 +278,8 @@ impl MansionTemplatePiece {
         random: &mut RandomGenerator,
         chunk_box: &BlockBox,
     ) {
+        let mut placed: std::collections::HashSet<(i32, i32, i32)> =
+            std::collections::HashSet::new();
         for template_block in &self.template.blocks {
             let palette = &self.template.palette[template_block.state as usize];
             let position = self.world_position(template_block.pos);
@@ -316,6 +318,7 @@ impl MansionTemplatePiece {
                 continue;
             };
             chunk.set_block_state(position.x, position.y, position.z, state);
+            placed.insert((position.x, position.y, position.z));
             Self::place_block_entity(
                 chunk,
                 palette,
@@ -324,6 +327,10 @@ impl MansionTemplatePiece {
                 random,
             );
         }
+        // Vanilla `StructureTemplate.placeInWorld` shape pass (`knownShape` is false for the mansion pieces).
+        crate::generation::structure::template::shape::update_shapes_after_placement(
+            chunk, &placed, chunk_box,
+        );
     }
 
     fn place_block_entity(

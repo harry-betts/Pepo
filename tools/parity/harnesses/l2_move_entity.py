@@ -511,6 +511,8 @@ def move12b_items_in_fluids(S):
     (rises), and a netherite ingot in lava (fire resistant)."""
     S.rules(**RULES)
     bot = away(S)
+    S.fill(-6, -5, 0, -4, -5, 2, "stone")      # floors: without them the items fall out of the pools into terrain
+    S.fill(-1, -5, 0, 1, -5, 2, "stone")
     S.fill(-6, -4, 0, -4, -1, 2, "water")
     S.fill(-1, -4, 0, 1, -1, 2, "lava")
     S.fill(3, -1, 0, 5, 3, 2, "stone")

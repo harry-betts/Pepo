@@ -563,20 +563,20 @@ fn contact_may_change_blocks(
     }
     let bottom = world.dimension.min_y;
     let top = bottom + world.dimension.height;
-    let min_y = (contact.min.y as i32).max(bottom);
-    let max_y = ((contact.max.y - 1.0) as i32).min(top - 1);
+    let min_y = (contact.min.y.floor() as i32).max(bottom);
+    let max_y = ((contact.max.y - 1.0).floor() as i32).min(top - 1);
     if min_y > max_y {
         return false;
     }
     let min = [
-        get_section_cord(contact.min.x as i32),
+        get_section_cord(contact.min.x.floor() as i32),
         get_section_cord(min_y),
-        get_section_cord(contact.min.z as i32),
+        get_section_cord(contact.min.z.floor() as i32),
     ];
     let max = [
-        get_section_cord((contact.max.x - 1.0) as i32),
+        get_section_cord((contact.max.x - 1.0).floor() as i32),
         get_section_cord(max_y),
-        get_section_cord((contact.max.z - 1.0) as i32),
+        get_section_cord((contact.max.z - 1.0).floor() as i32),
     ];
     let volume = (0..3).fold(1i64, |volume, axis| {
         volume.saturating_mul(i64::from(max[axis]) - i64::from(min[axis]) + 1)

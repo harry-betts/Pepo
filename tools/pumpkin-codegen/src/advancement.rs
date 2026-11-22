@@ -562,6 +562,9 @@ impl TreeNodePosition {
             shift_inner_left += nodes[inner_left].mod_field;
             shift_inner_right += nodes[inner_right].mod_field;
             shift_outer_left += nodes[outer_left].mod_field;
+            // vanilla `apportion` (javap): `shiftOuterRight += outerRight.mod` too; it was missing, so the tab layouts
+            // (`xy` of every non-root display) differed from vanilla (husbandry balanced_diet 12.5 vs 11.0)
+            shift_outer_right += nodes[outer_right].mod_field;
         }
 
         if let Some(next_inner_left) = Self::next_or_thread(nodes, inner_left)
