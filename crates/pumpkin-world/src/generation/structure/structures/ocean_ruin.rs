@@ -540,6 +540,7 @@ impl StructurePieceBase for OceanRuinPiece {
         let suspicious = self.select_suspicious_blocks(seed);
         let mut placed_positions: std::collections::HashSet<(i32, i32, i32)> =
             std::collections::HashSet::new();
+        let mut flowing_liquids: Vec<Vector3<i32>> = Vec::new();
 
         for (block_idx, block) in self.template.blocks.iter().enumerate() {
             let palette_entry = &self.template.palette[block.state as usize];
@@ -701,16 +702,13 @@ impl StructurePieceBase for OceanRuinPiece {
                 chunk.get_block_state(&world_pos),
             ) {
                 2 => true,
-                1 => [(0, 1, 0), (0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)]
-                    .iter()
-                    .any(|(dx, dy, dz)| {
-                        let adjacent = Vector3::new(world_pos.x + dx, world_pos.y + dy, world_pos.z + dz);
-                        chunk_box.contains_pos(&adjacent)
-                            && !placed_positions.contains(&(adjacent.x, adjacent.y, adjacent.z))
-                            && crate::generation::structure::template::water_kind(
-                                chunk.get_block_state(&adjacent),
-                            ) == 2
-                    }),
+                1 => {
+                    // flowing water: waits for the second pass below (an adjacent source the template did not place)
+                    if state.set_waterlogged(true).is_some() {
+                        flowing_liquids.push(world_pos);
+                    }
+                    false
+                }
                 _ => false,
             };
             if waterlog && let Some(waterlogged_state) = state.set_waterlogged(true) {
@@ -757,5 +755,44 @@ impl StructurePieceBase for OceanRuinPiece {
                 chunk.add_block_entity(placed_nbt);
             }
         }
+
+        // Second pass (vanilla `placeInWorld` flowing liquids): a block placed in flowing water becomes waterlogged once an
+        // adjacent (up, north, east, south, west) water source that the template did not place exists; repeats while
+        // something changes.
+        {
+            const DIRECTIONS: [(i32, i32, i32); 5] =
+                [(0, 1, 0), (0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)];
+            let mut changed = true;
+            while changed && !flowing_liquids.is_empty() {
+                changed = false;
+                flowing_liquids.retain(|pos| {
+                    let has_source = DIRECTIONS.iter().any(|(dx, dy, dz)| {
+                        let adjacent = Vector3::new(pos.x + dx, pos.y + dy, pos.z + dz);
+                        chunk_box.contains_pos(&adjacent)
+                            && !placed_positions.contains(&(adjacent.x, adjacent.y, adjacent.z))
+                            && crate::generation::structure::template::water_kind(
+                                chunk.get_block_state(&adjacent),
+                            ) == 2
+                    });
+                    if !has_source {
+                        return true;
+                    }
+                    let current = chunk.get_block_state(pos).to_state();
+                    if let Some(waterlogged) = current.set_waterlogged(true) {
+                        chunk.set_block_state(pos.x, pos.y, pos.z, waterlogged);
+                        changed = true;
+                        return false;
+                    }
+                    true
+                });
+            }
+        }
+
+        // Vanilla `StructureTemplate.placeInWorld` shape pass (`knownShape` is false for the ocean ruins).
+        crate::generation::structure::template::shape::update_shapes_after_placement(
+            chunk,
+            &placed_positions,
+            chunk_box,
+        );
     }
 }
