@@ -140,7 +140,8 @@ pub fn build() -> TokenStream {
                 BlockStateProvider, BlockStateRule, DualNoiseBlockStateProvider,
                 NoiseBlockStateProvider, NoiseBlockStateProviderBase,
                 NoiseThresholdBlockStateProvider, PillarBlockStateProvider,
-                RandomizedIntBlockStateProvider, RuleBasedBlockStateProvider, SimpleStateProvider,
+                RandomBlockStateProvider, RandomizedIntBlockStateProvider,
+                RotatedBlockStateProvider, RuleBasedBlockStateProvider, SimpleStateProvider,
                 WeightedBlockStateProvider,
             };
             use pumpkin_util::math::pool::Weighted;
@@ -1334,8 +1335,58 @@ fn value_to_block_state_provider(v: &Value) -> TokenStream {
             }
         }
         "minecraft:rotated_block_provider" | "minecraft:rotated" => {
-            let state = value_to_block_state(&v["state"]);
-            quote! { BlockStateProvider::Pillar(PillarBlockStateProvider { state: #state }) }
+            if v["direction"].is_null() && v["state"]["type"].is_null() {
+                let state = value_to_block_state(&v["state"]);
+                quote! { BlockStateProvider::Pillar(PillarBlockStateProvider { state: #state }) }
+            } else {
+                // vanilla `RotatedBlockProvider`: optional fixed direction, wrapped provider
+                let inner = value_to_block_state_provider(&v["state"]);
+                let direction = if let Some(d) = v["direction"].as_str() {
+                    let d = crate::placed_feature::value_to_block_direction(d);
+                    quote! { Some(#d) }
+                } else {
+                    quote! { None }
+                };
+                quote! {
+                    BlockStateProvider::Rotated(RotatedBlockStateProvider {
+                        direction: #direction,
+                        state: Box::new(#inner),
+                    })
+                }
+            }
+        }
+        "minecraft:random_block" => {
+            // vanilla `RandomBlockProvider`: a block tag (or a single block / list of blocks)
+            let blocks = if let Some(name) = v["blocks"].as_str() {
+                if let Some(tag) = name.strip_prefix('#') {
+                    let tag = tag.strip_prefix("minecraft:").map_or_else(
+                        || tag.replace([':', '/'], "_").to_uppercase(),
+                        |t| format!("MINECRAFT_{}", t.replace('/', "_").to_uppercase()),
+                    );
+                    let tag = format_ident!("{}", tag);
+                    quote! { pumpkin_data::tag::Block::#tag.1 }
+                } else {
+                    let block = name.strip_prefix("minecraft:").unwrap_or(name);
+                    let block = format_ident!("{}", block.to_uppercase());
+                    quote! { &[pumpkin_data::Block::#block.id.as_u16()] }
+                }
+            } else {
+                let ids: Vec<TokenStream> = v["blocks"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|b| b.as_str())
+                            .map(|b| {
+                                let b = b.strip_prefix("minecraft:").unwrap_or(b);
+                                let b = format_ident!("{}", b.to_uppercase());
+                                quote! { pumpkin_data::Block::#b.id.as_u16() }
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                quote! { &[#(#ids),*] }
+            };
+            quote! { BlockStateProvider::RandomBlock(RandomBlockStateProvider { blocks: #blocks }) }
         }
         "minecraft:noise_provider" | "minecraft:noise" => {
             let base = value_to_noise_base(v);
