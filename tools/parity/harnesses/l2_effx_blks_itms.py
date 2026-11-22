@@ -795,7 +795,8 @@ def itms08_horns_and_discs(S):
     give(S, bot, "hotbar.1", "music_disc_cat")
     plan(S, bot, [(3, "hot", 0), (4, "use"), (6, "use"), (10, "hot", 1), (11, "on", (3, 0, 3), 1), (60, "hot", 8), (61, "on", (3, 0, 3), 1)])
     trace(S, bot, blocks=[(3, 0, 3), (3, 0, 4), (3, 0, 5)], events=EV + ("cooldown",),
-          ignore=("dist", "speed", "count"))   # jukebox note particle: random colour/offset draws
+          ignore=("dist", "speed", "count"),   # jukebox note particle: random colour/offset draws
+          event_known=('"event": 2001', "block-break level events of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
 
 
 def itms10_armor_equip(S):

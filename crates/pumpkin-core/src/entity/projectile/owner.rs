@@ -143,9 +143,10 @@ impl ProjectileOwner {
         self.owner.set(owner);
     }
 
-    /// Vanilla `checkLeftOwner`, once per tick before moving.
-    pub fn check_left_owner(&self, projectile: &Entity) {
-        // Vanilla `Projectile.tick` start: the first tick emits `PROJECTILE_SHOOT` (vibration frequency 3) at the projectile.
+    /// Vanilla `Projectile.tick` start: the first tick emits `PROJECTILE_SHOOT` (vibration frequency 3) at the
+    /// projectile's current position. `AbstractArrow.tick` runs its movement before `super.tick`, so arrows call this
+    /// after moving (see `ArrowEntity::tick`).
+    pub fn emit_shoot_once(&self, projectile: &Entity) {
         if !self.has_been_shot.swap(true, Relaxed) {
             let world = projectile.world.load();
             let owner = self.owner.get(&world);
@@ -157,6 +158,16 @@ impl ProjectileOwner {
                 },
             );
         }
+    }
+
+    /// Vanilla `checkLeftOwner`, once per tick before moving (preceded by the first-tick shoot event).
+    pub fn check_left_owner(&self, projectile: &Entity) {
+        self.emit_shoot_once(projectile);
+        self.update_left_owner(projectile);
+    }
+
+    /// Vanilla `checkLeftOwner` without the shoot event.
+    pub fn update_left_owner(&self, projectile: &Entity) {
         if self.left_owner.load(Relaxed) {
             return;
         }

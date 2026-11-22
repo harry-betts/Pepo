@@ -41,7 +41,7 @@ impl JukeboxBlock {
 
     /// Drops the record from the jukebox - matches vanilla's `JukeboxBlockEntity.dropRecord()`
     /// Spawns item at (pos + 0.5, pos + 1.01, pos + 0.5) with horizontal random offset
-    fn drop_record(position: &BlockPos, world: &Arc<World>) {
+    pub(crate) fn drop_record(position: &BlockPos, world: &Arc<World>) {
         if let Some(block_entity) = world.get_block_entity(position)
             && let Some(jukebox_entity) = block_entity.as_any().downcast_ref::<JukeboxBlockEntity>()
         {

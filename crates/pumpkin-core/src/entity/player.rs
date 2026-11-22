@@ -1653,8 +1653,8 @@ impl Player {
         {
             let stack = &item_stack;
             if stack.is_empty() {
-                // Vanilla fist: base_attack_speed = -2.4
-                add_speed = -2.4;
+                // Vanilla fist: no modifier, the player's `attack_speed` attribute stays at its base 4.0 (full strength
+                // after 5 ticks; the old -2.4 here was the iron sword's modifier: prog04 hits 10 ticks apart did 0.76)
             } else if let Some(modifiers) = stack.get_data_component::<AttributeModifiersImpl>() {
                 // Only attack speed is read from the item here.
                 // Attack damage is already  part of `base_damage` via the held item's live

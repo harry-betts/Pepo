@@ -302,7 +302,17 @@ def pick_samples(anvil, chunks, cand):
     return out
 
 
-def compare_regions(anvil, ref_dir, got_dir, cand):
+GROWTH = ("minecraft:kelp", "minecraft:kelp_plant", "minecraft:cave_vines", "minecraft:cave_vines_plant")
+GROWTH_NEIGHBOURS = GROWTH + ("minecraft:water", "minecraft:air", "minecraft:cave_air")
+
+
+def _is_growth_diff(x, y):
+    """A kelp / cave vines column that a server grew by one block (random tick) while it held the world."""
+    bx, by = x.split("[")[0], y.split("[")[0]
+    return bx in GROWTH_NEIGHBOURS and by in GROWTH_NEIGHBOURS and (bx in GROWTH or by in GROWTH)
+
+
+def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False):
     """-> (cases, mismatches, detail list); one case per candidate chunk."""
     ref = anvil.read_dimension_chunks(ref_dir)
     try:
@@ -323,6 +333,8 @@ def compare_regions(anvil, ref_dir, got_dir, cand):
             if sa != sb:
                 for i in range(4096):
                     if sa[i] != sb[i]:
+                        if growth_ok and _is_growth_diff(sa[i], sb[i]):
+                            continue
                         n += 1
                         if len(examples) < 6:      # section y, index = (y*16 + z)*16 + x
                             examples.append(f"({c[0] * 16 + (i & 15)},{y * 16 + (i >> 8)},{c[1] * 16 + ((i >> 4) & 15)}) {sa[i]} / {sb[i]}")

@@ -1102,7 +1102,7 @@ impl MobEntity {
         entity
             .world
             .load()
-            .get_light_level_dependent_magic_value(&entity.get_eye_pos().to_block_pos())
+            .get_light_level_dependent_magic_value(&pumpkin_util::math::position::BlockPos::floored_v(entity.get_eye_pos()))
             >= DAYLIGHT_BRIGHTNESS
     }
 

@@ -114,6 +114,10 @@ def move01_fluids_columns_effects(S):
     S.record(lava, "Fire", "Health", tol=0.0)
     S.watch(S.bots[0][0], pool, "pos", tol=1e-3)
     S.watch(S.bots[0][0], flow, "pos", "motion", tol=1e-3)
+    # round 19 diagnostics (move01 Air): the block of every shaft cell per tick, to see when the eye cell turns into a bubble column
+    for bx in (-3, 0):
+        S.watch(S.bots[0][0], None, *[S.blk(bx, by, 1) for by in range(0, 7)], mode="tick",
+                known="PROBE (round 19): bubble column cells per tick vs the pigs' Air")
 
 
 # ================================================================================================ MOVE-02

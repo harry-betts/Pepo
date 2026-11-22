@@ -3408,7 +3408,7 @@ impl LivingEntity {
             && entity
                 .world
                 .load()
-                .get_block(&entity.get_eye_pos().to_block_pos())
+                .get_block(&BlockPos::floored_v(entity.get_eye_pos()))
                 != &Block::BUBBLE_COLUMN
         {
             if !caller.can_breathe_underwater() && !water_breathing && !nautilus_breathing {

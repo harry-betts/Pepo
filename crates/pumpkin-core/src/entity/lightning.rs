@@ -82,7 +82,7 @@ impl LightningBoltEntity {
 
     fn get_strike_position(&self) -> BlockPos {
         let pos = self.entity.pos.load();
-        Vector3::new(pos.x, pos.y - 1.0e-6, pos.z).to_block_pos()
+        pumpkin_util::math::position::BlockPos::floored_v(Vector3::new(pos.x, pos.y - 1.0e-6, pos.z))
     }
 
     fn power_lightning_rod(&self, world: &Arc<World>) {
