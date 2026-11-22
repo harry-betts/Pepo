@@ -3601,7 +3601,7 @@ impl Player {
             entity.head_yaw.store(entity.yaw.load());
         }
 
-        self.breath_manager.tick(self);
+        // `breath_manager.tick` runs inside `LivingEntity::tick` (vanilla `baseTick`, before the `hurtTime` decrement)
 
         // 26.3 has no Peaceful-only health/food regeneration in Player.aiStep; FoodData::tick covers everything.
         // (`hunger_manager` and `tick_health` run right after this, see World::tick)

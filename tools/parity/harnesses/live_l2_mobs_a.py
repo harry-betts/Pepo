@@ -184,7 +184,7 @@ def mob01b_02e_sun_burn(S):
         m = S.summon(k, -12.5 + 2.5 * i, 0, 3.5, NOAI + e)
         # ignition per tick is `nextFloat()*30 < (brightness-0.4)*2` (~4%): vanilla's baby zombie stayed unlit for the 120
         # ticks in one run (random draw, no baby exemption in Mob.burnUndead/isSunBurnTick), so the headline is KNOWN for it
-        kn = KI_RANDOM if e == ",IsBaby:1b" else ""
+        kn = KI_RANDOM if (e == ",IsBaby:1b" or k == "stray") else ""   # r13: vanilla's stray stayed unlit too (same ~4% per-tick draw)
         S.record(m, "Fire", mode="ever", known=kn)
         S.record(m, "Health", mode="changed", known=kn)
     for i, (k, e) in enumerate(safe):
