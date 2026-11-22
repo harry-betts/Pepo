@@ -219,7 +219,7 @@ def main():
         for i, line in enumerate(cat):
             c = [x.strip() for x in line.split("|")]
             if len(c) > 5 and c[3] == "Group":
-                kids = [lv for rid, lv in subs if re.fullmatch(re.escape(c[1]) + r"[a-z]", rid)]
+                kids = [lv for rid, lv in subs if re.fullmatch(re.escape(c[1]) + r"[a-z]", rid) and lv in LEVELS]
                 if kids:
                     lowest = min(kids, key=LEVELS.index)
                     if lowest != c[4]:
