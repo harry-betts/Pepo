@@ -232,16 +232,18 @@ impl EntityBase for LightningBoltEntity {
                     if hit_entity.get_entity().entity_id == entity.entity_id {
                         continue;
                     }
-                    // vanilla `LightningBolt.tick`: every alive entity in the box is struck on every tick the bolt has
-                    // `life >= 0` (a bolt has 1-3 flashes), not once per bolt; the hurt cooldown limits the damage
                     if hit_entity.get_entity().is_removed() {
                         continue;
                     }
                     let hit_id = hit_entity.get_entity().entity_id;
+                    // vanilla `LightningBolt.tick` selects `isAlive() && !hitEntities.contains(e)` (bytecode
+                    // `lambda$tick$0`): an entity is struck once per bolt, not on every flash tick
                     let first_hit = hit_guard.insert(hit_id);
+                    if !first_hit {
+                        continue;
+                    }
                     hit_entity.on_lightning_strike(hit_entity.as_ref(), self);
-                    if first_hit
-                        && let Some(player) = self.get_cause()
+                    if let Some(player) = self.get_cause()
                     {
                         {
                             let type_name = format!(

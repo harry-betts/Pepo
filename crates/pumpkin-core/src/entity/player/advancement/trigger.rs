@@ -38,6 +38,10 @@ pub enum AdvancementTrigger {
     LaunchedEyeOfEnder,
     GlowedSign,
     DealtOverkillDamage,
+    /// vanilla `PlayerHurtEntityTrigger`: the damage the player dealt (before armor) to an entity
+    PlayerHurtEntity {
+        dealt: f64,
+    },
     Bullseye,
     CuredZombieVillager,
     TradedWithVillager,
@@ -477,6 +481,14 @@ impl Player {
 
             AdvancementTrigger::GlowedSign => {
                 self.trigger_criterion_event("minecraft:item_used_on_block", |_cond| true);
+            }
+
+            AdvancementTrigger::PlayerHurtEntity { dealt } => {
+                self.trigger_criterion_event("minecraft:player_hurt_entity", |cond| match cond {
+                    CriterionConditions::PlayerHurtEntity(pred) => pred.matches(false, false, Some(dealt)),
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
             }
 
             AdvancementTrigger::DealtOverkillDamage => {

@@ -644,6 +644,11 @@ impl EntityBase for MinecartEntity {
             return;
         }
 
+        // Vanilla `OldMinecartBehavior.tick` tail: `pushAndPickupEntities()` (its result is ignored).
+        if let Some(dyn_self) = world.get_entity_by_id(entity.entity_id) {
+            let _ = dyn_self.push_entities(caller);
+        }
+
         if let MinecartKind::Hopper(minecart) = &self.kind {
             minecart.tick(&self.vehicle.entity);
         }
@@ -928,18 +933,9 @@ impl EntityBase for MinecartEntity {
     }
 
     fn move_entity(&self, caller: &dyn EntityBase, motion: Vector3<f64>) {
-        let to_position = self.vehicle.entity.pos.load().add(&motion);
+        // Vanilla `OldMinecartBehavior`: `pushAndPickupEntities` runs at the end of `tick` (after `moveAlongTrack`
+        // including the natural slowdown), see `MinecartEntity::tick`; the move itself does not push.
         self.vehicle.entity.move_entity(caller, motion);
-        let entity_id = self.vehicle.entity.entity_id;
-        let world = self.vehicle.entity.world.load().clone();
-        if let Some(dyn_self) = world.get_entity_by_id(entity_id) {
-            let should_continue = dyn_self.push_entities(caller);
-            if should_continue {
-                let current_pos = dyn_self.get_entity().pos.load();
-                let back_motion = to_position.sub(&current_pos);
-                dyn_self.get_entity().move_entity(caller, back_motion);
-            }
-        }
     }
 
     fn cast_any(&self) -> &dyn std::any::Any {
