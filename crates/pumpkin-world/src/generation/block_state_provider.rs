@@ -24,6 +24,8 @@ pub enum BlockStateProvider {
     Pillar(PillarBlockStateProvider),
     RandomizedInt(RandomizedIntBlockStateProvider),
     Rule(RuleBasedBlockStateProvider),
+    RandomBlock(RandomBlockStateProvider),
+    Rotated(RotatedBlockStateProvider),
 }
 
 impl BlockStateProvider {
@@ -40,7 +42,8 @@ impl BlockStateProvider {
             Self::DualNoise(provider) => Some(provider.get(pos)),
             Self::Pillar(provider) => Some(provider.get_with_random(random, pos)),
             Self::RandomizedInt(provider) => provider.get_for_bonemeal(random, pos),
-            Self::Rule(_) => None,
+            Self::Rule(_) | Self::Rotated(_) => None,
+            Self::RandomBlock(provider) => Some(provider.get(random)),
         }
     }
 
@@ -58,6 +61,11 @@ impl BlockStateProvider {
             Self::DualNoise(provider) => provider.get(pos),
             Self::Pillar(provider) => provider.get_with_random(random, pos),
             Self::RandomizedInt(provider) => provider.get_state_for_world(world, random, pos),
+            Self::RandomBlock(provider) => provider.get(random),
+            Self::Rotated(provider) => {
+                let direction = provider.pick_direction(random);
+                rotate_state(provider.state.get_state_for_world(world, random, pos), direction)
+            }
             Self::Rule(provider) => {
                 for rule in &provider.rules {
                     if rule.if_true.test_world(world, None, &pos) {
@@ -88,6 +96,14 @@ impl BlockStateProvider {
             Self::Pillar(provider) => provider.get_with_random(random, pos),
             Self::RandomizedInt(provider) => provider.get(random, pos, chunk, block_registry),
             Self::Rule(provider) => provider.get(block_registry, chunk, random, pos),
+            Self::RandomBlock(provider) => provider.get(random),
+            Self::Rotated(provider) => {
+                let direction = provider.pick_direction(random);
+                rotate_state(
+                    provider.state.get(random, pos, chunk, block_registry),
+                    direction,
+                )
+            }
         }
     }
 
@@ -221,6 +237,82 @@ impl RandomizedIntBlockStateProvider {
         let state = self.source.get(random, pos, chunk, block_registry);
         self.apply_property(state, random)
     }
+}
+
+/// Vanilla `RandomBlockProvider`: the default state of a random member of a block tag (`HolderSet.getRandomElement`).
+pub struct RandomBlockStateProvider {
+    pub blocks: &'static [u16],
+}
+
+impl RandomBlockStateProvider {
+    #[must_use]
+    pub fn get(&self, random: &mut RandomGenerator) -> &'static BlockState {
+        if self.blocks.is_empty() {
+            return Block::AIR.default_state;
+        }
+        let id = self.blocks[random.next_bounded_i32(self.blocks.len() as i32) as usize];
+        pumpkin_data::BlockId::new(id).map_or(Block::AIR.default_state, |id| {
+            Block::from_id(id).default_state
+        })
+    }
+}
+
+/// Vanilla `RotatedBlockProvider`: the wrapped state with its `axis` / `facing` set from a fixed or random direction.
+pub struct RotatedBlockStateProvider {
+    pub direction: Option<pumpkin_data::BlockDirection>,
+    pub state: Box<BlockStateProvider>,
+}
+
+impl RotatedBlockStateProvider {
+    /// The direction is drawn before the wrapped provider (`Optional.orElseGet(() -> Direction.getRandom(random))`).
+    pub fn pick_direction(&self, random: &mut RandomGenerator) -> pumpkin_data::BlockDirection {
+        use pumpkin_data::BlockDirection as D;
+        self.direction.unwrap_or_else(|| match random.next_bounded_i32(6) {
+            0 => D::Down,
+            1 => D::Up,
+            2 => D::North,
+            3 => D::South,
+            4 => D::West,
+            _ => D::East,
+        })
+    }
+}
+
+/// `state.trySetValue(AXIS, ..)` / `trySetValue(FACING, ..)` for a direction.
+fn rotate_state(state: &'static BlockState, direction: pumpkin_data::BlockDirection) -> &'static BlockState {
+    use pumpkin_data::BlockDirection as D;
+    use pumpkin_data::block_properties::{Axis, Facing};
+    let (axis, facing) = match direction {
+        D::Down => (Axis::Y, Facing::Down),
+        D::Up => (Axis::Y, Facing::Up),
+        D::North => (Axis::Z, Facing::North),
+        D::South => (Axis::Z, Facing::South),
+        D::West => (Axis::X, Facing::West),
+        D::East => (Axis::X, Facing::East),
+    };
+    let block = Block::from_id(state.id.to_block_id());
+    if let Some(props_source) = block.properties(state.id) {
+        let mut prop_list = props_source.to_props();
+        let mut modified = false;
+        for p in &mut prop_list {
+            match p {
+                pumpkin_data::Property::Axis(a) => {
+                    *a = axis;
+                    modified = true;
+                }
+                pumpkin_data::Property::Facing(f) => {
+                    *f = facing;
+                    modified = true;
+                }
+                _ => {}
+            }
+        }
+        if modified {
+            let new_props_obj = block.from_properties(prop_list.as_slice());
+            return BlockState::from_id(new_props_obj.to_state_id(block));
+        }
+    }
+    state
 }
 
 pub struct PillarBlockStateProvider {
