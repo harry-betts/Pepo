@@ -4474,6 +4474,15 @@ impl EntityBase for LivingEntity {
             }
         }
 
+        // Vanilla `LivingEntity.baseTick` order: fire/lava (`Entity.baseTick`) and drowning damage come first, then
+        // `hurtTime--`; the damage of `aiStep` (block contact such as cactus, magma, fall landing) lands after it and keeps 10.
+        if let Some(player) = caller.get_player() {
+            player.breath_manager.tick(player);
+        }
+        if self.hurt_time.load(Relaxed) > 0 {
+            self.hurt_time.fetch_sub(1, Relaxed);
+        }
+
         self.tick_death_time();
 
         // Only tick movement if the entity is alive. This prevents a dead "corpse"
@@ -4808,9 +4817,6 @@ impl EntityBase for LivingEntity {
             }
         }
 
-        if self.hurt_time.load(Relaxed) > 0 {
-            self.hurt_time.fetch_sub(1, Relaxed);
-        }
         // Vanilla decrements a `ServerPlayer`'s `damageCooldownTime` in `ServerPlayer.tick` (the level's entity tick,
         // see `Player::tick`), not in `LivingEntity.aiStep`.
         if !is_player && self.hurt_cooldown.load(Relaxed) > 0 {

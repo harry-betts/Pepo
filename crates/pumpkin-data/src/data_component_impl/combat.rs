@@ -47,14 +47,127 @@ impl Hash for Modifier {
 pub struct AttributeModifiersImpl {
     pub attribute_modifiers: Cow<'static, [Modifier]>,
 }
+fn intern_modifier_id(id: &str) -> &'static str {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+    static IDS: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let mut ids = IDS
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(existing) = ids.get(id) {
+        return existing;
+    }
+    let leaked: &'static str = Box::leak(id.to_owned().into_boxed_str());
+    ids.insert(leaked);
+    leaked
+}
+
+const fn operation_name(operation: Operation) -> &'static str {
+    match operation {
+        Operation::AddValue => "add_value",
+        Operation::AddMultipliedBase => "add_multiplied_base",
+        Operation::AddMultipliedTotal => "add_multiplied_total",
+    }
+}
+
+const fn slot_name(slot: &crate::AttributeModifierSlot) -> &'static str {
+    use crate::AttributeModifierSlot as S;
+    match slot {
+        S::Any => "any",
+        S::MainHand => "mainhand",
+        S::OffHand => "offhand",
+        S::Hand => "hand",
+        S::Feet => "feet",
+        S::Legs => "legs",
+        S::Chest => "chest",
+        S::Head => "head",
+        S::Armor => "armor",
+        S::Body => "body",
+        S::Saddle => "saddle",
+    }
+}
+
+fn read_modifier(entry: &NbtTag) -> Option<Modifier> {
+    use crate::AttributeModifierSlot as S;
+    let entry = entry.extract_compound()?;
+    let name = entry.get_string("type")?;
+    let name = name.strip_prefix("minecraft:").unwrap_or(name);
+    let attribute = Attributes::ALL
+        .iter()
+        .find(|attribute| attribute.name.strip_prefix("minecraft:").unwrap_or(attribute.name) == name)?;
+    let id = entry.get_string("id")?;
+    let amount = match entry.get("amount")? {
+        NbtTag::Double(v) => *v,
+        NbtTag::Float(v) => f64::from(*v),
+        NbtTag::Int(v) => f64::from(*v),
+        NbtTag::Short(v) => f64::from(*v),
+        NbtTag::Byte(v) => f64::from(*v),
+        NbtTag::Long(v) => *v as f64,
+        _ => return None,
+    };
+    let operation = entry.get_string("operation")?;
+    let operation = match operation.strip_prefix("minecraft:").unwrap_or(operation) {
+        "add_value" => Operation::AddValue,
+        "add_multiplied_base" => Operation::AddMultipliedBase,
+        "add_multiplied_total" => Operation::AddMultipliedTotal,
+        _ => return None,
+    };
+    let slot = match entry.get_string("slot").unwrap_or("any") {
+        "any" => S::Any,
+        "mainhand" => S::MainHand,
+        "offhand" => S::OffHand,
+        "hand" => S::Hand,
+        "feet" => S::Feet,
+        "legs" => S::Legs,
+        "chest" => S::Chest,
+        "head" => S::Head,
+        "armor" => S::Armor,
+        "body" => S::Body,
+        "saddle" => S::Saddle,
+        _ => return None,
+    };
+    Some(Modifier {
+        r#type: attribute,
+        id: intern_modifier_id(id),
+        amount,
+        operation,
+        slot,
+    })
+}
+
 impl AttributeModifiersImpl {
-    pub const fn read_data(_data: &NbtTag) -> Option<Self> {
+    /// Vanilla `ItemAttributeModifiers.CODEC`: a list of entries (`type`, `id`, `amount`, `operation`, optional
+    /// `slot`), also accepted as `{modifiers: [...]}`.
+    pub fn read_data(data: &NbtTag) -> Option<Self> {
+        let list = match data {
+            NbtTag::List(list) => list.as_slice(),
+            NbtTag::Compound(compound) => compound.get_list("modifiers")?,
+            _ => return None,
+        };
+        let modifiers = list.iter().map(read_modifier).collect::<Option<Vec<_>>>()?;
         Some(Self {
-            attribute_modifiers: Cow::Borrowed(&[]),
+            attribute_modifiers: Cow::Owned(modifiers),
         })
     }
 }
 impl DataComponentImpl for AttributeModifiersImpl {
+    fn write_data(&self) -> NbtTag {
+        NbtTag::List(
+            self.attribute_modifiers
+                .iter()
+                .map(|modifier| {
+                    let mut entry = NbtCompound::new();
+                    entry.put_string("type", modifier.r#type.name.to_string());
+                    entry.put_string("id", modifier.id.to_string());
+                    entry.put_double("amount", modifier.amount);
+                    entry.put_string("operation", operation_name(modifier.operation).to_string());
+                    entry.put_string("slot", slot_name(&modifier.slot).to_string());
+                    NbtTag::Compound(entry)
+                })
+                .collect(),
+        )
+    }
     default_impl!(AttributeModifiers);
 }
 

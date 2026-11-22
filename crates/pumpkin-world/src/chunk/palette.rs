@@ -311,23 +311,20 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
         }
     }
 
-    /// Builds the container the way vanilla fills a biome section (`LevelChunkSection.fillBiomesFromNoise`: a container
-    /// `recreate()`d with the registry default (plains) as its first palette entry, then x, y, z loops with one `set` per
-    /// cell). The palette therefore lists the default first (even when no cell uses it), then every other value in the
-    /// order it was first set; vanilla never removes an entry. The `chunks_biomes` and chunk packets expose that order.
-    /// A section whose cells all equal one value stays a single-value container.
-    pub(crate) fn from_fn_xyz_insertion(
-        default: V,
-        mut value_at: impl FnMut(usize, usize, usize) -> V,
-    ) -> Self {
+    /// Palette order of a vanilla biome section as the server sends it (`chunks_biomes`, chunk packets). Measured on 72
+    /// vanilla sections (r14 `data07`): the palette lists the values in first-seen order when the cells are visited x
+    /// ascending, y ascending, z DESCENDING, with no unused entry (a default-plains-first model failed: the first entry
+    /// was a snowy biome). A section whose cells all equal one value stays a single-value container.
+    pub(crate) fn from_fn_xyz_insertion(mut value_at: impl FnMut(usize, usize, usize) -> V) -> Self {
+        let default = value_at(0, 0, 0);
         let mut cube = Box::new([[[default; DIM]; DIM]; DIM]);
-        let mut palette: Vec<V> = vec![default];
-        let mut counts: Vec<u16> = vec![0];
+        let mut palette: Vec<V> = Vec::new();
+        let mut counts: Vec<u16> = Vec::new();
         let mut first = None;
         let mut uniform = true;
         for x in 0..DIM {
             for y in 0..DIM {
-                for z in 0..DIM {
+                for z in (0..DIM).rev() {
                     let v = value_at(x, y, z);
                     cube[y][z][x] = v;
                     match first {
