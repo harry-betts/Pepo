@@ -204,7 +204,7 @@ impl Player {
                 }
             }
 
-            if std::env::var_os("PARITY_TRACE").is_some() {
+            if crate::parity_trace() {
                 eprintln!(
                     "[PARITY_TRACE adv] {} {trigger_type} listeners={} matched={:?}",
                     self.gameprofile.name,

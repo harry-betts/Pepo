@@ -4485,16 +4485,21 @@ impl Player {
             return statistics::CustomStatistic::WalkOnWaterOneCm;
         }
 
+        // vanilla `checkMovementStatistics`: walking, sneaking and sprinting are `onGround` branches; an airborne move
+        // is `fly_one_cm` (horizontal distance, only above 25 cm)
+        if !entity.on_ground.load(Ordering::Relaxed) {
+            if entity.velocity.load().y < -0.005 {
+                return statistics::CustomStatistic::FallOneCm;
+            }
+            return statistics::CustomStatistic::FlyOneCm;
+        }
+
         if entity.sneaking.load(Ordering::Relaxed) {
             return statistics::CustomStatistic::CrouchOneCm;
         }
 
         if entity.sprinting.load(Ordering::Relaxed) {
             return statistics::CustomStatistic::SprintOneCm;
-        }
-
-        if !entity.on_ground.load(Ordering::Relaxed) && entity.velocity.load().y < -0.005 {
-            return statistics::CustomStatistic::FallOneCm;
         }
 
         statistics::CustomStatistic::WalkOneCm
@@ -5704,6 +5709,10 @@ impl Player {
     /// Vanilla `ServerPlayer.doTick`: the `health`, `food`, `air`, `armor`, `xp` and `level` scoreboard criteria follow
     /// the player's values (health is `ceil`).
     fn update_tick_scoreboard_criteria(&self) {
+        // nothing to do (no lock, no stat reads) until an objective with one of these criteria was ever created
+        if !crate::world::scoreboard::stat_criterion_possible() {
+            return;
+        }
         let world = self.world();
         let mut scoreboard = world
             .scoreboard

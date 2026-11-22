@@ -407,6 +407,19 @@ impl CommandExecutor for PlaceStructureExecutor {
                     ),
                     _ => None,
                 };
+                // vanilla `OceanMonumentStructure.findGenerationPoint` keeps the surrounding-biome check under `/place`
+                // (stru12 `lp40`: vanilla refuses the candidate monument chunk, Pumpkin placed it)
+                if key == StructureKeys::Monument
+                    && let pumpkin_world::generation::generator::WorldGenerator::Noise(noise_gen) = &*world_gen
+                    && !pumpkin_world::generation::structure::structures::ocean_monument::place_surrounding_biomes_valid(
+                        noise_gen,
+                        block_pos.0.x >> 4,
+                        block_pos.0.z >> 4,
+                    )
+                {
+                    return Err(STRUCTURE_INVALID
+                        .create_without_context(TextComponent::text(structure_name.clone())));
+                }
 
                 let position = pumpkin_world::generation::structure::generate_structure_position(
                     &key,

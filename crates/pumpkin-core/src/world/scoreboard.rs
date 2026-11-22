@@ -1208,6 +1208,17 @@ pub struct ScoreboardObjective {
     pub criterion: String,
 }
 
+/// Set (and never cleared) once any objective with a player-stat criterion (`health`, `food`, `air`, `armor`, `xp`,
+/// `level`) has been created: lets `Player::tick_health` skip the scoreboard lock and the stat reads on servers that
+/// never used those criteria.
+static STAT_CRITERION_USED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether an objective with a player-stat criterion may exist.
+#[must_use]
+pub fn stat_criterion_possible() -> bool {
+    STAT_CRITERION_USED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl ScoreboardObjective {
     #[must_use]
     pub fn new(
@@ -1217,13 +1228,17 @@ impl ScoreboardObjective {
         number_format: Option<NumberFormat>,
         criterion: impl Into<String>,
     ) -> Self {
+        let criterion = criterion.into();
+        if matches!(criterion.as_str(), "health" | "food" | "air" | "armor" | "xp" | "level") {
+            STAT_CRITERION_USED.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         Self {
             name: name.into(),
             display_name,
             display_auto_update: false,
             render_type,
             number_format,
-            criterion: criterion.into(),
+            criterion,
         }
     }
 }

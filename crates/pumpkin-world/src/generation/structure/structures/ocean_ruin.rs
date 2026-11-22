@@ -484,35 +484,14 @@ impl OceanRuinPiece {
 
         new_y
     }
-}
-
-impl StructurePieceBase for OceanRuinPiece {
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-
-    fn get_structure_piece(&self) -> &StructurePiece {
-        &self.piece
-    }
-
-    fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
-        &mut self.piece
-    }
-
-    fn translate(&mut self, x: i32, y: i32, z: i32) {
-        self.piece.translate(x, y, z);
-        self.template_position += Vector3::new(x, y, z);
-    }
 
     #[allow(clippy::too_many_lines)]
-    fn place(
+    fn place_blocks(
         &mut self,
         chunk: &mut ProtoChunk,
-        _block_registry: &dyn WorldPortalExt,
-        _random: &mut RandomGenerator,
         seed: i64,
         chunk_box: &BlockBox,
-    ) {
+    ) -> std::collections::HashSet<(i32, i32, i32)> {
         let height = chunk.get_top_y(
             &HeightMap::OceanFloorWg,
             self.template_position.x,
@@ -541,6 +520,9 @@ impl StructurePieceBase for OceanRuinPiece {
         let mut placed_positions: std::collections::HashSet<(i32, i32, i32)> =
             std::collections::HashSet::new();
         let mut flowing_liquids: Vec<Vector3<i32>> = Vec::new();
+        // placed blocks whose own fluid state is a source: not an adjacent source for the second pass
+        let mut source_positions: std::collections::HashSet<(i32, i32, i32)> =
+            std::collections::HashSet::new();
 
         for (block_idx, block) in self.template.blocks.iter().enumerate() {
             let palette_entry = &self.template.palette[block.state as usize];
@@ -715,6 +697,9 @@ impl StructurePieceBase for OceanRuinPiece {
                 state = waterlogged_state;
             }
             placed_positions.insert((world_pos.x, world_pos.y, world_pos.z));
+            if crate::generation::structure::template::water_kind(state.id) == 2 {
+                source_positions.insert((world_pos.x, world_pos.y, world_pos.z));
+            }
 
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
 
@@ -769,7 +754,7 @@ impl StructurePieceBase for OceanRuinPiece {
                     let has_source = DIRECTIONS.iter().any(|(dx, dy, dz)| {
                         let adjacent = Vector3::new(pos.x + dx, pos.y + dy, pos.z + dz);
                         chunk_box.contains_pos(&adjacent)
-                            && !placed_positions.contains(&(adjacent.x, adjacent.y, adjacent.z))
+                            && !source_positions.contains(&(adjacent.x, adjacent.y, adjacent.z))
                             && crate::generation::structure::template::water_kind(
                                 chunk.get_block_state(&adjacent),
                             ) == 2
@@ -788,11 +773,53 @@ impl StructurePieceBase for OceanRuinPiece {
             }
         }
 
+        placed_positions
+    }
+}
+
+impl StructurePieceBase for OceanRuinPiece {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn get_structure_piece(&self) -> &StructurePiece {
+        &self.piece
+    }
+
+    fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
+        &mut self.piece
+    }
+
+    fn translate(&mut self, x: i32, y: i32, z: i32) {
+        self.piece.translate(x, y, z);
+        self.template_position += Vector3::new(x, y, z);
+    }
+
+    fn place(
+        &mut self,
+        chunk: &mut ProtoChunk,
+        _block_registry: &dyn WorldPortalExt,
+        _random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) {
+        let placed = self.place_blocks(chunk, seed, chunk_box);
         // Vanilla `StructureTemplate.placeInWorld` shape pass (`knownShape` is false for the ocean ruins).
         crate::generation::structure::template::shape::update_shapes_after_placement(
-            chunk,
-            &placed_positions,
-            chunk_box,
+            chunk, &placed, chunk_box,
         );
+    }
+
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        _block_registry: &dyn WorldPortalExt,
+        _random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        let placed = self.place_blocks(cache.get_center_chunk_mut(), seed, chunk_box);
+        crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
+        true
     }
 }

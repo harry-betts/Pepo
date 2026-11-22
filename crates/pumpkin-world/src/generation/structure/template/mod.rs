@@ -463,7 +463,9 @@ pub fn place_template_with_seed(
         }
 
         placer.set_block_state(&Vector3::new(wx, wy, wz), state);
-        if apply_waterlogging {
+        // vanilla keeps a list of the placed blocks whose own fluid state is a source (`state.getFluidState().isSource()`): only
+        // those are not counted as the adjacent source of the flowing-water second pass
+        if apply_waterlogging && water_kind(state.id) == 2 {
             placed_positions.insert((wx, wy, wz));
         }
 

@@ -459,7 +459,8 @@ def biom01_lightning_effects(S):
         S.cmd(H + f"summon lightning_bolt ~{x} ~ ~{z + 5}", tick=4)
     S.block(-12, -1, -6, "oak_planks")
     S.cmd(H + "summon lightning_bolt ~-12 ~ ~-6", tick=4)
-    S.summon("item", 18.5, 0, 5.5, 'Item:{id:"minecraft:diamond",count:1},PickupDelay:32767s,Motion:[0.0d,0.0d,0.0d]')
+    dia = S.summon("item", 18.5, 0, 5.5, 'Item:{id:"minecraft:diamond",count:1},PickupDelay:32767s,Motion:[0.0d,0.0d,0.0d]')
+    S.record(dia, "Health", "Fire", mode="seq", known="PROBE (round 26): does the lightning strike reach the diamond (Health 5 -> 0 / removal)?")
     S.cmd(H + "summon lightning_bolt ~18 ~ ~5", tick=4)
     S.record(cow, "Health", "Fire", mode="final", tol=0.01)
     ps = [probe(S, i, x=-6.5, z=-1.5) for i in range(8)]
