@@ -1,0 +1,432 @@
+"""Live L3 menu traces (vanilla 26.3 server vs Pumpkin, bots): click validation (MENU-01b), carried/cursor sync and quick-craft
+drags (MENU-01c), equipment broadcast (MENU-01d), creative slots and pick block (MENU-02), a crafting table flow (MENU-03), furnace
+fuel remainders (MENU-04), anvil / grindstone / stonecutter / loom flows (MENU-05), seeded loot chests and lid events (MENU-06),
+hand swaps and attribute refresh (MENU-09) and remote changes / auto close (MENU-10). Same DSL as live_l2_items.py
+(`tools/parity/live_lib.py`); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`. NOT RUN when written (code-only round).
+Menu slots: player inventory menu 5-8 armor, 9-35 main, 36-44 hotbar, 45 offhand; crafting table 0 result, 1-9 grid, 10-36 main,
+37-45 hotbar; furnace/blast 0 input, 1 fuel, 2 output, 3-29 main, 30-38 hotbar; anvil 0/1 input, 2 result, 3-29 main, 30-38 hotbar;
+grindstone same; stonecutter 0 input, 1 result, 2-28 main, 29-37 hotbar; loom 0 banner, 1 dye, 2 pattern, 3 result, 4-30 main,
+31-39 hotbar; chest (3 rows) 0-26 / 27-53 / 54-62."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_lib as L  # noqa: E402
+
+NAME = "live_l3_menu"
+AREA = "L3 menu traces: click validation, cursor sync, creative, crafting flow, furnace remainders, station flows, loot chests (live, bot)"
+
+RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
+EV = dict(events=("open_screen", "container_set_content", "container_set_slot", "container_close", "set_cursor_item"),
+          event_ignore=("state",))
+D1 = "D1: random draw (furnace xp fraction / grindstone xp / anvil break)"
+D60 = "D60: wire-equivalent encoding"
+
+
+def _name(S, bot):
+    return bot.label[:-len(str(S.idx))]
+
+
+def give(S, bot, slot, item, tick=1):
+    S.cmd(f"item replace entity {{bot:{_name(S, bot)}}} {slot} with {item}", tick=tick)
+
+
+def floor(S, x0=-12, z0=-8, x1=12, z1=8):
+    S.extent = (-32, -32, 32, 32)
+    S.fill(x0, -1, z0, x1, -1, z1, "stone")
+
+
+def click(S, bot, tick, slot, button=0, mode=0):
+    S.at(tick, lambda T: T.bot(bot).container_click(slot, button, mode))
+
+
+def use_on(S, bot, tick, x, y, z, face=1):
+    X, Y, Z = S.abs(x, y, z)
+    S.at(tick, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face)))
+
+
+def close(S, bot, tick):
+    S.at(tick, lambda T: T.bot(bot).close_container())
+
+
+def button(S, bot, tick, btn):
+    def go(T):
+        from proto import W
+        b = T.bot(bot)
+        b.send("container_button_click", W().varint(b.open_container_id()).varint(btn).bytes())
+    S.at(tick, go)
+
+
+def raw_click(S, bot, tick, state, slot, button=0, mode=0, container=None):
+    """`container_click` with an explicit (possibly stale) state id; container None = the menu open at that tick."""
+    def go(T):
+        from proto import W
+        b = T.bot(bot)
+        cid = b.open_container_id() if container is None else container
+        b.send("container_click", W().varint(cid).varint(state).i16(slot).u8(button & 0xFF)
+               .varint(mode).varint(0).bool(False).bytes())
+    S.at(tick, go)
+
+
+def U(h):
+    return L.hyphen(h.uuid)
+
+
+def inv_watch(S, bot, slots):
+    S.record(bot, "Inventory")
+    S.watch(bot, None, "held", *[f"slot.{n}" for n in slots], **EV)
+
+
+# ------------------------------------------------------------------------------------------------ MENU-01b
+def menu01_click_validation(S):
+    """MENU-01b: `container_click` validation in an open chest: a click on slot 99 (outside the menu) and slot -5, button 2 and 3 in
+    pickup mode, a swap with hotbar key 12 (invalid), a clone click in survival (needs creative), a throw-all with a stale state id,
+    a stale-state pickup, a click on window id 77 (unknown) and, after the garbage, one valid pickup and place. Compared: window ids,
+    container_set_slot/content resyncs (state ids ignored) and the inventory."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mv", 0.5, 0, 0.5)
+    S.block(1, 0, 3, 'chest[facing=north,type=single]{Items:[{Slot:0b,id:"minecraft:stone",count:30},'
+                     '{Slot:1b,id:"minecraft:dirt",count:12},{Slot:13b,id:"minecraft:apple",count:5}]}')
+    give(S, bot, "hotbar.0", "oak_log 8")
+    use_on(S, bot, 3, 1, 0, 3, 2)
+    garbage = [(99, 0, 0), (-5, 0, 0), (0, 2, 0), (0, 3, 0), (0, 12, 2), (1, 0, 3), (13, 1, 4)]
+    for i, (slot, btn, mode) in enumerate(garbage):
+        click(S, bot, 6 + i, slot, btn, mode)
+    raw_click(S, bot, 14, 4242, 1, 0, 0)
+    raw_click(S, bot, 15, 0, 0, 0, 0, container=77)
+    click(S, bot, 17, 1)
+    click(S, bot, 18, 5)
+    click(S, bot, 19, 5, 1)
+    close(S, bot, 21)
+    inv_watch(S, bot, (9, 10, 11, 36, 37))
+
+
+# ------------------------------------------------------------------------------------------------ MENU-01c
+def menu01_cursor_drag_sync(S):
+    """MENU-01c: cursor and slot synchronisation in the player inventory menu: pick up a stack (carried item), right-click one
+    onto an empty slot, a left quick-craft drag of the carried stone over three main slots, a right drag over two slots,
+    a double-click collect (pickup all) gathering the stone stacks, a swap with hotbar key 1, an offhand swap (key 40), a
+    throw of one and a stack, and a click outside with the cursor. Cursor (set_cursor_item), slot packets (state ids ignored)
+    and the inventory each tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mc", 0.5, 0, 0.5)
+    give(S, bot, "hotbar.0", "stone 64")
+    give(S, bot, "hotbar.1", "stone 20")
+    give(S, bot, "hotbar.2", "apple 5")
+    give(S, bot, "inventory.0", "stone 30")
+    give(S, bot, "inventory.1", "apple 3")
+    steps = [(36, 0, 0), (12, 1, 0),                                      # pick up 64 stone; put one into slot 12
+             (-999, 0, 5), (10, 1, 5), (11, 1, 5), (13, 1, 5), (-999, 2, 5),     # left drag over 10, 11, 13
+             (-999, 4, 5), (14, 5, 5), (15, 5, 5), (-999, 6, 5),                  # right drag over 14, 15
+             (9, 0, 6),                                                            # pickup all of the stone type
+             (9, 0, 0), (37, 1, 2), (38, 40, 2), (39, 0, 4), (39, 1, 4), (-999, 0, 0), (-999, 1, 0)]
+    for i, (slot, btn, mode) in enumerate(steps):
+        click(S, bot, 4 + 2 * i, slot, btn, mode)
+    inv_watch(S, bot, (9, 10, 11, 12, 13, 14, 15, 36, 37, 38, 39, 45))
+
+
+# ------------------------------------------------------------------------------------------------ MENU-01d
+def menu01_equipment_broadcast(S):
+    """MENU-01d: equipment changes seen by another player: an observer joins first; the worker moves armor into the four armor
+    slots by menu clicks (pick up, place), swaps the offhand with `F` and a swap click (key 40), selects other hotbar slots
+    (main hand change) and drops the held item. The observer's view of equipment.mainhand/offhand/head/chest/legs/feet and its
+    equipment packets every tick."""
+    S.rules(**RULES)
+    floor(S)
+    obs = S.bot("Mo", 4.5, 0, 0.5)
+    w = S.bot("Mw", 0.5, 0, 0.5)
+    for i, it in enumerate(["iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots", "shield", "iron_sword", "apple 3"]):
+        give(S, w, f"hotbar.{i}", it)
+    for i, slot in enumerate((36, 37, 38, 39)):
+        click(S, w, 4 + 4 * i, slot, 0, 0)
+        click(S, w, 6 + 4 * i, 5 + i, 0, 0)
+    t = 22
+    S.at(t, lambda T: T.bot(w).hotbar(4))
+    S.at(t + 2, lambda T: T.bot(w).swap_hands())
+    S.at(t + 4, lambda T: T.bot(w).hotbar(5))
+    click(S, w, t + 6, 41, 40, 2)
+    S.at(t + 8, lambda T: T.bot(w).hotbar(6))
+    S.at(t + 10, lambda T: T.bot(w).drop())
+    S.at(t + 12, lambda T: T.bot(w).drop(stack=True))
+    for sl in ("mainhand", "offhand", "head", "chest", "legs", "feet"):
+        S.watch(obs, w, f"equipment.{sl}")
+    S.watch(obs, None, events=("set_equipment",))
+    S.record(w, "Inventory", "equipment")
+
+
+# ------------------------------------------------------------------------------------------------ MENU-02
+def menu02_creative_slots(S):
+    """MENU-02: creative inventory packets: stone x64 into a hotbar slot, an over-stacked count 100 (rejected), an item with count
+    0 (cleared slot), an armor slot and the offhand, a drop through slot -1 (item entity spawns), clearing a slot, and pick block
+    (`pick_item_from_block`) on a named chest with and without block entity data, on stone, bedrock and air. Inventory slots
+    and slot packets every tick; the dropped item's presence."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Cc", 0.5, 0, 0.5, gamemode="creative")
+    S.block(-2, 0, 3, 'chest[facing=north]{CustomName:\'"Named"\',Items:[{Slot:0b,id:"minecraft:stone",count:3}]}')
+    S.block(0, 0, 3, "stone")
+    S.block(2, 0, 3, "bedrock")
+    X, Y, Z = S.abs(0, 0, 3)
+    steps = [lambda b: b.set_creative_slot(36, "stone", 64), lambda b: b.set_creative_slot(37, "stone", 100),
+             lambda b: b.set_creative_slot(38, "apple", 0), lambda b: b.set_creative_slot(6, "iron_chestplate"),
+             lambda b: b.set_creative_slot(45, "shield"), lambda b: b.set_creative_slot(-1, "apple", 3),
+             lambda b: b.set_creative_slot(36, None), lambda b: b.pick_block(X - 2, Y, Z, False),
+             lambda b: b.pick_block(X - 2, Y, Z, True), lambda b: b.pick_block(X, Y, Z, False),
+             lambda b: b.pick_block(X + 2, Y, Z, False), lambda b: b.pick_block(X + 1, Y + 3, Z, False)]
+    for i, f in enumerate(steps):
+        S.at(3 + 2 * i, lambda T, f=f: f(T.bot(bot)))
+    inv_watch(S, bot, (36, 37, 38, 39, 40, 6, 45))
+    S.watch(bot, "item#1", "present", mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ MENU-03
+def menu03_crafting_table_flow(S):
+    """MENU-03: crafting table menu flow: four logs placed in a grid slot and shift-clicked out as planks (repeated crafting), planks
+    placed one per slot with right clicks into a crafting table recipe (result taken to the cursor and put down), a stone pickaxe
+    shape (cobblestone row + two sticks, shift-click result), two damaged iron pickaxes combined (repair recipe), a result click
+    while the cursor holds another item (refused), and the menu closed with ingredients left in the grid (returned to the inventory).
+    Inventory, result slot and slot packets (state ids ignored) every tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mf", 0.5, 0, 0.5)
+    S.block(1, 0, 2, "crafting_table")
+    give(S, bot, "container.0", "oak_log 4")           # menu 10
+    give(S, bot, "container.1", "stick 4")             # 11
+    give(S, bot, "container.2", "iron_ingot 3")        # 12
+    give(S, bot, "container.3", "cobblestone 3")       # 13
+    give(S, bot, "container.4", "oak_planks 8")        # 14
+    give(S, bot, "container.5", "iron_pickaxe[damage=100]")   # 15
+    give(S, bot, "container.6", "iron_pickaxe[damage=150]")   # 16
+    give(S, bot, "container.7", "dirt 5")              # 17
+    use_on(S, bot, 3, 1, 0, 2, 1)
+    seq = [(10, 0, 0), (1, 0, 0), (0, 0, 1),                      # logs -> grid -> shift-click planks out
+           (14, 0, 0), (1, 1, 0), (2, 1, 0), (4, 1, 0), (5, 1, 0), (0, 0, 0), (38, 0, 0), (14, 0, 0),   # crafting table
+           (13, 0, 0), (1, 1, 0), (2, 1, 0), (3, 1, 0), (13, 0, 0), (11, 0, 0), (5, 1, 0), (8, 1, 0), (11, 0, 0), (0, 0, 1),   # pickaxe
+           (15, 0, 0), (1, 0, 0), (16, 0, 0), (2, 0, 0), (0, 0, 0), (39, 0, 0),                          # repair
+           (17, 0, 0), (0, 0, 0), (17, 0, 0), (12, 0, 0), (1, 0, 0)]                                      # refused result, leftovers
+    for i, (slot, btn, mode) in enumerate(seq):
+        click(S, bot, 6 + i, slot, btn, mode)
+    close(S, bot, 6 + len(seq) + 2)
+    inv_watch(S, bot, (10, 11, 12, 13, 14, 15, 16, 17, 36, 37, 38, 39, 40))
+
+
+# ------------------------------------------------------------------------------------------------ MENU-04
+def menu04_furnace_fuel_remainder(S):
+    """MENU-04: fuel remainders and recipe data: a furnace and a blast furnace each filled with raw gold (xp 1.0, integral) and a
+    lava bucket as fuel (the burning fuel runs out at tick 5; the next item consumes the bucket and leaves an empty bucket in the fuel
+    slot); the first smelted ingot appears 10 ticks in; the bot opens each, shift-clicks the output (xp on take), clicks the fuel
+    slot and closes. Inventory, XpTotal and the menu data packets (burn / cook progress) every tick."""
+    S.rules(**RULES)
+    floor(S)
+    a = S.bot("Fa", -2.5, 0, 0.5)
+    b = S.bot("Fb", 3.5, 0, 0.5)
+    S.block(-2, 0, 3, 'furnace[facing=north,lit=true]{Items:[{Slot:0b,id:"minecraft:raw_gold",count:3},'
+                      '{Slot:1b,id:"minecraft:lava_bucket",count:1}],cooking_time_spent:190,cooking_total_time:200,'
+                      'lit_time_remaining:5,lit_total_time:20000}')
+    S.block(4, 0, 3, 'blast_furnace[facing=north,lit=true]{Items:[{Slot:0b,id:"minecraft:raw_gold",count:3},'
+                     '{Slot:1b,id:"minecraft:lava_bucket",count:1}],cooking_time_spent:90,cooking_total_time:100,'
+                     'lit_time_remaining:5,lit_total_time:20000}')
+    for bot, bx in ((a, -2), (b, 4)):
+        use_on(S, bot, 3, bx, 0, 3, 2)
+        click(S, bot, 20, 2, 0, 1)
+        click(S, bot, 22, 1, 0, 0)
+        click(S, bot, 24, 1, 0, 0)
+        click(S, bot, 30, 2, 0, 0)
+        click(S, bot, 32, 30, 0, 0)
+        close(S, bot, 34)
+        S.record(bot, "Inventory", "XpTotal", "XpLevel")
+        S.watch(bot, None, "held", "xp", "slot.36", "slot.37", "slot.38", **{**EV, "events": EV["events"] + ("container_set_data",)})
+
+
+# ------------------------------------------------------------------------------------------------ MENU-05
+def menu05_anvil_flow(S):
+    """MENU-05 (anvil): a bot with 30 levels shift-clicks a damaged iron sword and iron ingots into the anvil, renames it
+    (`rename_item`), takes the result (levels spent, ingots consumed in the cost order), combines the repaired sword with an
+    enchanted book, then closes the menu with an item in the input slots (returned). The anvil's 12% break chance is random (not
+    observed: the bot does not watch the block). Inventory, XpLevel and the menu data packets (cost) every tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mn", 0.5, 0, 0.5)
+    S.block(1, 0, 3, "anvil[facing=north]")
+    give(S, bot, "hotbar.0", "iron_sword[damage=100]")
+    give(S, bot, "hotbar.1", "iron_ingot 5")
+    give(S, bot, "hotbar.2", "enchanted_book[stored_enchantments={sharpness:3}]")
+    give(S, bot, "hotbar.3", "iron_pickaxe[damage=30]")
+    S.cmd("xp set {bot:Mn} 30 levels", tick=1)
+    use_on(S, bot, 3, 1, 0, 3, 2)
+    click(S, bot, 6, 30, 0, 1)
+    click(S, bot, 8, 31, 0, 1)
+    S.at(10, lambda T: T.bot(bot).rename_item("Blade"))
+    click(S, bot, 12, 2, 0, 1)
+    click(S, bot, 15, 30, 0, 1)
+    click(S, bot, 17, 32, 0, 1)
+    click(S, bot, 19, 2, 0, 1)
+    click(S, bot, 22, 33, 0, 1)
+    S.at(24, lambda T: T.bot(bot).rename_item(""))
+    close(S, bot, 27)
+    S.record(bot, "Inventory", "XpLevel", "XpTotal")
+    S.watch(bot, None, "held", "xp", *[f"slot.{n}" for n in range(36, 41)],
+            **{**EV, "events": EV["events"] + ("container_set_data",)})
+
+
+def menu05_grindstone_flow(S):
+    """MENU-05 (grindstone): an enchanted sword (sharpness III, unbreaking II, a curse) goes in with shift-click, the result (curses
+    stay, other enchantments removed) is taken by shift-click; a damaged pickaxe pair is combined (repair bonus 5%); the closed menu
+    returns an item left in the inputs. The disenchant experience has a random part (D1): XpTotal is tolerated, the item flow is exact."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mg", 0.5, 0, 0.5)
+    S.block(1, 0, 3, "grindstone[face=floor,facing=north]")
+    give(S, bot, "hotbar.0", "iron_sword[enchantments={sharpness:3,unbreaking:2,binding_curse:1}]")
+    give(S, bot, "hotbar.1", "iron_pickaxe[damage=100]")
+    give(S, bot, "hotbar.2", "iron_pickaxe[damage=150]")
+    give(S, bot, "hotbar.3", "diamond_sword[enchantments={mending:1}]")
+    use_on(S, bot, 3, 1, 0, 3, 2)
+    click(S, bot, 6, 30, 0, 1)
+    click(S, bot, 8, 2, 0, 1)
+    click(S, bot, 11, 31, 0, 1)
+    click(S, bot, 13, 32, 0, 1)
+    click(S, bot, 15, 2, 0, 1)
+    click(S, bot, 18, 33, 0, 1)
+    close(S, bot, 21)
+    S.record(bot, "Inventory")
+    S.record(bot, "XpLevel", "XpTotal", mode="final", known=D1)
+    S.watch(bot, None, "held", *[f"slot.{n}" for n in range(36, 41)], **{**EV, "events": EV["events"] + ("container_set_data",)})
+
+
+def menu05_stonecutter_loom_buttons(S):
+    """MENU-05 (stonecutter, loom): bot A puts 8 stone in a stonecutter and takes three different recipes in turn (button 0, 2 and
+    5; shift-click result); bot B puts a banner and dye in a loom and selects the patterns for buttons 1, 4 and 9, taking each result
+    (a banner is a single item, so each take uses a fresh banner). Inventory, slot packets and the menu data packets."""
+    S.rules(**RULES)
+    floor(S)
+    a = S.bot("Ma", -3.5, 0, 0.5)
+    b = S.bot("Mb", 4.5, 0, 0.5)
+    S.block(-3, 0, 3, "stonecutter[facing=north]")
+    S.block(4, 0, 3, "loom[facing=north]")
+    give(S, a, "hotbar.0", "stone 8")
+    use_on(S, a, 3, -3, 0, 3, 2)
+    for i, btn in enumerate((0, 2, 5)):
+        t = 6 + 8 * i
+        if i == 0:
+            click(S, a, t, 29, 0, 1)
+        button(S, a, t + 2, btn)
+        click(S, a, t + 4, 1, 0, 1)
+    close(S, a, 32)
+    for i in range(3):
+        give(S, b, f"hotbar.{i}", "white_banner")
+    give(S, b, "hotbar.3", "red_dye 8")
+    use_on(S, b, 3, 4, 0, 3, 2)
+    for i, btn in enumerate((1, 4, 9)):
+        t = 6 + 10 * i
+        click(S, b, t, 31 + i, 0, 1)
+        if i == 0:
+            click(S, b, t + 1, 34, 0, 1)
+        button(S, b, t + 3, btn)
+        click(S, b, t + 5, 3, 0, 1)
+    close(S, b, 40)
+    for bot in (a, b):
+        S.record(bot, "Inventory")
+        S.watch(bot, None, "held", *[f"slot.{n}" for n in range(36, 41)], **{**EV, "events": EV["events"] + ("container_set_data",)})
+
+
+# ------------------------------------------------------------------------------------------------ MENU-06
+def menu06_loot_seed_chests(S):
+    """MENU-06d/MENU-06f: loot generation on first open with fixed seeds: a chest (simple dungeon table, seed 12345), a barrel (abandoned
+    mineshaft, seed 777), a shulker box (village weaponsmith, seed 5). Opened and closed in turn: the generated contents
+    (container_set_content), the lid block events and open/close sounds (pitch ignored; one tick of sound shift)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ml", 0.5, 0, 0.5)
+    S.block(-2, 0, 3, 'chest[facing=north]{LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:12345L}')
+    S.block(0, 0, 3, 'barrel[facing=up]{LootTable:"minecraft:chests/abandoned_mineshaft",LootTableSeed:777L}')
+    S.block(2, 0, 3, 'shulker_box{LootTable:"minecraft:chests/village/village_weaponsmith",LootTableSeed:5L}')
+    for i, bx in enumerate((-2, 0, 2)):
+        t = 3 + i * 14
+        use_on(S, bot, t, bx, 0, 3, 2 if bx != 0 else 1)
+        close(S, bot, t + 8)
+    S.watch(bot, None, **EV)
+    S.watch(bot, None, events=("block_event", "sound"), event_ignore=("pitch", "seed"), event_shift=1)
+
+
+# ------------------------------------------------------------------------------------------------ MENU-09
+def menu09_hand_swaps_attributes(S):
+    """MENU-09: held-item changes and attribute refresh: a netherite sword is swapped to the offhand (its attack modifiers leave with the
+    mainhand slot) and back, a stick with an armor modifier for the mainhand slot is selected, an item with an `any` slot modifier is
+    selected and moved to the offhand with `F`, the held item and a stack are dropped and the first slot re-selected. The bot's attributes
+    (armor, attack damage, speed) every tick, held/offhand slots and an observer's view of the mainhand/offhand."""
+    S.rules(**RULES)
+    floor(S)
+    obs = S.bot("Mo", 4.5, 0, 0.5)
+    w = S.bot("Mh", 0.5, 0, 0.5)
+    give(S, w, "hotbar.0", "netherite_sword")
+    give(S, w, "hotbar.1", 'stick[attribute_modifiers=[{type:"minecraft:armor",id:"parity:main",amount:5,operation:"add_value",slot:"mainhand"}]]')
+    give(S, w, "hotbar.2", 'stick 4[attribute_modifiers=[{type:"minecraft:armor_toughness",id:"parity:any",amount:2,operation:"add_value",slot:"any"}]]')
+    give(S, w, "hotbar.3", 'stick[attribute_modifiers=[{type:"minecraft:armor",id:"parity:off",amount:3,operation:"add_value",slot:"offhand"}]]')
+    plan = [("swap", 0), ("swap", 0), ("hot", 1), ("hot", 2), ("swap", 0), ("hot", 3), ("swap", 0), ("drop", 0), ("hot", 0)]
+    for i, (kind, n) in enumerate(plan):
+        t = 4 + 3 * i
+        if kind == "swap":
+            S.at(t, lambda T: T.bot(w).swap_hands())
+        elif kind == "hot":
+            S.at(t, lambda T, n=n: T.bot(w).hotbar(n))
+        else:
+            S.at(t, lambda T: T.bot(w).drop())
+            S.at(t + 1, lambda T: T.bot(w).drop(stack=True))
+    S.record(w, "attributes", "Inventory", "SelectedItemSlot")
+    S.watch(w, None, "held", "slot.36", "slot.37", "slot.38", "slot.39", "slot.45", **{"events": ("container_set_slot", "set_held_slot"),
+                                                                                       "event_ignore": ("state",)})
+    for sl in ("mainhand", "offhand"):
+        S.watch(obs, w, f"equipment.{sl}")
+
+
+# ------------------------------------------------------------------------------------------------ MENU-10
+def menu10_remote_changes(S):
+    """MENU-10: remote inventory changes and auto close: a bot with a chest open sees `/item replace block` and a hopper pulling items
+    out of that chest (slot updates), then the chest is removed (menu closes); a barrel is opened and the bot teleported 12 blocks away
+    (menu closes by distance); a chest is opened and the bot killed (menu closes with the death), respawn (random point: Pos
+    excluded). Window ids, open_screen / container_close / slot packets (state ids ignored) and the inventory every tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mr", 0.5, 0, 0.5)
+    S.block(-2, 0, 3, 'chest[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:30},{Slot:1b,id:"minecraft:dirt",count:12}]}')
+    S.block(-2, -1, 3, 'hopper[facing=down]')
+    S.block(-2, -2, 3, 'barrel[facing=up]')
+    S.block(2, 0, 3, 'barrel[facing=up]{Items:[{Slot:0b,id:"minecraft:apple",count:5}]}')
+    S.block(0, 0, 3, 'chest[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}')
+    X, Y, Z = S.abs(-2, 0, 3)
+    use_on(S, bot, 3, -2, 0, 3, 2)
+    S.cmd(f"item replace block {X} {Y} {Z} container.5 with diamond 4", tick=8)
+    S.cmd(f"setblock {X} {Y} {Z} air", tick=26)
+    use_on(S, bot, 32, 2, 0, 3, 2)
+    X2, Y2, Z2 = S.abs(0.5, 0, 15.5)
+    S.cmd(f"tp {{bot:Mr}} {X2} {Y2} {Z2}", tick=38)
+    S.cmd("tp {bot:Mr} %d %d %d" % S.abs(0.5, 0, 0.5), tick=46)
+    use_on(S, bot, 52, 0, 0, 3, 2)
+    S.cmd("kill {bot:Mr}", tick=58)
+    S.at(70, lambda T: T.bot(bot).respawn())
+    S.record(bot, "Inventory", "Health")
+    S.exclude(bot, "Pos", "respawn point search draws from the level random")
+    S.watch(bot, None, "held", "health", *[f"slot.{n}" for n in (9, 10, 11, 36, 37)], **EV)
+
+
+SCENARIOS = [
+    ("menu01_click_validation", menu01_click_validation, 26),
+    ("menu01_cursor_drag_sync", menu01_cursor_drag_sync, 46),
+    ("menu01_equipment_broadcast", menu01_equipment_broadcast, 40),
+    ("menu02_creative_slots", menu02_creative_slots, 34),
+    ("menu03_crafting_table_flow", menu03_crafting_table_flow, 60),
+    ("menu04_furnace_fuel_remainder", menu04_furnace_fuel_remainder, 40),
+    ("menu05_anvil_flow", menu05_anvil_flow, 32),
+    ("menu05_grindstone_flow", menu05_grindstone_flow, 26),
+    ("menu05_stonecutter_loom_buttons", menu05_stonecutter_loom_buttons, 45),
+    ("menu06_loot_seed_chests", menu06_loot_seed_chests, 62),
+    ("menu09_hand_swaps_attributes", menu09_hand_swaps_attributes, 38),
+    ("menu10_remote_changes", menu10_remote_changes, 80),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)

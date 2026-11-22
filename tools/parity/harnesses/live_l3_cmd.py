@@ -1,0 +1,556 @@
+"""Live L3 command traces (vanilla 26.3 server vs Pumpkin, bots), family CMD: the world-editing commands (fill modes, setblock, clone,
+fillbiome, forceload), the entity commands (ride/rotate/damage/effect/attribute/tag/enchant/give/clear/item/loot/tp/spectate),
+selector sort/limit/player-only options, `/execute` geometry (positioned/rotated/facing/align/anchored/in/on/summon) and
+conditions/stores, functions and `/schedule` (data pack), scoreboard/team/bossbar/trigger/title commands, game administration
+commands, player management (`op`/`deop`, ban list, list), `/place template` variants and data/text component edge cases.
+Every command's headline result is read back with `execute store result|success entity <probe> AbsorptionAmount` (the probe is an
+invulnerable NoAI zombie, as in live_misc3) and compared at the end of the run; entity/state effects are compared with `record`. Game
+rules carry the sentinel `players_sleeping_percentage=100` (default value) so every scenario here has its own server run.
+NOT RUN when written (code-only round): command syntax follows the 26.3 vanilla grammar as far as known; a command a server rejects
+simply stores 0 and both servers must agree."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_lib as L  # noqa: E402
+
+NAME = "live_l3_cmd"
+AREA = "L3 command traces: world editing, entity commands, selectors, execute, functions, scoreboard/team/bossbar, admin (live, bot)"
+
+RULES = dict(difficulty="normal", time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f]"
+P = "execute positioned {x0} {y0} {z0} run "
+P6 = "execute positioned {x0} {y0} {z0} positioned ~3 ~8 ~3 run "
+D1 = "D1: random draw"
+
+
+def U(h):
+    return L.hyphen(h.uuid)
+
+
+def probes(S, n):
+    """Invulnerable NoAI zombies (labels unique per scenario) whose AbsorptionAmount receives stored command results."""
+    nbt = NOAI + ",Invulnerable:1b"
+    return [S.summon("zombie", -6.5 + i % 14, 0, 6.5 + (i // 14), nbt, label=f"dp{i}_{S.idx}") for i in range(n)]
+
+
+def store(S, p, tick, expr, how="result", prefix=""):
+    """`execute store <how> entity <p> AbsorptionAmount float 1 <expr>`; the probe's final value is compared."""
+    S.cmd(f"{prefix}execute store {how} entity {U(p)} AbsorptionAmount float 1 {expr}", tick=tick)
+    S.record(p, "AbsorptionAmount", mode="final")
+
+
+def run_all(S, items, t0=3, prefix="", step=1):
+    """items: (expr, how) executed in order; returns the probes."""
+    ps = probes(S, len(items))
+    for i, (expr, how) in enumerate(items):
+        store(S, ps[i], t0 + i * step, expr, how, prefix)
+    return ps
+
+
+def nm(S, bot):
+    return bot.label[:-len(str(S.idx))]
+
+
+def give(S, bot, slot, item, tick=1):
+    S.cmd(f"item replace entity {{bot:{nm(S, bot)}}} {slot} with {item}", tick=tick)
+
+
+# ------------------------------------------------------------------------------------------------ CMD-01
+def cmd01_fill_clone_modes(S):
+    """CMD-01: `/fill` modes and limits, `/setblock` modes, `/clone` modes, `/fillbiome` and `/forceload query`, 40 m above the arena:
+    fill replace/keep/destroy/hollow/outline with block-state filters, a chest with NBT, the 32768 block limit error, setblock
+    destroy/keep and an out-of-world position, clone replace/masked/filtered/move and an overlapping clone with and without `force`,
+    fillbiome with and without a `replace` filter and an unknown biome. The stored result (changed block / biome cell count) of
+    every command and the final counts of stone, dirt and glass."""
+    S.rules(**RULES)
+    S.bot("Cw", 0.5, 0, 0.5)
+    S.extent = (-32, -32, 32, 32)
+    items = [("run fill ~ ~ ~ ~3 ~0 ~3 stone", "result"),
+             ("run fill ~ ~ ~ ~3 ~0 ~3 dirt replace stone", "result"),
+             ("run fill ~ ~ ~ ~3 ~0 ~3 stone keep", "result"),
+             ("run fill ~ ~1 ~ ~3 ~1 ~3 glass keep", "result"),
+             ("run fill ~ ~2 ~ ~4 ~4 ~4 oak_planks hollow", "result"),
+             ("run fill ~ ~2 ~ ~4 ~4 ~4 glass outline", "result"),
+             ("run fill ~ ~2 ~ ~4 ~4 ~4 air destroy", "result"),
+             ("run fill ~ ~ ~ ~3 ~0 ~3 oak_stairs[facing=north,half=top] replace dirt", "result"),
+             ("run fill ~ ~ ~ ~3 ~0 ~3 air replace oak_stairs[half=top]", "result"),
+             ("run fill ~ ~ ~ ~40 ~40 ~40 stone", "result"),
+             ('run fill ~ ~ ~ ~1 ~0 ~1 chest{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}', "result"),
+             ("run setblock ~ ~ ~ stone destroy", "result"),
+             ("run setblock ~ ~ ~ dirt keep", "result"),
+             ('run setblock ~5 ~ ~ furnace[facing=east]{Items:[{Slot:0b,id:"minecraft:coal",count:2}]}', "result"),
+             ("run setblock ~ ~99999 ~ stone", "result"),
+             ("run fill ~ ~ ~ ~3 ~0 ~3 stone", "result"),
+             ("run clone ~ ~ ~ ~3 ~0 ~3 ~ ~5 ~", "result"),
+             ("run clone ~ ~ ~ ~3 ~0 ~3 ~ ~5 ~ masked", "result"),
+             ("run clone ~ ~ ~ ~3 ~0 ~3 ~ ~5 ~ filtered stone", "result"),
+             ("run clone ~ ~ ~ ~3 ~0 ~3 ~ ~5 ~ replace move", "result"),
+             ("run clone ~ ~5 ~ ~3 ~5 ~3 ~1 ~5 ~", "result"),
+             ("run clone ~ ~5 ~ ~3 ~5 ~3 ~1 ~5 ~ replace force", "result"),
+             ("run fillbiome ~ ~ ~ ~7 ~7 ~7 minecraft:desert", "result"),
+             ("run fillbiome ~ ~ ~ ~7 ~7 ~7 minecraft:plains replace minecraft:desert", "result"),
+             ("run fillbiome ~ ~ ~ ~7 ~7 ~7 minecraft:nonexistent_biome", "result"),
+             ("run forceload query ~ ~", "result"),
+             ("run fill ~-1 ~-1 ~-1 ~9 ~9 ~9 air replace stone", "result"),
+             ("run fill ~-1 ~-1 ~-1 ~9 ~9 ~9 air replace dirt", "result"),
+             ("run fill ~-1 ~-1 ~-1 ~9 ~9 ~9 air replace glass", "result")]
+    run_all(S, items, 3, P6)
+
+
+def cmd02_entity_commands(S):
+    """CMD-02: entity commands on a NoAI pig, cow and armor stand and a survival bot: `/ride` mount, dismount, evict and a self mount
+    (error), `/rotate` absolute, relative and facing, `/damage` plain, by an entity and on an invulnerable target, `/effect`
+    give/clear, `/attribute` base set/get and modifier add/remove, `/tag`, `/enchant` (valid, too high level and unsupported),
+    `/give`, `/clear`, `/item replace` (entity, from entity) and `/item modify`-free `/loot give ... mine`, `/tp` forms (absolute,
+    relative with `facing`, to an entity), `/kill` and `/data merge`. Every result is stored in a probe; the pig's Pos, Rotation,
+    Tags, attributes, active_effects, Health, the cow's Passengers and the bot's Inventory/XpLevel are compared at the end."""
+    S.rules(**RULES)
+    bot = S.bot("Ce", 0.5, 0, 0.5)
+    pig = S.summon("pig", -3.5, 0, 3.5, NOAI)
+    cow = S.summon("cow", 3.5, 0, 3.5, NOAI)
+    ast = S.summon("armor_stand", 0.5, 0, 3.5, NOAI)
+    inv = S.summon("pig", 6.5, 0, 3.5, NOAI + ",Invulnerable:1b")
+    give(S, bot, "hotbar.0", "iron_sword")
+    pp, cc, aa, ii = U(pig), U(cow), U(ast), U(inv)
+    X, Y, Z = S.abs(5, 0, 5)
+    b = "{bot:%s}" % nm(S, bot)
+    items = [(f"run ride {pp} mount {cc}", "result"), (f"run ride {pp} dismount", "result"), (f"run ride {pp} mount {cc}", "result"),
+             (f"run ride {pp} mount {pp}", "success"), (f"run ride {cc} evict", "result"),
+             (f"run rotate {pp} 90 45", "result"), (f"run rotate {pp} ~10 ~", "result"), (f"run rotate {pp} facing entity {cc} feet", "result"),
+             (f"run damage {pp} 3 minecraft:generic", "result"), (f"run damage {pp} 3 minecraft:mob_attack by {cc}", "result"),
+             (f"run damage {ii} 3 minecraft:generic", "result"),
+             (f"run effect give {pp} minecraft:speed 30 2 true", "result"), (f"run effect give {pp} minecraft:instant_health 1 0", "result"),
+             (f"run effect clear {pp}", "result"),
+             (f"run attribute {pp} minecraft:max_health base set 30", "result"), (f"run attribute {pp} minecraft:max_health get", "result"),
+             (f"run attribute {pp} minecraft:armor modifier add parity:m 4 add_value", "result"),
+             (f"run attribute {pp} minecraft:armor modifier remove parity:m", "result"),
+             (f"run tag {pp} add a", "result"), (f"run tag {pp} remove a", "result"), (f"run tag {pp} add b", "result"),
+             (f"run enchant {b} minecraft:sharpness 3", "result"), (f"run enchant {b} minecraft:sharpness 9", "result"),
+             (f"run enchant {b} minecraft:feather_falling 1", "result"),
+             (f"run give {b} minecraft:stone 5", "result"), (f"run clear {b} minecraft:stone 2", "result"),
+             (f"run item replace entity {pp} armor.head with minecraft:iron_helmet", "result"),
+             (f"run item replace entity {b} hotbar.1 from entity {b} weapon.mainhand", "result"),
+             (f"run loot give {b} mine {X} {Y} {Z} mainhand", "result"),
+             (f"run tp {pp} 1 2 3", "result"), (f"run tp {pp} ~ ~ ~ facing entity {cc}", "result"), (f"run tp {pp} {cc}", "result"),
+             (f"run data merge entity {aa} {{Marker:1b,Invisible:1b}}", "result"), (f"run kill {aa}", "result"),
+             (f"run swing {b} mainhand", "result"), (f"run spectate {cc} {b}", "result")]
+    run_all(S, items, 3, P)
+    S.record(pig, "Pos", "Rotation", "Tags", "attributes", "active_effects", "Health", "equipment", mode="final")
+    S.record(cow, "Passengers", "Pos", mode="final")
+    S.record(bot, "Inventory", "XpLevel", mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ CMD-03
+def cmd03_sort_random_limit(S):
+    """CMD-03f/CMD-03g: `sort=random` and global selector counts: with six tagged zombies, five tagged husks and a bot the stored count of
+    `@e[tag=...,sort=random,limit=N]` for N = 1, 2, 5, 6, 20, the count with `type=`/`type=!`, `@r` and `@r[type=!player]` (limit 1),
+    `sort=random` with `distance=`, `@e[tag=..,sort=arbitrary]`, `@e[tag=..,limit=3,sort=furthest|nearest]` counts and the number of
+    entities visited by `execute as @e[tag=...,sort=random]`: counts only (which entities is a random draw, D1)."""
+    S.rules(**RULES)
+    S.bot("Cs", 0.5, 0, 0.5)
+    for i in range(6):
+        S.summon("zombie", -5.5 + 2 * i, 0, 3.5, NOAI + ',Tags:["l3r"]')
+    for i in range(5):
+        S.summon("husk", -4.5 + 2 * i, 0, 5.5, NOAI + ',Tags:["l3r"]')
+    c = "if entity @e[tag=l3r%s]"
+    items = [(c % ",sort=random,limit=1", "result"), (c % ",sort=random,limit=2", "result"), (c % ",sort=random,limit=5", "result"),
+             (c % ",sort=random,limit=6", "result"), (c % ",sort=random,limit=20", "result"),
+             (c % ",type=zombie,sort=random,limit=4", "result"), (c % ",type=!zombie,sort=random", "result"),
+             (c % ",type=husk,sort=random,limit=9", "result"), (c % ",sort=arbitrary", "result"),
+             (c % ",limit=3,sort=furthest", "result"), (c % ",limit=3,sort=nearest", "result"),
+             (c % ",distance=..4,sort=random", "result"), (c % ",distance=4..,sort=random,limit=2", "result"),
+             ("if entity @r", "result"), ("if entity @r[type=!player,tag=l3r]", "result"),
+             ("if entity @r[type=zombie,tag=l3r,limit=3]", "result"), ("if entity @e[tag=l3r,limit=0]", "result"),
+             ("if entity @a[sort=random,limit=2]", "result"), ("if entity @e[type=player,sort=random]", "result"),
+             ("as @e[tag=l3r,sort=random] run say", "result"), ("as @e[tag=l3r,sort=random,limit=4] if entity @s", "result"),
+             ("if entity @e[tag=l3r,type=minecraft:zombie,type=minecraft:husk]", "result"), ("if entity @e[tag=l3r,tag=!l3r]", "result")]
+    run_all(S, items, 3, P)
+
+
+def cmd03_player_options(S):
+    """CMD-03h: player-only selector options: `gamemode` (also negated), `level` ranges, `advancements` with a criterion form and
+    `=false`, `nbt` forms on players (`foodLevel`, `Inventory` item match, `SelectedItemSlot`), `scores`, `team`, `x_rotation` /
+    `y_rotation` ranges, `distance` and `@p`/`@a` with `limit`/`sort` over three bots (survival, creative, adventure): the stored counts."""
+    S.rules(**RULES)
+    a = S.bot("Pa", 0.5, 0, 0.5, yaw=0, pitch=10)
+    b = S.bot("Pb", 3.5, 0, 0.5, gamemode="creative", yaw=90, pitch=-20)
+    c = S.bot("Pc", 6.5, 0, 0.5, gamemode="adventure", yaw=180, pitch=0)
+    give(S, a, "hotbar.1", "diamond 3")
+    S.cmd("xp set {bot:Pa} 5 levels", tick=2)
+    S.cmd("xp set {bot:Pc} 12 levels", tick=2)
+    S.cmd("advancement grant {bot:Pa} only minecraft:story/mine_stone", tick=2)
+    S.cmd("scoreboard objectives add l3s dummy", tick=1)
+    S.cmd("scoreboard players set {bot:Pb} l3s 4", tick=2)
+    S.cmd("team add l3t", tick=1)
+    S.cmd("team join l3t {bot:Pc}", tick=2)
+    items = [("if entity @a[gamemode=creative]", "result"), ("if entity @a[gamemode=!survival]", "result"),
+             ("if entity @a[gamemode=adventure,level=10..]", "result"), ("if entity @a[level=..5]", "result"),
+             ("if entity @a[level=5]", "result"), ("if entity @a[advancements={minecraft:story/mine_stone=true}]", "result"),
+             ("if entity @a[advancements={minecraft:story/mine_stone=false}]", "result"),
+             ("if entity @a[advancements={minecraft:story/mine_stone={nope=true}}]", "result"),
+             ("if entity @a[nbt={foodLevel:20}]", "result"), ("if entity @a[nbt={Inventory:[{id:\"minecraft:diamond\"}]}]", "result"),
+             ("if entity @a[nbt={SelectedItemSlot:0}]", "result"), ("if entity @a[nbt=!{foodLevel:20}]", "result"),
+             ("if entity @a[scores={l3s=3..5}]", "result"), ("if entity @a[scores={l3s=..3}]", "result"), ("if entity @a[team=l3t]", "result"),
+             ("if entity @a[team=!l3t]", "result"), ("if entity @a[team=]", "result"), ("if entity @a[x_rotation=-30..0]", "result"),
+             ("if entity @a[y_rotation=80..100]", "result"), ("if entity @a[distance=..2]", "result"), ("if entity @p[distance=..4]", "result"),
+             ("if entity @a[sort=furthest,limit=1,gamemode=survival]", "result"), ("if entity @a[name=Pa%d]" % S.idx, "result"),
+             ("if entity @a[type=player,limit=2,sort=nearest]", "result"), ("if entity @a[gamemode=spectator]", "result")]
+    run_all(S, items, 4, P)
+    for bot in (a, b, c):
+        S.record(bot, "playerGameType", "XpLevel", mode="final")
+    S.cmd("team remove l3t", tick=40)
+    S.cmd("scoreboard objectives remove l3s", tick=40)
+
+
+# ------------------------------------------------------------------------------------------------ CMD-04
+def cmd04_execute_geometry(S):
+    """CMD-04: `/execute` contexts that move a NoAI armor stand: positioned absolute/relative/`as`/`over`, rotated absolute and `as`,
+    local `^ ^ ^` coordinates under rotation, facing a position and an entity (eyes/feet), align xyz/xz, anchored eyes/feet, `in` the
+    overworld, `on vehicle|passengers|origin|attacker` and `summon`: each command `tp`s one stand to the resulting position
+    (`~ ~ ~` or `^ ^ ^` of the context). Every stand's Pos and Rotation at the end."""
+    S.rules(**RULES)
+    bot = S.bot("Cg", 0.5, 0, 0.5, yaw=0, pitch=0)
+    ref = S.summon("pig", 4.5, 0, 6.5, NOAI + ",Rotation:[45f,10f]")
+    cow = S.summon("cow", -4.5, 0, 6.5, NOAI)
+    mount = S.summon("pig", 8.5, 0, 6.5, NOAI + ",Passengers:[{id:\"minecraft:chicken\",NoAI:1b,PersistenceRequired:1b,Silent:1b}]")
+    cases = [
+        "positioned 1 3 5", "positioned ~2 ~ ~-1", "positioned as %s" % U(ref), "positioned over world_surface",
+        "rotated 90 0 positioned ^ ^ ^3", "rotated 135 45 positioned ^1 ^2 ^3", "rotated as %s positioned ^ ^ ^2" % U(ref),
+        "facing 10 5 10 positioned ^ ^ ^2", "facing entity %s eyes positioned ^ ^ ^2" % U(cow), "facing entity %s feet positioned ^ ^ ^2" % U(cow),
+        "align xyz", "align xz positioned ~1.7 ~1.7 ~1.7", "align y positioned ~1.7 ~1.7 ~1.7", "anchored eyes positioned ^ ^ ^1",
+        "anchored feet positioned ^ ^ ^1", "in minecraft:overworld positioned 3 4 5",
+        "as %s at @s" % U(ref), "as %s at @s anchored eyes positioned ^ ^ ^2" % U(ref), "as %s at @s rotated as @s positioned ^ ^1 ^" % U(cow),
+        "on vehicle", "as %s on passengers" % U(mount), "positioned 0 0 0 rotated 0 0 facing 5 0 5 positioned ^ ^ ^5",
+        "align xyz positioned ~0.5 ~0.5 ~0.5 rotated 180 90 positioned ^ ^ ^2"]
+    stands = []
+    for i, c in enumerate(cases):
+        st = S.summon("armor_stand", -7.5 + 0.9 * i, 0, 9.5 + (i // 17), NOAI + ",Marker:1b,NoGravity:1b,Invisible:1b")
+        stands.append(st)
+        S.cmd(P + "execute %s run tp %s ~ ~ ~ facing ^ ^ ^1" % (c, U(st)), tick=3 + i)
+        S.record(st, "Pos", "Rotation", mode="final")
+    S.cmd(P + "execute positioned ~1 ~ ~ summon armor_stand run data merge entity @s {Tags:[\"l3x\"],NoGravity:1b}", tick=3 + len(cases))
+    q = S.summon("zombie", 0.5, 0, 12.5, NOAI + ",Invulnerable:1b")
+    store(S, q, 5 + len(cases), "if entity @e[type=armor_stand,tag=l3x]", "result", P)
+
+
+def cmd04_execute_conditions(S):
+    """CMD-04: `/execute if|unless` conditions and `store`: block (state/tag/nbt), blocks (all/masked), biome, dimension, loaded, entity,
+    data (entity/block/storage), score (all comparison forms and `matches`), predicate, items (slot ranges), function and stopwatch-free
+    forms, `store result|success` into a score, the bossbar-free `data` target and a nested `run`, each stored in a probe, plus the
+    result value of `execute ... run function` with `return`. Counts and result values per command."""
+    S.rules(**RULES)
+    bot = S.bot("Ck", 0.5, 0, 0.5)
+    S.block(2, 0, 3, 'chest[facing=north]{Items:[{Slot:0b,id:"minecraft:apple",count:3},{Slot:5b,id:"minecraft:stone",count:9}]}')
+    S.block(3, 0, 3, "oak_log[axis=y]")
+    S.block(4, 0, 3, "oak_log[axis=y]")
+    z = S.summon("zombie", -3.5, 0, 3.5, NOAI + ",Health:12f")
+    give(S, bot, "hotbar.0", "diamond_sword[damage=7]")
+    give(S, bot, "hotbar.1", "stone 12")
+    S.cmd("scoreboard objectives add l3c dummy", tick=1)
+    S.cmd("scoreboard players set #a l3c 5", tick=1)
+    S.cmd("scoreboard players set #b l3c 9", tick=1)
+    S.cmd("data modify storage parity:l3 v set value {n:4,list:[1,2,3],s:\"x\"}", tick=1)
+    b = "{bot:Ck}"
+    items = [("if block ~2 ~ ~3 minecraft:chest", "result"), ("if block ~2 ~ ~3 minecraft:chest[facing=north]", "result"),
+             ("if block ~2 ~ ~3 minecraft:chest[facing=south]", "result"), ("if block ~3 ~ ~3 #minecraft:logs", "result"),
+             ('if block ~2 ~ ~3 minecraft:chest{Items:[{id:"minecraft:apple"}]}', "result"),
+             ("if blocks ~3 ~ ~3 ~3 ~ ~3 ~4 ~ ~3 all", "result"), ("if blocks ~3 ~ ~3 ~3 ~ ~3 ~2 ~ ~3 masked", "result"),
+             ("unless blocks ~3 ~ ~3 ~3 ~ ~3 ~2 ~ ~3 all", "result"),
+             ("if biome ~ ~ ~ #minecraft:is_overworld", "result"), ("if dimension minecraft:overworld", "result"),
+             ("if dimension minecraft:the_nether", "result"), ("if loaded ~ ~ ~", "result"), ("if loaded ~ ~500 ~", "result"),
+             ("if entity @e[type=zombie,distance=..8]", "result"),
+             ("if data entity %s Health" % U(z), "result"), ("if data entity %s {Health:12.0f}" % U(z), "result"),
+             ("if data block ~2 ~ ~3 Items[1]", "result"), ("if data storage parity:l3 v.list[2]", "result"),
+             ("if data storage parity:l3 v.list[3]", "result"), ("if score #a l3c = #b l3c", "result"), ("if score #a l3c < #b l3c", "result"),
+             ("if score #a l3c >= #b l3c", "result"), ("if score #a l3c matches 3..7", "result"), ("if score #a l3c matches ..4", "result"),
+             ("if score #zz l3c matches 0", "result"),
+             ("if items entity %s weapon.mainhand minecraft:diamond_sword" % b, "result"),
+             ("if items entity %s hotbar.* minecraft:stone" % b, "result"),
+             ("if items block ~2 ~ ~3 container.* minecraft:apple", "result"),
+             ("if items entity %s weapon.mainhand *[minecraft:damage=7]" % b, "result"),
+             ("unless entity @e[type=pig]", "result"), ("if predicate minecraft:test", "result"),
+             ("store result score #r l3c run scoreboard players get #b l3c", "result"),
+             ("run scoreboard players get #r l3c", "result"),
+             ("store success score #s l3c if entity @e[type=pig]", "result"),
+             ("run scoreboard players get #s l3c", "result"),
+             ("store result storage parity:l3 w int 3 run data get storage parity:l3 v.n", "result"),
+             ("run data get storage parity:l3 w", "result"),
+             ("as @e[type=zombie,distance=..8] if entity @s[nbt={Health:12.0f}]", "result")]
+    run_all(S, items, 4, P)
+    S.cmd("scoreboard objectives remove l3c", tick=60)
+    S.record(z, "Health", mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ CMD-05
+FUNCS = {
+    "data/parity/function/inc.mcfunction": "scoreboard players add #c l3f 1\n",
+    "data/parity/function/ret.mcfunction": "scoreboard players add #c l3f 10\nreturn 7\n",
+    "data/parity/function/macro.mcfunction": "$scoreboard players set #m l3f $(a)\n",
+    "data/parity/function/nest.mcfunction": "function parity:inc\nfunction parity:inc\nreturn run function parity:ret\n",
+    "data/parity/function/load.mcfunction": "scoreboard objectives add l3f dummy\nscoreboard players set #l l3f 1\n",
+    "data/minecraft/tags/function/load.json": json.dumps({"values": ["parity:load"]}),
+}
+DATAPACKS = {"l3cmd": {"pack.mcmeta": json.dumps({"pack": {"description": "l3cmd", "min_format": 121, "max_format": 121}}), **FUNCS}}
+
+
+def cmd05_function_schedule(S):
+    """CMD-05: functions and scheduling with a data pack: `/function` plain, with macro arguments (compound and storage), a nested
+    function with `return run`, the `return` value stored through `execute store`, `/schedule function` (ticks, absolute-time `replace`
+    and `append`, a later one for the same id replacing an earlier one, `schedule clear`), a load-tag function that ran at load, and
+    `/function` with an unknown id. The score `#c` after each step is read at fixed ticks into probes (a delayed function
+    fires exactly `delay` ticks after its schedule)."""
+    S.rules(**RULES)
+    S.bot("Cf", 0.5, 0, 0.5)
+    S.cmd("scoreboard players set #c l3f 0", tick=1)
+    get = "run scoreboard players get #c l3f"
+    ps = probes(S, 22)
+    n = [0]
+
+    def at(t, expr, how="result"):
+        store(S, ps[n[0]], t, expr, how, P)
+        n[0] += 1
+    at(2, "run scoreboard players get #l l3f")
+    S.cmd("function parity:inc", tick=3)
+    at(4, get)
+    at(5, "run function parity:ret")
+    at(6, get)
+    S.cmd("function parity:macro {a:42}", tick=7)
+    at(8, "run scoreboard players get #m l3f")
+    S.cmd('data modify storage parity:l3 args set value {a:17}', tick=8)
+    S.cmd("function parity:macro with storage parity:l3 args", tick=9)
+    at(10, "run scoreboard players get #m l3f")
+    at(11, "run function parity:nest")
+    at(12, get)
+    S.cmd("scoreboard players set #c l3f 0", tick=13)
+    S.cmd("schedule function parity:inc 5t", tick=14)
+    at(17, get)
+    at(20, get)
+    S.cmd("schedule function parity:inc 5t replace", tick=21)
+    S.cmd("schedule function parity:inc 5t replace", tick=22)
+    at(28, get)
+    S.cmd("schedule function parity:inc 4t append", tick=29)
+    S.cmd("schedule function parity:inc 4t append", tick=29)
+    at(32, get)
+    at(34, get)
+    S.cmd("schedule function parity:inc 3t", tick=35)
+    S.cmd("schedule clear parity:inc", tick=36)
+    at(40, get)
+    at(41, "run function parity:missing", "success")
+    at(42, "run schedule clear parity:inc")
+    at(43, "run schedule clear parity:nothing_scheduled")
+    at(44, "run schedule function parity:inc 0t")
+    at(46, get)
+    S.cmd("scoreboard objectives remove l3f", tick=60)
+
+
+# ------------------------------------------------------------------------------------------------ CMD-06
+def cmd06_scoreboard_team_bossbar(S):
+    """CMD-06: scoreboard, team, bossbar, trigger and message commands: every `scoreboard players operation` operator
+    (`+= -= *= /= %= = < > ><`) with division by zero, `players add/remove/set/reset/enable/get/list`, objective add/modify
+    (display name, render type, number format) and `setdisplay`, `team add/join/leave/modify` (color, friendlyFire, prefix) with counts
+    read through `@e[team=...]`, `bossbar add/set/get/remove` (value, max, visible, players, color), a trigger set by the bot itself through a
+    `chat_command` (`trigger l3t add 3`, then `set`), `random value/roll` over a one-value range and `list`. Results in probes; the
+    bot's titles (`/title` title/subtitle/actionbar/times/clear/reset) and chat packets compared as exact bytes."""
+    S.rules(**RULES)
+    bot = S.bot("Cb", 0.5, 0, 0.5)
+    b = "{bot:Cb}"
+    S.cmd("scoreboard objectives add l3a dummy", tick=1)
+    S.cmd("scoreboard objectives add l3t trigger", tick=1)
+    S.cmd("scoreboard players set #x l3a 17", tick=2)
+    S.cmd("scoreboard players set #y l3a 5", tick=2)
+    S.cmd("scoreboard players set #z l3a 0", tick=2)
+    ops = ["+=", "-=", "*=", "/=", "%=", "=", "<", ">", "><"]
+    items = []
+    for o in ops:
+        items.append((f"run scoreboard players operation #x l3a {o} #y l3a", "result"))
+        items.append(("run scoreboard players get #x l3a", "result"))
+        items.append(("run scoreboard players set #x l3a 17", "result"))
+    items += [("run scoreboard players operation #x l3a /= #z l3a", "result"), ("run scoreboard players operation #x l3a %= #z l3a", "result"),
+              ("run scoreboard players add #y l3a 3", "result"), ("run scoreboard players remove #y l3a 20", "result"),
+              ("run scoreboard players reset #y l3a", "result"), ("run scoreboard players get #y l3a", "result"),
+              (f"run scoreboard players enable {b} l3t", "result"), (f"run scoreboard players get {b} l3t", "result"),
+              ("run scoreboard players list #x", "result"),
+              ("run scoreboard objectives modify l3a displayname {\"text\":\"L3\"}", "result"),
+              ("run scoreboard objectives modify l3a rendertype hearts", "result"),
+              ("run scoreboard objectives modify l3a numberformat fixed {\"text\":\"n\"}", "result"),
+              ("run scoreboard objectives setdisplay sidebar l3a", "result"), ("run scoreboard objectives setdisplay sidebar", "result"),
+              ("run scoreboard objectives add l3a dummy", "result"), ("run scoreboard players set #w nope 1", "result"),
+              ("run team add l3r", "result"), ("run team add l3r", "result"), (f"run team join l3r {b}", "result"),
+              ("run team modify l3r color red", "result"), ("run team modify l3r friendlyFire false", "result"),
+              ("run team modify l3r prefix {\"text\":\"[L3]\"}", "result"), ("if entity @a[team=l3r]", "result"),
+              (f"run team leave {b}", "result"), ("run team leave @e[type=zombie,limit=1]", "result"), ("run team list l3r", "result"),
+              ("run bossbar add parity:l3 \"Boss\"", "result"), ("run bossbar add parity:l3 \"Boss\"", "result"),
+              ("run bossbar set parity:l3 max 40", "result"), ("run bossbar set parity:l3 value 25", "result"),
+              ("run bossbar get parity:l3 value", "result"), ("run bossbar get parity:l3 max", "result"),
+              ("run bossbar get parity:l3 visible", "result"), ("run bossbar set parity:l3 color blue", "result"),
+              (f"run bossbar set parity:l3 players {b}", "result"), ("run bossbar get parity:l3 players", "result"),
+              ("run bossbar remove parity:l3", "result"), ("run bossbar remove parity:l3", "result"),
+              ("run random value 3..3", "result"), ("run random roll 4..4", "result"), ("run random value 5..4", "result"),
+              ("run list", "result")]
+    ps = probes(S, len(items) + 4)
+    for i, (expr, how) in enumerate(items):
+        store(S, ps[i], 3 + i, expr, how, P)
+    t = 3 + len(items) + 2
+    S.at(t, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t add 3").bytes()))
+    store(S, ps[len(items)], t + 3, f"run scoreboard players get {b} l3t", "result", P)
+    S.at(t + 4, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t set 9").bytes()))
+    store(S, ps[len(items) + 1], t + 7, f"run scoreboard players get {b} l3t", "result", P)
+    S.at(t + 8, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t add 1").bytes()))
+    store(S, ps[len(items) + 2], t + 11, f"run scoreboard players get {b} l3t", "result", P)
+    for k, c in enumerate(['title {bot:Cb} times 5 20 5', 'title {bot:Cb} title {"text":"T","color":"gold"}',
+                           'title {bot:Cb} subtitle {"text":"S"}', 'title {bot:Cb} actionbar {"text":"A"}', 'title {bot:Cb} clear',
+                           'title {bot:Cb} reset', 'say hello', 'tellraw {bot:Cb} {"text":"raw"}']):
+        S.cmd(c, tick=t + 14 + k)
+    S.cmd("scoreboard objectives remove l3a", tick=t + 26)
+    S.cmd("scoreboard objectives remove l3t", tick=t + 26)
+    S.cmd("team remove l3r", tick=t + 26)
+    S.watch(bot, None, events=("set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text",
+                               "system_chat", "disguised_chat"))
+
+
+# ------------------------------------------------------------------------------------------------ CMD-07
+def cmd07_admin_commands(S):
+    """CMD-07: game administration commands: `/gamemode` for a selector with several targets, `/xp` (levels/points, add, set beyond the
+    range, query), `/recipe give|take` (single, `*`, unknown), `/advancement grant|revoke` (only/from/until/through/everything,
+    unknown id), `/difficulty` query and setting to the current value, `/gamerule` query forms, `/time` query forms, `/spawnpoint`,
+    `/worldborder get`, `/defaultgamemode`-free: each result stored in a probe, then the players' gamemode, xp, recipe book
+    and advancement data compared (bot NBT `playerGameType`, `XpLevel`, `XpTotal`, `recipeBook`)."""
+    S.rules(**RULES)
+    a = S.bot("Aa", 0.5, 0, 0.5)
+    b = S.bot("Ab", 3.5, 0, 0.5)
+    A, B = "{bot:Aa}", "{bot:Ab}"
+    X, Y, Z = S.abs(5, 0, 2)
+    items = [(f"run gamemode creative {A}", "result"), (f"run gamemode creative {A}", "result"), (f"run gamemode survival @a[name=Aa{S.idx}]", "result"),
+             (f"run gamemode spectator {B}", "result"), (f"run gamemode adventure {B}", "result"), ("run gamemode survival @a[distance=..20]", "result"),
+             (f"run xp set {A} 12 levels", "result"), (f"run xp add {A} 5 points", "result"), (f"run xp query {A} levels", "result"),
+             (f"run xp query {A} points", "result"), (f"run xp add {A} -3 levels", "result"), (f"run xp set {A} 99999 levels", "result"),
+             (f"run xp set {A} -1 levels", "result"), (f"run xp set {A} 2 levels", "result"),
+             (f"run recipe give {A} minecraft:crafting_table", "result"), (f"run recipe give {A} minecraft:crafting_table", "result"),
+             (f"run recipe give {A} *", "result"), (f"run recipe take {A} minecraft:crafting_table", "result"), (f"run recipe take {A} *", "result"),
+             (f"run recipe give {A} minecraft:nonexistent", "result"),
+             (f"run advancement grant {A} only minecraft:story/mine_stone", "result"), (f"run advancement grant {A} only minecraft:story/mine_stone", "result"),
+             (f"run advancement grant {A} from minecraft:story/root", "result"), (f"run advancement grant {A} until minecraft:story/mine_stone", "result"),
+             (f"run advancement revoke {A} through minecraft:story/mine_stone", "result"), (f"run advancement revoke {A} everything", "result"),
+             (f"run advancement grant {A} only minecraft:nonexistent", "result"), (f"run advancement grant {A} everything", "result"),
+             ("run difficulty", "result"), ("run difficulty normal", "result"), ("run gamerule keep_inventory", "result"),
+             ("run gamerule players_sleeping_percentage", "result"), ("run gamerule respawn_radius", "result"), ("run time query daytime", "result"),
+             ("run time query gametime", "success"), ("run time query day", "result"), (f"run spawnpoint {A} {X} {Y} {Z}", "result"),
+             (f"run spawnpoint {B}", "result"), ("run worldborder get", "result")]
+    run_all(S, items, 3, P)
+    for bot in (a, b):
+        S.record(bot, "playerGameType", "XpLevel", "XpTotal", "XpP", "recipeBook", "SpawnX", "SpawnZ", mode="final")
+    S.cmd("advancement revoke @a everything", tick=len(items) + 6)
+
+
+# ------------------------------------------------------------------------------------------------ CMD-08
+def cmd08_player_management(S):
+    """CMD-08: player management from the console: `/op` and `/deop` on a bot (permission level entity event: `entity_event` 24..28),
+    `/list`, `/list uuids`, `/ban` and `/pardon` of an offline name (lowercase name, D26 rule not exercised), `/ban-ip` / `/pardon-ip` of a
+    documentation address, `/banlist` forms, `/save-off`, `/save-on`, `/setidletimeout` query-free forms, `/version`, `/help` and
+    `/me` / `/say`: results in probes (and an observer's entity events / chat packets). `kick` and `whitelist` change the roster of the
+    shared run and are covered by `server_ops`."""
+    S.rules(**RULES)
+    a = S.bot("Pm", 0.5, 0, 0.5)
+    b = "{bot:Pm}"
+    items = [(f"run op {b}", "result"), (f"run op {b}", "result"), (f"run deop {b}", "result"), (f"run deop {b}", "result"),
+             ("run list", "result"), ("run list uuids", "result"), ("run ban ParityGhostL3 test reason", "result"),
+             ("run ban ParityGhostL3 again", "result"), ("run banlist players", "result"), ("run pardon ParityGhostL3", "result"),
+             ("run pardon ParityGhostL3", "result"), ("run ban-ip 192.0.2.77 test", "result"), ("run ban-ip 192.0.2.77", "result"),
+             ("run banlist ips", "result"), ("run banlist", "result"), ("run pardon-ip 192.0.2.77", "result"), ("run pardon-ip 192.0.2.77", "result"),
+             ("run ban-ip notanaddress", "result"), ("run save-off", "result"), ("run save-off", "result"), ("run save-on", "result"),
+             ("run save-on", "result"), ("run version", "result"), ("run help", "result"), ("run help gamemode", "result"),
+             ("run help notacommand", "result"), ("run say hi", "result"), ("run me waves", "result"), ("run msg @e[type=zombie] hello", "result"),
+             (f"run msg {b} hello", "result")]
+    run_all(S, items, 3, P)
+    S.watch(a, None, events=("entity_event", "system_chat", "disguised_chat"))
+
+
+# ------------------------------------------------------------------------------------------------ CMD-10
+def cmd10_place_templates(S):
+    """CMD-10: `/place template` variants of the igloo templates 40 m above the arena: plain, mirrored (`left_right`, `front_back` mirrors),
+    rotated (clockwise_90, 180, counterclockwise_90), integrity 0.5 with seed 5 (seeded block removal is deterministic), rotation +
+    integrity, an unknown template and `place feature` / `place structure` error forms; the stored count (`fill ... replace snow_block`
+    result) of placed snow blocks around each placement and the `locate` results in the generated-nothing flat test world (D3)."""
+    S.rules(**RULES)
+    S.bot("Cp", 0.5, 0, 0.5)
+    S.extent = (-32, -32, 32, 32)
+    pl = [("none none 1.0 0", 0), ("none left_right 1.0 0", 1), ("none front_back 1.0 0", 2), ("clockwise_90 none 1.0 0", 3),
+          ("180 none 1.0 0", 4), ("counterclockwise_90 none 1.0 0", 5), ("none none 0.5 5", 6), ("clockwise_90 left_right 0.7 11", 7)]
+    ps = probes(S, len(pl) * 2 + 6)
+    k = 0
+    for i, (args, j) in enumerate(pl):
+        ox = -12 + 5 * (i % 4)
+        oz = 10 + 9 * (i // 4)
+        S.cmd(P + "execute positioned ~%d ~8 ~%d run place template minecraft:igloo/top ~ ~ ~ %s" % (ox, oz, args), tick=3 + 3 * i)
+        store(S, ps[k], 5 + 3 * i, "run fill ~%d ~7 ~%d ~%d ~16 ~%d minecraft:air replace minecraft:snow_block" % (ox - 3, oz - 3, ox + 8, oz + 8),
+              "result", P)
+        k += 1
+    t = 3 + 3 * len(pl) + 2
+    items = [("run place template minecraft:not_there ~ ~8 ~", "success"), ("run place feature minecraft:not_there ~ ~8 ~", "success"),
+             ("run place structure minecraft:not_there ~ ~8 ~", "success"), ("run locate biome minecraft:plains", "success"),
+             ("run locate structure minecraft:not_there", "success"), ("run locate poi minecraft:not_there", "success")]
+    for expr, how in items:
+        store(S, ps[k], t, expr, how, P)
+        k += 1
+        t += 2
+
+
+# ------------------------------------------------------------------------------------------------ CMD-11
+def cmd11_data_text_components(S):
+    """CMD-11b/CMD-11c: item component edits and text component printing: armor stand custom names set through `data modify ... set value`
+    with a plain string, a styled compound with a font and shadow colour, a translate with fallback, a `nbt` component with `interpret`,
+    a `score` component, a nested `extra` list, a hover/click event and a keybind; the SNBT each name reads back as (`CustomName`) is
+    compared; an item frame holding a named, enchanted sword edited through `data modify entity ... Item.components` (set, remove, merge a
+    compound, append to a list) and an item entity whose stack count and components are merged; all read back through `record`."""
+    S.rules(**RULES)
+    S.bot("Cd", 0.5, 0, 0.5)
+    A = NOAI + ",Marker:1b,Invisible:1b"
+    names = ['\'{"text":"plain"}\'', '\'{"text":"f","font":"minecraft:uniform","shadow_color":-1}\'',
+             '\'{"translate":"chat.type.text","fallback":"fb","with":["a",{"text":"b"}]}\'',
+             '\'{"nbt":"CustomName","entity":"@s","interpret":true}\'', '\'{"score":{"name":"#x","objective":"o"}}\'',
+             '\'{"text":"a","extra":["b",{"text":"c","bold":true},["d","e"]]}\'',
+             '\'{"text":"h","hover_event":{"action":"show_text","value":"tip"},"click_event":{"action":"open_url","url":"https://example.org"}}\'',
+             '\'{"keybind":"key.attack","italic":false,"underlined":true}\'', '\'"just a string"\'', '\'["a","b"]\'']
+    stands = []
+    for i, n in enumerate(names):
+        st = S.summon("armor_stand", -8.5 + 1.6 * i, 0, 4.5, A)
+        stands.append(st)
+        S.cmd(f"data modify entity {U(st)} CustomName set value {n}", tick=3)
+        S.record(st, "CustomName", mode="final")
+    fr = S.summon("item_frame", 2.5, 1.0, 8.5, 'Facing:3b,Item:{id:"minecraft:diamond_sword",count:1,components:{"minecraft:custom_name":\'"Orig"\','
+                                                 '"minecraft:enchantments":{"minecraft:sharpness":2}}}')
+    f = U(fr)
+    S.cmd(f'data modify entity {f} Item.components."minecraft:custom_name" set value \'{{"text":"New","italic":false}}\'', tick=5)
+    S.cmd(f'data modify entity {f} Item.components."minecraft:enchantments"."minecraft:unbreaking" set value 3', tick=6)
+    S.cmd(f'data modify entity {f} Item.components merge value {{"minecraft:lore":[\'"l1"\',\'"l2"\']}}', tick=7)
+    S.cmd(f'data modify entity {f} Item.components."minecraft:lore" append value \'"l3"\'', tick=8)
+    S.cmd(f'data remove entity {f} Item.components."minecraft:enchantments"."minecraft:sharpness"', tick=9)
+    S.cmd(f'data modify entity {f} Item.count set value 1', tick=10)
+    S.record(fr, "Item", mode="final")
+    it = S.summon("item", 5.5, 0, 8.5, 'Item:{id:"minecraft:stone",count:1},PickupDelay:32767s')
+    S.cmd('data merge entity %s {Item:{id:"minecraft:stone",count:4,components:{"minecraft:custom_name":\'"Rock"\','
+          '"minecraft:rarity":"epic","minecraft:max_stack_size":7}}}' % U(it), tick=5)
+    S.cmd(f"data modify entity {U(it)} Item.count set value 70", tick=7)
+    S.record(it, "Item", mode="final")
+
+
+SCENARIOS = [
+    ("cmd01_fill_clone_modes", cmd01_fill_clone_modes, 40),
+    ("cmd02_entity_commands", cmd02_entity_commands, 50),
+    ("cmd03_sort_random_limit", cmd03_sort_random_limit, 32),
+    ("cmd03_player_options", cmd03_player_options, 48),
+    ("cmd04_execute_geometry", cmd04_execute_geometry, 40),
+    ("cmd04_execute_conditions", cmd04_execute_conditions, 66),
+    ("cmd05_function_schedule", cmd05_function_schedule, 66),
+    ("cmd06_scoreboard_team_bossbar", cmd06_scoreboard_team_bossbar, 130),
+    ("cmd07_admin_commands", cmd07_admin_commands, 54),
+    ("cmd08_player_management", cmd08_player_management, 40),
+    ("cmd10_place_templates", cmd10_place_templates, 50),
+    ("cmd11_data_text_components", cmd11_data_text_components, 14),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)
