@@ -5,8 +5,9 @@
 use std::collections::HashSet;
 
 use pumpkin_data::block_properties::{
-    EastWall, HorizontalFacing, NorthWall, OakFenceGateLikeProperties as Gate,
-    OakFenceLikeProperties as FenceLike, ResinBrickWallLikeProperties as Wall, SouthWall,
+    DoubleBlockHalf, EastWall, HorizontalFacing, NorthWall, OakFenceGateLikeProperties as Gate,
+    OakDoorLikeProperties as Door, OakFenceLikeProperties as FenceLike, ResinBrickWallLikeProperties as Wall,
+    SouthWall,
     StairsShape, WestWall, WhiteWoolStairsLikeProperties as Stairs,
 };
 use pumpkin_data::tag::{self, Taggable};
@@ -359,6 +360,27 @@ fn updated_state(level: Reader<'_>, pos: Vector3<i32>) -> Option<BlockStateId> {
         update_wall(level, pos, id)
     } else if block.has_tag(&tag::Block::C_GLASS_PANES) || block.has_tag(&tag::Block::MINECRAFT_BARS) {
         update_pane(level, pos, id)
+    } else if block.has_tag(&tag::Block::MINECRAFT_DOORS) {
+        // `DoorBlock.updateShape`: each half copies facing / open / hinge / powered from the other half
+        let mut state = Door::from_state_id(id);
+        let other_pos = if state.half == DoubleBlockHalf::Lower {
+            pos + Vector3::new(0, 1, 0)
+        } else {
+            pos + Vector3::new(0, -1, 0)
+        };
+        match level.read(other_pos) {
+            Some(other_id) if Block::from_state_id(other_id) == block => {
+                let other = Door::from_state_id(other_id);
+                if other.half != state.half {
+                    state.facing = other.facing;
+                    state.open = other.open;
+                    state.hinge = other.hinge;
+                    state.powered = other.powered;
+                }
+                state.to_state_id(block)
+            }
+            _ => id,
+        }
     } else if block.has_tag(&tag::Block::MINECRAFT_STAIRS) {
         let mut state = Stairs::from_state_id(id);
         match stairs_shape(level, pos, &state) {
