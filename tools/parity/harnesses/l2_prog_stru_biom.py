@@ -223,10 +223,10 @@ def prog02_stat_increments(S):
     X, Y, Z = S.abs(0.5, 0, 0.5)
     for i in range(10):
         S.at(4 + i, lambda T, i=i: T.bot(bot).move(x=X + 0.2 * (i + 1), y=Y, z=Z, on_ground=True))
-    # round 24: the bot ends the walk next to the dirt block (z + 1.4, block at z 2..3) so the mined block's drop (random
+    # round 24: the bot ends the walk next to the dirt block (z + 1.0: at +1.4 the bot box overlapped the block, the move was rejected and the jump stat was lost; block at z 2..3) so the mined block's drop (random
     # velocity) is always inside the pickup box: vanilla picked it up (`picked_up` stat 4:55), Pumpkin's drop missed it
-    S.at(15, lambda T: T.bot(bot).move(x=X + 2.0, y=Y + 0.42, z=Z + 1.4, on_ground=False))
-    S.at(16, lambda T: T.bot(bot).move(x=X + 2.0, y=Y, z=Z + 1.4, on_ground=True))
+    S.at(15, lambda T: T.bot(bot).move(x=X + 2.0, y=Y + 0.42, z=Z + 1.0, on_ground=False))
+    S.at(16, lambda T: T.bot(bot).move(x=X + 2.0, y=Y, z=Z + 1.0, on_ground=True))
     D = S.abs(2, 0, 2)
     S.at(18, lambda T: T.bot(bot).dig(D[0], D[1], D[2], 1, 0))
     S.at(19, lambda T: T.bot(bot).dig(D[0], D[1], D[2], 1, 3))
@@ -321,7 +321,12 @@ def prog06_tab_updates(S):
     S.cmd("team modify tab color green", tick=12)
     S.cmd("team join tab {bot:Ta}", tick=13)
     S.at(16, lambda T: rejoin(T, a, RawBot))
-    S.watch(o, None, events=("player_info_update", "raw:player_info_remove", "raw:set_player_team", "system_chat"), event_shift=1)
+    S.watch(o, None, events=("player_info_update", "raw:player_info_remove", "raw:set_player_team", "system_chat"), event_shift=1,
+            # round 25: the live JSON of To6 shows ONE full-add of Ta per join on Pumpkin's code path (`spawn_java_player`:
+            # own entry + one packet with the others); the extra one at tick 1 is the original join's last packet arriving
+            # after the harness rejoin started (the bot logs it at tick 1, vanilla delivered it before)
+            event_known=('only on pumpkin at tick 1: player_info_update {"_left": "eed531ff0efb3645a4706a9612df681f035461360000000100000001", "actions": 255',
+                         "the first join's Ta add entry reaches the bot at the rejoin tick on Pumpkin"))
 
 
 # ================================================================================================ PROG-07 chat
@@ -457,7 +462,7 @@ def biom01_lightning_effects(S):
     S.summon("item", 18.5, 0, 5.5, 'Item:{id:"minecraft:diamond",count:1},PickupDelay:32767s,Motion:[0.0d,0.0d,0.0d]')
     S.cmd(H + "summon lightning_bolt ~18 ~ ~5", tick=4)
     S.record(cow, "Health", "Fire", mode="final", tol=0.01)
-    ps = [probe(S, i, x=-6.5, z=-1.5) for i in range(7)]
+    ps = [probe(S, i, x=-6.5, z=-1.5) for i in range(8)]
     store(S, ps[0], 30, "if entity @e[type=zombified_piglin,distance=..40]", how="success", prefix=H)
     store(S, ps[1], 30, "if entity @e[type=witch,distance=..40]", how="success", prefix=H)
     store(S, ps[2], 30, "if entity @e[type=creeper,nbt={powered:1b},distance=..40]", how="success", prefix=H)
@@ -465,6 +470,9 @@ def biom01_lightning_effects(S):
     store(S, ps[4], 30, "if entity @e[type=pig,distance=..40]", how="success", prefix=H)
     store(S, ps[5], 30, "if entity @e[type=item,distance=..40]", how="success", prefix=H)
     store(S, ps[6], 30, "if block ~-12 ~ ~-6 minecraft:fire", how="success", prefix=H)
+    # round 25 diagnostic: is it the diamond that survives (vs another item entity of the scenario)?
+    store(S, ps[7], 30, 'if entity @e[type=item,nbt={Item:{id:"minecraft:diamond"}},distance=..40]', how="success", prefix=H,
+          known="PROBE (round 25): the diamond item alone")
 
 
 def biom02d_fire_rain(S):

@@ -157,7 +157,7 @@ pub fn build() -> TokenStream {
                 Feature, PlacedFeature, PlacementModifier,
                 BiomePlacementModifier, BlockFilterPlacementModifier,
                 CountOnEveryLayerPlacementModifier, CountPlacementModifier,
-                EnvironmentScanPlacementModifier, HeightRangePlacementModifier,
+                CuboidPlacementModifier, EnvironmentScanPlacementModifier, HeightRangePlacementModifier,
                 HeightmapPlacementModifier, NoiseBasedCountPlacementModifier,
                 NoiseThresholdCountPlacementModifier, OffsetPlacementModifier,
                 RandomChancePlacementModifier, RandomOffsetPlacementModifier,
@@ -2206,7 +2206,24 @@ fn value_to_placement_modifier_cf(v: &Value) -> TokenStream {
             let steps = v["max_steps"].as_i64().unwrap_or(1) as i32;
             quote! { PlacementModifier::EnvironmentScan(EnvironmentScanPlacementModifier { direction_of_search: #dir, target_condition: #tc, allowed_search_condition: #asc, max_steps: #steps }) }
         }
-        _ => quote! { PlacementModifier::Biome(BiomePlacementModifier) },
+        "minecraft:cuboid" => {
+            let xz = value_to_int_provider(&v["xz_size"]);
+            let y = value_to_int_provider(&v["y_size"]);
+            let edges = v["include_edges"].as_bool().unwrap_or(false);
+            let interior = v["include_interior"].as_bool().unwrap_or(false);
+            quote! { PlacementModifier::Cuboid(CuboidPlacementModifier { xz_size: #xz, y_size: #y, include_edges: #edges, include_interior: #interior }) }
+        }
+        "minecraft:randomly_selected" => {
+            let inner: Vec<TokenStream> = v["placements"]
+                .as_array()
+                .map(|arr| arr.iter().map(value_to_placement_modifier_cf).collect())
+                .unwrap_or_default();
+            quote! { PlacementModifier::RandomlySelected(vec![#(#inner),*]) }
+        }
+        other => {
+            let msg = format!("unknown placement modifier: {other}");
+            quote! { compile_error!(#msg) }
+        }
     }
 }
 

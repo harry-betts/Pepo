@@ -398,6 +398,15 @@ impl CommandExecutor for PlaceStructureExecutor {
                 (piece_count, placer)
             } else {
                 let random = RandomGenerator::Legacy(LegacyRand::from_seed(seed));
+                // vanilla `PlaceCommand` generates the start with the real terrain: a desert pyramid / monument whose
+                // footprint corners lie below sea level is refused (`single_piece_too_low`, stru12 `lp40`/`lp41`: vanilla
+                // 0, Pumpkin placed it because no height sampler was given)
+                let mut height_sampler = match &*world_gen {
+                    pumpkin_world::generation::generator::WorldGenerator::Noise(noise_gen) => Some(
+                        pumpkin_world::generation::structure::height_sampler::NoiseHeightSampler::new(noise_gen),
+                    ),
+                    _ => None,
+                };
 
                 let position = pumpkin_world::generation::structure::generate_structure_position(
                     &key,
@@ -413,7 +422,9 @@ impl CommandExecutor for PlaceStructureExecutor {
                             .shape
                             .height
                             .min(world_gen.dimension().height as u16),
-                        height_sampler: None,
+                        height_sampler: height_sampler
+                            .as_mut()
+                            .map(|h| h as &mut dyn pumpkin_world::generation::structure::structures::HeightSampler),
                         structure_key: Some(key),
                     },
                 )
