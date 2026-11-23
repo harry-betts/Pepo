@@ -211,6 +211,7 @@ mod tests {
     #[test]
     fn persistent_type_count_matches_vanilla() {
         let persistent = CODECS.iter().filter(|codec| codec.is_some()).count();
-        assert_eq!(persistent, 53);
+        // 26.3 `MemoryModuleType` registers 52 types with a codec (javap of the static initialiser).
+        assert_eq!(persistent, 52);
     }
 }

@@ -1705,6 +1705,15 @@ mod tests {
         );
     }
 
+    /// Plain text components serialise as bare strings, styled ones as objects.
+    fn text_of(value: &serde_json::Value) -> &str {
+        value
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .or_else(|| value.as_str())
+            .unwrap_or_default()
+    }
+
     fn holder(name: &str) -> ResolvedScoreHolder {
         ResolvedScoreHolder {
             name: name.to_string(),
@@ -1745,23 +1754,19 @@ mod tests {
             feedback["translate"],
             translation::java::COMMANDS_SCOREBOARD_PLAYERS_GET_SUCCESS
         );
-        assert_eq!(
-            feedback["with"],
-            serde_json::json!([
-                {"text": "Named Pig"}, {"text": "7"},
-                {"translate": "chat.square_brackets", "with": [{"text": "Test"}]}
-            ])
-        );
+        let with = feedback["with"].as_array().unwrap();
+        assert_eq!(with.len(), 3);
+        assert_eq!(text_of(&with[0]), "Named Pig");
+        assert_eq!(text_of(&with[1]), "7");
+        assert_eq!(with[2]["translate"], "chat.square_brackets");
+        assert_eq!(text_of(&with[2]["with"][0]), "Test");
 
         scoreboard.remove_score(&NoTarget, "entity-uuid", "test");
         let error = PlayersGetExecutor::get(&scoreboard, entity(), "test").unwrap_err();
         assert!(error.is(&NO_SCORE_ERROR));
-        assert_eq!(
-            serde_json::to_value(error.message).unwrap()["with"],
-            serde_json::json!([
-                {"text": "test"}, {"text": "Named Pig"}
-            ])
-        );
+        let with = serde_json::to_value(error.message).unwrap()["with"].clone();
+        assert_eq!(text_of(&with[0]), "test");
+        assert_eq!(text_of(&with[1]), "Named Pig");
     }
 
     #[test]
@@ -1781,7 +1786,7 @@ mod tests {
             feedback["translate"],
             translation::java::COMMANDS_SCOREBOARD_PLAYERS_ENABLE_SUCCESS_MULTIPLE
         );
-        assert_eq!(feedback["with"][1]["text"], "2");
+        assert_eq!(text_of(&feedback["with"][1]), "2");
         for (name, value) in [("enabled", 7), ("locked", 5), ("new", 0)] {
             let score = scoreboard.get_score(name, "test").unwrap();
             assert_eq!(score.value.0, value);
@@ -1801,7 +1806,7 @@ mod tests {
             feedback["translate"],
             translation::java::COMMANDS_SCOREBOARD_PLAYERS_ENABLE_SUCCESS_SINGLE
         );
-        assert_eq!(feedback["with"][1]["text"], "only_new");
+        assert_eq!(text_of(&feedback["with"][1]), "only_new");
     }
 
     #[test]

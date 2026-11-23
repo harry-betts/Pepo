@@ -1480,9 +1480,11 @@ mod tests {
 
         // Verify both were saved
         let content = std::fs::read_to_string(&pa.path).unwrap();
-        let saved_data: HashMap<String, AdvancementProgress> =
+        // Vanilla layout: one entry per advancement plus the `DataVersion` number.
+        let saved_data: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(&content).unwrap();
-        assert_eq!(saved_data.len(), 2, "Should have saved both advancements");
+        let entries = saved_data.keys().filter(|k| *k != "DataVersion").count();
+        assert_eq!(entries, 2, "Should have saved both advancements");
     }
 
     #[tokio::test]
