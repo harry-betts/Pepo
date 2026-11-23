@@ -227,9 +227,10 @@ impl Mob for HoglinEntity {
         nbt.put_bool("IsImmuneToZombification", self.is_immune_to_zombification());
         let time = self.time_in_overworld.load(Ordering::Relaxed);
         nbt.put_int("TimeInOverworld", time);
-        if self.cannot_be_hunted.load(Ordering::Relaxed) {
-            nbt.put_bool("CannotBeHunted", true);
-        }
+        nbt.put_bool(
+            "CannotBeHunted",
+            self.cannot_be_hunted.load(Ordering::Relaxed),
+        );
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {

@@ -811,7 +811,8 @@ impl MobEntity {
     }
 
     pub fn read_mob_nbt(&self, nbt: &NbtCompound) {
-        self.set_can_pick_up_loot(nbt.get_bool("CanPickUpLoot").unwrap_or(false));
+        // vanilla `Mob.readAdditionalSaveData`: a missing key keeps the mob's default (piglins pick up loot from construction)
+        self.set_can_pick_up_loot(nbt.get_bool("CanPickUpLoot").unwrap_or_else(|| self.can_pick_up_loot()));
         self.persistence_required.store(
             nbt.get_bool("PersistenceRequired").unwrap_or(false),
             Relaxed,

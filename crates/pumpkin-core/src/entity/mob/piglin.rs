@@ -961,12 +961,9 @@ impl Mob for PiglinEntity {
         nbt.put_bool("IsImmuneToZombification", self.is_immune_to_zombification());
         let time_in_overworld = self.time_in_overworld.load(Ordering::Relaxed);
         nbt.put_int("TimeInOverworld", time_in_overworld);
-        if self.is_baby() {
-            nbt.put_bool("IsBaby", true);
-        }
-        if !self.can_hunt() {
-            nbt.put_bool("CannotHunt", true);
-        }
+        // vanilla `Piglin.addAdditionalSaveData` always writes both flags
+        nbt.put_bool("IsBaby", self.is_baby());
+        nbt.put_bool("CannotHunt", !self.can_hunt());
         if self.is_charging_crossbow() {
             nbt.put_bool("IsChargingCrossbow", true);
         }
@@ -978,7 +975,7 @@ impl Mob for PiglinEntity {
             .inventory
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !inv.is_empty() {
+        {
             let mut items_tag = Vec::new();
             for item in inv.iter() {
                 if !item.is_empty() {
@@ -987,9 +984,8 @@ impl Mob for PiglinEntity {
                     items_tag.push(NbtTag::Compound(item_nbt));
                 }
             }
-            if !items_tag.is_empty() {
-                nbt.put_list("Inventory", items_tag);
-            }
+            // vanilla writes the (possibly empty) `Inventory` list
+            nbt.put_list("Inventory", items_tag);
         }
     }
 
