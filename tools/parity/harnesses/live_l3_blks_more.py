@@ -237,17 +237,23 @@ def blks06_hives(S):
     w((-6, 0, 3), (-3, 0, 3), (0, 0, 3), (3, 0, 3), (6, 0, 3), (7, 0, 3), (8, 0, 3))
     for i, it in enumerate(("glass_bottle 4", "shears")):
         give(S, bot, f"hotbar.{i}", it)
-    plan = [(3, 0, -6), (6, 0, 0), (9, 1, -3), (12, 1, 3), (15, 1, 6), (18, 0, 6)]
+    # the first use waits for tick 7: vanilla ignores the bot's movement and interaction packets until the join teleport is
+    # confirmed (a use at tick 3 after a 6 block move was refused there, the bot was still at its spawn)
+    plan = [(7, 0, -6), (10, 0, 0), (13, 1, -3), (16, 1, 3), (19, 1, 6), (22, 0, 6)]
     for t, slot, x in plan:
         stand(S, bot, t - 2, x + 0.5, 1.0)
         S.at(t - 1, lambda T, slot=slot: T.bot(bot).hotbar(slot))
         use_on(S, bot, t, x, 0, 3, 3)
-    probes = []
-    for k, x in enumerate((-3, 3, 6)):
-        pr = S.summon("zombie", -22.5 + k, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
-        cmd_at(S, 30, f"execute positioned ~{x} ~ ~3 run execute store result entity {U(pr)} AbsorptionAmount float 1 "
-                      f"if entity @e[type=item,distance=..4,nbt={{Item:{{id:\"minecraft:honeycomb\"}}}}]")
-        S.record(pr, "AbsorptionAmount", mode="final")
+    # honeycomb: the total number of items (the stacks merge and scatter at random, D1), not the number of item entities
+    S.cmd("scoreboard objectives add l3hc dummy", tick=0)
+    S.cmd("scoreboard players set #hc l3hc 0", tick=1)
+    cmd_at(S, 2, "kill @e[type=item,distance=..40]")      # items of earlier runs in the persistent vanilla arena
+    pr = S.summon("zombie", -22.5, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+    sel = "@e[type=item,distance=..16,nbt={Item:{id:\"minecraft:honeycomb\"}}]"
+    cmd_at(S, 30, f"execute positioned ~0 ~ ~3 as {sel} store result score @s l3hc run data get entity @s Item.count")
+    cmd_at(S, 30, f"execute positioned ~0 ~ ~3 as {sel} run scoreboard players operation #hc l3hc += @s l3hc")
+    cmd_at(S, 31, f"execute store result entity {U(pr)} AbsorptionAmount float 1 run scoreboard players get #hc l3hc")
+    S.record(pr, "AbsorptionAmount", mode="final")
     S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN)
     S.record(bot, "Inventory", mode="final")
 
