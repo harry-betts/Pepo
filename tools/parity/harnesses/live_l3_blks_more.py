@@ -288,28 +288,34 @@ def blks09_dripstone_shapes(S):
     # break the middle of the first stack at tick 12
     cmd_at(S, 12, "setblock ~-10 ~2 ~3 air")
     # amethyst
+    # clusters 6 blocks apart: the drops of one must not count for the probe of another (random scatter, D1)
     S.block(2, 0, 3, "amethyst_cluster[facing=up]")
-    S.block(4, 0, 3, "amethyst_cluster[facing=up]")
-    S.block(6, 0, 3, "amethyst_cluster[facing=up]")
+    S.block(-20, 0, 3, "amethyst_cluster[facing=up]")
+    S.block(-14, 0, 3, "amethyst_cluster[facing=up]")
     S.block(8, 0, 3, "calcite")
     S.block(9, 0, 3, "tinted_glass")
     S.block(10, 0, 3, "budding_amethyst")
     S.block(10, 0, 5, "sticky_piston[facing=north,extended=false]")
     cmd_at(S, 25, "setblock ~10 ~0 ~6 redstone_block")
-    w((2, 0, 3), (4, 0, 3), (6, 0, 3), (8, 0, 3), (9, 0, 3), (10, 0, 3), (10, 0, 4), (10, 0, 5))
+    w((2, 0, 3), (-20, 0, 3), (-14, 0, 3), (8, 0, 3), (9, 0, 3), (10, 0, 3), (10, 0, 4), (10, 0, 5))
     give(S, bot, "hotbar.0", "iron_pickaxe")
     give(S, bot, "hotbar.1", "diamond_pickaxe[enchantments={silk_touch:1}]")
-    for k, (x, slot) in enumerate(((2, 8), (4, 0), (6, 1))):
-        stand(S, bot, 14 + 4 * k, x + 0.5, 1.0)
+    # the vanilla arena keeps items of earlier runs (clusters replaced at setup drop shards): clear them, and give the bot haste so
+    # the two tick dig really breaks the clusters (hand 0.022 / iron 0.13 progress per tick would not reach the 0.7 stop threshold)
+    cmd_at(S, 2, "kill @e[type=item,distance=..40]")
+    cmd_at(S, 2, "effect give {bot:Bi} minecraft:haste 1000 100 true")
+    for k, (x, slot) in enumerate(((2, 8), (-20, 0), (-14, 1))):
+        # 4 blocks from the cluster: the drops (random scatter, D1) must not reach the bot's pickup range on either server
+        stand(S, bot, 14 + 4 * k, x + 0.5, -0.5)
         S.at(15 + 4 * k, lambda T, slot=slot: T.bot(bot).hotbar(slot if slot < 8 else 7))
         X, Y, Z = S.abs(x, 0, 3)
         S.at(16 + 4 * k, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).dig(X, Y, Z, 3, 0)))
         S.at(18 + 4 * k, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 3, 2))
-    for k, x in enumerate((2, 4, 6)):
+    for k, x in enumerate((2, -20, -14)):
         for c, item in enumerate(("amethyst_shard", "amethyst_cluster")):
             pr = S.summon("zombie", -22.5 + 2 * k + c, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
             cmd_at(S, 40, f"execute positioned ~{x} ~ ~3 run execute store result entity {U(pr)} AbsorptionAmount float 1 "
-                          f"if entity @e[type=item,distance=..3,nbt={{Item:{{id:\"minecraft:{item}\"}}}}]")
+                          f"if entity @e[type=item,distance=..2,nbt={{Item:{{id:\"minecraft:{item}\"}}}}]")
             S.record(pr, "AbsorptionAmount", mode="final", known=D1 if x == 6 and False else "")
     S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN)
 

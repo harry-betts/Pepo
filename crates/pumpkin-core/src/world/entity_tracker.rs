@@ -1359,7 +1359,9 @@ impl EntityTracker {
             || name.ends_with("minecart")
             || matches!(
                 name,
-                "arrow"
+                // a falling armor stand shows a position every tick on the wire (`probe_b21_stand_fall`)
+                "armor_stand"
+                    | "arrow"
                     | "spectral_arrow"
                     | "snowball"
                     | "egg"

@@ -23,6 +23,16 @@ pub fn piston_active(age: i64) -> bool {
     PISTON_ACTIVE_AGE.load(Ordering::Relaxed) >= age.saturating_sub(2)
 }
 
+thread_local! {
+    /// Vanilla `PistonMovingBlockEntity.NOCLIP`: while an entity is moved by a piston, moving blocks travelling the same
+    /// way do not collide with it.
+    static NOCLIP: std::cell::Cell<Option<BlockDirection>> = const { std::cell::Cell::new(None) };
+}
+
+/// Vanilla `Entity.pistonDeltas` / `pistonDeltasGameTime`: per entity, the distance moved by pistons on each axis this tick.
+static PISTON_DELTAS: std::sync::LazyLock<dashmap::DashMap<i32, (i64, [f64; 3])>> =
+    std::sync::LazyLock::new(dashmap::DashMap::new);
+
 pub struct PistonBlockEntity {
     pub position: BlockPos,
     pub pushed_block_state: &'static BlockState,
@@ -64,17 +74,35 @@ impl PistonBlockEntity {
     pub fn collision_boxes(&self) -> Vec<BoundingBox> {
         use pumpkin_data::block_properties::{PistonHeadLikeProperties, PistonType, StickyPistonLikeProperties};
         let progress = self.current_progress.load();
+        let moved_block = Block::from_state_id(self.pushed_block_state.id);
+        let mut out = Vec::new();
+        // the extended base of a retracting piston stays solid while the head moves
+        if self.source
+            && !self.extending
+            && (moved_block == &Block::PISTON || moved_block == &Block::STICKY_PISTON)
+        {
+            let mut base = StickyPistonLikeProperties::from_state_id(self.pushed_block_state.id);
+            base.extended = true;
+            let base_state = BlockState::from_id(base.to_state_id(moved_block));
+            out.extend(
+                base_state
+                    .get_block_collision_shapes()
+                    .map(|shape| shape.at_pos(self.position)),
+            );
+        }
+        if progress < 1.0 && NOCLIP.with(std::cell::Cell::get) == Some(self.movement_direction()) {
+            return out;
+        }
         let amount = f64::from(self.amount_extended(progress));
         let offset = Self::dir_vec(self.facing, amount);
         if !self.source {
-            return self
-                .pushed_block_state
-                .get_block_collision_shapes()
-                .map(|shape| shape.at_pos(self.position).shift(offset))
-                .collect();
+            out.extend(
+                self.pushed_block_state
+                    .get_block_collision_shapes()
+                    .map(|shape| shape.at_pos(self.position).shift(offset)),
+            );
+            return out;
         }
-        let moved_block = Block::from_state_id(self.pushed_block_state.id);
-        let mut out = Vec::new();
         let sticky = if moved_block == &Block::PISTON_HEAD {
             PistonHeadLikeProperties::from_state_id(self.pushed_block_state.id).r#type
                 == PistonType::Sticky
@@ -91,16 +119,6 @@ impl PistonBlockEntity {
                 .get_block_collision_shapes()
                 .map(|shape| shape.at_pos(self.position).shift(offset)),
         );
-        if !self.extending && (moved_block == &Block::PISTON || moved_block == &Block::STICKY_PISTON) {
-            let mut base = StickyPistonLikeProperties::from_state_id(self.pushed_block_state.id);
-            base.extended = true;
-            let base_state = BlockState::from_id(base.to_state_id(moved_block));
-            out.extend(
-                base_state
-                    .get_block_collision_shapes()
-                    .map(|shape| shape.at_pos(self.position)),
-            );
-        }
         out
     }
 
@@ -186,7 +204,7 @@ impl PistonBlockEntity {
                     .store(true, std::sync::atomic::Ordering::SeqCst);
             }
             let push_amount = intersection.min(delta) + 0.01;
-            Self::move_entity(e, motion_dir, push_amount);
+            Self::move_entity(entity.as_ref(), motion_dir, push_amount, motion_dir);
 
             // For a retracting head, vanilla also shoves the entity OUT of the
             // piston body cube. Without this, entities get pulled into the
@@ -194,7 +212,7 @@ impl PistonBlockEntity {
             // For a retract-head BE, `self.position` already IS the piston
             // block position (it replaces the piston during animation).
             if !self.extending && self.source {
-                Self::push_out_of_piston_body(e, &self.position, motion_dir, delta);
+                Self::push_out_of_piston_body(entity.as_ref(), &self.position, motion_dir, delta);
             }
         }
     }
@@ -216,22 +234,76 @@ impl PistonBlockEntity {
         }
     }
 
-    fn move_entity(entity: &crate::entity::Entity, dir: BlockDirection, distance: f64) {
-        let new_pos = entity.pos.load() + Self::dir_vec(dir, distance);
-        entity.set_pos(new_pos);
+    /// Vanilla `moveEntityByPiston`: `Entity.move(MoverType.PISTON)` with `limitPistonMovement` (at most 0.51 per axis
+    /// and tick) and the moving block of the same direction ignored (`NOCLIP`), so the entity is blocked by everything else.
+    fn move_entity(
+        entity: &dyn crate::entity::EntityBase,
+        dir: BlockDirection,
+        distance: f64,
+        noclip: BlockDirection,
+    ) {
+        let base = entity.get_entity();
+        let movement = Self::dir_vec(dir, distance);
+        if movement.length_squared() > 1.0e-7 {
+            let world = base.world.load();
+            let age = world.get_world_age();
+            let axis = if movement.x != 0.0 {
+                0
+            } else if movement.y != 0.0 {
+                1
+            } else if movement.z != 0.0 {
+                2
+            } else {
+                return;
+            };
+            let amount = [movement.x, movement.y, movement.z][axis];
+            let mut entry = PISTON_DELTAS.entry(base.entity_id).or_insert((age, [0.0; 3]));
+            if entry.0 != age {
+                *entry = (age, [0.0; 3]);
+            }
+            let total = (amount + entry.1[axis]).clamp(-0.51, 0.51);
+            let applied = total - entry.1[axis];
+            entry.1[axis] = total;
+            drop(entry);
+            if applied.abs() <= 1.0e-5 {
+                return;
+            }
+            let mut limited = Vector3::new(0.0, 0.0, 0.0);
+            match axis {
+                0 => limited.x = applied,
+                1 => limited.y = applied,
+                _ => limited.z = applied,
+            }
+            // vanilla keeps `deltaMovement` over `Entity.move`, only the blocked axis is zeroed (`move_entity` here stores
+            // the moved distance as the new velocity)
+            let velocity = base.velocity.load();
+            let before = base.pos.load();
+            let previous = NOCLIP.with(|c| c.replace(Some(noclip)));
+            base.move_entity(entity, limited);
+            NOCLIP.with(|c| c.set(previous));
+            let moved = base.pos.load() - before;
+            let mut restored = velocity;
+            match axis {
+                0 if (moved.x - limited.x).abs() > 1.0e-9 => restored.x = 0.0,
+                1 if (moved.y - limited.y).abs() > 1.0e-9 => restored.y = 0.0,
+                2 if (moved.z - limited.z).abs() > 1.0e-9 => restored.z = 0.0,
+                _ => {}
+            }
+            base.velocity.store(restored);
+        }
     }
 
     /// Vanilla `push`: when a piston head retracts, shove entities that ended up
     /// inside the piston-body cube back out the opposite direction (slightly past
     /// the move they just got, so the net motion is essentially zero).
     fn push_out_of_piston_body(
-        entity: &crate::entity::Entity,
+        entity_base: &dyn crate::entity::EntityBase,
         piston_pos: &BlockPos,
         motion_dir: BlockDirection,
         amount: f64,
     ) {
         let body_aabb = BoundingBox::from_block(piston_pos);
-        let entity_aabb = entity.bounding_box.load();
+        let entity_aabb = entity_base.get_entity().bounding_box.load();
         if !body_aabb.intersects(&entity_aabb) {
             return;
         }
@@ -244,7 +316,7 @@ impl PistonBlockEntity {
         ) + 0.01;
         if (e - f).abs() < 0.01 {
             let distance = e.min(amount) + 0.01;
-            Self::move_entity(entity, back, distance);
+            Self::move_entity(entity_base, back, distance, motion_dir);
         }
     }
 

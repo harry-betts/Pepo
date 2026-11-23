@@ -413,6 +413,18 @@ def probe_b16_setblock_water_spread(S):
     S.watch(bot, None, *[S.blk(x, 0, 3) for x in range(-4, 3)], *[S.blk(x, 0, 2) for x in range(-2, 2)])
 
 
+def probe_b21_stand_fall(S):
+    """PROBE B21: an armor stand loses its support (stone removed at tick 4): NBT position vs the position the bot sees per tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ib", 0.5, 0, -2.5, yaw=0)
+    S.block(0, 0, 4, "stone")
+    e = S.summon("armor_stand", 0.5, 1, 4.5, "")
+    S.record(e, "Pos", "Motion", tol=1e-6)
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~ ~4 air", tick=4)
+    S.watch(bot, e, "pos", mode="tick", tol=1e-6)
+
+
 def probe_b16_button(S):
     """PROBE B16: a bot presses a stone button at tick 4: when does it release (block tick scheduled from a player action)?"""
     S.rules(**RULES)
@@ -443,6 +455,7 @@ SCENARIOS = [
     ("probe_b16_bucket_water_spread", probe_b16_bucket_water_spread, 30),
     ("probe_b16_setblock_water_spread", probe_b16_setblock_water_spread, 30),
     ("probe_b16_button", probe_b16_button, 40),
+    ("probe_b21_stand_fall", probe_b21_stand_fall, 20),
 ]
 
 
