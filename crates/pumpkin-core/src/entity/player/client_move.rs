@@ -391,7 +391,6 @@ impl Player {
                 requested.on_ground,
                 pos_changed,
                 rot_changed,
-                was_on_ground != requested.on_ground,
             );
         }
 
@@ -459,7 +458,7 @@ impl Player {
             let entity = self.get_entity();
             let pos = entity.pos.load();
             let on_ground = entity.on_ground.load(Ordering::Relaxed);
-            self.broadcast_client_move(pos, pos, on_ground, false, true, false);
+            self.broadcast_client_move(pos, pos, on_ground, false, true);
         }
     }
 
@@ -497,7 +496,6 @@ impl Player {
         on_ground: bool,
         pos_changed: bool,
         rot_changed: bool,
-        ground_changed: bool,
     ) {
         let entity = self.get_entity();
         let world = entity.world.load_full();
@@ -506,8 +504,11 @@ impl Player {
         let pitch = Self::packed_rot(entity.pitch.load());
         let delta = pos - last_pos;
 
-        // vanilla `ServerEntity.sendChanges` also sends an absolute sync when `onGround` changed
-        if pos_changed && (delta.length_squared() >= 64.0 || ground_changed) {
+        // vanilla `ServerEntity.createMovePacket` sends an absolute sync when `onGround` differs from `wasOnGround`, which
+        // only an absolute sync updates (a teleport already announced by a relative packet does not force one)
+        let ground_changed = entity.sent_on_ground.load(Ordering::Relaxed) != on_ground;
+        if (pos_changed || rot_changed) && (delta.length_squared() >= 64.0 || ground_changed) {
+            entity.sent_on_ground.store(on_ground, Ordering::Relaxed);
             world.send_to_tracking_players_editioned(
                 entity,
                 &CEntityPositionSync::new(

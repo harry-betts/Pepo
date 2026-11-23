@@ -1669,6 +1669,9 @@ pub struct Entity {
     /// Vanilla `fluidInteraction.isInFluid(eye)`: the eye-in-water state of the last fluid update (a tick behind the
     /// live position, which `checkMovementStatistics` relies on).
     pub eye_in_water_state: AtomicBool,
+    /// Vanilla `ServerEntity.wasOnGround` of a player: the `onGround` of the last absolute position sync (only that path
+    /// updates it; relative moves leave it, so a ground change that was already announced does not force another sync).
+    pub sent_on_ground: AtomicBool,
     /// Vanilla `wasEyeInWater` (what `isUnderWater` reads).
     pub was_eye_in_water: AtomicBool,
     pub synched_data: synched_entity_data::SynchedEntityData,
@@ -1958,6 +1961,7 @@ impl Entity {
             lava_effect_pending: AtomicBool::new(false),
             player_lava_pending: AtomicBool::new(false),
             eye_in_water_state: AtomicBool::new(false),
+            sent_on_ground: AtomicBool::new(false),
             was_eye_in_water: AtomicBool::new(false),
             synched_data: {
                 // Vanilla `Entity` defines these with the defaults the client assumes, so `packNonDefaultValues`
