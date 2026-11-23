@@ -359,7 +359,19 @@ impl WardenEntity {
                     dig_cooldown: dig_cooldown.clone(),
                 }),
             );
-            goal_selector.add_goal(4, Box::new(MeleeAttackGoal::new(1.0, true)));
+            // vanilla `FIGHT` activity: walk to the target at 1.2, `MeleeAttack(18)` (observed cadence 19 ticks)
+            goal_selector.add_goal(
+                4,
+                Box::new(
+                    MeleeAttackGoal::new(1.2, true)
+                        .with_attack_interval(19)
+                        .performing(|mob, target| {
+                            if mob.do_hurt_target(target) {
+                                mob.on_attack(target);
+                            }
+                        }),
+                ),
+            );
             goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(0.5)));
             goal_selector.add_goal(
                 6,
@@ -434,7 +446,46 @@ impl WardenEntity {
     }
 }
 
+impl crate::entity::custom_sound::CustomSound for WardenEntity {
+    fn death_sound(&self) -> Option<Sound> {
+        Some(Sound::EntityWardenDeath)
+    }
+
+    fn hurt_sound(&self) -> Option<Sound> {
+        Some(Sound::EntityWardenHurt)
+    }
+
+    /// Vanilla `Warden.getSoundVolume`.
+    fn sound_volume(&self) -> f32 {
+        4.0
+    }
+}
+
 impl Mob for WardenEntity {
+    fn as_custom_sound(&self) -> Option<&dyn crate::entity::custom_sound::CustomSound> {
+        Some(self)
+    }
+
+    /// Vanilla `Warden.doHurtTarget`: attack animation event 4, the impact sound, the dig cooldown, then the damage.
+    fn do_hurt_target(&self, target: &dyn EntityBase) -> bool {
+        let entity = self.get_entity();
+        let world = entity.world.load();
+        world.send_entity_status(
+            entity,
+            pumpkin_data::entity::EntityStatus::StartAttacking,
+            pumpkin_protocol::bedrock::server::ActorEventID::StartAttacking,
+        );
+        world.play_sound_fine(
+            Sound::EntityWardenAttackImpact,
+            SoundCategory::Hostile,
+            &entity.pos.load(),
+            10.0,
+            self.mob_entity.living_entity.get_pitch(),
+        );
+        self.dig_cooldown.store(DIGGING_COOLDOWN, Ordering::Relaxed);
+        self.mob_entity.try_attack(entity, target)
+    }
+
     fn mob_is_pushable(&self) -> bool {
         let pose = self.mob_entity.living_entity.entity.pose.load();
         pose != EntityPose::Digging
