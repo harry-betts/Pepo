@@ -177,7 +177,6 @@
   "BIOM-09": "2026-11-24: powder snow freeze/damage, ice melting under block light (boundary at light 8/9), snow layer light rule, snow golem trail; generation-time freezing is BIOM-03/07/08 (random_tick_world)",
   "MENU-03": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
   "MENU-04": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
-  "ENCH-03": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
   "BLKS-12": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
   "PLAYER-03": "2026-11-24: natural regeneration, starvation, exhaustion of sprinting/jumping/swimming/attacking/mining/damage types and hunger, per tick on both servers",
   "MOVE-01": "2026-11-24: gravity/drag/friction in air, water, flowing water, lava, bubble columns, levitation, slow falling, cobweb, powder snow, ice, soul sand, honey, slime, climbables, scaffolding (four scenarios, per tick)",
@@ -197,6 +196,8 @@
   "BLOCK-09": "2026-11-24 (batch 7: whole description read against the scenarios, see KNOWN_ISSUES batch 7)",
   "ENTITY-13": "verified 2026-11-24 (live_l3_ent entity13_*/effx06_bottles plus the l2/live scenarios naming the row)",
   "EFFX-06": "verified 2026-11-24 (live_l3_ent entity13_*/effx06_bottles plus the l2/live scenarios naming the row)",
-  "CMD-04": "2026-11-24: execute geometry (positioned/rotated/facing/align/anchored/in/on/summon, local coordinates, anchor reset by positioned), conditions and stores (block/blocks/biome/dimension/loaded/entity/data/score/predicate/items/function), fork limit (max_command_forks) and stopwatch conditions, every result stored in probes and compared"
+  "CMD-04": "2026-11-24: execute geometry (positioned/rotated/facing/align/anchored/in/on/summon, local coordinates, anchor reset by positioned), conditions and stores (block/blocks/biome/dimension/loaded/entity/data/score/predicate/items/function), fork limit (max_command_forks) and stopwatch conditions, every result stored in probes and compared",
+  "ENCH-01": "2026-11-24 (batch 8: whole description read against `live_l3_ench` ench01_*: protection family matrix with stacking and caps, respiration/aqua affinity underwater, depth strider / swift sneak / soul speed attribute modifiers, thorns, frost walker; soul speed durability and thorns procs are D1)",
+  "ITMS-12": "2026-11-24 (batch 8: whole description read against itms12_components_use, itms12_components_more, itms12_tool_component, itms12_blocks_attacks_and_glider; custom blocks_attacks / death_protection values are D102; bundle_contents and container are compared in ITMS-13 and itms12_components_more)"
  }
 }

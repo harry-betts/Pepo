@@ -249,6 +249,20 @@ def itms12_blocks_attacks_and_glider(S):
     S.record(sh, "Inventory", mode="final")
     S.watch(sh, None, "health", "slot.36", mode="tick", events=("damage_event", "sound", "hurt_animation"), event_ignore=("pitch", "seed", "pos"), event_self=True)
 
+    # a second and third shield bot separate the two causes of the missing second block sound: a lone 2-damage hit, and two 6-damage hits 6 ticks apart
+    for j, hits in enumerate(((14, 2), (14, 6), (20, 6))):
+        n = f"Iq{j}"
+        q = S.bot(n, 17.5 + 2 * j, 0, 0.5, yaw=0)
+        zq = S.summon("zombie", 17.5 + 2 * j, 0, 3.0, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b,equipment:{head:{id:\"minecraft:stone\",count:1}}")
+        give(S, q, "hotbar.0", "shield")
+        S.at(2, lambda T, q=q: T.bot(q).hotbar(0))
+        S.at(3, lambda T, q=q: T.bot(q).use_item())
+        S.cmd(f"damage {{bot:{n}}} {hits[1]} minecraft:mob_attack by {U(zq)}", tick=hits[0])
+        if j == 1:
+            S.cmd(f"damage {{bot:{n}}} 6 minecraft:mob_attack by {U(zq)}", tick=20)
+        S.record(q, "Health", mode="shift", shift=1)
+        S.watch(q, None, "health", mode="tick", events=("damage_event", "sound", "hurt_animation"), event_ignore=("pitch", "seed", "pos"), event_self=True)
+
     glide = []
     for i, item in enumerate(("iron_chestplate[glider={},max_damage=40]", "iron_chestplate[max_damage=40]")):
         b = S.bot(f"Ig{i}", 4.5 + 2 * i, 0, 0.5)
@@ -308,8 +322,8 @@ def ench01_thorns_frost_walker(S):
 
 
 
-def dbg_b16_snowflow(S):
-    """DEBUG B16: water spreading towards powder snow, a cobweb, a bush, a sign and a ladder (must the fluid replace them?)."""
+def probe_b16_snowflow(S):
+    """PROBE B16: water spreading towards powder snow, a cobweb, a bush, a sign and a ladder (must the fluid replace them?)."""
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
@@ -319,6 +333,59 @@ def dbg_b16_snowflow(S):
         cmd_ = "execute positioned {x0} {y0} {z0} run setblock ~0 ~ ~%d water" % z
         S.cmd(cmd_, tick=4)
     S.watch(bot, None, *[S.blk(x, 0, 2 + 2 * i) for i in range(6) for x in (-2, -1, 0)])
+
+
+# ------------------------------------------------------------------------------------------------ ENCH-03 (audit of the lure group)
+def ench03_lure_distribution(S):
+    """ENCH-03: lure, as a distribution check that cannot pass vacuously. Twelve bots with a lure V + luck of the sea III rod and twelve
+    with a plain rod cast into a water strip at tick 5 and reel in once each, at ticks 40 + 7k (k = 0..11, 40..117). A plain rod
+    cannot bite before tick 5 + 100 (lure wait `nextInt(100, 600)`) + 20 (hook wait `nextInt(20, 80)`) = 125, so the plain group
+    catches nothing on both servers (exact, no random draw can change that). A lure V rod waits `nextInt(100, 600) - 500`
+    (0..100 ticks) + 20..80 and bites for `nextInt(20, 40)` ticks: each lure bot catches with about 25 % (D1), so the group
+    total (items found by `clear <bot> * 0` beyond the rod, summed in a scoreboard) is compared within +-6 and
+    a second probe stores whether the lure group caught at least one item (it did on vanilla in every observed run: with
+    12 bots the chance of none is below 3 %)."""
+    S.rules(**RULES)
+    floor(S, -24, -8, 24, 14)
+    S.fill(-24, -2, 4, 24, -2, 12, "stone")
+    S.fill(-24, -1, 4, 24, -1, 12, "water")
+    S.cmd("scoreboard objectives add l3fish dummy", tick=0)
+    S.cmd("scoreboard players set #lure l3fish 0", tick=1)
+    S.cmd("scoreboard players set #plain l3fish 0", tick=1)
+    for g, (rod, n) in enumerate((("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "L"), ("fishing_rod", "P"))):
+        for k in range(12):
+            name = f"F{n}{k}"
+            bot = S.bot(name, -22.5 + 4 * k, 0, -1.5 - g * 2, pitch=55 - 5 * g)
+            give(S, bot, "hotbar.0", rod)
+            S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
+            S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
+            S.at(40 + 7 * k, lambda T, bot=bot: T.bot(bot).use_item())
+            S.cmd(f"execute store result score #t l3fish run clear {{bot:{name}}} * 0", tick=130)
+            S.cmd(f"scoreboard players remove #t l3fish 1", tick=130)
+            S.cmd(f"scoreboard players operation #{'lure' if g == 0 else 'plain'} l3fish += #t l3fish", tick=130)
+    for key, tol, label in (("lure", 6, "L"), ("plain", 0, "P")):
+        pr = S.summon("zombie", -22.5 + (0 if key == "lure" else 1), 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+        S.cmd(f"execute store result entity {U(pr)} AbsorptionAmount float 1 run scoreboard players get #{key} l3fish", tick=135)
+        S.record(pr, "AbsorptionAmount", tol=tol, mode="final")
+    pr = S.summon("zombie", -20.5, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+    S.cmd(f"execute store success entity {U(pr)} AbsorptionAmount float 1 if score #lure l3fish matches 1..", tick=135)
+    S.record(pr, "AbsorptionAmount", mode="final")
+
+
+def probe_lure_bites(S):
+    """PROBE ENCH-03: when does a lure V bobber bite? Four lure V bots and four plain bots cast at tick 5 and never reel; the
+    bobber's metadata changes (`entity_data`) of every bobber are dumped (`LIVE_DUMP_EVENTS=entity_data`)."""
+    S.rules(**RULES)
+    floor(S, -24, -8, 24, 14)
+    S.fill(-24, -2, 4, 24, -2, 12, "stone")
+    S.fill(-24, -1, 4, 24, -1, 12, "water")
+    for g, rod in enumerate(("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "fishing_rod")):
+        for k in range(4):
+            bot = S.bot(f"Fq{g}{k}", -22.5 + 6 * k + 3 * g, 0, -1.5 - g * 2, pitch=55 - 5 * g)
+            give(S, bot, "hotbar.0", rod)
+            S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
+            S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
+            S.watch(bot, None, events=("set_entity_data", "sound"), event_ignore=("pitch", "seed", "pos"))
 
 
 def probe_b16_bucket_water_spread(S):
@@ -346,8 +413,8 @@ def probe_b16_setblock_water_spread(S):
     S.watch(bot, None, *[S.blk(x, 0, 3) for x in range(-4, 3)], *[S.blk(x, 0, 2) for x in range(-2, 2)])
 
 
-def dbg_b16_button(S):
-    """DEBUG B16: a bot presses a stone button at tick 4: when does it release (block tick scheduled from a player action)?"""
+def probe_b16_button(S):
+    """PROBE B16: a bot presses a stone button at tick 4: when does it release (block tick scheduled from a player action)?"""
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
@@ -370,10 +437,12 @@ SCENARIOS = [
     ("itms12_tool_component", itms12_tool_component, 140),
     ("itms12_blocks_attacks_and_glider", itms12_blocks_attacks_and_glider, 60),
     ("ench01_thorns_frost_walker", ench01_thorns_frost_walker, 160),
-    ("dbg_b16_snowflow", dbg_b16_snowflow, 30),
+    ("ench03_lure_distribution", ench03_lure_distribution, 140),
+    ("probe_b16_snowflow", probe_b16_snowflow, 30),
+    ("probe_lure_bites", probe_lure_bites, 300),
     ("probe_b16_bucket_water_spread", probe_b16_bucket_water_spread, 30),
     ("probe_b16_setblock_water_spread", probe_b16_setblock_water_spread, 30),
-    ("dbg_b16_button", dbg_b16_button, 40),
+    ("probe_b16_button", probe_b16_button, 40),
 ]
 
 

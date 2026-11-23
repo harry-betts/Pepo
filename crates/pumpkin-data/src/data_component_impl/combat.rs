@@ -612,12 +612,18 @@ impl DataComponentImpl for ToolImpl {
             rules_list.push(NbtTag::Compound(rule_compound));
         }
         compound.put_list("rules", rules_list);
-        compound.put_float("default_mining_speed", self.default_mining_speed);
-        compound.put_int("damage_per_block", self.damage_per_block as i32);
-        compound.put_bool(
-            "can_destroy_blocks_in_creative",
-            self.can_destroy_blocks_in_creative,
-        );
+        // vanilla's `optionalFieldOf(.., default)` omits a default value
+        #[allow(clippy::float_cmp)]
+        if self.default_mining_speed != 1.0 {
+            compound.put_float("default_mining_speed", self.default_mining_speed);
+        }
+        if self.damage_per_block != 1 {
+            compound.put_int("damage_per_block", self.damage_per_block as i32);
+        }
+        // vanilla's `optionalFieldOf(.., true)` omits the default
+        if !self.can_destroy_blocks_in_creative {
+            compound.put_bool("can_destroy_blocks_in_creative", false);
+        }
         NbtTag::Compound(compound)
     }
     default_impl!(Tool);

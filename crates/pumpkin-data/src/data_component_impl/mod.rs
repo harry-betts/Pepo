@@ -303,6 +303,15 @@ impl<T: IDSetContent + 'static> IDSet<T> {
         }
     }
 
+    /// The registry id as vanilla writes it (`minecraft:` prefix for a bare name).
+    fn namespaced(id: &str) -> String {
+        if id.contains(':') {
+            id.to_string()
+        } else {
+            format!("minecraft:{id}")
+        }
+    }
+
     pub fn write(&self, compound: &mut NbtCompound, key: &str) {
         match self {
             Self::Tag(cow) => {
@@ -310,10 +319,14 @@ impl<T: IDSetContent + 'static> IDSet<T> {
                 tag.insert(0, '#');
                 compound.put_string(key, tag);
             }
+            // vanilla's holder set codec writes a single entry as the bare id
+            Self::IDs(arr) if arr.len() == 1 => {
+                compound.put_string(key, Self::namespaced(&arr[0].to_string()));
+            }
             Self::IDs(arr) => {
                 let id_vec: Vec<NbtTag> = arr
                     .iter()
-                    .map(|x| NbtTag::String(x.to_string().into()))
+                    .map(|x| NbtTag::String(Self::namespaced(&x.to_string()).into()))
                     .collect();
                 compound.put_list(key, id_vec);
             }

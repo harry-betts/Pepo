@@ -3452,13 +3452,8 @@ impl LivingEntity {
                             item_id: item_key,
                         },
                     );
-                    player
-                        .inventory()
-                        .entity_equipment
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .equipment
-                        .insert(slot, stack);
+                    // the held slot of a player lives in the inventory (the equipment map only mirrors it)
+                    player.inventory().set_stack_in_hand(hand, stack);
                 } else {
                     self.entity_equipment
                         .lock()
@@ -4298,14 +4293,16 @@ impl LivingEntity {
             source_to_player.y = 0.0;
 
             if source_to_player.dot(&look_vec) < 0.0 {
-                world.play_sound(Sound::ItemShieldBlock, SoundCategory::Players, &player_pos);
-                world.play_bedrock_level_sound("item.shield.block", &player_pos, 0);
+                block_sound_at = Some(player_pos);
 
                 if let Some(player) = caller.get_player() {
                     player.increment_stat(
                         StatisticCategory::Custom,
                         CustomStatistic::DamageBlockedByShield as i32,
                         (amount * 10.0).round() as i32,
+        // vanilla `BlocksAttacks.onBlocked` (the block sound) runs after the damage cooldown check: a blocked hit that the
+        // cooldown ignores is silent
+        let mut block_sound_at: Option<Vector3<f64>> = None;
                     );
                     player.trigger_advancement(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::DeflectedDamage,
@@ -4441,6 +4438,10 @@ impl LivingEntity {
         if !fully_blocked {
             *self
                 .last_damage_type
+        if let Some(player_pos) = block_sound_at {
+            world.play_sound(Sound::ItemShieldBlock, SoundCategory::Players, &player_pos);
+            world.play_bedrock_level_sound("item.shield.block", &player_pos, 0);
+        }
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(damage_type);
             self.last_damage_attacker.store(

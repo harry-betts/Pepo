@@ -143,24 +143,19 @@ impl BlockBehaviour for DripstoneBlock {
                 .schedule_block_tick(args.block, *args.position, delay, TickPriority::Normal);
             return args.state_id;
         }
-        if dripstone_props.thickness != SpeleothemThickness::TipMerge {
-            return args.state_id;
-        }
-        match dripstone_props.vertical_direction {
-            VerticalDirection::Up => {
-                let block_above = args.world.get_block(&args.position.up());
-                if block_above != args.block {
-                    dripstone_props.thickness = SpeleothemThickness::Tip;
-                    return dripstone_props.to_state_id(args.block);
-                }
-            }
-            VerticalDirection::Down => {
-                let block_below = args.world.get_block(&args.position.down());
-                if block_below != args.block {
-                    dripstone_props.thickness = SpeleothemThickness::Tip;
-                    return dripstone_props.to_state_id(args.block);
-                }
-            }
+        // Vanilla `SpeleothemBlock.updateShape`: every vertical shape update recomputes the thickness from the tip side
+        // neighbour and the base side neighbour (`calculateDripstoneThickness`).
+        let merge_opposing_tips = dripstone_props.thickness == SpeleothemThickness::TipMerge;
+        let new_thickness = calculate_dripstone_thickness(
+            args.world,
+            args.block,
+            args.position,
+            dripstone_props.vertical_direction,
+            merge_opposing_tips,
+        );
+        if new_thickness != dripstone_props.thickness {
+            dripstone_props.thickness = new_thickness;
+            return dripstone_props.to_state_id(args.block);
         }
         args.state_id
     }
@@ -634,6 +629,45 @@ fn modify_dripstone_thickness_to(
         support_props.to_state_id(speleothem),
         BlockFlags::empty(),
     );
+}
+
+/// Vanilla `calculateDripstoneThickness(level, pos, tipDirection, mergeOpposingTips)`.
+fn calculate_dripstone_thickness(
+    world: &World,
+    speleothem: &Block,
+    pos: &BlockPos,
+    tip_dir: VerticalDirection,
+    merge_opposing_tips: bool,
+) -> SpeleothemThickness {
+    let with_direction = |p: &BlockPos, dir: VerticalDirection| -> Option<SpeleothemThickness> {
+        let (block, state_id) = world.get_block_and_state_id(p);
+        if block != speleothem {
+            return None;
+        }
+        let props = PointedDripstoneLikeProperties::from_state_id(state_id);
+        (props.vertical_direction == dir).then_some(props.thickness)
+    };
+    let front = offset_pos_by_vertical_dir(pos, flip_dir(tip_dir));
+    if let Some(front_thickness) = with_direction(&front, flip_dir(tip_dir)) {
+        return if !merge_opposing_tips && front_thickness != SpeleothemThickness::TipMerge {
+            SpeleothemThickness::Tip
+        } else {
+            SpeleothemThickness::TipMerge
+        };
+    }
+    let Some(front_thickness) = with_direction(&front, tip_dir) else {
+        return SpeleothemThickness::Tip;
+    };
+    if front_thickness != SpeleothemThickness::Tip && front_thickness != SpeleothemThickness::TipMerge {
+        let behind = offset_pos_by_vertical_dir(pos, tip_dir);
+        if with_direction(&behind, tip_dir).is_none() {
+            SpeleothemThickness::Base
+        } else {
+            SpeleothemThickness::Middle
+        }
+    } else {
+        SpeleothemThickness::Frustum
+    }
 }
 
 fn offset_pos_by_vertical_dir(pos: &BlockPos, ver_dir: VerticalDirection) -> BlockPos {
