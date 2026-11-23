@@ -333,6 +333,15 @@ impl Player {
         // the ground is an airborne (`fly_one_cm`) move
         entity.on_ground.store(requested.on_ground, Ordering::Relaxed);
 
+        // vanilla `doCheckFallDamage` -> `LivingEntity.checkFallDamage` refreshes the fluid state (`updateFluidInteraction`)
+        // at the new position before `checkMovementStatistics` reads `isInWater`
+        if !entity.touching_water.load(Ordering::Relaxed)
+            && !self.is_flying()
+            && self.living_entity.health.load() > 0.0
+        {
+            let _ = entity.update_fluid_interaction(self);
+        }
+
         let delta = Vector3::new(pos.x - last_pos.x, pos.y - last_pos.y, pos.z - last_pos.z);
         // Vanilla `checkMovementStatistics`: `Math.round(distance * 100)`; walking, sneaking, sprinting and wading use the
         // horizontal distance, climbing only the upward one, swimming / diving / gliding the full 3D distance.
@@ -382,6 +391,7 @@ impl Player {
                 requested.on_ground,
                 pos_changed,
                 rot_changed,
+                was_on_ground != requested.on_ground,
             );
         }
 
@@ -449,7 +459,7 @@ impl Player {
             let entity = self.get_entity();
             let pos = entity.pos.load();
             let on_ground = entity.on_ground.load(Ordering::Relaxed);
-            self.broadcast_client_move(pos, pos, on_ground, false, true);
+            self.broadcast_client_move(pos, pos, on_ground, false, true, false);
         }
     }
 
@@ -487,6 +497,7 @@ impl Player {
         on_ground: bool,
         pos_changed: bool,
         rot_changed: bool,
+        ground_changed: bool,
     ) {
         let entity = self.get_entity();
         let world = entity.world.load_full();
@@ -495,7 +506,8 @@ impl Player {
         let pitch = Self::packed_rot(entity.pitch.load());
         let delta = pos - last_pos;
 
-        if pos_changed && delta.length_squared() >= 64.0 {
+        // vanilla `ServerEntity.sendChanges` also sends an absolute sync when `onGround` changed
+        if pos_changed && (delta.length_squared() >= 64.0 || ground_changed) {
             world.send_to_tracking_players_editioned(
                 entity,
                 &CEntityPositionSync::new(
