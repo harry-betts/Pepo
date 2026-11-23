@@ -88,7 +88,7 @@ def item03_foods(S):
 
 
 def menu04_furnace_shift_click(S):
-    """MENU-04: the bot opens a furnace pre-filled (setblock Items NBT) with raw iron (input), coal (fuel) and iron
+    """MENU-04: the bot opens a furnace pre-filled (setblock Items NBT) with raw gold (input; 1.0 xp per smelt, raw iron 0.7 pays a random fraction roll), coal (fuel) and iron
     ingots (output) and shift-clicks output, fuel and input out into the inventory; then shift-clicks coal, raw copper,
     an apple and a stone from the hotbar into the menu (fuel and input slots take the smeltable stacks, the others swap
     between hotbar and main) and picks the output with a plain click. Compared: inventory NBT, slot packets (state ids
@@ -96,8 +96,8 @@ def menu04_furnace_shift_click(S):
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Fs", 0.5, 0, 0.5)
-    S.block(1, 0, 3, 'furnace[facing=north,lit=false]{Items:[{Slot:0b,id:"minecraft:raw_iron",count:5},'
-                     '{Slot:1b,id:"minecraft:coal",count:4},{Slot:2b,id:"minecraft:iron_ingot",count:10}]}')
+    S.block(1, 0, 3, 'furnace[facing=north,lit=false]{Items:[{Slot:0b,id:"minecraft:raw_gold",count:5},'
+                     '{Slot:1b,id:"minecraft:coal",count:4},{Slot:2b,id:"minecraft:gold_ingot",count:10}]}')
     give(S, bot, "hotbar.0", "coal 5")
     give(S, bot, "hotbar.1", "raw_copper 7")
     give(S, bot, "hotbar.2", "apple 3")
