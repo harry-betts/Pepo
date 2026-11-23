@@ -150,7 +150,7 @@ impl BlockBehaviour for CauldronBlock {
                     1,
                 );
                 return BlockActionResult::Success;
-            } else if item_id == Item::POTION.id {
+            } else if item_id == Item::POTION.id && is_water_potion(args.item_stack) {
                 let state_id = Block::WATER_CAULDRON
                     .from_properties(&[pumpkin_data::Property::Level(1)])
                     .to_state_id(&Block::WATER_CAULDRON);
@@ -218,7 +218,7 @@ impl BlockBehaviour for CauldronBlock {
             let state_id = args.world.get_block_state_id(args.position);
             let props = WaterCauldronLikeProperties::from_state_id(state_id);
             if props.level > 0 {
-                if item_id == Item::POTION.id && props.level < 3 {
+                if item_id == Item::POTION.id && is_water_potion(args.item_stack) && props.level < 3 {
                     let next_level = props.level + 1;
                     let new_state_id = Block::WATER_CAULDRON
                         .from_properties(&[pumpkin_data::Property::Level(next_level)])
@@ -393,4 +393,14 @@ impl BlockBehaviour for CauldronBlock {
     fn is_pathfindable(&self, _state: &BlockState, _computation_type: PathComputationType) -> bool {
         false
     }
+}
+
+/// Vanilla `CauldronInteraction`: only a plain water bottle (`potion_contents` potion `water`, no custom effects) fills a cauldron.
+fn is_water_potion(stack: &ItemStack) -> bool {
+    stack
+        .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
+        .is_some_and(|pc| {
+            pc.potion_id == Some(i32::from(pumpkin_data::potion::Potion::WATER.id))
+                && pc.custom_effects.is_empty()
+        })
 }

@@ -17,7 +17,8 @@ D1 = "D1: random draw (item drop velocity / random AI outcome)"
 
 
 def item(S, x, y, z, stack, extra=""):
-    return S.summon("item", x, y, z, f'Item:{{id:"minecraft:{stack[0]}",count:{stack[1]}}}' + ("," + extra if extra else ""))
+    # summoned at tick 3: an item's `tickCount` (merge cadence, resting-move phase `(tickCount + id) % 4`) must start at the same tick on both servers
+    return S.summon("item", x, y, z, f'Item:{{id:"minecraft:{stack[0]}",count:{stack[1]}}}' + ("," + extra if extra else ""), tick=3)
 
 
 def entity13_item_entities(S):
@@ -35,8 +36,9 @@ def entity13_item_entities(S):
     S.fill(-6, 0, 8, -4, 4, 10, "water")
     S.fill(-6, -1, 8, -4, -1, 10, "stone")
     w = item(S, -5.0, 3, 9.0, ("apple", 1), "PickupDelay:32767s")
-    for h in (a, b, d1, d2, w):
+    for h in (a, b, d1, d2):
         S.record(h, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9)
+    S.record(w, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9, known="D59: a summoned entity is ticked in its summon tick on Pumpkin and one tick later on vanilla (b), and a burning item is removed one tick apart")
     S.record(bot, "Inventory")
     S.watch(bot, None, events=("take_item_entity",), event_ignore=("collector",))
 
@@ -55,9 +57,10 @@ def entity13_item_physics(S):
     S.fill(2, -1, 8, 4, -1, 10, "lava")
     lv = item(S, 3.0, 1.0, 9.0, ("oak_planks", 1), "PickupDelay:32767s")
     for h in (m1, m2):
-        S.record(h, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9, known="B35: item merge tick (vanilla 40, Pumpkin 28 for two stacks 0.2 apart) and the pair push differ")
-    for h in (f1, f2, lv):
-        S.record(h, "Pos", "Motion", tol=1e-9, known="B35: item pair push and lava drift differ slightly (cause not isolated)")
+        S.record(h, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9)
+    for h in (f1, f2):
+        S.record(h, "Pos", "Motion", tol=1e-9)
+    S.record(lv, "Pos", "Motion", tol=1e-9, known="D59: a summoned entity is ticked in its summon tick on Pumpkin and one tick later on vanilla (b), and a burning item is removed one tick apart")
 
 
 def effx02_effect_states(S):
@@ -170,7 +173,78 @@ def effx04_detection_range(S):
         S.watch(obs, b, "meta.DATA_SHARED_FLAGS", "effects")
 
 
-SCENARIOS = [("effx04_detection_range", effx04_detection_range, 120), ("effx07_effect_lifecycle", effx07_effect_lifecycle, 110), ("effx02_effect_states", effx02_effect_states, 100), ("entity13_item_entities", entity13_item_entities, 40), ("entity13_item_physics", entity13_item_physics, 40)]
+def effx06_bottles(S):
+    """EFFX-06: potion items and bottles: a bot fills a glass bottle from a level 3 water cauldron (water bottle in hand, cauldron
+    level 2), from a water source (use on water), empties a water bottle into a cauldron (level +1, glass bottle back), tries a
+    healing potion on an empty cauldron (nothing happens) and drinks a custom-effect potion (`custom_effects` component: effect
+    applied, glass bottle left). Bot Inventory, cauldron block states (final) and active_effects every tick."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    cases = [("glass_bottle", "water_cauldron[level=3]"), ("water_bottle_item", "cauldron"), ("glass_bottle", None),
+             ("potion_heal", "cauldron"), ("potion_custom", None)]
+    for i, (item_id, block) in enumerate(cases):
+        x = -9.5 + i * 4.0
+        b = S.bot(f"Bt{i}", x, 0, 0.5, yaw=0)
+        it = {"glass_bottle": "glass_bottle", "water_bottle_item": 'potion[potion_contents={potion:"minecraft:water"}]',
+              "potion_heal": 'potion[potion_contents={potion:"minecraft:healing"}]',
+              "potion_custom": 'potion[potion_contents={custom_effects:[{id:"minecraft:speed",duration:300,amplifier:1}]}]'}[item_id]
+        S.cmd(f"item replace entity {{bot:Bt{i}}} hotbar.0 with {it}", tick=1)
+        S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
+        if block:
+            S.block(int(x - 0.5), 0, 2, block)
+            X, Y, Z = S.abs(int(x - 0.5), 0, 2)
+            S.at(6, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.6, Z + 0.5), T.bot(b).use_item_on(X, Y, Z, 1)))
+            S.watch(b, None, S.blk(int(x - 0.5), 0, 2), mode="final")
+        elif item_id == "glass_bottle":
+            S.block(int(x - 0.5), -1, 2, "water")
+            X, Y, Z = S.abs(int(x - 0.5), -1, 2)
+            S.at(6, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.9, Z + 0.5), T.bot(b).use_item()))
+        else:
+            S.at(6, lambda T, b=b: T.bot(b).use_item())
+        S.record(b, "Inventory", "active_effects", tol=1e-9)
+        S.watch(b, None, "slot.36", "effects", mode="shift", shift=1)
+
+
+def effx01_death_triggers(S):
+    """EFFX-01: effects that fire on death: a zombie with Oozing is killed (slimes appear: `slime#` present `ever`, count is a
+    random draw D1), with Wind Charged (a wind burst explodes at the corpse: `explode`/level_particles events of the observer, block
+    list ignored), with Weaving (cobwebs around the corpse: random positions D1, the zombie dies and the effect clears) and an
+    instant health potion effect on a zombie (harm) and instant damage on a bot (health). Observer events and presence."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    obs = S.bot("Ed", 0.5, 0, -6.5, yaw=0)
+    for i, e in enumerate(("oozing", "wind_charged", "weaving")):
+        x = -8.5 + i * 8.0
+        z = S.summon("zombie", x, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:20f")
+        S.cmd(f"effect give {U(z)} minecraft:{e} 100 0 true", tick=2)
+        S.cmd(f"kill {U(z)}", tick=10)
+        S.record(z, "Health", "DeathTime", "active_effects", tol=1e-9, known="D84: a dead mob keeps its effects for the death animation on vanilla")
+    S.watch(obs, "slime#1", "present", mode="ever", known="D1: number of slimes is a random draw")
+    S.watch(obs, None, events=("explode",), event_ignore=("blocks", "rest", "pos", "center", "seed"), known="D1: wind burst ray draws")
+
+
+def _frog(var):
+    def build(S):
+        S.rules(difficulty="normal", time=6000, **{k: v for k, v in NIGHT.items() if k != "time"})
+        S.fill(-24, -1, -24, 24, -1, 24, "stone")
+        obs = S.bot("Fr", 0.5, 0, -6.5, yaw=0)
+        S.summon("frog", 0.5, 0, 2.5, f'PersistenceRequired:1b,variant:"minecraft:{var}"')
+        mc = S.summon("magma_cube", 0.5, 0, 4.5, "PersistenceRequired:1b,NoAI:1b,Size:0,Silent:1b")
+        S.watch(obs, mc, "present", mode="seq", known="D1: which server's frog eats first varies (random walk onto the target)")
+        S.watch(obs, "item#1", "meta.DATA_ITEM", mode="seq")
+    return build
+
+
+mob19d_frog_temperate = _frog("temperate")
+mob19d_frog_warm = _frog("warm")
+mob19d_frog_cold = _frog("cold")
+for _v, _f in (("temperate", mob19d_frog_temperate), ("warm", mob19d_frog_warm), ("cold", mob19d_frog_cold)):
+    _f.__doc__ = (f"MOB-19d: a {_v} frog and a tiny NoAI magma cube 2 blocks away: the tongue eats the magma cube and the frog drops the "
+                  "froglight of its variant (ochre temperate / pearlescent warm / verdant cold). The first item entity's `DATA_ITEM` "
+                  "sequence (the froglight id) is compared exactly; the tick of the meal is a random walk draw (D1, `seq` of presence).")
+
+
+SCENARIOS = [("mob19d_frog_temperate", mob19d_frog_temperate, 300), ("mob19d_frog_warm", mob19d_frog_warm, 300), ("mob19d_frog_cold", mob19d_frog_cold, 300), ("effx01_death_triggers", effx01_death_triggers, 50), ("effx06_bottles", effx06_bottles, 60), ("effx04_detection_range", effx04_detection_range, 120), ("effx07_effect_lifecycle", effx07_effect_lifecycle, 110), ("effx02_effect_states", effx02_effect_states, 100), ("entity13_item_entities", entity13_item_entities, 40), ("entity13_item_physics", entity13_item_physics, 40)]
 
 
 def _wide(build):
