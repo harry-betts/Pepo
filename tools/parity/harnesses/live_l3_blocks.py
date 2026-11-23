@@ -705,6 +705,73 @@ def l3_block18_fire_lifecycle(S):
     S.watch(bot, None, events=("level_event", "sound"), event_ignore=("pitch", "seed"))
 
 
+def l3_probe_powder_snow_replace(S):
+    """ITMS-02 probe (B16): a powder snow bucket used on the floor below cells holding a water source, flowing water of level 1/7,
+    flowing lava, short grass, a snow layer and air: which cells are replaced (block state of every cell, sounds)."""
+    S.rules(**RULES)
+    floor(S, -12, -4, 12, 8)
+    bot = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
+    cells_ = [("water[level=0]", ), ("water[level=1]", ), ("water[level=7]", ), ("lava[level=3]", ), ("short_grass", ), ("snow[layers=2]", ), ("air", )]
+    give(S, bot, "hotbar.0", "powder_snow_bucket 1")
+    for i, (blk,) in enumerate(cells_):
+        x = -9 + 3 * i
+        S.block(x, 0, 3, blk)
+        # fresh bucket per click
+        S.cmd(f"item replace entity {{bot:Ps}} hotbar.0 with powder_snow_bucket", tick=2 + 4 * i)
+        use_on(S, bot, 3 + 4 * i, x, -1, 3)
+    cells(S, bot, [(-9 + 3 * i, 0, 3) for i in range(len(cells_))])
+    S.watch(bot, None, events=("sound",), event_ignore=("pitch", "seed"))
+
+
+def l3_probe_light_timeline(S):
+    """WORLD-13 probe (B9): in a closed 5x5x5 room a torch is placed at tick 3 and removed at tick 8, then glowstone placed at
+    tick 14; one probe per tick (4..20) reads whether the light level one block from the torch spot is >= 1 (a `light` predicate)."""
+    S.rules(**RULES)
+    floor(S)
+    S.bot("Lt", 0.5, 0, 0.5)
+    S.fill(-3, 0, 14, 3, 6, 20, "stone")
+    S.fill(-2, 1, 15, 2, 5, 19, "air")
+    S.cmd("setblock %d %d %d minecraft:torch" % S.abs(0, 1, 17), tick=3)
+    S.cmd("setblock %d %d %d minecraft:air" % S.abs(0, 1, 17), tick=8)
+    S.cmd("setblock %d %d %d minecraft:glowstone" % S.abs(0, 3, 17), tick=14)
+    pred = 'if predicate {type:"minecraft:location_check",predicate:{light:{light:{min:1}}}}'
+    X, Y, Z = S.abs(1, 1, 17)
+    for i, t in enumerate(range(4, 21)):
+        pr = probe(S, i)
+        store(S, pr, t, pred, prefix=f"execute positioned {X} {Y} {Z} run ")
+    n = 17
+    for t in (2, 10):
+        for k in (1, 5, 9, 13, 14):
+            pr = probe(S, n)
+            n += 1
+            store(S, pr, t, 'if predicate {type:"minecraft:location_check",predicate:{light:{light:{min:%d}}}}' % k,
+                  prefix=f"execute positioned {X} {Y} {Z} run ")
+
+
+def l3_block12w_fortune(S):
+    """BLOCK-12w: fortune on ore and crops: a fortune III pickaxe mines 12 coal ores (each drop is 1..4 coal: fortune draws are D1,
+    the minimum of 12 and the final cell states are compared), a fortune III pickaxe on diamond ore, and a fortune 0 pickaxe on
+    12 coal ores (exactly 12 coal: no draw)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Hf", 0.5, 0, 0.5, yaw=0)
+    S.cmd("effect give {bot:Hf} minecraft:haste 999 4 true", tick=1)
+    give(S, bot, "hotbar.0", "diamond_pickaxe[enchantments={fortune:3}]")
+    give(S, bot, "hotbar.1", "diamond_pickaxe")
+    for k, (slot, blk) in enumerate(((0, "coal_ore"), (0, "diamond_ore"), (1, "coal_ore"))):
+        for j in range(12 if blk == "coal_ore" else 1):
+            t = 3 + 120 * k + 8 * j
+            x = -6 + j
+            z = 2 + k * 2
+            X, Y, Z = S.abs(x, 0, z)
+            S.cmd(f"setblock {X} {Y} {Z} {blk}", tick=t)
+            S.at(t + 1, lambda T, s=slot: T.bot(bot).hotbar(s))
+            S.at(t + 2, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).dig(X, Y, Z, 1, 0)))
+            S.at(t + 6, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 1, 2))
+            S.watch(bot, None, S.blk(x, 0, z), mode="final")
+    S.record(bot, "Inventory", mode="final", known=KD1)
+
+
 SCENARIOS = [
     ("l3_block02_use_and_place", l3_block02_use_and_place, 70),
     ("l3_block03_break_drops", l3_block03_break_drops, 60),
@@ -718,6 +785,8 @@ SCENARIOS = [
     ("l3_block06q_dripstone_cauldron_water", l3_block06q_dripstone_cauldron_water, 600),
     ("l3_block06r_waterlogged_dripstone", l3_block06r_waterlogged_dripstone, 30),
     ("l3_block08_anvil_falling_damage", l3_block08_anvil_falling_damage, 40),
+    ("l3_probe_powder_snow_replace", l3_probe_powder_snow_replace, 40),
+    ("l3_probe_light_timeline", l3_probe_light_timeline, 24),
     ("l3_block08l_dragon_egg", l3_block08l_dragon_egg, 30),
     ("l3_block11k_piston_entities", l3_block11k_piston_entities, 30),
     ("l3_block12s_azalea_trees", l3_block12s_azalea_trees, 50),
@@ -725,6 +794,7 @@ SCENARIOS = [
     ("l3_block12t_bonemeal_spread", l3_block12t_bonemeal_spread, 40),
     ("l3_block12u_composter", l3_block12u_composter, 60),
     ("l3_block12w_harvest_matrix", l3_block12w_harvest_matrix, 230),
+    ("l3_block12w_fortune", l3_block12w_fortune, 380),
     ("l3_block12y_eyeblossom_night", l3_block12y_eyeblossom_night, 100),
     ("l3_block12y_eyeblossom_day", l3_block12y_eyeblossom_day, 100),
     ("l3_block13g_nether_ignition", l3_block13g_nether_ignition, 20),

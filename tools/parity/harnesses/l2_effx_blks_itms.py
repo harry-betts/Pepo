@@ -480,8 +480,8 @@ def blks07_sign_bed_pot(S):
     SX, SY, SZ = S.abs(3, 0, 2)
 
     def edit(T):
-        T.bot(bot).send("sign_update", W().blockpos(SX, SY, SZ).bool(True).string("line one").string("line two")
-                        .string("").string("l4").bytes())
+        T.bot(bot).send("sign_update", W().blockpos(SX, SY, SZ).string("line one").string("line two")
+                        .string("").string("l4").varint(1).bytes())   # 26.3: the SignTextSlot (1 = front) follows the lines
     S.at(3, edit)
     S.at(6, lambda T: T.bot(bot).hotbar(0))
     S.at(7, lambda T: T.bot(bot).use_item_on(SX, SY, SZ, face=1))
@@ -493,7 +493,10 @@ def blks07_sign_bed_pot(S):
     S.cmd("data modify entity %s CustomName set from block %d %d %d front_text.messages[0]" % ((U(p),) + (SX, SY, SZ)), tick=14)
     store(S, probe(S, 1, x=-6.5, z=8.5), 14, f"run data get block {SX} {SY} {SZ} is_waxed")
     S.record(p, "CustomName", mode="final")
-    trace(S, bot, blocks=[(3, 0, 2), (-2, 0, 2), (-2, 0, 3), (3, 0, 4)])
+    trace(S, bot, blocks=[(3, 0, 2), (-2, 0, 2), (-2, 0, 3), (3, 0, 4)],
+          event_known=[('@', "D58: a naturally spawned animal or villager of the shared vanilla world dies/is hurt (entity_event 3/60, `cow@N` is not a scenario entity)"),
+                       ('"event": 2001', "D46: block-break level events of other scenarios or natural terrain (the data is a leaf/sign state far from the arena): "
+                       "vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance")])
     S.watch(bot, bot, "meta.DATA_POSE", "pos", mode="tick", tol=1e-3)
     S.record(bot, "SleepTimer", "Pos", "equipment", mode="final", tol=1e-3)
 

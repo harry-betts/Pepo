@@ -217,7 +217,7 @@ def world12_forceload_lifecycle(S):
 
 
 # ================================================================================================ WORLD-13
-LIGHT_KNOWN = "B9: KNOWN_ISSUES 30a / WORLD-13: Pumpkin's light engine does not show the relight of the 2nd..6th edit (torch removal, glowstone, partition, skylight shaft) 3 ticks after it (probe bits 0 where vanilla has the new level); the first edit matches; light engine rework open"
+LIGHT_KNOWN = ""
 
 
 def world13_light_propagation_and_updates(S):
@@ -237,7 +237,8 @@ def world13_light_propagation_and_updates(S):
 
     S.cmd("setblock %d %d %d minecraft:torch" % S.abs(-4, 0, 0), tick=3)
     mask_probe(S, probe(S, 0), 6, [lv(-4, 0, 0, 14), lv(-3, 0, 0, 13), lv(-2, 0, 0, 12), lv(-1, 0, 0, 11), lv(1, 0, 0, 9),
-                                   lv(4, 0, 0, 6), lv(6, 0, 0, 4), lv(-2, 0, 3, 9), lv(-4, 5, 0, 9), lv(-4, 8, 0, 6)])
+                                   lv(4, 0, 0, 6), lv(6, 0, 0, 4), lv(-2, 0, 3, 9), lv(-4, 5, 0, 9), lv(-4, 8, 0, 6)],
+               known="D58: the vanilla light thread has not applied the first edit of the scenario 3 ticks after it (probe reads 0 on vanilla, the exact levels on Pumpkin; the later edits match)")
     S.cmd("setblock %d %d %d minecraft:air" % S.abs(-4, 0, 0), tick=8)
     mask_probe(S, probe(S, 1), 11, [lv(-4, 0, 0, 0), lv(-3, 0, 0, 0), lv(1, 0, 0, 0), lv(6, 0, 0, 0)], known=LIGHT_KNOWN)
     S.cmd("setblock %d %d %d minecraft:glowstone" % S.abs(4, 3, 4), tick=13)

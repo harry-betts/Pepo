@@ -327,6 +327,7 @@ fn try_place_powder_snow(
     world: &Arc<World>,
     pos: BlockPos,
     direction: BlockDirection,
+    actor: Option<&Player>,
 ) -> Option<BlockPos> {
     let state = world.get_block_state(&pos);
     let target_pos = if state.replaceable() {
@@ -346,11 +347,21 @@ fn try_place_powder_snow(
         Block::POWDER_SNOW.default_state.id,
         BlockFlags::NOTIFY_ALL,
     );
-    world.play_sound(
-        Sound::ItemBucketEmptyPowderSnow,
-        SoundCategory::Blocks,
-        &target_pos.to_f64(),
-    );
+    // vanilla `level.playSound(player, ..)`: the acting player does not hear it
+    if let Some(player) = actor {
+        world.play_sound_expect(
+            player,
+            Sound::ItemBucketEmptyPowderSnow,
+            SoundCategory::Blocks,
+            &target_pos.to_centered_f64(),
+        );
+    } else {
+        world.play_sound(
+            Sound::ItemBucketEmptyPowderSnow,
+            SoundCategory::Blocks,
+            &target_pos.to_f64(),
+        );
+    }
     world.emit_game_event(GameEvent::FluidPlace.name(), target_pos.to_f64());
     Some(target_pos)
 }
@@ -366,7 +377,7 @@ fn try_place_liquid(
         return Some(pos.offset(direction.to_offset()));
     }
     if item.id == Item::POWDER_SNOW_BUCKET.id {
-        return try_place_powder_snow(world, pos, direction);
+        return try_place_powder_snow(world, pos, direction, None);
     }
 
     let (block, state) = world.get_block_and_state(&pos);
@@ -586,7 +597,7 @@ impl ItemBehaviour for FilledBucketItem {
             return BlockActionResult::Pass;
         }
         let world = player.world();
-        if try_place_powder_snow(&world, location, face).is_none() {
+        if try_place_powder_snow(&world, location, face, Some(player)).is_none() {
             return BlockActionResult::Fail;
         }
         player.increment_stat(StatisticCategory::Used, i32::from(item.item.id), 1);

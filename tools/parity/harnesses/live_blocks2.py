@@ -420,10 +420,10 @@ def sign_edit(S):
 
     def update(T, lines):
         from proto import W
-        w = W().blockpos(X, Y, Z).bool(True)
+        w = W().blockpos(X, Y, Z)
         for ln in lines:
             w.string(ln)
-        T.bot(bot).send("sign_update", w.bytes())
+        T.bot(bot).send("sign_update", w.varint(1).bytes())   # 26.3: the SignTextSlot (1 = front) follows the lines
 
     use_on(S, bot, 3, 0, 0, 3)
     S.at(5, lambda T: update(T, ["Hello", "World", "", "x"]))
