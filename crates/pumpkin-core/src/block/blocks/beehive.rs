@@ -61,7 +61,9 @@ impl BlockBehaviour for BeehiveBlock {
             args.world
                 .drop_stack(&args.player.position().to_block_pos(), honey);
         }
-        args.world.play_sound(
+        // vanilla `playSound(player, ...)`: the acting player does not hear it
+        args.world.play_sound_expect(
+            args.player,
             Sound::ItemBottleFill,
             SoundCategory::Blocks,
             &args.player.position(),
