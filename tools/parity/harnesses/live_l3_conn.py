@@ -22,9 +22,9 @@ AREA = "L3 connection traces: status in depth, legacy ping, resource pack push a
 PACK_URL = "http://127.0.0.1:9/parity-pack.zip"
 PACK_SHA1 = "0123456789abcdef0123456789abcdef01234567"
 PACK_PROMPT = "Install the parity pack"
-SERVER_PROPS = {"enforce-secure-profile": "false", "motd": "L3 status test", "max-players": "7", "resource-pack": PACK_URL, "resource-pack-sha1": PACK_SHA1,
+SERVER_PROPS = {"enforce-secure-profile": "false", "motd": "\\u00a7aL3 \\u00a7lstatus test", "max-players": "7", "resource-pack": PACK_URL, "resource-pack-sha1": PACK_SHA1,
                 "resource-pack-prompt": json.dumps({"text": PACK_PROMPT}), "require-resource-pack": "true"}
-PUMPKIN_ENV = {"PARITY_MOTD": "L3 status test", "PARITY_MAX_PLAYERS": "7", "PARITY_RESOURCE_PACK": f"{PACK_URL}|{PACK_SHA1}|{PACK_PROMPT}|true"}
+PUMPKIN_ENV = {"PARITY_MOTD": "\u00a7aL3 \u00a7lstatus test", "PARITY_MAX_PLAYERS": "7", "PARITY_RESOURCE_PACK": f"{PACK_URL}|{PACK_SHA1}|{PACK_PROMPT}|true"}
 RULES = dict(difficulty="normal", time=6000)
 
 
@@ -128,7 +128,7 @@ def conn01_status_in_depth(S):
             b.log.append((b.markv, "status_" + tag, {
                 "protocol": js.get("version", {}).get("protocol"), "name_is_str": isinstance(js.get("version", {}).get("name"), str),
                 "max": pl.get("max"), "online": pl.get("online"), "sample": sorted([e.get("name"), e.get("id")] for e in pl.get("sample", [])),
-                "description": C.flat_text(desc), "keys": sorted(k for k in js if k != "favicon"), "favicon_present": "favicon" in js,
+                "description": C.flat_text(desc), "description_json": json.dumps(desc, sort_keys=True), "keys": sorted(k for k in js if k != "favicon"), "favicon_present": "favicon" in js,
                 "secure_chat": js.get("enforcesSecureChat"), "prevents_chat_reports": js.get("preventsChatReports"), "pong": pong}, 0))
     S.at(3, ping)
     S.watch(a, None, events=("status_known", "status_unknown"),
@@ -254,7 +254,7 @@ def conn09_player_chat_delivery(S):
     S.at(14, say("/not a command"))
     for h in (a, b):
         S.watch(h, None, events=("p:player_chat", "raw:disguised_chat", "system_chat"), event_shift=0,
-                event_known=("chat", "D105: unsigned chat is delivered as a disguised_chat packet with the server-formatted line; vanilla sends player_chat; a '/'-prefixed chat packet runs as a command on Pumpkin"))
+                event_known=("chat", "D111: unsigned chat is delivered as a disguised_chat packet with the server-formatted line; vanilla sends player_chat; a '/'-prefixed chat packet runs as a command on Pumpkin"))
 
 
 SCENARIOS = [
