@@ -438,6 +438,14 @@ fn matches_nbt(expected: &NbtTag, actual: &NbtTag) -> bool {
             true
         }
         (NbtTag::List(expected_list), NbtTag::List(actual_list)) => {
+            // vanilla `NbtUtils.compareNbt`: an empty expected list matches only an empty list, a longer expected list
+            // never matches, otherwise every expected element needs a matching element
+            if expected_list.is_empty() {
+                return actual_list.is_empty();
+            }
+            if actual_list.len() < expected_list.len() {
+                return false;
+            }
             for expected_val in expected_list {
                 if !actual_list
                     .iter()
