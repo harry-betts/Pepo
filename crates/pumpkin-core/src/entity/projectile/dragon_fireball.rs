@@ -53,7 +53,12 @@ impl EntityBase for DragonFireballEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
-        self.thrown.process_tick(caller);
+        // vanilla `SmallFireball`/`DragonFireball` are `AbstractHurtingProjectile`s (acceleration 0.1, inertia 0.95)
+        self.thrown.process_hurting_tick(
+            caller,
+            crate::entity::projectile::fireball::INITIAL_ACCELERATION_POWER,
+            crate::entity::projectile::fireball::AIR_INERTIA,
+        );
     }
 
     fn get_entity(&self) -> &Entity {

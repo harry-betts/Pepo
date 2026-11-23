@@ -4482,6 +4482,14 @@ impl EntityBase for LivingEntity {
         if self.hurt_time.load(Relaxed) > 0 {
             self.hurt_time.fetch_sub(1, Relaxed);
         }
+        // a player's lava contact (`aiStep` -> `applyEffectsFromBlocks`) lands after the decrement: HurtTime stays 10
+        if self.entity.player_lava_pending.swap(false, Relaxed) {
+            self.entity
+                .world
+                .load()
+                .block_registry
+                .on_entity_collision_fluid(&pumpkin_data::fluid::Fluid::LAVA, caller);
+        }
 
         self.tick_death_time();
 
@@ -4533,6 +4541,10 @@ impl EntityBase for LivingEntity {
                     .is_some_and(super::player::Player::is_sleeping)
             {
                 caller.damage(caller, 1.0, DamageType::IN_WALL);
+                // vanilla damages inside the wall at the start of `baseTick`, before `hurtTime--`: a fresh hit ends the tick at 9
+                if self.hurt_time.load(Relaxed) == HURT_DURATION {
+                    self.hurt_time.fetch_sub(1, Relaxed);
+                }
             } else if is_player {
                 self.apply_border_damage(caller);
             }
