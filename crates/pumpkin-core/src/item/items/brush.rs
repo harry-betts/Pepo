@@ -121,11 +121,7 @@ impl ItemBehaviour for BrushItem {
         let block_center = location.to_centered_f64();
 
         if !(is_sand || is_gravel) {
-            world.play_sound(
-                Sound::ItemBrushBrushingGeneric,
-                SoundCategory::Blocks,
-                &block_center,
-            );
+            // vanilla plays the brushing sound from `onUseTick` (every 10 ticks, never to the brushing player)
             player.living_entity.set_active_hand(
                 pumpkin_util::Hand::Right,
                 item.clone(),

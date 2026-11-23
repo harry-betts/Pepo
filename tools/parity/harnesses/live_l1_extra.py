@@ -79,7 +79,7 @@ def _sweep(S, bot_h, tick0, container_shift, per_tick=8, total=2600):
 
 
 def item18_recipe_book_place(S):
-    """ITEM-18: the bot opens a crafting table holding 10 oak logs in the inventory with only the oak planks recipe
+    """ITEM-18/MENU-03: the bot opens a crafting table holding 10 oak logs in the inventory with only the oak planks recipe
     unlocked and sends `place_recipe` for display ids 0..2599 (the sweep makes the positional id assignment irrelevant: only
     the planks recipe can be placed). First a normal place (one log into grid slot 1), then it is cleared by closing, then a
     shift place (`use_max_items`: the whole stack distributed). Compared: crafting grid / result slots of the open menu and

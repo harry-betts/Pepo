@@ -982,6 +982,12 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
         return [[t, n, canon(e), False] for t in ticks for (n, e), c in ev.get(t, {}).items()
                 if n in names and not ambient(n, e) for _ in range(c)]
     a, b = flat(ev_v), flat(ev_p)
+    dump = os.environ.get("LIVE_DUMP_EVENTS")      # e.g. LIVE_DUMP_EVENTS=set_equipment: print every such event of both servers
+    if dump:
+        for side, lst in (("vanilla", a), ("pumpkin", b)):
+            for t, n, c, _ in sorted(lst, key=lambda x: x[0]):
+                if n in dump.split(","):
+                    print(f"DUMP {where} {side} tick {t} {n} {c}")
     bad = []
     for x in a:
         hit = next((y for y in b if not y[3] and y[1] == x[1] and y[2] == x[2] and abs(y[0] - x[0]) <= shift), None)

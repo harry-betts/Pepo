@@ -91,8 +91,38 @@ BES = [
     ("brewing_stand", 'brewing_stand{Items:[{Slot:3b,id:"minecraft:blaze_powder",count:2}],BrewTime:0s,Fuel:9b}', ('{Fuel:9b}', '{Items:[{Slot:3b,id:"minecraft:blaze_powder"}]}')),
 ]
 
+BES_MAIN = None  # set below
+BES2 = [
+    ("trapped_chest", 'trapped_chest{Items:[{Slot:4b,id:"minecraft:coal",count:6}],CustomName:\'"T"\'}', ('{Items:[{Slot:4b,id:"minecraft:coal",count:6}]}', '{CustomName:\'"T"\'}')),
+    ("barrel", 'barrel{Items:[{Slot:26b,id:"minecraft:apple",count:2}]}', ('{Items:[{Slot:26b,id:"minecraft:apple",count:2}]}',)),
+    ("dispenser", 'dispenser{Items:[{Slot:8b,id:"minecraft:arrow",count:9}]}', ('{Items:[{Slot:8b,id:"minecraft:arrow",count:9}]}',)),
+    ("dropper", 'dropper{Items:[{Slot:0b,id:"minecraft:dirt",count:3}]}', ('{Items:[{Slot:0b,id:"minecraft:dirt",count:3}]}',)),
+    ("smoker", 'smoker[lit=false]{Items:[{Slot:0b,id:"minecraft:beef",count:2}],cooking_time_spent:7,cooking_total_time:100}',
+     ('{Items:[{Slot:0b,id:"minecraft:beef",count:2}]}', '{cooking_time_spent:7}', '{cooking_total_time:100}')),
+    ("blast_furnace", 'blast_furnace[lit=false]{Items:[{Slot:1b,id:"minecraft:coal",count:5}],lit_time_remaining:30}',
+     ('{Items:[{Slot:1b,id:"minecraft:coal",count:5}]}', '{lit_time_remaining:30}')),
+    ("oak_hanging_sign", 'oak_hanging_sign{front_text:{messages:[\'"h"\',\'""\',\'""\',\'""\'],color:"blue"}}', ('{front_text:{color:"blue"}}',)),
+    ("chiseled_bookshelf", 'chiseled_bookshelf{Items:[{Slot:0b,id:"minecraft:book",count:1},{Slot:5b,id:"minecraft:book",count:1}],last_interacted_slot:5}',
+     ('{last_interacted_slot:5}', '{Items:[{Slot:5b,id:"minecraft:book"}]}')),
+    ("campfire", 'campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}],CookingTimes:[I;40,0,0,0],CookingTotalTimes:[I;600,0,0,0]}',
+     ('{Items:[{Slot:0b,id:"minecraft:beef"}]}', '{CookingTimes:[I;40,0,0,0]}')),
+    ("player_head", 'player_head[rotation=3]{profile:{name:"Notch"}}', ('{profile:{name:"Notch"}}',)),
+    ("comparator", 'comparator[facing=north]{OutputSignal:7}', ('{OutputSignal:7}',)),
+    ("enchanting_table", 'enchanting_table{CustomName:\'"E"\'}', ('{CustomName:\'"E"\'}',)),
+    ("structure_block", 'structure_block{name:"parity:x",mode:"SAVE",sizeX:3,sizeY:4,sizeZ:5,author:"a"}',
+     ('{name:"parity:x"}', '{sizeX:3,sizeY:4,sizeZ:5}', '{author:"a"}')),
+    ("red_bed", 'red_bed[part=head,facing=north]', ('{}',)),
+    ("trial_spawner", 'trial_spawner', ('{}',)),
+    ("crafter", 'crafter{crafting_ticks:0,disabled_slots:[I;2,4]}', ('{disabled_slots:[I;2,4]}',)),
+]
 
-def save02_block_entities(S):
+
+def _bes_scenario(S, table):
+    BES = table
+    return _bes_body(S, BES)
+
+
+def _bes_body(S, BES):
     """SAVE-02, BLOCK-09, PERS-05. Fourteen block entities (chest with named stacks, hopper, furnace, jukebox, sign with colour/glow/wax, banner
     patterns, beacon powers, decorated pot sherds, shulker box, bee nest occupants, command block, spawner data, lectern book/page,
     brewing stand) created from NBT in a far chunk survive save, unload and reload: every `execute if data block` snippet
@@ -120,6 +150,22 @@ def save02_block_entities(S):
             known = ("D57: vanilla 26.x drops the `minecraft:pot_decorations` component of a `setblock decorated_pot{components:{..}}` (the pot "
                      "keeps default sherds); Pumpkin applies it and saves `sherds` (more useful, same save format; DEVIATIONS.md)")
         store(S, p, 24, f"if data block {pos[i][0]} {Y} {pos[i][1]} {sn}", how="success", known=known)
+
+
+def save02_block_entities(S):
+    """SAVE-02, BLOCK-09, PERS-05. Fourteen block entities (chest with named stacks, hopper, furnace, jukebox, sign with colour/glow/wax,
+    banner patterns, beacon powers, decorated pot sherds, shulker box, bee nest occupants, command block, spawner data, lectern
+    book/page, brewing stand) created from NBT in a far chunk survive save, unload and reload: every `execute if data block`
+    snippet still matches after the reload."""
+    _bes_scenario(S, BES_MAIN)
+
+
+def save02_block_entities_more(S):
+    """SAVE-02, BLOCK-09. Sixteen more block entity types (trapped chest, barrel, dispenser, dropper, smoker, blast furnace,
+    hanging sign, chiseled bookshelf, campfire, player head, comparator, enchanting table, structure block, bed, trial spawner,
+    crafter) created from NBT in a far chunk survive save, unload and reload: every `execute if data block` snippet still
+    matches after the reload (same method as `save02_block_entities`)."""
+    _bes_scenario(S, BES2)
 
 
 def save04_light_after_reload(S):
@@ -160,9 +206,12 @@ def save04_light_after_reload(S):
             k += 1
 
 
+BES_MAIN = BES
+
 SCENARIOS = [
     ("save02_entity_zoo", save02_entity_zoo, 26),
     ("save02_block_entities", save02_block_entities, 28),
+    ("save02_block_entities_more", save02_block_entities_more, 28),
     ("save04_light_after_reload", save04_light_after_reload, 28),
 ]
 

@@ -44,7 +44,8 @@ impl ItemBehaviour for MapItem {
         }
 
         let pos = player.position();
-        player.world().play_sound(
+        player.world().play_sound_expect(
+            player,
             Sound::UiCartographyTableTakeResult,
             SoundCategory::Players,
             &pos,
