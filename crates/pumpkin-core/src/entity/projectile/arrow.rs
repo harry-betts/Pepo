@@ -998,6 +998,12 @@ impl EntityBase for ArrowEntity {
                     Some(owner_entity.as_deref().unwrap_or(self)),
                 );
 
+                if damage_succeeded
+                    && let (Some(victim), Some(shooter)) =
+                        (target.get_living_entity(), owner_entity.as_deref())
+                {
+                    victim.do_post_attack_thorns(target.as_ref(), shooter);
+                }
                 if is_enderman && !damage_succeeded {
                     self.has_hit.store(false, Ordering::Relaxed);
                     return;

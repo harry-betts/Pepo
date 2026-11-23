@@ -1788,6 +1788,9 @@ impl Player {
             return;
         }
 
+        if let Some(victim_living) = victim.get_living_entity() {
+            victim_living.do_post_attack_thorns(victim.as_ref(), self);
+        }
         // vanilla `Player.attack`: more than 2 health lost shows `damage_indicator` particles (count = lost / 2)
         if let (Some(before), Some(living)) = (victim_health_before, victim.get_living_entity()) {
             let dealt = before - living.health.load();

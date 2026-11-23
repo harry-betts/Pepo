@@ -413,14 +413,14 @@ def cmb04_trident_states(S):
 # ------------------------------------------------------------------------------------------------ CMB-05
 def cmb05_mace_matrix(S):
     """CMB-05: mace smash matrix: a bot drops `h` blocks (client positions with on_ground False, server-side fall distance)
-    and hits a 100 HP zombie below (the 5 block case has a bystander zombie in the smash's wind burst range, Motion compared): 1 block (no smash below 1.5), 2, 5 and 12 blocks (4 per block for 3, then 2 up to 8, then
+    and hits a 100 HP zombie below (the 5 block case has a bystander zombie in the smash's wind burst range, Motion compared): 1 block (no smash below 1.5), 2, 5.5 and 12 blocks (4 per block for 3, then 2 up to 8, then
     1), density V at 5 blocks (+0.5 per block per level), breach IV against an armored zombie (armor ignored) and a plain mace
     against the same armor. Target Health/HurtTime and bot Health/fall_distance every tick (fall damage is cancelled
     by the smash)."""
     S.rules(difficulty="normal", **NIGHT)
-    cases = [(1.0, "mace", False), (2.0, "mace", False), (5.0, "mace", False), (12.0, "mace", False),
-             (5.0, "mace[enchantments={density:5}]", False), (5.0, "mace[enchantments={breach:4}]", True),
-             (5.0, "mace", True), (6.0, "mace", False)]
+    cases = [(1.0, "mace", False), (2.0, "mace", False), (5.5, "mace", False), (12.0, "mace", False),
+             (5.5, "mace[enchantments={density:5}]", False), (5.5, "mace[enchantments={breach:4}]", True),
+             (5.5, "mace", True), (6.5, "mace", False)]
     obs = None
     for i, (drop, item, armor) in enumerate(cases):
         cx = lane(i, len(cases), 3)
@@ -444,7 +444,7 @@ def cmb05_mace_matrix(S):
         S.every(t0, t0 + n, mv)
         S.at(t0 + n + 1, lambda T, b=b, z=z: (T.bot(b).look_at_entity(T.eid(z)), T.bot(b).attack(T.eid(z))))
         S.at(t0 + n + 4, lambda T, b=b, X=X, Y=Y, Z=Z: T.bot(b).move(x=X, y=Y, z=Z, on_ground=True))
-        if drop == 6.0:     # (a drop of exactly 5.0 sits on the `fallDistance > 5` boundary of the double knockback: D52 f32 rounding) the smash's wind burst pushes a bystander 2 blocks from the target
+        if drop == 6.5:     # (drops of exactly 5.0 sat on the `fallDistance > 5` edge of the double knockback: f32 accumulation, so 5.5/6.5) the smash's wind burst pushes a bystander 2 blocks from the target
             nb = S.summon("zombie", cx - 1.2, 0, 3.6, BIG)
             S.record(nb, "Motion", "Health", "HurtTime")
         S.record(z, "HurtTime")

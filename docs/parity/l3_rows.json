@@ -105,7 +105,7 @@
   "CMD-03f": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
   "CMD-03g": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
   "MENU-01c": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
-  "MENU-01d": "verified 2026-11-22 (live_l3_* scenarios written; run pending)",
+  "MENU-01d": "2026-11-24 (batch 7: whole description read against the scenarios, see KNOWN_ISSUES batch 7)",
   "PLAYER-08": "2026-11-24: l2 effect-state trace covers 18 effects + clear every tick (health/food/attributes/flags/packets), live_player/live_misc2 cover the headline cases; no tolerated marker",
   "GAME-07": "2026-11-24: four scenarios (data pack criteria, inventory_changed groups, impossible+reward xp, revoke/regrant, honey slide trigger, announcements to other bots)",
   "GAME-08": "2026-11-24: sounds/stopsound/particles/level events/block events/game events/explode and sculk vibration listeners (blocked and in range) compared every tick",
@@ -192,6 +192,9 @@
   "CMD-11d": "2026-11-24: nbt selector predicates across number types, lists, booleans, compounds and malformed ranges; deterministic, no marker",
   "MOVE-12g": "2026-11-24: orb attraction to the player traced per tick (position, Motion, pickup, mending first, merge, despawn, level up) plus the live headline",
   "EFFX-04": "verified 2026-11-24 (effx04_detection_range plus effx02 flags (glowing, invisibility, blindness, darkness, nausea, night vision, water breathing))",
-  "EFFX-07": "verified 2026-11-24 (effx07_effect_lifecycle (stacking, hidden chain, infinite, clear, milk, death) and the effects/effect_data corpora)"
+  "EFFX-07": "verified 2026-11-24 (effx07_effect_lifecycle (stacking, hidden chain, infinite, clear, milk, death) and the effects/effect_data corpora)",
+  "CMB-05": "verified 2026-11-24 (cmb05_mace_matrix with bystander wind burst, density/breach/armor, mace_smash)",
+  "ITMS-08": "2026-11-24 (batch 7: whole description read against the scenarios, see KNOWN_ISSUES batch 7)",
+  "BLOCK-09": "2026-11-24 (batch 7: whole description read against the scenarios, see KNOWN_ISSUES batch 7)"
  }
 }

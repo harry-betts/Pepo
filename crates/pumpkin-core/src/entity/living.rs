@@ -3320,6 +3320,47 @@ impl LivingEntity {
         false
     }
 
+    /// Vanilla `EnchantmentHelper.doPostAttackEffects` for this (victim's) armor, called by real attacks (mob melee, player
+    /// attack, arrows): Thorns (`thorns.json`: chance 0.15 per level, 1..5 damage to the attacker, 2 durability on the piece).
+    pub fn do_post_attack_thorns(&self, victim: &dyn EntityBase, attacker: &dyn EntityBase) {
+        if attacker.get_living_entity().is_none()
+            || attacker.get_entity().entity_id == self.entity.entity_id
+        {
+            return;
+        }
+        for slot in [
+            EquipmentSlot::HEAD,
+            EquipmentSlot::CHEST,
+            EquipmentSlot::LEGS,
+            EquipmentSlot::FEET,
+            EquipmentSlot::MAIN_HAND,
+            EquipmentSlot::OFF_HAND,
+        ] {
+            let stack = self
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&slot);
+            let level = stack.get_enchantment_level(&Enchantment::THORNS);
+            if level > 0 && rand::random::<f32>() < 0.15 * level as f32 {
+                let thorns = 1.0 + rand::random::<f32>() * 4.0;
+                attacker.damage_with_context(
+                    attacker,
+                    thorns,
+                    DamageType::THORNS,
+                    None,
+                    Some(victim),
+                    Some(victim),
+                );
+                if let Some(player) = victim.get_player() {
+                    player.damage_item_in_slot(&slot, 2);
+                } else {
+                    self.do_hurt_equipment(victim, DamageType::THORNS, 8.0, &[slot.clone()]);
+                }
+            }
+        }
+    }
+
     pub fn do_hurt_equipment(
         &self,
         caller: &dyn EntityBase,
@@ -4409,55 +4450,6 @@ impl LivingEntity {
                     source,
                     cause,
                 );
-            }
-        }
-
-        // vanilla `EnchantmentHelper.doPostAttackEffects` for the victim's armor: Thorns (data `thorns.json`: chance 0.15 per level,
-        // 1..5 damage to the attacker, 2 durability on the piece)
-        if took_full_damage
-            && !fully_blocked
-            && matches!(
-                damage_type,
-                DamageType::MOB_ATTACK
-                    | DamageType::PLAYER_ATTACK
-                    | DamageType::ARROW
-                    | DamageType::TRIDENT
-                    | DamageType::MACE_SMASH
-            )
-            && let Some(attacker) = cause.or(source)
-            && attacker.get_living_entity().is_some()
-            && attacker.get_entity().entity_id != self.entity.entity_id
-        {
-            for slot in [
-                EquipmentSlot::HEAD,
-                EquipmentSlot::CHEST,
-                EquipmentSlot::LEGS,
-                EquipmentSlot::FEET,
-                EquipmentSlot::MAIN_HAND,
-                EquipmentSlot::OFF_HAND,
-            ] {
-                let stack = self
-                    .entity_equipment
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .get(&slot);
-                let level = stack.get_enchantment_level(&Enchantment::THORNS);
-                if level > 0 && rand::random::<f32>() < 0.15 * level as f32 {
-                    let thorns = 1.0 + rand::random::<f32>() * 4.0;
-                    attacker.damage_with_context(
-                        attacker,
-                        thorns,
-                        DamageType::THORNS,
-                        None,
-                        Some(caller),
-                        Some(caller),
-                    );
-                    if let Some(player) = caller.get_player() {
-                        player.damage_item_in_slot(&slot, 2);
-                    } else {
-                        self.do_hurt_equipment(caller, DamageType::THORNS, 8.0, &[slot.clone()]);
-                    }
-                }
             }
         }
 
