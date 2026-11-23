@@ -76,6 +76,16 @@ fn ground_y(block_y: i32, chunk_min_y: i32, chunk_height: i32) -> i32 {
     (block_y - 1).clamp(chunk_min_y, chunk_min_y + chunk_height - 1)
 }
 
+/// Heightmap kinds a scratch chunk shares with its neighbours (index order of the lookup tables).
+const SCRATCH_HEIGHT_MAPS: [pumpkin_util::HeightMap; 6] = [
+    pumpkin_util::HeightMap::WorldSurfaceWg,
+    pumpkin_util::HeightMap::WorldSurface,
+    pumpkin_util::HeightMap::OceanFloorWg,
+    pumpkin_util::HeightMap::OceanFloor,
+    pumpkin_util::HeightMap::MotionBlocking,
+    pumpkin_util::HeightMap::MotionBlockingNoLeaves,
+];
+
 /// Vanilla-style chunk-seed derivation used by structure pieces and feature generators.
 const fn chunk_population_seed(cx: i32, cz: i32, world_seed: u64) -> u64 {
     (cx as i64)
@@ -345,7 +355,21 @@ impl CommandExecutor for PlaceStructureExecutor {
             BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
         });
 
-        let seed = hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64;
+        // vanilla `PlaceCommand` builds the start with the level seed and the chunk's large-feature seed
+        let seed = match &*context.world().level.world_gen() {
+            pumpkin_world::generation::generator::WorldGenerator::Noise(noise_gen) => {
+                noise_gen.random_config.seed
+            }
+            pumpkin_world::generation::generator::WorldGenerator::Flat(flat_gen) => flat_gen.seed,
+            _ => hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64,
+        };
+        let start_random = || {
+            pumpkin_world::generation::structure::structures::create_chunk_random(
+                seed as i64,
+                block_pos.0.x >> 4,
+                block_pos.0.z >> 4,
+            )
+        };
 
         let (_piece_count, placer) = {
             let world_gen = context.world().level.world_gen();
@@ -361,7 +385,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                         .create_without_context(TextComponent::text(structure_name.clone()))
                 })?;
 
-                let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(seed));
+                let mut random = start_random();
                 let pool_alias_lookup =
                     PoolAliasLookup::from_bindings(structure.pool_aliases, &mut random);
 
@@ -413,7 +437,7 @@ impl CommandExecutor for PlaceStructureExecutor {
 
                 (piece_count, placer)
             } else {
-                let random = RandomGenerator::Legacy(LegacyRand::from_seed(seed));
+                let random = start_random();
                 // vanilla `PlaceCommand` generates the start with the real terrain: a desert pyramid / monument whose
                 // footprint corners lie below sea level is refused (`single_piece_too_low`, stru12 `lp40`/`lp41`: vanilla
                 // 0, Pumpkin placed it because no height sampler was given)
@@ -506,42 +530,97 @@ impl CommandExecutor for PlaceStructureExecutor {
                         }
                     }
 
-                    let start_cx = min_x >> 4;
-                    let end_cx = max_x >> 4;
-                    let start_cz = min_z >> 4;
-                    let end_cz = max_z >> 4;
+                    // one ring of chunks around the pieces: netherrack spreading, trees and vines reach past the box
+                    let start_cx = (min_x >> 4) - 1;
+                    let end_cx = (max_x >> 4) + 1;
+                    let start_cz = (min_z >> 4) - 1;
+                    let end_cz = (max_z >> 4) + 1;
 
+                    let mut scratch = Vec::new();
                     for cx in start_cx..=end_cx {
                         for cz in start_cz..=end_cz {
                             let mut chunk = ProtoChunk::new(cx, cz, &world_gen);
                             let chunk_min_y = chunk.bottom_y() as i32;
                             let chunk_height = chunk.height() as i32;
-                            let surface_y = ground_y(block_pos.0.y, chunk_min_y, chunk_height);
 
-                            // Seed heightmaps and fill below-surface with stone so
-                            // pieces that carve through solid terrain have material
-                            let ground = surface_y as i16;
-                            chunk.flat_surface_height_map = [ground; 256];
-                            chunk.flat_ocean_floor_height_map = [ground; 256];
-                            chunk.flat_motion_blocking_height_map = [ground; 256];
-                            chunk.flat_motion_blocking_no_leaves_height_map = [ground; 256];
-                            // pieces that read the `*_WG` heightmaps (igloo, ruined portal, shipwreck) would see height 1 otherwise
-                            chunk.snapshot_wg_heightmaps();
-
+                            // vanilla `PlaceCommand` places the start into the real level (`StructureStart.placeInChunk`), so the
+                            // pieces see the real terrain and its heightmaps: copy the live chunk into the scratch chunk, rebuild
+                            // its heightmaps (the `*_WG` ones are the same surface before decoration) and apply only the delta back
                             for x in 0..CHUNK_DIM {
                                 for z in 0..CHUNK_DIM {
-                                    for y in chunk_min_y..surface_y {
-                                        chunk.set_block_state(x, y, z, Block::STONE.default_state);
+                                    for y in chunk_min_y..chunk_min_y + chunk_height {
+                                        let state = context.world().get_block_state(&BlockPos::new(
+                                            (cx << 4) + x,
+                                            y,
+                                            (cz << 4) + z,
+                                        ));
+                                        if !state.is_air() {
+                                            chunk.set_block_state(x, y, z, state);
+                                        }
                                     }
-                                    chunk.set_block_state(
-                                        x,
-                                        surface_y,
-                                        z,
-                                        Block::GRASS_BLOCK.default_state,
-                                    );
                                 }
                             }
+                            chunk.prime_heightmaps();
+                            chunk.snapshot_wg_heightmaps();
+                            scratch.push(chunk);
+                        }
+                    }
+                    let (chunk_min_y, chunk_height) = {
+                        let first = &scratch[0];
+                        (first.bottom_y() as i32, first.height() as i32)
+                    };
+                    let snapshots: Vec<Vec<BlockStateId>> = scratch
+                        .iter()
+                        .map(|chunk| snapshot_blocks(chunk, chunk.x, chunk.z, chunk_min_y, chunk_height))
+                        .collect();
 
+                    // pieces read the heightmaps of neighbouring chunks too (vanilla reads the level): the original
+                    // heights of every scratch chunk are shared with the single-chunk `place` fallback
+                    let heights: std::sync::Arc<
+                        std::collections::HashMap<(i32, i32), Vec<[i32; 256]>>,
+                    > = std::sync::Arc::new(
+                        scratch
+                            .iter()
+                            .map(|chunk| {
+                                let maps = SCRATCH_HEIGHT_MAPS
+                                    .iter()
+                                    .map(|hm| {
+                                        let mut column = [0i32; 256];
+                                        for lx in 0..16 {
+                                            for lz in 0..16 {
+                                                column[(lz * 16 + lx) as usize] = chunk.get_top_y(
+                                                    hm,
+                                                    (chunk.x << 4) + lx,
+                                                    (chunk.z << 4) + lz,
+                                                );
+                                            }
+                                        }
+                                        column
+                                    })
+                                    .collect();
+                                ((chunk.x, chunk.z), maps)
+                            })
+                            .collect(),
+                    );
+                    for chunk in &mut scratch {
+                        let heights = heights.clone();
+                        chunk.neighbour_heights = Some(std::sync::Arc::new(move |hm, x, z| {
+                            let index = SCRATCH_HEIGHT_MAPS.iter().position(|m| m == hm).unwrap_or(0);
+                            heights.get(&(x >> 4, z >> 4)).map_or(i32::MIN, |maps| {
+                                maps[index][(((z & 15) * 16) + (x & 15)) as usize]
+                            })
+                        }));
+                    }
+
+                    let mut region = pumpkin_world::generation::scratch_region::ScratchRegion::new(
+                        start_cx,
+                        start_cz,
+                        end_cx - start_cx + 1,
+                        end_cz - start_cz + 1,
+                        scratch,
+                    );
+                    for cx in (start_cx + 1)..end_cx {
+                        for cz in (start_cz + 1)..end_cz {
                             let chunk_box = BlockBox::new(
                                 cx << 4,
                                 chunk_min_y,
@@ -550,18 +629,24 @@ impl CommandExecutor for PlaceStructureExecutor {
                                 chunk_min_y + chunk_height - 1,
                                 (cz << 4) + CHUNK_DIM - 1,
                             );
-
-                            let snapshot =
-                                snapshot_blocks(&chunk, cx, cz, chunk_min_y, chunk_height);
-
                             let mut rng = RandomGenerator::Legacy(LegacyRand::from_seed(
                                 chunk_population_seed(cx, cz, seed),
                             ));
-
+                            region.set_center(cx, cz);
                             for piece in &mut collector.pieces {
-                                if piece.bounding_box().intersects(&chunk_box) {
+                                if piece.bounding_box().intersects(&chunk_box)
+                                    && !piece.place_in_region(
+                                        &mut region,
+                                        &reg,
+                                        &mut rng,
+                                        seed as i64,
+                                        &chunk_box,
+                                    )
+                                {
                                     piece.place(
-                                        &mut chunk,
+                                        pumpkin_world::generation::proto_chunk::GenerationCache::get_center_chunk_mut(
+                                            &mut region,
+                                        ),
                                         &reg,
                                         &mut rng,
                                         seed as i64,
@@ -569,20 +654,21 @@ impl CommandExecutor for PlaceStructureExecutor {
                                     );
                                 }
                             }
+                        }
+                    }
 
-                            apply_delta(
-                                &chunk,
-                                &snapshot,
-                                cx,
-                                cz,
-                                chunk_min_y,
-                                chunk_height,
-                                &mut placer,
-                            );
-
-                            for nbt in chunk.pending_block_entities.drain(..) {
-                                placer.block_entity_nbts.push(nbt);
-                            }
+                    for (mut chunk, snapshot) in region.into_chunks().into_iter().zip(snapshots) {
+                        apply_delta(
+                            &chunk,
+                            &snapshot,
+                            chunk.x,
+                            chunk.z,
+                            chunk_min_y,
+                            chunk_height,
+                            &mut placer,
+                        );
+                        for nbt in chunk.pending_block_entities.drain(..) {
+                            placer.block_entity_nbts.push(nbt);
                         }
                     }
                 }

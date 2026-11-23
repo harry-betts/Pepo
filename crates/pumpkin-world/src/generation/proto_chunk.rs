@@ -192,7 +192,13 @@ pub struct ProtoChunk {
     pub(crate) surface_height_cache: FxHashMap<u64, i32>,
     pub(crate) aquifer_sampler:
         Option<Box<crate::generation::noise::aquifer_sampler::WorldAquiferSampler>>,
+    /// Heights of columns outside this chunk for [`Self::get_top_y`] (a scratch chunk of `/place structure` stands
+    /// in for the real level, where pieces read the heightmaps of the neighbouring chunks too).
+    pub neighbour_heights: Option<NeighbourHeights>,
 }
+
+/// Height lookup for columns that lie outside a [`ProtoChunk`] (exclusive heights, like [`ProtoChunk::get_top_y`]).
+pub type NeighbourHeights = Arc<dyn Fn(&HeightMap, i32, i32) -> i32 + Send + Sync>;
 
 pub struct TerrainCache {
     pub terrain_builder: SurfaceTerrainBuilder,
@@ -337,6 +343,7 @@ impl ProtoChunk {
             fluid_ticks: Vec::new(),
             surface_height_cache: FxHashMap::default(),
             aquifer_sampler: None,
+            neighbour_heights: None,
         }
     }
 
@@ -622,7 +629,12 @@ impl ProtoChunk {
     }
 
     #[must_use]
-    pub const fn get_top_y(&self, heightmap: &HeightMap, x: i32, z: i32) -> i32 {
+    pub fn get_top_y(&self, heightmap: &HeightMap, x: i32, z: i32) -> i32 {
+        if let Some(heights) = &self.neighbour_heights
+            && ((x >> 4) != self.x || (z >> 4) != self.z)
+        {
+            return heights(heightmap, x, z);
+        }
         match heightmap {
             HeightMap::WorldSurfaceWg => self.top_block_wg_height_exclusive(x, z),
             HeightMap::WorldSurface => self.top_block_height_exclusive(x, z),
