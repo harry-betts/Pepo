@@ -88,6 +88,7 @@ def centres(rect, step):
     return [(x, z) for x in range(rect[0], rect[2] + 1, step) for z in range(rect[1], rect[3] + 1, step)]
 
 
+SPAWN_GUARD = 4
 ONLY = os.environ.get("PARITY_ONLY_FEATURES", "")   # isolate placed features (vanilla datapack + PUMPKIN_PARITY_ONLY_FEATURES)
 STATUS = os.environ.get("WORLDGEN_FEATURES_STATUS", "features")   # "terrain": compare the state before decoration
 
@@ -171,6 +172,17 @@ def run(lab_, fresh=False, show=8):
     detail = int(os.environ.get("WORLDGEN_FEATURES_DETAIL", "0"))
     for seed, dim, rect, step in cases():
         cs = centres(rect, step)
+        if dim == "overworld" and not os.environ.get("WORLDGEN_FEATURES_NEAR_SPAWN"):
+            # The vanilla server decorates the spawn area (spawn is ~(0,0)) in normal scheduler order at start-up, so
+            # neighbour-spilled blobs/caves are present in the oracle but not in an isolated Pumpkin chunk: centres
+            # within SPAWN_GUARD chunks of the origin are false positives (seed 1795976482347272840 centre (-1,-1):
+            # 13663 diffs, (0,0): 30769, but (-4,4)/(-5,-5)/(10,-10) pass). Set WORLDGEN_FEATURES_NEAR_SPAWN=1 to keep them.
+            kept = [c for c in cs if max(abs(c[0]), abs(c[1])) > SPAWN_GUARD]
+            if len(kept) != len(cs):
+                print(f"  skipped {len(cs) - len(kept)} centre(s) within {SPAWN_GUARD} chunks of the spawn (vanilla contamination)")
+            cs = kept
+            if not cs:
+                continue
         vout, vworld = vanilla_dump(seed, dim, cs)
         pout = pumpkin_dump(vworld, seed, dim, cs)
         vch, vcen = parse(vout)
