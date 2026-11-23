@@ -7457,6 +7457,12 @@ impl World {
         delay: u8,
         priority: TickPriority,
     ) {
+        // Same packet-phase rule as `schedule_block_tick` (B16: a bucket-placed source spread one tick late).
+        let delay = if delay > 1 && self.packet_phase.load(Ordering::Acquire) {
+            delay - 1
+        } else {
+            delay
+        };
         self.level
             .schedule_fluid_tick(fluid, block_pos, delay, priority);
     }
@@ -7481,12 +7487,6 @@ impl World {
 
     pub fn drop_stack(self: &Arc<Self>, pos: &BlockPos, stack: ItemStack) {
         let half_height = f64::from(EntityType::ITEM.dimension[1]) / 2.0;
-        // Same packet-phase rule as `schedule_block_tick` (B16: a bucket-placed source spread one tick late).
-        let delay = if delay > 1 && self.packet_phase.load(Ordering::Acquire) {
-            delay - 1
-        } else {
-            delay
-        };
         // vanilla `Block.popResource`: three `Mth.nextDouble(level.random, -0.25, 0.25)` draws, x then y then z.
         let spawn_pos = {
             let mut wr = self.world_random();
