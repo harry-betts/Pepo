@@ -1334,7 +1334,8 @@ impl DispenserBlock {
             triangle(&mut rng(), facing.z * rd, 0.017_227_5 * 6.),
         );
 
-        let item_entity = Arc::new(ItemEntity::new_with_velocity(entity, stack, velocity, 40));
+        // vanilla `DefaultDispenseItemBehavior.spawnItem` never sets a pickup delay (0)
+        let item_entity = Arc::new(ItemEntity::new_with_velocity(entity, stack, velocity, 0));
         ctx.world.spawn_entity(item_entity);
     }
 }

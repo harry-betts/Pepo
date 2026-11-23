@@ -209,7 +209,7 @@ impl BlockBehaviour for DropperBlock {
                 );
 
                 let item_entity = Arc::new(ItemEntity::new_with_velocity(
-                    entity, drop_item, velocity, 40,
+                    entity, drop_item, velocity, 0,
                 ));
                 args.world.spawn_entity(item_entity);
 
