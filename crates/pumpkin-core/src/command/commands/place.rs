@@ -173,24 +173,40 @@ impl CommandExecutor for PlaceTemplateExecutor {
             Ok("counterclockwise_90") => Rotation::CounterClockwise90,
             _ => Rotation::None,
         };
+        let mirror = match context.get_argument::<String>("mirror").map(String::as_str) {
+            Ok("left_right") => Mirror::LeftRight,
+            Ok("front_back") => Mirror::FrontBack,
+            _ => Mirror::None,
+        };
+        let integrity = context
+            .get_argument::<f32>("integrity")
+            .copied()
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0);
+        let seed = context.get_argument::<i32>("seed").copied().unwrap_or(0);
+        // vanilla `StructureBlockEntity.createRandom(seed)`: seed 0 means a time based random
+        let mut random = if seed == 0 {
+            RandomGenerator::Legacy(LegacyRand::from_seed(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_millis() as u64),
+            ))
+        } else {
+            RandomGenerator::Legacy(LegacyRand::from_seed(i64::from(seed) as u64))
+        };
         let mut placer = WorldBlockPlacer::new(context.world());
-        pumpkin_world::generation::structure::template::place_template(
+        pumpkin_world::generation::structure::template::place_template_at_pivot(
             &mut placer,
             &template,
             block_pos.0,
-            (0, 0),
             rotation,
-            false,
-            false,
-            &[],
-            None,
+            mirror,
+            integrity,
+            &mut random,
         );
 
+        // vanilla `/place template` places with flag 2 (clients only): no neighbour or shape updates
         placer.finalize();
-        context
-            .world()
-            .queue_block_updates(&placer.changed_positions);
-        context.world().flush_block_updates();
 
         context.source.send_feedback(
             pumpkin_macros::translate_cross!(

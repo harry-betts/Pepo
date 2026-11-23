@@ -28,10 +28,23 @@ const UNPRIMED_TRIGGER_ERROR: CommandErrorType<0> = CommandErrorType::new(
 
 struct SimpleTriggerExecutor;
 
+/// Vanilla `Objective.getFormattedDisplayName`: the display name with a hover showing the objective name, in square brackets.
+fn formatted_objective_name(display_name: TextComponent, name: &str) -> TextComponent {
+    TextComponent::translate_cross(
+        translation::java::CHAT_SQUARE_BRACKETS,
+        translation::java::CHAT_SQUARE_BRACKETS,
+        [display_name.hover_event(pumpkin_util::text::hover::HoverEvent::show_text(
+            TextComponent::text(name.to_string()),
+        ))],
+    )
+}
+
 impl CommandExecutor for SimpleTriggerExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let player = context.source.player_or_err()?;
         let player_name = player.gameprofile.name.clone();
+        // resolved before the scoreboard lock: the display name reads the player's team through the same mutex
+        let player_display_name = player.get_display_name();
         let objective_name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
 
         let world = context.world().clone();
@@ -49,7 +62,7 @@ impl CommandExecutor for SimpleTriggerExecutor {
             return Err(INVALID_TRIGGER_ERROR.create_without_context());
         }
 
-        let objective_display_name = objective.display_name.clone();
+        let objective_display_name = formatted_objective_name(objective.display_name.clone(), &objective_name);
 
         let is_locked = scoreboard
             .get_scores()
@@ -74,7 +87,7 @@ impl CommandExecutor for SimpleTriggerExecutor {
             player_name,
             objective_name.clone(),
             new_value,
-            Some(player.get_display_name()),
+            Some(player_display_name.clone()),
             true,
         );
 
@@ -97,6 +110,8 @@ impl CommandExecutor for AddTriggerExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let player = context.source.player_or_err()?;
         let player_name = player.gameprofile.name.clone();
+        // resolved before the scoreboard lock: the display name reads the player's team through the same mutex
+        let player_display_name = player.get_display_name();
         let objective_name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
         let value = IntegerArgumentType::get(context, ARG_VALUE)?;
 
@@ -115,7 +130,7 @@ impl CommandExecutor for AddTriggerExecutor {
             return Err(INVALID_TRIGGER_ERROR.create_without_context());
         }
 
-        let objective_display_name = objective.display_name.clone();
+        let objective_display_name = formatted_objective_name(objective.display_name.clone(), &objective_name);
 
         let is_locked = scoreboard
             .get_scores()
@@ -140,7 +155,7 @@ impl CommandExecutor for AddTriggerExecutor {
             player_name,
             objective_name.clone(),
             new_value,
-            Some(player.get_display_name()),
+            Some(player_display_name.clone()),
             true,
         );
 
@@ -166,6 +181,8 @@ impl CommandExecutor for SetTriggerExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let player = context.source.player_or_err()?;
         let player_name = player.gameprofile.name.clone();
+        // resolved before the scoreboard lock: the display name reads the player's team through the same mutex
+        let player_display_name = player.get_display_name();
         let objective_name = ObjectiveArgumentType::get(context, ARG_OBJECTIVE)?.to_string();
         let value = IntegerArgumentType::get(context, ARG_VALUE)?;
 
@@ -184,7 +201,7 @@ impl CommandExecutor for SetTriggerExecutor {
             return Err(INVALID_TRIGGER_ERROR.create_without_context());
         }
 
-        let objective_display_name = objective.display_name.clone();
+        let objective_display_name = formatted_objective_name(objective.display_name.clone(), &objective_name);
 
         let is_locked = scoreboard
             .get_scores()
@@ -201,7 +218,7 @@ impl CommandExecutor for SetTriggerExecutor {
             player_name,
             objective_name.clone(),
             value,
-            Some(player.get_display_name()),
+            Some(player_display_name.clone()),
             true,
         );
 
