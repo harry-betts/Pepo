@@ -694,6 +694,10 @@ pub struct Player {
     /// The player's last known experience level.
     pub last_sent_xp: AtomicI32,
     pub last_sent_health: AtomicI32,
+    /// Vanilla `lastRecordedHealthAndAbsorption` / `lastRecordedFoodLevel` / `lastRecordedAirLevel` / `lastRecordedArmor` /
+    /// `lastRecordedExperience` / `lastRecordedLevel`: a scoreboard criterion is only pushed when its value differs from the
+    /// last one recorded, so an objective created later gets no score until the value changes.
+    pub last_recorded_criteria: [AtomicI32; 6],
     pub last_sent_food: AtomicU8,
     pub last_food_saturation: AtomicBool,
     /// The player's permission level.
@@ -1086,6 +1090,15 @@ impl Player {
             chunk_send_epoch: AtomicU32::new(0),
             last_sent_xp: AtomicI32::new(-1),
             last_sent_health: AtomicI32::new(-1),
+            // `-99999999` in vanilla (health: a float with that value): never equal to a real value, so the first tick records all
+            last_recorded_criteria: [
+                AtomicI32::new(i32::MIN),
+                AtomicI32::new(i32::MIN),
+                AtomicI32::new(i32::MIN),
+                AtomicI32::new(i32::MIN),
+                AtomicI32::new(i32::MIN),
+                AtomicI32::new(i32::MIN),
+            ],
             last_sent_food: AtomicU8::new(0),
             last_food_saturation: AtomicBool::new(true),
             subscribed_debug_sample: AtomicBool::new(false),
@@ -5270,8 +5283,10 @@ impl Player {
                         .ok()
                         .and_then(|mut entered| entered.take());
                     if let Some(entered) = entered {
-                        let dx = entered.x - position.x;
-                        let dz = entered.z - position.z;
+                        // vanilla fires `nether_travel` before the player is moved: the distance is to the position it leaves
+                        let left_at = self.living_entity.entity.pos.load();
+                        let dx = entered.x - left_at.x;
+                        let dz = entered.z - left_at.z;
                         self.trigger_advancement(
                             crate::entity::player::advancement::trigger::AdvancementTrigger::NetherTravel {
                                 distance_horizontal: dx.hypot(dz),
@@ -5280,15 +5295,13 @@ impl Player {
                     }
                 }
 
-                if new_world.dimension == pumpkin_data::dimension::Dimension::THE_NETHER {
-                    self.trigger_advancement(crate::entity::player::advancement::trigger::AdvancementTrigger::EnterDimension {
-                        dimension: "the_nether".to_string(),
-                    });
-                } else if new_world.dimension == pumpkin_data::dimension::Dimension::THE_END {
-                    self.trigger_advancement(crate::entity::player::advancement::trigger::AdvancementTrigger::EnterDimension {
-                        dimension: "the_end".to_string(),
-                    });
-                }
+                // vanilla `ServerPlayer.triggerDimensionChangeTriggers`: `changed_dimension` fires for every change, with both keys
+                self.trigger_advancement(
+                    crate::entity::player::advancement::trigger::AdvancementTrigger::EnterDimension {
+                        from: current_world.dimension.minecraft_name.to_string(),
+                        dimension: new_world.dimension.minecraft_name.to_string(),
+                    },
+                );
 
                 let last_death_location = self
                     .last_death_location
@@ -5874,11 +5887,36 @@ impl Player {
         }
     }
 
-    /// Vanilla `ServerPlayer.doTick`: the `health`, `food`, `air`, `armor`, `xp` and `level` scoreboard criteria follow
-    /// the player's values (health is `ceil`).
+    /// Vanilla `ServerPlayer.doTick`: the `health` (ceil of health + absorption), `food`, `air`, `armor`, `xp` and `level` scoreboard
+    /// criteria are pushed only when the value changed since the last tick that recorded it (vanilla `lastRecorded*`).
     fn update_tick_scoreboard_criteria(&self) {
-        // nothing to do (no lock, no stat reads) until an objective with one of these criteria was ever created
-        if !crate::world::scoreboard::stat_criterion_possible() {
+        // health and absorption are summed as `float` in vanilla; its bits stand for the value in the recorded slot
+        let health_abs = self.living_entity.health.load() + self.living_entity.get_absorption();
+        let health_bits = health_abs.to_bits().cast_signed();
+        let wanted = [
+            ("health", health_abs.ceil() as i32, health_bits),
+            ("food", i32::from(self.hunger_manager.level.load()), i32::from(self.hunger_manager.level.load())),
+            ("air", self.breath_manager.air_supply.load(Ordering::Relaxed), self.breath_manager.air_supply.load(Ordering::Relaxed)),
+            (
+                "armor",
+                self.living_entity
+                    .get_attribute_value(&pumpkin_data::attributes::Attributes::ARMOR)
+                    .floor() as i32,
+                self.living_entity
+                    .get_attribute_value(&pumpkin_data::attributes::Attributes::ARMOR)
+                    .floor() as i32,
+            ),
+            ("xp", self.get_total_experience(), self.get_total_experience()),
+            ("level", self.experience_level.load(Ordering::Relaxed), self.experience_level.load(Ordering::Relaxed)),
+        ];
+        let mut changed: Vec<(&str, i32)> = Vec::new();
+        for (i, (criterion, value, recorded)) in wanted.into_iter().enumerate() {
+            if self.last_recorded_criteria[i].swap(recorded, Ordering::Relaxed) != recorded {
+                changed.push((criterion, value));
+            }
+        }
+        // nothing else to do (no lock, no stat reads) until an objective with one of these criteria was ever created
+        if changed.is_empty() || !crate::world::scoreboard::stat_criterion_possible() {
             return;
         }
         let world = self.world();
@@ -5886,20 +5924,7 @@ impl Player {
             .scoreboard
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let wanted = [
-            ("health", self.living_entity.health.load().ceil() as i32),
-            ("food", i32::from(self.hunger_manager.level.load())),
-            ("air", self.breath_manager.air_supply.load(Ordering::Relaxed)),
-            (
-                "armor",
-                self.living_entity
-                    .get_attribute_value(&pumpkin_data::attributes::Attributes::ARMOR)
-                    .floor() as i32,
-            ),
-            ("xp", self.get_total_experience()),
-            ("level", self.experience_level.load(Ordering::Relaxed)),
-        ];
-        for (criterion, value) in wanted {
+        for (criterion, value) in changed {
             for objective in scoreboard.objectives_with_criterion(&[criterion]) {
                 if scoreboard.get_score_value(&self.gameprofile.name, &objective) != Some(value) {
                     scoreboard.set_score_value(&world, self.gameprofile.name.clone(), objective, value);

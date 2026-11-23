@@ -3299,6 +3299,24 @@ impl LivingEntity {
             );
             // vanilla `Player.awardKillScore`: `totalKillCount` for every victim, `playerKillCount` for players
             killer_player.add_criteria_score(&["totalKillCount"], 1);
+            // vanilla `ServerPlayer.handleTeamKill`: the killer scores `teamkill.<colour of the victim's team>`, the victim scores
+            // `killedByTeam.<colour of the killer's team>`
+            if let Some(team) = dyn_self.get_team() {
+                let criterion = format!("teamkill.{}", team.color.name());
+                killer_player.add_criteria_score(&[criterion.as_str()], 1);
+            }
+            if let Some(team) = killer_player.get_team() {
+                let criterion = format!("killedByTeam.{}", team.color.name());
+                let world = self.entity.world.load();
+                let mut scoreboard = world
+                    .scoreboard
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let holder = dyn_self.get_scoreboard_name();
+                for objective in scoreboard.objectives_with_criterion(&[criterion.as_str()]) {
+                    scoreboard.add_score(&*world, holder.clone(), objective, 1);
+                }
+            }
             if dyn_self.get_player().is_some() {
                 killer_player.add_criteria_score(&["playerKillCount"], 1);
                 killer_player.increment_stat(
@@ -4552,6 +4570,21 @@ impl LivingEntity {
             player.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::EntityHurtPlayer {
                     amount: f64::from(amount),
+                    context: Some(crate::entity::player::advancement::predicate::DamageContext {
+                        damage_type: Some(damage_type),
+                        source_entity: cause.map(|e| {
+                            (
+                                e.get_entity().entity_type.resource_name,
+                                e.get_entity().entity_id,
+                            )
+                        }),
+                        direct_entity: source.map(|e| {
+                            (
+                                e.get_entity().entity_type.resource_name,
+                                e.get_entity().entity_id,
+                            )
+                        }),
+                    }),
                 },
             );
         }

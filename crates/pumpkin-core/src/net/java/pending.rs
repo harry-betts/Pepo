@@ -12,7 +12,7 @@ use pumpkin_protocol::{
     ClientPacket, ConnectionState, PacketDecodeError, RawPacket, ServerPacket,
     codec::var_int::VarInt,
     java::{
-        client::config::CConfigDisconnect,
+        client::config::CConfigDisconnectText,
         client::login::CLoginDisconnect,
         client::play::CPlayDisconnect,
         packet_decoder::TCPNetworkDecoder,
@@ -80,6 +80,8 @@ pub struct PendingConnection {
     /// Whether `CLoginSuccess` has been sent, mirroring vanilla's
     /// `State::PROTOCOL_SWITCHING`. Login acknowledgement is only valid after it.
     pub login_success_sent: bool,
+    /// Whether the resource pack configuration task already finished (vanilla `finishCurrentTask`): later responses are ignored.
+    pub resource_pack_task_finished: bool,
     /// For the connection packet events.
     server: Weak<Server>,
 }
@@ -129,6 +131,7 @@ impl PendingConnection {
             packet_limiter,
             login_started: false,
             login_success_sent: false,
+            resource_pack_task_finished: false,
             verify_token: None,
             vine_challenge: None,
             velocity_message_id: None,
@@ -331,7 +334,7 @@ impl PendingConnection {
                 .await;
             }
             ConnectionState::Config => {
-                self.send_packet_now(&CConfigDisconnect::new(&reason.get_text()))
+                self.send_packet_now(&CConfigDisconnectText::new(&reason))
                     .await;
             }
             ConnectionState::Play => {
@@ -697,38 +700,24 @@ impl PendingConnection {
         let resource_config = &server.advanced_config.resource_pack.java;
         if resource_config.enabled {
             use pumpkin_protocol::java::server::config::ResourcePackResponseResult;
-            match packet.response_result() {
-                ResourcePackResponseResult::Downloaded
-                | ResourcePackResponseResult::DownloadSuccess
-                | ResourcePackResponseResult::Discarded
-                | ResourcePackResponseResult::Unknown(_) => {
-                    self.start_known_packs(server).await;
-                }
-                ResourcePackResponseResult::Accepted => {}
-                ResourcePackResponseResult::Declined => {
-                    if resource_config.force {
-                        self.kick(TextComponent::text("Required resource pack was declined"))
-                            .await;
-                    } else {
-                        self.start_known_packs(server).await;
-                    }
-                }
-                ResourcePackResponseResult::DownloadFail => {
-                    if resource_config.force {
-                        self.kick(TextComponent::text("Failed to download resource pack"))
-                            .await;
-                    } else {
-                        self.start_known_packs(server).await;
-                    }
-                }
-                ResourcePackResponseResult::InvalidUrl => {
-                    self.kick(TextComponent::text("Invalid resource pack URL"))
-                        .await;
-                }
-                ResourcePackResponseResult::ReloadFailed => {
-                    self.kick(TextComponent::text("Failed to reload resource pack"))
-                        .await;
-                }
+            let result = packet.response_result();
+            // vanilla `ServerCommonPacketListenerImpl.handleResourcePackResponse`: only a refusal of a required pack disconnects
+            if matches!(result, ResourcePackResponseResult::Declined) && resource_config.force {
+                self.kick(TextComponent::translate(
+                    "multiplayer.requiredTexturePrompt.disconnect",
+                    [],
+                ))
+                .await;
+                return;
+            }
+            // `Action.isTerminal`: everything but accepted and downloaded finishes the configuration task, once
+            let terminal = !matches!(
+                result,
+                ResourcePackResponseResult::Accepted | ResourcePackResponseResult::Downloaded
+            );
+            if terminal && !self.resource_pack_task_finished {
+                self.resource_pack_task_finished = true;
+                self.start_known_packs(server).await;
             }
         }
     }

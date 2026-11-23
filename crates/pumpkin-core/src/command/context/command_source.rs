@@ -629,6 +629,17 @@ impl pumpkin_command::source::CommandSource for CommandSource {
         })
     }
 
+    fn command_limit(&self) -> usize {
+        let world = self.world.clone().or_else(|| {
+            self.server
+                .as_ref()
+                .map(|server| server.get_world_from_dimension(&pumpkin_data::dimension::Dimension::OVERWORLD))
+        });
+        world.map_or(usize::MAX, |world| {
+            usize::try_from(world.level_info.load().game_rules.max_command_sequence_length.max(1)).unwrap_or(usize::MAX)
+        })
+    }
+
     fn anchor_position(&self, anchor: EntityAnchor) -> Vector3<f64> {
         let pos = self.position;
         self.entity

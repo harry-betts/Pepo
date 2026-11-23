@@ -162,6 +162,46 @@ impl LightningBoltEntity {
         }
     }
 
+    fn trigger_lightning_strike_for_players(&self) {
+        let world = self.entity.world.load();
+        let pos = self.entity.pos.load();
+        let area = BoundingBox::new(
+            Vector3::new(pos.x - 15.0, pos.y - 15.0, pos.z - 15.0),
+            Vector3::new(pos.x + 15.0, pos.y + 21.0, pos.z + 15.0),
+        );
+        let struck = self
+            .hit_entities
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+        let bystanders: Vec<String> = world
+            .get_all_at_box(&area)
+            .into_iter()
+            .filter(|e| {
+                let en = e.get_entity();
+                en.entity_id != self.entity.entity_id && !en.is_removed() && !struck.contains(&en.entity_id)
+            })
+            .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name))
+            .collect();
+        let fire = self.blocks_set_on_fire.load(Ordering::Relaxed);
+        for player in world.get_nearby_players(pos, 256.0) {
+            if !player.living_entity.entity.is_alive() {
+                continue;
+            }
+            let distance = (player.position().squared_distance_to_vec(&pos)).sqrt();
+            // a criterion with a `bystander` condition needs a matching one, one without needs none: one call per bystander plus one without
+            for bystander in bystanders.iter().map(|b| Some(b.clone())).chain(std::iter::once(None)) {
+                player.trigger_advancement(
+                    crate::entity::player::advancement::trigger::AdvancementTrigger::LightningStrike {
+                        bystander_type: bystander,
+                        blocks_set_on_fire: fire,
+                        distance,
+                    },
+                );
+            }
+        }
+    }
+
     fn random_step_cleaning_copper(world: &Arc<World>, pos: &BlockPos) -> Option<BlockPos> {
         let candidates = random_in_cube(10, pos, 1);
         for candidate in candidates {
@@ -205,6 +245,9 @@ impl EntityBase for LightningBoltEntity {
         if new_life < 0 {
             let flashes = self.flashes.load(Ordering::Relaxed);
             if flashes == 0 {
+                // vanilla `LightningBolt.tick`: when the bolt ends, every living player within 256 blocks gets `lightning_strike`
+                // with the entities that were not struck within 15 blocks (to 21 above) as bystanders
+                self.trigger_lightning_strike_for_players();
                 entity.remove();
                 return;
             } else if new_life < -rand::rng().random_range(0..10) {
@@ -253,17 +296,6 @@ impl EntityBase for LightningBoltEntity {
                             player.trigger_advancement(
                                 crate::entity::player::advancement::trigger::AdvancementTrigger::ChanneledLightning {
                                     victim_type: type_name.clone(),
-                                },
-                            );
-                            let distance = (player
-                                .position()
-                                .squared_distance_to_vec(&self.entity.pos.load()))
-                            .sqrt();
-                            player.trigger_advancement(
-                                crate::entity::player::advancement::trigger::AdvancementTrigger::LightningStrike {
-                                    bystander_type: Some(type_name),
-                                    blocks_set_on_fire: self.blocks_set_on_fire.load(Ordering::Relaxed),
-                                    distance,
                                 },
                             );
                         }

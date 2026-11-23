@@ -13,6 +13,7 @@ pub enum AdvancementTrigger {
     TwoBirdsOneArrow,
     Arbalistic,
     EnterDimension {
+        from: String,
         dimension: String,
     },
     SleptInBed,
@@ -30,7 +31,10 @@ pub enum AdvancementTrigger {
     },
     DeflectedDamage,
     /// A player took damage (`minecraft:entity_hurt_player`): the damage before armor / effects reduce it.
-    EntityHurtPlayer { amount: f64 },
+    EntityHurtPlayer {
+        amount: f64,
+        context: Option<predicate::DamageContext>,
+    },
     PlayerKilled,
     BredAnimal {
         parent_type: String,
@@ -244,7 +248,36 @@ impl Player {
     pub fn trigger_advancement(&self, trigger: AdvancementTrigger) {
         match trigger {
             AdvancementTrigger::InventoryChanged => {
-                let mut inventory_items: Vec<predicate::InventoryItemSnapshot<'_>> = Vec::new();
+                // one entry per non-empty slot: registry key, count, enchantments (vanilla `ItemPredicate` input)
+                struct Snap {
+                    key: &'static str,
+                    count: u32,
+                    enchants: Vec<(&'static str, u32)>,
+                    damage: Option<(i32, i32)>,
+                    custom_name: Option<String>,
+                }
+                fn snap_of(stack: &pumpkin_data::item_stack::ItemStack) -> Snap {
+                    let mut enchants = Vec::new();
+                    if let Some(e) = stack
+                        .get_data_component::<pumpkin_data::data_component_impl::EnchantmentsImpl>()
+                    {
+                        for (enchantment, level) in e.enchantment.iter() {
+                            enchants.push((enchantment.registry_key, (*level).max(0) as u32));
+                        }
+                    }
+                    Snap {
+                        key: stack.item.registry_key,
+                        count: u32::from(stack.item_count),
+                        enchants,
+                        damage: stack
+                            .get_max_damage()
+                            .map(|max| (stack.get_damage(), i32::from(max))),
+                        custom_name: stack
+                            .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
+                            .map(|n| n.name.clone().get_text()),
+                    }
+                }
+                let mut snaps: Vec<Snap> = Vec::new();
                 let mut slots_full = 0;
                 let mut slots_empty = 0;
                 let mut slots_occupied = 0;
@@ -282,37 +315,54 @@ impl Player {
                             slots_empty += 1;
                         } else {
                             slots_occupied += 1;
-                            if stack.item_count >= 64 {
+                            // vanilla `InventoryChangeTrigger`: a slot is full at its maximum stack size
+                            if stack.item_count >= stack.get_max_stack_size() {
                                 slots_full += 1;
                             }
-                            inventory_items.push((
-                                stack.item.registry_key,
-                                u32::from(stack.item_count),
-                                &[],
-                            ));
+                            snaps.push(snap_of(stack));
                         }
                     }
                 }
                 {
+                    // vanilla `Inventory.getContainerSize()` is the 36 main slots plus feet, legs, chest, head and offhand
+                    use pumpkin_data::data_component_impl::EquipmentSlot;
                     let equipment = self
                         .inventory
                         .entity_equipment
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    for stack in equipment.equipment.values() {
-                        if !stack.is_empty() {
-                            inventory_items.push((
-                                stack.item.registry_key,
-                                u32::from(stack.item_count),
-                                &[],
-                            ));
+                    let mut present = 0;
+                    for (slot, stack) in &equipment.equipment {
+                        let counted = *slot == EquipmentSlot::FEET
+                            || *slot == EquipmentSlot::LEGS
+                            || *slot == EquipmentSlot::CHEST
+                            || *slot == EquipmentSlot::HEAD
+                            || *slot == EquipmentSlot::OFF_HAND;
+                        if counted && !stack.is_empty() {
+                            present += 1;
+                            slots_occupied += 1;
+                            if stack.item_count >= stack.get_max_stack_size() {
+                                slots_full += 1;
+                            }
+                            snaps.push(snap_of(stack));
                         }
                     }
+                    slots_empty += 5 - present;
                 }
+                let facts: Vec<predicate::ItemFacts<'_>> = snaps
+                    .iter()
+                    .map(|s| predicate::ItemFacts {
+                        key: s.key,
+                        count: s.count,
+                        enchants: s.enchants.as_slice(),
+                        damage: s.damage,
+                        custom_name: s.custom_name.clone(),
+                    })
+                    .collect();
 
                 let delivered = self.trigger_criterion_event("minecraft:inventory_changed", |cond| match cond {
                     CriterionConditions::InventoryChanged(pred) => {
-                        pred.matches(&inventory_items, slots_full, slots_empty, slots_occupied)
+                        pred.matches_facts(&facts, slots_full, slots_empty, slots_occupied)
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
@@ -399,9 +449,11 @@ impl Player {
                 self.trigger_criterion_event("minecraft:killed_by_arrow", |_cond| true);
             }
 
-            AdvancementTrigger::EnterDimension { dimension } => {
+            AdvancementTrigger::EnterDimension { from, dimension } => {
                 self.trigger_criterion_event("minecraft:changed_dimension", |cond| match cond {
-                    CriterionConditions::ChangedDimension(pred) => pred.matches(None, &dimension),
+                    CriterionConditions::ChangedDimension(pred) => {
+                        pred.matches(Some(&from), &dimension)
+                    }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
                 });
@@ -453,10 +505,10 @@ impl Player {
                 });
             }
 
-            AdvancementTrigger::EntityHurtPlayer { amount } => {
+            AdvancementTrigger::EntityHurtPlayer { amount, context } => {
                 self.trigger_criterion_event("minecraft:entity_hurt_player", |cond| match cond {
                     CriterionConditions::EntityHurtPlayer(pred) => {
-                        pred.matches(false, false, Some(amount))
+                        pred.matches_in(context.as_ref(), false, false, Some(amount))
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
@@ -1057,14 +1109,21 @@ impl Player {
             AdvancementTrigger::EffectsChanged => {
                 // Vanilla `EffectsChangedTrigger`: the `effects` map must all be active on the player; a criterion with
                 // only a `source` (kill_axolotl_target) needs an effect source, which a plain change never has.
-                let active: Vec<&'static str> = self
-                    .get_active_effects()
-                    .iter()
-                    .map(|e| e.effect_type.minecraft_name)
-                    .collect();
+                let active = self.get_active_effects();
                 self.trigger_criterion_event("minecraft:effects_changed", |cond| match cond {
                     CriterionConditions::EffectsChanged { effects } => {
-                        !effects.is_empty() && effects.iter().all(|e| active.contains(&e.as_str()))
+                        !effects.is_empty()
+                            && effects.iter().all(|req| {
+                                active.iter().any(|e| {
+                                    predicate::matches_id(&req.id, e.effect_type.minecraft_name)
+                                        && req.matches(
+                                            i32::from(e.amplifier),
+                                            e.duration,
+                                            e.ambient,
+                                            e.show_particles,
+                                        )
+                                })
+                            })
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,

@@ -201,6 +201,9 @@ impl PortalType {
                     BlockPos::new(clamped_x, pos.y.floor() as i32, clamped_z);
                 let source_portal_axis = source_portal.map_or(HorizontalAxis::X, |p| p.axis);
 
+                // vanilla runs the portal search and the portal creation of one traveller to the end before the next traveller's (one tick,
+                // one thread): two players arriving on the same tick must find the portal the first one created
+                let _portal_forcer_guard = PORTAL_FORCER_LOCK.lock().await;
                 let mut exit_portal =
                     NetherPortal::search_for_portal(&dest_world, approximate_exit_pos).await;
 
@@ -264,6 +267,9 @@ impl PortalType {
         }
     }
 }
+
+/// Serialises the destination portal search and creation (vanilla `PortalForcer`) of travellers handled concurrently.
+static PORTAL_FORCER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub struct TeleportTransition {
     pub new_world: Arc<World>,

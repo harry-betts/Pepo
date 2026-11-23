@@ -207,7 +207,8 @@ impl CommandExecutor for ObjectivesAddExecutor {
         let new_objective = ScoreboardObjective::new(
             &objective_name_owned,
             display_name_clone.clone(),
-            RenderType::Integer,
+            // vanilla `ObjectiveCriteria.getDefaultRenderType`: only `health` defaults to hearts
+            if criterion_owned == "health" { RenderType::Hearts } else { RenderType::Integer },
             None,
             &criterion_owned,
         );
@@ -873,6 +874,10 @@ impl CommandExecutor for ObjectivesModifyExecutor {
                 )
             }
             ModifyKind::RenderType(render) => {
+                // vanilla `ScoreboardCommand.setRenderType`: an unchanged render type sends nothing and reports nothing
+                if objective.render_type == *render {
+                    return Ok(0);
+                }
                 objective.render_type = *render;
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_SCOREBOARD_OBJECTIVES_MODIFY_RENDERTYPE,

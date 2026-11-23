@@ -305,9 +305,16 @@ impl<'a, S: CommandSource> ContextChain<'a, S> {
 
         let mut forked_mode = false;
         let mut current_sources: Vec<Arc<S>> = vec![source.clone()];
+        // vanilla `ExecutionContext.commandQuota` (`max_command_sequence_length`): every stage that has a redirect modifier costs one
+        // (`BuildContexts`), every executed final command costs one (`ExecuteCommand`); the queue stops silently before the next
+        // entry once the quota is used up
+        let mut quota = i64::try_from(source.command_limit()).unwrap_or(i64::MAX);
 
         for modifier in &self.modifiers {
             forked_mode |= modifier.forks;
+            if !matches!(modifier.modifier, RedirectModifier::KeepSource) {
+                quota -= 1;
+            }
 
             let mut next_sources = Vec::new();
             for source in current_sources {
@@ -329,6 +336,10 @@ impl<'a, S: CommandSource> ContextChain<'a, S> {
 
         let mut result = 0;
         for execution_source in current_sources {
+            if quota <= 0 {
+                break;
+            }
+            quota -= 1;
             result += Self::run_executable(
                 &self.execute,
                 &execution_source,

@@ -246,21 +246,8 @@ impl WitherEntity {
     }
 
     fn make_bossbar(&self) -> Bossbar {
-        let title = self
-            .mob_entity
-            .living_entity
-            .entity
-            .custom_name
-            .load()
-            .as_ref()
-            .clone()
-            .unwrap_or_else(|| {
-                TextComponent::translate_cross(
-                    "entity.minecraft.wither",
-                    "entity.minecraft.wither",
-                    [],
-                )
-            });
+        // vanilla `new ServerBossEvent(getDisplayName(), ...)`: the display name carries the team format and the entity hover/insertion
+        let title = crate::entity::EntityBase::get_display_name(self);
 
         Bossbar {
             uuid: self.bossbar_uuid,

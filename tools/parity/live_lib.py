@@ -316,7 +316,7 @@ def _level_data_version(level_dat):
 class VanillaDriver:
     side = "vanilla"
 
-    def __init__(self, root, packs=None):
+    def __init__(self, root, packs=None, props=None):
         packs = packs or {}
         for name, files in packs.items():           # module.DATAPACKS = {name: {relative path: text}}, same pack on both sides
             for rel, text in files.items():
@@ -331,7 +331,7 @@ class VanillaDriver:
                          "network-compression-threshold": "-1", "max-players": "50", "view-distance": "4",
                          "simulation-distance": "4", "player-idle-timeout": "0",
                          # a bot that hovers (beyond the arena floor, after a teleport) must not be kicked for "flying" under load (B34)
-                         "allow-flight": "true", **enabled})
+                         "allow-flight": "true", **enabled, **(props or {})})   # module.SERVER_PROPS: extra server.properties of this harness
         self.root = Path(root)
         self.srv.wait_for("Done (", 300)
         self.port = int(next(l.split("=")[1] for l in (self.root / "server.properties").read_text().splitlines() if l.startswith("server-port=")))
@@ -438,7 +438,7 @@ class VanillaDriver:
 class PumpkinDriver:
     side = "pumpkin"
 
-    def __init__(self, root, vanilla_root, probe, packs=None):
+    def __init__(self, root, vanilla_root, probe, packs=None, env=None):
         root = Path(root)
         self.root = root
         shutil.rmtree(root, ignore_errors=True)
@@ -462,7 +462,7 @@ class PumpkinDriver:
         for f in dd.glob("command_storage_*.dat"):
             f.unlink()
         self.port = _free_port()
-        env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED))
+        env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED), **(env or {}))   # module.PUMPKIN_ENV: extra settings read by the live probe
         self.err = open(root.parent / (root.name + ".stderr"), "w")
         self.p = subprocess.Popen([str(probe), "live", str(root), str(self.port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=self.err, text=True, bufsize=1, env=env, preexec_fn=vanilla_world._die_with_parent)
@@ -1204,7 +1204,7 @@ def _run_group(lab, module, scens, fresh):
     cache = vroot / "live.json"
     if not cache.exists() or fresh:
         shutil.rmtree(vroot, ignore_errors=True)
-        drv = VanillaDriver(vroot, getattr(module, "DATAPACKS", None))
+        drv = VanillaDriver(vroot, getattr(module, "DATAPACKS", None), getattr(module, "SERVER_PROPS", None))
         try:
             r = Run(drv, scens)
             r.go()
@@ -1220,7 +1220,7 @@ def _run_group(lab, module, scens, fresh):
     V = _load_cache(cache)
     pcache = lab.LOCAL / "worlds" / f"pumpkin-live-{key}.json"
     if not (os.environ.get("LIVE_REUSE_PUMPKIN") and pcache.exists()):
-        pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None))
+        pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None), getattr(module, "PUMPKIN_ENV", None))
         try:
             r = Run(pdrv, scens, id_plan=V["ids"])
             r.go()
