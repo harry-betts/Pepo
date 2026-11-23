@@ -441,6 +441,24 @@ def prog02_item_stats(S):
     _read(S, ps, crit, n, 45)
 
 
+def prog04_death_message_visibility(S):
+    """PROG-04 (deathMessageVisibility): bot A (team red) dies four times, once for each value of `team modify red deathMessageVisibility`
+    (always, never, hideForOtherTeams, hideForOwnTeam); B is on the same team, C on another team (blue), D has no team. The `system_chat`
+    packets (the death message `death.attack.genericKill`) each of the four bots receives, per tick."""
+    S.rules(**{**RULES, "time": 18013})
+    S.extent = (-32, -32, 32, 32)
+    bots = [S.bot("Ta", 0.5, 0, 0.5), S.bot("Tb", 3.5, 0, 0.5), S.bot("Tc", 6.5, 0, 0.5), S.bot("Td", 9.5, 0, 0.5)]
+    for c in ("team add red", "team add blue", "team join red {bot:Ta} {bot:Tb}", "team join blue {bot:Tc}"):
+        S.cmd(c, tick=2)
+    for i, v in enumerate(("always", "never", "hideForOtherTeams", "hideForOwnTeam")):
+        t = 4 + 8 * i
+        S.cmd(f"team modify red deathMessageVisibility {v}", tick=t)
+        S.cmd("kill {bot:Ta}", tick=t + 1)
+        S.at(t + 4, lambda T: T.bot(bots[0]).respawn())
+    for h in bots:
+        S.watch(h, None, events=("system_chat",))
+
+
 SCENARIOS = [
     ("prog01_command_triggers", prog01_command_triggers, 125),
     ("prog01_summoned_entities", prog01_summoned_entities, 40),
@@ -448,6 +466,7 @@ SCENARIOS = [
     ("prog02_item_stats", prog02_item_stats, 50),
     ("prog03_builtin_criteria", prog03_builtin_criteria, 45),
     ("prog04_collision_rules", prog04_collision_rules, 14),
+    ("prog04_death_message_visibility", prog04_death_message_visibility, 42),
     ("prog05_wither_bar", prog05_wither_bar, 60),
     ("prog05_bossbar_queries", prog05_bossbar_queries, 40),
 ]

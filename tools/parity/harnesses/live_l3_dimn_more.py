@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
+import l2_common as C  # noqa: E402
 import l2_dimn as D  # noqa: E402
 
 NAME = "live_l3_dimn_more"
@@ -159,12 +160,79 @@ def dimn01_portal_piglin_spawn_peaceful(S):
     """DIMN-01: none spawn on peaceful difficulty."""
     _piglin_spawn(S, 18302, {}, "peaceful")
 
+def _fresh_join(T, host, name, radius, spawn):
+    """Log in a player that never joined this world and log where the first `player_position` put it: its offset from the world spawn is
+    reported exactly with radius 0, as `within radius` and `y` otherwise (the spawn search draws random columns, D1)."""
+    import threading
+    import time
+    d = T.run.d
+    old = T.run.bots[host.label]
+    nb = C.RawBot(name)
+    box = {}
+
+    def go():
+        try:
+            nb.connect("127.0.0.1", d.port, timeout=60)
+            box["ok"] = True
+        except Exception as e:  # noqa: BLE001
+            box["err"] = str(e)
+    th = threading.Thread(target=go, daemon=True)
+    th.start()
+    for _ in range(200):
+        if not th.is_alive():
+            break
+        d.step(1)
+        time.sleep(0.05)
+    th.join(5)
+    if not box.get("ok") or nb.pos is None:
+        old.log.append((old.markv, "first_join", {"error": box.get("err", "no position")}, 0))
+        return
+    x, y, z = nb.pos
+    dx, dz = x - spawn[0], z - spawn[2]
+    info = {"within": abs(dx) <= radius + 1 and abs(dz) <= radius + 1, "radius": radius}
+    if radius == 0:
+        info.update({"dx": round(dx, 3), "dy": round(y - spawn[1], 3), "dz": round(dz, 3)})
+    else:
+        info["standing"] = y > 0
+    old.log.append((old.markv, "first_join", info, 0))
+    nb.close()
+    C._wait_gone(d, name)
+
+
+def dimn06_first_join_spawn_exact(S):
+    """DIMN-06: the first join of a new player with `respawn_radius` 0 (the spawn radius rule) puts it exactly at the world spawn (set to a fixed
+    column with `/setworldspawn`): the first `player_position` offset from the spawn in x, y and z."""
+    S.rules(**{**RULES, "time": 18400, "respawn_radius": 0})
+    S.extent = (-32, -32, 32, 32)
+    host = S.bot("Fj", 0.5, 0, 0.5)
+    # columns without a tree on either server (a tree column differs between the generators, D3: vanilla stands on top of it)
+    cols = [(20.5, 40.5), (44.5, -60.5), (70.5, 70.5), (-90.5, -33.5)]
+    for i, (cx, cz) in enumerate(cols):
+        X, Y, Z = S.abs(cx, 0, cz)
+        S.cmd(f"setworldspawn {int(X)} {int(Y)} {int(Z)}", tick=2 + 6 * i)
+        S.at(4 + 6 * i, lambda T, i=i, X=X, Y=Y, Z=Z: _fresh_join(T, host, f"FjNew{i}", 0, (X, Y, Z)))
+    S.watch(host, None, events=("first_join",))
+
+
+def dimn06_first_join_spawn_radius(S):
+    """DIMN-06: the first join with `respawn_radius` 6: the new player stands within the radius of the world spawn (random column, D1)."""
+    S.rules(**{**RULES, "time": 18401, "respawn_radius": 6})
+    S.extent = (-32, -32, 32, 32)
+    host = S.bot("Fk", 0.5, 0, 0.5)
+    X, Y, Z = S.abs(0.5, 0, 12.5)
+    S.cmd(f"setworldspawn {int(X)} {int(Y)} {int(Z)}", tick=1)
+    S.at(3, lambda T: _fresh_join(T, host, "FkNew1", 6, (X, Y, Z)))
+    S.at(9, lambda T: _fresh_join(T, host, "FkNew2", 6, (X, Y, Z)))
+    S.watch(host, None, events=("first_join",))
+
 
 SCENARIOS = [
     ("dimn01_portal_wait_creative_spectator", dimn01_portal_wait_creative_spectator, 105),
     ("dimn01_portal_wait_adventure", dimn01_portal_wait_adventure, 105),
     ("dimn01_portal_wait_rules", dimn01_portal_wait_rules, 65),
     ("dimn01_two_travellers_one_destination", dimn01_two_travellers_one_destination, 105),
+    ("dimn06_first_join_spawn_exact", dimn06_first_join_spawn_exact, 30),
+    ("dimn06_first_join_spawn_radius", dimn06_first_join_spawn_radius, 20),
     ("dimn01_portal_piglin_spawn_normal", dimn01_portal_piglin_spawn_normal, 50),
     ("dimn01_portal_piglin_spawn_off", dimn01_portal_piglin_spawn_off, 50),
     ("dimn01_portal_piglin_spawn_peaceful", dimn01_portal_piglin_spawn_peaceful, 50),

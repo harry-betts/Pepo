@@ -4582,8 +4582,9 @@ impl World {
                 f64::from(pos_y),
                 f64::from(info.spawn_z) + 0.5,
             );
-            if radius > 0 {
-                // vanilla `respawn_radius` (default 10): a new player starts at a random column around the world spawn
+            {
+                // vanilla `PlayerSpawnFinder.findSpawn` for every radius (0 has the one candidate column, found like the other
+                // candidates: first full-top-face block below the heightmap, then `fixupSpawnHeight`)
                 let reach = radius as i32 + 1;
                 for cx in (info.spawn_x - reach) >> 4..=(info.spawn_x + reach) >> 4 {
                     for cz in (info.spawn_z - reach) >> 4..=(info.spawn_z + reach) >> 4 {
