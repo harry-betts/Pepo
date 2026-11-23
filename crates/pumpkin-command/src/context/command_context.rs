@@ -1,11 +1,12 @@
 use crate::context::string_range::StringRange;
 use crate::errors::command_syntax_error::CommandSyntaxError;
-use crate::errors::error_types::DISPATCHER_PARSE_EXCEPTION;
+use crate::errors::error_types::{CommandErrorType, DISPATCHER_PARSE_EXCEPTION};
 use crate::node::attached::NodeId;
 use crate::node::dispatcher::{CommandDispatcher, ResultConsumer};
 use crate::node::tree::Tree;
 use crate::node::{Command, RedirectModifier};
 use crate::source::{CommandSource, DummySource, ReturnValue};
+use pumpkin_data::translation;
 use pumpkin_util::text::TextComponent;
 use rustc_hash::FxHashMap;
 use std::any::Any;
@@ -196,6 +197,9 @@ pub struct ContextChain<'a, S: CommandSource = DummySource> {
     execute: Arc<CommandContext<'a, S>>,
 }
 
+const FORK_LIMIT_REACHED: CommandErrorType<1> =
+    CommandErrorType::new(translation::java::COMMAND_FORKLIMIT, translation::java::COMMAND_FORKLIMIT);
+
 impl<'a, S: CommandSource> ContextChain<'a, S> {
     /// Creates a new chain of contexts from a vector of them and one to execute.
     ///
@@ -307,8 +311,14 @@ impl<'a, S: CommandSource> ContextChain<'a, S> {
 
             let mut next_sources = Vec::new();
             for source in current_sources {
+                let fork_limit = source.fork_limit();
                 let mut to_add =
                     Self::run_modifier(modifier, &source, result_consumer, forked_mode)?;
+                // vanilla `BuildContexts`: the sources collected so far plus this modifier's result reach `max_command_forks`
+                if next_sources.len() + to_add.len() >= fork_limit {
+                    return Err(FORK_LIMIT_REACHED
+                        .create_without_context(TextComponent::text(fork_limit.to_string())));
+                }
                 next_sources.append(&mut to_add);
             }
             if next_sources.is_empty() {
