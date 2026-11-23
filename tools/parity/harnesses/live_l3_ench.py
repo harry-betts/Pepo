@@ -200,6 +200,55 @@ def ench05_vanishing_drops(S):
             S.record(pr, "AbsorptionAmount", mode="final")
 
 
+def ench05_binding_curse(S):
+    """ENCH-05: binding curse (`prevent_armor_change`): a survival bot wearing a cursed chestplate tries to take it off with a shift click,
+    a pickup click, a swap click with a plain chestplate in hotbar 0, a throw click and a right click equip of a plain chestplate;
+    a cursed helmet is replaced by a plain one with a pickup of the plain helmet onto the helmet slot (all refused); a creative bot
+    removes its cursed boots with a pickup click (allowed); `/item replace` ignores the curse; a plain control chestplate is
+    taken off by a shift click. Slots per tick and the container packets."""
+    S.rules(**RULES)
+    floor(S)
+    # survival bot: cursed chestplate
+    a = S.bot("Ba", -10.5, 0, 0.5)
+    give(S, a, "armor.chest", "iron_chestplate[enchantments={binding_curse:1}]")
+    give(S, a, "hotbar.0", "diamond_chestplate")
+    give(S, a, "armor.head", "iron_helmet[enchantments={binding_curse:1}]")
+    give(S, a, "hotbar.1", "diamond_helmet")
+    for t, args in ((4, (6, 0, 1)), (6, (6, 0, 0)), (8, (6, 0, 2)), (10, (6, 1, 4)), (12, (6, 0, 4)), (14, (36, 0, 1))):
+        S.at(t, lambda T, args=args: T.bot(a).container_click(args[0], args[1], args[2], 0))
+    S.at(16, lambda T: T.bot(a).container_click(37, 0, 0, 0))      # pick up the diamond helmet
+    S.at(17, lambda T: T.bot(a).container_click(5, 0, 0, 0))       # onto the cursed helmet slot
+    S.at(19, lambda T: T.bot(a).container_click(-999, 0, 0, 0))    # drop what is left on the cursor outside
+    S.at(21, lambda T: (T.bot(a).hotbar(0), T.bot(a).use_item()))  # right click equip of the diamond chestplate
+    S.watch(a, None, "slot.5", "slot.6", "slot.36", "slot.37", "held", mode="tick",
+            events=("container_set_slot", "set_equipment", "sound"), event_ignore=("pitch", "seed", "pos", "state"), event_self=True)
+    S.record(a, "Inventory", mode="tick")
+    # creative bot: cursed boots come off with a pickup click
+    c = S.bot("Bc", -6.5, 0, 0.5, gamemode="creative")
+    give(S, c, "armor.feet", "iron_boots[enchantments={binding_curse:1}]")
+    S.at(5, lambda T: T.bot(c).container_click(8, 0, 0, 0))
+    S.at(7, lambda T: T.bot(c).container_click(36, 0, 0, 0))
+    S.watch(c, None, "slot.8", "slot.36", mode="tick", events=("container_set_slot", "set_equipment"), event_ignore=("pitch", "seed", "pos", "state"), event_self=True)
+    # `/item replace` removes a cursed piece, a plain piece is taken off by a shift click (control)
+    d = S.bot("Bd", -2.5, 0, 0.5)
+    give(S, d, "armor.legs", "iron_leggings[enchantments={binding_curse:1}]")
+    give(S, d, "armor.feet", "iron_boots")
+    S.cmd("item replace entity {bot:Bd} armor.legs with air", tick=6)
+    S.at(9, lambda T: T.bot(d).container_click(8, 0, 1, 0))
+    S.watch(d, None, "slot.7", "slot.8", mode="tick", events=("container_set_slot", "set_equipment"), event_ignore=("pitch", "seed", "pos", "state"), event_self=True)
+    S.record(d, "Inventory", mode="final")
+    # dispensers equip armor on a bot with a free slot, never over a cursed piece (`Equippable.dispense` needs an empty slot)
+    for i, (nm, cursed) in enumerate((("Be", True), ("Bf", False))):
+        x = 2 + 4 * i
+        b = S.bot(nm, x + 0.5, 0, 2.5)
+        if cursed:
+            give(S, b, "armor.chest", "iron_chestplate[enchantments={binding_curse:1}]")
+        S.block(x, 0, 3, "dispenser[facing=north]{Items:[{Slot:0b,id:\"minecraft:diamond_chestplate\",count:1}]}")
+        S.cmd("execute positioned {x0} {y0} {z0} run setblock ~%d ~ ~4 redstone_block" % x, tick=8)
+        S.watch(b, None, "slot.6", mode="tick", events=("container_set_slot", "set_equipment", "sound"),
+                event_ignore=("pitch", "seed", "pos", "state"), event_self=True)
+
+
 # ------------------------------------------------------------------------------------------------ ITMS-12
 def itms12_tool_component(S):
     """ITMS-12: the `tool` component on a stick (`max_damage` 50, `damage_per_block` 3, a rule for `#mineable/pickaxe` with speed 30
@@ -446,6 +495,7 @@ SCENARIOS = [
     ("ench01_respiration_aqua", ench01_respiration_aqua, 200),
     ("ench01_attribute_enchants", ench01_attribute_enchants, 30),
     ("ench05_vanishing_drops", ench05_vanishing_drops, 20),
+    ("ench05_binding_curse", ench05_binding_curse, 30),
     ("itms12_tool_component", itms12_tool_component, 140),
     ("itms12_blocks_attacks_and_glider", itms12_blocks_attacks_and_glider, 60),
     ("ench01_thorns_frost_walker", ench01_thorns_frost_walker, 160),
