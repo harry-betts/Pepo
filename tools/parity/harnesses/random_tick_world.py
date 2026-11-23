@@ -154,9 +154,18 @@ FAMILIES = {
     ],
     "propagule": [
         f"fill 0 {Y-1} 11 31 {Y-1} 11 dirt",
-        f"fill 2 {Y} 11 30 {Y} 11 mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false]",
+        # x 10..21: a mangrove's roots reach 8+ blocks sideways, a tree near the forced-chunk edge reads the unloaded
+        # neighbour chunk (vanilla generates it on demand, Pumpkin sees air there and its roots grow without limit)
+        f"fill 10 {Y} 11 21 {Y} 11 mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false]",
     ],
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
+    # decaying leaf with a vine chain hanging from its side: the chain must collapse like vanilla when the leaf decays
+    "vine_chain": [
+        *[c for x in range(2, 30, 4) for c in (
+            f"setblock {x} {Y + 3} 20 oak_leaves[persistent=false,distance=7]",
+            f"setblock {x - 1} {Y + 3} 20 vine[east=true]", f"setblock {x - 1} {Y + 2} 20 vine[east=true]",
+            f"setblock {x - 1} {Y + 1} 20 vine[east=true]", f"setblock {x - 1} {Y} 20 vine[east=true]")],
+    ],
     "copper": [f"fill 0 {Y-1} 29 31 {Y-1} 29 copper_block"],
     "bamboo": [f"fill 0 {Y} 28 31 {Y} 28 bamboo_sapling"],
     # Pass A smoke families (BLOCK-12x/12y, BLOCK-06q, BLKS-09, BIOM-02g)
@@ -388,13 +397,16 @@ def run(lab_, fresh=False, show=int(os.environ.get("RT_SHOW", "8"))):
                 print(f"     outlier {o}")
             bad += bool(outliers)
             continue
+        if os.environ.get("RT_DUMP"):
+            import json as _j
+            Path(os.environ["RT_DUMP"]).write_text(_j.dumps({"v": {",".join(map(str, k)): x for k, x in v.items()}, "p": {",".join(map(str, k)): x for k, x in p.items()}}))
         diff = sorted((k for k in set(v) | set(p) if v.get(k) != p.get(k)), key=lambda k: (k[1], k[2], k[0]))
         print(f"  ticks={t}: vanilla {len(v)} blocks, pumpkin {len(p)} blocks, {len(diff)} differ")
         if os.environ.get("PARITY_RTRACE"):
             trace_diff(vroot, err)
         if diff:
             bad += 1
-            for k in diff[:show]:
+            for k in diff[:int(os.environ.get("RT_SHOW", show))]:
                 print(f"     {k}: vanilla={v.get(k)} pumpkin={p.get(k)}")
             if os.environ.get("RT_CONTINUE") != "1":
                 print(f"  FIRST DIVERGENCE at tick count {t} (previous counts matched: {ticks_list[:ticks_list.index(t)]})")

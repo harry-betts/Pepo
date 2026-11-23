@@ -26,6 +26,9 @@
   "CONN-11": [["l2_e2e_modes"], ["server_ops"]],
   "WORLD-06": [["l2_world", "WORLD-06"], ["l2_stru", "^(mansion|ocean|mineshaft|temples_portals_camps|ancient_city|trial_chambers|end_city)_starts$"]],
   "BLOCK-12x": ["random_tick_world"],
+  "BLOCK-12r": ["random_tick_world"],
+  "BLOCK-17n": ["explosion_world", "^open_(tall_grass|oak_door)"],
+  "BLOCK-17o": ["explosion_world", "^open_hopper$"],
   "BLOCK-17m": ["explosion_world", "^open_snow_"],
   "BLOCK-17r": ["explosion_world", "^(ent_|tntminecart_|endcrystal_|fireball_|wind_|power_|mat_(sand|gravel|red_sand|anvil))"]
 }

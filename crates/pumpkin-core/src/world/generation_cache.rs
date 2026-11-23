@@ -28,6 +28,7 @@ pub struct WorldGenerationCache {
     world: Arc<World>,
     center: ProtoChunk,
     pending: Vec<(BlockPos, BlockStateId)>,
+    shape_edges: Vec<(BlockPos, pumpkin_data::BlockDirection)>,
     overlay: FxHashMap<BlockPos, BlockStateId>,
     block_entities: Vec<NbtCompound>,
 }
@@ -41,6 +42,7 @@ impl WorldGenerationCache {
             world,
             center,
             pending: Vec::new(),
+            shape_edges: Vec::new(),
             overlay: FxHashMap::default(),
             block_entities: Vec::new(),
         }
@@ -70,9 +72,25 @@ impl WorldGenerationCache {
     }
 
     pub fn apply(self) {
+        // vanilla `TreeFeature` places with flags 19 (no shape update of the neighbours)
         for (pos, state_id) in self.pending {
+            self.world.set_block_state(
+                &pos,
+                state_id,
+                BlockFlags::NOTIFY_ALL | BlockFlags::UPDATE_KNOWN_SHAPE,
+            );
+        }
+        // then `StructureTemplate.updateShapeAtEdge`: the real shape update of both blocks of every edge pair (leaves
+        // at the edge of the tree schedule their distance tick)
+        for (pos, direction) in self.shape_edges {
+            let neighbor = pos.offset(direction.to_offset());
             self.world
-                .set_block_state(&pos, state_id, BlockFlags::NOTIFY_ALL);
+                .replace_with_state_for_neighbor_update(&pos, direction, BlockFlags::NOTIFY_LISTENERS);
+            self.world.replace_with_state_for_neighbor_update(
+                &neighbor,
+                direction.opposite(),
+                BlockFlags::NOTIFY_LISTENERS,
+            );
         }
         for nbt in self.block_entities {
             if let Some(block_entity) = block_entity_from_nbt(&nbt) {
@@ -144,6 +162,11 @@ impl GenerationCache for WorldGenerationCache {
         let position = BlockPos(*pos);
         self.overlay.insert(position, block_state.id);
         self.pending.push((position, block_state.id));
+    }
+
+    fn note_shape_edge(&mut self, pos: BlockPos, direction: pumpkin_data::BlockDirection) -> bool {
+        self.shape_edges.push((pos, direction));
+        true
     }
 
     fn add_block_entity(&mut self, pos: &Vector3<i32>, mut nbt: NbtCompound) {
