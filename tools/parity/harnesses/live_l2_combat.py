@@ -139,7 +139,9 @@ def cmb14_env_damage(S):
         elif n == "poison":
             S.cmd(f"effect give {{bot:Ev{i}}} poison 6 1 true", tick=2)
         elif n == "magma":
-            S.block(cx, -1, 0, "magma_block")
+            # placed at tick 8 (not at join): the bot's "client loaded" moment differs by a few ticks between the servers and a
+            # still-loading player takes no damage on Pumpkin, which would shift the whole series
+            S.cmd(f"setblock {X} {Y - 1} {Z} magma_block", tick=8)
         elif n == "wall":
             S.cmd(f"setblock {X} {Y + 1} {Z} stone", tick=2)
         S.record(b, "Health", "Fire", "HurtTime", "active_effects")
@@ -151,7 +153,10 @@ def cmb14_drown(S):
     drowning damage every second (Air resets to 0 -> -20 steps). Health, Air and damage_event every tick."""
     S.rules(difficulty="normal", **NIGHT)
     b = S.bot("Dr", 0.5, 0, 0.5)
-    S.fill(0, 0, 0, 0, 1, 0, "water")
+    # the water is placed at tick 2 (not at setup): a bot standing in water at join drowns for a number of join-phase ticks that
+    # differs between runs and servers (Air at tick 0 was 225..230), which shifted the whole series
+    X, Y, Z = S.abs(0, 0, 0)
+    S.cmd(f"fill {X} {Y} {Z} {X} {Y + 1} {Z} water", tick=2)
     for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         S.fill(dx, 0, dz, dx, 1, dz, "stone")
     S.record(b, "Health", "Air", "HurtTime")
@@ -246,18 +251,20 @@ def cmb12_projectile_physics(S):
     S.rules(difficulty="normal", **NIGHT)
     S.extent = (-32, -32, 32, 32)
     S.bot("Pf", 0.5, 0, -8.5, yaw=0)
-    S.fill(-9, -1, -2, 9, -1, 12, "stone")
-    S.fill(-9, -4, 20, 9, -4, 30, "stone")
+    S.fill(-10, -1, -2, 10, -1, 19, "stone")
+    S.fill(-10, 0, 15, 10, 6, 15, "obsidian")
+    # a closed 3 deep water pool (walls and floor: no water spills over the rim, so no flow current at the edge)
+    S.fill(-10, -4, 19, 10, 0, 31, "stone")
     S.fill(-9, -3, 20, 9, -1, 30, "water")
-    S.fill(-9, 0, 15, 9, 6, 15, "obsidian")
+    S.fill(-9, 0, 20, 9, 0, 30, "air")
     for i, (kind, extra) in enumerate(PROJ):
         x = -5 + 2 * i + 0.5
-        for row, (z, motion) in enumerate(((0.5, "0.0d,0.3d,0.6d"), (21.5 - 12, "0.0d,0.0d,0.0d"), (8.5, "0.0d,0.0d,1.0d"))):
-            if row == 1:
-                a = S.summon(kind, x, 2.5, 18.5, "Motion:[0.0d,-0.2d,0.3d]" + ("," + extra if extra else ""), tick=2)
-            else:
-                a = S.summon(kind, x, 1.5, z, f"Motion:[{motion}]" + ("," + extra if extra else ""), tick=2)
-            S.record(a, "Pos", "Motion", "inGround", tol=1e-9)
+        a = S.summon(kind, x, 1.5, 0.5, "Motion:[0.0d,0.3d,0.6d]" + ("," + extra if extra else ""), tick=2)     # free flight
+        S.record(a, "Pos", "Motion", "inGround", tol=1e-9)
+        a = S.summon(kind, x, 3.5, 24.5, "Motion:[0.0d,-0.2d,0.05d]" + ("," + extra if extra else ""), tick=2)  # into the pool
+        S.record(a, "Pos", "Motion", "inGround", tol=1e-9)
+        a = S.summon(kind, x, 3.5, 8.5, "Motion:[0.0d,0.0d,1.0d]" + ("," + extra if extra else ""), tick=2)     # into the wall
+        S.record(a, "Pos", "Motion", "inGround", tol=1e-9)
 
 
 def cmb10a_fireball_flight(S):

@@ -1365,6 +1365,10 @@ impl EntityTracker {
                     | "splash_potion"
                     | "lingering_potion"
                     | "experience_bottle"
+                    // the hurting projectiles: the vanilla bot sees a position every tick (cmb10a)
+                    | "fireball"
+                    | "small_fireball"
+                    | "dragon_fireball"
             );
         let update_interval = if every_tick {
             1

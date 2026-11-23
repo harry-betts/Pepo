@@ -1663,6 +1663,9 @@ pub struct Entity {
     pub first_tick: AtomicBool,
     /// Lava seen by the tick's fluid pass that the post-move `lavaIgnite`/`lavaHurt` has not applied yet.
     pub lava_effect_pending: AtomicBool,
+    /// A player's lava contact found in `tick`, applied by `LivingEntity::tick` after the `hurtTime` decrement (vanilla
+    /// applies block effects in `aiStep`, after `baseTick`).
+    pub player_lava_pending: AtomicBool,
     pub synched_data: synched_entity_data::SynchedEntityData,
     /// Multiplies movement for one tick before being reset
     pub movement_multiplier: AtomicCell<Vector3<f64>>,
@@ -1948,6 +1951,7 @@ impl Entity {
             no_physics: AtomicBool::new(false),
             first_tick: AtomicBool::new(true),
             lava_effect_pending: AtomicBool::new(false),
+            player_lava_pending: AtomicBool::new(false),
             synched_data: {
                 // Vanilla `Entity` defines these with the defaults the client assumes, so `packNonDefaultValues`
                 // and dirty updates leave them out while they have not changed.
@@ -6685,10 +6689,8 @@ impl EntityBase for Entity {
             if defer_lava {
                 self.lava_effect_pending.store(true, Ordering::Relaxed);
             } else {
-                self.world
-                    .load()
-                    .block_registry
-                    .on_entity_collision_fluid(fluid, caller);
+                let _ = fluid;
+                self.player_lava_pending.store(true, Ordering::Relaxed);
             }
         }
 

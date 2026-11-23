@@ -176,6 +176,25 @@ pub fn hit_margin(projectile: &Entity) -> f64 {
 }
 
 impl ThrownItemEntity {
+    /// Vanilla `AbstractHurtingProjectile.tick`: `applyInertia` first (`(delta + delta.normalize() * accelerationPower) *
+    /// inertia`, inertia 0.8 in water), then the move and collisions; no further drag or gravity.
+    pub fn process_hurting_tick(&self, caller: &dyn EntityBase, acceleration_power: f64, air_inertia: f64) {
+        let entity = self.get_entity();
+        // the water state of this tick (vanilla `applyInertia` reads `isInWater` set by the previous tick's update)
+        // `getInertia()` is a float (0.95F / 0.8F), widened to double in the vector scale
+        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) { 0.8_f32 } else { air_inertia as f32 });
+        let velocity = entity.velocity.load();
+        if velocity.length() > 1e-6 {
+            let scaled = velocity
+                .normalize()
+                .multiply(acceleration_power, acceleration_power, acceleration_power)
+                .add(&velocity)
+                .multiply(inertia, inertia, inertia);
+            entity.velocity.store(scaled);
+        }
+        self.process_tick_with_inertia(caller, Some(1.0));
+    }
+
     /// Process a tick for projectile movement and collisions
     pub fn process_tick(&self, caller: &dyn EntityBase) {
         self.process_tick_with_inertia(caller, None);
@@ -188,6 +207,9 @@ impl ThrownItemEntity {
 
         self.owner.check_left_owner(entity);
         entity.update_last_pos();
+        // vanilla `Projectile.tick` -> `Entity.baseTick` -> `updateInWaterStateAndDoFluidPushing` runs before the
+        // movement: thrown items never refreshed their water state, so the 0.8 water inertia never applied (effx06)
+        entity.update_fluid_interaction(caller);
 
         // Apply gravity and inertia
         let mut velocity = entity.velocity.load();

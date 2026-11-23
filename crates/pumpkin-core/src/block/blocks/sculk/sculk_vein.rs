@@ -162,10 +162,6 @@ fn get_attach_direction(
         return (None, false);
     }
 
-    if can_attach_to(clicked_state, click_direction) {
-        return (Some(click_direction), false);
-    }
-
     let (replacing_block, replacing_block_state) = block_accessor.get_block_and_state(block_pos);
     let already_active = if replacing_block == target_block {
         active_directions(GlowLichenLikeProperties::from_state_id(
@@ -174,6 +170,11 @@ fn get_attach_direction(
     } else {
         FxHashSet::default()
     };
+
+    // vanilla `MultifaceBlock.getStateForPlacement(oldState, .., direction)`: a face the block already has is refused
+    if can_attach_to(clicked_state, click_direction) && !already_active.contains(&click_direction) {
+        return (Some(click_direction), false);
+    }
 
     if let Some(player) = player_wrapper {
         let fs = player.get_entity().get_entity_facing_order();
