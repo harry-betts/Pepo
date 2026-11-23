@@ -150,19 +150,16 @@ impl BlockBehaviour for TurtleEggBlock {
     }
 
     fn random_tick(&self, args: RandomTickArgs<'_>) {
-        let time_of_day = (args
-            .world
-            .level_time
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .time_of_day
-            % 24000) as f32
-            / 24000.0;
-        let should_update = if (0.65..=0.69).contains(&time_of_day) {
-            true
-        } else {
-            args.world.random_int(500) == 0
+        // vanilla 26.3 `shouldUpdateHatchLevel`: `TURTLE_EGG_HATCH_CHANCE > 0 && random.nextFloat() < chance`. The attribute is
+        // 0.002 by default and 1.0 between day ticks 21062 and 21905 (`timeline/day.json`, modifier maximum) in dimensions
+        // that have the day timeline; the float is drawn in both cases
+        let chance = {
+            let in_window = args.world.dimension.has_skylight
+                && !args.world.dimension.has_fixed_time
+                && (21062..21905).contains(&(args.world.get_time_of_day().rem_euclid(24000)));
+            if in_window { 1.0_f32 } else { 0.002_f32 }
         };
+        let should_update = args.world.random_float() < chance;
         // vanilla evaluates `shouldUpdateHatchLevel` (which draws) before `onSand`
         if !should_update || !Self::on_sand(args.world.as_ref(), args.position) {
             return;
@@ -179,19 +176,27 @@ impl BlockBehaviour for TurtleEggBlock {
                 BlockFlags::NOTIFY_LISTENERS,
             );
 
-            args.world.play_sound(
-                Sound::EntityTurtleEggCrack,
+            // vanilla: volume 0.7, pitch `0.9 + random.nextFloat() * 0.2` (the draw advances the level random)
+            let pitch = 0.9 + args.world.random_float() * 0.2;
+            args.world.play_sound_raw(
+                Sound::EntityTurtleEggCrack as u16,
                 SoundCategory::Blocks,
                 &args.position.to_f64(),
+                0.7,
+                pitch,
             );
         } else {
             args.world
                 .break_block(args.position, None, BlockFlags::SKIP_DROPS);
 
-            args.world.play_sound(
-                Sound::EntityTurtleEggHatch,
+            // vanilla: volume 0.7, pitch `0.9 + random.nextFloat() * 0.2` (the draw advances the level random)
+            let pitch = 0.9 + args.world.random_float() * 0.2;
+            args.world.play_sound_raw(
+                Sound::EntityTurtleEggHatch as u16,
                 SoundCategory::Blocks,
                 &args.position.to_f64(),
+                0.7,
+                pitch,
             );
 
             if args.world.level_info.load().game_rules.spawn_mobs {
