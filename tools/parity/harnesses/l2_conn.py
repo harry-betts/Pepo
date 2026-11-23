@@ -178,7 +178,7 @@ def conn03_config_sequence(S):
 
 
 def conn03_transfer_command(S):
-    """CONN-03. `/transfer <host> <port> <player>` sends the transfer packet (host and port bytes) to the client in
+    """CONN-03, CMD-02. `/transfer <host> <port> <player>` sends the transfer packet (host and port bytes) to the client in
     the play state; the bot is dropped by the server afterwards (disconnect event) and may log in again."""
     S.rules(**RULES)
     bot = S.bot("Tf", 0.5, 0, 0.5)

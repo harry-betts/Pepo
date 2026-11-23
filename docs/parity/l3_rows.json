@@ -169,6 +169,10 @@
   "ITMS-10": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
   "CMB-03": "verified 2026-11-24 (catalog description read against the naming scenarios of live_l3_cmb / live_l2_mobs_a|b)",
   "CMB-07": "verified 2026-11-24 (catalog description read against cmb07_shield_matrix, cmb01d_axe_shield and the live_combat/live_misc2 shield scenarios)",
-  "CMB-02": "verified 2026-11-24 (catalog description read against cmb02_bow_draw/arrow_pickup/arrow_states, cmb02_bow_matrix and bow_shot)"
+  "CMB-02": "verified 2026-11-24 (catalog description read against cmb02_bow_draw/arrow_pickup/arrow_states, cmb02_bow_matrix and bow_shot)",
+  "CMD-03h": "2026-11-24: player-only selector options (gamemode, level, advancements, nbt, scores, team, rotations, distance, limit/sort) over three bots, counts compared; live_misc smoke",
+  "CMD-11b": "2026-11-24: item component edits through data modify on frames/item entities/containers plus item replace, all read back",
+  "CMD-11c": "2026-11-24: text component SNBT round trips (plain, styled, translate, score, selector, keybind, nbt, nested extra, hover/click)",
+  "CMD-02": "2026-11-24: summon/kill/tp/ride/rotate/damage/effect/attribute/tag/data/enchant/give/clear/item/loot/swing/spectate in cmd02, data/transfer in cmd11, cmd04 and conn03; every result stored in a probe and the final entity state compared"
  }
 }

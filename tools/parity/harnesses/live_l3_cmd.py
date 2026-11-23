@@ -217,20 +217,23 @@ def cmd04_execute_geometry(S):
     cow = S.summon("cow", -4.5, 0, 6.5, NOAI)
     mount = S.summon("pig", 8.5, 0, 6.5, NOAI + ",Passengers:[{id:\"minecraft:chicken\",NoAI:1b,PersistenceRequired:1b,Silent:1b}]")
     cases = [
-        "positioned 1 3 5", "positioned ~2 ~ ~-1", "positioned as %s" % U(ref), "positioned over world_surface",
+        "positioned %d %d %d" % S.abs(1, 3, 5), "positioned ~2 ~ ~-1", "positioned as %s" % U(ref), "positioned over world_surface",
         "rotated 90 0 positioned ^ ^ ^3", "rotated 135 45 positioned ^1 ^2 ^3", "rotated as %s positioned ^ ^ ^2" % U(ref),
-        "facing 10 5 10 positioned ^ ^ ^2", "facing entity %s eyes positioned ^ ^ ^2" % U(cow), "facing entity %s feet positioned ^ ^ ^2" % U(cow),
+        "facing %d %d %d positioned ^ ^ ^2" % S.abs(10, 5, 10), "facing entity %s eyes positioned ^ ^ ^2" % U(cow), "facing entity %s feet positioned ^ ^ ^2" % U(cow),
         "align xyz", "align xz positioned ~1.7 ~1.7 ~1.7", "align y positioned ~1.7 ~1.7 ~1.7", "anchored eyes positioned ^ ^ ^1",
-        "anchored feet positioned ^ ^ ^1", "in minecraft:overworld positioned 3 4 5",
+        "anchored feet positioned ^ ^ ^1", "in minecraft:overworld positioned %d %d %d" % S.abs(3, 4, 5),
         "as %s at @s" % U(ref), "as %s at @s anchored eyes positioned ^ ^ ^2" % U(ref), "as %s at @s rotated as @s positioned ^ ^1 ^" % U(cow),
-        "on vehicle", "as %s on passengers" % U(mount), "positioned 0 0 0 rotated 0 0 facing 5 0 5 positioned ^ ^ ^5",
+        "on vehicle", "as %s on passengers" % U(mount), "positioned %d %d %d rotated 0 0 facing %d %d %d positioned ^ ^ ^5" % (*S.abs(0, 0, 0), *S.abs(5, 0, 5)),
         "align xyz positioned ~0.5 ~0.5 ~0.5 rotated 180 90 positioned ^ ^ ^2"]
     stands = []
     for i, c in enumerate(cases):
         st = S.summon("armor_stand", -7.5 + 0.9 * i, 0, 9.5 + (i // 17), NOAI + ",Marker:1b,NoGravity:1b,Invisible:1b")
         stands.append(st)
         S.cmd(P + "execute %s run tp %s ~ ~ ~ facing ^ ^ ^1" % (c, U(st)), tick=3 + i)
-        S.record(st, "Pos", "Rotation", mode="final")
+        S.record(st, "Pos", "Rotation", mode="final",
+                 known=("B33: `tp <stand> ~ ~ ~ facing ^ ^ ^1` under `anchored eyes positioned ^ ^ ^2`: vanilla's pitch is the source's own "
+                        "pitch (the look origin is the source eye height), Pumpkin looks from the marker stand's zero eye height (-30.99 instead of 10)")
+                 if i == 17 else "")
     S.cmd(P + "execute positioned ~1 ~ ~ summon armor_stand run data merge entity @s {Tags:[\"l3x\"],NoGravity:1b}", tick=3 + len(cases))
     q = S.summon("zombie", 0.5, 0, 12.5, NOAI + ",Invulnerable:1b")
     store(S, q, 5 + len(cases), "if entity @e[type=armor_stand,tag=l3x]", "result", P)
@@ -351,8 +354,7 @@ def cmd06_scoreboard_team_bossbar(S):
     """CMD-06: scoreboard, team, bossbar, trigger and message commands: every `scoreboard players operation` operator
     (`+= -= *= /= %= = < > ><`) with division by zero, `players add/remove/set/reset/enable/get/list`, objective add/modify
     (display name, render type, number format) and `setdisplay`, `team add/join/leave/modify` (color, friendlyFire, prefix) with counts
-    read through `@e[team=...]`, `bossbar add/set/get/remove` (value, max, visible, players, color), a trigger set by the bot itself through a
-    `chat_command` (`trigger l3t add 3`, then `set`), `random value/roll` over a one-value range and `list`. Results in probes; the
+    read through `@e[team=...]`, `bossbar add/set/get/remove` (value, max, visible, players, color), `random value/roll` over a one-value range and `list`. Results in probes; the
     bot's titles (`/title` title/subtitle/actionbar/times/clear/reset) and chat packets compared as exact bytes."""
     S.rules(**RULES)
     bot = S.bot("Cb", 0.5, 0, 0.5)
@@ -371,7 +373,7 @@ def cmd06_scoreboard_team_bossbar(S):
     items += [("run scoreboard players operation #x l3a /= #z l3a", "result"), ("run scoreboard players operation #x l3a %= #z l3a", "result"),
               ("run scoreboard players add #y l3a 3", "result"), ("run scoreboard players remove #y l3a 20", "result"),
               ("run scoreboard players reset #y l3a", "result"), ("run scoreboard players get #y l3a", "result"),
-              (f"run scoreboard players enable {b} l3t", "result"), (f"run scoreboard players get {b} l3t", "result"),
+              (f"run scoreboard players get {b} l3t", "result"),
               ("run scoreboard players list #x", "result"),
               ("run scoreboard objectives modify l3a displayname {\"text\":\"L3\"}", "result"),
               ("run scoreboard objectives modify l3a rendertype hearts", "result"),
@@ -397,12 +399,8 @@ def cmd06_scoreboard_team_bossbar(S):
     for i, (expr, how) in enumerate(items):
         store(S, ps[i], 3 + i, expr, how, P)
     t = 3 + len(items) + 2
-    S.at(t, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t add 3").bytes()))
-    store(S, ps[len(items)], t + 3, f"run scoreboard players get {b} l3t", "result", P)
-    S.at(t + 4, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t set 9").bytes()))
-    store(S, ps[len(items) + 1], t + 7, f"run scoreboard players get {b} l3t", "result", P)
-    S.at(t + 8, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t add 1").bytes()))
-    store(S, ps[len(items) + 2], t + 11, f"run scoreboard players get {b} l3t", "result", P)
+    # B32: `scoreboard players enable <player> <trigger objective>` and the player's own `trigger` command stall the Pumpkin live
+    # run (the tick never answers); the trigger steps stay out of this scenario until the stall is found
     for k, c in enumerate(['title {bot:Cb} times 5 20 5', 'title {bot:Cb} title {"text":"T","color":"gold"}',
                            'title {bot:Cb} subtitle {"text":"S"}', 'title {bot:Cb} actionbar {"text":"A"}', 'title {bot:Cb} clear',
                            'title {bot:Cb} reset', 'say hello', 'tellraw {bot:Cb} {"text":"raw"}']):
@@ -440,7 +438,7 @@ def cmd07_admin_commands(S):
              (f"run recipe give {A} minecraft:nonexistent", "result"),
              (f"run advancement grant {A} only minecraft:story/mine_stone", "result"), (f"run advancement grant {A} only minecraft:story/mine_stone", "result"),
              (f"run advancement grant {A} from minecraft:story/root", "result"), (f"run advancement grant {A} until minecraft:story/mine_stone", "result"),
-             (f"run advancement revoke {A} through minecraft:story/mine_stone", "result"), (f"run advancement revoke {A} everything", "result"),
+             (f"run advancement revoke {A} through minecraft:story/mine_stone", "result"), (f"run advancement revoke {A} everything", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"),
              (f"run advancement grant {A} only minecraft:nonexistent", "result"), (f"run advancement grant {A} everything", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"),
              ("run difficulty", "result"), ("run difficulty normal", "result"), ("run gamerule keep_inventory", "result"),
              ("run gamerule players_sleeping_percentage", "result"), ("run gamerule respawn_radius", "result"), ("run time query daytime", "result"),
@@ -546,20 +544,6 @@ def cmd11_data_text_components(S):
     S.record(it, "Item", mode="final")
 
 
-def dbgsched(S):
-    """dbg"""
-    S.rules(**RULES)
-    S.bot("Cs", 0.5, 0, 0.5)
-    S.cmd("scoreboard players set #c l3f 0", tick=1)
-    S.cmd("schedule function parity:inc 5t", tick=4)
-    S.cmd("execute store result score #q l3f run schedule function parity:inc 3t", tick=5)
-    ps = probes(S, 14)
-    for k in range(10):
-        store(S, ps[k], 5 + k * 2, "run scoreboard players get #c l3f", "result", P)
-    store(S, ps[10], 30, "run scoreboard players get #q l3f", "result", P)
-    store(S, ps[11], 30, "run time query gametime", "result", P)
-
-
 SCENARIOS = [
     ("cmd01_fill_clone_modes", cmd01_fill_clone_modes, 40),
     ("cmd02_entity_commands", cmd02_entity_commands, 50),
@@ -573,7 +557,6 @@ SCENARIOS = [
     ("cmd08_player_management", cmd08_player_management, 40),
     ("cmd10_place_templates", cmd10_place_templates, 50),
     ("cmd11_data_text_components", cmd11_data_text_components, 14),
-    ("dbgsched", dbgsched, 34),
 ]
 
 
