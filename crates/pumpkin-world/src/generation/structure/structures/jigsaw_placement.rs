@@ -727,12 +727,7 @@ impl JigsawPlacement {
                 }
             }
 
-            for mut piece in placer.pieces {
-                // The expansion-hack box only matters while placing (collision). Vanilla serialises pieces and
-                // rebuilds the box from the element on load (`PoolElementStructurePiece(ctx, tag)`), so the
-                // persisted/observed piece box is the plain template box.
-                piece.piece.bounding_box =
-                    piece.element.get_bounding_box(piece.pos, piece.rotation);
+            for piece in placer.pieces {
                 collector.add_piece(piece);
             }
         } else {
