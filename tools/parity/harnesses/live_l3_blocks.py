@@ -20,7 +20,8 @@ AREA = "BLOCK L3: placement/use, drops, shapes, fluids, falling blocks, pistons,
 
 RULES = dict(difficulty="normal", time=6000)
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[0f,0f]"
-BIG = NOAI + ',Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
+BIG = NOAI + (',Health:100f,attributes:[{id:"minecraft:max_health",base:100d}],'
+              'active_effects:[{id:"minecraft:fire_resistance",duration:100000,show_particles:0b}]')   # noon sun burn is a random draw (D1)
 PROBE = NOAI + ",Invulnerable:1b"
 D71 = ("D71: falling block tracker cadence: Pumpkin sends fewer position updates for a falling block than vanilla (the block lands in the "
        "same tick; the per-tick intermediate position a client reads differs)")
@@ -333,7 +334,8 @@ def l3_block08_anvil_falling_damage(S):
         z = S.summon("zombie", x + 0.5, 0, 3.5, BIG)
         a = S.summon("falling_block", x + 0.5, 8, 3.5, f'BlockState:{{Name:"minecraft:{blk}"}},{extra},Time:1')
         S.record(z, "Health", "HurtTime")
-        S.watch(bot, a, "present", "pos", mode="tick")
+        S.watch(bot, a, "present", mode="tick")
+        S.watch(bot, a, "pos", mode="tick", known=D71)
         S.watch(bot, None, S.blk(x, 0, 3), mode="final", known=KD1)
     S.watch(bot, None, events=("sound", "level_event", "damage_event", "hurt_animation"), event_ignore=("pitch", "seed"))
 

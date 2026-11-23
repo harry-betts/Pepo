@@ -40,6 +40,8 @@ pub struct FallingEntity {
     /// Vanilla `setHurtsEntities(perDistance, max)` of a falling stalactite tip: `f32` bits of the damage per block
     /// fallen and the maximum damage; 0 max = does not hurt.
     stalactite_damage: (std::sync::atomic::AtomicU32, AtomicI32),
+    /// Vanilla `hurtEntities` (anvils and falling pointed dripstone tips, or the saved `HurtEntities` key).
+    hurts: AtomicBool,
 }
 
 /// `f64` stored as bits for lock free access.
@@ -57,6 +59,9 @@ impl FallingEntity {
     pub fn new(mut entity: Entity, block_state_id: BlockStateId) -> Self {
         entity.blocks_building = true;
         let start_y = entity.pos.load().y;
+        // vanilla `AnvilBlock.falling`: `setHurtsEntities(2.0F, 40)`
+        let is_anvil = Block::from_state_id(block_state_id).has_tag(&tag::Block::MINECRAFT_ANVIL);
+        let (per_distance, max) = if is_anvil { (2.0_f32, 40) } else { (0.0_f32, 0) };
         Self {
             entity,
             block_state_id: std::sync::atomic::AtomicU16::new(block_state_id.as_u16()),
@@ -64,7 +69,8 @@ impl FallingEntity {
             start_y: AtomicF64Bits::new(start_y),
             cancel_drop: AtomicBool::new(false),
             drop_item: AtomicBool::new(true),
-            stalactite_damage: (std::sync::atomic::AtomicU32::new(0), AtomicI32::new(0)),
+            stalactite_damage: (std::sync::atomic::AtomicU32::new(per_distance.to_bits()), AtomicI32::new(max)),
+            hurts: AtomicBool::new(is_anvil),
         }
     }
 
@@ -100,6 +106,7 @@ impl FallingEntity {
                 .0
                 .store(per_distance.to_bits(), Ordering::Relaxed);
             entity.stalactite_damage.1.store(max, Ordering::Relaxed);
+            entity.hurts.store(true, Ordering::Relaxed);
         }
         world.spawn_entity_non_save(Arc::new(entity));
     }
@@ -111,26 +118,20 @@ impl FallingEntity {
     /// non-spectator entity in the falling block's box is hurt, then a landing anvil is damaged with probability
     /// `0.05 + i * 0.05` (a damaged anvil that is damaged again is destroyed without dropping).
     fn cause_fall_damage(&self, caller: &dyn EntityBase, state_id: &mut BlockStateId) {
-        const ANVIL_FALL_DAMAGE_PER_DISTANCE: f32 = 2.0;
-        const ANVIL_FALL_DAMAGE_MAX: i32 = 40;
         let block = Block::from_state_id(*state_id);
         let is_anvil = block.has_tag(&tag::Block::MINECRAFT_ANVIL);
-        let stalactite_max = self.stalactite_damage.1.load(Ordering::Relaxed);
-        if !is_anvil && stalactite_max <= 0 {
+        if !self.hurts.load(Ordering::Relaxed) {
             return;
         }
-        let (per_distance, max_damage, damage_type) = if is_anvil {
-            (
-                ANVIL_FALL_DAMAGE_PER_DISTANCE,
-                ANVIL_FALL_DAMAGE_MAX,
-                DamageType::FALLING_ANVIL,
-            )
+        let per_distance = f32::from_bits(self.stalactite_damage.0.load(Ordering::Relaxed));
+        let max_damage = self.stalactite_damage.1.load(Ordering::Relaxed);
+        // vanilla `Fallable.getFallDamageSource`: anvil, pointed dripstone, else `fallingBlock`
+        let damage_type = if is_anvil {
+            DamageType::FALLING_ANVIL
+        } else if block == &Block::POINTED_DRIPSTONE {
+            DamageType::FALLING_STALACTITE
         } else {
-            (
-                f32::from_bits(self.stalactite_damage.0.load(Ordering::Relaxed)),
-                stalactite_max,
-                DamageType::FALLING_STALACTITE,
-            )
+            DamageType::FALLING_BLOCK
         };
         let fall_distance = (self.start_y.load() - self.entity.pos.load().y).max(0.0);
         let i = (fall_distance - 1.0).ceil() as i32;
@@ -193,18 +194,9 @@ impl EntityBase for FallingEntity {
         );
         nbt.put_int("Time", self.time.load(Ordering::Relaxed));
         nbt.put_bool("DropItem", self.drop_item.load(Ordering::Relaxed));
+        let hurts = self.hurts.load(Ordering::Relaxed);
+        let amount = f32::from_bits(self.stalactite_damage.0.load(Ordering::Relaxed));
         let max = self.stalactite_damage.1.load(Ordering::Relaxed);
-        let (hurts, amount, max) = if max > 0 {
-            (
-                true,
-                f32::from_bits(self.stalactite_damage.0.load(Ordering::Relaxed)),
-                max,
-            )
-        } else if Block::from_state_id(state_id).has_tag(&tag::Block::MINECRAFT_ANVIL) {
-            (true, 2.0_f32, 40)
-        } else {
-            (false, 0.0_f32, 40)
-        };
         nbt.put_bool("HurtEntities", hurts);
         nbt.put_float("FallHurtAmount", amount);
         nbt.put_int("FallHurtMax", max);
@@ -220,12 +212,16 @@ impl EntityBase for FallingEntity {
             self.block_state_id.store(state.as_u16(), Ordering::Relaxed);
         }
         self.time.store(nbt.get_int("Time").unwrap_or(0), Ordering::Relaxed);
-        if nbt.get_bool("HurtEntities").unwrap_or(false) {
-            let amount = nbt.get_numeric_float("FallHurtAmount").unwrap_or(0.0);
-            let max = nbt.get_int("FallHurtMax").unwrap_or(40);
-            self.stalactite_damage.0.store(amount.to_bits(), Ordering::Relaxed);
-            self.stalactite_damage.1.store(max, Ordering::Relaxed);
-        }
+        let is_anvil = Block::from_state_id(BlockStateId::new_or_air(
+            self.block_state_id.load(Ordering::Relaxed),
+        ))
+        .has_tag(&tag::Block::MINECRAFT_ANVIL);
+        self.hurts
+            .store(nbt.get_bool("HurtEntities").unwrap_or(is_anvil), Ordering::Relaxed);
+        let amount = nbt.get_numeric_float("FallHurtAmount").unwrap_or(0.0);
+        let max = nbt.get_int("FallHurtMax").unwrap_or(40);
+        self.stalactite_damage.0.store(amount.to_bits(), Ordering::Relaxed);
+        self.stalactite_damage.1.store(max, Ordering::Relaxed);
         self.drop_item.store(nbt.get_bool("DropItem").unwrap_or(true), Ordering::Relaxed);
         self.cancel_drop.store(nbt.get_bool("CancelDrop").unwrap_or(false), Ordering::Relaxed);
     }
