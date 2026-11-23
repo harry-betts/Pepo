@@ -141,6 +141,8 @@ pub struct LivingEntity {
 
     pub last_hurt_by_player: AtomicCell<Option<Uuid>>,
     pub last_hurt_by_player_memory_time: AtomicI32,
+    /// Vanilla `skipDropExperience`: a sculk catalyst already took this entity's experience.
+    pub experience_consumed: AtomicBool,
     pub no_action_time: AtomicI32,
 
     water_movement_speed_multiplier: f32,
@@ -458,6 +460,7 @@ impl LivingEntity {
             combat_tracker: std::sync::Mutex::new(CombatTracker::new()),
             last_hurt_by_player: AtomicCell::new(None),
             last_hurt_by_player_memory_time: AtomicI32::new(0),
+            experience_consumed: AtomicBool::new(false),
             no_action_time: AtomicI32::new(0),
             movement_input: AtomicCell::new(Vector3::default()),
             speed: AtomicCell::new(0.0),
@@ -2848,6 +2851,7 @@ impl LivingEntity {
             // Award experience
             // Vanilla `dropExperience`: players always drop; everything else needs a recent player hit.
             if perished
+                && !self.experience_consumed.load(Relaxed)
                 && (dyn_self.get_player().is_some()
                     || (params.killed_by_player.unwrap_or(false)
                         && world.level_info.load().game_rules.mob_drops
@@ -3104,10 +3108,6 @@ impl LivingEntity {
                         crate::entity::player::advancement::trigger::AdvancementTrigger::Arbalistic,
                     );
                 }
-
-                killer_player.trigger_advancement(
-                    crate::entity::player::advancement::trigger::AdvancementTrigger::KillMobNearSculkCatalyst,
-                );
             }
         }
     }
