@@ -129,6 +129,8 @@ impl TrackedEntity {
             pack_degrees(base.head_yaw.load()),
         ];
         // Vanilla `ServerEntity` ctor: sync state starts at the current values.
+        // a new player is on the ground in vanilla's `ServerEntity` constructor snapshot (its first walk packet sends a relative move)
+        base.sent_on_ground.store(on_ground || entity.get_player().is_some(), Relaxed);
         base.last_sent_pos.store(pos);
         base.last_sent_velocity.store(base.velocity.load());
         base.last_sent_pitch.store(rot[0], Relaxed);
@@ -1585,7 +1587,7 @@ impl EntityTracker {
                         i16::try_from(encode_pos(pos.y) - encode_pos(base.y)),
                         i16::try_from(encode_pos(pos.z) - encode_pos(base.z)),
                     ) {
-                        (Ok(x), Ok(y), Ok(z)) if tracked.was_on_ground.load(Relaxed) == on_ground => {
+                        (Ok(x), Ok(y), Ok(z)) if entity.sent_on_ground.load(Relaxed) == on_ground => {
                             Some(Vector3::new(x, y, z))
                         }
                         _ => None,
@@ -1594,7 +1596,6 @@ impl EntityTracker {
                         tracked.send_move(entity, MoveSync::PosRot(delta), yaw, pitch, world);
                     } else {
                         tracked.send_move(entity, MoveSync::Absolute, yaw, pitch, world);
-                        tracked.was_on_ground.store(on_ground, Relaxed);
                     }
                     entity.last_sent_yaw.store(yaw, Relaxed);
                     entity.last_sent_pitch.store(pitch, Relaxed);
