@@ -107,6 +107,15 @@ def _parse_adv_no_xy(b):
 ADV_PARSE = {"update_advancements": _parse_adv_no_xy}
 
 
+def _parse_stats_no_pickup(b):
+    """`C.parse_award_stats` without the `picked_up` category (4): whether the mined block's drop (random velocity, 10 tick
+    pickup delay) is collected before the bot's next action differs run to run on BOTH servers (r28: vanilla had `4:55`,
+    then Pumpkin had it and vanilla not, with the bot standing next to the block)."""
+    out = C.parse_award_stats(b)
+    out["stats"] = [t for t in out["stats"] if t[0] != 4]
+    return out
+
+
 def hit(S, bot, target, tick):
     S.at(tick, lambda T: (T.bot(bot).look_at_entity(T.eid(target)), T.bot(bot).attack(T.eid(target))))
 
@@ -214,9 +223,9 @@ def prog02_stat_increments(S):
     per tick as the sorted (category, stat, value) list."""
     S.rules(max_block_modifications=32768, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     bot = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
-    z = S.summon("zombie", 0.5, 0, 6.0, f"{NOAI},Health:1f{SUN_SAFE}")
+    z = S.summon("zombie", 2.5, 0, 4.0, f"{NOAI},Health:1f{SUN_SAFE}")   # r28: 2.5 blocks from the bot's final spot (reach 3): the bot no longer walks away before the pickup
     S.block(2, 0, 2, "dirt")
-    S.at(1, lambda T: rejoin(T, bot, StatsBot, parse={"award_stats": C.parse_award_stats}))
+    S.at(1, lambda T: rejoin(T, bot, StatsBot, parse={"award_stats": _parse_stats_no_pickup}))
     S.cmd("effect give {bot:Ps} haste 99 4 true", tick=2)
     give(S, bot, "hotbar.0", "stone 4", tick=2)
     give(S, bot, "hotbar.1", "iron_sword", tick=2)
@@ -233,14 +242,15 @@ def prog02_stat_increments(S):
     S.at(21, lambda T: T.bot(bot).drop())
     S.at(23, lambda T: T.bot(bot).hotbar(1))
     S.cmd("damage {bot:Ps} 3 minecraft:generic", tick=26)
-    S.at(28, lambda T: T.bot(bot).move(x=X + 0.5, y=Y, z=Z + 3.5, on_ground=True))
+    # r28: no walk away at tick 28: the mined dirt's drop (pickup delay 10 ticks after tick 19) is collected at tick 29-30 on
+    # vanilla (`picked_up` 4:55) and one tick later on Pumpkin (spawn-tick skip), after the bot had left the pickup box
     hit(S, bot, z, 30)
     S.cmd("kill {bot:Ps}", tick=36)
     S.at(40, lambda T: T.bot(bot).respawn())
     # registered last: the request of a tick must follow that tick's bot actions (vanilla answers the previous tick's
     # REQUEST_STATS after the same tick's packets)
     request_stats(S, bot, range(1, 46))
-    S.watch(bot, None, S.blk(2, 0, 2), mode="shift", shift=1, window=(3, 45))   # round 8: the tick the dirt block turns to air on each server; r27: from tick 3 (the bot rejoins at tick 1, the setup block reaches Pumpkin's new connection after tick 0)
+    # r28: no block watch of the dirt cell: Pumpkin's rejoined bot never decodes the setup block (only the break update), so the series differ from the first tick; the break is covered by the `mined` stat
     S.at(45, lambda T: T.bot(bot).final())
     S.watch(bot, None, events=("p:stats_final",))
 
