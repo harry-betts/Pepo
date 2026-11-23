@@ -914,6 +914,17 @@ def compare_series(series_v, series_p, f, ticks, where):
                     f"(vanilla {str(series_v.get(ticks[-1], {}))[:120]} / pumpkin {str(series_p.get(ticks[-1], {}))[:120]})"]
         return []
     if f.mode in ("tick", "final"):
+        if os.environ.get("LIVE_SHOWALL") and f.mode == "tick":
+            for k in sorted({k for t in ticks for k in series_v.get(t, {})} | {k for t in ticks for k in series_p.get(t, {})}):
+                def _ch(series):
+                    out, last = [], object()
+                    for tt in ticks:
+                        v = series.get(tt, {}).get(k)
+                        if v != last:
+                            out.append(f"{tt}:{fmt(v)}"[:40])
+                            last = v
+                    return " ".join(out[:40])
+                print(f"SHOWALL {where} {k}: vanilla [{_ch(series_v)}] pumpkin [{_ch(series_p)}]")
         for t in ticks:
             a, b = series_v.get(t, {}), series_p.get(t, {})
             if t == ticks[0] and f.path.startswith("block.") and a != b and len(ticks) > 1 and series_p.get(ticks[1], {}) == a:

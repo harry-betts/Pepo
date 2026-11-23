@@ -740,10 +740,9 @@ def itms02_buckets_and_bottles(S):
                   (21, "hot", 4), (22, "look", (4.5, 0.2, 4.5)), (23, "use"),
                   (25, "hot", 5)])
     poke(S, bot, cow, 27)
-    PS = ("B16: vanilla's powder snow bucket does not replace the scooped-water remnant (decaying flowing water) in the cell at tick 16 (no sound, "
-          "cell keeps water); Pumpkin replaces it; the vanilla rule (fluid decay vs replaceable check order) was not isolated (itms02)")
-    trace(S, bot, blocks=[(0, 0, 3), (2, 0, 3), (4, 0, 4), (4, 1, 4), (5, 0, 4)],
-          event_known=("item.bucket.empty_powder_snow", PS))
+    PS = ("D110: the decaying water remnant reaches the powder snow cell in the level tick of the click: vanilla handles the packet first (snow placed, then "
+          "replaced by the water in the same tick), Pumpkin runs the scheduled ticks first (water, then the snow replaces it; water again 5 ticks later)")
+    trace(S, bot, blocks=[(0, 0, 3), (2, 0, 3), (4, 0, 4), (4, 1, 4), (5, 0, 4)])
     S.watch(bot, None, S.blk(-2, 0, 3), known=PS)
     S.watch(bot, "cod#1", "present", "pos", mode="final", tol=1e-3)
 
