@@ -417,6 +417,21 @@ def menu10_remote_changes(S):
                          "vanilla's player tick (menu broadcast) runs after the world tick, Pumpkin's before it"), **EV)
 
 
+def menu10_dimension_close(S):
+    """MENU-10: a chest menu is open when the bot changes dimension (`execute in the_nether run tp`): window id, container_close
+    and slot packets, and a second open after coming back (window ids continue); the inventory every tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Md", 0.5, 0, 0.5)
+    S.block(-2, 0, 3, 'chest[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:5}]}')
+    use_on(S, bot, 3, -2, 0, 3, 2)
+    S.cmd("execute in minecraft:the_nether run tp {bot:Md} 0 80 0", tick=10)
+    S.cmd("execute in minecraft:overworld run tp {bot:Md} %d %d %d" % S.abs(0.5, 0, 0.5), tick=30)
+    use_on(S, bot, 40, -2, 0, 3, 2)
+    S.record(bot, "Inventory")
+    S.watch(bot, None, "held", **EV)
+
+
 SCENARIOS = [
     ("menu01_click_validation", menu01_click_validation, 26),
     ("menu01_cursor_drag_sync", menu01_cursor_drag_sync, 46),
@@ -429,6 +444,7 @@ SCENARIOS = [
     ("menu05_stonecutter_loom_buttons", menu05_stonecutter_loom_buttons, 45),
     ("menu06_loot_seed_chests", menu06_loot_seed_chests, 62),
     ("menu09_hand_swaps_attributes", menu09_hand_swaps_attributes, 38),
+    ("menu10_dimension_close", menu10_dimension_close, 60),
     ("menu10_remote_changes", menu10_remote_changes, 80),
 ]
 

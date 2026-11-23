@@ -300,6 +300,23 @@ def ench03_mining_speed(S):
     S.record(bot, "Inventory")
 
 
+def ench03_mending_orbs(S):
+    """ENCH-03: mending: a bot holding a damaged mending pickaxe (damage 500), a damaged plain sword in the off hand and an
+    unenchanted damaged shovel picks up three experience orbs of value 10 (summoned on it with no motion); the orb repairs the
+    mending items by 2 durability per xp (the leftover xp goes to the player). Inventory (damage), XpTotal and the orb presence."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mo", 0.5, 0, 0.5)
+    give(S, bot, "hotbar.0", "diamond_pickaxe[damage=500,enchantments={mending:1}]")
+    give(S, bot, "weapon.offhand", "diamond_sword[damage=300]")   # (a second mending item would be picked at random: D1)
+    give(S, bot, "hotbar.1", "diamond_shovel[damage=100]")
+    for i in range(3):
+        S.cmd("execute positioned {x0} {y0} {z0} run summon experience_orb ~0.5 ~0.2 ~0.5 {Value:10s}", tick=4 + 6 * i)
+    S.record(bot, "Inventory", "XpTotal", "XpLevel", mode="final")
+    S.watch(bot, None, "slot.37", "slot.45")
+    S.watch(bot, None, "slot.36", known="D59: an experience orb summoned in a tick is ticked (picked up) in that tick on Pumpkin, one tick later on vanilla")
+
+
 SCENARIOS = [
     ("item01_stack_entities", item01_stack_entities, 30),
     ("item02_use_interrupt", item02_use_interrupt, 300),
@@ -307,6 +324,7 @@ SCENARIOS = [
     ("item04_tool_durability", item04_tool_durability, 240),
     ("item05_equip_paths", item05_equip_paths, 70),
     ("ench03_mining_speed", ench03_mining_speed, 140),
+    ("ench03_mending_orbs", ench03_mending_orbs, 40),
     ("item17_quick_move_rules", item17_quick_move_rules, 120),
 ]
 

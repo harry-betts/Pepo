@@ -1761,6 +1761,7 @@ impl Player {
                 victim.get_living_entity().map(|l| l.health.load())
             );
         }
+        let victim_health_before = victim.get_living_entity().map(|l| l.health.load());
         if !victim.damage_with_context(
             victim.as_ref(),
             damage as f32,
@@ -1783,6 +1784,21 @@ impl Player {
             return;
         }
 
+        // vanilla `Player.attack`: more than 2 health lost shows `damage_indicator` particles (count = lost / 2)
+        if let (Some(before), Some(living)) = (victim_health_before, victim.get_living_entity()) {
+            let dealt = before - living.health.load();
+            if dealt > 2.0 {
+                let victim_pos = victim_entity.pos.load();
+                let height = f64::from(victim_entity.height());
+                world.spawn_particle_override_limiter(
+                    Vector3::new(victim_pos.x, height.mul_add(0.5, victim_pos.y), victim_pos.z),
+                    Vector3::new(0.1, 0.0, 0.1),
+                    0.2,
+                    (f64::from(dealt) * 0.5) as i32,
+                    pumpkin_data::particle::Particle::DamageIndicator,
+                );
+            }
+        }
         self.trigger_advancement(
             crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerHurtEntity { dealt: damage },
         );
@@ -3607,9 +3623,57 @@ impl Player {
 
         // `breath_manager.tick` runs inside `LivingEntity::tick` (vanilla `baseTick`, before the `hurtTime` decrement)
 
-        // 26.3 has no Peaceful-only health/food regeneration in Player.aiStep; FoodData::tick covers everything.
+        // Vanilla 26.3 `ServerPlayer.tickRegeneration` (called from `Player.aiStep`): on Peaceful with natural regeneration
+        // a hurt player heals 1 HP and gains 1 saturation every 20 ticks and 1 food every 10 ticks while hungry.
+        {
+            let info = self.world().level_info.load();
+            if info.difficulty == pumpkin_util::Difficulty::Peaceful
+                && info.game_rules.natural_health_regeneration
+            {
+                let ticks = self.living_entity.entity.tick_count.load(Ordering::Relaxed);
+                if ticks % 20 == 0 {
+                    if self.can_food_heal() {
+                        self.heal(1.0);
+                    }
+                    let saturation = self.hunger_manager.saturation.load();
+                    if saturation < 20.0 {
+                        self.hunger_manager.set_saturation(saturation + 1.0);
+                    }
+                }
+                let food = self.hunger_manager.level.load();
+                if ticks % 10 == 0 && food < 20 {
+                    self.hunger_manager.set_level(food + 1);
+                }
+            }
+        }
+        // (`FoodData::tick` runs right after this, see World::tick)
         // (`hunger_manager` and `tick_health` run right after this, see World::tick)
 
+        // vanilla `Player.tick`: a worn turtle helmet refreshes 10 s of (icon-only) water breathing while the eyes are dry
+        if !self
+            .living_entity
+            .entity
+            .eye_in_water_state
+            .load(Ordering::Relaxed)
+            && self
+                .inventory()
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&EquipmentSlot::HEAD)
+                .item
+                == &pumpkin_data::item::Item::TURTLE_HELMET
+        {
+            self.living_entity.add_effect(Effect {
+                effect_type: &StatusEffect::WATER_BREATHING,
+                duration: 200,
+                amplifier: 0,
+                ambient: false,
+                show_particles: false,
+                show_icon: true,
+                blend: false,
+            });
+        }
         self.tick_fall_flying();
         // Vanilla updates pose in PlayerEntity#tick after super.tick().
         self.update_player_pose();
@@ -5103,6 +5167,18 @@ impl Player {
                 let new_world = event.new_world;
 
                 self.reset_mining();
+                // a dimension change drops an open menu silently (vanilla sends no `container_close`)
+                if !self
+                    .current_screen_handler
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .as_any()
+                    .is::<PlayerScreenHandler>()
+                {
+                    self.on_handled_screen_closed();
+                }
                 self.set_client_loaded(false);
                 let Some(player) = current_world.remove_player(self, false).await else {
                     return;
