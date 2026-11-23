@@ -24,6 +24,7 @@ sys.path.insert(0, str(HERE.parents[0] / "bot"))
 sys.path.insert(0, str(HERE))
 import live_lib as L  # noqa: E402
 import live_misc2 as M  # noqa: E402
+import l2_common as C  # noqa: E402
 from live_conn import rejoin, tolerant  # noqa: E402
 from proto import W  # noqa: E402
 
@@ -151,7 +152,7 @@ DATAPACKS = {
 
 # ================================================================================================ PLAYER-01 / NET-01
 def player01_net01_login_rejoin_state(S):
-    """PLAYER-01/NET-01: login, configuration and join of two bots (creative and spectator) that log out and in again. Every
+    """PLAYER-01/NET-01: login, configuration and join of four bots (creative, spectator, survival and adventure) that log out and in again. Every
     tick: abilities, game mode, health, food, xp, air, fire, invulnerable, dimension of the saved player data (NBT) and the
     play packets (`game_event` stream, `player_abilities`, `change_difficulty`, `set_default_spawn_position` raw); the
     login packet fields, join order, configuration packet order and the `login_finished` uuid/name of the new session
@@ -159,9 +160,13 @@ def player01_net01_login_rejoin_state(S):
     S.rules(max_block_modifications=32768, **RULES)
     a = S.bot("Lc", 0.5, 0, 0.5, gamemode="creative")
     b = S.bot("Ls", 3.5, 0, 0.5, gamemode="spectator")
+    c = S.bot("Lv", -3.5, 0, 0.5, gamemode="survival")
+    d = S.bot("La", -6.5, 0, 0.5, gamemode="adventure")
     S.at(5, lambda T: rejoin(T, a))
     S.at(9, lambda T: rejoin(T, b))
-    for h in (a, b):
+    S.at(13, lambda T: rejoin(T, c))
+    S.at(17, lambda T: rejoin(T, d))
+    for h in (a, b, c, d):
         S.record(h, "abilities", "playerGameType", "Health", "foodLevel", "foodSaturationLevel", "XpLevel", "XpTotal", "Air",
                  "Invulnerable", "Dimension", tol=1e-4)
         # tick 0 only, spectator bot only: vanilla has not run the first `baseTick` (-20 = `-getFireImmuneTicks`) yet
@@ -259,6 +264,33 @@ def player07_sleep_quorum_respawn(S):
         S.watch(h, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", events=("system_chat", "game_event", "player_combat_kill", "player_position"),
                 event_ignore=("teleport",),
                 event_known=("200.6875", "D60: vanilla 26.3 sends the sleep `player_position` twice in the tick a bot goes to bed (trigger of the second not identified); teleport ids ignored"))
+
+
+def player07_bed_refusals(S):
+    """PLAYER-07: the refusals of a bed, every tick. At night bot A uses a bed with a hostile (NoAI zombie) 3 blocks away
+    (`block.minecraft.bed.not_safe`), bot C uses a bed with a solid block above its head half (`bed.obstructed`), bot D uses a
+    bed 11 blocks from the zombie (sleeps normally); after `time set day` bot B uses a bed (`bed.no_sleep`, spawn point still set) and
+    bot A uses its bed again. Pos, SleepTimer, `respawn` (NBT every tick), pose/flags, `system_chat`, `game_event`
+    and `set_default_spawn_position` packets of every bot."""
+    S.rules(difficulty="normal", time=14000, players_sleeping_percentage=100, max_command_forks=65536)   # sentinel: own server run (other sleepers would join the quorum)
+    xs = (-6, -2, 2, 6)   # the arena is 16 blocks wide: a bot farther out floats and is kicked
+    names = ("Rb1", "Rb2", "Rb3", "Rb4")
+    bots = [S.bot(n, x - 0.5, 0, 0.5, yaw=0) for n, x in zip(names, xs)]
+    for x in xs:
+        S.block(x, 0, 2, "red_bed[facing=south,part=foot]")
+        S.block(x, 0, 3, "red_bed[facing=south,part=head]")
+    S.block(2, 1, 3, "stone")                      # bot 3: a solid block above the head half
+    S.summon("zombie", -4.5, 0, 6.5, C.PNOAI, tick=1)    # bot 1: hostile near the bed
+    P = [S.abs(x, 0, 3) for x in xs]
+    for i in (0, 2, 3):
+        S.at(4, lambda T, i=i: T.bot(bots[i]).use_item_on(P[i][0], P[i][1], P[i][2], 1))
+    S.cmd("time set 1000", tick=40)
+    S.at(44, lambda T: T.bot(bots[1]).use_item_on(P[1][0], P[1][1], P[1][2], 1))
+    S.at(48, lambda T: T.bot(bots[0]).use_item_on(P[0][0], P[0][1], P[0][2], 1))
+    for h in bots:
+        S.record(h, "Pos", "SleepTimer", tol=1e-3)
+        S.record(h, "respawn", mode="final")
+        S.watch(h, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", events=("system_chat", "game_event", "set_default_spawn_position"))
 
 
 # ================================================================================================ PLAYER-08
@@ -835,10 +867,11 @@ def net09_waypoint_lifecycle_exact(S):
 
 
 SCENARIOS = [
-    ("player01_net01_login_rejoin_state", player01_net01_login_rejoin_state, 30),
+    ("player01_net01_login_rejoin_state", player01_net01_login_rejoin_state, 42),
     ("player02_look_sneak_tp_sync", player02_look_sneak_tp_sync, 50),
     ("player04_xp_arithmetic_events", player04_xp_arithmetic_events, 50),
     ("player07_sleep_quorum_respawn", player07_sleep_quorum_respawn, 165),
+    ("player07_bed_refusals", player07_bed_refusals, 60),
     ("player08_effect_state_ticks", player08_effect_state_ticks, 125),
     ("player09_stats_scores_recipes", player09_stats_scores_recipes, 100),
     ("game05_predicates_conditions", game05_predicates_conditions, 20),

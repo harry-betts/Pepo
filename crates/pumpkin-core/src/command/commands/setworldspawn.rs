@@ -93,14 +93,14 @@ impl CommandExecutor for SetWorldSpawnExecutor {
 
         context.source.send_feedback(
             TextComponent::translate_cross(
-                translation::java::COMMANDS_SETWORLDSPAWN_SUCCESS,
+                translation::java::COMMANDS_SETWORLDSPAWN_SUCCESS_NEW,
                 translation::bedrock::COMMANDS_SETWORLDSPAWN_SUCCESS,
                 [
                     TextComponent::text(new_position.0.x.to_string()),
                     TextComponent::text(new_position.0.y.to_string()),
                     TextComponent::text(new_position.0.z.to_string()),
-                    TextComponent::text(new_yaw.to_string()),
-                    TextComponent::text(new_pitch.to_string()),
+                    TextComponent::text(format!("{new_yaw:?}")),
+                    TextComponent::text(format!("{new_pitch:?}")),
                     TextComponent::text(world.dimension.minecraft_name),
                 ],
             ),

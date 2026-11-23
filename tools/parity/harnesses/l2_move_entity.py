@@ -114,10 +114,6 @@ def move01_fluids_columns_effects(S):
     S.record(lava, "Fire", "Health", tol=0.0)
     S.watch(S.bots[0][0], pool, "pos", tol=1e-3)
     S.watch(S.bots[0][0], flow, "pos", "motion", tol=1e-3)
-    # round 19 diagnostics (move01 Air): the block of every shaft cell per tick, to see when the eye cell turns into a bubble column
-    for bx in (-3, 0):
-        S.watch(S.bots[0][0], None, *[S.blk(bx, by, 1) for by in range(0, 7)], mode="tick",
-                known="PROBE (round 19): bubble column cells per tick vs the pigs' Air")
 
 
 # ================================================================================================ MOVE-02
@@ -220,7 +216,7 @@ def move06_elytra_rocket_durability(S):
     mid-flight and hits the ground. Compared every tick: Pos, the elytra's Damage in `equipment` (durability tick every
     20 gliding ticks), Health (fall/kinetic damage on landing, with 1 health lost per the vanilla rule), food, pose
     and flags as bot and observer see them, `entity_event` packets. The rocket's lifetime is a random draw
-    (10 * (flight + 1) + nextInt(6) + nextInt(7)): its presence is compared with a 3 tick shift."""
+    (10 * (flight + 1) + nextInt(6) + nextInt(7)): its presence is compared with a 12 tick shift (D1)."""
     S.rules(**RULES)
     S.extent = (-32, -32, 32, 32)
     a = S.bot("Ey", 0.5, 0, 0.5, yaw=0)
@@ -249,7 +245,7 @@ def move06_elytra_rocket_durability(S):
     S.record(a, "equipment", "Health", "foodLevel", known=known)
     S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", events=("entity_event", "damage_event"), known=known)
     S.watch(o, a, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, known=known)
-    S.watch(a, "firework_rocket#1", "present", mode="shift", shift=3, reason="rocket lifetime is a random draw")
+    S.watch(a, "firework_rocket#1", "present", mode="shift", shift=12, reason="D1: rocket lifetime is a random draw (10 * (flight + 1) + nextInt(6) + nextInt(7), up to 11 ticks apart)")
 
 
 # ================================================================================================ MOVE-07

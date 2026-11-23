@@ -202,6 +202,27 @@ def move04_poses_swim_glide(S):
     S.watch(o, b, "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, window=(30, 90))
 
 
+def move04_spin_attack(S):
+    """MOVE-04: the spin attack pose (riptide). A bot standing in water with a riptide II trident uses the item, releases it after 15
+    ticks: the server launches it (spin attack flag in the living-entity flags and the SPIN_ATTACK pose for 20 ticks, a velocity
+    packet to the bot, the trident loses one durability, a riptide sound) and the spin hits a NoAI zombie standing in front of it
+    (health and knockback of the zombie). Pose, flags, health and the observer's view are compared every tick."""
+    S.rules(**RULES)
+    S.fill(-1, 0, -1, 1, 0, 1, "water")
+    a = S.bot("Rp", 0.5, 0, 0.5, yaw=0)
+    o = S.bot("Ro", -5.5, 0, 0.5, yaw=-90)
+    z = S.summon("zombie", 0.5, 0, 2.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,NoGravity:1b,Health:100f,Rotation:[180f,0f]", tick=1)
+    S.cmd('item replace entity {bot:Rp} hotbar.0 with trident[enchantments={riptide:2}]', tick=1)
+    S.at(3, lambda T: T.bot(a).hotbar(0))
+    S.at(5, lambda T: T.bot(a).use_item())
+    S.at(20, lambda T: T.bot(a).release_use())
+    S.record(a, "Pos", "equipment", tol=1e-3)
+    S.record(z, "Health", "Pos", "Motion", tol=1e-3)
+    S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health", "motion", events=("sound", "sound_entity", "entity_event", "set_entity_motion"))
+    S.watch(o, a, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3)
+    S.watch(o, z, "pos", "motion", "health", tol=1e-3)
+
+
 FLOORS = ("ice", "soul_sand", "honey_block", "slime_block", "cobweb")
 
 
@@ -250,6 +271,7 @@ SCENARIOS = [
     ("player03_natural_regen_starvation", player03_natural_regen_starvation, 300),
     ("move05_swim_jumpboost_hunger", move05_swim_jumpboost_hunger, 150),
     ("move04_poses_swim_glide", move04_poses_swim_glide, 90),
+    ("move04_spin_attack", move04_spin_attack, 60),
     ("move01_friction_surfaces", move01_friction_surfaces, 30),
 ]
 

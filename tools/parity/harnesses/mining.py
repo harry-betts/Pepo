@@ -36,3 +36,11 @@ def corpus():
             rng.choice(sample_tools), rng.choice(sample_blocks), d(eff),
             rng.choice([-1, -1, 0, 1, 2, 5, 255]), rng.choice([-1, -1, 0, 1]), rng.choice([-1, -1, 0, 1, 2, 3, 4, 5, 10, 255]),
             d(rng.choice([1.0, 1.0, 0.5, 2.0, 4.0, 0.0])), rng.randrange(2))
+    # eyes in water / out of water with a `submerged_mining_speed` attribute (vanilla default 0.2, aqua-affinity style 1.0, 4.0, 0.0)
+    for _ in range(3000):
+        eff = rng.choice([0.0, 0.0, 2.0, 5.0, 10.0, 17.0, 26.0, 37.0])
+        yield "player %s %s %s %d %d %d %s %d %d %s" % (
+            rng.choice(sample_tools), rng.choice(sample_blocks), d(eff),
+            rng.choice([-1, -1, 0, 1, 2, 5, 255]), rng.choice([-1, -1, 0, 1]), rng.choice([-1, -1, 0, 1, 2, 3, 4, 5, 10, 255]),
+            d(rng.choice([1.0, 1.0, 0.5, 2.0, 4.0, 0.0])), rng.randrange(2), rng.randrange(2),
+            d(rng.choice([0.2, 0.2, 1.0, 4.0, 0.0, 0.5, 20.0])))

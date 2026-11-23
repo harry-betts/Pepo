@@ -129,6 +129,7 @@ def save04_light_after_reload(S):
     S.bot("Sl", 0.5, 0, 0.5)
     X, Y, Z = S.abs(0, 0, 100)
     S.setup.append(f"forceload add {X} {Z}")
+    S.setup.append(f"forceload add {X + 8} {Z}")  # spots dx >= 8 are in the next chunk: vanilla counts the border ring of a forced chunk as loaded, Pumpkin only holds the forced chunks (D20)
     S.cmd(f"fill {X - 2} {Y - 1} {Z - 2} {X + 18} {Y - 1} {Z + 6} minecraft:stone", tick=0)
     S.cmd(f"fill {X - 2} {Y} {Z - 2} {X + 18} {Y + 6} {Z + 6} minecraft:air", tick=0)
     S.cmd(f"setblock {X} {Y} {Z} minecraft:torch", tick=1)
@@ -137,17 +138,25 @@ def save04_light_after_reload(S):
     S.cmd(f"fill {X + 14} {Y + 1} {Z - 1} {X + 16} {Y + 1} {Z + 1} minecraft:stone_slab", tick=1)
     S.cmd("save-all flush", tick=3)
     S.cmd(f"forceload remove {X} {Z}", tick=4)
+    S.cmd(f"forceload remove {X + 8} {Z}", tick=4)
     S.cmd("save-all flush", tick=8)
     S.cmd(f"forceload add {X} {Z}", tick=12)
+    S.cmd(f"forceload add {X + 8} {Z}", tick=12)
     spots = [(0, 0, 1), (5, 0, 0), (9, 0, 0), (12, 0, 0), (15, 0, 0)]
     k = 0
     for dx, dy, dz in spots:
         for lv in (4, 7, 10, 13):
             p = S.summon("zombie", -6.5 + k % 14, 0, 8.5 + k // 14, C.PNOAI, label=f"lp{k}_{S.idx}")
             pred = '{type:"minecraft:location_check",predicate:{light:{light:{min:%d}}}}' % lv
-            known = ("B10: KNOWN_ISSUES 30a: sky light reads 0 after a save/unload/reload in Pumpkin (light engine), the open-sky, roofed and slab "
-                     "spots depend on it") if dx >= 9 else ""
+            known = ""
             store(S, p, 24, f"if predicate {pred}", how="success", prefix=f"execute positioned {X + dx} {Y + dy} {Z + dz} run ", known=known)
+            k += 1
+    # control probes before the save (tick 2): the light as first computed, to tell a lighting difference from a reload one
+    for dx, dy, dz in spots:
+        for lv in (4, 7, 10, 13):
+            p = S.summon("zombie", -6.5 + k % 14, 0, 8.5 + k // 14, C.PNOAI, label=f"lp{k}_{S.idx}")
+            pred = '{type:"minecraft:location_check",predicate:{light:{light:{min:%d}}}}' % lv
+            store(S, p, 2, f"if predicate {pred}", how="success", prefix=f"execute positioned {X + dx} {Y + dy} {Z + dz} run ")
             k += 1
 
 

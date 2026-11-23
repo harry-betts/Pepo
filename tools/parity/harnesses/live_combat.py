@@ -17,7 +17,6 @@ KI_ORDER = "D59: KI live_trace: player tick order"
 KI_PHYS = "D2: KI live_trace: server-side player physics"
 KI_TRACK = "D56: KI live_trace: entity tracker cadence"
 KI_HURTYAW = "D52: KI live_trace: hurt_animation yaw"
-KI_SAVE = "B8: KI live_trace: player equipment saved twice"
 
 TARGET = "PersistenceRequired:1b,NoAI:1b,Rotation:[180f,0f]"
 

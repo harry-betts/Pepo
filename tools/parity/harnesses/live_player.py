@@ -13,7 +13,6 @@ AREA = "player login state, xp/item pickup, effects and potions, beacon, movemen
 
 RULES = dict(difficulty="normal", time=6000)
 KI_ORDER = "D59: KI live_trace: player tick order"
-KI_SAVE = "B8: KI live_trace: player equipment saved twice"
 
 
 def give(S, bot, slot, item, tick=1):

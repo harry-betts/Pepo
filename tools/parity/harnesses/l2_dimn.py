@@ -134,7 +134,8 @@ def dimn01_portal_to_nether(S):
     S.at(10, lambda T: T.bot(bot).move(*S.abs(0.5, 1.0, 4.5)))
     S.every(11, 88, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
-    S.watch(bot, None, S.blk(0, 1, 4), S.blk(1, 2, 4), S.blk(0, 3, 4), mode="shift", shift=1, events=TRAVEL)
+    S.watch(bot, None, S.blk(0, 1, 4), S.blk(1, 2, 4), S.blk(0, 3, 4), mode="shift", shift=1, events=TRAVEL,
+            event_known=(', -25, ', "D3: lava/water fizz and break-block level events of generated terrain 225 blocks below the arena at tick 52, only on Pumpkin (cave fluids of the generated world, not scenario blocks)"))
     mask_init(S)
     mask_probe(S, probe(S, 0), 125, arrival_checks(me(S, bot)))
 
@@ -181,7 +182,8 @@ def dimn07_entities_through_portal(S):
     stand = S.summon("armor_stand", 2.5, 1.0, 4.5, 'Tags:["dpx_stand"]', tick=10)
     S.summon("oak_boat", 3.3, 1.0, 4.5, 'Tags:["dpx_boat"],Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,'
              'PersistenceRequired:1b,Tags:["dpx_rider"]}]', tick=10)
-    S.summon("arrow", 0.5, 3.0, 3.0, 'Tags:["dpx_arrow"],Motion:[0.0d,0.0d,0.3d]', tick=10)
+    arrow = S.summon("arrow", 0.5, 3.0, 3.0, 'Tags:["dpx_arrow"],Motion:[0.0d,0.0d,0.3d]', tick=10)
+    S.record(arrow, "Pos", "Motion", "inGround", tol=1e-3, known="B18: arrow portal transit (trace of the flight, see the mask probe)")
     S.record(item, "Pos", mode="final", tol=0.05)
     S.record(stand, "Pos", mode="final", tol=0.05,
              known="D59: the stand and the pig arrive at the same exit point in the same tick; vanilla's entity push separates them in an order that depends on the entity iteration order (the pig's known 0.49 offset is the same effect), the stand ends 2.0 blocks along the portal normal apart on the two servers; not reproduced")
@@ -282,8 +284,8 @@ def dimn02_end_portal_activate_and_arrive(S):
 
 
 def dimn02_end_exit_portal_return_and_credits(S):
-    """DIMN-02/01, WORLD-10. Leaving the End by an end portal twice. The first trip shows the credits (game_event
-    WIN_GAME value 1.0, `seenCredits` becomes true), the second does not (value 0.0); in both the player stays in the End
+    """DIMN-02/01, WORLD-10. Leaving the End by an end portal twice. Each trip sends the credits (game_event
+    WIN_GAME value 0.0, `seenCredits` becomes true); in vanilla the player is out of the world (no entity data, D100)
     until the client asks to respawn (`bot.respawn()`), and then lands at the world spawn (set to a known spot) with the
     `respawn` packet that keeps the inventory. Compared: `Dimension`, `Pos`, `Rotation`, `seenCredits`, Health every tick and
     game_event / respawn / player_position / set_default_spawn_position packets."""
@@ -300,7 +302,8 @@ def dimn02_end_exit_portal_return_and_credits(S):
     S.cmd(f"{END}tp {{bot:Px}} 1.5 100 1.5", tick=30)
     S.every(31, 32, lambda T: T.bot(bot).move(dx=0.0))
     S.at(38, lambda T: T.bot(bot).respawn())
-    K = "B13: KNOWN_ISSUES DIMN-02 end exit"          # Pumpkin returns the player at once, vanilla keeps it out of the world until PERFORM_RESPAWN
+    K = ("D100: vanilla `showEndCredits` takes the player out of the level until the client's PERFORM_RESPAWN (no entity data, the "
+         "WIN_GAME packet in the exit tick); Pumpkin teleports it to the respawn spot one tick later and ignores the credits respawn request")
     S.record(bot, "Dimension", "Health", known=K)
     S.record(bot, "Pos", "Rotation", tol=1e-3, known=K)
     S.record(bot, "seenCredits", mode="final")
@@ -332,7 +335,7 @@ def dimn02_dragon_kill_exit_portal_gateway_egg(S):
 
 # ================================================================================================ DIMN-04 / 05 nether
 def dimn04_respawn_anchor_nether(S):
-    """DIMN-04/05/06. Respawn anchor in the Nether (works there): the bot charges it twice with glowstone (charges 0 -> 2,
+    """DIMN-04/05/06, PLAYER-07. Respawn anchor in the Nether (works there): the bot charges it twice with glowstone (charges 0 -> 2,
     block state seen tick by tick), uses it with an empty hand (sets the respawn point: set_default_spawn_position packet,
     set-spawn message in system_chat, sounds), uses an uncharged second anchor (nothing), is killed, asks to respawn and
     arrives next to the anchor with one charge less. Compared every tick: `Dimension`, `Pos`, `Health`, anchor state, and
