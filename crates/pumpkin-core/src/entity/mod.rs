@@ -1666,6 +1666,11 @@ pub struct Entity {
     /// A player's lava contact found in `tick`, applied by `LivingEntity::tick` after the `hurtTime` decrement (vanilla
     /// applies block effects in `aiStep`, after `baseTick`).
     pub player_lava_pending: AtomicBool,
+    /// Vanilla `fluidInteraction.isInFluid(eye)`: the eye-in-water state of the last fluid update (a tick behind the
+    /// live position, which `checkMovementStatistics` relies on).
+    pub eye_in_water_state: AtomicBool,
+    /// Vanilla `wasEyeInWater` (what `isUnderWater` reads).
+    pub was_eye_in_water: AtomicBool,
     pub synched_data: synched_entity_data::SynchedEntityData,
     /// Multiplies movement for one tick before being reset
     pub movement_multiplier: AtomicCell<Vector3<f64>>,
@@ -1952,6 +1957,8 @@ impl Entity {
             first_tick: AtomicBool::new(true),
             lava_effect_pending: AtomicBool::new(false),
             player_lava_pending: AtomicBool::new(false),
+            eye_in_water_state: AtomicBool::new(false),
+            was_eye_in_water: AtomicBool::new(false),
             synched_data: {
                 // Vanilla `Entity` defines these with the defaults the client assumes, so `packNonDefaultValues`
                 // and dirty updates leave them out while they have not changed.
@@ -3182,6 +3189,8 @@ impl Entity {
         self.water_height.store(water_height);
 
         self.touching_water.store(in_water, Ordering::SeqCst);
+        self.eye_in_water_state
+            .store(self.is_submerged_in_water(), Ordering::Relaxed);
 
         let lava_height = fluid_height[1];
 
@@ -4344,7 +4353,7 @@ impl Entity {
 
     #[must_use]
     pub fn is_under_water(&self) -> bool {
-        self.is_in_water() && self.is_submerged_in_water()
+        self.is_in_water() && self.was_eye_in_water.load(Ordering::Relaxed)
     }
 
     #[must_use]
@@ -6638,6 +6647,11 @@ impl EntityBase for Entity {
         self.tick_portal(caller);
         // Lava's `entityInside` (ignite + damage) runs after the fire countdown below, like vanilla where it is
         // applied by `checkInsideBlocks` after `baseTick` (water still extinguishes before the countdown).
+        // vanilla `baseTick`: `wasEyeInWater = isEyeInFluid(WATER)` is read before the fluid update
+        self.was_eye_in_water.store(
+            self.eye_in_water_state.load(Ordering::Relaxed),
+            Ordering::Relaxed,
+        );
         let lava_fluids: Vec<&'static Fluid> = self
             .update_fluid_interaction(caller)
             .into_iter()

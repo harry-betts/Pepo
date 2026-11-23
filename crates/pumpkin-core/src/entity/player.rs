@@ -4479,7 +4479,7 @@ impl Player {
         }
 
         if entity.touching_water.load(Ordering::Relaxed) {
-            if entity.is_submerged_in_water() {
+            if entity.eye_in_water_state.load(Ordering::Relaxed) {
                 return statistics::CustomStatistic::WalkUnderWaterOneCm;
             }
             return statistics::CustomStatistic::WalkOnWaterOneCm;
