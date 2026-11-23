@@ -276,10 +276,7 @@ def cmd04_execute_geometry(S):
         st = S.summon("armor_stand", -7.5 + 0.9 * i, 0, 9.5 + (i // 17), NOAI + ",Marker:1b,NoGravity:1b,Invisible:1b")
         stands.append(st)
         S.cmd(P + "execute %s run tp %s ~ ~ ~ facing ^ ^ ^1" % (c, U(st)), tick=3 + i)
-        S.record(st, "Pos", "Rotation", mode="final",
-                 known=("B33: `tp <stand> ~ ~ ~ facing ^ ^ ^1` under `anchored eyes positioned ^ ^ ^2`: vanilla's pitch is the source's own "
-                        "pitch (the look origin is the source eye height), Pumpkin looks from the marker stand's zero eye height (-30.99 instead of 10)")
-                 if i == 17 else "")
+        S.record(st, "Pos", "Rotation", mode="final")
     S.cmd(P + "execute positioned ~1 ~ ~ summon armor_stand run data merge entity @s {Tags:[\"l3x\"],NoGravity:1b}", tick=3 + len(cases))
     q = S.summon("zombie", 0.5, 0, 12.5, NOAI + ",Invulnerable:1b")
     store(S, q, 5 + len(cases), "if entity @e[type=armor_stand,tag=l3x]", "result", P)
@@ -484,12 +481,12 @@ def cmd07_admin_commands(S):
              (f"run xp query {A} points", "result"), (f"run xp add {A} -3 levels", "result"), (f"run xp set {A} 99999 levels", "result"),
              (f"run xp set {A} -1 levels", "result"), (f"run xp set {A} 2 levels", "result"),
              (f"run recipe give {A} minecraft:crafting_table", "result"), (f"run recipe give {A} minecraft:crafting_table", "result"),
-             (f"run recipe give {A} *", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"), (f"run recipe take {A} minecraft:crafting_table", "result"), (f"run recipe take {A} *", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"),
+             (f"run recipe give {A} *", "result"), (f"run recipe take {A} minecraft:crafting_table", "result"), (f"run recipe take {A} *", "result"),
              (f"run recipe give {A} minecraft:nonexistent", "result"),
              (f"run advancement grant {A} only minecraft:story/mine_stone", "result"), (f"run advancement grant {A} only minecraft:story/mine_stone", "result"),
              (f"run advancement grant {A} from minecraft:story/root", "result"), (f"run advancement grant {A} until minecraft:story/mine_stone", "result"),
-             (f"run advancement revoke {A} through minecraft:story/mine_stone", "result"), (f"run advancement revoke {A} everything", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"),
-             (f"run advancement grant {A} only minecraft:nonexistent", "result"), (f"run advancement grant {A} everything", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"),
+             (f"run advancement revoke {A} through minecraft:story/mine_stone", "result"), (f"run advancement revoke {A} everything", "result"),
+             (f"run advancement grant {A} only minecraft:nonexistent", "result"), (f"run advancement grant {A} everything", "result"),
              ("run difficulty", "result"), ("run difficulty normal", "result"), ("run gamerule keep_inventory", "result"),
              ("run gamerule players_sleeping_percentage", "result"), ("run gamerule respawn_radius", "result"), ("run time query daytime", "result"),
              ("run time query gametime", "success"), ("run time query day", "result"), (f"run spawnpoint {A} {X} {Y} {Z}", "result"),
@@ -498,6 +495,16 @@ def cmd07_admin_commands(S):
     for bot in (a, b):
         S.record(bot, "playerGameType", "XpLevel", "XpTotal", "XpP", "recipeBook", "SpawnX", "SpawnZ", mode="final")
     S.cmd("advancement revoke @a everything", tick=len(items) + 6)
+
+
+def cmd07_recipe_book_all(S):
+    """CMD-07: the recipe book after `/recipe give <bot> *` (the whole set of recipe ids the vanilla recipe manager hands out) and after
+    taking one recipe back; the unordered `recipeBook.recipes` list of the bot's NBT is compared as a set."""
+    S.rules(**RULES)
+    bot = S.bot("Rb", 0.5, 0, 0.5)
+    S.cmd("recipe give {bot:Rb} *", tick=3)
+    S.cmd("recipe take {bot:Rb} minecraft:crafting_table", tick=8)
+    S.record(bot, "recipeBook", mode="final")
 
 
 # ------------------------------------------------------------------------------------------------ CMD-08
@@ -542,8 +549,7 @@ def cmd10_place_templates(S):
         oz = 10 + 9 * (i // 4)
         S.cmd(P + "execute positioned ~%d ~8 ~%d run place template minecraft:igloo/top ~ ~ ~ %s" % (ox, oz, args), tick=3 + 3 * i)
         store(S, ps[k], 5 + 3 * i, "run fill ~%d ~7 ~%d ~%d ~16 ~%d minecraft:air replace minecraft:snow_block" % (ox - 3, oz - 3, ox + 8, oz + 8),
-              "result", P, known=("B31: `integrity` below 1 drops one block more on Pumpkin (49 vs 48 and 68 vs 67 snow blocks): the draw order "
-                                  "of vanilla's `BlockRotProcessor` over the template blocks is not reproduced yet") if "0." in args.split()[2] else "")
+              "result", P)
         k += 1
     t = 3 + 3 * len(pl) + 2
     items = [("run place template minecraft:not_there ~ ~8 ~", "success"), ("run place feature minecraft:not_there ~ ~8 ~", "success"),
@@ -605,6 +611,7 @@ SCENARIOS = [
     ("cmd05_function_schedule", cmd05_function_schedule, 66),
     ("cmd06_scoreboard_team_bossbar", cmd06_scoreboard_team_bossbar, 130 + int(__import__("os").environ.get("CMD06_TICKS", "0"))),
     ("cmd07_admin_commands", cmd07_admin_commands, 54),
+    ("cmd07_recipe_book_all", cmd07_recipe_book_all, 14),
     ("cmd08_player_management", cmd08_player_management, 40),
     ("cmd10_place_templates", cmd10_place_templates, 50),
     ("cmd11_data_text_components", cmd11_data_text_components, 14),

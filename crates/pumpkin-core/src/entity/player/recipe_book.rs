@@ -53,6 +53,23 @@ impl RecipeBook {
         true
     }
 
+    /// The known recipe ids in unlock order.
+    #[must_use]
+    pub fn known_ids(&self) -> &[String] {
+        &self.known
+    }
+
+    /// Number of known recipes.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.known.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.known.is_empty()
+    }
+
     pub fn clear(&mut self) {
         self.known.clear();
         self.known_set.clear();
