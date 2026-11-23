@@ -687,6 +687,7 @@ DOCUMENTED = {
     "cmd_ticks_clear": "terrain at the fixed test spot differs between the two worldgens (46 vs 21 blocks cleared); not a command difference",
     "cmd_ticks_sand_column_clear": "same: terrain at the test spot differs (7 vs 3 blocks)",
     "cmd_save_on": "vanilla logs an authlib connection error line right after; log noise",
+    "cmd_save_off_again": "vanilla's asynchronous authlib connection error (an earlier name lookup) lands in this command's console capture; log noise (the answer line is identical)",
     "re_difficulty": "Pumpkin prints startup log lines before the answer after a restart; log noise",
     **{k: NAME_CASE for k in ("cmd_ban", "cmd_ban_noreason", "cmd_banlist", "cmd_banlist_players", "cmd_deop", "cmd_op",
                               "cmd_op2", "cmd_pardon", "cmd_whitelist_add", "cmd_whitelist_add2", "cmd_whitelist_list",
