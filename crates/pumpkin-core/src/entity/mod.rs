@@ -3450,7 +3450,7 @@ impl Entity {
                 };
                 if counts {
                     self.fall_distance
-                        .store(self.fall_distance.load() - final_move.y);
+                        .store(self.fall_distance.load() - f64::from(final_move.y as f32));
                 }
             }
         }
@@ -6393,7 +6393,14 @@ impl Entity {
         if self.entity_type != &EntityType::PLAYER {
             nbt.put_short("Air", self.air_supply.load(Relaxed) as i16);
         }
-        nbt.put_short("Fire", self.fire_ticks.load(Relaxed) as i16);
+        // vanilla `remainingFireTicks` rests at `-getFireImmuneTicks()` (0, the player 20); Pumpkin's -1 means "not burning"
+        let fire = self.fire_ticks.load(Relaxed);
+        let fire = if fire < 0 {
+            if self.entity_type == &EntityType::PLAYER { -20 } else { 0 }
+        } else {
+            fire
+        };
+        nbt.put_short("Fire", fire as i16);
         nbt.put_bool("OnGround", self.on_ground.load(Relaxed));
         nbt.put_bool("Invulnerable", self.invulnerable.load(Relaxed));
         nbt.put_int("PortalCooldown", self.portal_cooldown.load(Relaxed) as i32);

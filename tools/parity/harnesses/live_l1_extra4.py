@@ -38,7 +38,7 @@ def _name(S, bot):
 
 # ------------------------------------------------------------------------------------------------ MOB-17d
 def mob17d_monument_guardians(S):
-    """MOB-17d. The live worlds are normal-type worlds of seed 12345 with generate-structures on (vanilla_world.Server
+    """MOB-17d, STRU-13. The live worlds are normal-type worlds of seed 12345 with generate-structures on (vanilla_world.Server
     defaults), so both servers hold the same ocean monument. At tick 1 `/locate structure minecraft:monument` runs on the
     side's console; the vanilla run stores the coordinates in `worlds/mob17d_monument.json` and the Pumpkin run reuses
     them (it notes its own locate answer, so a locate difference is visible in the notes), then a creative bot (counts as
@@ -75,6 +75,51 @@ def mob17d_monument_guardians(S):
 
     S.at(1, go)
     S.watch(bot, "guardian#1", "present", mode="ever")
+
+
+# ------------------------------------------------------------------------------------------------ STRU-13
+def _structure_spawn(S, label, struct, dim, y, mob, cache):
+    """Common body of the STRU-13 scenarios: `/locate structure <struct>` (in `dim`) on each side's console at tick 1; the vanilla run
+    stores the answer in `worlds/<cache>.json` and the Pumpkin run reuses it (its own answer is noted); a creative bot (a player for
+    spawning, cannot be hurt) is teleported there at height `y` and waits at night with monsters on; the first `<mob>#1` is compared
+    (`present ever`: the spawn itself is random, the structure's spawn override decides whether it can happen at all)."""
+    S.rules(difficulty="normal", time=NIGHT, spawn_mobs=True, spawn_monsters=True)
+    S.near_any = True
+    bot = S.bot(label, 0.5, 0, 0.5, gamemode="creative")
+    name = _name(S, bot)
+
+    def go(T):
+        d = T.run.d
+        f = Path(d.root).parent / f"{cache}.json"
+        lines = d.feedback(f"execute in minecraft:{dim} run locate structure minecraft:{struct}")
+        T.run.notes.append(f"{d.side} locate {struct}: {lines}")
+        m = re.search(r"\[(-?\d+), (?:~|-?\d+), (-?\d+)\]", " ".join(lines))
+        pos = (int(m.group(1)), int(m.group(2))) if m else None
+        if d.side == "vanilla":
+            if pos:
+                f.write_text(json.dumps({"x": pos[0], "z": pos[1]}))
+        elif f.exists():
+            j = json.loads(f.read_text())
+            pos = (j["x"], j["z"])
+        if pos is None:
+            T.run.notes.append(f"{struct} not located: bot stays at the scenario origin")
+            return
+        T.cmd("execute in minecraft:%s run tp {bot:%s} %d %d.0 %d" % (dim, name, pos[0], y, pos[1]))
+
+    S.at(1, go)
+    S.watch(bot, f"{mob}#1", "present", mode="ever")
+
+
+def stru13_outpost_pillagers(S):
+    """STRU-13. Pillager outpost spawn override: a bot above the outpost found by `/locate` (seed 12345) at night sees pillagers
+    spawn (the structure's whole box has a monster override of pillagers; elsewhere they only come with patrols and raids)."""
+    _structure_spawn(S, "Op", "pillager_outpost", "overworld", 100, "pillager", "stru13_outpost")
+
+
+def stru13_fortress_blazes(S):
+    """STRU-13. Nether fortress spawn override: a bot in the Nether above the fortress found by `/locate` sees blazes spawn on its
+    pieces (nether wastes have no blaze spawns of their own, the fortress piece override supplies them)."""
+    _structure_spawn(S, "Fb", "fortress", "the_nether", 80, "blaze", "stru13_fortress")
 
 
 # ------------------------------------------------------------------------------------------------ MOB-12d
@@ -273,6 +318,8 @@ def itms11g_dispenser_elytra(S):
 
 SCENARIOS = [
     ("mob17d_monument_guardians", mob17d_monument_guardians, 3200),
+    ("stru13_outpost_pillagers", stru13_outpost_pillagers, 2400),
+    ("stru13_fortress_blazes", stru13_fortress_blazes, 2400),
     ("mob12d_dragon_respawn_crystals", mob12d_dragon_respawn_crystals, int(os.environ.get("MOB12D_TICKS", "1500"))),
     ("itms11f_item_durability_advancement", itms11f_item_durability_advancement, 30),
     ("itms11g_dispenser_elytra", itms11g_dispenser_elytra, 25),

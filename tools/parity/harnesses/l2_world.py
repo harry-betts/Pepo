@@ -454,6 +454,12 @@ def run_gen(lab, fresh, show):
         terr, miss_t = stage_diffs(wf, lab, seed, dim, cs, "terrain")
         feat, miss_f = stage_diffs(wf, lab, seed, dim, cs, "features")
         cases += 2 * len(cs)
+        # Documented known difference (DEVIATIONS D3 / KNOWN_ISSUES sculk): the `sculk_patch` / sculk spreader charge draws come from a
+        # different random stream, so sculk, sculk veins, sensors, shriekers and catalysts differ in position (and the blocks they
+        # replace or leave). A difference that involves a sculk-family block on either side is counted apart and not held against the rows.
+        sculk = lambda n: n.startswith("sculk")  # noqa: E731
+        known_sculk = {k: v for k, v in feat.items() if sculk(v[0]) or sculk(v[1])}
+        feat = {k: v for k, v in feat.items() if k not in known_sculk}
         by_kind = collections.Counter(kind(a, b) for a, b in terr.values())
         new = {k: v for k, v in feat.items() if k not in terr}
         by_feat = collections.Counter(feature_kind(a, b) for a, b in new.values())
@@ -468,10 +474,17 @@ def run_gen(lab, fresh, show):
         bad_total += chunks_bad
         print(f"  seed={seed} {dim} rect={rect} step={step}: {len(cs)} isolated chunks in {time.time() - t0:.0f}s; terrain stage {len(terr)} "
               f"block diffs (surface {by_kind['surface']}, carve {by_kind['carve']}), features stage {len(feat)} (new {len(new)}: "
-              f"feature-like {by_feat['feature']}, other {by_feat['other']}); {chunks_bad} chunks differ; missing {miss_t + miss_f}")
+              f"feature-like {by_feat['feature']}, other {by_feat['other']}); {chunks_bad} chunks differ; missing {miss_t + miss_f}; "
+              f"sculk-family block differences held apart (D3, sculk RNG): {len(known_sculk)}")
         pairs = collections.Counter(terr.values()) + collections.Counter(new.values())
         for (a, b), c in pairs.most_common(show):
             print(f"      vanilla={a} pumpkin={b}: {c}")
+        for k, (a, b) in list(sorted(terr.items()))[:5]:
+            # terrain stage differences are few (surface rules / carvers): print the world position (index order y, z, x)
+            y0 = -64
+            iy, rem = divmod(k[2], 256)
+            iz, ix = divmod(rem, 16)
+            print(f"      terrain-stage diff at block ({k[0] * 16 + ix}, {y0 + iy}, {k[1] * 16 + iz}): vanilla={a} pumpkin={b}")
         if detail:
             for k, (a, b) in list(sorted(new.items()))[:detail]:
                 print(f"      features-only chunk {k[:2]} index {k[2]}: vanilla={a} pumpkin={b}")
