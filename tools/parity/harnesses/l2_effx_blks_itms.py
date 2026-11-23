@@ -84,7 +84,8 @@ def plan(S, bot, steps):
 def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None, known=""):
     """Per-tick client view: the given blocks, the hotbar/armor/offhand slots and the held slot; packets `events`."""
     S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore), known=known,
-            event_known=event_known or ("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"))
+            event_known=event_known or [("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"),
+                                        ('"entity": "rabbit@', "round 27: a naturally spawned rabbit of the shared vanilla world hops (entity_event 1, `rabbit@N` is not a scenario entity)")])
     S.record(bot, "Inventory", mode="final")
 
 
