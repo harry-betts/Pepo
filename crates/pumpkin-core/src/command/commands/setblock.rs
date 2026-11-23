@@ -144,13 +144,23 @@ impl CommandExecutor for SetBlockExecutor {
             Mode::Replace => {
                 // vanilla places with `UPDATE_CLIENTS | UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS`: the replaced block entity
                 // does not drop its contents (jukebox record, container items)
+                // vanilla `SetBlockCommand` passes flag 2 only (no neighbour / shape update) and then calls
+                // `updateNeighboursOnBlockSet`; a lone door / bed / tall plant half does not create its partner
+                // (that is `setPlacedBy` of the item), which Pumpkin's `placed` callback does
+                let new_block = Block::from_state_id(block_state_id);
                 world.set_block_state(
                     &pos,
                     block_state_id,
-                    BlockFlags::NOTIFY_ALL
+                    BlockFlags::NOTIFY_LISTENERS
                         | BlockFlags::FORCE_STATE
-                        | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK,
+                        | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK
+                        | if creates_partner_on_placed(new_block) {
+                            BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
+                        } else {
+                            BlockFlags::empty()
+                        },
                 );
+                world.update_neighbors_at(&pos, new_block, None);
                 true
             }
             Mode::Keep => {
@@ -253,4 +263,21 @@ fn apply_block_entity_nbt(
             crate::block::blocks::command::CommandBlock::auto_loaded(world, pos, was_auto);
         }
     }
+}
+
+/// Blocks whose Pumpkin `placed` callback creates the other half (vanilla does that in `setPlacedBy`, not in `onPlace`).
+fn creates_partner_on_placed(block: &Block) -> bool {
+    block.name.ends_with("_door")
+        || block.name.ends_with("_bed")
+        || matches!(
+            block.name,
+            "tall_grass"
+                | "large_fern"
+                | "tall_seagrass"
+                | "sunflower"
+                | "lilac"
+                | "rose_bush"
+                | "peony"
+                | "pitcher_plant"
+        )
 }

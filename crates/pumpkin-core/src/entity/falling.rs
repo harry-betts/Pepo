@@ -35,6 +35,8 @@ pub struct FallingEntity {
     start_y: AtomicF64Bits,
     /// Vanilla `cancelDrop` (a destroyed anvil does not drop).
     cancel_drop: AtomicBool,
+    /// Vanilla `dropItem` (default true): a block that cannot be placed drops as an item.
+    drop_item: AtomicBool,
     /// Vanilla `setHurtsEntities(perDistance, max)` of a falling stalactite tip: `f32` bits of the damage per block
     /// fallen and the maximum damage; 0 max = does not hurt.
     stalactite_damage: (std::sync::atomic::AtomicU32, AtomicI32),
@@ -61,6 +63,7 @@ impl FallingEntity {
             time: AtomicI32::new(0),
             start_y: AtomicF64Bits::new(start_y),
             cancel_drop: AtomicBool::new(false),
+            drop_item: AtomicBool::new(true),
             stalactite_damage: (std::sync::atomic::AtomicU32::new(0), AtomicI32::new(0)),
         }
     }
@@ -181,11 +184,59 @@ impl FallingEntity {
 }
 
 impl EntityBase for FallingEntity {
+    /// Vanilla `FallingBlockEntity.addAdditionalSaveData`.
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        let state_id = BlockStateId::new_or_air(self.block_state_id.load(Ordering::Relaxed));
+        nbt.put(
+            "BlockState",
+            pumpkin_world::block::BlockStateCodec::state_to_tag(state_id),
+        );
+        nbt.put_int("Time", self.time.load(Ordering::Relaxed));
+        nbt.put_bool("DropItem", self.drop_item.load(Ordering::Relaxed));
+        let max = self.stalactite_damage.1.load(Ordering::Relaxed);
+        let (hurts, amount, max) = if max > 0 {
+            (
+                true,
+                f32::from_bits(self.stalactite_damage.0.load(Ordering::Relaxed)),
+                max,
+            )
+        } else if Block::from_state_id(state_id).has_tag(&tag::Block::MINECRAFT_ANVIL) {
+            (true, 2.0_f32, 40)
+        } else {
+            (false, 0.0_f32, 40)
+        };
+        nbt.put_bool("HurtEntities", hurts);
+        nbt.put_float("FallHurtAmount", amount);
+        nbt.put_int("FallHurtMax", max);
+        nbt.put_bool("CancelDrop", self.cancel_drop.load(Ordering::Relaxed));
+    }
+
+    /// Vanilla `FallingBlockEntity.readAdditionalSaveData`.
+    fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(state) = nbt
+            .get("BlockState")
+            .and_then(pumpkin_world::block::BlockStateCodec::state_from_tag)
+        {
+            self.block_state_id.store(state.as_u16(), Ordering::Relaxed);
+        }
+        self.time.store(nbt.get_int("Time").unwrap_or(0), Ordering::Relaxed);
+        if nbt.get_bool("HurtEntities").unwrap_or(false) {
+            let amount = nbt.get_numeric_float("FallHurtAmount").unwrap_or(0.0);
+            let max = nbt.get_int("FallHurtMax").unwrap_or(40);
+            self.stalactite_damage.0.store(amount.to_bits(), Ordering::Relaxed);
+            self.stalactite_damage.1.store(max, Ordering::Relaxed);
+        }
+        self.drop_item.store(nbt.get_bool("DropItem").unwrap_or(true), Ordering::Relaxed);
+        self.cancel_drop.store(nbt.get_bool("CancelDrop").unwrap_or(false), Ordering::Relaxed);
+    }
+
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         let entity = &self.entity;
         self.time.fetch_add(1, Ordering::Relaxed);
         let mut velo = entity.velocity.load();
-        velo.y -= self.get_gravity();
+        if !entity.has_no_gravity() {
+            velo.y -= self.get_gravity();
+        }
 
         entity.velocity.store(velo);
 
@@ -272,6 +323,7 @@ impl EntityBase for FallingEntity {
                     );
                 } else if world.level_info.load().game_rules.entity_drops
                     && !self.cancel_drop.load(Ordering::Relaxed)
+                    && self.drop_item.load(Ordering::Relaxed)
                     && let Some(item) = Item::from_id(block.item_id)
                 {
                     entity.spawn_at_location(ItemStack::new(1, item));
