@@ -42,6 +42,167 @@ pub struct WardenEntity {
     pub mob_entity: MobEntity,
     emerge_ticks: Arc<AtomicI32>,
     suspects: Suspects,
+    /// Vanilla `DIG_COOLDOWN` memory (1200 ticks after spawn and after every anger increase).
+    dig_cooldown: Arc<AtomicI32>,
+    sniff_cooldown: Arc<AtomicI32>,
+}
+
+const DIGGING_DURATION: i32 = 100;
+const SNIFFING_DURATION: i32 = 84;
+const DIGGING_COOLDOWN: i32 = 1200;
+
+/// Vanilla `Digging` behaviour (DIG activity): without a target, once the dig cooldown ran out, the warden digs into
+/// the ground for 100 ticks and is discarded.
+struct DigGoal {
+    dig_cooldown: Arc<AtomicI32>,
+    suspects: Suspects,
+    ticks: i32,
+}
+
+impl Goal for DigGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        self.dig_cooldown.load(Ordering::Relaxed) <= 0
+            && mob.get_mob_entity().get_target().is_none()
+            && mob.get_entity().on_ground.load(Ordering::Relaxed)
+            && !mob.get_entity().touching_water.load(Ordering::Relaxed)
+            && !self
+                .suspects
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .values()
+                .any(|a| *a >= ANGRY_MIN_ANGER)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.ticks = 0;
+        let entity = mob.get_entity();
+        mob.get_mob_entity().steered().navigator().stop();
+        entity.set_pose(EntityPose::Digging);
+        entity.world.load().play_sound_fine(
+            Sound::EntityWardenDig,
+            SoundCategory::Hostile,
+            &entity.pos.load(),
+            5.0,
+            1.0,
+        );
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        mob.get_entity().is_alive()
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        self.ticks += 1;
+        if self.ticks >= DIGGING_DURATION {
+            mob.get_entity().remove();
+        }
+    }
+
+    fn can_stop(&self) -> bool {
+        false
+    }
+
+    fn should_run_every_tick(&self) -> bool {
+        true
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::MOVE | Controls::LOOK | Controls::JUMP | Controls::TARGET
+    }
+}
+
+/// Vanilla `TryToSniff` + `Sniffing` (IDLE/SNIFF activities): with a player near and nothing else to do the warden sniffs
+/// for 84 ticks (pose SNIFFING), then raises the anger of a player within 6/20 blocks; the next sniff waits 100..200 ticks.
+struct SniffGoal {
+    sniff_cooldown: Arc<AtomicI32>,
+    ticks: i32,
+    suspects: Suspects,
+    dig_cooldown: Arc<AtomicI32>,
+}
+
+impl SniffGoal {
+    fn nearest_player(mob: &dyn Mob) -> Option<Arc<crate::entity::player::Player>> {
+        let entity = mob.get_entity();
+        let pos = entity.pos.load();
+        entity
+            .world
+            .load()
+            .get_nearby_players(pos, 24.0)
+            .into_iter()
+            .filter(|p| {
+                matches!(
+                    p.gamemode.load(),
+                    GameMode::Survival | GameMode::Adventure
+                ) && p.living_entity.health.load() > 0.0
+            })
+            .min_by(|a, b| {
+                a.position()
+                    .squared_distance_to_vec(&pos)
+                    .total_cmp(&b.position().squared_distance_to_vec(&pos))
+            })
+    }
+}
+
+impl Goal for SniffGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        if self.sniff_cooldown.load(Ordering::Relaxed) > 0 {
+            return false;
+        }
+        mob.get_mob_entity().get_target().is_none() && Self::nearest_player(mob).is_some()
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.ticks = 0;
+        self.sniff_cooldown
+            .store(rand::random_range(100..=200), Ordering::Relaxed);
+        let entity = mob.get_entity();
+        mob.get_mob_entity().steered().navigator().stop();
+        entity.set_pose(EntityPose::Sniffing);
+        entity.world.load().play_sound_fine(
+            Sound::EntityWardenSniff,
+            SoundCategory::Hostile,
+            &entity.pos.load(),
+            5.0,
+            1.0,
+        );
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.ticks < SNIFFING_DURATION && mob.get_mob_entity().get_target().is_none()
+    }
+
+    fn tick(&mut self, _mob: &dyn Mob) {
+        self.ticks += 1;
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        let entity = mob.get_entity();
+        if entity.pose.load() == EntityPose::Sniffing {
+            entity.set_pose(EntityPose::Standing);
+        }
+        // vanilla `Sniffing.stop`: a nearest attackable within 6 (xz) / 20 (y) gets anger
+        if let Some(player) = Self::nearest_player(mob) {
+            let p = player.position();
+            let w = entity.pos.load();
+            if (p.x - w.x).hypot(p.z - w.z) < 6.0 && (p.y - w.y).abs() < 20.0 {
+                let mut suspects = self
+                    .suspects
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let anger = suspects.entry(player.gameprofile.id).or_insert(0);
+                *anger = (*anger + 35).clamp(0, MAX_ANGER);
+                self.dig_cooldown.store(DIGGING_COOLDOWN, Ordering::Relaxed);
+            }
+        }
+    }
+
+    fn should_run_every_tick(&self) -> bool {
+        true
+    }
+
+    fn controls(&self) -> Controls {
+        Controls::MOVE | Controls::LOOK | Controls::JUMP
+    }
 }
 
 /// Vanilla `Warden.getEntityAngryAt`: the highest-anger suspect while the warden is angry.
@@ -161,10 +322,14 @@ impl WardenEntity {
         let mob_entity = MobEntity::new(entity);
         let emerge_ticks = Arc::new(AtomicI32::new(0));
         let suspects: Suspects = Arc::new(Mutex::new(HashMap::new()));
+        let dig_cooldown = Arc::new(AtomicI32::new(DIGGING_COOLDOWN));
+        let sniff_cooldown = Arc::new(AtomicI32::new(0));
         let warden = Self {
             mob_entity,
             emerge_ticks: emerge_ticks.clone(),
             suspects: suspects.clone(),
+            dig_cooldown: dig_cooldown.clone(),
+            sniff_cooldown: sniff_cooldown.clone(),
         };
         let mob_arc = Arc::new(warden);
         let mob_weak: Weak<dyn Mob> = {
@@ -177,6 +342,23 @@ impl WardenEntity {
 
             goal_selector.add_goal(0, Box::new(EmergeGoal { emerge_ticks }));
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            goal_selector.add_goal(
+                1,
+                Box::new(DigGoal {
+                    dig_cooldown: dig_cooldown.clone(),
+                    suspects: suspects.clone(),
+                    ticks: 0,
+                }),
+            );
+            goal_selector.add_goal(
+                3,
+                Box::new(SniffGoal {
+                    sniff_cooldown: sniff_cooldown.clone(),
+                    ticks: 0,
+                    suspects: suspects.clone(),
+                    dig_cooldown: dig_cooldown.clone(),
+                }),
+            );
             goal_selector.add_goal(4, Box::new(MeleeAttackGoal::new(1.0, true)));
             goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(0.5)));
             goal_selector.add_goal(
@@ -200,6 +382,7 @@ impl WardenEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let anger = suspects.entry(entity.get_entity().entity_uuid).or_insert(0);
         *anger = (*anger + amount).clamp(0, MAX_ANGER);
+        self.dig_cooldown.store(DIGGING_COOLDOWN, Ordering::Relaxed);
     }
 
     fn is_digging_or_emerging(&self) -> bool {
@@ -287,6 +470,13 @@ impl Mob for WardenEntity {
 
     /// Vanilla `AngerManagement.tick`: every 20 ticks each suspect's anger drops by one.
     fn mob_tick(&self, _caller: &dyn EntityBase) {
+        // vanilla memory expiry of `DIG_COOLDOWN`
+        if self.dig_cooldown.load(Ordering::Relaxed) > 0 {
+            self.dig_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
+        if self.sniff_cooldown.load(Ordering::Relaxed) > 0 {
+            self.sniff_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
         if self.mob_entity.living_entity.entity.tick_count.load(Ordering::Relaxed) % 20 == 0 {
             self.suspects
                 .lock()

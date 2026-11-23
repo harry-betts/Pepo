@@ -222,7 +222,7 @@ def mob14b_warden_anger_hit(S):
     hit(S, bot, wd, 8)
     S.record(wd, "@target", mode="shift", shift=30)
     S.watch(bot, wd, "meta.DATA_POSE", mode="shift", shift=2,
-            known="B33: the vanilla warden sniffs (pose SNIFFING at tick 80, `WardenAi` SNIFF activity / `TryToSniff`); Pumpkin's goal based warden has no sniff pose")
+            known="B33: the vanilla warden loses its target 70 ticks after the hit (tick 78) and sniffs at once (pose SNIFFING at tick 80); Pumpkin loses it at tick 96 (anger decay / roar timing not ported from AngerManagement), so the sniff pose comes 17 ticks later")
     S.watch(bot, None, "health", mode="ever")
 
 
