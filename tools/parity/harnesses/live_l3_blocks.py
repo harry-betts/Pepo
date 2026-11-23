@@ -882,7 +882,7 @@ def l3_block09_block_entity_updates(S):
     S.watch(bot, None, S.blk(2, 1, 6), window=(1, 90))
     # the update packets are compared by tick, position and type (the tag's form differs in places: D72); the content of the
     # block entities is compared with `data get` probes below
-    S.watch(bot, None, events=("block_entity_data",), event_ignore=("pitch", "seed", "nbt"), event_shift=1,
+    S.watch(bot, None, events=("block_entity_data",), event_ignore=("pitch", "seed"), event_shift=1,
             event_known=[("\"type\": 9", "D72: a spawner's update tag is re-sent on every delay roll (random draw) by vanilla"),
                          ("pumpkin at tick 1:", "D72: the initial update tag of a block entity set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)")])
     checks = [(-8, '{front_text:{color:"red"},is_waxed:1b}'), (-6, '{patterns:[{pattern:"minecraft:stripe_top",color:"red"}]}'),

@@ -7,6 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bot"))
+from proto import W  # noqa: E402
 
 NAME = "live_l3_ench"
 AREA = "L3 enchantment traces: protection family, attribute enchantments, curses, effect runner (live, bot)"
@@ -167,10 +169,211 @@ def ench01_attribute_enchants(S):
     S.record(b, "Inventory", mode="final", known=D1)
 
 
+# ------------------------------------------------------------------------------------------------ ENCH-05
+def ench05_vanishing_drops(S):
+    """ENCH-05/ENCH-10: vanishing curse and `prevent_equipment_drop` without keepInventory: a bot with a vanishing sword,
+    plain sword, vanishing helmet, plain chestplate, vanishing shield (offhand) and dirt dies by `/kill`: item entities of each
+    kind near the death point are counted (the vanishing items are destroyed, the others drop); a NoAI zombie with a
+    vanishing helmet and a plain chestplate (drop chance 1.0) is killed: the chestplate drops, the helmet does not. A plain
+    mob equipment drop (zombie without curse, both pieces) is the control."""
+    S.rules(**RULES)
+    floor(S)
+    S.cmd("gamerule keep_inventory false", tick=0)
+    bot = S.bot("Ev", -11.5, 0, 0.5)
+    give(S, bot, "hotbar.0", "iron_sword[enchantments={vanishing_curse:1}]")
+    give(S, bot, "hotbar.1", "diamond_sword")
+    give(S, bot, "armor.head", "iron_helmet[enchantments={vanishing_curse:1}]")
+    give(S, bot, "armor.chest", "iron_chestplate")
+    give(S, bot, "weapon.offhand", "shield[enchantments={vanishing_curse:1}]")
+    give(S, bot, "container.0", "dirt 5")
+    S.cmd("kill {bot:Ev}", tick=4)
+    base = "PersistenceRequired:1b,NoAI:1b,Silent:1b"
+    z1 = S.summon("zombie", 0.5, 0, 0.5, base + ',equipment:{head:{id:"minecraft:iron_helmet",count:1,components:{enchantments:{vanishing_curse:1}}},chest:{id:"minecraft:iron_chestplate",count:1}},drop_chances:{head:1.0f,chest:1.0f}')
+    z2 = S.summon("zombie", 12.5, 0, 0.5, base + ',equipment:{head:{id:"minecraft:iron_helmet",count:1},chest:{id:"minecraft:iron_chestplate",count:1}},drop_chances:{head:1.0f,chest:1.0f}')
+    S.cmd(f"kill {U(z1)}", tick=6)
+    S.cmd(f"kill {U(z2)}", tick=6)
+    for gi, cx in enumerate((-11.5, 0.5, 12.5)):
+        for k, item in enumerate(("iron_sword", "diamond_sword", "iron_helmet", "iron_chestplate", "shield", "dirt")):
+            pr = S.summon("zombie", -22.5 + 0.9 * (gi * 6 + k), 0, 10.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+            S.cmd("execute positioned {x0} {y0} {z0} run execute positioned ~%s ~ ~ run execute store result entity %s AbsorptionAmount float 1 "
+                  "if entity @e[type=item,distance=..5,nbt={Item:{id:\"minecraft:%s\"}}]" % (cx, U(pr), item), tick=12)
+            S.record(pr, "AbsorptionAmount", mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ ITMS-12
+def itms12_tool_component(S):
+    """ITMS-12: the `tool` component on a stick (`max_damage` 50, `damage_per_block` 3, a rule for `#mineable/pickaxe` with speed 30
+    and drops, a rule for dirt with speed 2 and no drops, `default_mining_speed` 1): a bot digs stone, dirt, oak log and
+    sand (stop packets 4 / 8 / 20 ticks after the start) and the block cells are compared per tick together with the
+    stick's durability (3 per broken block) and the inventory."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("It", 0.5, 0, 0.5, yaw=0)
+    give(S, bot, "hotbar.0", 'stick[max_stack_size=1,max_damage=50,damage=0,tool={rules:[{blocks:"#minecraft:mineable/pickaxe",speed:30.0,correct_for_drops:true},'
+                             '{blocks:"minecraft:dirt",speed:2.0,correct_for_drops:false}],default_mining_speed:1.0,damage_per_block:3}]')
+    S.at(2, lambda T: T.bot(bot).hotbar(0))
+    cells = []
+    t = 4
+    for k, (blk, stop) in enumerate((("stone", 4), ("stone", 1), ("dirt", 8), ("dirt", 30), ("oak_log[axis=y]", 20), ("sand", 12), ("netherrack", 20))):
+        bx = -9 + 3 * k
+        S.block(bx, 0, 2, blk)
+        X, Y, Z = S.abs(bx, 0, 2)
+        S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).dig(X, Y, Z, 1, 0)))
+        S.at(t + stop, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 1, 2))
+        cells.append(S.blk(bx, 0, 2))
+        t += stop + 4
+    S.watch(bot, None, *cells, "slot.36")
+    S.record(bot, "Inventory")
+
+
+def itms12_blocks_attacks_and_glider(S):
+    """ITMS-12: `blocks_attacks` on a shield (the only item with the component: the vanilla values; custom values are D102): the bot raises it (use held) and a zombie's
+    `mob_attack` damage of 6 and 2 is dealt from the front (blocked: no health loss, item damage 1 + (6 - 3) when above the
+    threshold), the use is released and 6 damage lands (health drops); `glider` on an iron chestplate: a bot airborne
+    (client says not on ground) sends START_FALL_FLYING (pose and shared flags change, durability -1 per 20 ticks), a
+    control bot with the plain chestplate does not glide; `death_protection` on a totem of undying in the hand (custom death effects are D102): 1000 damage leaves 1 health,
+    clears effects and applies the totem effects, the totem is consumed; `charged_projectiles` on a crossbow: a use fires the
+    arrow (arrow entity present, component cleared, durability -1)."""
+    S.rules(**RULES)
+    floor(S)
+    sh = S.bot("Is", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 3.0, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b,equipment:{head:{id:\"minecraft:stone\",count:1}}")
+    give(S, sh, "hotbar.0", "shield")
+    S.at(2, lambda T: T.bot(sh).hotbar(0))
+    S.at(3, lambda T: T.bot(sh).use_item())
+    S.cmd(f"damage {{bot:Is}} 6 minecraft:mob_attack by {U(z)}", tick=14)
+    S.cmd(f"damage {{bot:Is}} 2 minecraft:mob_attack by {U(z)}", tick=20)
+    S.at(24, lambda T: T.bot(sh).release_use())
+    S.cmd(f"damage {{bot:Is}} 6 minecraft:mob_attack by {U(z)}", tick=30)
+    S.record(sh, "Health", mode="shift", shift=1)
+    S.record(sh, "Inventory", mode="final")
+    S.watch(sh, None, "health", "slot.36", mode="tick", events=("damage_event", "sound", "hurt_animation"), event_ignore=("pitch", "seed", "pos"), event_self=True)
+
+    glide = []
+    for i, item in enumerate(("iron_chestplate[glider={},max_damage=40]", "iron_chestplate[max_damage=40]")):
+        b = S.bot(f"Ig{i}", 4.5 + 2 * i, 0, 0.5)
+        give(S, b, "armor.chest", item)
+        X, Y, Z = S.abs(4.5 + 2 * i, 4, 0.5)
+        S.every(3, 50, lambda T, b=b, X=X, Y=Y, Z=Z: T.bot(b).move(x=X, y=Y - 0.02 * (T.tick - 3), z=Z, on_ground=False))
+        S.at(6, lambda T, b=b: T.bot(b).send("player_command", W().varint(T.bot(b).entity_id).varint(6).varint(0).bytes()))
+        S.record(b, "Inventory", mode="final")
+        S.watch(b, b, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", mode="seq")
+        S.watch(b, None, "slot.6", mode="tick")
+        glide.append(b)
+
+    dp = S.bot("Id", 9.5, 0, 0.5)
+    give(S, dp, "hotbar.0", "totem_of_undying")
+    S.cmd("effect give {bot:Id} minecraft:speed 100 0 true", tick=2)
+    S.at(3, lambda T: T.bot(dp).hotbar(0))
+    S.cmd("damage {bot:Id} 1000 minecraft:generic", tick=8)
+    S.record(dp, "Health", "active_effects", mode="tick")
+    S.record(dp, "Inventory", mode="final")
+    S.watch(dp, None, "health", "slot.36", mode="tick", events=("entity_event", "damage_event"), event_self=True)
+
+    cb = S.bot("Ic", 13.5, 0, 0.5, yaw=0, pitch=-10)
+    give(S, cb, "hotbar.0", 'crossbow[charged_projectiles=[{id:"minecraft:arrow",count:1}]]')
+    S.at(2, lambda T: T.bot(cb).hotbar(0))
+    S.at(5, lambda T: T.bot(cb).use_item())
+    S.record(cb, "Inventory", mode="final")
+    S.watch(cb, None, "slot.36", mode="tick", events=("sound",), event_ignore=("pitch", "seed", "pos"))
+    S.watch(cb, "arrow#1", "present", mode="seq")
+
+
+def ench01_thorns_frost_walker(S):
+    """ENCH-01: thorns and frost walker. Thorns III on a chestplate (chance 45 % per hit, damage 1..4 and 2 durability when it
+    triggers: random draws, D1): a bot is hurt 14 times by a NoAI zombie (`/damage ... by`), the zombie's health and the
+    chestplate durability are only compared as `ever changed`; thorns XI (always triggers, fixed damage 1) is compared exactly.
+    Frost walker II boots: a bot walks (client positions, on ground) one block every 3 ticks over a water strip; the frosted ice
+    cells appear around it (radius 4 disk of the water below, state age 0: compared per tick up to tick 16, the later age
+    growth and melting are random block ticks: D1)."""
+    S.rules(**RULES)
+    floor(S)
+    base = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]"
+    for i, (lvl, n) in enumerate(((3, "Et3"), (11, "Et11"))):
+        b = S.bot(n, -20.5 + 3 * i, 0, 0.5)
+        z = S.summon("zombie", -20.5 + 3 * i, 0, 3.5, base + ',equipment:{head:{id:"minecraft:stone",count:1}}')
+        give(S, b, "armor.chest", f"iron_chestplate[enchantments={{thorns:{lvl}}}]")
+        for k in range(14):
+            S.cmd(f"damage {{bot:{n}}} 1 minecraft:mob_attack by {U(z)}", tick=4 + 11 * k)
+        S.cmd("effect give {bot:%s} minecraft:instant_health 1 3" % n, tick=8)
+        S.record(z, "Health", tol=1e-4, mode="ever" if lvl == 3 else "tick", known=D1 if lvl == 3 else "")
+        S.watch(b, None, "slot.6", mode="changed" if lvl == 3 else "tick", known=D1 if lvl == 3 else "")
+    S.fill(-6, -2, 2, 6, -2, 8, "stone")
+    S.fill(-6, -1, 2, 6, -1, 8, "water")
+    fw = S.bot("Ef", 0.5, 0, 0.5, yaw=0)
+    give(S, fw, "armor.feet", "iron_boots[enchantments={frost_walker:2}]")
+    X, Y, Z = S.abs(-4.5, 0, 5.5)
+    S.every(5, 40, lambda T: T.bot(fw).move(x=X + (T.tick - 5) // 3, y=Y, z=Z, on_ground=True))
+    S.watch(fw, fw, *[S.blk(x, -1, z) for x in range(-9, 6) for z in range(2, 9)], window=(1, 16))
+
+
+
+def dbg_b16_snowflow(S):
+    """DEBUG B16: water spreading towards powder snow, a cobweb, a bush, a sign and a ladder (must the fluid replace them?)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
+    for i, blk in enumerate(("powder_snow", "cobweb", "oak_sapling", "oak_sign[rotation=0,waterlogged=false]", "ladder[facing=south,waterlogged=false]", "short_grass")):
+        z = 2 + 2 * i
+        S.block(-1, 0, z, blk)
+        cmd_ = "execute positioned {x0} {y0} {z0} run setblock ~0 ~ ~%d water" % z
+        S.cmd(cmd_, tick=4)
+    S.watch(bot, None, *[S.blk(x, 0, 2 + 2 * i) for i in range(6) for x in (-2, -1, 0)])
+
+
+def probe_b16_bucket_water_spread(S):
+    """PROBE B16: a water bucket placed at tick 4 (the scoop at tick 7 does not hit the source: the water spreads), the cells around
+    watched per tick: vanilla's first ring appears one tick before Pumpkin's (the `setblock` source of `probe_b16_setblock_water_spread` is exact)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
+    give(S, bot, "hotbar.0", "water_bucket")
+    X, Y, Z = S.abs(0, -1, 3)
+    S.at(3, lambda T: T.bot(bot).hotbar(0))
+    S.at(4, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, 1)))
+    S.at(6, lambda T: T.bot(bot).look_at(X + 0.5, Y + 1.2, Z + 0.5))
+    S.at(7, lambda T: T.bot(bot).use_item())
+    S.watch(bot, None, *[S.blk(x, 0, 3) for x in range(-4, 3)], *[S.blk(x, 0, 2) for x in range(-2, 2)],
+            known="B16: the first spread of a bucket-placed water source is one tick later on Pumpkin than on vanilla (a `setblock` source is exact)")
+
+
+def probe_b16_setblock_water_spread(S):
+    """PROBE B16: a water source placed with setblock at tick 4, the cells around watched per tick (exact on both servers)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~ ~3 water", tick=4)
+    S.watch(bot, None, *[S.blk(x, 0, 3) for x in range(-4, 3)], *[S.blk(x, 0, 2) for x in range(-2, 2)])
+
+
+def dbg_b16_button(S):
+    """DEBUG B16: a bot presses a stone button at tick 4: when does it release (block tick scheduled from a player action)?"""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
+    S.block(0, 0, 3, "stone")
+    S.block(0, 0, 2, "stone_button[face=floor,facing=north,powered=false]")
+    X, Y, Z = S.abs(0, 0, 2)
+    S.at(4, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.2, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, 1)))
+    pr = S.summon("zombie", 0.5, 0, 12.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+    for t in range(2, 40):
+        S.cmd("execute store result entity %s AbsorptionAmount float 1 if block %d %d %d stone_button[powered=true]" % (U(pr), X, Y, Z), tick=t)
+    S.record(pr, "AbsorptionAmount", mode="tick")
+    S.watch(bot, None, S.blk(0, 0, 2))
+
+
 SCENARIOS = [
     ("ench01_protection_matrix", ench01_protection_matrix, 40),
     ("ench01_respiration_aqua", ench01_respiration_aqua, 200),
     ("ench01_attribute_enchants", ench01_attribute_enchants, 30),
+    ("ench05_vanishing_drops", ench05_vanishing_drops, 20),
+    ("itms12_tool_component", itms12_tool_component, 140),
+    ("itms12_blocks_attacks_and_glider", itms12_blocks_attacks_and_glider, 60),
+    ("ench01_thorns_frost_walker", ench01_thorns_frost_walker, 160),
+    ("dbg_b16_snowflow", dbg_b16_snowflow, 30),
+    ("probe_b16_bucket_water_spread", probe_b16_bucket_water_spread, 30),
+    ("probe_b16_setblock_water_spread", probe_b16_setblock_water_spread, 30),
+    ("dbg_b16_button", dbg_b16_button, 40),
 ]
 
 

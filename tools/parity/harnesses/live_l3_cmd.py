@@ -300,6 +300,32 @@ def cmd04_anchor_probe(S):
         S.record(e, "Pos", "Rotation", mode="final")
 
 
+def cmd04_fork_limit_stopwatch(S):
+    """CMD-04: the fork limit of `execute as` (`max_command_forks` 3: eight tagged zombies, how many run the command) and the nested
+    fork products (`as ... as ...`), `execute if|unless stopwatch` (a freshly created stopwatch in a time range that always holds and one
+    that never does, an unknown stopwatch, after `stopwatch remove`) and the stored success/result values."""
+    S.rules(**{**RULES, "max_command_forks": 3})
+    S.bot("Cf", 0.5, 0, 0.5)
+    for i in range(8):
+        S.summon("zombie", -5.5 + i, 0, 9.5, NOAI + ',Invulnerable:1b,Tags:["l3f"]')
+    ps = probes(S, 11)
+    S.cmd("scoreboard objectives add l3f dummy", tick=2)
+    S.cmd("scoreboard players set #n l3f 0", tick=2)
+    S.cmd("execute as @e[type=zombie,tag=l3f] run scoreboard players add #n l3f 1", tick=4)
+    store(S, ps[0], 5, "run scoreboard players get #n l3f")
+    S.cmd("scoreboard players set #m l3f 0", tick=6)
+    S.cmd("execute as @e[type=zombie,tag=l3f] as @e[type=zombie,tag=l3f] run scoreboard players add #m l3f 1", tick=7)
+    store(S, ps[1], 8, "run scoreboard players get #m l3f")
+    store(S, ps[2], 9, "as @e[type=zombie,tag=l3f] run say forks", "result")
+    S.cmd("stopwatch create l3:sw", tick=10)
+    for i, (expr, how) in enumerate((("if stopwatch l3:sw 0..1000", "success"), ("if stopwatch l3:sw 100000..", "success"), ("unless stopwatch l3:sw 100000..", "success"),
+                                     ("if stopwatch l3:nope 0..", "success"), ("run stopwatch query l3:sw", "success"), ("run stopwatch restart l3:sw", "success"),
+                                     ("run stopwatch create l3:sw", "success"))):
+        store(S, ps[3 + i], 12 + i, expr, how)
+    S.cmd("stopwatch remove l3:sw", tick=20)
+    store(S, ps[10], 22, "if stopwatch l3:sw 0..", "success")
+
+
 def cmd04_execute_conditions(S):
     """CMD-04: `/execute if|unless` conditions and `store`: block (state/tag/nbt), blocks (all/masked), biome, dimension, loaded, entity,
     data (entity/block/storage), score (all comparison forms and `matches`), predicate, items (slot ranges), function and stopwatch-free
@@ -626,6 +652,7 @@ SCENARIOS = [
     ("cmd03_player_options", cmd03_player_options, 48),
     ("cmd04_execute_geometry", cmd04_execute_geometry, 40),
     ("cmd04_anchor_probe", cmd04_anchor_probe, 20),
+    ("cmd04_fork_limit_stopwatch", cmd04_fork_limit_stopwatch, 26),
     ("cmd04_execute_conditions", cmd04_execute_conditions, 66),
     ("cmd05_function_schedule", cmd05_function_schedule, 66),
     ("cmd06_scoreboard_team_bossbar", cmd06_scoreboard_team_bossbar, 130 + int(__import__("os").environ.get("CMD06_TICKS", "0"))),
