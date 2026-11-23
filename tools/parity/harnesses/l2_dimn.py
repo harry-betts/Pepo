@@ -183,7 +183,7 @@ def dimn07_entities_through_portal(S):
     S.summon("oak_boat", 3.3, 1.0, 4.5, 'Tags:["dpx_boat"],Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,'
              'PersistenceRequired:1b,Tags:["dpx_rider"]}]', tick=10)
     arrow = S.summon("arrow", 0.5, 3.0, 3.0, 'Tags:["dpx_arrow"],Motion:[0.0d,0.0d,0.3d]', tick=10)
-    S.record(arrow, "Pos", "Motion", "inGround", tol=1e-3, known="B18: arrow portal transit (trace of the flight, see the mask probe)")
+    S.record(arrow, "Pos", "Motion", "inGround", tol=1e-3, known="D59: arrow flight through the exit portal, see the mask probe")
     S.record(item, "Pos", mode="final", tol=0.05)
     S.record(stand, "Pos", mode="final", tol=0.05,
              known="D59: the stand and the pig arrive at the same exit point in the same tick; vanilla's entity push separates them in an order that depends on the entity iteration order (the pig's known 0.49 offset is the same effect), the stand ends 2.0 blocks along the portal normal apart on the two servers; not reproduced")
@@ -194,8 +194,9 @@ def dimn07_entities_through_portal(S):
     tags = ("dpx_item", "dpx_pig", "dpx_stand", "dpx_arrow", "dpx_boat", "dpx_rider")
     checks = [(inn, f"if entity @e[tag={t},distance=..40]") for t in tags] + [(out, f"if entity @e[tag={t},distance=..12]") for t in tags]
     mask_init(S)
-    arrow_known = ("B18: the flying arrow (mask bit 3, present in the Nether in vanilla) is in neither dimension on Pumpkin at tick 20 and 55 although "
-                   "the item, pig, stand, boat and rider masks agree: Pumpkin's arrow portal transit loses the arrow (open, KNOWN_ISSUES DIMN-07 arrow)")
+    arrow_known = ("D59: the arrow (mask bit 3) hits the pig in the Nether on Pumpkin (PARITY_TRACE arrow_hit: pig x 34.82, hit x 34.36) and is discarded, "
+                   "vanilla's arrow passes: the pig exits 0.49 block apart from vanilla's exit point because of the entity push order (D59), so the "
+                   "arrow's path crosses its box on one server only")
     mask_probe(S, probe(S, 0), 20, checks, known=arrow_known)
     mask_probe(S, probe(S, 1), 55, checks, known=arrow_known)
 
