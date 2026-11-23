@@ -173,7 +173,8 @@ def item_frame(S):
     S.watch(bot, f, "present", "meta.DATA_ITEM", "meta.DATA_ROTATION")
     S.watch(bot, "item#1", "present", mode="seq", reason="drop motion is a random draw",
             known="D59: Pumpkin ticks an item entity in its spawn tick: picked up one tick early")
-    S.watch(bot, "item#2", "present", mode="seq", reason="drop motion is a random draw")
+    S.watch(bot, "item#2", "present", mode="seq", reason="drop motion is a random draw (the frame's item may land within the bot's reach by tick 29-30)",
+            known="D59: Pumpkin ticks an item entity in its spawn tick: its 10-tick pickup delay ends one tick early (tick 29 instead of 30, the last tick of the run)")
     S.watch(bot, "item#1", "pos", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
 
 
