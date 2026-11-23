@@ -670,7 +670,8 @@ mod tests {
             .unwrap();
         let x = 3 * 16 + 7;
         let z = -2 * 16 + 7;
-        assert_eq!(position.start_pos, BlockPos::new(x, 70, z));
+        // the highest occupied block is the estimated base height minus one (vanilla `WORLD_SURFACE_WG`)
+        assert_eq!(position.start_pos, BlockPos::new(x, 69, z));
         assert_eq!(
             sampler.calls,
             [

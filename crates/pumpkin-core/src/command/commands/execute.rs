@@ -2303,7 +2303,9 @@ mod tests {
             message["translate"],
             translation::java::ARGUMENTS_OBJECTIVE_NOTFOUND
         );
-        assert_eq!(message["with"][0]["text"], "missing");
+        let first = &message["with"][0];
+        // Plain text components serialise as bare strings.
+        assert_eq!(first.get("text").unwrap_or(first), "missing");
 
         for criterion in ["dummy", "health"] {
             scoreboard.add_objective(

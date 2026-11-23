@@ -655,10 +655,8 @@ mod tests {
         assert_eq!(saved.get_compound("SpawnData"), Some(&data));
 
         let chunk_data = spawner.chunk_data_nbt().expect("spawner has chunk data");
-        assert_eq!(
-            chunk_data.get_list("SpawnPotentials"),
-            Some(original.as_slice())
-        );
+        // vanilla `getUpdateTag` removes `SpawnPotentials` (the client never reads it)
+        assert_eq!(chunk_data.get_list("SpawnPotentials"), None);
         assert_eq!(chunk_data.get_compound("SpawnData"), Some(&data));
     }
 
