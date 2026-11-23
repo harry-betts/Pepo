@@ -58,7 +58,7 @@ def cmd05_reload_packets(S):
     S.at(4, lambda T: T.bot(bot).send("chat_command", C.W().string("reload").bytes()))
     S.watch(bot, None, events=("system_chat", "commands", "update_tags", "update_recipes", "update_advancements", "recipe_book_add", "recipe_book_remove"),
             event_shift=3,
-            event_known=("commands.op.success", "D107: Pumpkin always relays console feedback (here the `/op` of the bot) to operators"))
+            event_known=("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators"))
 
 
 SCENARIOS = [

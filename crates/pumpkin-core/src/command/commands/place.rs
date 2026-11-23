@@ -525,6 +525,8 @@ impl CommandExecutor for PlaceStructureExecutor {
                             chunk.flat_ocean_floor_height_map = [ground; 256];
                             chunk.flat_motion_blocking_height_map = [ground; 256];
                             chunk.flat_motion_blocking_no_leaves_height_map = [ground; 256];
+                            // pieces that read the `*_WG` heightmaps (igloo, ruined portal, shipwreck) would see height 1 otherwise
+                            chunk.snapshot_wg_heightmaps();
 
                             for x in 0..CHUNK_DIM {
                                 for z in 0..CHUNK_DIM {

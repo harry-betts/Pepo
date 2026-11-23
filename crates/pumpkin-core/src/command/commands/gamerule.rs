@@ -168,7 +168,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     // Vanilla takes each rule by its name and by its namespaced id.
     for rule in GameRule::all() {
         // vanilla registers `max_minecart_speed` only with the experimental minecart improvements feature, which no server enables
-        // by default: the command does not know the rule (D105)
+        // by default: the command does not know the rule
         if rule.to_string() == "max_minecart_speed" {
             continue;
         }
