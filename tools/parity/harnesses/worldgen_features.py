@@ -51,6 +51,37 @@ def cases():
     return out
 
 
+_FLUIDAIR = {"air", "cave_air", "void_air", "water", "lava"}
+_TERRAIN = {"stone", "deepslate", "tuff", "granite", "diorite", "andesite", "dirt", "coarse_dirt", "gravel", "sand",
+            "red_sand", "sandstone", "red_sandstone", "netherrack", "basalt", "blackstone", "end_stone", "calcite",
+            "dripstone_block", "clay", "grass_block", "podzol", "mycelium", "mud", "terracotta", "snow_block", "ice",
+            "packed_ice", "blue_ice", "bedrock", "magma_block", "soul_sand", "soul_soil", "rooted_dirt", "moss_block"}
+_SURFACE = _TERRAIN - {"stone", "deepslate", "tuff", "granite", "diorite", "andesite", "netherrack", "basalt",
+                       "blackstone", "end_stone", "calcite", "dripstone_block", "magma_block"}
+
+
+def _row_class(pair):
+    """Row of one differing block pair: WORLD-04 carvers/fluids (terrain block vs air/fluid), WORLD-03 surface rules and
+    material placement (two terrain/surface blocks, bedrock included), WORLD-05 everything else (features, ores, plants,
+    structure pieces)."""
+    a, b = pair
+    if (a in _FLUIDAIR and b in _TERRAIN) or (b in _FLUIDAIR and a in _TERRAIN) or (a in _FLUIDAIR and b in _FLUIDAIR):
+        return "WORLD-04"
+    if a in _TERRAIN and b in _TERRAIN:
+        return "WORLD-03"
+    return "WORLD-05"
+
+
+def _row_summary(per_centre):
+    """Per-row text for `raise_l2.py` (`ROW: N same, M DIFF`): a centre is a DIFF of a row when one of its differing
+    blocks falls into that row's class (isolated 3x3 areas, features status; D3 in DEVIATIONS)."""
+    out = []
+    for row in ("WORLD-03", "WORLD-04", "WORLD-05"):
+        bad = sum(1 for _, _, _, cc in per_centre if any(_row_class(p) == row for p in cc))
+        out.append(f"{row}: {len(per_centre) - bad} same, {bad} DIFF")
+    print("  rows: " + "; ".join(out))
+
+
 def centres(rect, step):
     if step == 0:
         return list(rect)
@@ -176,6 +207,7 @@ def run(lab_, fresh=False, show=8):
               f"{sum(x[0] for x in per_centre)} block diffs (3x3 areas)")
         for (a, b), c in cats.most_common(show):
             print(f"      vanilla={a} pumpkin={b}: {c}")
+        _row_summary(per_centre)
         if os.environ.get("WORLDGEN_FEATURES_PER_CENTRE"):
             for n, c, _, ccats in per_centre:
                 print(f"    centre {c}: {n} diffs " + ", ".join(f"{a}->{b}:{k}" for (a, b), k in ccats.most_common(4)))

@@ -266,7 +266,7 @@ fn apply_block_entity_nbt(
 }
 
 /// Blocks whose Pumpkin `placed` callback creates the other half (vanilla does that in `setPlacedBy`, not in `onPlace`).
-fn creates_partner_on_placed(block: &Block) -> bool {
+pub(super) fn creates_partner_on_placed(block: &Block) -> bool {
     block.name.ends_with("_door")
         || block.name.ends_with("_bed")
         || matches!(

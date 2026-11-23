@@ -294,7 +294,10 @@ fn fill_blocks(
     if !strict {
         for (pos, old_id, new_id) in changed_positions {
             let new_block = Block::from_state_id(new_id);
-            if Block::from_state_id(old_id) != new_block && world.get_block(&pos) == new_block {
+            if Block::from_state_id(old_id) != new_block
+                && world.get_block(&pos) == new_block
+                && !super::setblock::creates_partner_on_placed(new_block)
+            {
                 world.on_block_placed(&pos, new_block, new_id, old_id, false);
             }
             // vanilla `fill` places with flags 2|256 (no UPDATE_KNOWN_SHAPE): every placed block runs the shape updates of

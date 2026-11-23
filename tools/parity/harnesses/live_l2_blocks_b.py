@@ -3,8 +3,7 @@ unsupported pointed dripstone (BLOCK-04l), sponge absorption (BLOCK-06i), fallin
 block entity NBT keys (BLOCK-08j), moved daylight detector (BLOCK-11h), moved trial spawner (BLOCK-11i). Same DSL as
 live_blocks2 (`tools/parity/live_lib.py`; `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`). Written without a first run: the headline
 outcome (block states via `S.blk`, mode `final`) is compared, the falling block scenario records the save keys per tick.
-Rows left out on purpose (random draws, see KNOWN_ISSUES round 30): BLOCK-12r (propagule growth), BLOCK-12x (turtle egg
-hatching: random ticks, statistical)."""
+Row left out on purpose (random ticks, statistical): BLOCK-12x (turtle egg hatching)."""
 import sys
 from pathlib import Path
 
@@ -134,6 +133,29 @@ def block11i_moved_trial_spawner(S):
     S.watch(bot, None, S.blk(0, 0, 7), mode="seq")
 
 
+def block12r_propagule_bonemeal(S):
+    """BLOCK-12r. Bone meal on mangrove propagules (success chance 45% per click, as saplings): a hanging propagule under
+    mangrove leaves reaches `age=4` after 25 clicks (the final state is deterministic, the number of successful clicks is
+    random), and a standing propagule on mud grows into a mangrove tree (its own cell changes: `changed` headline, the tree
+    layout is random)."""
+    S.rules(**RULES)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-6, -1, 1, 6, -1, 6, "mud")
+    bot = S.bot("Mp", 0.5, 0, 0.5, yaw=0)
+    S.block(3, 3, 3, "mangrove_leaves[persistent=true]")
+    S.block(3, 2, 3, "mangrove_propagule[hanging=true,age=0,stage=0,waterlogged=false]")
+    S.block(-3, 0, 3, "mangrove_propagule[hanging=false,age=0,stage=0,waterlogged=false]")
+    S.cmd("item replace entity {bot:Mp} hotbar.0 with bone_meal 64", tick=1)
+    n = 0
+    for _ in range(25):
+        for x, y in ((3, 2), (-3, 0)):
+            X, Y, Z = S.abs(x, y, 3)
+            S.at(3 + n, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).use_item_on(X, Y, Z, 1))
+            n += 1
+    S.watch(bot, None, S.blk(3, 2, 3), mode="final")
+    S.watch(bot, None, S.blk(-3, 0, 3), mode="changed")
+
+
 SCENARIOS = [
     ("block04k_setblock_hooks", block04k_setblock_hooks, 20),
     ("block04l_unsupported_dripstone", block04l_unsupported_dripstone, 50),
@@ -142,6 +164,7 @@ SCENARIOS = [
     ("block08j_falling_block_keys", block08j_falling_block_keys, 12),
     ("block11h_moved_daylight_detector", block11h_moved_daylight_detector, 30),
     ("block11i_moved_trial_spawner", block11i_moved_trial_spawner, 30),
+    ("block12r_propagule_bonemeal", block12r_propagule_bonemeal, 70),
 ]
 
 
