@@ -1640,9 +1640,13 @@ impl Player {
         let inventory = self.inventory();
         let item_stack = inventory.held_item();
 
-        let base_damage = self
-            .living_entity
-            .get_attribute_value(&Attributes::ATTACK_DAMAGE);
+        // vanilla `Player.attack`: a riptide spin attack uses `autoSpinAttackDmg` as its base damage
+        let base_damage = if self.living_entity.is_auto_spin_attack() {
+            f64::from(self.living_entity.auto_spin_damage.load())
+        } else {
+            self.living_entity
+                .get_attribute_value(&Attributes::ATTACK_DAMAGE)
+        };
         let base_attack_speed = 4.0;
 
         let mut damage_multiplier = 1.0;
@@ -1895,16 +1899,19 @@ impl Player {
                 AttackType::Sweeping => {
                     combat::spawn_sweep_particle(attacker_entity, &world, &pos);
 
-                    let mut sweep_damage = 1.0;
+                    // vanilla `doSweepAttack`: 1 + SWEEPING_DAMAGE_RATIO * damage, then the enchantment damage bonus
+                    // against each victim (`getEnchantedDamage`), times the attack strength
+                    let mut sweep_ratio = 0.0_f32;
                     if let Some(enchantments) = item_stack.get_data_component::<EnchantmentsImpl>()
                     {
                         for (enchantment, level) in enchantments.enchantment.iter() {
                             if **enchantment == Enchantment::SWEEPING_EDGE {
-                                sweep_damage +=
-                                    damage as f32 * (*level as f32 / (*level as f32 + 1.0));
+                                sweep_ratio += *level as f32 / (*level as f32 + 1.0);
                             }
                         }
                     }
+                    let sweep_base = ((base_damage * damage_multiplier) as f32).mul_add(sweep_ratio, 1.0);
+                    let stack_enchantments = item_stack.get_data_component::<EnchantmentsImpl>();
 
                     // Vanilla `doSweepAttack`: living entities in the target's box grown by (1, 0.25, 1), within 3 blocks of
                     // the attacker.
@@ -1922,6 +1929,17 @@ impl Player {
                                 .squared_distance_to_vec(&attacker_pos)
                                 < 9.0
                         {
+                            let mut sweep_extra = 0.0_f64;
+                            if let Some(enchantments) = stack_enchantments {
+                                for (enchantment, level) in enchantments.enchantment.iter() {
+                                    enchantment.modify_damage_against(
+                                        *level,
+                                        &mut sweep_extra,
+                                        Some(other_victim.get_entity().entity_type),
+                                    );
+                                }
+                            }
+                            let sweep_damage = ((f64::from(sweep_base) + sweep_extra) * attack_cooldown_progress) as f32;
                             let hurt = other_victim.damage_with_context(
                                 other_victim.as_ref(),
                                 sweep_damage,
@@ -2699,9 +2717,8 @@ impl Player {
         }
     }
 
-    const fn is_auto_spin_attack() -> bool {
-        // TODO: Track active auto-spin/riptide state and return true while it is active.
-        false
+    fn is_auto_spin_attack(&self) -> bool {
+        self.living_entity.is_auto_spin_attack()
     }
 
     fn can_fit_pose(&self, pose: EntityPose) -> bool {
@@ -2724,7 +2741,7 @@ impl Player {
             EntityPose::Swimming
         } else if entity.is_fall_flying() {
             EntityPose::FallFlying
-        } else if Self::is_auto_spin_attack() {
+        } else if self.is_auto_spin_attack() {
             EntityPose::SpinAttack
         } else if entity.is_sneaking() && !self.is_flying() {
             EntityPose::Crouching
@@ -3612,9 +3629,49 @@ impl Player {
     /// The living part of vanilla `ServerPlayer.doTick` (`Player.tick`): vanilla runs it from the connection tick,
     /// after the level ticked its entities, so damage dealt to the player by an entity this tick lands before the
     /// player's `HurtTime` decrement. Called by `World::tick` after the entity tick.
+    /// Vanilla `LivingEntity.aiStep` auto spin attack: count down, hit living entities in the way, stop on a hit.
+    fn tick_auto_spin_attack(&self) {
+        let ticks = self.living_entity.auto_spin_ticks.load(Ordering::Relaxed);
+        if ticks > 0 {
+            self.living_entity
+                .auto_spin_ticks
+                .store(ticks - 1, Ordering::Relaxed);
+            let world = self.world();
+            let bb = self.living_entity.entity.bounding_box.load().expand(0.0, 0.0, 0.0);
+            let me = self.living_entity.entity.entity_id;
+            let mut candidates = world.get_entities_at_box(&bb);
+            candidates.extend(
+                world
+                    .get_players_at_box(&bb)
+                    .into_iter()
+                    .map(|p| p as Arc<dyn EntityBase>),
+            );
+            for victim in candidates {
+                if victim.get_entity().entity_id == me || victim.get_living_entity().is_none() {
+                    continue;
+                }
+                self.attack(&victim);
+                self.living_entity.auto_spin_ticks.store(0, Ordering::Relaxed);
+                let v = self.living_entity.entity.velocity.load();
+                self.living_entity
+                    .entity
+                    .velocity
+                    .store(Vector3::new(v.x * -0.2, v.y * -0.2, v.z * -0.2));
+                self.living_entity.entity.send_velocity();
+                break;
+            }
+        }
+        if self.living_entity.auto_spin_ticks.load(Ordering::Relaxed) <= 0
+            && self.living_entity.is_auto_spin_attack()
+        {
+            self.living_entity.stop_auto_spin_flag();
+        }
+    }
+
     pub fn do_tick(&self, server: &Server) {
         self.tick_item_cooldowns();
         self.living_entity.tick(self, server);
+        self.tick_auto_spin_attack();
         // vanilla: a player's head follows its body in its own tick
         {
             let entity = self.get_entity();
@@ -6721,7 +6778,11 @@ impl Player {
             (EquipmentSlot::MAIN_HAND, main_hand_item),
             (EquipmentSlot::OFF_HAND, off_hand_item),
         ];
-        self.living_entity.send_equipment_changes(equipment);
+        if equipment[0].1.are_equal(&equipment[1].1) {
+            // nothing changed: vanilla sends nothing
+            return;
+        }
+        self.living_entity.send_hand_swap(equipment);
         // todo this.player.stopUsingItem();
     }
 
@@ -9837,6 +9898,13 @@ impl InventoryPlayer for Player {
                 &self.position(),
             );
         }
+    }
+
+    fn enqueue_hand_swap(&self, main: &ItemStack, off: &ItemStack) {
+        self.living_entity.send_hand_swap(&[
+            (EquipmentSlot::MAIN_HAND, main.clone()),
+            (EquipmentSlot::OFF_HAND, off.clone()),
+        ]);
     }
 
     fn random_float(&self) -> f32 {
