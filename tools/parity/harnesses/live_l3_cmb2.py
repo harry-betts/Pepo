@@ -188,7 +188,7 @@ def cmb15_kill_stats_advancement(S):
     and `mob_kills` scoreboard statistics, the `adventure/kill_a_mob` and `adventure/kill_all_mobs` advancement packets and
     chat announcement, the bot's xp from the orb), then is killed by `/damage` (deathCount, the death message). The statistic
     values are read back into probe entities (`execute store`), the advancement packets and `player_combat_kill` events are
-    compared per tick. The xp of the kill (orbs of 3, 1 and 1 collected in a random order, one tick apart on the two servers: D1/D59) is compared once all orbs are in (ticks 11-12, before the death); the dead player's xp afterwards differs (vanilla 2, Pumpkin 5) and is not compared: see KNOWN_ISSUES round 4."""
+    compared per tick. The xp of the kill (orbs of 3, 1 and 1 collected at random times: D1) is compared from tick 30, when all orbs are in, through the death at tick 40 (keepInventory keeps the xp). B41 was only the death at tick 12 racing the orb pickup: a dead player collects no orbs, so the total at death differed."""
     S.rules(difficulty="normal", **NIGHT)
     bot = S.bot("Ka", 0.5, 0, 0.5, yaw=0)
     n = bn(S, bot)
@@ -198,14 +198,14 @@ def cmb15_kill_stats_advancement(S):
                  ("dc", "deathCount"), ("kb", "minecraft.killed_by:minecraft.zombie")):
         S.cmd(f"scoreboard objectives add {o} {c}", tick=0)
     hit(S, bot, 5, z)
-    S.cmd(f"damage {{bot:{n}}} 100 minecraft:mob_attack by {U(z)}", tick=12)
+    S.cmd(f"damage {{bot:{n}}} 100 minecraft:mob_attack by {U(z)}", tick=40)
     ps = [S.summon("zombie", -6.5 + i, 0, 6.5, NOAI, label=f"kp{i}_{S.idx}") for i in range(3)]
     for p, o in zip(ps, ("kz", "mk", "dc")):
-        S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get {{bot:{n}}} {o}", tick=20)
+        S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get {{bot:{n}}} {o}", tick=55)
         S.record(p, "AbsorptionAmount", mode="final")
     S.watch(bot, None, events=("update_advancements", "player_combat_kill"))
     S.record(bot, "Health")
-    S.record(bot, "XpTotal", window=(11, 12))
+    S.record(bot, "XpTotal", window=(30, 60))
 
 
 # ------------------------------------------------------------------------------------------------ CMB-16
@@ -244,7 +244,7 @@ SCENARIOS = [
     ("cmb06_charge_moving", cmb06_charge_moving, 50),
     ("cmb09_egg_eye", cmb09_egg_eye, 60),
     ("cmb11_fishing_pull", cmb11_fishing_pull, 40),
-    ("cmb15_kill_stats_advancement", cmb15_kill_stats_advancement, 30),
+    ("cmb15_kill_stats_advancement", cmb15_kill_stats_advancement, 62),
     ("cmb16_door_normal", cmb16_door_normal, 330),
     ("cmb16_door_hard", cmb16_door_hard, 330),
 ]

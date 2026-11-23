@@ -2687,7 +2687,7 @@ impl LivingEntity {
         }
     }
 
-    fn jump_from_ground(&self, multiplier: f32) {
+    pub(crate) fn jump_from_ground(&self, multiplier: f32) {
         let jump = self.get_jump_velocity(f64::from(multiplier));
 
         if jump <= 1.0e-5 {
@@ -4406,6 +4406,12 @@ impl LivingEntity {
                     }
                 }
 
+                // vanilla `BlocksAttacks.onBlocked`: the melee attacker learns of the block (ravager stun / roar)
+                if let Some(attacker) = source.filter(|a| a.get_living_entity().is_some())
+                    && let Some(mob) = attacker.get_mob()
+                {
+                    mob.blocked_by_shield(caller);
+                }
                 amount = 0.0;
                 fully_blocked = true;
             }
