@@ -341,7 +341,7 @@ def prog06_tab_updates(S):
 
 # ================================================================================================ PROG-07 chat
 def prog07_chat_commands(S):
-    """PROG-07. The chat packets (exact bytes) players get from `/say`, `/me`, `/msg`, `/tell`, `/teammsg` run by the console
+    """PROG-07, CMD-06. The chat packets (exact bytes) players get from `/say`, `/me`, `/msg`, `/tell`, `/teammsg` run by the console
     and by a player (`execute as`), and a `/tellraw` with click and hover events: disguised_chat (message, chat type id,
     sender and target names) and system_chat (component bytes, overlay flag) for both bots."""
     S.rules(players_sleeping_percentage=100, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
