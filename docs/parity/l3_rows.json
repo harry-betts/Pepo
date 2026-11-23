@@ -184,6 +184,11 @@
   "MOVE-01": "2026-11-24: gravity/drag/friction in air, water, flowing water, lava, bubble columns, levitation, slow falling, cobweb, powder snow, ice, soul sand, honey, slime, climbables, scaffolding (four scenarios, per tick)",
   "NET-09": "2026-11-24: exact per-tick waypoint packet trace (track, update, untrack, style, colour, sneak, logout) of two bots plus the multiset scenario, both with no marker",
   "CMD-06": "2026-11-24: scoreboard (every operator, players, objectives modify/setdisplay), team, bossbar, trigger (the player's own), random, list, title/tellraw/say in cmd06, msg/tell/me/teammsg in prog07, every result stored in probes and chat/title packets compared",
-  "MOVE-14": "2026-11-24: fall damage reductions of every kind on NoAI mobs and on client-driven bots (plain, water, feather falling, slow falling, slime, honey, hay, cobweb, powder snow, bed) per tick; the client-driven water landing edge is D2"
+  "MOVE-14": "2026-11-24: fall damage reductions of every kind on NoAI mobs and on client-driven bots (plain, water, feather falling, slow falling, slime, honey, hay, cobweb, powder snow, bed) per tick; the client-driven water landing edge is D2",
+  "CMB-08": "verified 2026-11-24 (thorns/trims/totem/turtle/elytra/armor matrix in cmb08_*)",
+  "EFFX-02": "verified 2026-11-24 (effx02_effect_states: periodic effects at amplifiers, state changes)",
+  "CMD-03c": "2026-11-24: tab completion of recipe, advancement and predicate ids compared per tick and the parse validation of unknown ids; no marker",
+  "CMD-03d": "2026-11-24: completions of /time markers and timelines and /place template ids compared per tick; deterministic, no marker",
+  "CMD-11d": "2026-11-24: nbt selector predicates across number types, lists, booleans, compounds and malformed ranges; deterministic, no marker"
  }
 }
