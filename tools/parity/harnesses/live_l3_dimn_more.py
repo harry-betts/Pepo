@@ -107,7 +107,7 @@ def dimn01_portal_cooldown_stay(S):
     """DIMN-01: a creative bot standing inside the destination portal does not bounce back: it travels from an overworld portal to the
     Nether portal that already stands at the scaled position, stays inside it for 60 ticks (cooldown resets every tick spent inside), and only
     after `/tp` out and back into the portal the second trip happens (`PortalCooldown` and `Dimension` per tick)."""
-    S.rules(**{**RULES, "time": 18201})
+    S.rules(**{**RULES, "time": 18205})
     S.near_any = True
     nx, nz = D.nether_xz(S, 0.5, 4.5)
     D.nether_arena(S, nx, nz)
@@ -120,7 +120,8 @@ def dimn01_portal_cooldown_stay(S):
     S.every(5, 90, lambda T: T.bot(h).move(dx=0.0))
     S.cmd(f"{NETHER}tp {{bot:Cw}} {nx + 6.5} 62 {nz + 0.5}", tick=40)
     S.cmd(f"{NETHER}tp {{bot:Cw}} {nx + 0.5} 62 {nz + 0.5}", tick=50)
-    D.record_traveller(S, h)
+    S.record(h, "Dimension", "PortalCooldown", "Health")
+    S.record(h, "Pos", "Rotation", tol=1e-3)
     S.watch(h, None, events=D.TRAVEL)
 
 def _piglin_spawn(S, time, rule_extra, difficulty="normal"):
