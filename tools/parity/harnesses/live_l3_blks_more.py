@@ -16,6 +16,8 @@ RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
 EV = ("sound", "level_event", "block_event", "game_event")
 EV_IGN = ("pitch", "seed", "pos")
 D1 = "D1: random draw"
+D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk "
+       "broadcast reaches the whole view distance (performance/view distance deviation)")
 
 
 def _name(S, bot):
@@ -105,7 +107,7 @@ def blks01_doors_hand_and_power(S):
     door(9, "oak", "right", z=8)
     cmd_at(S, 50, "setblock ~8 ~ ~9 redstone_block")
     cmd_at(S, 62, "setblock ~8 ~ ~9 air")
-    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN)
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
     S.record(bot, "Inventory", mode="final")
 
 
@@ -147,7 +149,7 @@ def blks13_dyed_placement(S):
     S.at(t + 8, lambda T: T.bot(bot).hotbar(8))
     use_on(S, bot, t + 9, cx, 0, 4, 1)
     S.watch(bot, None, *cells, "slot.36", "slot.37", "slot.38", "slot.39", "slot.40", "slot.41", "slot.42", "slot.43", "slot.44",
-            events=EV, event_ignore=EV_IGN)
+            events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
     S.record(bot, "Inventory", mode="final")
 
 
@@ -207,7 +209,7 @@ def blks17_fluid_products(S):
     box(15, 2, 17, 4, 2)
     S.fill(15, 0, 2, 17, 2, 4, "water")
     cmd_at(S, 4, "setblock ~16 ~1 ~3 conduit[waterlogged=true]")
-    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN)
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
 
 
 
@@ -254,7 +256,7 @@ def blks06_hives(S):
     cmd_at(S, 30, f"execute positioned ~0 ~ ~3 as {sel} run scoreboard players operation #hc l3hc += @s l3hc")
     cmd_at(S, 31, f"execute store result entity {U(pr)} AbsorptionAmount float 1 run scoreboard players get #hc l3hc")
     S.record(pr, "AbsorptionAmount", mode="final")
-    S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN)
+    S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
     S.record(bot, "Inventory", mode="final")
 
 
@@ -323,7 +325,7 @@ def blks09_dripstone_shapes(S):
             cmd_at(S, 40, f"execute positioned ~{x} ~ ~3 run execute store result entity {U(pr)} AbsorptionAmount float 1 "
                           f"if entity @e[type=item,distance=..2,nbt={{Item:{{id:\"minecraft:{item}\"}}}}]")
             S.record(pr, "AbsorptionAmount", mode="final", known=D1 if x == 6 and False else "")
-    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN)
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
 
 
 SCENARIOS = [
