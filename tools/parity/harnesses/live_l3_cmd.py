@@ -128,7 +128,7 @@ def cmd01_worldborder_spread_place(S):
              ("run worldborder warning time 15", "result"), ("run worldborder warning distance 5", "result"),
              (f"run spreadplayers {X} {Z} 2 7 false @e[tag=l3sp]", "result"),
              (f"run execute if entity @e[tag=l3sp,x={X - 7},z={Z - 7},dx=14,dz=14]", "success"),
-             ("run execute store result score #n l3x1 if entity @e[tag=l3sp,distance=..9]", "result"),
+             ("run execute store result score #n l3x1 if entity @e[tag=l3sp,distance=..9]", "result", "D1: `spreadplayers` places the zombies at random positions, so how many of them end within 9 blocks of the command position varies (3 or 4)"),
              (f"run spreadplayers {X} {Z} 2 7 true @e[tag=l3sp]", "result"),
              (f"run spreadplayers {X} {Z} 20 7 false @e[tag=l3sp]", "result"),
              (f"run spreadplayers {X} {Z} -1 7 false @e[tag=l3sp]", "result"),
@@ -308,7 +308,8 @@ def cmd04_fork_limit_stopwatch(S):
     S.bot("Cf", 0.5, 0, 0.5)
     for i in range(8):
         S.summon("zombie", -5.5 + i, 0, 9.5, NOAI + ',Invulnerable:1b,Tags:["l3f"]')
-    ps = probes(S, 11)
+    ps = probes(S, 12)
+    store(S, ps[11], 3, "run gamerule max_command_forks")
     S.cmd("scoreboard objectives add l3f dummy", tick=2)
     S.cmd("scoreboard players set #n l3f 0", tick=2)
     S.cmd("execute as @e[type=zombie,tag=l3f] run scoreboard players add #n l3f 1", tick=4)

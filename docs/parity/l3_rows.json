@@ -196,6 +196,7 @@
   "ITMS-08": "2026-11-24 (batch 7: whole description read against the scenarios, see KNOWN_ISSUES batch 7)",
   "BLOCK-09": "2026-11-24 (batch 7: whole description read against the scenarios, see KNOWN_ISSUES batch 7)",
   "ENTITY-13": "verified 2026-11-24 (live_l3_ent entity13_*/effx06_bottles plus the l2/live scenarios naming the row)",
-  "EFFX-06": "verified 2026-11-24 (live_l3_ent entity13_*/effx06_bottles plus the l2/live scenarios naming the row)"
+  "EFFX-06": "verified 2026-11-24 (live_l3_ent entity13_*/effx06_bottles plus the l2/live scenarios naming the row)",
+  "CMD-04": "2026-11-24: execute geometry (positioned/rotated/facing/align/anchored/in/on/summon, local coordinates, anchor reset by positioned), conditions and stores (block/blocks/biome/dimension/loaded/entity/data/score/predicate/items/function), fork limit (max_command_forks) and stopwatch conditions, every result stored in probes and compared"
  }
 }

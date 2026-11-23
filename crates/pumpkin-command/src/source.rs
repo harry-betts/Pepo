@@ -107,6 +107,11 @@ pub trait CommandSource: Clone + Send + Sync + 'static {
     fn entity_anchor(&self) -> EntityAnchor {
         EntityAnchor::Feet
     }
+
+    /// The most sources a forking command (`execute as ...`) may produce (vanilla `max_command_forks`).
+    fn fork_limit(&self) -> usize {
+        usize::MAX
+    }
 }
 
 #[derive(Clone, Default)]
@@ -173,6 +178,10 @@ impl<S: CommandSource> CommandSource for Arc<S> {
 
     fn entity_anchor(&self) -> EntityAnchor {
         (**self).entity_anchor()
+    }
+
+    fn fork_limit(&self) -> usize {
+        (**self).fork_limit()
     }
 
     fn anchor_position(&self, anchor: EntityAnchor) -> Vector3<f64> {
