@@ -600,7 +600,7 @@ def blks13_concrete_powder(S):
         S.cmd("execute positioned {x0} {y0} {z0} run setblock ~%d ~ ~7 minecraft:%s_concrete_powder" % (x, c), tick=3)
     for i in range(4):
         S.block(-3 + 2 * i, 0, 9, "water")
-        S.cmd("execute positioned {x0} {y0} {z0} run summon falling_block ~%d ~6 ~9 {BlockState:{Name:\"minecraft:%s_concrete_powder\"},Time:1,NoGravity:0b}" % (-3 + 2 * i, cols[i]), tick=4)
+        S.cmd("execute positioned {x0} {y0} {z0} run summon falling_block ~%d ~6 ~9 {BlockState:\"minecraft:%s_concrete_powder\",Time:1,NoGravity:0b}" % (-3 + 2 * i, cols[i]), tick=4)
     give(S, bot, "hotbar.0", "red_concrete_powder 3")
     plan(S, bot, [(5, "hot", 0), (6, "on", (-3, -1, 3), 1), (8, "on", (2, -1, 3), 1)])
     S.block(-3, 0, 4, "water")

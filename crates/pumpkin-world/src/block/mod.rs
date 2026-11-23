@@ -81,14 +81,22 @@ impl BlockStateCodec {
     }
 
     /// Vanilla `BlockState.CODEC` (`Either<Block, BlockState>`): the default state of a block is a plain id string,
-    /// any other state is the `{Name, Properties}` compound.
+    /// any other state is the `{id, properties}` compound (26.x; the chunk palette still uses `Name`/`Properties`).
     #[must_use]
     pub fn state_to_tag(state_id: BlockStateId) -> NbtTag {
         let block = Block::from_state_id(state_id);
         if block.default_state.id == state_id {
             NbtTag::String(format!("minecraft:{}", block.name).into())
         } else {
-            NbtTag::Compound(Self::state_to_nbt(state_id))
+            let mut nbt = Self::state_to_nbt(state_id);
+            let mut out = NbtCompound::new();
+            if let Some(name) = nbt.get_string("Name") {
+                out.put_string("id", name.to_string());
+            }
+            if let Some(props) = nbt.child_tags.remove("Properties") {
+                out.put("properties", props);
+            }
+            NbtTag::Compound(out)
         }
     }
 
@@ -98,7 +106,17 @@ impl BlockStateCodec {
         if let Some(name) = tag.extract_string() {
             return Some(Block::from_name(name)?.default_state.id);
         }
-        Self::state_from_nbt(tag.extract_compound()?)
+        let compound = tag.extract_compound()?;
+        if compound.get_string("id").is_some() {
+            // 26.x entity-data layout `{id, properties}`: rename to the palette layout
+            let mut nbt = NbtCompound::new();
+            nbt.put_string("Name", compound.get_string("id")?.to_string());
+            if let Some(props) = compound.get_compound("properties") {
+                nbt.put_compound("Properties", props.clone());
+            }
+            return Self::state_from_nbt(&nbt);
+        }
+        Self::state_from_nbt(compound)
     }
 
     /// Reads a state written by [`Self::state_to_nbt`]. Unknown blocks give `None`.
