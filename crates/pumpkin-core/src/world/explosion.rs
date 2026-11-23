@@ -721,6 +721,9 @@ impl Explosion {
                 world_time: world.level_info.load().day_time as u64,
                 is_raining: Some(world.is_raining()),
                 is_thundering: Some(world.is_thundering()),
+                // vanilla `ServerExplosion.getDrops...`: `LootContextParams.THIS_ENTITY` is the explosion's source entity
+                // (the snow loot table's `entity_properties` pool condition needs it)
+                this_entity: self.direct_source.as_deref(),
                 ..Default::default()
             };
             let items = block_loot_stacks(world, block, pos, &params);
