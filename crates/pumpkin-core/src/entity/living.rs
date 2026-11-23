@@ -3700,7 +3700,7 @@ impl LivingEntity {
                 if let Some(mut effect) = Effect::create_from_nbt(&mut effect_nbt.clone()) {
                     effect.blend = true; // TODO: change, is taken from effect give command
                     if let Some(hidden) = effect_nbt.get_compound("hidden_effect")
-                        && let Some(chain) = read_hidden_effect_nbt(hidden)
+                        && let Some(chain) = read_hidden_effect_nbt(hidden, effect_nbt.get_string("id").map_or("", |x| x))
                     {
                         read_hidden.push((effect.effect_type, Box::new(chain)));
                     }
@@ -5450,8 +5450,15 @@ pub(crate) const fn attribute_modifier_slot_matches(
 fn write_hidden_effect_nbt(
     state: &crate::entity::effect::active::EffectState,
 ) -> pumpkin_nbt::compound::NbtCompound {
+    let mut full = pumpkin_nbt::compound::NbtCompound::new();
+    state.effect.write_nbt(&mut full);
+    // vanilla `MobEffectInstance.Details` codec: a hidden effect has no `id` (it is the parent's effect)
     let mut nbt = pumpkin_nbt::compound::NbtCompound::new();
-    state.effect.write_nbt(&mut nbt);
+    for (name, tag) in full.child_tags {
+        if &*name != "id" {
+            nbt.put(&name, tag);
+        }
+    }
     if let Some(next) = &state.hidden {
         nbt.put(
             "hidden_effect",
@@ -5463,12 +5470,17 @@ fn write_hidden_effect_nbt(
 
 fn read_hidden_effect_nbt(
     nbt: &pumpkin_nbt::compound::NbtCompound,
+    id: &str,
 ) -> Option<crate::entity::effect::active::EffectState> {
-    let mut effect = Effect::create_from_nbt(&mut nbt.clone())?;
+    let mut with_id = nbt.clone();
+    if with_id.get_string("id").is_none() {
+        with_id.put_string("id", id.to_string());
+    }
+    let mut effect = Effect::create_from_nbt(&mut with_id)?;
     effect.blend = true;
     let hidden = nbt
         .get_compound("hidden_effect")
-        .and_then(read_hidden_effect_nbt)
+        .and_then(|h| read_hidden_effect_nbt(h, id))
         .map(Box::new);
     Some(crate::entity::effect::active::EffectState { effect, hidden })
 }

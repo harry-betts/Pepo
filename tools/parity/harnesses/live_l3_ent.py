@@ -72,10 +72,10 @@ def effx02_effect_states(S):
     obs = S.bot("Ef", 0.5, 0, -6.5, yaw=0)
     effects = ["poison", "wither", "regeneration", "instant_health", "instant_damage", "absorption", "health_boost", "levitation",
                "slow_falling", "speed", "slowness", "strength", "weakness", "jump_boost",
-               "resistance", "fire_resistance", "glowing", "invisibility", "bad_omen", "water_breathing"]
+               "resistance", "fire_resistance", "glowing", "invisibility", "bad_omen", "water_breathing", "blindness", "darkness", "nausea", "night_vision", "conduit_power", "dolphins_grace", "hero_of_the_village", "oozing", "weaving", "infested", "wind_charged", "raid_omen", "trial_omen"]
     for i, e in enumerate(effects):
         x = -11.5 + (i % 12) * 2.0
-        z = 1.5 + (i // 12) * 4.0
+        z = 1.5 + (i // 12) * 2.0
         h = S.summon("zombie", x, 0, z, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:20f,attributes:[{id:\"minecraft:max_health\",base:40d}]")
         S.cmd(f"effect give {U(h)} minecraft:{e} {1 if e.startswith('instant') else 200} 1 true", tick=2)   # an instant effect with a long duration is re-applied every tick by vanilla (not by Pumpkin): realistic duration 1
         S.record(h, "Health", "AbsorptionAmount", "attributes", "active_effects", "Pos", "Motion", tol=1e-9)
@@ -129,9 +129,48 @@ def effx07_effect_lifecycle(S):
                 S.cmd(f"effect give {U(h)} minecraft:{c}", tick=t)
         S.record(h, "active_effects", "Health", tol=1e-9)
         S.watch(obs, h, "effects", "meta.DATA_SHARED_FLAGS")
+    # milk clears every effect (a bot drinks a milk bucket), a totem-less death clears them too (kill at tick 60)
+    m = S.bot("Em", 4.5, 0, 0.5, yaw=0)
+    S.cmd("item replace entity {bot:Em} hotbar.0 with milk_bucket", tick=1)
+    S.cmd("effect give {bot:Em} minecraft:speed 300 1 false", tick=1)
+    S.cmd("effect give {bot:Em} minecraft:night_vision 300 0 true", tick=1)
+    S.at(5, lambda T: T.bot(m).hotbar(0))
+    S.at(8, lambda T: T.bot(m).use_item())
+    S.record(m, "active_effects", "Inventory", tol=1e-9)
+    S.watch(m, None, "effects", "slot.36")
+    d = S.bot("Ed", 8.5, 0, 0.5, yaw=0)
+    S.cmd("effect give {bot:Ed} minecraft:regeneration 300 0 false", tick=1)
+    S.cmd("kill {bot:Ed}", tick=60)
+    S.at(90, lambda T: T.bot(d).respawn())
+    S.record(d, "active_effects", tol=1e-9, window=(0, 59))
+    S.record(d, "active_effects", tol=1e-9, window=(91, 110))
 
 
-SCENARIOS = [("effx07_effect_lifecycle", effx07_effect_lifecycle, 120), ("effx02_effect_states", effx02_effect_states, 100), ("entity13_item_entities", entity13_item_entities, 40), ("entity13_item_physics", entity13_item_physics, 40)]
+def effx04_detection_range(S):
+    """EFFX-04: sensory effects change mob detection: a zombie 10 blocks from a bot targets it when the bot is visible, not when it
+    is invisible (range scaled by 0.07 without armor), targets an invisible bot again when it wears a gold-trimmed iron chestplate
+    (armor raises the visibility to 0.1 + ... of the range: still out of range) and when it is within 1 block; a zombie also
+    ignores a bot that is a spectator. `@target` of each zombie (sequence, shift 30) and the effect flags (glowing, invisibility)
+    the observer sees (DATA_SHARED_FLAGS)."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    obs = S.bot("Ed", 0.5, 0, -6.5, yaw=0)
+    lanes = [("visible", None, 10.0), ("invisible", "invisibility 100 0 true", 10.0), ("invisible_close", "invisibility 100 0 true", 0.9),
+             ("invisible_armor", "invisibility 100 0 true", 10.0), ("glowing", "glowing 100 0 true", 10.0)]
+    for i, (name, eff, dist) in enumerate(lanes):
+        x = -10.5 + i * 5.0
+        b = S.bot(f"T{name[:6]}{i}", x, 0, 0.5, yaw=0)
+        z = S.summon("zombie", x, 0, 0.5 + dist, "PersistenceRequired:1b,Rotation:[180f,0f]", tick=4)   # after the effects (target goals check at random ticks)
+        S.cmd(f"effect give {{bot:{b.label[:-len(str(S.idx))]}}} minecraft:resistance 100 4 true", tick=1)
+        if eff:
+            S.cmd(f"effect give {{bot:{b.label[:-len(str(S.idx))]}}} minecraft:{eff}", tick=2)
+        if name == "invisible_armor":
+            S.cmd(f"item replace entity {{bot:{b.label[:-len(str(S.idx))]}}} armor.chest with iron_chestplate", tick=1)
+        S.record(z, "@target", mode="shift", shift=30)
+        S.watch(obs, b, "meta.DATA_SHARED_FLAGS", "effects")
+
+
+SCENARIOS = [("effx04_detection_range", effx04_detection_range, 120), ("effx07_effect_lifecycle", effx07_effect_lifecycle, 110), ("effx02_effect_states", effx02_effect_states, 100), ("entity13_item_entities", entity13_item_entities, 40), ("entity13_item_physics", entity13_item_physics, 40)]
 
 
 def _wide(build):

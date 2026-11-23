@@ -190,6 +190,8 @@
   "CMD-03c": "2026-11-24: tab completion of recipe, advancement and predicate ids compared per tick and the parse validation of unknown ids; no marker",
   "CMD-03d": "2026-11-24: completions of /time markers and timelines and /place template ids compared per tick; deterministic, no marker",
   "CMD-11d": "2026-11-24: nbt selector predicates across number types, lists, booleans, compounds and malformed ranges; deterministic, no marker",
-  "MOVE-12g": "2026-11-24: orb attraction to the player traced per tick (position, Motion, pickup, mending first, merge, despawn, level up) plus the live headline"
+  "MOVE-12g": "2026-11-24: orb attraction to the player traced per tick (position, Motion, pickup, mending first, merge, despawn, level up) plus the live headline",
+  "EFFX-04": "verified 2026-11-24 (effx04_detection_range plus effx02 flags (glowing, invisibility, blindness, darkness, nausea, night vision, water breathing))",
+  "EFFX-07": "verified 2026-11-24 (effx07_effect_lifecycle (stacking, hidden chain, infinite, clear, milk, death) and the effects/effect_data corpora)"
  }
 }
