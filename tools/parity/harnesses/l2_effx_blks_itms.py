@@ -397,7 +397,7 @@ def blks02f_sculk_sensor_events(S):
     X, Y, Z = S.abs(0.5, 0, 0.5)
     plan(S, bot, [(5, "hot", 0), (5, "on", (1, -1, 2)), (50, "dig", (1, 0, 2), 1), (95, "cmd", f"kill {U(z)}"),
                   (140, "cmd", "execute positioned {x0} {y0} {z0} run summon arrow ~3 ~3 ~2 {NoGravity:0b,Motion:[0.0d,-0.5d,0.0d],crit:0b}"),
-                  (185, "cmd", "execute positioned {x0} {y0} {z0} run summon zombie ~2 ~ ~4 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"v\"]}"),
+                  (185, "cmd", "execute positioned {x0} {y0} {z0} run summon zombie ~2 ~ ~4 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"v\"],equipment:{head:{id:\"minecraft:stone\",count:1}}}"),
                   (190, "cmd", "execute positioned {x0} {y0} {z0} run damage @e[tag=v,distance=..30] 1 minecraft:generic")])
     for i in range(10):
         S.at(235 + i, lambda T, i=i: T.bot(bot).move(x=X + 0.2 * (i + 1), y=Y, z=Z, on_ground=True))
@@ -412,6 +412,26 @@ def blks02f_sculk_sensor_events(S):
     S.watch(bot, None, S.blk(4, 0, 0), S.blk(1, 0, 2), mode="shift", shift=1, events=("block_update", "level_event", "sound"),
             event_shift=1, event_ignore=("pitch", "seed", "pos"),
             event_known=[('block_update {"state": 1}', R), ('block_update {"state": 0}', R)])
+
+
+def blks02g_sculk_damage_diag(S):
+    """BLKS-02f diagnostic (round 27): three sensors 20 blocks apart. 0: a NoAI Silent zombie present from tick 0 is damaged at
+    tick 20; 1: the same zombie summoned at tick 5; 2: only an arrow summoned at tick 20 (PROJECTILE_SHOOT). Each sensor's block
+    state every tick (expected reaction: distance delay after the event)."""
+    S.rules(**RULES)
+    S.near_events = 60
+    bot = S.bot("Bg", 0.5, 0, -10.5, yaw=0, gamemode="creative")
+    for k in range(3):
+        S.fill(20 * k - 2, -1, -2, 20 * k + 8, -1, 8, "stone")
+        S.block(4 + 20 * k, 0, 0, "sculk_sensor")
+    Z = 'NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:["v%d"],equipment:{head:{id:"minecraft:stone",count:1}}'
+    S.summon("zombie", 2.5, 0, 4.5, Z % 0, tick=0)
+    S.cmd("execute positioned {x0} {y0} {z0} run summon zombie ~22.5 ~ ~4.5 {%s}" % (Z % 1), tick=5)
+    S.cmd("execute positioned {x0} {y0} {z0} run damage @e[tag=v0,distance=..60] 1 minecraft:generic", tick=20)
+    S.cmd("execute positioned {x0} {y0} {z0} run damage @e[tag=v1,distance=..60] 1 minecraft:generic", tick=20)
+    S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~43 ~3 ~2 {NoGravity:1b,Motion:[0.0d,0.0d,0.0d],crit:0b}", tick=20)
+    S.watch(bot, None, *[S.blk(4 + 20 * k, 0, 0) for k in range(3)], mode="tick", events=("block_update", "sound"),
+            event_ignore=("pitch", "seed", "pos"), known="PROBE (round 27): sculk damage/shoot reaction timing")
 
 
 def blks06_cauldron_composter_campfire_lectern(S):
@@ -869,6 +889,7 @@ SCENARIOS = [
     ("ench10_damage_protection", ench10_damage_protection, 40),
     ("ench10_post_attack_and_drops", ench10_post_attack_and_drops, 90),
     ("blks02f_sculk_sensor_events", blks02f_sculk_sensor_events, 260),
+    ("blks02g_sculk_damage_diag", blks02g_sculk_damage_diag, 60),
     ("blks06_cauldron_composter_campfire_lectern", blks06_cauldron_composter_campfire_lectern, 45),
     ("blks07_sign_bed_pot", blks07_sign_bed_pot, 80),
     ("blks09_pointed_dripstone_fall", blks09_pointed_dripstone_fall, 45),
