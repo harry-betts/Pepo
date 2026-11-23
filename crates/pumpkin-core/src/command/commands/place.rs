@@ -212,7 +212,7 @@ impl CommandExecutor for PlaceTemplateExecutor {
             pumpkin_macros::translate_cross!(
                 translation::java::COMMANDS_PLACE_TEMPLATE_SUCCESS,
                 translation::bedrock::COMMANDS_PLACE_SUCCESS,
-                TextComponent::text(template_name),
+                TextComponent::text(display_name),
                 TextComponent::text(block_pos.0.x.to_string()),
                 TextComponent::text(block_pos.0.y.to_string()),
                 TextComponent::text(block_pos.0.z.to_string())
