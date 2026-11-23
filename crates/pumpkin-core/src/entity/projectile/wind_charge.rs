@@ -182,9 +182,10 @@ impl EntityBase for WindChargeEntity {
 
     fn on_hit(&self, hit: ProjectileHit) {
         let hit_pos = hit.hit_pos();
-        // Vanilla only `WindCharge` overrides `onHitEntity` to deal 1 damage; a breeze charge just bursts.
-        if matches!(self.kind, WindChargeKind::Normal { .. })
-            && let ProjectileHit::Entity { ref entity, .. } = hit
+        // vanilla `AbstractHurtingProjectile.tick` moves the projectile to the hit location before `onHit`
+        self.get_entity().set_pos(hit_pos);
+        // vanilla `AbstractWindCharge.onHitEntity` (also the breeze charge): 1 damage, then the burst
+        if let ProjectileHit::Entity { ref entity, .. } = hit
         {
             let world = self.get_entity().world.load();
             let owner = self.thrown_item_entity.owner.get(&world);

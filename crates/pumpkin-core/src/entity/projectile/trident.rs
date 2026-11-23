@@ -7,6 +7,7 @@ use crate::{
     server::Server,
 };
 use pumpkin_data::damage::DamageType;
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
@@ -389,14 +390,26 @@ impl EntityBase for TridentEntity {
             }
         }
 
-        // Entity collisions
-        let candidates = world.get_entities_at_box(&search_box);
-        for cand in candidates {
+        // Entity collisions (vanilla `ThrownTrident.findHitEntity` finds none once it dealt damage)
+        let mut candidates = if self.dealt_damage.load(Ordering::Relaxed) {
+            Vec::new()
+        } else {
+            let mut c = world.get_entities_at_box(&search_box);
+            c.extend(
+                world
+                    .get_players_at_box(&search_box)
+                    .into_iter()
+                    .map(|player| player as Arc<dyn EntityBase>),
+            );
+            c
+        };
+        for cand in candidates.drain(..) {
             if self.should_skip_collision(entity, &cand) {
                 continue;
             }
 
-            let ebb = cand.get_entity().bounding_box.load().expand(0.3, 0.3, 0.3);
+            let margin = super::hit_margin(entity);
+            let ebb = cand.get_entity().bounding_box.load().expand(margin, margin, margin);
             if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
                 && t < closest_t
             {
@@ -498,6 +511,8 @@ impl EntityBase for TridentEntity {
                 ..
             } => {
                 let mut damage = Self::BASE_DAMAGE;
+                // vanilla moves the trident to the hit location before `onHitEntity`
+                entity.set_pos(hit_pos);
 
                 // Apply Impaling enchantment extra damage
                 if let Some(enchantments) = self
@@ -508,10 +523,11 @@ impl EntityBase for TridentEntity {
                 {
                     for (enchantment, level) in enchantments.enchantment.iter() {
                         if **enchantment == pumpkin_data::Enchantment::IMPALING {
-                            let in_water =
-                                target.get_entity().touching_water.load(Ordering::Relaxed);
-                            if in_water {
-                                damage += 1.25 * f64::from(*level);
+                            // `enchantment/impaling`: +2.5 per level against `#sensitive_to_impaling` (aquatic mobs)
+                            if target.get_entity().entity_type.has_tag(
+                                &pumpkin_data::tag::EntityType::MINECRAFT_SENSITIVE_TO_IMPALING,
+                            ) {
+                                damage += 2.5 * f64::from(*level);
                             }
                         }
                     }
