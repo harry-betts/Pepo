@@ -1040,6 +1040,9 @@ impl MobEntity {
         );
 
         if damaged {
+            if let Some(victim) = target.get_living_entity() {
+                victim.do_post_attack_thorns(target, caller);
+            }
             // Vanilla `Mob.doHurtTarget` then `LivingEntity.causeExtraKnockback`.
             let weapon = self.living_entity.held_item(caller);
             let knockback = crate::enchantment::EnchantmentHelper::modify_knockback(
