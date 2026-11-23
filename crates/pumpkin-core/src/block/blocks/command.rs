@@ -279,10 +279,8 @@ impl BlockBehaviour for CommandBlock {
     }
 
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
-        let command_blocks_work = { args.world.level_info.load().game_rules.command_blocks_work };
-        if !command_blocks_work {
-            return;
-        }
+        // vanilla `CommandBlock.tick` has no rule check: `commands_blocks_work` only stops `performCommand`, so a repeating block keeps
+        // rescheduling itself while the rule is off and runs again when it is switched back on
         let Some(block_entity) = args.world.get_block_entity(args.position) else {
             return;
         };

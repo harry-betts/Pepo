@@ -3233,7 +3233,12 @@ impl LivingEntity {
                     final_death_message = event.death_message;
                 }
 
-                player.handle_killed(&final_death_message);
+                // vanilla `ServerPlayer.die`: with `show_death_messages` off the combat kill packet carries an empty message
+                if show_death_messages {
+                    player.handle_killed(&final_death_message);
+                } else {
+                    player.handle_killed(&TextComponent::empty());
+                }
             }
 
             if show_death_messages && let Some(server) = world.server.upgrade() {
