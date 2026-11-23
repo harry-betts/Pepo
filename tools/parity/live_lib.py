@@ -329,7 +329,9 @@ class VanillaDriver:
             jvm_args=[f"-Xmx{os.environ.get('PARITY_XMX', '1536m')}", "-XX:+UseG1GC"],
             extra_props={"pause-when-empty-seconds": "-1", "white-list": "false", "enforce-whitelist": "false",
                          "network-compression-threshold": "-1", "max-players": "50", "view-distance": "4",
-                         "simulation-distance": "4", "player-idle-timeout": "0", **enabled})
+                         "simulation-distance": "4", "player-idle-timeout": "0",
+                         # a bot that hovers (beyond the arena floor, after a teleport) must not be kicked for "flying" under load (B34)
+                         "allow-flight": "true", **enabled})
         self.root = Path(root)
         self.srv.wait_for("Done (", 300)
         self.port = int(next(l.split("=")[1] for l in (self.root / "server.properties").read_text().splitlines() if l.startswith("server-port=")))
