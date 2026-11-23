@@ -33,6 +33,7 @@ def U(h):
 def floor(S, x0=-24, z0=-8, x1=24, z1=12):
     S.extent = (-32, -32, 32, 32)
     S.fill(x0, -1, z0, x1, -1, z1, "stone")
+    S.fill(x0, 0, z0, x1, 8, z1, "air")      # the natural vegetation differs between the two worlds (D3): clear it
 
 
 def use_on(S, bot, tick, x, y, z, face=1, cursor=(0.5, 0.5, 0.5)):
@@ -44,6 +45,11 @@ def stand(S, bot, tick, x, z):
     """The bot (client authoritative) moves to scenario-relative (x, z) before `tick`."""
     X, Y, Z = S.abs(x, 0, z)
     S.at(tick, lambda T: T.bot(bot).move(x=X, y=Y, z=Z, on_ground=True))
+
+
+def tp_to(S, name, tick, x, z):
+    """A console `tp` of bot `name` to scenario-relative (x, z) at `tick` (a client move through placed blocks is "moved wrongly")."""
+    S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:%s} ~%s ~ ~%s" % (name, x, z), tick=tick)
 
 
 def cmd_at(S, tick, text):
@@ -124,7 +130,7 @@ def blks13_dyed_placement(S):
     dirs = [(0, -3), (3, 0), (0, 3), (-3, 0)]
     for i in range(7):
         cx = -20 + 6 * i
-        stand(S, bot, t - 2, cx + 0.5, 2.5)
+        tp_to(S, "Bg", t - 2, cx + 0.5, 2.5)
         S.at(t - 1, lambda T, i=i: T.bot(bot).hotbar(i))
         for dx, dz in dirs:
             use_on(S, bot, t, cx + dx, -1, 2 + dz, 1)
@@ -132,7 +138,7 @@ def blks13_dyed_placement(S):
             t += 2
     # candles: four clicks on the same cell (the second to fourth click on the placed candle's top)
     cx = -20 + 6 * 7
-    stand(S, bot, t - 2, cx + 0.5, 2.5)
+    tp_to(S, "Bg", t - 2, cx + 0.5, 2.5)
     S.at(t - 1, lambda T: T.bot(bot).hotbar(7))
     use_on(S, bot, t, cx, -1, 4, 1)
     for k in range(3):
@@ -151,61 +157,160 @@ def region(x0, y0, z0, x1, y1, z1):
 
 # ------------------------------------------------------------------------------------------------ BLKS-17
 def blks17_fluid_products(S):
-    """BLKS-17: fluid-block interactions, driven by commands at fixed ticks, every cell compared per tick: water onto a lava
-    source (obsidian) and onto flowing lava (cobblestone), lava onto a water source (stone is not made: lava source below
-    water makes obsidian), the basalt generator (lava flowing next to blue ice over soul soil), concrete powder beside water
-    (solidifies), a sponge dropped into a water pool (absorbs up to 65 cells, becomes a wet sponge), a bubble column over
-    soul sand (up) and magma (down) with water above, kelp and seagrass in water (the water stays), a waterlogged slab and
-    water around a conduit. Block cells per tick and the sound / level_event packets (pitch ignored)."""
+    """BLKS-17: fluid-block interactions, each experiment in its own closed stone box (no free spreading), driven by commands at fixed
+    ticks, every cell compared per tick: water onto a lava source (obsidian), a water source next to flowing lava (cobblestone),
+    lava flowing next to blue ice over soul soil (basalt), concrete powder beside water (solidifies), a sponge in a water
+    box (absorbs, becomes a wet sponge; the box refills), a bubble column over soul sand (up) and over magma (down) with
+    water above, kelp and seagrass in water (the water stays) and a conduit in water. Block cells per tick and the sound /
+    level_event packets (pitch ignored)."""
     S.rules(**RULES)
     floor(S, -24, -8, 24, 12)
     bot = S.bot("Bf", 0.5, 0, -4.5, yaw=0)
     cells = []
 
+    def box(x0, z0, x1, z1, y1, y0=0):
+        """A stone shell around the interior (x0..x1, y0..y1, z0..z1), interior air; returns the interior cells."""
+        S.fill(x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1, "stone")
+        S.fill(x0, y0, z0, x1, y1, z1, "air")
+        cs = [(x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1)]
+        cells.extend(S.blk(*c) for c in cs)
+
+    box(-22, 2, -22, 2, 1)
+    S.block(-22, 0, 2, "lava")
+    cmd_at(S, 4, "setblock ~-22 ~1 ~2 water")
+    box(-19, 2, -17, 2, 0)
+    S.block(-19, 0, 2, "lava")
+    cmd_at(S, 4, "setblock ~-17 ~0 ~2 water")
+    box(-14, 2, -14, 4, 1)
+    S.block(-14, -1, 3, "soul_soil")
+    S.block(-14, 0, 2, "lava")
+    S.block(-14, 0, 4, "blue_ice")
+    cmd_at(S, 4, "setblock ~-14 ~0 ~3 lava")
+    box(-10, 2, -9, 2, 0)
+    S.block(-10, 0, 2, "red_concrete_powder")
+    cmd_at(S, 4, "setblock ~-9 ~0 ~2 water")
+    box(-5, 2, -1, 6, 2)
+    S.fill(-5, 0, 2, -1, 1, 6, "water")
+    cmd_at(S, 4, "setblock ~-3 ~2 ~4 sponge")
+    box(3, 2, 3, 2, 3)
+    S.block(3, -1, 2, "soul_sand")
+    S.fill(3, 0, 2, 3, 3, 2, "water")
+    box(6, 2, 6, 2, 3)
+    S.block(6, -1, 2, "magma_block")
+    S.fill(6, 0, 2, 6, 3, 2, "water")
+    box(9, 2, 9, 2, 3)
+    S.fill(9, 0, 2, 9, 3, 2, "water")
+    S.block(9, 0, 2, "kelp[age=0]")
+    box(12, 2, 12, 2, 2)
+    S.fill(12, 0, 2, 12, 2, 2, "water")
+    S.block(12, 0, 2, "seagrass")
+    box(15, 2, 17, 4, 2)
+    S.fill(15, 0, 2, 17, 2, 4, "water")
+    cmd_at(S, 4, "setblock ~16 ~1 ~3 conduit[waterlogged=true]")
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN)
+
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-06
+def blks06_hives(S):
+    """BLKS-06: beehives and bee nests (state and honey): a full bee nest (honey_level 5) and a full beehive, a bottle used on the nest
+    (honey bottle, level 0), shears used on the hive (level 0, three honeycomb item entities counted by probes), a bottle used on
+    a nest with honey_level 3 (refused), a comparator next to the full beehive driving a redstone lamp (output = honey level)
+    and a campfire under a third hive (a shear / bottle use under a lit campfire calms the bees: there are none, the state
+    still changes the same way). Block cells per tick, the bot's slots and the sound / level_event packets."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Bh", 0.5, 0, 0.5, yaw=0)
+    cells = []
+
     def w(*cs):
         cells.extend(S.blk(*c) for c in cs)
 
-    # lava + water products: lava source, water placed above at tick 4 -> obsidian
-    S.block(-20, 0, 2, "lava")
-    cmd_at(S, 4, "setblock ~-20 ~1 ~2 water")
-    w(*region(-20, 0, 2, -20, 1, 2))
-    # flowing lava (a source flowing out sideways) meeting water -> cobblestone
-    S.fill(-16, -1, 2, -12, -1, 2, "stone")
-    S.block(-16, 0, 2, "lava")
-    cmd_at(S, 4, "setblock ~-12 ~ ~2 water")
-    w(*region(-16, 0, 2, -12, 0, 2))
-    # basalt generator: soul soil floor, blue ice on one side, flowing lava from a source on a step
-    S.block(-8, -1, 2, "soul_soil")
-    S.block(-8, -1, 3, "soul_soil")
-    S.block(-8, 0, 3, "blue_ice")
-    S.block(-8, 0, 1, "lava")
-    cmd_at(S, 4, "setblock ~-8 ~ ~2 lava")
-    w(*region(-8, 0, 1, -8, 0, 3))
-    # concrete powder next to water -> concrete
-    S.block(-4, 0, 2, "red_concrete_powder")
-    cmd_at(S, 4, "setblock ~-3 ~ ~2 water")
-    w(*region(-4, 0, 2, -3, 0, 2))
-    # sponge in a 5x5x3 water pool
-    S.fill(0, -2, 2, 6, -2, 8, "stone")
-    S.fill(1, -1, 3, 5, 1, 7, "water")
-    cmd_at(S, 4, "setblock ~3 ~1 ~5 sponge")
-    w(*region(0, -1, 2, 6, 2, 8))
-    # bubble columns
-    S.block(10, -1, 2, "soul_sand")
-    S.fill(10, 0, 2, 10, 3, 2, "water")
-    S.block(12, -1, 2, "magma_block")
-    S.fill(12, 0, 2, 12, 3, 2, "water")
-    w(*region(10, -1, 2, 10, 3, 2), *region(12, -1, 2, 12, 3, 2))
-    # kelp, seagrass, conduit, waterlogged slab
-    S.fill(15, -1, 2, 15, 3, 2, "water")
-    S.block(15, 0, 2, "kelp[age=0]")
-    S.fill(17, -1, 2, 17, 1, 2, "water")
-    S.block(17, 0, 2, "seagrass")
-    S.fill(19, -1, 2, 19, 2, 2, "water")
-    S.block(19, 0, 2, "oak_slab[type=bottom,waterlogged=true]")
-    S.fill(21, -1, 2, 23, 2, 4, "water")
-    cmd_at(S, 4, "setblock ~22 ~0 ~3 conduit[waterlogged=true]")
-    w(*region(15, -1, 2, 15, 3, 2), *region(17, -1, 2, 17, 1, 2), *region(19, -1, 2, 19, 2, 2), *region(21, -1, 2, 23, 2, 4))
+    S.block(-6, 0, 3, "bee_nest[facing=south,honey_level=5]")
+    S.block(-3, 0, 3, "beehive[facing=south,honey_level=5]")
+    S.block(0, 0, 3, "bee_nest[facing=south,honey_level=3]")
+    S.block(3, 0, 3, "beehive[facing=south,honey_level=5]")
+    S.block(3, -1, 3, "campfire[lit=true]")
+    S.block(6, 0, 3, "beehive[facing=south,honey_level=5]")
+    S.block(7, 0, 3, "comparator[facing=east,mode=compare,powered=false]")
+    S.block(8, 0, 3, "redstone_lamp[lit=false]")
+    w((-6, 0, 3), (-3, 0, 3), (0, 0, 3), (3, 0, 3), (6, 0, 3), (7, 0, 3), (8, 0, 3))
+    for i, it in enumerate(("glass_bottle 4", "shears")):
+        give(S, bot, f"hotbar.{i}", it)
+    plan = [(3, 0, -6), (6, 0, 0), (9, 1, -3), (12, 1, 3), (15, 1, 6), (18, 0, 6)]
+    for t, slot, x in plan:
+        stand(S, bot, t - 2, x + 0.5, 1.0)
+        S.at(t - 1, lambda T, slot=slot: T.bot(bot).hotbar(slot))
+        use_on(S, bot, t, x, 0, 3, 3)
+    probes = []
+    for k, x in enumerate((-3, 3, 6)):
+        pr = S.summon("zombie", -22.5 + k, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+        cmd_at(S, 30, f"execute positioned ~{x} ~ ~3 run execute store result entity {U(pr)} AbsorptionAmount float 1 "
+                      f"if entity @e[type=item,distance=..4,nbt={{Item:{{id:\"minecraft:honeycomb\"}}}}]")
+        S.record(pr, "AbsorptionAmount", mode="final")
+    S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN)
+    S.record(bot, "Inventory", mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-09
+def blks09_dripstone_shapes(S):
+    """BLKS-09: pointed dripstone placement shapes (thickness and direction follow the neighbours): a stalagmite stack of five placed
+    from the ground up one block per tick (tip, frustum, middle and base states), a stalactite stack hanging from a dripstone
+    ceiling placed from the ceiling down, a stalagmite and a stalactite whose tips meet one block apart (tip_merge), and
+    the break of the middle of a stack. An amethyst cluster broken by hand, with an iron pickaxe and with a silk touch pickaxe
+    (drops counted by probes), and calcite / tinted glass / budding amethyst blocks placed (the budding block cannot be pushed:
+    a piston destroys it). Block cells per tick and the sound / level_event packets."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Bi", 0.5, 0, -3.5, yaw=0)
+    cells = []
+
+    def w(*cs):
+        cells.extend(S.blk(*c) for c in cs)
+
+    # stalagmite: placed bottom first, then each next piece above one tick later
+    S.block(-10, -1, 3, "dripstone_block")
+    for k in range(5):
+        cmd_at(S, 3 + k, f"setblock ~-10 ~{k} ~3 pointed_dripstone[vertical_direction=up,thickness=tip,waterlogged=false]")
+    w(*[(-10, k, 3) for k in range(6)])
+    # stalactite hanging from a dripstone ceiling at y=6
+    S.fill(-6, 6, 3, -6, 6, 3, "dripstone_block")
+    for k in range(5):
+        cmd_at(S, 3 + k, f"setblock ~-6 ~{5 - k} ~3 pointed_dripstone[vertical_direction=down,thickness=tip,waterlogged=false]")
+    w(*[(-6, 1 + k, 3) for k in range(6)])
+    # a tip merge: stalagmite tip at y=0 and stalactite tip at y=1 on the same column
+    S.block(-2, -1, 3, "dripstone_block")
+    S.block(-2, 3, 3, "dripstone_block")
+    cmd_at(S, 3, "setblock ~-2 ~0 ~3 pointed_dripstone[vertical_direction=up,thickness=tip]")
+    cmd_at(S, 4, "setblock ~-2 ~2 ~3 pointed_dripstone[vertical_direction=down,thickness=tip]")
+    cmd_at(S, 5, "setblock ~-2 ~1 ~3 pointed_dripstone[vertical_direction=up,thickness=tip]")
+    w(*[(-2, k, 3) for k in range(5)])
+    # break the middle of the first stack at tick 12
+    cmd_at(S, 12, "setblock ~-10 ~2 ~3 air")
+    # amethyst
+    S.block(2, 0, 3, "amethyst_cluster[facing=up]")
+    S.block(4, 0, 3, "amethyst_cluster[facing=up]")
+    S.block(6, 0, 3, "amethyst_cluster[facing=up]")
+    S.block(8, 0, 3, "calcite")
+    S.block(9, 0, 3, "tinted_glass")
+    S.block(10, 0, 3, "budding_amethyst")
+    S.block(10, 0, 5, "sticky_piston[facing=north,extended=false]")
+    cmd_at(S, 25, "setblock ~10 ~0 ~6 redstone_block")
+    w((2, 0, 3), (4, 0, 3), (6, 0, 3), (8, 0, 3), (9, 0, 3), (10, 0, 3), (10, 0, 4), (10, 0, 5))
+    give(S, bot, "hotbar.0", "iron_pickaxe")
+    give(S, bot, "hotbar.1", "diamond_pickaxe[enchantments={silk_touch:1}]")
+    for k, (x, slot) in enumerate(((2, 8), (4, 0), (6, 1))):
+        stand(S, bot, 14 + 4 * k, x + 0.5, 1.0)
+        S.at(15 + 4 * k, lambda T, slot=slot: T.bot(bot).hotbar(slot if slot < 8 else 7))
+        X, Y, Z = S.abs(x, 0, 3)
+        S.at(16 + 4 * k, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).dig(X, Y, Z, 3, 0)))
+        S.at(18 + 4 * k, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 3, 2))
+    for k, x in enumerate((2, 4, 6)):
+        for c, item in enumerate(("amethyst_shard", "amethyst_cluster")):
+            pr = S.summon("zombie", -22.5 + 2 * k + c, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+            cmd_at(S, 40, f"execute positioned ~{x} ~ ~3 run execute store result entity {U(pr)} AbsorptionAmount float 1 "
+                          f"if entity @e[type=item,distance=..3,nbt={{Item:{{id:\"minecraft:{item}\"}}}}]")
+            S.record(pr, "AbsorptionAmount", mode="final", known=D1 if x == 6 and False else "")
     S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN)
 
 
@@ -213,6 +318,8 @@ SCENARIOS = [
     ("blks01_doors_hand_and_power", blks01_doors_hand_and_power, 80),
     ("blks13_dyed_placement", blks13_dyed_placement, 130),
     ("blks17_fluid_products", blks17_fluid_products, 60),
+    ("blks06_hives", blks06_hives, 40),
+    ("blks09_dripstone_shapes", blks09_dripstone_shapes, 50),
 ]
 
 

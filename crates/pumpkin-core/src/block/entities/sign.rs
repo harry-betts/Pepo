@@ -92,6 +92,30 @@ fn json_message_to_nbt(message: &str) -> NbtTag {
     )
 }
 
+/// The update tag form of a sign side: vanilla's component codec writes a literal without style or siblings as a plain
+/// string tag (the saved form keeps compounds, see `json_message_to_nbt`).
+pub(crate) fn wire_sign_text(text: &SignText) -> NbtTag {
+    let NbtTag::Compound(mut compound) = NbtTag::from(text.clone()) else {
+        return NbtTag::from(text.clone());
+    };
+    for key in ["messages", "filtered_messages"] {
+        let Some(list) = compound.get_list(key) else {
+            continue;
+        };
+        let collapsed: Vec<NbtTag> = list
+            .iter()
+            .map(|tag| match tag {
+                NbtTag::Compound(c) if c.child_tags.len() == 1 => c
+                    .get_string("text")
+                    .map_or_else(|| tag.clone(), |s| NbtTag::String(Box::from(s))),
+                _ => tag.clone(),
+            })
+            .collect();
+        compound.put_list(key, collapsed);
+    }
+    NbtTag::Compound(compound)
+}
+
 /// Wraps a client-submitted line in a literal component, keeping the original line's style.
 fn literal_message(raw: &str, original: &str) -> Box<str> {
     let style = serde_json::from_str::<TextComponent>(original)
@@ -386,8 +410,8 @@ impl BlockEntity for SignBlockEntity {
 
     fn chunk_data_nbt(&self) -> Option<NbtCompound> {
         let mut nbt = NbtCompound::new();
-        nbt.put("front_text", self.front_text.clone());
-        nbt.put("back_text", self.back_text.clone());
+        nbt.put("front_text", wire_sign_text(&self.front_text));
+        nbt.put("back_text", wire_sign_text(&self.back_text));
         nbt.put_bool("is_waxed", self.is_waxed.load(Ordering::Relaxed));
         write_allow_op_features(&mut nbt, &self.allow_op_features);
         Some(nbt)

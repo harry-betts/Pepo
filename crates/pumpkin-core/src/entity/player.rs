@@ -3976,8 +3976,10 @@ impl Player {
             }
             return;
         }
-        let ticks = self.fall_fly_ticks.fetch_add(1, Ordering::Relaxed) + 1;
-        if ticks % 10 == 0 {
+        // vanilla counts the glide from the tick after it started (`live_l3_ench` `itms12_blocks_attacks_and_glider`:
+        // the first wear happens 20 ticks after the second glide tick)
+        let ticks = self.fall_fly_ticks.fetch_add(1, Ordering::Relaxed);
+        if ticks > 0 && ticks % 10 == 0 {
             if ticks % 20 == 0 {
                 let slots = self.glider_slots();
                 if !slots.is_empty() {

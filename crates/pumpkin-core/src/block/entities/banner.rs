@@ -57,6 +57,8 @@ impl BlockEntity for BannerBlockEntity {
         {
             nbt.put_list("patterns", pats.clone());
         }
+        // vanilla's update tag carries the (empty) block entity `components` map
+        nbt.put_compound("components", NbtCompound::new());
         Some(nbt)
     }
 

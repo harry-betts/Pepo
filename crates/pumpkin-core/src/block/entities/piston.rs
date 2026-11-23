@@ -10,6 +10,19 @@ use crate::world::{BlockFlags, World};
 
 use super::BlockEntity;
 
+/// World age of the latest tick at which a piston block entity existed (any world): `World::get_block_collisions` scans
+/// the ring of cells around a box for moving pistons only shortly after.
+static PISTON_ACTIVE_AGE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
+
+pub fn mark_piston_active(age: i64) {
+    PISTON_ACTIVE_AGE.fetch_max(age, Ordering::Relaxed);
+}
+
+#[must_use]
+pub fn piston_active(age: i64) -> bool {
+    PISTON_ACTIVE_AGE.load(Ordering::Relaxed) >= age.saturating_sub(2)
+}
+
 pub struct PistonBlockEntity {
     pub position: BlockPos,
     pub pushed_block_state: &'static BlockState,
@@ -45,15 +58,50 @@ impl PistonBlockEntity {
 
     /// Vanilla `PistonMovingBlockEntity.getCollisionShape` (without the NOCLIP rule): the moved block's collision
     /// shapes at its current visual offset, so an entity resting on a moving block keeps its support while the
-    /// block slides away.
+    /// block slides away. A source piston (the extending head, or the piston base while it retracts) contributes the
+    /// piston head at its animated offset (short arm in the last quarter), and the extended base while retracting.
     #[must_use]
     pub fn collision_boxes(&self) -> Vec<BoundingBox> {
-        let amount = f64::from(self.amount_extended(self.current_progress.load()));
+        use pumpkin_data::block_properties::{PistonHeadLikeProperties, PistonType, StickyPistonLikeProperties};
+        let progress = self.current_progress.load();
+        let amount = f64::from(self.amount_extended(progress));
         let offset = Self::dir_vec(self.facing, amount);
-        self.pushed_block_state
-            .get_block_collision_shapes()
-            .map(|shape| shape.at_pos(self.position).shift(offset))
-            .collect()
+        if !self.source {
+            return self
+                .pushed_block_state
+                .get_block_collision_shapes()
+                .map(|shape| shape.at_pos(self.position).shift(offset))
+                .collect();
+        }
+        let moved_block = Block::from_state_id(self.pushed_block_state.id);
+        let mut out = Vec::new();
+        let sticky = if moved_block == &Block::PISTON_HEAD {
+            PistonHeadLikeProperties::from_state_id(self.pushed_block_state.id).r#type
+                == PistonType::Sticky
+        } else {
+            moved_block == &Block::STICKY_PISTON
+        };
+        let mut head = PistonHeadLikeProperties::default(&Block::PISTON_HEAD);
+        head.facing = self.facing.to_facing();
+        head.r#type = if sticky { PistonType::Sticky } else { PistonType::Normal };
+        head.short = self.extending != (1.0 - progress < 0.25);
+        let head_state = BlockState::from_id(head.to_state_id(&Block::PISTON_HEAD));
+        out.extend(
+            head_state
+                .get_block_collision_shapes()
+                .map(|shape| shape.at_pos(self.position).shift(offset)),
+        );
+        if !self.extending && (moved_block == &Block::PISTON || moved_block == &Block::STICKY_PISTON) {
+            let mut base = StickyPistonLikeProperties::from_state_id(self.pushed_block_state.id);
+            base.extended = true;
+            let base_state = BlockState::from_id(base.to_state_id(moved_block));
+            out.extend(
+                base_state
+                    .get_block_collision_shapes()
+                    .map(|shape| shape.at_pos(self.position)),
+            );
+        }
+        out
     }
 
     fn dir_vec(dir: BlockDirection, scale: f64) -> Vector3<f64> {
@@ -285,6 +333,7 @@ impl BlockEntity for PistonBlockEntity {
     }
 
     fn tick(&self, world: &Arc<World>) {
+        mark_piston_active(world.get_world_age());
         self.last_ticked.store(world.get_world_age());
         let current_progress = self.current_progress.load();
         self.last_progress.store(current_progress);

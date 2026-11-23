@@ -502,8 +502,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
         final_nbt.put_short("SpawnRange", self.spawn_range as i16);
         final_nbt.put_short("MaxNearbyEntities", self.max_nearby_entities as i16);
         final_nbt.put_short("RequiredPlayerRange", self.required_player_range as i16);
-        final_nbt.put_list("SpawnPotentials", self.spawn_potentials.clone());
-
+        // vanilla `SpawnerBlockEntity.getUpdateTag` removes `SpawnPotentials` (the client never reads it)
         if let Some(spawn_data) = self.spawn_data_nbt() {
             final_nbt.put_compound("SpawnData", spawn_data);
         }

@@ -865,7 +865,7 @@ def l3_block09_block_entity_updates(S):
             ("spawner", '{SpawnCount:3s,MaxNearbyEntities:9s}'),
             ("lectern[facing=north,has_book=true]", '{Page:2}'),
             ("player_head[rotation=3]", '{profile:{name:"Notch"}}'),
-            ("decorated_pot", '{sherds:["minecraft:brick","minecraft:brick","minecraft:brick","minecraft:brick"]}')]
+            ("decorated_pot", '{sherds:{back:{id:"minecraft:brick"},left:{id:"minecraft:angler_pottery_sherd"},right:{id:"minecraft:arms_up_pottery_sherd"},front:{id:"minecraft:brick"}}}')]
     for i, (blk, nbt) in enumerate(spec):
         x = -8 + 2 * i
         S.block(x, 0, 3, blk)
@@ -883,7 +883,7 @@ def l3_block09_block_entity_updates(S):
     # the update packets are compared by tick, position and type (the tag's form differs in places: D72); the content of the
     # block entities is compared with `data get` probes below
     S.watch(bot, None, events=("block_entity_data",), event_ignore=("pitch", "seed"), event_shift=1,
-            event_known=[("\"type\": 9", "D72: a spawner's update tag is re-sent on every delay roll (random draw) by vanilla"),
+            event_known=[("\"type\": 9", "D1: a spawner's update tag is re-sent on every delay roll (the Delay draw and its timing are random) by vanilla"),
                          ("pumpkin at tick 1:", "D72: the initial update tag of a block entity set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)")])
     checks = [(-8, '{front_text:{color:"red"},is_waxed:1b}'), (-6, '{patterns:[{pattern:"minecraft:stripe_top",color:"red"}]}'),
               (-4, '{Command:"say hi",auto:1b}'), (-2, '{SpawnCount:3s,MaxNearbyEntities:9s}'), (0, '{Page:2}'),
