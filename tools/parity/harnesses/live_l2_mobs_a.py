@@ -575,8 +575,9 @@ def mob05a_05b_05d_enderman_lanes(S):
     S.record(e0, "Health", window=(0, 4))
     S.record(e0, "Health", mode="seq", known=KI_RANDOM)
     S.record(e0, "@target", mode="shift", shift=5)
-    S.record(e0, "Pos", mode="changed", tol=2.0)
-    S.watch(bots[0], None, events=("damage_event", "hurt_animation"), event_shift=1, event_ignore=("yaw",))
+    S.record(e0, "Pos", mode="changed", tol=2.0, known=KI_RANDOM)    # whether the hit enderman's random teleport lands within tol is random
+    S.watch(bots[0], None, events=("damage_event", "hurt_animation"), event_shift=1, event_ignore=("yaw",),
+            event_known=[(k, "D1: KI live_l2_mobs_a: the angry enderman's attack cadence after its random teleport (tick 61 on) is a random draw (vanilla itself: tick 81/101/113 between runs)") for k in ("enderman0_19", "hurt_animation", "NOTE")])
     # (hurt_animation `yaw` = direction of the attacker relative to the bot: the enderman's position after its random
     # teleport differs by fractions of a degree between servers, so only the yaw field is not compared)
     e1 = S.summon("enderman", cs[1] + 0.5, 0, 6.5, f"{P},{FACE}")
