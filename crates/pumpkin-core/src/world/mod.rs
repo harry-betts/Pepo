@@ -3245,6 +3245,41 @@ impl World {
             }
         }
 
+        // vanilla `BlockCollisions` also visits the ring of cells around the box (`Cursor3D` edge and corner types): a
+        // `moving_piston` block (dynamic shape) there contributes its shape, which extends out of its own cell, so an
+        // entity resting on a block that a piston moves keeps its support. Only scanned while a piston is moving.
+        if crate::block::entities::piston::piston_active(self.get_world_age()) {
+            let ring_min = BlockPos::new(min.0.x - 1, min.0.y - 1, min.0.z - 1);
+            let ring_max = BlockPos::new(max.0.x + 1, max.0.y + 1, max.0.z + 1);
+            for pos in BlockPos::iterate(ring_min, ring_max) {
+                let inside = pos.0.x >= min.0.x
+                    && pos.0.x <= max.0.x
+                    && pos.0.y >= min.0.y
+                    && pos.0.y <= max.0.y
+                    && pos.0.z >= min.0.z
+                    && pos.0.z <= max.0.z;
+                if inside || self.get_block(&pos) != &Block::MOVING_PISTON {
+                    continue;
+                }
+                if let Some(entity_block) = self.get_block_entity(&pos)
+                    && let Some(piston) = entity_block
+                        .as_any()
+                        .downcast_ref::<crate::block::entities::piston::PistonBlockEntity>()
+                {
+                    let mut collided = false;
+                    for shape in piston.collision_boxes() {
+                        if shape.intersects(&bounding_box) {
+                            collided = true;
+                            collisions.push(shape);
+                        }
+                    }
+                    if collided {
+                        positions.push((collisions.len(), pos));
+                    }
+                }
+            }
+        }
+
         (collisions, positions)
     }
 
@@ -6727,7 +6762,7 @@ impl World {
 
     /// Everything `set_block_state` does after the chunk write: callbacks, neighbour updates,
     /// client sync, POI and lighting.
-    fn update_poi(
+    pub(crate) fn update_poi(
         &self,
         position: &BlockPos,
         old_state_id: BlockStateId,
@@ -8304,6 +8339,9 @@ impl World {
     }
 
     pub fn add_block_entity(&self, block_entity: Arc<dyn BlockEntity>) {
+        if block_entity.resource_location() == crate::block::entities::piston::PistonBlockEntity::ID {
+            crate::block::entities::piston::mark_piston_active(self.get_world_age());
+        }
         let block_pos = block_entity.get_position();
         let chunk_pos = block_pos.chunk_position();
         let block_entity_nbt = Self::java_update_tag(block_entity.as_ref());

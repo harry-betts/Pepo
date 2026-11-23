@@ -264,10 +264,23 @@ fn fill_blocks(
     deferred_portal_cells.sort_by_key(|(pos, _)| (pos.0.z, pos.0.y, pos.0.x));
     let mut portal_placed = 0i32;
     for (pos, state_id) in deferred_portal_cells {
-        if world.get_block(&pos) != &Block::NETHER_PORTAL {
+        // vanilla tests the filter when the loop reaches the position: a portal block that a neighbour's shape update already
+        // removed is placed over only when the fill would replace what is there now
+        let current = world.get_block_state_id(&pos);
+        if current != state_id && Block::from_state_id(current) != &Block::NETHER_PORTAL {
+            let applies = match mode {
+                FillMode::Keep => Block::from_state_id(current).is_air(),
+                _ => filter.is_none_or(|f| f.test(current, || None)),
+            };
+            if !applies {
+                continue;
+            }
+        }
+        if current == state_id {
             continue;
         }
-        world.set_block_state(&pos, state_id, BlockFlags::NOTIFY_LISTENERS);
+        // `on_state_replaced` (portal POI removal) needs the neighbour flag
+        world.set_block_state(&pos, state_id, BlockFlags::NOTIFY_ALL);
         portal_placed += 1;
     }
     let count = changed_positions.len() as i32 + destroyed_unplaced + portal_placed;
@@ -287,6 +300,12 @@ fn fill_blocks(
                 .light_engine
                 .defer_lighting_at(pos, old_state, new_state);
         }
+    }
+
+    // The batch write bypasses `World::set_block_state`, so the points of interest (portals, beds, workstations, ...) of every
+    // changed block are updated here
+    for &(pos, old_id, new_id) in &changed_positions {
+        world.update_poi(&pos, old_id, new_id);
     }
 
     // Queued before the callbacks so blocks they change, such as a golem clearing its
