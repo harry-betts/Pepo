@@ -2508,7 +2508,14 @@ impl World {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             std::mem::take(&mut *guard)
         };
-        for (position, block_state_id) in changes {
+        for (position, marked_state_id) in changes {
+            // vanilla `ChunkHolder.broadcastChanges` reads the state when it flushes, not the one of the marking write: a
+            // piston that replaced a block silently (flag 68) after a fluid update marked the cell shows its moving block
+            let block_state_id = if self.level.is_chunk_loaded(&position.chunk_position()) {
+                self.get_block_state_id(&position)
+            } else {
+                marked_state_id
+            };
             let chunk_section = chunk_section_from_pos(&position);
             block_state_updates_by_chunk_section
                 .entry(chunk_section)

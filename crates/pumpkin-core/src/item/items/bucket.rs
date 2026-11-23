@@ -280,7 +280,7 @@ pub(crate) fn try_pickup_fluid_at(
     if block.is_waterlogged(state) {
         let state_id = block.set_waterlogged(state, false).unwrap_or(state);
         world.set_block_state(&block_pos, state_id, BlockFlags::NOTIFY_ALL);
-        world.schedule_fluid_tick(&Fluid::WATER, block_pos, 5, TickPriority::Normal);
+        // vanilla `LiquidBlockContainer.pickupBlock` only rewrites the state (no fluid tick)
         return Some(&Item::WATER_BUCKET);
     }
 
@@ -527,10 +527,12 @@ impl ItemBehaviour for EmptyBucketItem {
             }
         }
 
-        world.play_sound(
+        // vanilla `player.playSound(sound, 1, 1)`: at the player, in the player category, not for the player himself
+        world.play_sound_expect(
+            player,
             get_fill_sound(filled_item),
-            SoundCategory::Blocks,
-            &block_pos.to_f64(),
+            SoundCategory::Players,
+            &player.position(),
         );
         world.emit_game_event(GameEvent::FluidPickup.name(), block_pos.to_f64());
         player.increment_stat(StatisticCategory::Used, i32::from(item.id), 1);
