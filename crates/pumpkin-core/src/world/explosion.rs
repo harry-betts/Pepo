@@ -358,6 +358,12 @@ impl Explosion {
         }
         let entity = entity_base.get_entity();
         let name = entity.entity_type.resource_name;
+        // vanilla `AbstractWindCharge.push` is a no-op: an explosion cannot move a flying wind charge
+        if entity.entity_type == &EntityType::WIND_CHARGE
+            || entity.entity_type == &EntityType::BREEZE_WIND_CHARGE
+        {
+            return true;
+        }
         if entity.entity_type == &EntityType::ITEM {
             return !self.should_affect_blocklike_entities(world);
         }
