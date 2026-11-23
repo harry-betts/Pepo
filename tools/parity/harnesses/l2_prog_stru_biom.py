@@ -240,7 +240,7 @@ def prog02_stat_increments(S):
     # registered last: the request of a tick must follow that tick's bot actions (vanilla answers the previous tick's
     # REQUEST_STATS after the same tick's packets)
     request_stats(S, bot, range(1, 46))
-    S.watch(bot, None, S.blk(2, 0, 2), mode="shift", shift=1)   # round 8: the tick the dirt block turns to air on each server
+    S.watch(bot, None, S.blk(2, 0, 2), mode="shift", shift=1, window=(3, 45))   # round 8: the tick the dirt block turns to air on each server; r27: from tick 3 (the bot rejoins at tick 1, the setup block reaches Pumpkin's new connection after tick 0)
     S.at(45, lambda T: T.bot(bot).final())
     S.watch(bot, None, events=("p:stats_final",))
 
@@ -462,7 +462,8 @@ def biom01_lightning_effects(S):
     dia = S.summon("item", 18.5, 0, 5.5, 'Item:{id:"minecraft:diamond",count:1},PickupDelay:32767s,Motion:[0.0d,0.0d,0.0d]')
     S.record(dia, "Health", "Fire", mode="seq", known="PROBE (round 26): does the lightning strike reach the diamond (Health 5 -> 0 / removal)?")
     S.cmd(H + "summon lightning_bolt ~18 ~ ~5", tick=4)
-    S.record(cow, "Health", "Fire", mode="final", tol=0.01)
+    S.record(cow, "Health", "Fire", mode="final", tol=0.01,
+             known="a bolt has 1..3 flashes (`random.nextInt(3) + 1`) separated by random delays; each flash after the 10-tick hurt window deals 5 again, so the 10-health cow dies only when the bolt flashes at least twice early enough: a random draw on both servers (vanilla's cow was gone by tick 36, Pumpkin's bolt flashed once)")
     ps = [probe(S, i, x=-6.5, z=-1.5) for i in range(8)]
     store(S, ps[0], 30, "if entity @e[type=zombified_piglin,distance=..40]", how="success", prefix=H)
     store(S, ps[1], 30, "if entity @e[type=witch,distance=..40]", how="success", prefix=H)

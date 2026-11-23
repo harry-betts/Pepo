@@ -573,7 +573,9 @@ def e2ex_05(c):
     a.look(-90, 0)           # face east towards Jack
     a.drop(stack=True)
     time.sleep(0.5)
-    c.cmd("tp Jack 2.5 100 0.5")
+    # round 27: the thrown stack lands 3-5 blocks east (random velocity) and sometimes outside Jack's pickup box, on either
+    # server: stand Jack on the item itself, it is collected once its pickup delay (40 ticks) is over
+    c.cmd("execute at @e[type=item,limit=1,sort=nearest] run tp Jack ~ ~ ~")
     time.sleep(3)
     out["jack_picked_up_drop"] = has_item(c, "Jack", "gold_ingot")
     out["iris_lost_item"] = c.test("unless items entity Iris container.* minecraft:gold_ingot")
