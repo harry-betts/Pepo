@@ -432,18 +432,129 @@ def menu10_dimension_close(S):
     S.watch(bot, None, "held", **EV)
 
 
+def _sweep_place(S, bot_h, tick0, shift, per_tick=8, total=2600):
+    """`place_recipe` over every display id (see live_l1_extra `_sweep`): only the single unlocked recipe can be placed."""
+    def batch(first):
+        def go(T):
+            from proto import W
+            b = T.bot(bot_h)
+            cid = b.open_container_id()
+            for i in range(first, min(first + per_tick, total)):
+                b.send("place_recipe", W().varint(cid).varint(i).bool(shift).bytes())
+        return go
+    n = 0
+    for first in range(0, total, per_tick):
+        S.at(tick0 + n, batch(first))
+        n += 1
+    return tick0 + n
+
+
+def menu04_recipe_book_furnace(S):
+    """MENU-04: recipe book fill of a furnace, a blast furnace and a smoker menu: with only the raw iron smelting recipe unlocked
+    (and 12 raw iron in the inventory) a sweep of `place_recipe` display ids fills the ingredient slot (normal place: one item,
+    shift place: the whole stack); a second place over a filled slot swaps the stack back. Menu slots 0..2 (ingredient, fuel,
+    result) and the final inventory."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mq", 0.5, 0, 0.5)
+    S.block(1, 0, 3, "furnace[facing=north]")
+    S.cmd("recipe take {bot:Mq} *", tick=1)
+    S.cmd("recipe give {bot:Mq} minecraft:iron_ingot_from_smelting_raw_iron", tick=2)
+    give(S, bot, "hotbar.0", "raw_iron 12", tick=2)
+    use_on(S, bot, 6, 1, 0, 3, 2)
+    t = _sweep_place(S, bot, 10, False)
+    S.at(t + 3, lambda T: T.bot(bot).close_container())
+    use_on(S, bot, t + 7, 1, 0, 3, 2)
+    t2 = _sweep_place(S, bot, t + 11, True)
+    S.at(t2 + 3, lambda T: T.bot(bot).close_container())
+    S.record(bot, "Inventory", mode="final")
+    S.watch(bot, None, "slot.0", "slot.1", "slot.2", mode="final")
+    S.watch(bot, None, "slot.0", "slot.1", "slot.2", mode="seq", window=(t - 8, t + 2))
+
+
+def menu03_dynamic_recipes(S):
+    """MENU-03: dynamic (special) crafting recipes in a table menu: a shield and a red banner (shield decoration, the banner
+    pattern component), paper and two gunpowder (firework rockets, flight duration 1), leather armor with two dyes (colour
+    blend), a book-less fireworks star-free rocket and an invalid combination (stone + banner: no result); each result is
+    shift-clicked out. Inventory, grid/result slot packets (state ids ignored) every tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Md", 0.5, 0, 0.5)
+    S.block(1, 0, 2, "crafting_table")
+    for i, it in enumerate(("shield", "red_banner", "paper", "gunpowder 3", "leather_chestplate", "red_dye", "blue_dye", "stone")):
+        give(S, bot, f"container.{i}", it)
+    use_on(S, bot, 3, 1, 0, 2, 1)
+    seq = [(10, 0, 0), (1, 0, 0), (11, 0, 0), (2, 0, 0), (0, 0, 1),                                  # shield + banner
+           (12, 0, 0), (1, 0, 0), (13, 0, 0), (2, 1, 0), (3, 1, 0), (13, 0, 0), (0, 0, 1),         # rocket
+           (14, 0, 0), (1, 0, 0), (15, 0, 0), (2, 0, 0), (16, 0, 0), (3, 0, 0), (0, 0, 1),         # dyed armor
+           (17, 0, 0), (1, 0, 0), (2, 0, 0), (0, 0, 1)]                                              # stone + put-back: no result
+    for i, (slot, btn, mode) in enumerate(seq):
+        click(S, bot, 6 + i, slot, btn, mode)
+    close(S, bot, 6 + len(seq) + 2)
+    inv_watch(S, bot, (10, 11, 12, 13, 14, 15, 16, 17, 36, 37, 38, 39, 40))
+
+
+def menu03_remainders(S):
+    """MENU-03: result taking with remainders: a cake (three milk buckets, two sugar, an egg, three wheat) crafted in a table menu
+    leaves three empty buckets in the grid; the result is shift-clicked, then taken a second time with nothing left (no result),
+    and the menu closed with the buckets in the grid (returned to the inventory). Inventory, grid and result slot packets."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mr", 0.5, 0, 0.5)
+    S.block(1, 0, 2, "crafting_table")
+    for i, it in enumerate(("milk_bucket", "milk_bucket", "milk_bucket", "sugar 2", "egg", "wheat 3")):
+        give(S, bot, f"container.{i}", it)
+    use_on(S, bot, 3, 1, 0, 2, 1)
+    seq = [(10, 0, 0), (1, 0, 0), (11, 0, 0), (2, 0, 0), (12, 0, 0), (3, 0, 0),
+           (13, 0, 0), (4, 1, 0), (6, 1, 0), (14, 0, 0), (5, 0, 0),
+           (15, 0, 0), (7, 1, 0), (8, 1, 0), (9, 1, 0), (0, 0, 1), (0, 0, 1)]
+    for i, (slot, btn, mode) in enumerate(seq):
+        click(S, bot, 6 + i, slot, btn, mode)
+    close(S, bot, 6 + len(seq) + 2)
+    inv_watch(S, bot, (10, 11, 12, 13, 14, 15, 36, 37, 38, 39, 40))
+
+
+def menu03_book_copy(S):
+    """ITMS-05/MENU-03: book cloning in a table menu: a written book (generation 0) + a writable book gives the original and a
+    generation 1 copy (shift-clicked out), a generation 1 book + a writable book gives a generation 2 copy, a generation 2 book
+    gives a generation 3 (tattered) copy that cannot be copied again (no result), and a written book alone gives no result.
+    Inventory, grid and result slot packets (state ids ignored) every tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mb", 0.5, 0, 0.5)
+    S.block(1, 0, 2, "crafting_table")
+    wb = 'written_book[written_book_content={title:"T",author:"A",pages:["x"],generation:%d}]'
+    items = [wb % 0, "writable_book", wb % 1, "writable_book", wb % 2, "writable_book", wb % 3, "writable_book"]
+    for i, it in enumerate(items):
+        give(S, bot, f"container.{i}", it)
+    use_on(S, bot, 3, 1, 0, 2, 1)
+    seq = []
+    for k in range(4):
+        base = 10 + 2 * k
+        seq += [(base, 0, 0), (1, 0, 0), (base + 1, 0, 0), (2, 0, 0), (0, 0, 1)]
+        seq += [(1, 0, 1), (2, 0, 1)]                      # grid back to the inventory
+    for i, (slot, btn, mode) in enumerate(seq):
+        click(S, bot, 6 + i, slot, btn, mode)
+    close(S, bot, 6 + len(seq) + 2)
+    inv_watch(S, bot, tuple(range(10, 18)) + (36, 37, 38, 39, 40))
+
+
 SCENARIOS = [
     ("menu01_click_validation", menu01_click_validation, 26),
     ("menu01_cursor_drag_sync", menu01_cursor_drag_sync, 46),
     ("menu01_equipment_broadcast", menu01_equipment_broadcast, 40),
     ("menu02_creative_slots", menu02_creative_slots, 34),
     ("menu03_crafting_table_flow", menu03_crafting_table_flow, 60),
+    ("menu03_dynamic_recipes", menu03_dynamic_recipes, 60),
+    ("menu03_remainders", menu03_remainders, 60),
+    ("menu03_book_copy", menu03_book_copy, 80),
     ("menu04_furnace_fuel_remainder", menu04_furnace_fuel_remainder, 40),
     ("menu05_anvil_flow", menu05_anvil_flow, 32),
     ("menu05_grindstone_flow", menu05_grindstone_flow, 26),
     ("menu05_stonecutter_loom_buttons", menu05_stonecutter_loom_buttons, 45),
     ("menu06_loot_seed_chests", menu06_loot_seed_chests, 62),
     ("menu09_hand_swaps_attributes", menu09_hand_swaps_attributes, 38),
+    ("menu04_recipe_book_furnace", menu04_recipe_book_furnace, 760),
     ("menu10_dimension_close", menu10_dimension_close, 60),
     ("menu10_remote_changes", menu10_remote_changes, 80),
 ]

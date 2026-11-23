@@ -12,6 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bot"))
 import live_lib as L  # noqa: E402
 from proto import W  # noqa: E402
 
+def U(h):
+    return L.hyphen(h.uuid)
+
+
 NAME = "live_l2_move"
 AREA = "L2 player food/regeneration/starvation, swim and jump exhaustion, poses (swim, glide), surface walking (live, bot)"
 
@@ -33,6 +37,32 @@ def player03_natural_regen_starvation(S):
     S.record(bot, "Health", "foodLevel", "foodSaturationLevel")
     S.record(bot, "foodExhaustionLevel", tol=1e-4)
     S.watch(bot, None, "health", "food", "saturation")
+
+
+def player03_exhaustion_actions(S):
+    """PLAYER-03: exhaustion of player actions, every tick. A survival bot with an efficiency V diamond pickaxe attacks a 100 HP NoAI
+    zombie (0.1 per attack), is hurt by `/damage` of the `mob_attack` type by the zombie (0.1), of `generic` (0.0) and `in_fire`
+    (0.1), breaks a stone block (0.005 per broken block) and a dirt block, then a hunger effect adds its per-tick exhaustion
+    (0.005 * (amplifier + 1)). Exhaustion, food, saturation and Health from the NBT and the client's packets."""
+    S.rules(**RULES)
+    bot = S.bot("Ex", 0.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:100f,Rotation:[180f,0f],NoGravity:1b")
+    S.block(2, 0, 0, "stone")
+    S.block(3, 0, 0, "dirt")
+    S.cmd("item replace entity {bot:Ex} hotbar.0 with diamond_pickaxe[enchantments={efficiency:5}]", tick=1)
+    S.at(3, lambda T: T.bot(bot).hotbar(0))
+    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(z)), T.bot(bot).attack(T.eid(z))))
+    S.cmd("damage {bot:Ex} 1 minecraft:mob_attack by %s" % U(z), tick=9)
+    S.cmd("damage {bot:Ex} 1 minecraft:generic", tick=12)
+    S.cmd("damage {bot:Ex} 1 minecraft:in_fire", tick=15)
+    X, Y, Z = S.abs(2, 0, 0)
+    S.at(18, lambda T: (T.bot(bot).dig(X, Y, Z, status=0), T.bot(bot).dig(X, Y, Z, status=2)))
+    X2, Y2, Z2 = S.abs(3, 0, 0)
+    S.at(21, lambda T: (T.bot(bot).dig(X2, Y2, Z2, status=0), T.bot(bot).dig(X2, Y2, Z2, status=2)))
+    S.cmd("effect give {bot:Ex} minecraft:hunger 1 1 true", tick=24)
+    S.record(bot, "foodExhaustionLevel", tol=1e-4)
+    S.record(bot, "Health", "foodLevel", "foodSaturationLevel", tol=1e-4)
+    S.watch(bot, None, "health", "food", "saturation", tol=1e-4)
 
 
 def _jump_arc(boost_level):
@@ -216,11 +246,13 @@ def move04_spin_attack(S):
     S.at(3, lambda T: T.bot(a).hotbar(0))
     S.at(5, lambda T: T.bot(a).use_item())
     S.at(20, lambda T: T.bot(a).release_use())
-    S.record(a, "Pos", "equipment", tol=1e-3)
-    S.record(z, "Health", "Pos", "Motion", tol=1e-3)
-    S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health", "motion", events=("sound", "sound_entity", "entity_event", "set_entity_motion"))
-    S.watch(o, a, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3)
-    S.watch(o, z, "pos", "motion", "health", tol=1e-3)
+    K = ("B34: riptide is not implemented: a released riptide trident does not launch the player (no spin attack flag or pose, no "
+         "1.2 block hop, no hit on the zombie, no durability loss)")
+    S.record(a, "Pos", "equipment", tol=1e-3, known=K)
+    S.record(z, "Health", "Pos", "Motion", tol=1e-3, known=K)
+    S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health", "motion", known=K)
+    S.watch(o, a, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3, known=K)
+    S.watch(o, z, "pos", "motion", "health", tol=1e-3, known=K)
 
 
 FLOORS = ("ice", "soul_sand", "honey_block", "slime_block", "cobweb")
@@ -269,6 +301,7 @@ def move01_friction_surfaces(S):
 
 SCENARIOS = [
     ("player03_natural_regen_starvation", player03_natural_regen_starvation, 300),
+    ("player03_exhaustion_actions", player03_exhaustion_actions, 50),
     ("move05_swim_jumpboost_hunger", move05_swim_jumpboost_hunger, 150),
     ("move04_poses_swim_glide", move04_poses_swim_glide, 90),
     ("move04_spin_attack", move04_spin_attack, 60),

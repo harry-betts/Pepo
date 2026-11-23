@@ -164,7 +164,7 @@
   "WORLD-13": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)",
   "MENU-10": "2026-11-24 (batch 4: remote changes, death, distance and dimension change close the menu; all naming scenarios pass)",
   "MENU-02": "2026-11-24 (batch 4: set-slot, validation, drop, pick block with data pass; hotbar save/load and creative middle-click clone are client-side/`clicks` corpus)",
-  "ITMS-03": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
+  "ITMS-03": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
   "ITMS-06": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
   "ITMS-10": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
   "CMB-03": "verified 2026-11-24 (catalog description read against the naming scenarios of live_l3_cmb / live_l2_mobs_a|b)",
@@ -173,6 +173,12 @@
   "CMD-03h": "2026-11-24: player-only selector options (gamemode, level, advancements, nbt, scores, team, rotations, distance, limit/sort) over three bots, counts compared; live_misc smoke",
   "CMD-11b": "2026-11-24: item component edits through data modify on frames/item entities/containers plus item replace, all read back",
   "CMD-11c": "2026-11-24: text component SNBT round trips (plain, styled, translate, score, selector, keybind, nbt, nested extra, hover/click)",
-  "CMD-02": "2026-11-24: summon/kill/tp/ride/rotate/damage/effect/attribute/tag/data/enchant/give/clear/item/loot/swing/spectate in cmd02, data/transfer in cmd11, cmd04 and conn03; every result stored in a probe and the final entity state compared"
+  "CMD-02": "2026-11-24: summon/kill/tp/ride/rotate/damage/effect/attribute/tag/data/enchant/give/clear/item/loot/swing/spectate in cmd02, data/transfer in cmd11, cmd04 and conn03; every result stored in a probe and the final entity state compared",
+  "PLAYER-06": "2026-11-24: 61,726-case mining corpus (tool speed, drops, hardness, Player.getDestroySpeed with efficiency, haste, conduit, fatigue, block break speed, eye in water with submerged mining speed, ground) at 0 mismatches",
+  "BIOM-09": "2026-11-24: powder snow freeze/damage, ice melting under block light (boundary at light 8/9), snow layer light rule, snow golem trail; generation-time freezing is BIOM-03/07/08 (random_tick_world)",
+  "MENU-03": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
+  "MENU-04": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
+  "ENCH-03": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
+  "BLKS-12": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)"
  }
 }

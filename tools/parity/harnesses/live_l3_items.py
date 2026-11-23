@@ -19,6 +19,7 @@ EV_SND = dict(events=("sound",), event_ignore=("pitch", "seed"))
 SLOT_EVENTS = dict(events=("open_screen", "container_set_content", "container_set_slot", "container_close"), event_ignore=("state",))
 D1 = "D1: random draw"
 D60 = "D60: wire-equivalent encoding"
+D1_FISH = "D1: bite delay and catch of a fishing bobber are random draws (lure/luck shift the distribution, not the outcome)"
 D1_EAT = "D1: eating sound volume is 0.5 + 0.5 * nextInt(2) from the entity random"
 
 
@@ -408,6 +409,55 @@ def itms03_shears_and_fire(S):
             event_known=("@", "D58: a naturally spawned animal of the shared vanilla world"))
 
 
+def itms03_compass_clock_map(S):
+    """ITMS-03: a compass used on a lodestone (`lodestone_tracker` component with the position and dimension, tracked), a
+    compass used on stone (nothing), a recovery compass and a clock used in the air (no effect, no consumption), an empty map
+    used in the air (becomes a filled map, the empty stack shrinks) and a spyglass-free brush on a stone block (no effect).
+    The bot's slots (components) and the packets (sound) per tick, the final inventory."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ik", 0.5, 0, 0.5, yaw=0)
+    S.block(-2, 0, 3, "lodestone")
+    S.block(2, 0, 3, "stone")
+    for i, it in enumerate(("compass 2", "recovery_compass", "clock", "map 2", "brush")):
+        give(S, bot, f"hotbar.{i}", it)
+    S.at(2, lambda T: T.bot(bot).hotbar(0))
+    use_on(S, bot, 3, -2, 0, 3, 1)
+    use_on(S, bot, 6, 2, 0, 3, 1)
+    for k, slot in enumerate((1, 2, 3)):
+        hotbar(S, bot, 8 + 4 * k, slot)
+        use(S, bot, 9 + 4 * k)
+        release(S, bot, 10 + 4 * k)
+    hotbar(S, bot, 20, 4)
+    use_on(S, bot, 21, 2, 0, 3, 1)
+    S.record(bot, "Inventory")
+    S.watch(bot, None, *[f"slot.{n}" for n in range(36, 41)])
+    S.watch(bot, None, events=("sound",), event_ignore=("pitch", "seed", "pos"),
+            event_known=("@", "D58: a naturally spawned animal of the shared vanilla world"))
+
+
+# ------------------------------------------------------------------------------------------------ ENCH-03 fishing
+def ench03_lure_luck(S):
+    """ENCH-03: lure and luck of the sea: two bots cast a fishing rod (lure III + luck of the sea III, and a plain rod) into a 7x7 pool
+    and reel in after 480 ticks. The bite time and the catch are random draws (D1): the bobber's presence is compared per tick
+    (cast tick, removed at the reel) and the number of catches/xp as a final value known as D1."""
+    S.rules(**RULES)
+    floor(S)
+    S.fill(-3, -2, 4, 3, -2, 10, "stone")
+    S.fill(-3, -1, 4, 3, -1, 10, "water")
+    a = S.bot("Fa", -1.5, 0, 0.5, pitch=40)
+    b = S.bot("Fb", 1.5, 0, 0.5, pitch=40)
+    give(S, a, "hotbar.0", "fishing_rod[enchantments={lure:3,luck_of_the_sea:3}]")
+    give(S, b, "hotbar.0", "fishing_rod")
+    for bot in (a, b):
+        S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
+        S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
+        S.at(485, lambda T, bot=bot: T.bot(bot).use_item())
+        S.watch(bot, "fishing_bobber#1", "present", mode="seq")
+        S.record(bot, "Inventory", "XpTotal", mode="final", known=D1_FISH)
+    S.watch(a, None, "slot.36", mode="final", known=D1_FISH)
+
+
 SCENARIOS = [
     ("item01_stack_entities", item01_stack_entities, 30),
     ("item02_use_interrupt", item02_use_interrupt, 300),
@@ -416,7 +466,9 @@ SCENARIOS = [
     ("item05_equip_paths", item05_equip_paths, 70),
     ("ench03_mining_speed", ench03_mining_speed, 140),
     ("ench03_mending_orbs", ench03_mending_orbs, 40),
+    ("ench03_lure_luck", ench03_lure_luck, 500),
     ("itms03_shears_and_fire", itms03_shears_and_fire, 40),
+    ("itms03_compass_clock_map", itms03_compass_clock_map, 40),
     ("itms06_collars", itms06_collars, 30),
     ("itms10_animal_armor", itms10_animal_armor, 30),
     ("item17_quick_move_rules", item17_quick_move_rules, 120),

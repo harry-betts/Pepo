@@ -749,7 +749,7 @@ def l3_probe_light_timeline(S):
 
 
 def l3_block12w_fortune(S):
-    """BLOCK-12w: fortune on ore and crops: a fortune III pickaxe mines 12 coal ores (each drop is 1..4 coal: fortune draws are D1,
+    """BLOCK-12w/ENCH-03: fortune on ore and crops: a fortune III pickaxe mines 12 coal ores (each drop is 1..4 coal: fortune draws are D1,
     the minimum of 12 and the final cell states are compared), a fortune III pickaxe on diamond ore, and a fortune 0 pickaxe on
     12 coal ores (exactly 12 coal: no draw)."""
     S.rules(**RULES)
@@ -770,6 +770,78 @@ def l3_block12w_fortune(S):
             S.at(t + 6, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 1, 2))
             S.watch(bot, None, S.blk(x, 0, z), mode="final")
     S.record(bot, "Inventory", mode="final", known=KD1)
+
+
+WOODS = ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson", "warped")
+
+
+def l3_blks12_wood_variants(S):
+    """BLKS-12: wood-type variant blocks of all 12 wood types used by two bots: doors (both halves, clicked open then closed),
+    trapdoors and fence gates (clicked open), a boat of each overworld wood type floating on a pool 4 blocks apart (position at rest), and
+    bamboo mosaic stairs/slab placed by the bot (stairs facing from the placer, slab double on slab). Block states of every cell
+    per tick."""
+    S.rules(**RULES)
+    floor(S, -9, -2, 9, 12)
+    a = S.bot("Wa", -3.5, 0, 5.5, yaw=0)
+    b = S.bot("Wb", 2.5, 0, 5.5, yaw=0)
+    cells_ = []
+    for i, w in enumerate(WOODS):
+        x = -6 + i
+        bot = a if x < 0 else b
+        S.block(x, 0, 3, f"{w}_door[half=lower,facing=south,open=false,hinge=left,powered=false]")
+        S.block(x, 1, 3, f"{w}_door[half=upper,facing=south,open=false,hinge=left,powered=false]")
+        S.block(x, 0, 8, f"{w}_trapdoor[half=bottom,facing=north,open=false,powered=false]")
+        S.block(x, 0, 9, f"{w}_fence_gate[facing=south,open=false,powered=false,in_wall=false]")
+        S.block(x, 0, 6, f"{w}_sign[rotation=4,waterlogged=false]")
+        S.block(x, 3, 6, f"{w}_hanging_sign[attached=false,rotation=4,waterlogged=false]")
+        S.block(x, 0, 7, f"{w}_wall_sign[facing=south,waterlogged=false]")
+        for (yy, zz) in ((0, 3), (1, 3), (0, 8), (0, 9), (0, 6), (3, 6), (0, 7)):
+            cells_.append(S.blk(x, yy, zz))
+        for k, (zz, face) in enumerate(((3, 3), (8, 1), (9, 3))):
+            use_on(S, bot, 4 + 2 * i + 30 * k, x, 0, zz, face)
+    S.watch(a, None, *cells_)
+    S.fill(-8, -2, 10, 8, -2, 20, "stone")
+    S.fill(-8, -1, 10, 8, -1, 20, "water")
+    for i, w in enumerate(("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo")):
+        e = S.summon(f"{w}_{'raft' if w == 'bamboo' else 'boat'}", -6.5 + 4 * (i % 4), -0.5, 12.5 + 3 * (i // 4), "NoGravity:0b")
+        S.record(e, "Pos", mode="final", tol=1e-3)
+    give(S, a, "hotbar.0", "bamboo_mosaic_stairs")
+    give(S, a, "hotbar.1", "bamboo_mosaic_slab 2")
+    S.block(-8, 0, 5, "bamboo_mosaic_slab[type=bottom]")
+    hb(S, a, 94, 0)
+    use_on(S, a, 96, -7, -1, 5, 1)
+    hb(S, a, 98, 1)
+    use_on(S, a, 100, -8, 0, 5, 1)
+    S.watch(a, None, S.blk(-7, 0, 5), S.blk(-8, 0, 5))
+
+
+def l3_blks12_leaves(S):
+    """BLKS-12: leaves decay distance and persistence: an oak log with a row of 8 leaves (default distance 7) beside it: every
+    neighbour update lowers the distance (1..6, the 7th and 8th stay 7), a persistent leaf and a leaf placed by the bot
+    (persistent) stay; then the log is removed (distances rise again; decay of the non-persistent leaves at random ticks 3000 is a
+    draw: D1, the persistent ones and the cell states up to the removal compare exactly). Block states per tick."""
+    S.rules(**{**RULES, "random_tick_speed": 3000})
+    floor(S)
+    bot = S.bot("Lv", 0.5, 0, 0.5, yaw=0)
+    S.block(-5, 0, 3, "oak_log[axis=y]")
+    for i in range(8):
+        S.block(-4 + i, 0, 3, "oak_leaves[distance=7,persistent=false]")
+    S.block(-5, 0, 5, "oak_leaves[distance=7,persistent=true]")
+    give(S, bot, "hotbar.0", "oak_leaves 2")
+    hb(S, bot, 3, 0)
+    use_on(S, bot, 5, 3, -1, 5, 1)
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-5 ~ ~3 air", tick=12)
+    pts = [(-4 + i, 0, 3) for i in range(8)] + [(-5, 0, 5), (3, 0, 5)]
+    for pt in pts[:8]:
+        S.watch(bot, None, S.blk(*pt), mode="tick", window=(1, 12))
+        S.watch(bot, None, S.blk(*pt), mode="tick", window=(0, 0),
+                known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pumpkin sends the settled state in the chunk")
+    for pt in pts[8:]:
+        S.watch(bot, None, S.blk(*pt), mode="tick", window=(1, 60))
+        S.watch(bot, None, S.blk(*pt), mode="tick", window=(0, 0),
+                known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pumpkin sends the settled state in the chunk")
+    for pt in pts[:8]:
+        S.watch(bot, None, S.blk(*pt), mode="changed", known=KD1)
 
 
 SCENARIOS = [
@@ -795,6 +867,8 @@ SCENARIOS = [
     ("l3_block12u_composter", l3_block12u_composter, 60),
     ("l3_block12w_harvest_matrix", l3_block12w_harvest_matrix, 230),
     ("l3_block12w_fortune", l3_block12w_fortune, 380),
+    ("l3_blks12_wood_variants", l3_blks12_wood_variants, 110),
+    ("l3_blks12_leaves", l3_blks12_leaves, 60),
     ("l3_block12y_eyeblossom_night", l3_block12y_eyeblossom_night, 100),
     ("l3_block12y_eyeblossom_day", l3_block12y_eyeblossom_day, 100),
     ("l3_block13g_nether_ignition", l3_block13g_nether_ignition, 20),
