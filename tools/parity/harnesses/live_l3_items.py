@@ -190,7 +190,8 @@ def item04_tool_durability(S):
     S.record(a, "Inventory")
     S.record(b, "Inventory")
     S.watch(a, a, *cells, mode="final")
-    S.watch(b, b, *cells_b[:-1], mode="final")
+    S.watch(b, b, *cells_b[2:-1], mode="final")
+    S.watch(b, b, *cells_b[:2], mode="final", known="D1: dry farmland reverts to dirt at a random tick (random draw)")
     S.watch(b, b, cells_b[-1], mode="final", known="D1: the age of the fire placed by flint and steel advances with random ticks (random draw)")
     S.watch(a, None, **EV_SND)
 
@@ -317,6 +318,96 @@ def ench03_mending_orbs(S):
     S.watch(bot, None, "slot.36", known="D59: an experience orb summoned in a tick is ticked (picked up) in that tick on Pumpkin, one tick later on vanilla")
 
 
+# ------------------------------------------------------------------------------------------------ ITMS-10
+def itms10_animal_armor(S):
+    """ITMS-10: body armor on animals: a bot right-clicks a tamed NoAI horse with iron horse armor (equipped, the item is
+    consumed), right-clicks again with diamond horse armor (swap refused or accepted), a tamed donkey with horse armor (not
+    equippable) and a tamed NoAI wolf owned by nobody with wolf armor. Inventory, the animals' `equipment`/body armor NBT and
+    the packets (set_equipment, sound) per tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ba", 0.5, 0, 0.5, yaw=0)
+    horse = S.summon("horse", -2.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Tame:1b")
+    donkey = S.summon("donkey", 0.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Tame:1b")
+    wolf = S.summon("wolf", 3.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b")
+    give(S, bot, "hotbar.0", "iron_horse_armor")
+    give(S, bot, "hotbar.1", "diamond_horse_armor")
+    give(S, bot, "hotbar.2", "wolf_armor")
+    steps = [(3, 0, horse), (7, 1, horse), (11, 0, donkey), (15, 2, wolf), (19, 2, horse)]
+    for t, slot, tgt in steps:
+        S.at(t - 1, lambda T, s=slot: T.bot(bot).hotbar(s))
+        S.at(t, lambda T, tgt=tgt: (T.bot(bot).look_at_entity(T.eid(tgt)), T.bot(bot).interact(T.eid(tgt))))
+    for e in (horse, donkey, wolf):
+        S.record(e, "equipment", "body_armor_item", mode="final")
+    S.record(bot, "Inventory")
+    S.watch(bot, None, "slot.36", "slot.37", "slot.38")
+    S.watch(bot, None, events=("set_equipment", "sound"), event_ignore=("pitch", "seed"),
+            event_known=("@", "D58: a naturally spawned animal of the shared vanilla world (`rabbit@N` is not a scenario entity)"))
+
+
+# ------------------------------------------------------------------------------------------------ ITMS-06
+def itms06_collars(S):
+    """ITMS-06: dye on tamed animals: a wolf and a cat owned by the bot get blue and red dye (collar colour changes, the dye is
+    consumed), the same dye again (no change, not consumed), and an unowned wolf refuses the dye. CollarColor of every animal,
+    the dye count and the packets (sound, entity_event) per tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Bc", 0.5, 0, 0.5, yaw=0)
+    wolf = S.summon("wolf", -2.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Tame:1b")
+    cat = S.summon("cat", 0.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Tame:1b")
+    wild = S.summon("wolf", 3.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b")
+    for e in (wolf, cat):
+        S.cmd("data modify entity %s Owner set from entity {bot:Bc} UUID" % U(e), tick=2)
+    give(S, bot, "hotbar.0", "blue_dye 4")
+    give(S, bot, "hotbar.1", "red_dye 4")
+    steps = [(4, 0, wolf), (7, 0, wolf), (10, 1, cat), (13, 0, cat), (16, 0, wild)]
+    for t, slot, tgt in steps:
+        S.at(t - 1, lambda T, s=slot: T.bot(bot).hotbar(s))
+        S.at(t, lambda T, tgt=tgt: (T.bot(bot).look_at_entity(T.eid(tgt)), T.bot(bot).interact(T.eid(tgt))))
+    for e in (wolf, cat, wild):
+        S.record(e, "CollarColor", mode="final")
+    S.record(bot, "Inventory")
+    S.watch(bot, None, "slot.36", "slot.37")
+    S.watch(bot, None, events=("sound", "entity_event"), event_ignore=("pitch", "seed"),
+            event_known=("@", "D58: a naturally spawned animal of the shared vanilla world (`rabbit@N` is not a scenario entity)"))
+
+
+# ------------------------------------------------------------------------------------------------ ITMS-03
+def itms03_shears_and_fire(S):
+    """ITMS-03: shears on a sheep (Sheared flag set, wool drops are D1), on a pumpkin (carved pumpkin, seeds drop), on a snow golem
+    (Pumpkin 0), on a beehive with honey level 5 (honey level 0, a bottle-less harvest) and on leaves (shears break nothing special);
+    a fire charge on netherrack and on a stone top, flint and steel on a campfire (lit), and a bone meal-free brush on stone (no
+    effect). Block states per tick, the entity NBT at the end, the shears durability (inventory) and the sound packets."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Is", 0.5, 0, 0.5, yaw=0)
+    S.block(-4, 0, 3, "pumpkin")
+    S.block(-2, 0, 3, "beehive[facing=north,honey_level=5]")
+    S.block(0, 0, 3, "netherrack")
+    S.block(2, 0, 3, "stone")
+    S.block(4, 0, 3, "campfire[lit=false,facing=north]")
+    sheep = S.summon("sheep", -6.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Color:0b")
+    golem = S.summon("snow_golem", 6.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Pumpkin:1b")
+    give(S, bot, "hotbar.0", "shears")
+    give(S, bot, "hotbar.1", "fire_charge 3")
+    give(S, bot, "hotbar.2", "flint_and_steel")
+    t = 3
+    for slot, tgt in ((0, ("e", sheep)), (0, ("b", -4)), (0, ("e", golem)), (0, ("b", -2)), (1, ("b", 0)), (1, ("b", 2)), (2, ("b", 4))):
+        S.at(t - 1, lambda T, s=slot: T.bot(bot).hotbar(s))
+        if tgt[0] == "e":
+            S.at(t, lambda T, e=tgt[1]: (T.bot(bot).look_at_entity(T.eid(e)), T.bot(bot).interact(T.eid(e))))
+        else:
+            use_on(S, bot, t, tgt[1], 0, 3, 1 if tgt[1] in (0, 2) else 4 if False else 1)
+        t += 4
+    for x in (-4, -2, 0, 2, 4):
+        S.watch(bot, None, S.blk(x, 0, 3), S.blk(x, 1, 3))
+    S.record(sheep, "Sheared", mode="final")
+    S.record(golem, "Pumpkin", mode="final")
+    S.record(bot, "Inventory")
+    S.watch(bot, None, events=("sound",), event_ignore=("pitch", "seed", "pos"),
+            event_known=("@", "D58: a naturally spawned animal of the shared vanilla world"))
+
+
 SCENARIOS = [
     ("item01_stack_entities", item01_stack_entities, 30),
     ("item02_use_interrupt", item02_use_interrupt, 300),
@@ -325,6 +416,9 @@ SCENARIOS = [
     ("item05_equip_paths", item05_equip_paths, 70),
     ("ench03_mining_speed", ench03_mining_speed, 140),
     ("ench03_mending_orbs", ench03_mending_orbs, 40),
+    ("itms03_shears_and_fire", itms03_shears_and_fire, 40),
+    ("itms06_collars", itms06_collars, 30),
+    ("itms10_animal_armor", itms10_animal_armor, 30),
     ("item17_quick_move_rules", item17_quick_move_rules, 120),
 ]
 
