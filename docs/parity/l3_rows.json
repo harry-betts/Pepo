@@ -163,7 +163,6 @@
   "BLOCK-08n": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)",
   "WORLD-13": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)",
   "MENU-10": "2026-11-24 (batch 4: remote changes, death, distance and dimension change close the menu; all naming scenarios pass)",
-  "MENU-02": "2026-11-24 (batch 4: set-slot, validation, drop, pick block with data pass; hotbar save/load and creative middle-click clone are client-side/`clicks` corpus)",
   "ITMS-03": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
   "ITMS-06": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
   "ITMS-10": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
