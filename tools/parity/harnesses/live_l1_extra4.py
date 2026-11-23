@@ -208,7 +208,8 @@ def mob14e_sculk_catalyst_kill(S):
     S.block(0, 0, 3, "sculk_catalyst")
     z = S.summon("zombie", 1.5, 0, 3.5, f"{NOAI},equipment:{{head:{{id:\"minecraft:stone\",count:1}}}}", tick=0)
     S.cmd(f"kill {_dash(z)}", tick=6)
-    S.watch(bot, None, S.blk(0, 0, 3), mode="shift", shift=1, events=("sound",), event_shift=1, event_ignore=("pitch", "seed", "pos"))
+    S.watch(bot, None, S.blk(0, 0, 3), mode="shift", shift=1, events=("sound",), event_shift=1, event_ignore=("pitch", "seed", "pos"),
+            event_known=("block.sculk.spread", "D1: the number of cursor steps that spread sculk (a step per 2 ticks, up to ~10 steps) draws from the level random: vanilla itself varies between runs (14 to 18 sounds)"))
     P = S.summon("zombie", 5.5, 0, -5.5, f"{NOAI},Health:100f", tick=0)
     S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 "
           "run fill ~-5 ~-1 ~-2 ~5 ~2 ~8 minecraft:air replace minecraft:sculk" % _dash(P), tick=120)
