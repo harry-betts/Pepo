@@ -9,7 +9,7 @@ use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProvide
 use crate::command::suggestion::suggestions::SuggestionsBuilder;
 use crate::entity::EntityBase;
 use crate::net::java::recipe_helper::displayable_dynamic_recipes;
-use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING};
+use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPE_IDS, RECIPES_COOKING, RECIPES_CRAFTING};
 use pumpkin_data::translation;
 use pumpkin_protocol::codec::recipe::DynamicRecipe;
 use pumpkin_protocol::codec::var_int::VarInt;
@@ -38,6 +38,24 @@ fn get_recipe_id(recipe: &DynamicRecipe) -> String {
     )
 }
 
+static ERROR_GIVE_FAILED: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_RECIPE_GIVE_FAILED,
+    "Could not give any recipes",
+);
+static ERROR_TAKE_FAILED: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_RECIPE_TAKE_FAILED,
+    "Could not take any recipes",
+);
+
+/// `minecraft:` namespace for a bare recipe id.
+fn normalized_recipe_id(id: &str) -> String {
+    if id.contains(':') {
+        id.to_string()
+    } else {
+        format!("minecraft:{id}")
+    }
+}
+
 struct RecipeSuggestionProvider;
 
 impl SuggestionProvider for RecipeSuggestionProvider {
@@ -46,12 +64,16 @@ impl SuggestionProvider for RecipeSuggestionProvider {
         context: &CommandContext,
         mut builder: SuggestionsBuilder,
     ) -> SuggestionProviderResult {
+        // vanilla suggests every recipe id of the recipe registry (the built-in ones and the data pack ones)
+        builder = builder.filter_and_suggest_iter(RECIPE_IDS.iter().map(|id| (*id).to_string()));
         if let Some(server) = &context.source.server {
             let recipes = server.recipe_manager.get_dynamic_recipes_internal();
-            for recipe in recipes {
-                let id = get_recipe_id(&recipe);
-                builder = builder.suggest(id);
-            }
+            let extra: Vec<String> = recipes
+                .iter()
+                .map(get_recipe_id)
+                .filter(|id| !RECIPE_IDS.contains(&id.as_str()))
+                .collect();
+            builder = builder.filter_and_suggest_iter(extra);
         }
         builder.build()
     }
@@ -89,6 +111,37 @@ impl CommandExecutor for RecipeGiveExecutor {
                 .cloned()
                 .collect::<Vec<_>>()
         };
+
+        // a built-in recipe (the generated tables carry no per-recipe object here, only the id list): the recipe book
+        // is id based, so unlock it directly (vanilla `RecipeCommand.giveRecipes`: fails when nothing was new)
+        let static_id = normalized_recipe_id(&recipe_str);
+        if !is_all && matching_recipes.is_empty() && RECIPE_IDS.contains(&static_id.as_str()) {
+            let mut newly = 0usize;
+            for player in &targets {
+                newly += player.award_recipes([static_id.as_str()]);
+            }
+            if newly == 0 {
+                return Err(ERROR_GIVE_FAILED.create_without_context());
+            }
+            let msg = if targets.len() == 1 {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
+                    [TextComponent::text("1".to_string()), targets[0].get_display_name()],
+                )
+            } else {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
+                    [
+                        TextComponent::text("1".to_string()),
+                        TextComponent::text(targets.len().to_string()),
+                    ],
+                )
+            };
+            context.source.send_feedback(msg, true);
+            return Ok(newly as i32);
+        }
 
         if !is_all && matching_recipes.is_empty() {
             return Err(ERROR_RECIPE_NOT_FOUND
@@ -187,6 +240,41 @@ impl CommandExecutor for RecipeTakeExecutor {
                 })
                 .collect()
         };
+
+        let static_id = normalized_recipe_id(&recipe_str);
+        if !is_all && recipe_ids_to_remove.is_empty() && RECIPE_IDS.contains(&static_id.as_str()) {
+            let mut taken = 0usize;
+            for player in &targets {
+                let mut book = player
+                    .recipe_book
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if book.remove(&static_id) {
+                    taken += 1;
+                }
+            }
+            if taken == 0 {
+                return Err(ERROR_TAKE_FAILED.create_without_context());
+            }
+            let msg = if targets.len() == 1 {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
+                    [TextComponent::text("1".to_string()), targets[0].get_display_name()],
+                )
+            } else {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
+                    [
+                        TextComponent::text("1".to_string()),
+                        TextComponent::text(targets.len().to_string()),
+                    ],
+                )
+            };
+            context.source.send_feedback(msg, true);
+            return Ok(taken as i32);
+        }
 
         if recipe_ids_to_remove.is_empty() {
             return Err(ERROR_RECIPE_NOT_FOUND

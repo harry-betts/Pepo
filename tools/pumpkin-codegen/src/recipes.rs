@@ -720,12 +720,15 @@ pub fn build() -> TokenStream {
     }
 
     let mut crafting_recipes = Vec::new();
+    let mut crafting_recipe_ids: Vec<String> = Vec::new();
     let mut cooking_recipes = Vec::new();
     let mut stonecutting_recipes = Vec::new();
     let mut smithing_trim_recipes = Vec::new();
     let mut smithing_transform_recipes = Vec::new();
 
     let special_recipes = special_recipe_tokens(&dir);
+    // every recipe file name = every vanilla recipe id (`/recipe give|take` and its suggestions)
+    let all_recipe_ids: Vec<String> = recipes_assets.keys().cloned().collect();
 
     for (recipe_id, recipe) in recipes_assets {
         match recipe {
@@ -750,18 +753,22 @@ pub fn build() -> TokenStream {
                 cooking_recipes.push(campfire_token);
             }
             RecipeTypes::CraftingShaped(recipe) => {
+                crafting_recipe_ids.push(recipe_id.clone());
                 crafting_recipes.push(recipe.to_token_stream());
             }
             RecipeTypes::CraftingShapeless(recipe) => {
+                crafting_recipe_ids.push(recipe_id.clone());
                 crafting_recipes.push(recipe.to_token_stream());
             }
             RecipeTypes::CraftingTransmute(recipe) => {
                 // map_cloning has an empty result (the input map is copied): it lives in RECIPES_SPECIAL
                 if recipe_id != "minecraft:map_cloning" {
+                    crafting_recipe_ids.push(recipe_id.clone());
                     crafting_recipes.push(recipe.to_token_stream());
                 }
             }
             RecipeTypes::CraftingDecoratedPot(recipe) => {
+                crafting_recipe_ids.push(recipe_id.clone());
                 crafting_recipes.push(recipe.to_token_stream());
             }
             RecipeTypes::Smelting(recipe) => {
@@ -811,6 +818,12 @@ pub fn build() -> TokenStream {
         use crate::tag::Taggable;
         use crate::item::Item;
         use serde::{Serialize, Deserialize};
+
+        /// Every vanilla recipe id (the file names of the 26.x recipe data pack, sorted), `/recipe give|take` and its suggestions
+        pub static RECIPE_IDS: &[&str] = &[#(#all_recipe_ids),*];
+
+        /// The recipe id of every entry of `RECIPES_CRAFTING` (same order): a data pack recipe with a built-in id replaces it
+        pub static CRAFTING_RECIPE_IDS: &[&str] = &[#(#crafting_recipe_ids),*];
 
         #[derive(Clone, Debug, Serialize)]
         pub enum CraftingRecipeTypes {

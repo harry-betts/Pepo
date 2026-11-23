@@ -20,7 +20,7 @@ use std::any::Any;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
-use super::recipe_provider::{GenericRecipe, RecipeProvider};
+use super::recipe_provider::{GenericRecipe, RecipeProvider, effective_dynamic_recipes, split_recipe_id};
 use super::recipes::{RecipeFinderScreenHandler, RecipeInputInventory};
 use crate::crafting::crafting_inventory::CraftingInventory;
 use crate::player::player_inventory::PlayerInventory;
@@ -43,7 +43,7 @@ use pumpkin_data::data_component_impl::{MapIdImpl, MapPostProcessingImpl};
 use pumpkin_data::enchantment::Enchantment;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
-    CraftingRecipeTypes, RECIPES_CRAFTING, RECIPES_SPECIAL, RecipeIngredientTypes,
+    CRAFTING_RECIPE_IDS, CraftingRecipeTypes, RECIPES_CRAFTING, RECIPES_SPECIAL, RecipeIngredientTypes,
     RecipeResultStruct, SpecialRecipeKind,
 };
 use pumpkin_data::screen::WindowType;
@@ -526,7 +526,17 @@ pub fn match_crafting_recipe(
     let input_width = bottom_x + 1 - top_x;
     let input_height = bottom_y + 1 - top_y;
 
-    for recipe in RECIPES_CRAFTING {
+    // a data pack recipe with a built-in recipe's id replaces it (ITEM-08g), whatever its recipe type
+    let all_dynamic = provider.map(RecipeProvider::get_dynamic_recipes).unwrap_or_default();
+    let (_, overridden) = effective_dynamic_recipes(&all_dynamic);
+    for (recipe_index, recipe) in RECIPES_CRAFTING.iter().enumerate() {
+        if !overridden.is_empty()
+            && CRAFTING_RECIPE_IDS
+                .get(recipe_index)
+                .is_some_and(|id| overridden.contains(split_recipe_id(id).1))
+        {
+            continue;
+        }
         if let Some(result) = recipe_matches(
             GenericRecipe::Vanilla(recipe),
             input_height,
