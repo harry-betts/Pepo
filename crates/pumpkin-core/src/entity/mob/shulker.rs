@@ -445,7 +445,8 @@ impl Goal for ShulkerAttackGoal {
 
         let cooldown = self.attack_cooldown.fetch_sub(1, Ordering::Relaxed) - 1;
         if cooldown <= 0 {
-            let new_cd = 20 + mob.get_random().random_range(0..5) * 10;
+            // vanilla `ShulkerAttackGoal.tick`: `20 + random.nextInt(10) * 20 / 2`
+            let new_cd = 20 + mob.get_random().random_range(0..10) * 10;
             self.attack_cooldown.store(new_cd, Ordering::Relaxed);
 
             let world = entity.world.load();
