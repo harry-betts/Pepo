@@ -583,6 +583,11 @@ pub fn place_template_at_pivot(
         })
         .collect();
     order.sort_unstable();
+    // vanilla `StructurePlaceSettings.getRandomPalette` always draws `nextInt(palettes.size())` from the settings random
+    // before the processors run, also for a single palette (one `next(31)` step of the legacy random)
+    if integrity < 1.0 {
+        random.next_bounded_i32(1);
+    }
     for (_, _, _, _, idx) in order {
         let block = &template.blocks[idx];
         // the processor sees every template block (also the structure blocks and voids placement drops later)

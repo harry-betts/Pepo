@@ -38,6 +38,39 @@ fn get_recipe_id(recipe: &DynamicRecipe) -> String {
     )
 }
 
+/// Vanilla `Recipe.isSpecial()` recipes: `ServerRecipeBook.addRecipes` never adds them to the book (banner duplication, book cloning,
+/// firework rocket/star/star fade, map extending, repair item, shield decoration and the decorated pot).
+fn is_special_recipe(id: &str) -> bool {
+    use pumpkin_data::recipes::{RECIPES_SPECIAL, SpecialRecipeKind as K};
+    let id = normalized_recipe_id(id);
+    id == "minecraft:decorated_pot"
+        || RECIPES_SPECIAL.iter().any(|r| {
+            r.recipe_id == id
+                && matches!(
+                    r.kind,
+                    K::BannerDuplicate
+                        | K::BookCloning
+                        | K::FireworkRocket
+                        | K::FireworkStar
+                        | K::FireworkStarFade
+                        | K::MapExtending
+                        | K::RepairItem
+                        | K::ShieldDecoration
+                )
+        })
+}
+
+/// Number of recipe-book display entries of a recipe: the result of `/recipe give|take` is the size of the display list
+/// `ServerRecipeBook.addRecipes` / `removeRecipes` build (one entry per recipe, two for the dye and imbue recipes, measured
+/// 2026-11-24: 1746 entries for the 1739 recipes of the book).
+fn recipe_display_count(id: &str) -> usize {
+    match id.strip_prefix("minecraft:").unwrap_or(id) {
+        "leather_helmet_dyed" | "leather_chestplate_dyed" | "leather_leggings_dyed" | "leather_boots_dyed"
+        | "leather_horse_armor_dyed" | "wolf_armor_dyed" | "tipped_arrow" => 2,
+        _ => 1,
+    }
+}
+
 static ERROR_GIVE_FAILED: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_RECIPE_GIVE_FAILED,
     "Could not give any recipes",
@@ -117,8 +150,10 @@ impl CommandExecutor for RecipeGiveExecutor {
         let static_id = normalized_recipe_id(&recipe_str);
         if !is_all && matching_recipes.is_empty() && RECIPE_IDS.contains(&static_id.as_str()) {
             let mut newly = 0usize;
-            for player in &targets {
-                newly += player.award_recipes([static_id.as_str()]);
+            if !is_special_recipe(&static_id) {
+                for player in &targets {
+                    newly += player.award_recipes([static_id.as_str()]);
+                }
             }
             if newly == 0 {
                 return Err(ERROR_GIVE_FAILED.create_without_context());
@@ -140,12 +175,69 @@ impl CommandExecutor for RecipeGiveExecutor {
                 )
             };
             context.source.send_feedback(msg, true);
-            return Ok(newly as i32);
+            return Ok((newly * recipe_display_count(&static_id)) as i32);
         }
 
         if !is_all && matching_recipes.is_empty() {
             return Err(ERROR_RECIPE_NOT_FOUND
                 .create_without_context(TextComponent::text(recipe_str.clone())));
+        }
+
+        // vanilla `RecipeCommand.giveRecipes` with `*`: every recipe of the manager except the smithing trim recipes
+        // (which have no recipe-book entry); the result is the number of recipes that were new to the players
+        if is_all {
+            let mut ids: Vec<String> = RECIPE_IDS
+                .iter()
+                .filter(|id| !is_special_recipe(id))
+                .map(|id| (*id).to_string())
+                .collect();
+            for r in &matching_recipes {
+                let id = get_recipe_id(r);
+                if !id.is_empty() {
+                    ids.push(id);
+                }
+            }
+            let recipe_count = RECIPE_IDS.len() + matching_recipes.len();
+            let mut result = 0usize;
+            for player in &targets {
+                let fresh: Vec<&str> = {
+                    let book = player
+                        .recipe_book
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    ids.iter()
+                        .map(String::as_str)
+                        .filter(|id| !book.contains(id))
+                        .collect()
+                };
+                result += fresh.iter().map(|id| recipe_display_count(id)).sum::<usize>();
+                player.award_recipes(fresh);
+            }
+            if result == 0 {
+                return Err(ERROR_GIVE_FAILED.create_without_context());
+            }
+            let packet = CRecipeBookAdd::new(false, &matching_recipes);
+            for player in &targets {
+                player.try_send_client_packet(&packet);
+            }
+            let msg = if targets.len() == 1 {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
+                    [TextComponent::text(recipe_count.to_string()), targets[0].get_display_name()],
+                )
+            } else {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
+                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
+                    [
+                        TextComponent::text(recipe_count.to_string()),
+                        TextComponent::text(targets.len().to_string()),
+                    ],
+                )
+            };
+            context.source.send_feedback(msg, true);
+            return Ok(result as i32);
         }
 
         let recipe_count = matching_recipes.len();
@@ -241,6 +333,45 @@ impl CommandExecutor for RecipeTakeExecutor {
                 .collect()
         };
 
+        // vanilla `RecipeCommand.takeRecipes` with `*`: the result is the number of recipes the players actually knew
+        if is_all {
+            let shown = RECIPE_IDS.len() + all_recipes.len();
+            let mut taken = 0usize;
+            for player in &targets {
+                let mut book = player
+                    .recipe_book
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                taken += book.known_ids().iter().map(|id| recipe_display_count(id)).sum::<usize>();
+                book.clear();
+            }
+            if taken == 0 {
+                return Err(ERROR_TAKE_FAILED.create_without_context());
+            }
+            let packet = CRecipeBookRemove::new(&recipe_ids_to_remove);
+            for player in &targets {
+                player.try_send_client_packet(&packet);
+            }
+            let msg = if targets.len() == 1 {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
+                    [TextComponent::text(shown.to_string()), targets[0].get_display_name()],
+                )
+            } else {
+                TextComponent::translate_cross(
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
+                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
+                    [
+                        TextComponent::text(shown.to_string()),
+                        TextComponent::text(targets.len().to_string()),
+                    ],
+                )
+            };
+            context.source.send_feedback(msg, true);
+            return Ok(taken as i32);
+        }
+
         let static_id = normalized_recipe_id(&recipe_str);
         if !is_all && recipe_ids_to_remove.is_empty() && RECIPE_IDS.contains(&static_id.as_str()) {
             let mut taken = 0usize;
@@ -273,7 +404,7 @@ impl CommandExecutor for RecipeTakeExecutor {
                 )
             };
             context.source.send_feedback(msg, true);
-            return Ok(taken as i32);
+            return Ok((taken * recipe_display_count(&static_id)) as i32);
         }
 
         if recipe_ids_to_remove.is_empty() {
