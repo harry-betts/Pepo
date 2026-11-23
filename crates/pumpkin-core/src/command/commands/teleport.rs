@@ -84,6 +84,15 @@ fn arm_relatives(target: &Arc<dyn EntityBase>, flags: Vec<pumpkin_protocol::Posi
     }
 }
 
+/// Vanilla `Entity.teleportTo`: a passenger leaves its vehicle before the teleport (its passengers travel with it).
+fn dismount_for_teleport(entity: &Arc<dyn EntityBase>) {
+    if let Some(vehicle) = entity.get_entity().get_vehicle() {
+        vehicle
+            .get_entity()
+            .remove_passenger_before_teleport(entity.get_entity().entity_id);
+    }
+}
+
 /// Vanilla `Entity.lookAt(anchor, target)`: `Mth.atan2` and the `57.2957763671875` degree factor.
 fn yaw_pitch_facing_position(
     looking_from: &Vector3<f64>,
@@ -128,7 +137,8 @@ impl CommandExecutor for SelfToPosExecutor {
         let yaw = entity.get_entity().yaw.load();
         let pitch = entity.get_entity().pitch.load();
         let world = context.source.world();
-        entity.teleport(pos, Some(yaw), Some(pitch), world.clone());
+        dismount_for_teleport(&entity);
+        entity.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
 
         context.source.send_feedback(
             TextComponent::translate_cross(
@@ -165,7 +175,8 @@ impl CommandExecutor for SelfToEntityExecutor {
             return Err(ERROR_INVALID_POSITION.create_without_context());
         }
 
-        entity.teleport(pos, Some(yaw), Some(pitch), world);
+        dismount_for_teleport(&entity);
+        entity.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world);
 
         context.source.send_feedback(
             TextComponent::translate_cross(
@@ -200,7 +211,8 @@ impl CommandExecutor for EntitiesToEntityExecutor {
         }
 
         for target in &targets {
-            target.teleport(pos, Some(yaw), Some(pitch), world.clone());
+            dismount_for_teleport(&target);
+            target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -238,7 +250,8 @@ impl CommandExecutor for EntitiesToPosExecutor {
             let yaw = target.get_entity().yaw.load();
             let pitch = target.get_entity().pitch.load();
             arm_relatives(target, relative_flags(&location, None));
-            target.teleport(pos, Some(yaw), Some(pitch), world.clone());
+            dismount_for_teleport(&target);
+            target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -284,7 +297,8 @@ impl CommandExecutor for EntitiesToPosWithRotationExecutor {
 
         for target in &targets {
             arm_relatives(target, relative_flags(&location, Some(&rotation)));
-            target.teleport(pos, Some(yaw), Some(pitch), world.clone());
+            dismount_for_teleport(&target);
+            target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -334,7 +348,8 @@ impl CommandExecutor for EntitiesToPosFacingPosExecutor {
             let looking_from = Vector3::new(pos.x, pos.y + eye_offset, pos.z);
             let (yaw, pitch) = yaw_pitch_facing_position(&looking_from, &facing_pos);
             arm_relatives(target, relative_flags(&location, None));
-            target.teleport(pos, Some(yaw), Some(pitch), world.clone());
+            dismount_for_teleport(&target);
+            target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -392,7 +407,8 @@ impl CommandExecutor for EntitiesToPosFacingEntityExecutor {
             let looking_from = Vector3::new(pos.x, pos.y + eye_offset, pos.z);
             let (yaw, pitch) = yaw_pitch_facing_position(&looking_from, &facing_pos);
             arm_relatives(target, relative_flags(&location, None));
-            target.teleport(pos, Some(yaw), Some(pitch), world.clone());
+            dismount_for_teleport(&target);
+            target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
         }
 
         let (key, target_arg) = success_key_and_arg(

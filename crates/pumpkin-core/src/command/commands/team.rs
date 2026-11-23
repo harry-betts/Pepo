@@ -374,7 +374,9 @@ impl CommandExecutor for TeamLeaveExecutor {
 
         context.source.send_feedback(msg, true);
 
-        Ok(count)
+        // vanilla `CommandResponseTracker`: the result is the number of holders that were actually removed from a team
+        let _ = count;
+        Ok(removed_count)
     }
 }
 

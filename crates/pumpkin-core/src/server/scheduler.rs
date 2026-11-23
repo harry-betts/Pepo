@@ -67,6 +67,13 @@ impl ScheduledFunctionQueue {
                 queue.push(event);
             }
         }
+        // vanilla `TimerQueue.schedule`: an event with the same id at the same trigger time is not queued twice
+        if queue
+            .iter()
+            .any(|event| event.id == id && event.trigger_tick == trigger_tick)
+        {
+            return;
+        }
         let sequence = self
             .next_sequence
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
