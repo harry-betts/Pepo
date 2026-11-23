@@ -4112,27 +4112,6 @@ impl LivingEntity {
                     }
                 }
 
-                // vanilla `blockUsingItem` -> `blockedByItem`: a blocked non-projectile melee attacker is pushed back
-                if !damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_PROJECTILE)
-                    && let Some(attacker) = source.filter(|s| s.get_living_entity().is_some())
-                {
-                    let attacker_entity = attacker.get_entity();
-                    let attacker_pos = attacker_entity.pos.load();
-                    let (dx, dz) = (player_pos.x - attacker_pos.x, player_pos.z - attacker_pos.z);
-                    let handled_by_mob = attacker.get_mob().is_some_and(|mob| {
-                        mob.mob_knockback(f64::from(0.5_f32), dx, dz, Some(&self.entity), amount, false)
-                    });
-                    if !handled_by_mob && let Some(living) = attacker.get_living_entity() {
-                        let resistance = living.get_attribute_value(&Attributes::KNOCKBACK_RESISTANCE);
-                        attacker_entity.apply_knockback(
-                            knockback_after_resistance(f64::from(0.5_f32), resistance),
-                            dx,
-                            dz,
-                            Some(&self.entity),
-                        );
-                    }
-                }
-
                 amount = 0.0;
                 fully_blocked = true;
             }

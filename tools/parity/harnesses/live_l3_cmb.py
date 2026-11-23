@@ -472,7 +472,7 @@ def cmb06_spear_matrix(S):
         S.at(45, lambda T, b=b, z=z: (T.bot(b).look_at_entity(T.eid(z)), T.bot(b).player_action(8)))
         S.record(z, "Health", "HurtTime", "Motion")
         S.record(b, "Inventory", mode="final")
-    S.watch(obs, None, events=("damage_event", "animate", "entity_event"))
+    S.watch(obs, None, events=("damage_event", "animate"))   # (no entity_event: natural rabbits of the vanilla terrain reach the observer, D58)
 
 
 # ------------------------------------------------------------------------------------------------ CMB-07
@@ -501,7 +501,7 @@ def cmb07_shield_matrix(S):
         S.cmd(f"damage {{bot:Sm{i}}} {amount} {cmds[k]}", tick=20)
         S.cmd(f"damage {{bot:Sm{i}}} {amount} {cmds[k]}", tick=45)
         S.record(b, "Health", "equipment")
-        if k in ("mob_front", "mob_light"):      # vanilla `blockUsingShield`: the blocked melee attacker is knocked back
+        if k in ("mob_front", "mob_light"):      # the blocked melee attacker (an invulnerable NoAI zombie) is not pushed back on vanilla either
             S.record(front, "Motion")
         S.watch(b, None, "health", events=("cooldown",))
         S.watch(b, None, events=("damage_event",), event_self=True)
