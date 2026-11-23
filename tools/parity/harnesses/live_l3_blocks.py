@@ -800,10 +800,13 @@ def l3_blks12_wood_variants(S):
         for k, (zz, face) in enumerate(((3, 3), (8, 1), (9, 3))):
             use_on(S, bot, 4 + 2 * i + 30 * k, x, 0, zz, face)
     S.watch(a, None, *cells_)
-    S.fill(-8, -2, 10, 8, -2, 20, "stone")
-    S.fill(-8, -1, 10, 8, -1, 20, "water")
+    S.fill(-8, -2, 10, 8, -2, 24, "stone")
+    S.fill(-8, -1, 10, 8, -1, 24, "water")
     for i, w in enumerate(("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo")):
         e = S.summon(f"{w}_{'raft' if w == 'bamboo' else 'boat'}", -6.5 + 4 * (i % 4), -0.5, 12.5 + 3 * (i // 4), "NoGravity:0b")
+        S.record(e, "Pos", mode="final", tol=1e-3)
+    for i in range(3):                     # overlapping boats push each other apart (`AbstractBoat.tick` push)
+        e = S.summon("oak_boat", -1.5 + i * 0.9, -0.5, 22.5, "NoGravity:0b")
         S.record(e, "Pos", mode="final", tol=1e-3)
     give(S, a, "hotbar.0", "bamboo_mosaic_stairs")
     give(S, a, "hotbar.1", "bamboo_mosaic_slab 2")

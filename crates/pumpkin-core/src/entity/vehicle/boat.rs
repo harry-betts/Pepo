@@ -386,6 +386,17 @@ impl EntityBase for BoatEntity {
             self.vehicle.entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
         }
 
+        // vanilla `AbstractBoat.tick`: every pushable entity in the box inflated by (0.2, -0.01, 0.2) is pushed apart
+        // (`this.push(entity)`; mob boarding is not modelled)
+        let own_id = self.vehicle.entity.entity_id;
+        let push_box = self.vehicle.entity.bounding_box.load().expand(0.200_000_002_98, -0.009_999_999_776_482_582, 0.200_000_002_98);
+        for other in self.vehicle.entity.world.load().get_all_at_box(&push_box) {
+            if other.get_entity().entity_id == own_id || other.is_spectator() || !other.is_pushable() {
+                continue;
+            }
+            caller.push(other.as_ref());
+        }
+
         let underwater = self.ticks_underwater.load();
         if self.vehicle.entity.touching_water.load(Ordering::Relaxed) {
             self.ticks_underwater.store((underwater + 1.0).min(60.0));

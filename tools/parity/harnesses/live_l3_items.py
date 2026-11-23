@@ -438,24 +438,29 @@ def itms03_compass_clock_map(S):
 
 # ------------------------------------------------------------------------------------------------ ENCH-03 fishing
 def ench03_lure_luck(S):
-    """ENCH-03: lure and luck of the sea: two bots cast a fishing rod (lure III + luck of the sea III, and a plain rod) into a 7x7 pool
-    and reel in after 480 ticks. The bite time and the catch are random draws (D1): the bobber's presence is compared per tick
-    (cast tick, removed at the reel) and the number of catches/xp as a final value known as D1."""
+    """ENCH-03: lure and luck of the sea, verified as a distribution (D1): five bots with a lure V + luck of the sea III rod and five
+    with a plain rod cast into a 7x7 pool at tick 5 and reel in at tick 150 (the lure-reduced bite wait is at most ~100 ticks, the
+    plain wait is 100..600: about 5 % of the plain rods catch something). One probe per bot reads the number of items in its
+    inventory (`clear <bot> * 0`: the rod plus the catch) at tick 160; the bobber's presence is compared per tick for the first
+    bot of each group. A chance difference of one bot between the servers is the D1 sampling error of the plain group."""
     S.rules(**RULES)
     floor(S)
-    S.fill(-3, -2, 4, 3, -2, 10, "stone")
-    S.fill(-3, -1, 4, 3, -1, 10, "water")
-    a = S.bot("Fa", -1.5, 0, 0.5, pitch=40)
-    b = S.bot("Fb", 1.5, 0, 0.5, pitch=40)
-    give(S, a, "hotbar.0", "fishing_rod[enchantments={lure:3,luck_of_the_sea:3}]")
-    give(S, b, "hotbar.0", "fishing_rod")
-    for bot in (a, b):
-        S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
-        S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
-        S.at(485, lambda T, bot=bot: T.bot(bot).use_item())
-        S.watch(bot, "fishing_bobber#1", "present", mode="seq")
-        S.record(bot, "Inventory", "XpTotal", mode="final", known=D1_FISH)
-    S.watch(a, None, "slot.36", mode="final", known=D1_FISH)
+    S.fill(-5, -2, 4, 5, -2, 10, "stone")
+    S.fill(-5, -1, 4, 5, -1, 10, "water")
+    probes = []
+    for g, (rod, n) in enumerate((("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "L"), ("fishing_rod", "P"))):
+        for k in range(5):
+            bot = S.bot(f"F{n}{k}", -4.5 + 2 * k, 0, -1.5 - g * 2, pitch=60 - 8 * g)
+            give(S, bot, "hotbar.0", rod)
+            S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
+            S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
+            S.at(150, lambda T, bot=bot: T.bot(bot).use_item())
+            if k == 0:
+                S.watch(bot, "fishing_bobber#1", "present", mode="seq")
+            pr = S.summon("zombie", -6.5 + 2 * (g * 5 + k) % 14, 0, 15.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+            S.cmd(f"execute store result entity {U(pr)} AbsorptionAmount float 1 run clear {{bot:F{n}{k}}} * 0", tick=160)
+            S.record(pr, "AbsorptionAmount", mode="final", known=(D1_FISH if g == 1 else ""))
+
 
 
 SCENARIOS = [
@@ -466,7 +471,7 @@ SCENARIOS = [
     ("item05_equip_paths", item05_equip_paths, 70),
     ("ench03_mining_speed", ench03_mining_speed, 140),
     ("ench03_mending_orbs", ench03_mending_orbs, 40),
-    ("ench03_lure_luck", ench03_lure_luck, 500),
+    ("ench03_lure_luck", ench03_lure_luck, 175),
     ("itms03_shears_and_fire", itms03_shears_and_fire, 40),
     ("itms03_compass_clock_map", itms03_compass_clock_map, 40),
     ("itms06_collars", itms06_collars, 30),
