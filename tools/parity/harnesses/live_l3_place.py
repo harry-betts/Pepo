@@ -67,8 +67,25 @@ def cmd01_place_structure_templates(S):
     S.rules(**{**RULES, "time": 18003})
     S.extent = (-32, -32, 32, 32)
     S.bot("Pt", 0.5, 0, 0.5)
-    _place(S, "tpl", "place structure minecraft:shipwreck {x} 70 {z}", ["oak_planks", "spruce_planks", "dark_oak_planks", "oak_log", "chest", "oak_stairs", "oak_slab", "oak_fence"], 160, 160)
+    _place(S, "tpl", "place structure minecraft:shipwreck {x} 70 {z}", ["oak_planks", "spruce_planks", "dark_oak_planks", "oak_log", "chest", "oak_stairs", "oak_slab", "oak_fence"], 288, -288)
     S2 = S
+
+
+def cmd01_place_structure_shipwreck_b(S):
+    """CMD-01: a second and third shipwreck spot (other chunk seeds pick other templates, rotations and palettes)."""
+    S.rules(**{**RULES, "time": 18005})
+    S.extent = (-32, -32, 32, 32)
+    S.bot("Ps", 0.5, 0, 0.5)
+    blocks = ["oak_planks", "spruce_planks", "birch_planks", "jungle_planks", "dark_oak_planks", "oak_log", "chest", "oak_stairs", "spruce_stairs", "oak_slab", "oak_fence", "oak_trapdoor"]
+    _place(S, "swa", "place structure minecraft:shipwreck {x} 70 {z}", blocks, 224, -160)
+
+
+def cmd01_place_structure_shipwreck_c(S):
+    S.rules(**{**RULES, "time": 18006})
+    S.extent = (-32, -32, 32, 32)
+    S.bot("Pw", 0.5, 0, 0.5)
+    blocks = ["oak_planks", "spruce_planks", "birch_planks", "jungle_planks", "dark_oak_planks", "oak_log", "chest", "oak_stairs", "spruce_stairs", "oak_slab", "oak_fence", "oak_trapdoor"]
+    _place(S, "swb", "place structure minecraft:shipwreck {x} 70 {z}", blocks, -224, 224)
 
 
 def cmd01_place_structure_ruined_portal(S):
@@ -80,6 +97,8 @@ def cmd01_place_structure_ruined_portal(S):
 
 SCENARIOS = [
     ("cmd01_place_structure_templates", cmd01_place_structure_templates, 30),
+    ("cmd01_place_structure_shipwreck_b", cmd01_place_structure_shipwreck_b, 30),
+    ("cmd01_place_structure_shipwreck_c", cmd01_place_structure_shipwreck_c, 30),
     ("cmd01_place_structure_ruined_portal", cmd01_place_structure_ruined_portal, 30),
     ("cmd01_place_structure_desert_pyramid", cmd01_place_structure_desert_pyramid, 30),
     ("cmd01_place_structure_swamp_hut", cmd01_place_structure_swamp_hut, 30),

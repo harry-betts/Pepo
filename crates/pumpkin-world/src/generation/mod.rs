@@ -16,6 +16,7 @@ pub mod proto_chunk;
 pub(crate) mod proto_blocks;
 pub mod proto_chunk_test;
 pub mod rule;
+pub mod scratch_region;
 pub mod structure;
 mod surface;
 

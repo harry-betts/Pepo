@@ -308,8 +308,34 @@ impl StructurePieceBase for ShipwreckPiece {
         // Place non-marker blocks
         let box_limit = self.piece.bounding_box;
         let mut placed = std::collections::HashSet::new();
-        for block in &self.template.blocks {
-            let palette_entry = &self.template.palette[block.state as usize];
+        // vanilla `StructurePlaceSettings.getRandomPalette`: every shipwreck template has eight palettes (one per wood
+        // type), picked by `nextInt(n)` of a random seeded with `Mth.getSeed(templatePosition)`
+        let palettes = self.template.palettes();
+        let palette_index = if palettes.len() > 1 {
+            LegacyRand::from_seed(hash_block_pos(
+                self.template_position.x,
+                self.template_position.y,
+                self.template_position.z,
+            ) as u64)
+            .next_bounded_i32(palettes.len() as i32) as usize
+        } else {
+            0
+        };
+        let chosen: Vec<(Vector3<i32>, &crate::generation::structure::template::PaletteEntry, Option<&NbtCompound>)> =
+            if palettes.len() > 1 {
+                palettes[palette_index]
+                    .blocks()
+                    .iter()
+                    .map(|b| (b.pos, &b.state, b.nbt.as_ref()))
+                    .collect()
+            } else {
+                self.template
+                    .blocks
+                    .iter()
+                    .map(|b| (b.pos, &self.template.palette[b.state as usize], b.nbt.as_ref()))
+                    .collect()
+            };
+        for &(block_pos, palette_entry, block_nbt) in &chosen {
 
             if palette_entry.name == "minecraft:structure_block"
                 || palette_entry.name == "minecraft:air"
@@ -320,7 +346,7 @@ impl StructurePieceBase for ShipwreckPiece {
             }
 
             let rel_pos = StructureTemplate::transform_block_pos(
-                block.pos,
+                block_pos,
                 Mirror::None,
                 self.rotation,
                 PIVOT,
@@ -360,7 +386,7 @@ impl StructurePieceBase for ShipwreckPiece {
             let final_block = pumpkin_data::Block::from_id(state.id.to_block_id());
             let block_entity_id =
                 crate::generation::structure::template::get_block_entity_id(final_block.name);
-            if block.nbt.is_some() || block_entity_id.is_some() {
+            if block_nbt.is_some() || block_entity_id.is_some() {
                 let fallback_id = block_entity_id.unwrap_or(final_block.name);
                 let mut placed_nbt = NbtCompound::new();
 
@@ -369,7 +395,7 @@ impl StructurePieceBase for ShipwreckPiece {
                 placed_nbt.put_int("y", world_pos.y);
                 placed_nbt.put_int("z", world_pos.z);
 
-                if let Some(template_nbt) = &block.nbt {
+                if let Some(template_nbt) = block_nbt {
                     for (key, value) in &template_nbt.child_tags {
                         if key.as_ref() != "x"
                             && key.as_ref() != "y"
