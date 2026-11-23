@@ -228,6 +228,11 @@ impl Animal for AxolotlEntity {
 }
 
 impl Mob for AxolotlEntity {
+    /// Vanilla `Axolotl.getMaxAirSupply`: 6000 ticks.
+    fn mob_max_air_supply(&self) -> i32 {
+        6000
+    }
+
     fn as_ageable(&self) -> Option<&dyn AgeableMob> {
         Some(self)
     }
