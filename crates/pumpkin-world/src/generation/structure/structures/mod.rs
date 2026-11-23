@@ -106,6 +106,8 @@ pub struct StructurePiece {
     pub mirror: Mirror,
     pub rotation: Rotation,
     pub chain_length: u32,
+    /// Blocks `add_block` must not overwrite (vanilla `MineShaftPiece.canBeReplaced`).
+    pub protected_blocks: Option<[&'static Block; 4]>,
 }
 
 impl StructurePiece {
@@ -122,6 +124,7 @@ impl StructurePiece {
             mirror: Mirror::None,
             rotation: Rotation::None,
             chain_length,
+            protected_blocks: None,
         }
     }
 
@@ -439,6 +442,13 @@ impl StructurePiece {
         if !box_limit.contains_pos(&block_pos) {
             trace!("Structure out of bounds");
             return;
+        }
+
+        if let Some(protected) = &self.protected_blocks {
+            let current = world.get_block_state(&block_pos).to_block();
+            if protected.iter().any(|b| *b == current) {
+                return;
+            }
         }
 
         // Apply Mirror and Rotation

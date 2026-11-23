@@ -56,6 +56,20 @@ impl MineshaftType {
         }
     }
 
+    /// Vanilla `MineShaftPiece.canBeReplaced`: planks, wood, fence and chain are never overwritten by `placeBlock`.
+    #[must_use]
+    pub const fn protected_blocks(self) -> [&'static Block; 4] {
+        match self {
+            Self::Normal => [&Block::OAK_PLANKS, &Block::OAK_LOG, &Block::OAK_FENCE, &Block::IRON_CHAIN],
+            Self::Mesa => [
+                &Block::DARK_OAK_PLANKS,
+                &Block::DARK_OAK_LOG,
+                &Block::DARK_OAK_FENCE,
+                &Block::IRON_CHAIN,
+            ],
+        }
+    }
+
     #[must_use]
     pub const fn fence_block(self) -> &'static Block {
         match self {
@@ -399,7 +413,12 @@ impl MineShaftRoom {
         let max_z = north + 7 + random.next_bounded_i32(6);
         let bounding_box = BlockBox::new(west, 50, north, max_x, max_y, max_z);
         Self {
-            piece: StructurePiece::new(StructurePieceType::MineshaftRoom, bounding_box, gen_depth),
+            piece: {
+                let mut piece =
+                    StructurePiece::new(StructurePieceType::MineshaftRoom, bounding_box, gen_depth);
+                piece.protected_blocks = Some(shaft_type.protected_blocks());
+                piece
+            },
             shaft_type,
             child_entrance_boxes: Arc::new(Mutex::new(Vec::new())),
         }
@@ -692,6 +711,7 @@ impl MineShaftCorridor {
             gen_depth,
         );
         piece.set_facing(Some(direction));
+        piece.protected_blocks = Some(shaft_type.protected_blocks());
 
         Self {
             piece,
@@ -1482,6 +1502,7 @@ impl MineShaftCrossing {
             gen_depth,
         );
         piece.set_facing(direction);
+        piece.protected_blocks = Some(shaft_type.protected_blocks());
         Self {
             piece,
             shaft_type,
@@ -1874,6 +1895,7 @@ impl MineShaftStairs {
         let mut piece =
             StructurePiece::new(StructurePieceType::MineshaftStairs, bounding_box, gen_depth);
         piece.set_facing(Some(direction));
+        piece.protected_blocks = Some(shaft_type.protected_blocks());
         Self { piece, shaft_type }
     }
 
