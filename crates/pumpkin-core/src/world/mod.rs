@@ -1098,7 +1098,27 @@ impl World {
             tick: VarULong(0),
             ambient: false,
         };
-        self.send_to_tracking_players_and_self_editioned(entity, &je_packet, &be_packet);
+        self.send_mob_effect_packet(entity, &je_packet, &be_packet);
+    }
+
+    /// Vanilla `ServerPlayer.onEffectAdded/onEffectsRemoved` send the effect packet to the player's own connection only; other
+    /// entities' effects go to everyone tracking them.
+    fn send_mob_effect_packet<
+        J: ClientPacket + Sync,
+        B: BClientPacket + Sync,
+    >(
+        &self,
+        entity: &Entity,
+        je_packet: &J,
+        be_packet: &B,
+    ) {
+        if entity.entity_type.id == EntityType::PLAYER.id {
+            if let Some(player) = self.get_player_by_id(entity.entity_id) {
+                player.try_enqueue_packet_editioned(je_packet, be_packet);
+            }
+        } else {
+            self.send_to_tracking_players_and_self_editioned(entity, je_packet, be_packet);
+        }
     }
 
     pub fn send_add_mob_effect(&self, entity: &Entity, effect: &pumpkin_data::potion::Effect) {
@@ -1132,7 +1152,7 @@ impl World {
             ambient: effect.ambient,
         };
 
-        self.send_to_tracking_players_and_self_editioned(entity, &je_packet, &be_packet);
+        self.send_mob_effect_packet(entity, &je_packet, &be_packet);
     }
 
     pub fn send_to_tracking_players<P: ClientPacket + Sync>(&self, entity: &Entity, packet: &P) {
@@ -5207,6 +5227,10 @@ impl World {
     }
 
     pub async fn respawn_player(self: &Arc<Self>, player: &Arc<Player>, alive: bool) {
+        // vanilla builds a new `ServerPlayer` on respawn: its `lastRecorded*` fields start over, so every scoreboard criterion is pushed again
+        for slot in &player.last_recorded_criteria {
+            slot.store(i32::MIN, std::sync::atomic::Ordering::Relaxed);
+        }
         // Vanilla `PlayerList.respawn` removes the old `ServerPlayer` from the level before the new one joins, so the
         // sleep status passes through a state without this player (observers see "skipping the night" when the
         // remaining sleepers are enough, then the progress message once the new player is added).

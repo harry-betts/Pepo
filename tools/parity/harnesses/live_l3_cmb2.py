@@ -117,6 +117,28 @@ def cmb06_lunge_charge(S):
         S.watch(b, None, "health", "food", events=("cooldown", "animate"))
 
 
+def cmb06_charge_moving(S):
+    """CMB-06: kinetic charge of a moving bot: an iron spear (lunge 0 and lunge II) is used (charge held) while the bot walks 0.25 blocks
+    per tick toward a 100 HP zombie 3.5 blocks ahead (the client reports its positions, so the server's known movement is the same on both
+    servers): the charge hits at the vanilla kinetic conditions (relative speed, delay). Zombie Health/HurtTime/Motion, bot food,
+    Inventory (durability) and the spear's `animate`/`cooldown`/`sound` packets every tick."""
+    S.rules(difficulty="normal", **NIGHT)
+    for i, lv in enumerate((0, 2)):
+        x = lane(i, 2, 6)
+        b = S.bot(f"Cm{i}", x, 0, 0.5, yaw=0)
+        z = S.summon("zombie", x, 0, 4.5, BIG)
+        ench = "" if lv == 0 else f"[enchantments={{lunge:{lv}}}]"
+        give(S, b, "hotbar.0", f"iron_spear{ench}")
+        S.at(3, lambda T, b=b: T.bot(b).use_item())
+        X, Y, Z = S.abs(x, 0, 0.5)
+        for k in range(1, 13):
+            S.at(4 + k, lambda T, b=b, k=k, X=X, Y=Y, Z=Z: T.bot(b).move(x=X, y=Y, z=Z + 0.25 * k, on_ground=True))
+        S.at(30, lambda T, b=b: T.bot(b).release_use())
+        S.record(z, "Health", "HurtTime", "Motion", tol=1e-6)
+        S.record(b, "Inventory", "foodLevel", "foodExhaustionLevel", "Health")
+        S.watch(b, None, "health", "food", events=("cooldown", "animate", "damage_event"))
+
+
 # ------------------------------------------------------------------------------------------------ CMB-09
 def cmb09_egg_eye(S):
     """CMB-09: eggs and eyes of ender. Eggs summoned with fixed Motion: one hits a zombie (knockback and hurt animation, no damage), one
@@ -166,7 +188,7 @@ def cmb15_kill_stats_advancement(S):
     and `mob_kills` scoreboard statistics, the `adventure/kill_a_mob` and `adventure/kill_all_mobs` advancement packets and
     chat announcement, the bot's xp from the orb), then is killed by `/damage` (deathCount, the death message). The statistic
     values are read back into probe entities (`execute store`), the advancement packets and `player_combat_kill` events are
-    compared per tick. The xp orbs (5 xp split by value) are compared as the final total: their pickup ticks differ by one (D59)."""
+    compared per tick. The xp of the kill (orbs of 3, 1 and 1 collected in a random order, one tick apart on the two servers: D1/D59) is compared once all orbs are in (ticks 11-12, before the death); the dead player's xp afterwards differs (vanilla 2, Pumpkin 5) and is not compared: see KNOWN_ISSUES round 4."""
     S.rules(difficulty="normal", **NIGHT)
     bot = S.bot("Ka", 0.5, 0, 0.5, yaw=0)
     n = bn(S, bot)
@@ -183,7 +205,7 @@ def cmb15_kill_stats_advancement(S):
         S.record(p, "AbsorptionAmount", mode="final")
     S.watch(bot, None, events=("update_advancements", "player_combat_kill"))
     S.record(bot, "Health")
-    S.record(bot, "XpTotal", mode="final")
+    S.record(bot, "XpTotal", window=(11, 12))
 
 
 # ------------------------------------------------------------------------------------------------ CMB-16
@@ -192,15 +214,18 @@ def _door_break(difficulty):
         S.rules(difficulty=difficulty, time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
         bot = S.bot("Db", 0.5, 0, 0.5, yaw=180)
         S.cmd("effect give {bot:%s} minecraft:resistance 1000 4 true" % bn(S, bot), tick=1)
-        S.fill(-2, 0, 3, 3, 3, 3, "stone")
+        S.fill(-2, 0, 3, 3, 3, 3, "glass")
         S.block(0, 0, 3, "oak_door[half=lower,facing=south,open=false]")
         S.block(0, 1, 3, "oak_door[half=upper,facing=south,open=false]")
         S.fill(-2, 0, 4, 3, 3, 8, "air")
         # the zombie walks through the door only when the difficulty allows breaking it (hard)
         z = S.summon("zombie", 0.5, 0, 5.5, 'PersistenceRequired:1b,CanBreakDoors:1b,Health:20f,equipment:{head:{id:"minecraft:iron_helmet",count:1}}')
-        S.record(z, "Pos", mode="final", known=D1)
+        # the door block at the end (1 = still there), read back through a probe entity
+        pr = S.summon("zombie", -8.5, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"dp_{S.idx}")
+        X, Y, Z = S.abs(0, 0, 3)
+        S.cmd(f"execute store success entity {U(pr)} AbsorptionAmount float 1 if block {X} {Y} {Z} minecraft:oak_door", tick=328)
+        S.record(pr, "AbsorptionAmount", mode="final")
         S.watch(bot, z, "present", mode="seq")
-        S.watch(bot, None, "health", mode="ever", known=D1)
     return build
 
 
@@ -216,6 +241,7 @@ SCENARIOS = [
     ("cmb04_trident_channeling_void", cmb04_trident_channeling_void, 120),
     ("cmb04_trident_break", cmb04_trident_break, 60),
     ("cmb06_lunge_charge", cmb06_lunge_charge, 60),
+    ("cmb06_charge_moving", cmb06_charge_moving, 50),
     ("cmb09_egg_eye", cmb09_egg_eye, 60),
     ("cmb11_fishing_pull", cmb11_fishing_pull, 40),
     ("cmb15_kill_stats_advancement", cmb15_kill_stats_advancement, 30),

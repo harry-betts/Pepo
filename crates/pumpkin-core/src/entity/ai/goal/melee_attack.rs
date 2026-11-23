@@ -21,6 +21,8 @@ pub struct MeleeAttackGoal {
     update_countdown_ticks: i32,
     pub cooldown: i32,
     attack_interval_ticks: i32,
+    /// Vanilla `MeleeAttackGoal.canUse` checks only every 20 ticks; brain driven mobs (warden) start at once.
+    start_throttle: bool,
     last_update_time: i64,
     last_target_position: Option<Vector3<f64>>,
     gate: Option<MobFilter>,
@@ -38,6 +40,7 @@ impl MeleeAttackGoal {
             update_countdown_ticks: 0,
             cooldown: 0,
             attack_interval_ticks: 20,
+            start_throttle: true,
             last_update_time: 0,
             last_target_position: None,
             gate: None,
@@ -56,6 +59,13 @@ impl MeleeAttackGoal {
     #[must_use]
     pub const fn performing(mut self, attack: fn(&dyn Mob, &dyn EntityBase)) -> Self {
         self.attack = Some(attack);
+        self
+    }
+
+    /// Starts without the 20 tick `canUse` throttle (the warden's brain behaviours have none).
+    #[must_use]
+    pub const fn without_start_throttle(mut self) -> Self {
+        self.start_throttle = false;
         self
     }
 
@@ -79,7 +89,7 @@ impl Goal for MeleeAttackGoal {
         }
         let time = mob.get_entity().world.load().get_world_age();
 
-        if time - self.last_update_time < MAX_ATTACK_TIME {
+        if self.start_throttle && time - self.last_update_time < MAX_ATTACK_TIME {
             return false;
         }
         self.last_update_time = time;
