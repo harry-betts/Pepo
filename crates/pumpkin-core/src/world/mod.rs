@@ -2512,7 +2512,7 @@ impl World {
                     &pumpkin_protocol::bedrock::client::CUpdateBlock::new(block_pos, be_block_id),
                 );
                 if let Some(block_entity) = self.get_block_entity(&block_pos)
-                    && let Some(nbt) = block_entity.chunk_data_nbt()
+                    && let Some(nbt) = Self::java_update_tag(block_entity.as_ref())
                 {
                     let bytes = pumpkin_nbt::Nbt::from(nbt).write_unnamed();
                     self.broadcast_to_chunk(
@@ -2585,7 +2585,7 @@ impl World {
 
                 for (block_pos, _) in &updates {
                     if let Some(block_entity) = self.get_block_entity(block_pos)
-                        && let Some(nbt) = block_entity.chunk_data_nbt()
+                        && let Some(nbt) = Self::java_update_tag(block_entity.as_ref())
                     {
                         let bytes = pumpkin_nbt::Nbt::from(nbt).write_unnamed();
                         self.broadcast_to_chunk(
@@ -8272,10 +8272,41 @@ impl World {
         self.block_entity_order.insert(pos, seq);
     }
 
+    /// The update tag a Java client gets for a block entity: vanilla sends one only for the types that override
+    /// `getUpdatePacket` (signs, banners, skulls, spawners, campfires, pots, ...), never for containers or machines.
+    fn java_update_tag(block_entity: &dyn BlockEntity) -> Option<NbtCompound> {
+        const WITH_UPDATE_PACKET: &[&str] = &[
+            "minecraft:banner",
+            "minecraft:beacon",
+            "minecraft:brushable_block",
+            "minecraft:campfire",
+            "minecraft:conduit",
+            "minecraft:copper_golem_statue",
+            "minecraft:creaking_heart",
+            "minecraft:decorated_pot",
+            "minecraft:jigsaw",
+            "minecraft:shelf",
+            "minecraft:sign",
+            "minecraft:hanging_sign",
+            "minecraft:skull",
+            "minecraft:mob_spawner",
+            "minecraft:structure_block",
+            "minecraft:test_block",
+            "minecraft:test_instance_block",
+            "minecraft:end_gateway",
+            "minecraft:trial_spawner",
+        ];
+        if WITH_UPDATE_PACKET.contains(&block_entity.resource_location()) {
+            block_entity.chunk_data_nbt()
+        } else {
+            None
+        }
+    }
+
     pub fn add_block_entity(&self, block_entity: Arc<dyn BlockEntity>) {
         let block_pos = block_entity.get_position();
         let chunk_pos = block_pos.chunk_position();
-        let block_entity_nbt = block_entity.chunk_data_nbt();
+        let block_entity_nbt = Self::java_update_tag(block_entity.as_ref());
         let entity_id = block_entity.resource_location().to_string();
 
         if let Some(nbt) = &block_entity_nbt {
@@ -8400,7 +8431,7 @@ impl World {
     pub fn update_block_entity(&self, block_entity: &Arc<dyn BlockEntity>) {
         let block_pos = block_entity.get_position();
         let chunk_pos = block_pos.chunk_position();
-        let block_entity_nbt = block_entity.chunk_data_nbt();
+        let block_entity_nbt = Self::java_update_tag(block_entity.as_ref());
 
         if let Some(nbt) = &block_entity_nbt {
             let bytes = pumpkin_nbt::Nbt::from(nbt.clone()).write_unnamed();

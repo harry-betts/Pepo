@@ -154,7 +154,7 @@ def menu01_equipment_broadcast(S):
     S.at(t + 12, lambda T: T.bot(w).drop(stack=True))
     for sl in ("mainhand", "offhand", "head", "chest", "legs", "feet"):
         S.watch(obs, w, f"equipment.{sl}")
-    S.watch(obs, None, events=("set_equipment",))
+    S.watch(obs, None, events=("set_equipment", "entity_event"))
     S.record(w, "Inventory", "equipment")
 
 

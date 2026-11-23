@@ -213,7 +213,7 @@ def world12_forceload_lifecycle(S):
         mask_probe(S, probe(S, 2 + i), t, checks, known=unl)
     mask_probe(S, probe(S, 8), 40, checks, known=unl)
     S.record(near_item, "Age", mode="final", tol=1)
-    S.record(far_item, "Age", mode="final", tol=1, known="B11: KNOWN_ISSUES 31f: entities of force-loaded chunks are not loaded without a player")
+    S.record(far_item, "Age")
 
 
 # ================================================================================================ WORLD-13

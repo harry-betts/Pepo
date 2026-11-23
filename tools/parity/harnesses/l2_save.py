@@ -123,10 +123,7 @@ def _bes_scenario(S, table):
 
 
 def _bes_body(S, BES):
-    """SAVE-02, BLOCK-09, PERS-05. Fourteen block entities (chest with named stacks, hopper, furnace, jukebox, sign with colour/glow/wax, banner
-    patterns, beacon powers, decorated pot sherds, shulker box, bee nest occupants, command block, spawner data, lectern book/page,
-    brewing stand) created from NBT in a far chunk survive save, unload and reload: every `execute if data block` snippet
-    still matches (probe 1) after the reload."""
+    """Block entities created from NBT in a far chunk, saved, unloaded and read back (shared body of the save02 scenarios)."""
     S.rules(**RULES)
     S.bot("Sb", 0.5, 0, 0.5)
     X, Y, Z = S.abs(0, 0, 100)

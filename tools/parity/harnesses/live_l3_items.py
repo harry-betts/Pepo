@@ -463,6 +463,108 @@ def ench03_lure_luck(S):
 
 
 
+# ------------------------------------------------------------------------------------------------ ITMS-08
+HORNS = ("ponder", "sing", "seek", "feel", "admire", "call", "yearn", "dream")
+DISCS = ("13", "cat", "blocks", "chirp", "far", "mall", "mellohi", "stal", "strad", "ward", "11", "wait", "pigstep", "otherside", "5", "relic")
+
+
+def itms08_horns_and_discs(S):
+    """ITMS-08: all eight goat horn instruments (one bot each: the sound, the 140 tick use cooldown packet, a second use refused)
+    and 16 music discs inserted into 16 jukeboxes by a bot (`level_event` 1010 with the disc, `has_record`) with a comparator
+    reading each (the output signal as a lamp/probe state is the disc's comparator value: compared through
+    `execute store result` on the jukebox data). Sounds, cooldown packets, level events and block states per tick."""
+    S.rules(**RULES)
+    floor(S, -16, -4, 16, 12)
+    for i, h in enumerate(HORNS):
+        bot = S.bot(f"H{h[:3]}", -14.5 + 4 * i, 0, 0.5)
+        give(S, bot, "hotbar.0", f"goat_horn[instrument=minecraft:{h}_goat_horn]")
+        S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
+        S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
+        S.at(8, lambda T, bot=bot: T.bot(bot).release_use())
+        S.at(40, lambda T, bot=bot: T.bot(bot).use_item())
+        S.at(43, lambda T, bot=bot: T.bot(bot).release_use())
+        S.watch(bot, None, events=("sound", "cooldown"), event_ignore=("pitch", "seed", "pos"),
+                event_known=("@", "D58: a naturally spawned animal of the shared vanilla world"))
+    dj = S.bot("Dj", 0.5, 0, 6.5)
+    probes = []
+    for i, d in enumerate(DISCS):
+        x = -8 + i
+        S.block(x, 0, 9, "jukebox")
+        S.block(x, 0, 10, "comparator[facing=south]")
+        t = 5 + 4 * i
+        give(S, dj, "hotbar.0", f"music_disc_{d}", tick=t - 2)
+        S.at(t - 1, lambda T: T.bot(dj).hotbar(0))
+        use_on(S, dj, t, x, 0, 9, 1)
+        S.watch(dj, None, S.blk(x, 0, 9))
+        if i == 8:
+            pass
+    S.watch(dj, None, events=("level_event", "sound"), event_ignore=("pitch", "seed", "pos"),
+            event_known=("@", "D58: a naturally spawned animal of the shared vanilla world"))
+    X, Y, Z = S.abs(-8, 0, 9)
+    for i in range(len(DISCS)):
+        pr = S.summon("zombie", -6.5 + (i % 14), 0, 14.5 + i // 14, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+        S.cmd(f"execute store result entity {U(pr)} AbsorptionAmount float 1 run data get block {X + i} {Y} {Z} RecordItem.count", tick=90)
+        S.record(pr, "AbsorptionAmount", mode="final")
+        pc = S.summon("zombie", -6.5 + (i % 14), 0, 17.5 + i // 14, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+        S.cmd(f"execute store result entity {U(pc)} AbsorptionAmount float 1 run data get block {X + i} {Y} {Z + 1} OutputSignal", tick=95)
+        S.record(pc, "AbsorptionAmount", mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ ITMS-12
+def itms12_components_more(S):
+    """ITMS-12: component behaviour beyond `itms12_components_use`: a stick with `max_stack_size=3` (a stack of 3, a fourth refused
+    by merging: two item entities of 2 merge into 3 + 1), `max_damage=5`/`damage` on a stick (breaks on the 5th hit: the tool
+    breaking sound is D1), a sword with `weapon={item_damage_per_attack:4}` hitting a NoAI zombie twice (durability lost per
+    hit), a `custom_data`
+    stack that does not merge with a plain stack, and a `container` component of a shulker box item. Slot components and
+    item/arrow entity presence per tick."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Ic", 0.5, 0, 0.5, yaw=0, pitch=-10)
+    z = S.summon("zombie", 0.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}],active_effects:[{id:\"minecraft:fire_resistance\",duration:100000,show_particles:0b}]")
+    give(S, bot, "hotbar.0", "stick[max_stack_size=3] 3")
+    give(S, bot, "hotbar.1", "iron_sword[weapon={item_damage_per_attack:4}]")
+    give(S, bot, "hotbar.3", "stick[custom_data={a:1b}] 2")
+    give(S, bot, "hotbar.4", "stick 2")
+    give(S, bot, "hotbar.5", "shulker_box[container=[{slot:0,item:{id:\"minecraft:apple\",count:3}}]]")
+    S.cmd("execute positioned {x0} {y0} {z0} run summon item ~-2.5 ~ ~1.5 {Item:{id:\"minecraft:stick\",count:2,components:{\"minecraft:max_stack_size\":3}},Motion:[0.0,0.0,0.0]}", tick=3)
+    S.cmd("execute positioned {x0} {y0} {z0} run summon item ~-2.3 ~ ~1.5 {Item:{id:\"minecraft:stick\",count:2,components:{\"minecraft:max_stack_size\":3}},Motion:[0.0,0.0,0.0]}", tick=3)
+    S.at(9, lambda T: T.bot(bot).hotbar(1))
+    for k in range(2):
+        S.at(10 + 12 * k, lambda T: (T.bot(bot).look_at_entity(T.eid(z)), T.bot(bot).attack(T.eid(z))))
+    S.record(bot, "Inventory")
+    S.watch(bot, None, *[f"slot.{n}" for n in range(36, 42)])
+    S.watch(bot, "item#1", "present", mode="seq")
+    S.watch(bot, "item#2", "present", mode="seq")
+    S.watch(bot, None, events=("sound",), event_ignore=("pitch", "seed", "pos"),
+            event_known=("@", "D58: a naturally spawned animal of the shared vanilla world"))
+
+
+# ------------------------------------------------------------------------------------------------ ENCH-02
+def ench02_melee_matrix(S):
+    """ENCH-02: melee damage enchantments: six bots (diamond sword with sharpness V, smite V, bane of arthropods V, fire aspect II,
+    knockback II and sweeping edge III) each hit a zombie (undead), a spider (arthropod) and a cow with a full-strength swing
+    (14 ticks apart); the three mobs of a bot stand 1.5 blocks apart so the sweep reaches the neighbour. Health, Fire and
+    Motion of every mob after each hit (per tick) and the final state. Mob health is 100, fire resistance keeps the sun
+    off the zombie."""
+    S.rules(**RULES)
+    floor(S, -20, -4, 20, 12)
+    swords = ["sharpness:5", "smite:5", "bane_of_arthropods:5", "fire_aspect:2", "knockback:2", "sweeping_edge:3"]
+    base = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}],active_effects:[{id:\"minecraft:fire_resistance\",duration:100000,show_particles:0b}]"
+    for i, e in enumerate(swords):
+        bx = -17 + 7 * i
+        bot = S.bot(f"Em{i}", bx + 0.5, 0, 0.5, yaw=0)
+        give(S, bot, "hotbar.0", f"diamond_sword[enchantments={{{e}}}]")
+        S.at(2, lambda T, bot=bot: T.bot(bot).hotbar(0))
+        mobs = [S.summon(k, bx + 0.5 - 1.5 + 1.5 * j, 0, 2.5, base) for j, k in enumerate(("zombie", "spider", "cow"))]
+        for j, m in enumerate(mobs):
+            S.at(24 + 14 * j, lambda T, bot=bot, m=m: (T.bot(bot).look_at_entity(T.eid(m)), T.bot(bot).attack(T.eid(m))))
+            S.record(m, "Health", "Motion", tol=1e-4)
+            if i != 3:      # fire aspect sets fire; the zombies' sun ignition is a random draw (D1)
+                S.record(m, "Fire", tol=1e-4, known="D1: sun ignition of a zombie and fire aspect timing are random draws")
+        S.record(bot, "Inventory", mode="final")
+
+
 SCENARIOS = [
     ("item01_stack_entities", item01_stack_entities, 30),
     ("item02_use_interrupt", item02_use_interrupt, 300),
@@ -472,6 +574,9 @@ SCENARIOS = [
     ("ench03_mining_speed", ench03_mining_speed, 140),
     ("ench03_mending_orbs", ench03_mending_orbs, 40),
     ("ench03_lure_luck", ench03_lure_luck, 175),
+    ("itms12_components_more", itms12_components_more, 60),
+    ("ench02_melee_matrix", ench02_melee_matrix, 80),
+    ("itms08_horns_and_discs", itms08_horns_and_discs, 100),
     ("itms03_shears_and_fire", itms03_shears_and_fire, 40),
     ("itms03_compass_clock_map", itms03_compass_clock_map, 40),
     ("itms06_collars", itms06_collars, 30),

@@ -282,6 +282,24 @@ def cmd04_execute_geometry(S):
     store(S, q, 5 + len(cases), "if entity @e[type=armor_stand,tag=l3x]", "result", P)
 
 
+def cmd04_anchor_probe(S):
+    """CMD-04: `tp <entity> ~ ~ ~ facing ^ ^ ^1` under `as <pig> at @s anchored eyes`: marker and normal armor stands, a pig and a cow as the
+    teleported entity, with and without `positioned ^ ^ ^2`, local and relative facing coordinates (the look origin and the look target
+    both depend on eye heights); every entity's Pos and Rotation at the end."""
+    S.rules(**RULES)
+    S.bot("Cq", 0.5, 0, 0.5, yaw=0, pitch=0)
+    ref = S.summon("pig", 4.5, 0, 6.5, NOAI + ",Rotation:[45f,10f]")
+    mk, nm_, pg, cw = ("Marker:1b,NoGravity:1b,Invisible:1b", "NoGravity:1b,Invisible:1b", "", "")
+    cases = [("anchored eyes positioned ^ ^ ^2", "^ ^ ^1", "armor_stand", mk), ("anchored eyes positioned ^ ^ ^2", "^ ^ ^1", "armor_stand", nm_),
+             ("anchored eyes", "^ ^ ^1", "armor_stand", mk), ("anchored eyes", "~ ~ ~1", "armor_stand", mk), ("", "^ ^ ^1", "armor_stand", mk),
+             ("anchored eyes positioned ^ ^ ^2", "^ ^ ^1", "pig", ""), ("anchored eyes positioned ^ ^ ^2", "^ ^ ^1", "cow", ""),
+             ("anchored eyes positioned ^ ^ ^2", "~ ~ ~", "armor_stand", mk), ("anchored eyes positioned ^ ^1 ^2", "^ ^ ^1", "armor_stand", mk)]
+    for i, (ctx, face, et, nbt) in enumerate(cases):
+        e = S.summon(et, -7.5 + 1.5 * i, 0, 9.5, NOAI + ("," + nbt if nbt else ""))
+        S.cmd(P + "execute as %s at @s %s run tp %s ~ ~ ~ facing %s" % (U(ref), ctx, U(e), face), tick=3 + i)
+        S.record(e, "Pos", "Rotation", mode="final")
+
+
 def cmd04_execute_conditions(S):
     """CMD-04: `/execute if|unless` conditions and `store`: block (state/tag/nbt), blocks (all/masked), biome, dimension, loaded, entity,
     data (entity/block/storage), score (all comparison forms and `matches`), predicate, items (slot ranges), function and stopwatch-free
@@ -607,6 +625,7 @@ SCENARIOS = [
     ("cmd03_sort_random_limit", cmd03_sort_random_limit, 32),
     ("cmd03_player_options", cmd03_player_options, 48),
     ("cmd04_execute_geometry", cmd04_execute_geometry, 40),
+    ("cmd04_anchor_probe", cmd04_anchor_probe, 20),
     ("cmd04_execute_conditions", cmd04_execute_conditions, 66),
     ("cmd05_function_schedule", cmd05_function_schedule, 66),
     ("cmd06_scoreboard_team_bossbar", cmd06_scoreboard_team_bossbar, 130 + int(__import__("os").environ.get("CMD06_TICKS", "0"))),

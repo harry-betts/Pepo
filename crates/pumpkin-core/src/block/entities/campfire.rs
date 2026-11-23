@@ -165,8 +165,12 @@ impl BlockEntity for CampfireBlockEntity {
     }
 
     fn chunk_data_nbt(&self) -> Option<NbtCompound> {
+        // vanilla `CampfireBlockEntity.getUpdateTag`: only the items (`saveWithoutMetadata` keeps the cooking
+        // times out of the network tag)
         let mut nbt = NbtCompound::new();
         self.write_cooking_nbt(&mut nbt);
+        nbt.child_tags.remove("CookingTimes");
+        nbt.child_tags.remove("CookingTotalTimes");
         Some(nbt)
     }
 

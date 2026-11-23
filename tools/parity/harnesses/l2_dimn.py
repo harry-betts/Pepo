@@ -325,10 +325,9 @@ def dimn02_dragon_kill_exit_portal_gateway_egg(S):
     S.cmd(f"{END}tp {{bot:Pk}} 0.5 100 0.5", tick=3)
     S.cmd(f"{END}kill @e[type=minecraft:ender_dragon]", tick=100)
     S.record(bot, "Dimension", mode="final")
-    # known: the fight's exit-portal podium is placed 3 ticks earlier than vanilla after the join, the platform fill of the
-    # arena reaches Pumpkin bots as block updates at tick 1, and `EndPodiumFeature`'s block-destroy level events (2001) are missing
+    # known: see D101 (the podium's block-destroy level events 2001 are sent since 2026-11-24)
     S.watch(bot, None, events=("block_update", "section_blocks_update", "level_event", "game_event"),
-            known="B13: KNOWN_ISSUES DIMN-02 dragon fight")
+            known="D101: End fight start-up phase (podium a few ticks apart), section update grouping (D60), arena platform and terrain updates (D3, D58)")
     mask_init(S)
     mask_probe(S, probe(S, 0), 150, [(END, "if entity @e[type=minecraft:ender_dragon]"),
                                      (END, "if entity @e[type=minecraft:end_crystal]")])

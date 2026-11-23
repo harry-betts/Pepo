@@ -35,6 +35,8 @@ fn set_block(world: &Arc<World>, pos: &BlockPos, block: &Block) {
 
 fn drop_previous_and_set_block(world: &Arc<World>, pos: &BlockPos, block: &Block) {
     if world.get_block(pos) != block {
+        // vanilla `EndPodiumFeature.dropPreviousAndSetBlock`: `level.destroyBlock(pos, true)` (drops and the 2001 level event)
+        world.break_block(pos, None, BlockFlags::NOTIFY_ALL);
         set_block(world, pos, block);
     }
 }
