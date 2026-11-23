@@ -3048,10 +3048,12 @@ impl DataComponentCodec<Self> for BeesImpl {
         seq.write_var_int(&VarInt::from(self.bees.len() as i32))?;
         for bee in &self.bees {
             let comp = bee.extract_compound();
-            let entity_data = comp
+            // vanilla `TypedEntityData.stripId`: the entity id is carried by the type, never by the tag
+            let mut entity_data = comp
                 .and_then(|c| c.get_compound("entity_data"))
                 .cloned()
                 .unwrap_or_default();
+            entity_data.child_tags.remove("id");
             let ticks = comp.and_then(|c| c.get_int("ticks_in_hive")).unwrap_or(0);
             let min_ticks = comp
                 .and_then(|c| c.get_int("min_ticks_in_hive"))

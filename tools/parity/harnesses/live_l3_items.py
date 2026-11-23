@@ -19,6 +19,7 @@ EV_SND = dict(events=("sound",), event_ignore=("pitch", "seed"))
 SLOT_EVENTS = dict(events=("open_screen", "container_set_content", "container_set_slot", "container_close"), event_ignore=("state",))
 D1 = "D1: random draw"
 D60 = "D60: wire-equivalent encoding"
+D1_EAT = "D1: eating sound volume is 0.5 + 0.5 * nextInt(2) from the entity random"
 
 
 def _name(S, bot):
@@ -119,7 +120,7 @@ def item02_use_interrupt(S):
         t += dur + 3
     S.record(bot, "Inventory", "foodLevel", "foodSaturationLevel", "active_effects")
     S.watch(bot, None, "meta.DATA_LIVING_ENTITY_FLAGS", "food", "held", "effects")
-    S.watch(bot, None, **EV_SND)
+    S.watch(bot, None, event_known=("entity.generic.eat", D1_EAT), **EV_SND)
 
 
 def item02_consume_rules(S):
@@ -149,7 +150,7 @@ def item02_consume_rules(S):
     S.record(c, "Inventory", "foodLevel")
     S.watch(a, None, "food", "held", "effects")
     S.watch(c, None, "held")
-    S.watch(a, None, **EV_SND)
+    S.watch(a, None, event_known=("entity.generic.eat", D1_EAT), **EV_SND)
 
 
 # ------------------------------------------------------------------------------------------------ ITEM-04

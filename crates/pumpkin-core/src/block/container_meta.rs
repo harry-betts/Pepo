@@ -231,6 +231,45 @@ impl ContainerMeta {
         }
     }
 
+    /// The raw `CustomName` tag (vanilla `BaseContainerBlockEntity.name`).
+    #[must_use]
+    pub const fn custom_name(&self) -> Option<&NbtTag> {
+        self.custom_name.as_ref()
+    }
+
+    /// The pending loot table and its seed without taking it.
+    #[must_use]
+    pub fn pending_loot(&self) -> Option<(String, i64)> {
+        self.loot_table
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .map(|key| (key, self.loot_table_seed.load(Ordering::Relaxed)))
+    }
+
+    /// Vanilla `BaseContainerBlockEntity.collectImplicitComponents`: the custom name and the pending loot table (or,
+    /// without one, the contents) of the block entity.
+    pub fn collect_components(&self, stack: &mut pumpkin_data::item_stack::ItemStack, items: &[pumpkin_data::item_stack::ItemStack]) {
+        if let Some(name) = self.custom_name()
+            && let Some(component) = pumpkin_data::data_component_impl::CustomNameImpl::read_data(name)
+        {
+            stack.set_data_component(component);
+        }
+        if let Some((loot_table, seed)) = self.pending_loot() {
+            stack.set_data_component(pumpkin_data::data_component_impl::ContainerLootImpl { loot_table, seed });
+            return;
+        }
+        let contents: Vec<(u8, pumpkin_data::item_stack::ItemStack)> = items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| !item.is_empty())
+            .map(|(slot, item)| (slot as u8, item.clone()))
+            .collect();
+        if !contents.is_empty() {
+            stack.set_data_component(pumpkin_data::data_component_impl::ContainerImpl { items: contents });
+        }
+    }
+
     pub fn set_loot_table(&self, key: Option<String>, seed: i64) {
         *self
             .loot_table

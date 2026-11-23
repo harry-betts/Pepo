@@ -385,10 +385,9 @@ pub fn create_block_entity(
         "creaking_heart" => Some(Arc::new(creaking_heart::CreakingHeartBlockEntity::new(
             position,
         ))),
-        "piston" => Some(Arc::new(piston::PistonBlockEntity::from_nbt(
-            &pumpkin_nbt::compound::NbtCompound::new(),
-            position,
-        ))),
+        // vanilla `MovingPistonBlock.newBlockEntity` returns null: the entity only exists when a piston adds it
+        // (`PistonMovingBlockEntity` is created by `PistonBaseBlock`), so `setblock moving_piston` keeps a bare block
+        "piston" => None,
         "brewing_stand" => Some(Arc::new(brewing_stand::BrewingStandBlockEntity::new(
             position,
         ))),

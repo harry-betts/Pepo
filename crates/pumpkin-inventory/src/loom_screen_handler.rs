@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicI32, AtomicI64, AtomicU8, Ordering};
 
 use crate::player::player_inventory::PlayerInventory;
 use crate::screen_handler::{
-    InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
+    InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
 };
 use crate::slot::Slot;
 
@@ -135,6 +135,7 @@ impl LoomScreenHandler {
         };
 
         handler.add_property(ScreenProperty::new(property_delegate, 0));
+        handler.add_listener(Arc::new(PropertySyncListener));
 
         handler.add_slot(Arc::new(LoomSlot::new(
             input_inventory.clone() as Arc<dyn Inventory>,

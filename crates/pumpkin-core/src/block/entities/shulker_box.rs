@@ -241,18 +241,14 @@ impl ShulkerBoxBlockEntity {
         };
 
         // `Level.playSound(null, pos, sound, BLOCKS, 0.5F, random * 0.1F + 0.9F)`: block centre, volume 0.5.
-        let center = position.to_f64();
+        let center = position.to_centered_f64();
         let mut rng = pumpkin_util::random::xoroshiro128::Xoroshiro::from_seed(
             pumpkin_util::random::get_seed(),
         );
         world.play_sound_fine(
             sound,
             SoundCategory::Blocks,
-            &pumpkin_util::math::vector3::Vector3::new(
-                center.x + 0.5,
-                center.y + 0.5,
-                center.z + 0.5,
-            ),
+            &center,
             0.5,
             pumpkin_util::random::RandomImpl::next_f32(&mut rng) * 0.1 + 0.9,
         );

@@ -459,8 +459,44 @@ impl HopperBlockEntity {
             .find_map(|entity| entity.get_container_inventory())
     }
 
+    /// Vanilla `ComposterBlock.InputContainer` (a `WorldlyContainerHolder`): a hopper facing a composter below level 7
+    /// offers its items from above; a compostable one is consumed (the level may or may not rise) and the fill
+    /// level event 1500 is sent.
+    fn eject_into_composter(&self, world: &Arc<World>, target: &BlockPos) -> bool {
+        use crate::block::blocks::composter::ComposterBlock;
+        use pumpkin_data::block_properties::ComposterLikeProperties;
+        use pumpkin_data::data_component_impl::CompostableImpl;
+        if self.facing != FacingHopper::Down || world.get_block(target) != &pumpkin_data::Block::COMPOSTER {
+            return false;
+        }
+        let state_id = world.get_block_state_id(target);
+        if ComposterLikeProperties::from_state_id(state_id).level >= 7 {
+            return false;
+        }
+        for slot in 0..Self::INVENTORY_SIZE {
+            let item = self.get_stack(slot);
+            if item.is_empty() || item.get_data_component::<CompostableImpl>().is_none() {
+                continue;
+            }
+            let Some(mut extraction) = self.take_one(slot) else {
+                continue;
+            };
+            let new_state = ComposterBlock::insert_item(None, state_id, world, &mut extraction.one_item, target);
+            world.sync_world_event(
+                pumpkin_data::world::WorldEvent::ComposterFill,
+                *target,
+                i32::from(new_state != state_id),
+            );
+            return true;
+        }
+        false
+    }
+
     fn eject_items(&self, world: &Arc<World>) -> bool {
         let target = self.position.offset(to_offset(&self.facing));
+        if self.eject_into_composter(world, &target) {
+            return true;
+        }
         let block_container = world.get_block_entity(&target).and_then(|entity| {
             entity.on_added_to_world(world);
             entity.unpack_loot_for_access(world);

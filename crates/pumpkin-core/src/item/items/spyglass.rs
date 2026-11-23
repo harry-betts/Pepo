@@ -28,12 +28,12 @@ impl ItemBehaviour for SpyglassItem {
         _pitch: f32,
         hand: Hand,
     ) {
-        player.world().play_sound_fine(
+        // vanilla `Player.playSound` skips the player itself
+        player.world().play_sound_expect(
+            player,
             Sound::ItemSpyglassUse,
             SoundCategory::Players,
             &player.position(),
-            1.0,
-            1.0,
         );
         player.increment_stat(StatisticCategory::Used, i32::from(item.id), 1);
         let looking_at = player
@@ -52,12 +52,11 @@ impl ItemBehaviour for SpyglassItem {
     }
 
     fn on_stopped_using(&self, _stack: &pumpkin_data::item_stack::ItemStack, player: &Player) {
-        player.world().play_sound_fine(
+        player.world().play_sound_expect(
+            player,
             Sound::ItemSpyglassStopUsing,
             SoundCategory::Players,
             &player.position(),
-            1.0,
-            1.0,
         );
     }
 

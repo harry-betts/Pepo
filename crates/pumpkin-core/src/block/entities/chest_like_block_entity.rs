@@ -138,6 +138,14 @@ macro_rules! impl_block_entity_for_chest {
                 self.meta.lock.clone()
             }
 
+            fn collect_item_components(&self, stack: &mut ItemStack) {
+                let items = self
+                    .items
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                self.meta.collect_components(stack, &*items);
+            }
+
             fn apply_item_components(&self, stack: &ItemStack) {
                 if let Some(loot) = stack
                     .get_data_component::<pumpkin_data::data_component_impl::ContainerLootImpl>()

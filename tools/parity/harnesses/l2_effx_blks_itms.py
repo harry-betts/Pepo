@@ -85,7 +85,8 @@ def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None, k
     """Per-tick client view: the given blocks, the hotbar/armor/offhand slots and the held slot; packets `events`."""
     S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore), known=known,
             event_known=event_known or [("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"),
-                                        ('"entity": "rabbit@', "round 27: a naturally spawned rabbit of the shared vanilla world hops (entity_event 1, `rabbit@N` is not a scenario entity)")])
+                                        ('"entity": "rabbit@', "D58: a naturally spawned rabbit of the shared vanilla world hops (entity_event 1, `rabbit@N` is not a scenario entity)"),
+                                        ('"sound": "item.goat_horn', "D46: a goat horn sound of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the sound's own range (performance/view distance deviation)")])
     S.record(bot, "Inventory", mode="final")
 
 
@@ -826,7 +827,7 @@ def itms08_horns_and_discs(S):
     plan(S, bot, [(3, "hot", 0), (4, "use"), (6, "use"), (10, "hot", 1), (11, "on", (3, 0, 3), 1), (60, "hot", 8), (61, "on", (3, 0, 3), 1)])
     trace(S, bot, blocks=[(3, 0, 3), (3, 0, 4), (3, 0, 5)], events=EV + ("cooldown",),
           ignore=("dist", "speed", "count"),   # jukebox note particle: random colour/offset draws
-          event_known=('"event": 2001', "block-break level events of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
+          event_known=('"event": 2001', "D46: block-break level events of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
 
 
 def itms10_armor_equip(S):

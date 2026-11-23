@@ -248,13 +248,13 @@ def piston_sticky(S):
 
 
 def moving_piston_setblock(S):
-    """BLOCK-11j: `setblock moving_piston` with no block entity data: vanilla keeps the (empty) moving piston block,
-    Pumpkin removes it (known difference)."""
+    """BLOCK-11j: `setblock moving_piston` with no block entity data: vanilla keeps the (empty) moving piston block
+    (`MovingPistonBlock.newBlockEntity` is null)."""
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Mp", 0.5, 0, -2.5)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~0 ~ ~3 moving_piston[facing=east,type=normal]", tick=2)
-    S.watch(bot, None, S.blk(0, 0, 3), mode="final", known="B17: KNOWN_ISSUES 26 e")
+    S.watch(bot, None, S.blk(0, 0, 3), mode="final")
 
 
 def doors_by_redstone(S):

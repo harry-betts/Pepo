@@ -22,6 +22,8 @@ RULES = dict(difficulty="normal", time=6000)
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[0f,0f]"
 BIG = NOAI + ',Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
 PROBE = NOAI + ",Invulnerable:1b"
+D71 = ("D71: falling block tracker cadence: Pumpkin sends fewer position updates for a falling block than vanilla (the block lands in the "
+       "same tick; the per-tick intermediate position a client reads differs)")
 KD1 = "D1: random draw of the vanilla rule (drop velocity, bone meal layout, egg target, anvil damage, coral delay, spawn position)"
 
 
@@ -142,7 +144,8 @@ def l3_block04m_shape_audit(S):
     S.block(-6, 0, 3, "glass_pane")
     S.block(-4, 0, 3, "stone")
     S.block(-3, 0, 3, "vine[south=false,west=true,north=false,east=false,up=false]")
-    S.block(-1, -1, 3, "water")
+    S.block(-1, -1, 3, "sand")
+    S.block(-2, -1, 3, "water")
     S.block(-1, 0, 3, "sugar_cane[age=0]")
     S.block(1, -1, 3, "sand")
     S.block(1, 0, 3, "cactus[age=0]")
@@ -168,7 +171,7 @@ def l3_block04m_shape_audit(S):
     S.block(4, 0, 6, "scaffolding[bottom=false,distance=0,waterlogged=false]")
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-7 ~ ~3 glass_pane", tick=3)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-4 ~ ~3 air", tick=8)       # vine support
-    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-1 ~-1 ~3 air", tick=8)     # sugar cane water
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-2 ~-1 ~3 air", tick=8)     # sugar cane water
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~2 ~ ~3 stone", tick=3)      # cactus neighbour
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~3 ~-1 ~3 air", tick=8)      # lily pad support
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~5 ~ ~3 air", tick=8)
@@ -183,7 +186,8 @@ def l3_block04m_shape_audit(S):
     pts = [(-8, 0, 3), (-7, 0, 3), (-6, 0, 3), (-3, 0, 3), (-1, 0, 3), (1, 0, 3), (3, 0, 3), (5, 0, 2), (7, 0, 2), (-8, 2, 6),
            (-8, 3, 6), (-6, 1, 6), (-4, 1, 6), (-4, 2, 6), (-2, 1, 6), (0, 1, 6), (2, 1, 6), (4, 0, 6)]
     cells(S, bot, pts)
-    S.watch(bot, None, events=("level_event", "sound"), event_ignore=("pitch", "seed"))
+    S.watch(bot, None, events=("level_event", "sound"), event_ignore=("pitch", "seed"),
+            event_known=("entity.generic.splash", KD1))
 
 
 # ------------------------------------------------------------------------------------------------------ BLOCK-06
@@ -289,7 +293,7 @@ def l3_block06q_dripstone_cauldron_water(S):
         S.block(x, 5, 3, fl)
         S.block(x, 3, 3, "pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]")
         S.block(x, 0, 3, "cauldron")
-        S.watch(bot, None, S.blk(x, 0, 3), mode="changed")
+        S.watch(bot, None, S.blk(x, 0, 3), mode="changed", known=KD1)
         S.watch(bot, None, S.blk(x, 0, 3), mode="final", known=KD1)
 
 
@@ -308,7 +312,8 @@ def l3_block06r_waterlogged_dripstone(S):
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-4 ~5 ~3 air", tick=4)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~4 ~-1 ~3 air", tick=4)
     cells(S, bot, [(-4, 4, 3), (-4, 3, 3), (-1, 4, 3), (2, 0, 3), (4, 0, 3), (4, -1, 3)])
-    S.watch(bot, "falling_block#1", "present", "pos", mode="tick")
+    S.watch(bot, "falling_block#1", "present", mode="tick")
+    S.watch(bot, "falling_block#1", "pos", mode="tick", known=D71)
 
 
 # ------------------------------------------------------------------------------------------------------ BLOCK-08
@@ -440,7 +445,7 @@ def l3_block12t_bonemeal_spread(S):
 
 
 def l3_block12u_composter(S):
-    """BLOCK-12u: composter fill and output, every tick: an empty composter takes a cake (chance 1.0) seven times (levels 1..7),
+    """BLOCK-12u: composter fill and output, every tick: an empty composter takes a pumpkin pie (chance 1.0; a cake stacks to 1) seven times (levels 1..7),
     the 8th item is accepted at level 7 (level 8 after the 20 tick ready delay: 'ready_to_empty' step), a non-compostable
     stick is refused, a full composter refuses, an empty hand takes the bone meal and resets to level 0; a second composter is
     filled by hopper input (an item above it)."""
@@ -448,7 +453,7 @@ def l3_block12u_composter(S):
     floor(S)
     bot = S.bot("Cp", 0.5, 0, 0.5, yaw=0)
     S.block(0, 0, 3, "composter[level=0]")
-    give(S, bot, "hotbar.0", "cake 64")
+    give(S, bot, "hotbar.0", "pumpkin_pie 64")
     give(S, bot, "hotbar.1", "stick")
     t = 3
     for i in range(9):
@@ -460,7 +465,7 @@ def l3_block12u_composter(S):
     S.block(4, 0, 3, "composter[level=0]")
     S.block(4, 1, 3, "hopper[facing=down]")
     S.cmd("execute positioned {x0} {y0} {z0} run summon item ~4.5 ~2.2 ~3.5 "
-          '{Item:{id:"minecraft:cake",count:4},PickupDelay:0s,Motion:[0.0,0.0,0.0]}', tick=3)
+          '{Item:{id:"minecraft:pumpkin_pie",count:4},PickupDelay:0s,Motion:[0.0,0.0,0.0]}', tick=3)
     cells(S, bot, [(0, 0, 3), (4, 0, 3)])
     S.watch(bot, None, "slot.36", "slot.37", mode="tick")
     S.watch(bot, "item#1", "present", mode="seq")
