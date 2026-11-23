@@ -4,6 +4,7 @@
   "PERF-04": ["l2_perf", "PERF-04"], "PERF-05": ["l2_perf", "PERF-05"], "PERF-06": ["l2_perf", "PERF-06"],
   "PERF-07": ["l2_perf", "PERF-07"], "PERF-08": ["l2_perf", "PERF-08"],
   "OPS-05": ["l2_perf"],
+  "WORLD-04": ["worldgen_features", "WORLD-04"],
   "DATA-01": ["server_ops"], "OPS-04": ["server_ops"],
   "E2E-01": ["l2_e2e", "E2E-01"], "E2E-02": ["l2_e2e", "E2E-02"], "E2E-03": ["l2_e2e", "E2E-03"],
   "E2EX-01": ["l2_e2e", "E2EX-01"], "E2EX-02": ["l2_e2e", "E2EX-02"], "E2EX-03": ["l2_e2e", "E2EX-03"],
