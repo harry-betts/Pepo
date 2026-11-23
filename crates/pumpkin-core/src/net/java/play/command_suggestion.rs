@@ -19,10 +19,12 @@ impl JavaClient {
             return;
         };
 
-        let suggestions = server
+        let mut suggestions = server
             .command_dispatcher
             .load()
             .suggest(cmd, &player.get_command_source(server));
+        // vanilla `ServerCommandSuggestionsProvider.limitSuggestionCount`: the first 1000 (sorted) suggestions only
+        suggestions.truncate(1000);
 
         let response = CCommandSuggestions::new(
             packet.id,
