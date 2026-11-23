@@ -79,7 +79,7 @@ def _jump_arc(boost_level):
 
 
 def move05_swim_jumpboost_hunger(S):
-    """MOVE-05: exhaustion from movement. A bot with Jump Boost II sprints on the floor (0.1 exhaustion per metre),
+    """MOVE-05, PLAYER-03: exhaustion from movement. A bot with Jump Boost II sprints on the floor (0.1 exhaustion per metre),
     sprint-jumps twice (0.2 each, the server detects the jump from the client's airborne position packet), walks into a
     5x7 pool (4 deep, surface at floor level), sprint-swims at the surface (horizontal distance only) and then fully
     submerged (full 3D distance, 0.01 per cm), then climbs out. Food, saturation, exhaustion (NBT and client) and Pos
