@@ -495,7 +495,7 @@ def move14_player_fall(S):
     for b, kind, x, z in bots:
         S.record(b, "Health", "foodExhaustionLevel", "Pos", tol=1e-4)
         S.record(b, "fall_distance", tol=1e-4,
-                 known="B15: the water bot stops 0.11 above the water surface; vanilla's fall distance there is 0 at tick 22 and the cause was not found (PARITY_TRACE fall: Pumpkin accumulates the whole 12 blocks on the last step, in_water false; vanilla `checkFallDamage` is the same code)" if kind == "water" else "")
+                 known="D2: client-authoritative movement: the water bot reports a position 0.111 above the pool surface (y +0.0 over a source block surface at -0.111), Pumpkin trusts the reported position and sees no water (fall distance 12 kept), vanilla resets it there (`checkFallDamage` is the same code on both; the vanilla server's own simulated position differs, cause not isolated)" if kind == "water" else "")
         S.watch(b, None, "health", "food", events=("damage_event", "hurt_animation", "sound"), event_ignore=("pitch",),
                 event_known=("cow@", "D58: naturally spawned cows of the vanilla world fall at the scenario's tick; they are not scenario entities"))
 
