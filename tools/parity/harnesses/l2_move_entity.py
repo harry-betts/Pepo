@@ -650,7 +650,10 @@ def entity05_08_chase_around_wall(S):
         S.cmd("effect give {bot:Ch%d} resistance 120 2 true" % i, tick=1)
         S.fill(x - 3, 0, 4, x + 3, 2, 4, "stone")
         m = S.summon(kind, x + 0.5, 0, 9.5, P + ",Rotation:[180f,0f]")
-        S.record(m, "@target", mode="shift", shift=25)
+        S.record(m, "@target", mode="shift", shift=25,
+                 known=("D1: KI live_l2_mobs_a: the skeleton cannot see either bot behind the wall; it acquires a target only after its "
+                        "random stroll brings a bot into sight (vanilla tick 188, Pumpkin tick 50..70: Entity.random not reproduced)")
+                 if kind == "skeleton" else "")
         S.record(m, "Pos", mode="final", tol=0.6, known="D1: KI live_l2_mobs_a: random AI outcome (Entity.random not reproduced)")
         S.watch(b, None, "health", mode="shift", shift=25, events=("damage_event", "hurt_animation"), event_shift=25, event_self=True,
                 known="D1: KI live_l2_mobs_a: random AI outcome (the hit ticks follow the mob's path timing and target acquisition draws, Entity.random not reproduced)")

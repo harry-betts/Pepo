@@ -182,7 +182,9 @@ def biom02f_bee_returns_villager_ignores_rain(S):
 
 def mob23e_campfire_calms_hive(S):
     """MOB-23e: taking honey with a glass bottle from a full hive angers and releases its bees, but not when a lit
-    campfire is below the hive (smoke): the second bot is stung (Poison), the first is not."""
+    campfire is below the hive (smoke): the second bot is stung (Poison), the first is not. The released bee's first melee check
+    runs before its target is set (a 20 tick cooldown on both servers) and its wander goal may move it away meanwhile, so the
+    sting tick is random: 240 ticks make it (almost) certain on both."""
     S.rules(difficulty="normal", time=DAY)
     b1 = S.bot("Sm", -3.5, 0, 0.5, yaw=0)
     b2 = S.bot("Ns", 3.5, 0, 0.5, yaw=0)
@@ -331,7 +333,7 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob23b_hive_nectar_honey_level", mob23b_hive_nectar_honey_level, 120),
     ("mob23d_hive_rain_keeps_bees", mob23d_hive_rain_keeps_bees, 120),
     ("biom02f_bee_returns_villager_ignores_rain", biom02f_bee_returns_villager_ignores_rain, 200),
-    ("mob23e_campfire_calms_hive", mob23e_campfire_calms_hive, 120),
+    ("mob23e_campfire_calms_hive", mob23e_campfire_calms_hive, 240),
     ("mob24d_copper_golem_chest_sorting", mob24d_copper_golem_chest_sorting, 500),
     ("mob24e_copper_golem_oxidation", mob24e_copper_golem_oxidation, 80),
     ("mob25d_sniffer_digs", mob25d_sniffer_digs, 1500),

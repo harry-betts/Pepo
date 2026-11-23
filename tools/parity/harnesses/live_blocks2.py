@@ -458,15 +458,16 @@ def campfire_cooking(S):
     campfire stays lit), a second piece is nearly done and pops out as cooked beef (item entity)."""
     S.rules(**RULES)
     floor(S)
-    bot = S.bot("Cf", 0.5, 0, 1.5, yaw=0)
+    bot = S.bot("Cf", 0.5, 0, -0.5, yaw=0)
     S.block(0, 0, 3, 'campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]{Items:[{Slot:0b,id:'
                      '"minecraft:beef",count:1}],CookingTimes:[I;590,0,0,0],CookingTotalTimes:[I;600,600,600,600]}')
     give(S, bot, "hotbar.0", "beef 3")
     use_on(S, bot, 3, 0, 0, 3)
     use_on(S, bot, 4, 0, 0, 3)
+    # the popped item has a random drop velocity: the bot stands 3.5 blocks away (inside reach, outside any drift into
+    # its pickup box) so the outcome is deterministic
     S.watch(bot, None, S.blk(0, 0, 3), "slot.36", "held", mode="final", **EV)
-    S.watch(bot, "item#1", "present", mode="final",
-            known="D1: the popped cooked beef gets a random drop velocity (`Containers.dropItemStack` triangle draw); the bot collects it only if it drifts into its pickup box (round 8: vanilla kept it, Pumpkin collected it)")
+    S.watch(bot, "item#1", "present", mode="final")
     S.watch(bot, "item#1", "pos", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
 
 

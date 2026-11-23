@@ -76,7 +76,7 @@ def anvil_fall(S):
     bot = S.bot("Av", 0.5, 0, -3.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 3.5, NOAI)
     a = S.summon("falling_block", 0.5, 8, 3.5,
-                 'BlockState:{Name:"minecraft:anvil",Properties:{facing:"north"}},HurtEntities:1b,'
+                 'BlockState:{id:"minecraft:anvil",properties:{facing:"north"}},HurtEntities:1b,'
                  'FallHurtMax:40,FallHurtAmount:2.0f,Time:1')
     S.record(z, "Health", mode="changed")
     S.watch(bot, a, "present", mode="final")
