@@ -24,7 +24,7 @@ def item(S, x, y, z, stack, extra=""):
 def entity13_item_entities(S):
     """ENTITY-13: item entities: pickup delay countdown and survival pickup (a bot standing under two stacks: delay 5 and delay
     0, take_item_entity events, inventory count), the 6000 tick despawn (Age 5990, gone after 10 ticks), `Age:-32768` (never despawns), PickupDelay 32767
-    (never pickable) and an item floating in water (rises). Item Age/PickupDelay/Count/Pos/Health every tick, bot
+    (never pickable), an item floating in water (rises) and the drops of a destroyed diamond ore and stone. Item Age/PickupDelay/Count/Pos/Health every tick, bot
     Inventory and take_item_entity events."""
     S.rules(difficulty="normal", **NIGHT)
     S.fill(-24, -1, -24, 24, -1, 24, "stone")
@@ -39,6 +39,13 @@ def entity13_item_entities(S):
     for h in (a, b, d1, d2):
         S.record(h, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9)
     S.record(w, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9, known="D59: a summoned entity is ticked in its summon tick on Pumpkin and one tick later on vanilla (b), and a burning item is removed one tick apart")
+    # drops: breaking blocks with `destroy` drops their loot as item entities (ids and counts exact; the drop velocity is a random draw, not compared)
+    for k, blk in enumerate(("diamond_ore", "stone")):
+        S.block(6 + k * 2, 0, 12, blk)
+        S.cmd("setblock %d %d %d air destroy" % S.abs(6 + k * 2, 0, 12), tick=5)
+    for nm, k in (("diamond", 0), ("cobblestone", 1)):
+        dr = S.select("@e[type=item,x={x0},y={y0},z={z0},distance=..30,nbt={Item:{id:\"minecraft:%s\",count:1}},limit=1,sort=nearest]" % nm, "drop" + nm)
+        S.record(dr, "Item.id", "Item.count", mode="seq")
     S.record(bot, "Inventory")
     S.watch(bot, None, events=("take_item_entity",), event_ignore=("collector",))
 
