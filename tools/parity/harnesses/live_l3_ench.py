@@ -249,6 +249,59 @@ def ench05_binding_curse(S):
                 event_ignore=("pitch", "seed", "pos", "state"), event_self=True)
 
 
+def probe_mace_enchants(S):
+    """PROBE (mace row ENCH-02 not claimed, B25): density, breach and wind burst on a mace smash attack: five bots with a mace (plain, density V, breach IV, plain
+    against an armored target, wind burst III) are teleported 9 blocks above a NoAI zombie and walk down one block per tick (client
+    positions, falling), then hit the zombie at tick 14 (fall distance 7). Zombie health, Motion and the attacker's own motion /
+    explosion / sound events per tick. Plain mace and breach mace face the same diamond armor."""
+    S.rules(**RULES)
+    floor(S, -24, -8, 24, 12)
+    S.cmd("effect give @e[type=zombie] minecraft:fire_resistance 1000 0 true", tick=0)
+    base = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}],active_effects:[{id:\"minecraft:fire_resistance\",duration:100000,show_particles:0b}]"
+    armor = ',equipment:{head:{id:"minecraft:diamond_helmet",count:1},chest:{id:"minecraft:diamond_chestplate",count:1},legs:{id:"minecraft:diamond_leggings",count:1},feet:{id:"minecraft:diamond_boots",count:1}}'
+    cases = (("mace", False), ("mace[enchantments={density:5}]", False), ("mace[enchantments={breach:4}]", True),
+             ("mace", True), ("mace[enchantments={wind_burst:3}]", False))
+    for i, (item, armored) in enumerate(cases):
+        bx = -20 + 8 * i
+        b = S.bot(f"Mc{i}", bx + 0.5, 0, 0.5)
+        give(S, b, "hotbar.0", item)
+        S.at(2, lambda T, b=b: T.bot(b).hotbar(0))
+        z = S.summon("zombie", bx + 0.5, 0, 4.5, base + (armor if armored else ""))
+        X, Y, Z = S.abs(bx + 0.5, 0, 4.5)
+        S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Mc%d} ~%.1f ~9.4 ~4.5" % (i, bx + 1.1), tick=3)
+        for k in range(8):
+            S.at(6 + k, lambda T, b=b, X=X, Y=Y, Z=Z, k=k: T.bot(b).move(x=X + 0.6, y=Y + 9.4 - k, z=Z, on_ground=False))
+        S.at(14, lambda T, b=b, X=X, Y=Y, Z=Z, z=z: (T.bot(b).move(x=X + 0.6, y=Y + 2.4, z=Z, on_ground=False), T.bot(b).look_at_entity(T.eid(z)), T.bot(b).attack(T.eid(z))))
+        S.record(z, "Health", "Motion", tol=1e-4)
+        S.watch(b, None, "slot.36", mode="tick", events=("set_entity_motion", "explosion", "sound", "damage_event", "level_event"),
+                event_ignore=("pitch", "seed", "pos"), event_self=True,
+                event_known=('"event": 2001', "D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
+        S.record(b, "Inventory", mode="final")
+
+
+def probe_soul_speed_tick(S):
+    """PROBE (D117, not claimed for a row): the `minecraft:tick` effect (soul speed: `particle.soul_escape` sound and a `soul` particle every 5th tick while walking on
+    soul sand / soil): a bot with soul speed III boots walks 0.1 blocks per tick (client positions, on the ground) over soul sand for
+    30 ticks, a second one stands still on soul sand and a third one with plain boots walks over soul soil. Sound and particle
+    events per tick (the pitch, the particle position and velocity are random draws, D1)."""
+    S.rules(**RULES)
+    floor(S)
+    S.fill(-10, -1, -2, 10, -1, 12, "soul_sand")
+    S.fill(12, -1, -2, 20, -1, 12, "soul_soil")
+    for i, (boots, walk, bx) in enumerate((("iron_boots[enchantments={soul_speed:3}]", True, -8.5), ("iron_boots[enchantments={soul_speed:3}]", False, -4.5),
+                                           ("iron_boots", True, 14.5), ("iron_boots[enchantments={soul_speed:2}]", True, 0.5))):
+        b = S.bot(f"Ss{i}", bx, 0, 0.5)
+        give(S, b, "armor.feet", boots)
+        X, Y, Z = S.abs(bx, 0, 0.5)
+        if walk:
+            for k in range(30):
+                S.at(8 + k, lambda T, b=b, X=X, Y=Y, Z=Z, k=k: T.bot(b).move(x=X + 0.1 * (k + 1), y=Y, z=Z, on_ground=True))
+        S.watch(b, None, "slot.8", mode="tick", events=("sound", "level_particles"),
+                event_ignore=("pitch", "seed", "pos", "x", "y", "z", "count", "dist", "speed", "options", "particle", "always_show", "long_distance"),
+                event_self=True, event_known=("particle.soul_escape", "D1: the soul_escape sound entry has random_chance 0.35 (Entity.random draw per periodic tick)"))
+        S.record(b, "Inventory", mode="final")
+
+
 # ------------------------------------------------------------------------------------------------ ITMS-12
 def itms12_tool_component(S):
     """ITMS-12: the `tool` component on a stick (`max_damage` 50, `damage_per_block` 3, a rule for `#mineable/pickaxe` with speed 30
@@ -496,6 +549,8 @@ SCENARIOS = [
     ("ench01_attribute_enchants", ench01_attribute_enchants, 30),
     ("ench05_vanishing_drops", ench05_vanishing_drops, 20),
     ("ench05_binding_curse", ench05_binding_curse, 30),
+    ("probe_mace_enchants", probe_mace_enchants, 24),
+    ("probe_soul_speed_tick", probe_soul_speed_tick, 45),
     ("itms12_tool_component", itms12_tool_component, 140),
     ("itms12_blocks_attacks_and_glider", itms12_blocks_attacks_and_glider, 60),
     ("ench01_thorns_frost_walker", ench01_thorns_frost_walker, 160),
