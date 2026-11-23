@@ -5985,16 +5985,15 @@ impl Player {
             let player_pos = self.living_entity.entity.block_pos.load();
             let pos_f64 = self.living_entity.entity.pos.load();
 
-            let village_pos = world
-                .is_village(&player_pos)
-                .then_some(player_pos)
-                .or_else(|| {
-                    world.raids.try_lock().ok().and_then(|raids| {
-                        raids
-                            .get_nearby_raid(&player_pos, 64.0 * 64.0)
-                            .map(|r| r.center)
-                    })
-                });
+            // vanilla `BadOmenMobEffect`: only inside a village (`isVillage`), and not when the raid at the position
+            // (`getRaidAt` = nearby raid within 96 blocks) already has the maximum omen level
+            let village_pos = (world.is_village(&player_pos)
+                && world.raids.try_lock().ok().is_none_or(|raids| {
+                    raids
+                        .get_nearby_raid(&player_pos, 9216.0)
+                        .is_none_or(|r| r.get_raid_omen_level() < crate::world::raid::Raid::MAX_RAID_OMEN_LEVEL)
+                }))
+            .then_some(player_pos);
 
             if let Some(pos) = village_pos {
                 if let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id) {

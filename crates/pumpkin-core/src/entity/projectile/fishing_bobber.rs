@@ -227,6 +227,7 @@ impl FishingBobberEntity {
 
         let new_pos = start_pos.add(&velocity);
 
+        // the entity search box is the swept hook box grown by the largest hit margin
         let search_box = BoundingBox::new(
             Vector3::new(
                 start_pos.x.min(new_pos.x),
@@ -241,16 +242,6 @@ impl FishingBobberEntity {
         )
         .expand(0.3, 0.3, 0.3);
 
-        // Basic block collision to stop bobber
-        let (block_cols, _) = world.get_block_collisions(search_box, caller);
-        if !block_cols.is_empty() {
-            self.in_ground.store(true, Ordering::Relaxed);
-            entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
-            return;
-        }
-
-        entity.set_pos(new_pos);
-
         let candidates = world.get_entities_at_box(&search_box);
         for cand in candidates {
             if !self.owner.can_hit(&world, cand.get_entity())
@@ -263,8 +254,11 @@ impl FishingBobberEntity {
                 continue;
             }
 
-            let ebb = cand.get_entity().bounding_box.load().expand(0.3, 0.3, 0.3);
-            if ebb.intersects(&search_box) {
+            // vanilla `ProjectileUtil.getHitResultOnMoveVector`: the move ray against the target box grown by `computeMargin`
+            // (0 for the first two ticks, then 0.05 per tick up to 0.3), not a swept box
+            let margin = super::hit_margin(entity);
+            let ebb = cand.get_entity().bounding_box.load().expand(margin, margin, margin);
+            if super::calculate_ray_intersection(&start_pos, &velocity, &ebb).is_some() {
                 self.hooked_entity_id
                     .store(cand.get_entity().entity_id, Ordering::Relaxed);
                 entity.set_synced_data(
@@ -273,6 +267,14 @@ impl FishingBobberEntity {
                 );
                 return;
             }
+        }
+
+        // vanilla `FishingHook.tick`: `move(MoverType.SELF, delta)` with the real 0.25 box; the hook stops against the block
+        // surface and `onGround` (a retrieve then costs 2 durability, the hook is removed after 1200 ticks) comes from that move
+        entity.move_entity(caller, velocity);
+        if entity.on_ground.load(Ordering::Relaxed) || entity.horizontal_collision.load(Ordering::Relaxed) {
+            self.in_ground.store(true, Ordering::Relaxed);
+            entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
         }
     }
 }

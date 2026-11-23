@@ -2137,6 +2137,9 @@ pub trait Mob: EntityBase + Send + Sync {
 
     fn do_push(&self, _entity: &Arc<dyn EntityBase>) {}
 
+    /// Vanilla `LivingEntity.blockedByItem` on the attacker: its melee hit was blocked by `blocker`'s shield.
+    fn blocked_by_shield(&self, _blocker: &dyn EntityBase) {}
+
     /// Runs before the normal damage path; `Some` ends the damage with that result.
     fn mob_hurt_server(
         &self,
