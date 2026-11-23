@@ -189,6 +189,7 @@
   "EFFX-02": "verified 2026-11-24 (effx02_effect_states: periodic effects at amplifiers, state changes)",
   "CMD-03c": "2026-11-24: tab completion of recipe, advancement and predicate ids compared per tick and the parse validation of unknown ids; no marker",
   "CMD-03d": "2026-11-24: completions of /time markers and timelines and /place template ids compared per tick; deterministic, no marker",
-  "CMD-11d": "2026-11-24: nbt selector predicates across number types, lists, booleans, compounds and malformed ranges; deterministic, no marker"
+  "CMD-11d": "2026-11-24: nbt selector predicates across number types, lists, booleans, compounds and malformed ranges; deterministic, no marker",
+  "MOVE-12g": "2026-11-24: orb attraction to the player traced per tick (position, Motion, pickup, mending first, merge, despawn, level up) plus the live headline"
  }
 }

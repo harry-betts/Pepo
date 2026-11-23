@@ -407,7 +407,7 @@ def move11_teleport_pearl(S):
 
 # ================================================================================================ MOVE-13 / ENTITY-13
 def move13_xp_orbs_mending_merge(S):
-    """MOVE-13/ENTITY-13: experience orbs per tick. Orbs near the bot are pulled in (position and Motion every tick) and
+    """MOVE-13/ENTITY-13, MOVE-12g: experience orbs per tick. Orbs near the bot are pulled in (position and Motion every tick) and
     picked up; the bot's damaged mending helmet is repaired first (equipment Damage, XpTotal, `take_item_entity`);
     two orbs 0.3 apart 14 blocks away merge (Value sum, presence); an orb at Age 5990 despawns at 6000; a 100-xp orb
     dropped on the bot levels it up."""
