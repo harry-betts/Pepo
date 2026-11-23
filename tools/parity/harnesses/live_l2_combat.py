@@ -232,6 +232,58 @@ def cmb02_bow_matrix(S):
         S.record(a, "Pos", "Motion", "inGround", tol=1e-9)
     S.watch(obs, None, events=("damage_event", "hurt_animation", "entity_event"))
 
+# ------------------------------------------------------------------------------------------------ CMB-10a / CMB-12
+PROJ = (("arrow", "pickup:0b,crit:0b"), ("spectral_arrow", "pickup:0b,crit:0b"), ("snowball", ""), ("egg", ""),
+        ("splash_potion", 'Item:{id:"minecraft:splash_potion",count:1,components:{potion_contents:{potion:"minecraft:water"}}}'),
+        ("experience_bottle", ""))
+
+
+def cmb12_projectile_physics(S):
+    """CMB-12: projectile physics core, summoned with fixed Motion (no random inaccuracy), NBT Pos/Motion/inGround every tick
+    at tolerance 1e-9: free flight (gravity 0.05 arrows / 0.03 throwables / 0.07 bottle / 0.05 potion, drag 0.99), flight into
+    a 3 deep water pool (water drag 0.6 arrows / 0.8 throwables, sinking) and flight into an obsidian wall (arrow sticks with
+    inGround and the shake timer, throwables vanish; removal tick). Six kinds per setup, three setups."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    S.bot("Pf", 0.5, 0, -8.5, yaw=0)
+    S.fill(-9, -1, -2, 9, -1, 12, "stone")
+    S.fill(-9, -4, 20, 9, -4, 30, "stone")
+    S.fill(-9, -3, 20, 9, -1, 30, "water")
+    S.fill(-9, 0, 15, 9, 6, 15, "obsidian")
+    for i, (kind, extra) in enumerate(PROJ):
+        x = -5 + 2 * i + 0.5
+        for row, (z, motion) in enumerate(((0.5, "0.0d,0.3d,0.6d"), (21.5 - 12, "0.0d,0.0d,0.0d"), (8.5, "0.0d,0.0d,1.0d"))):
+            if row == 1:
+                a = S.summon(kind, x, 2.5, 18.5, "Motion:[0.0d,-0.2d,0.3d]" + ("," + extra if extra else ""), tick=2)
+            else:
+                a = S.summon(kind, x, 1.5, z, f"Motion:[{motion}]" + ("," + extra if extra else ""), tick=2)
+            S.record(a, "Pos", "Motion", "inGround", tol=1e-9)
+
+
+def cmb10a_fireball_flight(S):
+    """CMB-10a: fireball flight and impact timing: large fireballs with `acceleration_power` 0.1 / 0.0 / 0.05 and Motion
+    0.2 / 0.5 / 0 fly toward an obsidian wall (power 1 explosion that destroys nothing): NBT Pos/Motion every tick until the
+    impact removes them (impact tick), the observer's presence/position/motion view and the `explode` packet's center and radius
+    (the destroyed-block list and knockback are random-free here: obsidian). A small fireball (0.3 gravity-free flight) and a
+    dragon fireball fly the same lane."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    obs = S.bot("Fb", 0.5, 0, -8.5, yaw=0)
+    S.fill(-9, -1, -2, 9, -1, 20, "stone")
+    S.fill(-9, 0, 14, 9, 6, 14, "obsidian")
+    cases = (("fireball", "ExplosionPower:1b,Motion:[0.0d,0.0d,0.2d],acceleration_power:0.1d"),
+             ("fireball", "ExplosionPower:1b,Motion:[0.0d,0.0d,0.5d],acceleration_power:0.0d"),
+             ("fireball", "ExplosionPower:1b,Motion:[0.0d,0.0d,0.0d],acceleration_power:0.05d"),
+             ("small_fireball", "Motion:[0.0d,0.0d,0.5d],acceleration_power:0.1d"),
+             ("dragon_fireball", "Motion:[0.0d,0.0d,0.5d],acceleration_power:0.1d"))
+    for i, (kind, nbt) in enumerate(cases):
+        x = -6 + 3 * i + 0.5
+        h = S.summon(kind, x, 1.5, 2.5, nbt, tick=2)
+        S.record(h, "Pos", "Motion", tol=1e-9)
+        S.watch(obs, h, "present", "pos", "motion", tol=1e-4, mode="shift", shift=1,
+                known="the vanilla bot's per-tick view of a fresh projectile races between the add packet and the first tracker pass (KNOWN_ISSUES entity11), the NBT rows above are exact")
+    S.watch(obs, None, events=("explode",), event_ignore=("rest", "blocks", "pos"), event_shift=1)
+
 
 SCENARIOS = [
     ("cmb16_easy", cmb16_easy, 40),
@@ -242,6 +294,8 @@ SCENARIOS = [
     ("cmb14_drown", cmb14_drown, 345),
     ("player05_melee_matrix", player05_melee_matrix, 60),
     ("cmb02_bow_matrix", cmb02_bow_matrix, 25),
+    ("cmb12_projectile_physics", cmb12_projectile_physics, 60),
+    ("cmb10a_fireball_flight", cmb10a_fireball_flight, 60),
 ]
 
 

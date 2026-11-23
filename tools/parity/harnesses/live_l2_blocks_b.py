@@ -73,7 +73,7 @@ def block06i_sponge(S):
 
 
 def block08b_falling_onto_tripwire(S):
-    """BLOCK-08b. A sand block set three blocks above a tripwire, another above a string, and gravel above an attached tripwire:
+    """BLOCK-08b. A sand falling block (no item drop) summoned four blocks above a tripwire, another above a string, and gravel above an attached tripwire:
     the falling block lands on / breaks them (`FallingBlockEntity` replaceable check, tripwire `entityInside`); the cells
     are compared as final block states, with the landing sound events."""
     S.rules(**RULES)
@@ -82,9 +82,9 @@ def block08b_falling_onto_tripwire(S):
     S.block(-3, 0, 3, "tripwire")
     S.block(0, 0, 3, "string")
     S.block(3, 0, 3, "tripwire[attached=true]")
-    at(S, 2, "setblock ~-3 ~4 ~3 sand")
-    at(S, 2, "setblock ~0 ~4 ~3 sand")
-    at(S, 2, "setblock ~3 ~4 ~3 gravel")
+    at(S, 2, "summon falling_block ~-3 ~4 ~3 {BlockState:\"minecraft:sand\",DropItem:0b,Time:1}")
+    at(S, 2, "summon falling_block ~0 ~4 ~3 {BlockState:\"minecraft:sand\",DropItem:0b,Time:1}")
+    at(S, 2, "summon falling_block ~3 ~4 ~3 {BlockState:\"minecraft:gravel\",DropItem:0b,Time:1}")
     for p in ((-3, 0, 3), (-3, 1, 3), (0, 0, 3), (0, 1, 3), (3, 0, 3), (3, 1, 3)):
         S.watch(bot, None, S.blk(*p), mode="final")
     S.watch(bot, None, "present", events=("sound",), event_ignore=("seed",))

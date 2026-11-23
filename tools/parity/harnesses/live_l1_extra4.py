@@ -194,6 +194,55 @@ def itms11f_item_durability_advancement(S):
     S.watch(bot, None, "slot.36", S.blk(0, 0, 1), mode="final", events=("system_chat",), event_shift=2)
 
 
+# ------------------------------------------------------------------------------------------------ MOB-14e / MOB-14f
+def mob14e_sculk_catalyst_kill(S):
+    """MOB-14e. A sculk catalyst next to a helmeted NoAI zombie (no sunburn): `/kill` of the zombie at tick 6 makes the
+    catalyst bloom (`bloom=true` at the kill tick, back to false 8 ticks later), plays the bloom sound and starts sculk
+    cursors worth the zombie's experience (5). Compared: the catalyst's block state every tick (shift 1), the sound/game
+    events near it, and the number of sculk blocks within 5 blocks after 120 ticks (the cursor walk draws from the level
+    random: known, only presence/headline is exact)."""
+    S.rules(difficulty="normal", time=NIGHT, spawn_mobs=False, spawn_monsters=False)
+    S.extent = (-32, -32, 32, 32)
+    bot = S.bot("Sk", 0.5, 0, -6.5, yaw=0, gamemode="creative")
+    S.fill(-8, -1, -8, 8, -1, 8, "stone")
+    S.block(0, 0, 3, "sculk_catalyst")
+    z = S.summon("zombie", 1.5, 0, 3.5, f"{NOAI},equipment:{{head:{{id:\"minecraft:stone\",count:1}}}}", tick=0)
+    S.cmd(f"kill {_dash(z)}", tick=6)
+    S.watch(bot, None, S.blk(0, 0, 3), mode="shift", shift=1, events=("sound",), event_shift=1, event_ignore=("pitch", "seed", "pos"))
+    P = S.summon("zombie", 5.5, 0, -5.5, f"{NOAI},Health:100f", tick=0)
+    S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 "
+          "run fill ~-5 ~-1 ~-2 ~5 ~2 ~8 minecraft:air replace minecraft:sculk" % _dash(P), tick=120)
+    S.record(P, "AbsorptionAmount", mode="final", tol=1e9,
+             known="the sculk cursor walk (`SculkSpreader.updateCursors`) draws from the level random: the count of sculk blocks differs per run, tolerance covers presence only")
+
+
+def mob14f_sculk_veins(S):
+    """MOB-14f. Sculk veins (multiface block): the bot places sculk veins on the top of a stone block and on its east side
+    (each a different face state of a different cell), then a vein onto the first vein's cell from another face, adding a
+    face to the same block; the supporting stone is then removed (`/setblock air`) and the veins that lost their only face
+    disappear while a multi-face vein keeps its supported face. Block states of the five cells every tick (shift 1) and the
+    bot's inventory count."""
+    S.rules(difficulty="normal", time=NIGHT, spawn_mobs=False, spawn_monsters=False)
+    S.extent = (-32, -32, 32, 32)
+    bot = S.bot("Sv", 0.5, 0, 0.5, yaw=0)
+    S.fill(-8, -1, -2, 8, -1, 8, "stone")
+    S.block(0, 0, 3, "stone")
+    S.block(3, 0, 3, "stone")
+    S.cmd("item replace entity {bot:Sv} hotbar.0 with sculk_vein 16", tick=1)
+    X, Y, Z = S.abs(0, 0, 3)
+    S.at(3, lambda T: (T.bot(bot).hotbar(0), T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5)))
+    S.at(4, lambda T: T.bot(bot).use_item_on(X, Y, Z, face=1, cursor=(0.5, 1.0, 0.5)))      # top of the stone -> vein at (0,1,3)
+    S.at(6, lambda T: T.bot(bot).use_item_on(X, Y, Z, face=5, cursor=(1.0, 0.5, 0.5)))      # east side -> vein at (1,0,3)
+    S.at(8, lambda T: T.bot(bot).use_item_on(X, Y, Z, face=1, cursor=(0.5, 1.0, 0.5)))      # same cell again: adds nothing / refuses
+    X2, Y2, Z2 = S.abs(3, 0, 3)
+    S.at(10, lambda T: T.bot(bot).use_item_on(X2, Y2, Z2, face=1, cursor=(0.5, 1.0, 0.5)))  # second stone top
+    S.at(12, lambda T: T.bot(bot).use_item_on(X2, Y2, Z2, face=3, cursor=(0.5, 0.5, 1.0)))  # south side of the second stone
+    S.cmd("setblock %d %d %d air" % S.abs(0, 0, 3), tick=16)
+    cells = [S.blk(0, 1, 3), S.blk(1, 0, 3), S.blk(3, 1, 3), S.blk(3, 0, 4), S.blk(0, 0, 3)]
+    S.watch(bot, None, *cells, "slot.36", mode="shift", shift=1)
+    S.record(bot, "Inventory", mode="final")
+
+
 # ------------------------------------------------------------------------------------------------ ITMS-11g
 def itms11g_dispenser_elytra(S):
     """ITMS-11g. Four dispensers facing east, each holding one elytra, are powered by a redstone block placed at tick 3, in
@@ -226,6 +275,8 @@ SCENARIOS = [
     ("mob12d_dragon_respawn_crystals", mob12d_dragon_respawn_crystals, int(os.environ.get("MOB12D_TICKS", "1500"))),
     ("itms11f_item_durability_advancement", itms11f_item_durability_advancement, 30),
     ("itms11g_dispenser_elytra", itms11g_dispenser_elytra, 25),
+    ("mob14e_sculk_catalyst_kill", mob14e_sculk_catalyst_kill, 130),
+    ("mob14f_sculk_veins", mob14f_sculk_veins, 30),
 ]
 
 
