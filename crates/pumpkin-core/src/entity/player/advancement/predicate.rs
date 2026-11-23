@@ -1043,13 +1043,6 @@ impl DamagePredicate {
                     return false;
                 }
             }
-        } else if !self.tags.is_empty()
-            || self.source_entity.is_some()
-            || self.type_source_entity.is_some()
-            || self.type_direct_entity.is_some()
-            || self.is_direct.is_some()
-        {
-            return false;
         }
         true
     }

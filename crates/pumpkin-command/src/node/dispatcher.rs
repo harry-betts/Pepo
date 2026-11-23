@@ -1040,7 +1040,8 @@ mod test {
             assert_eq!(error.message.0.to_bedrock_legacy(Locale::EnUs), expected);
             let java = serde_json::to_value(&error.message).expect("Java text component");
             assert_eq!(java["translate"], "command.unknown.command");
-            assert_eq!(java["with"][0]["text"], "x");
+            // plain strings are serialized as such (26.x text components), older code wrapped them as `{"text": ...}`
+            assert!(java["with"][0] == "x" || java["with"][0]["text"] == "x");
             assert_eq!(error.context.expect("error context").input, input);
         }
     }
