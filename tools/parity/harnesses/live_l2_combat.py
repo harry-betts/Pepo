@@ -250,7 +250,7 @@ def cmb12_projectile_physics(S):
     inGround and the shake timer, throwables vanish; removal tick). Six kinds per setup, three setups."""
     S.rules(difficulty="normal", **NIGHT)
     S.extent = (-32, -32, 32, 32)
-    S.bot("Pf", 0.5, 0, -8.5, yaw=0)
+    S.bot("Pf", 0.5, 0, -7.5, yaw=0)
     S.fill(-10, -1, -2, 10, -1, 19, "stone")
     S.fill(-10, 0, 15, 10, 6, 15, "obsidian")
     # a closed 3 deep water pool (walls and floor: no water spills over the rim, so no flow current at the edge)
@@ -304,6 +304,22 @@ SCENARIOS = [
     ("cmb12_projectile_physics", cmb12_projectile_physics, 60),
     ("cmb10a_fireball_flight", cmb10a_fireball_flight, 60),
 ]
+
+
+def _floor(build):
+    """Bots outside the 17x17 arena floor (the cmb12/cmb10a observers) hover over air while vanilla joins them in real time and
+    vanilla kicks a floating player after 80 ticks ("flying"): every scenario gets a 49x49 stone floor first (a scenario's own
+    fills come later and override it)."""
+    import functools
+
+    @functools.wraps(build)
+    def f(S):
+        S.fill(-24, -1, -24, 24, -1, 24, "stone")
+        return build(S)
+    return f
+
+
+SCENARIOS = [(n, _floor(b), t) for n, b, t in SCENARIOS]
 
 
 def run(lab, fresh=False, show=8):

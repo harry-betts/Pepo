@@ -167,6 +167,8 @@
   "ITMS-03": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
   "ITMS-06": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
   "ITMS-10": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
-  "CMB-03": "verified 2026-11-24 (catalog description read against the naming scenarios of live_l3_cmb / live_l2_mobs_a|b)"
+  "CMB-03": "verified 2026-11-24 (catalog description read against the naming scenarios of live_l3_cmb / live_l2_mobs_a|b)",
+  "CMB-07": "verified 2026-11-24 (catalog description read against cmb07_shield_matrix, cmb01d_axe_shield and the live_combat/live_misc2 shield scenarios)",
+  "CMB-02": "verified 2026-11-24 (catalog description read against cmb02_bow_draw/arrow_pickup/arrow_states, cmb02_bow_matrix and bow_shot)"
  }
 }

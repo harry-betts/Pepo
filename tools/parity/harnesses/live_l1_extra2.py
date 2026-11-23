@@ -193,7 +193,7 @@ def mob30b_memory_expiry(S):
         S.record(m, "Brain.memories.minecraft:hurt_by_entity.value", mode="seq")
         S.record(m, "Brain.memories.minecraft:hurt_by_entity.ttl", mode="ever")
         S.record(m, "Brain.memories.minecraft:hurt_by", mode="ever")
-        S.record(m, "Health", mode="final", tol=0.01, known="B3: KI live_l1_extra2: Pumpkin deals different damage to a goat/zoglin hit three times in 4 ticks (8 and 2 hp)")
+        S.record(m, "Health", mode="final", tol=0.01)    # B3 (different damage of goat/zoglin hit within 4 ticks) no longer reproduces: strict
 
 
 SCENARIOS = [
