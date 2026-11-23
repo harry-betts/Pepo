@@ -10,6 +10,8 @@ pub struct ScheduledFunctionEvent {
     pub trigger_tick: u64,
     pub function_name: String,
     pub is_tag: bool,
+    /// Insertion order: events of the same tick run in the order they were scheduled (vanilla `TimerQueue` sequence id).
+    pub sequence: u64,
 }
 
 impl PartialOrd for ScheduledFunctionEvent {
@@ -20,13 +22,17 @@ impl PartialOrd for ScheduledFunctionEvent {
 
 impl Ord for ScheduledFunctionEvent {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.trigger_tick.cmp(&self.trigger_tick)
+        other
+            .trigger_tick
+            .cmp(&self.trigger_tick)
+            .then_with(|| other.sequence.cmp(&self.sequence))
     }
 }
 
 #[derive(Default)]
 pub struct ScheduledFunctionQueue {
     queue: Mutex<BinaryHeap<ScheduledFunctionEvent>>,
+    next_sequence: std::sync::atomic::AtomicU64,
 }
 
 impl ScheduledFunctionQueue {
@@ -34,6 +40,7 @@ impl ScheduledFunctionQueue {
     pub const fn new() -> Self {
         Self {
             queue: Mutex::new(BinaryHeap::new()),
+            next_sequence: std::sync::atomic::AtomicU64::new(0),
         }
     }
 
@@ -60,11 +67,15 @@ impl ScheduledFunctionQueue {
                 queue.push(event);
             }
         }
+        let sequence = self
+            .next_sequence
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         queue.push(ScheduledFunctionEvent {
             id,
             trigger_tick,
             function_name,
             is_tag,
+            sequence,
         });
     }
 

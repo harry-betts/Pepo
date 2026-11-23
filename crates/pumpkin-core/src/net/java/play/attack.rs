@@ -57,6 +57,15 @@ impl JavaClient {
             }
             return;
         }
+        // vanilla `handleAttack`: a piercing weapon (spear) is used through the jab action, the attack packet does nothing
+        if player
+            .inventory()
+            .held_item()
+            .get_data_component::<pumpkin_data::data_component_impl::PiercingWeaponImpl>()
+            .is_some()
+        {
+            return;
+        }
         if let Some(player_victim) = &player_target {
             if player_victim.living_entity.health.load() <= 0.0 {
                 return;

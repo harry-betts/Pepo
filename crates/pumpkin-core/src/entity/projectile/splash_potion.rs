@@ -121,6 +121,26 @@ impl EntityBase for SplashPotionEntity {
         Some(&self.thrown.owner)
     }
 
+    /// Vanilla `ThrowableItemProjectile.addAdditionalSaveData`: the thrown stack is saved under `Item`.
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        let mut item = pumpkin_nbt::compound::NbtCompound::new();
+        self.item_stack
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .copy_with_count(1)
+            .write_item_stack(&mut item);
+        nbt.put_compound("Item", item);
+    }
+
+    fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(item) = nbt
+            .get_compound("Item")
+            .and_then(ItemStack::read_item_stack)
+        {
+            self.set_item_stack(item.copy_with_count(1));
+        }
+    }
+
     fn init_data_tracker(&self) {
         let entity = self.get_entity();
         let stack = self
@@ -208,10 +228,14 @@ impl EntityBase for SplashPotionEntity {
         }
 
         // Play splash particles
-        let has_instant = effects.iter().any(|(e, _, _, _, _, _)| {
-            e.id == pumpkin_data::effect::StatusEffect::INSTANT_DAMAGE.id
-                || e.id == pumpkin_data::effect::StatusEffect::INSTANT_HEALTH.id
-        });
+        // vanilla `AbstractThrownPotion.onHit`: the instant event pair (2007 / 1054) needs a named potion with instant effects
+        let has_instant = stack
+            .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
+            .is_some_and(|pc| pc.potion_id.is_some())
+            && effects.iter().any(|(e, _, _, _, _, _)| {
+                e.id == pumpkin_data::effect::StatusEffect::INSTANT_DAMAGE.id
+                    || e.id == pumpkin_data::effect::StatusEffect::INSTANT_HEALTH.id
+            });
         let event_id = if has_instant { 2007 } else { 2002 };
 
         // Convert hit_pos to BlockPos
@@ -228,7 +252,11 @@ impl EntityBase for SplashPotionEntity {
         // Vanilla `AbstractThrownPotion.onHit`: the glass-break sound event unless silent
         if !self.get_entity().silent.load(std::sync::atomic::Ordering::Relaxed) {
             world.sync_world_event(
-                pumpkin_data::world::WorldEvent::SoundSpellPotionSplash,
+                if has_instant {
+                    pumpkin_data::world::WorldEvent::SoundInstantPotionSplash
+                } else {
+                    pumpkin_data::world::WorldEvent::SoundSpellPotionSplash
+                },
                 block_pos,
                 0,
             );
@@ -265,10 +293,16 @@ impl EntityBase for SplashPotionEntity {
             return;
         }
 
-        let radius = 4.0f64;
-        let min = Vector3::new(hit_pos.x - radius, hit_pos.y - radius, hit_pos.z - radius);
-        let max = Vector3::new(hit_pos.x + radius, hit_pos.y + radius, hit_pos.z + radius);
-        let aabb = BoundingBox::new(min, max);
+        // Vanilla `ThrownSplashPotion.onHitAsPotion`: the potion's box moved to the hit location (inflated by 4/2/4)
+        // finds the living entities; the scale is `1 - sqrt(distSq) / 4` where `distSq` is the squared distance between
+        // the target's box (inflated by `ProjectileUtil.computeMargin`) and the potion's box.
+        let entity = self.get_entity();
+        let moved = entity.bounding_box.load().shift(hit_pos - entity.pos.load());
+        let aabb = moved.expand(4.0, 2.0, 4.0);
+        let margin = f64::from(
+            0.3_f32.min((entity.tick_count.load(std::sync::atomic::Ordering::Relaxed) - 2) as f32 / 20.0)
+                .max(0.0),
+        );
 
         // Gather entity and player candidates
         let mut candidates = world.get_entities_at_box(&aabb);
@@ -280,13 +314,13 @@ impl EntityBase for SplashPotionEntity {
         let mut affected: Vec<(Arc<dyn EntityBase>, f32)> = Vec::new();
         for cand in candidates {
             if cand.get_living_entity().is_some() {
-                let pos = cand.get_entity().pos.load();
-                let dx = pos.x - hit_pos.x;
-                let dy = pos.y - hit_pos.y;
-                let dz = pos.z - hit_pos.z;
-                let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-                if dist <= radius {
-                    let scale = (1.0f32 - (dist as f32 / radius as f32)).max(0.0);
+                let target = cand.get_entity().bounding_box.load().expand(margin, margin, margin);
+                let dx = (target.min.x - moved.max.x).max(moved.min.x - target.max.x).max(0.0);
+                let dy = (target.min.y - moved.max.y).max(moved.min.y - target.max.y).max(0.0);
+                let dz = (target.min.z - moved.max.z).max(moved.min.z - target.max.z).max(0.0);
+                let dist_sq = dx * dx + dy * dy + dz * dz;
+                if dist_sq < 16.0 {
+                    let scale = (1.0 - dist_sq.sqrt() / 4.0) as f32;
                     affected.push((cand, scale));
                 }
             }

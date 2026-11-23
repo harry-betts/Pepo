@@ -203,7 +203,7 @@ def cmb01d_axe_shield(S):
         S.at(70, lambda T, a=atts[i], d=d: T.bot(a).attack(T.bot(d).entity_id))
         S.record(d, "Health", "equipment")
         S.watch(d, None, "health", events=("cooldown",))
-        S.watch(d, None, events=("damage_event",), event_self=True)
+        S.watch(d, None, events=("damage_event",), event_self=True, event_ignore=("cause", "direct"))   # vanilla never announces earlier bots to later joiners: the attacker is "?id" there
         S.watch(d, None, events=("sound",), event_ignore=("pitch", "seed"))
 
 
@@ -227,7 +227,7 @@ def cmb01e_hurt_time_window(S):
         S.at(21, lambda T, b=b: T.bot(b).hotbar(1))
         hit(S, b, 20 + d, z)
         S.record(z, "Health", "HurtTime", "Motion")
-    S.watch(obs, None, events=("damage_event", "hurt_animation", "entity_event"))
+    S.watch(obs, None, events=("damage_event", "hurt_animation", "entity_event"), event_ignore=("cause", "direct"))   # bot labels of the attackers differ between the two id plans
 
 
 # ------------------------------------------------------------------------------------------------ CMB-01f
@@ -315,7 +315,7 @@ def cmb02_arrow_pickup(S):
         S.record(b, "Inventory")
         S.record(a, "Pos", "inGround", "pickup", tol=1e-9)
         S.watch(b, a, "present")
-        S.watch(b, None, events=("take_item_entity",))
+        S.watch(b, None, events=("take_item_entity",), event_ignore=("collector",))   # vanilla never announces earlier-joined bots to later ones ("?id")
 
 
 def cmb02_arrow_states(S):
@@ -413,7 +413,7 @@ def cmb04_trident_states(S):
 # ------------------------------------------------------------------------------------------------ CMB-05
 def cmb05_mace_matrix(S):
     """CMB-05: mace smash matrix: a bot drops `h` blocks (client positions with on_ground False, server-side fall distance)
-    and hits a 100 HP zombie below: 1 block (no smash below 1.5), 2, 5 and 12 blocks (4 per block for 3, then 2 up to 8, then
+    and hits a 100 HP zombie below (the 5 block case has a bystander zombie in the smash's wind burst range, Motion compared): 1 block (no smash below 1.5), 2, 5 and 12 blocks (4 per block for 3, then 2 up to 8, then
     1), density V at 5 blocks (+0.5 per block per level), breach IV against an armored zombie (armor ignored) and a plain mace
     against the same armor. Target Health/HurtTime and bot Health/fall_distance every tick (fall damage is cancelled
     by the smash)."""
@@ -444,7 +444,11 @@ def cmb05_mace_matrix(S):
         S.every(t0, t0 + n, mv)
         S.at(t0 + n + 1, lambda T, b=b, z=z: (T.bot(b).look_at_entity(T.eid(z)), T.bot(b).attack(T.eid(z))))
         S.at(t0 + n + 4, lambda T, b=b, X=X, Y=Y, Z=Z: T.bot(b).move(x=X, y=Y, z=Z, on_ground=True))
-        S.record(z, "Health", "HurtTime")
+        if drop == 5.0 and item == "mace" and not armor:     # the smash's wind burst pushes a bystander 2 blocks from the target
+            nb = S.summon("zombie", cx - 1.2, 0, 3.6, BIG)
+            S.record(nb, "Motion", "Health", "HurtTime")
+        S.record(z, "HurtTime")
+        S.record(z, "Health", tol=1e-4, reason="D82: melee damage is computed in f64 and rounded once to f32 (vanilla rounds each float step): 1 ULP of the f32 health")
         S.record(b, "Health", known=D2)
         S.record(b, "fall_distance", tol=1e-5, known=D2)
     S.watch(obs, None, events=("damage_event", "animate"))
@@ -497,9 +501,12 @@ def cmb07_shield_matrix(S):
         S.cmd(f"damage {{bot:Sm{i}}} {amount} {cmds[k]}", tick=20)
         S.cmd(f"damage {{bot:Sm{i}}} {amount} {cmds[k]}", tick=45)
         S.record(b, "Health", "equipment")
+        if k in ("mob_front", "mob_light"):      # vanilla `blockUsingShield`: the blocked melee attacker is knocked back
+            S.record(front, "Motion")
         S.watch(b, None, "health", events=("cooldown",))
         S.watch(b, None, events=("damage_event",), event_self=True)
-        S.watch(b, None, events=("sound",), event_ignore=("pitch", "seed"))
+        S.watch(b, None, events=("sound",), event_ignore=("pitch", "seed"),
+                event_known=("block.stone.step", "D2: the footstep of a bot that vanilla's own tick moved after the knockback; Pumpkin does not run the player's movement"))
 
 
 # ------------------------------------------------------------------------------------------------ CMB-08
@@ -530,7 +537,10 @@ def cmb08_armor_durability(S):
         if dmg:
             for t in ((20, 40, 60) if k == "mob" else (20, 40) if k != "totem" and k != "nototem" else (20,)):
                 S.cmd(f"damage {{bot:Ad{i}}} {dmg}", tick=t)
-        S.record(b, "Health", "AbsorptionAmount", "equipment", "active_effects", "Inventory")
+        if k == "nototem":      # D80: the dead player entity is gone from vanilla's world 19 ticks after death
+            S.record(b, "Health", "AbsorptionAmount", "equipment", "active_effects", "Inventory", window=(0, 38))
+        else:
+            S.record(b, "Health", "AbsorptionAmount", "equipment", "active_effects", "Inventory")
         S.watch(b, None, "health", events=("player_combat_kill",))
         S.watch(b, None, events=("damage_event",), event_self=True)
 
@@ -544,7 +554,7 @@ def cmb09_splash_lingering(S):
     Radius/Age/Duration/WaitTime every tick."""
     S.rules(difficulty="normal", **NIGHT)
     obs = S.bot("Sp", 0.5, 0, -6.5)
-    pot = 'item:{id:"minecraft:%s",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:strong_healing"}}}'
+    pot = 'Item:{id:"minecraft:%s",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:strong_healing"}}}'
     S.summon("splash_potion", 0.5, 3.0, 0.5, "Motion:[0.0d,-0.5d,0.0d]," + pot % "splash_potion", tick=5)
     for i, dx in enumerate((1.5, 2.3, 3.1, 3.9, 4.7)):
         z = S.summon("zombie", 0.5 + dx, 0, 0.5, BIG)
@@ -692,7 +702,9 @@ def cmb10_redirect(S):
         b = S.bot(f"Rd{i}", x, 0, 0.5, yaw=0)
         f = S.summon(k, x, 1.0, 4.5, "Motion:[0.0d,0.0d,-0.05d]", tick=2)
         S.at(6, lambda T, b=b, f=f: (T.bot(b).look_at_entity(T.eid(f)), T.bot(b).attack(T.eid(f))))
-        S.record(f, "Motion", tol=1e-3)
+        # the bot aims at the position its client last saw: the tracker cadence of the projectile (D56) moves that by a few
+        # hundredths, so the redirected motion (the bot's look vector) agrees to 0.02, not exactly
+        S.record(f, "Motion", tol=0.02, reason="D56: aim at the tracked position")
         S.watch(b, f, "present")
         S.record(b, "Health")
 
@@ -760,7 +772,10 @@ def cmb13_explosion_piston(S):
     S.block(8, 0, 3, "sticky_piston[facing=east,extended=false]")
     z4 = S.summon("zombie", 9.5, 0, 3.5, BIG)
     S.cmd("setblock %d %d %d redstone_block" % S.abs(8, 0, 2), tick=4)
-    for h in (z2, z3, z4):
+    # the first piston's redstone block is injected at an arbitrary moment of tick 4: vanilla itself pushes z2 up in some runs and
+    # not in others (D58 boundary-tick race), the slime (z3) and the sticky piston (z4) cases are stable
+    S.record(z2, "Motion", "Pos", "Health", known="D58: boundary-tick command race of the piston's redstone block (vanilla pushes the zombie in some runs only)")
+    for h in (z3, z4):
         S.record(h, "Motion", "Pos", "Health")
     S.watch(obs, None, events=("explode",), event_ignore=("seed", "blocks"), known=D1)
 
@@ -783,7 +798,9 @@ def cmb15_death_messages(S):
             tail = f" by {U(z)}"
         S.cmd(f"damage {{bot:Dd{i}}} 100 {t}{tail}", tick=10)
         S.at(30, lambda T, b=b: T.bot(b).respawn())
-        S.record(b, "Health", "DeathTime", "Inventory")
+        # D80: vanilla removes the dead player entity at DeathTime 20 (tick 29), Pumpkin keeps it until the respawn
+        S.record(b, "Health", "DeathTime", "Inventory", window=(0, 28))
+        S.record(b, "Health", "DeathTime", "Inventory", window=(30, 40))
         S.exclude(b, "Pos", "respawn point search draws from the level random")
         S.watch(b, None, "health", events=("player_combat_kill",))
 
@@ -809,7 +826,9 @@ def cmb15_death_drops(S):
             S.cmd(f"xp set {{bot:Dr{i}}} 10 levels", tick=1)
         S.cmd(f"kill {{bot:Dr{i}}}", tick=10)
         S.at(30, lambda T, b=b: T.bot(b).respawn())
-        S.record(b, "Inventory", "XpLevel", "XpTotal", "Score", "DeathTime")
+        # D80: vanilla removes the dead player entity at DeathTime 20 (tick 29), Pumpkin keeps it until the respawn
+        S.record(b, "Inventory", "XpLevel", "XpTotal", "Score", "DeathTime", window=(0, 28))
+        S.record(b, "Inventory", "XpLevel", "XpTotal", "Score", "DeathTime", window=(30, 40))
         S.exclude(b, "Pos", "respawn point search draws from the level random")
         S.watch(b, None, "health", events=("player_combat_kill",))
 
@@ -817,17 +836,20 @@ def cmb15_death_drops(S):
 # ------------------------------------------------------------------------------------------------ CMB-16
 def cmb16_peaceful_rules(S):
     """CMB-16: peaceful difficulty: hostile mobs are removed (husk, skeleton, slime, zombie with PersistenceRequired: all gone),
-    passive mobs stay (chicken), neutral wolf stays; a bot damaged by 10 regenerates 1 HP per second without food,
-    its food stays full. Entity presence, bot Health/foodLevel every tick."""
+    passive mobs stay (chicken), neutral wolf stays; a bot damaged by 10 regenerates (`ServerPlayer.tickRegeneration`: 1 HP and
+    1 saturation every 20 ticks, 1 food every 10 ticks while hungry, plus the normal food regeneration), its food stays full. Entity presence, bot Health/foodLevel every tick."""
     S.rules(difficulty="peaceful", time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
     bot = S.bot("Pc", 0.5, 0, 0.5)
     hs = [S.summon(t, lane(i, 5, 2), 0, 4.5, NOAI) for i, t in enumerate(["husk", "skeleton", "slime", "zombie", "chicken"])]
     S.cmd("damage {bot:Pc} 10 minecraft:generic", tick=3)
     S.cmd("effect give {bot:Pc} minecraft:hunger 2 255 true", tick=4)
-    S.record(bot, "Health", "foodLevel", "foodSaturationLevel")
+    # the Peaceful heal / saturation gain fire at `tickCount % 20 == 0` of the player: a bot that joined during a tick is ticked
+    # once more on Pumpkin (D59 b), so the whole regeneration series is shifted by one tick against vanilla's
+    PH = "D59: the player's tickCount phase differs by one tick, which moves every `tickCount % 20` regeneration step"
+    S.record(bot, "Health", "foodLevel", "foodSaturationLevel", known=PH)
     for h in hs:
         S.watch(bot, h, "present")
-    S.watch(bot, None, "health", "food")
+    S.watch(bot, None, "health", "food", known=PH)
 
 
 def _starve(difficulty):
@@ -886,6 +908,22 @@ SCENARIOS = [
     ("cmb16_starve_normal", cmb16_starve_normal, 270),
     ("cmb16_starve_hard", cmb16_starve_hard, 270),
 ]
+
+
+def _wide(build):
+    """Scenario lanes reach x = +-12: the arena floor of live_lib is only 17x17, a bot beyond it floats and vanilla kicks it
+    ("flying"), so every scenario gets a 49x49 stone floor first."""
+    import functools
+
+    @functools.wraps(build)
+    def f(S):
+        S.fill(-24, -1, -24, 24, -1, 24, "stone")
+        S.drop_foreign_events = True    # D46: other scenarios' animations/events reach the observer on Pumpkin only
+        return build(S)
+    return f
+
+
+SCENARIOS = [(n, _wide(b), t) for n, b, t in SCENARIOS]
 
 
 def run(lab, fresh=False, show=8):

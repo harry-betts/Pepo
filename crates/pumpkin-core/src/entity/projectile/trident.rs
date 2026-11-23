@@ -23,7 +23,7 @@ pub struct TridentEntity {
     pub entity: Entity,
     pub owner: ProjectileOwner,
     pub item_stack: Arc<Mutex<ItemStack>>,
-    pub pickup: ArrowPickup,
+    pub pickup: AtomicU8,
     pub in_ground: AtomicBool,
     pub in_ground_time: AtomicU32,
     pub life: AtomicU32,
@@ -38,6 +38,11 @@ pub struct TridentEntity {
 }
 
 impl TridentEntity {
+    #[must_use]
+    pub fn pickup_rule(&self) -> ArrowPickup {
+        ArrowPickup::from_byte(self.pickup.load(Ordering::Relaxed))
+    }
+
     const BASE_DAMAGE: f64 = 8.0;
     const AIR_INERTIA: f32 = 0.99;
     // vanilla `ThrownTrident.getWaterInertia()` is 0.99F
@@ -50,7 +55,7 @@ impl TridentEntity {
             entity,
             owner: ProjectileOwner::new(owner),
             item_stack: Arc::new(Mutex::new(ItemStack::new(1, &Item::TRIDENT))),
-            pickup: ArrowPickup::Disallowed,
+            pickup: AtomicU8::new(ArrowPickup::Disallowed.to_byte()),
             in_ground: AtomicBool::new(false),
             in_ground_time: AtomicU32::new(0),
             life: AtomicU32::new(0),
@@ -78,7 +83,7 @@ impl TridentEntity {
             entity,
             owner: ProjectileOwner::new(Some(shooter)),
             item_stack: Arc::new(Mutex::new(item_stack)),
-            pickup,
+            pickup: AtomicU8::new(pickup.to_byte()),
             in_ground: AtomicBool::new(false),
             in_ground_time: AtomicU32::new(0),
             life: AtomicU32::new(0),
@@ -182,7 +187,7 @@ impl TridentEntity {
                 .get_player()
                 .is_none_or(|p| p.gamemode.load() != pumpkin_util::GameMode::Spectator);
         if !acceptable {
-            if matches!(self.pickup, ArrowPickup::Allowed) {
+            if matches!(self.pickup_rule(), ArrowPickup::Allowed) {
                 let stack = self
                     .item_stack
                     .lock()
@@ -245,6 +250,57 @@ impl EntityBase for TridentEntity {
         Some(&self.owner)
     }
 
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        let mut item = pumpkin_nbt::compound::NbtCompound::new();
+        self.item_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .copy_with_count(1)
+            .write_item_stack(&mut item);
+        nbt.put_compound("item", item);
+        nbt.put_bool("DealtDamage", self.dealt_damage.load(Ordering::Relaxed));
+        nbt.put_bool("inGround", self.in_ground.load(Ordering::Relaxed));
+        nbt.put_short("life", self.life.load(Ordering::Relaxed) as i16);
+        nbt.put_byte("shake", self.shake_time.load(Ordering::Relaxed) as i8);
+        nbt.put_byte("pickup", self.pickup_rule().to_byte() as i8);
+    }
+
+    fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(item) = nbt
+            .get_compound("item")
+            .and_then(ItemStack::read_item_stack)
+        {
+            *self
+                .item_stack
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = item.copy_with_count(1);
+        }
+        if let Some(dealt) = nbt
+            .get_bool("DealtDamage")
+            .or_else(|| nbt.get_byte("DealtDamage").map(|b| b != 0))
+        {
+            self.dealt_damage.store(dealt, Ordering::Relaxed);
+        }
+        if let Some(in_ground) = nbt
+            .get_bool("inGround")
+            .or_else(|| nbt.get_byte("inGround").map(|b| b != 0))
+        {
+            self.in_ground.store(in_ground, Ordering::Relaxed);
+        }
+        if let Some(life) = nbt
+            .get_int("life")
+            .or_else(|| nbt.get_short("life").map(i32::from))
+        {
+            self.life.store(life.max(0) as u32, Ordering::Relaxed);
+        }
+        if let Some(shake) = nbt.get_byte("shake") {
+            self.shake_time.store(shake.max(0) as u8, Ordering::Relaxed);
+        }
+        if let Some(pickup) = nbt.get_byte("pickup") {
+            self.pickup.store(pickup.max(0) as u8, Ordering::Relaxed);
+        }
+    }
+
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
@@ -261,9 +317,9 @@ impl EntityBase for TridentEntity {
 
         if self.in_ground.load(Ordering::Relaxed) {
             let _in_ground_time = self.in_ground_time.fetch_add(1, Ordering::Relaxed);
-            let life = self.life.fetch_add(1, Ordering::Relaxed);
+            let life = self.life.fetch_add(1, Ordering::Relaxed) + 1;
 
-            // Despawn after enough time
+            // vanilla `tickDespawn`: `++life; if (life >= 1200) discard()`
             if life >= Self::DESPAWN_TIME {
                 entity.remove();
             }
@@ -522,7 +578,7 @@ impl EntityBase for TridentEntity {
 
         // `ThrownTrident.tryPickup`: the pickup rule, or a returning trident reaching its owner
         let returning_to_owner = no_physics && owned_by_player;
-        match self.pickup {
+        match self.pickup_rule() {
             ArrowPickup::Disallowed if !returning_to_owner => return,
             ArrowPickup::CreativeOnly if !player.is_creative() && !returning_to_owner => return,
             _ => {}
@@ -533,7 +589,12 @@ impl EntityBase for TridentEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        if player.is_creative() || player.inventory.insert_stack_anywhere(&mut stack) {
+        // vanilla `tryPickup`: CREATIVE_ONLY needs infinite materials, otherwise the stack is added to the inventory
+        let picked = match self.pickup_rule() {
+            ArrowPickup::CreativeOnly => player.is_creative(),
+            _ => player.inventory.insert_stack_anywhere(&mut stack),
+        };
+        if picked {
             player.increment_stat(
                 pumpkin_data::statistic::StatisticCategory::PickedUp,
                 stack.item.id as i32,

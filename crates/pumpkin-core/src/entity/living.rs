@@ -3188,8 +3188,7 @@ impl LivingEntity {
     }
 
     /// Tries to use a totem of undying from the entity's hands. If successful, applies the totem effects and returns true.
-    #[allow(dead_code)]
-    async fn try_use_death_protector(&self, caller: &dyn EntityBase) -> bool {
+    fn try_use_death_protector(&self, caller: &dyn EntityBase) -> bool {
         for hand in Hand::all() {
             let mut stack = self.get_stack_in_hand(caller, hand);
 
@@ -3202,8 +3201,7 @@ impl LivingEntity {
                 if let Some(server) = self.entity.world.load().server.upgrade() {
                     server
                         .plugin_manager
-                        .fire(&server, &mut resurrect_event)
-                        .await;
+                        .fire_blocking(&server, &mut resurrect_event);
                 }
                 if resurrect_event.cancelled {
                     return false;
@@ -3236,6 +3234,17 @@ impl LivingEntity {
                         .insert(slot, stack);
                 }
                 self.set_health(1.0);
+                // vanilla `DeathProtection`: clear all effects, then apply regeneration/absorption/fire resistance
+                let existing: Vec<&'static StatusEffect> = self
+                    .active_effects
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .keys()
+                    .copied()
+                    .collect();
+                for effect_type in existing {
+                    self.remove_effect(effect_type);
+                }
                 self.entity.world.load().send_entity_status(
                     &self.entity,
                     EntityStatus::ProtectedFromDeath,
@@ -4001,7 +4010,10 @@ impl LivingEntity {
             amount *= 5.0;
         }
 
-        // Check for shield blocking before armor/magic/cooldown
+        // Check for shield blocking before armor/magic/cooldown. Vanilla 26.x `applyItemBlocking` only lowers the amount
+        // (to 0 for a shield): the hit then runs the normal flow (damage cooldown, hurt time, hurt sound) minus the damage
+        // event, mark-hurt and knockback.
+        let mut fully_blocked = false;
         if self.is_blocking()
             && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_SHIELD)
             && let Some(pos) = position.or_else(|| source.map(|s| s.get_entity().pos.load()))
@@ -4100,7 +4112,29 @@ impl LivingEntity {
                     }
                 }
 
-                return false;
+                // vanilla `blockUsingItem` -> `blockedByItem`: a blocked non-projectile melee attacker is pushed back
+                if !damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_PROJECTILE)
+                    && let Some(attacker) = source.filter(|s| s.get_living_entity().is_some())
+                {
+                    let attacker_entity = attacker.get_entity();
+                    let attacker_pos = attacker_entity.pos.load();
+                    let (dx, dz) = (player_pos.x - attacker_pos.x, player_pos.z - attacker_pos.z);
+                    let handled_by_mob = attacker.get_mob().is_some_and(|mob| {
+                        mob.mob_knockback(f64::from(0.5_f32), dx, dz, Some(&self.entity), amount, false)
+                    });
+                    if !handled_by_mob && let Some(living) = attacker.get_living_entity() {
+                        let resistance = living.get_attribute_value(&Attributes::KNOCKBACK_RESISTANCE);
+                        attacker_entity.apply_knockback(
+                            knockback_after_resistance(f64::from(0.5_f32), resistance),
+                            dx,
+                            dz,
+                            Some(&self.entity),
+                        );
+                    }
+                }
+
+                amount = 0.0;
+                fully_blocked = true;
             }
         }
 
@@ -4150,18 +4184,20 @@ impl LivingEntity {
         let play_sound = took_full_damage && self.health.load() > effective_amount;
         let damage_amount = effective_amount.max(0.0);
 
-        // Record the source once the hit is confirmed.
-        *self
-            .last_damage_type
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(damage_type);
-        self.last_damage_attacker.store(
-            cause
-                .or(source)
-                .map_or(0, |attacker| attacker.get_entity().entity_id),
-            Relaxed,
-        );
-        self.last_damage_stamp.store(world.get_world_age(), Relaxed);
+        // Record the source once the hit is confirmed (vanilla skips it for a fully blocked hit).
+        if !fully_blocked {
+            *self
+                .last_damage_type
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(damage_type);
+            self.last_damage_attacker.store(
+                cause
+                    .or(source)
+                    .map_or(0, |attacker| attacker.get_entity().entity_id),
+                Relaxed,
+            );
+            self.last_damage_stamp.store(world.get_world_age(), Relaxed);
+        }
 
         let Some(server) = world.server.upgrade() else {
             return false;
@@ -4180,7 +4216,7 @@ impl LivingEntity {
         let config = &server.advanced_config.pvp;
 
         // Vanilla flashes only for a full hit, not the rest landing within the cooldown
-        if config.hurt_animation && took_full_damage {
+        if config.hurt_animation && took_full_damage && !fully_blocked {
             let entity_id = self.entity.entity_id;
             let hurt_yaw = source.map_or(0.0, |source| {
                 let src = source.get_entity().pos.load();
@@ -4209,7 +4245,7 @@ impl LivingEntity {
             }
         }
 
-        if took_full_damage {
+        if took_full_damage && !fully_blocked {
             // Vanilla sends `DamageSource.sourcePositionRaw()`, which only position-based sources (no entity) carry
             world.broadcast_damage_event(
                 &self.entity,
@@ -4244,13 +4280,16 @@ impl LivingEntity {
 
         // Full blocks returned early, so `!blocked || damage > 0` always holds here
         if took_full_damage {
-            if !damage_type.has_tag(&tag::DamageType::MINECRAFT_NO_IMPACT) {
+            if !fully_blocked && !damage_type.has_tag(&tag::DamageType::MINECRAFT_NO_IMPACT) {
                 self.entity.mark_hurt();
             }
             // Vanilla knocks back lethal hits too -> `pvp.knockback` turns it off for player hits
             let knockback_allowed =
                 config.knockback || cause.or(source).and_then(EntityBase::get_player).is_none();
-            if knockback_allowed && !damage_type.has_tag(&tag::DamageType::MINECRAFT_NO_KNOCKBACK) {
+            if knockback_allowed
+                && !fully_blocked
+                && !damage_type.has_tag(&tag::DamageType::MINECRAFT_NO_KNOCKBACK)
+            {
                 self.deal_default_knockback(caller, position, source, cause, amount);
             }
         }
@@ -4361,6 +4400,14 @@ impl LivingEntity {
             }
         }
 
+        // vanilla `checkTotemDeathProtection`: a totem in a hand saves the entity from anything that does not bypass invulnerability
+        if new_health <= 0.0
+            && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_INVULNERABILITY)
+            && self.try_use_death_protector(caller)
+        {
+            return true;
+        }
+
         if new_health <= 0.0 {
             let mut death_event =
                 crate::plugin::api::events::entity::entity_death::EntityDeathEvent::new(
@@ -4375,7 +4422,8 @@ impl LivingEntity {
             self.on_death(damage_type, source, cause);
         }
 
-        true
+        // vanilla `hurtServer` returns `!blocked || amount > 0`: a fully blocked hit still ran the cooldown flow but reports no damage
+        !fully_blocked
     }
 
     pub fn damage(&self, caller: &dyn EntityBase, amount: f32, damage_type: DamageType) -> bool {
@@ -4399,6 +4447,13 @@ impl LivingEntity {
             .map_or((0.0, 0.0), |pos| {
                 (pos.x - target_pos.x, pos.z - target_pos.z)
             });
+        // vanilla `Projectile.calculateHorizontalHurtKnockbackDirection`: a projectile pushes along its own horizontal
+        // motion (its position can already be past the target's centre when the hit is processed)
+        let (dx, dz) = source
+            .filter(|source| source.get_projectile_owner().is_some())
+            .map(|source| source.get_entity().velocity.load())
+            .filter(|velocity| velocity.x != 0.0 || velocity.z != 0.0)
+            .map_or((dx, dz), |velocity| (-velocity.x, -velocity.z));
         if caller.get_mob().is_some_and(|mob| {
             mob.mob_knockback(
                 f64::from(0.4_f32),

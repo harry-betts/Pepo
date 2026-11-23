@@ -137,6 +137,8 @@ class Scenario:
         self.time = None
         self.n = 0
         self.extent = (-32, -32, 32, 32)      # force-loaded rectangle around the origin (blocks)
+        self.drop_foreign_events = False      # True: events about entities unknown to this scenario ("?<id>": another scenario's mobs/bots that
+                                              # Pumpkin broadcasts per chunk column, D46) are not compared
         self.near_any = False                 # True: every entity a bot sees gets a `<type>#<n>` label (bot teleported far from the origin / into another dimension)
 
     # coordinates are relative to the scenario origin (ox, Y0, oz)
@@ -1047,6 +1049,14 @@ def compare(scens, V, P):
                         return True
                 ev = {t: {k2: c for k2, c in d.items() if keep(k2)} for t, d in ev.items()}
                 ep = {t: {k2: c for k2, c in d.items() if keep(k2)} for t, d in ep.items()}
+            if s.drop_foreign_events:
+                def local(e):
+                    try:
+                        return not str(json.loads(e[1]).get("entity", "")).startswith("?")
+                    except (ValueError, AttributeError, TypeError):
+                        return True
+                ev = {t: {k2: c for k2, c in d.items() if local(k2)} for t, d in ev.items()}
+                ep = {t: {k2: c for k2, c in d.items() if local(k2)} for t, d in ep.items()}
             if s.near_events:
                 ev, ep = _near_filter(ev, s), _near_filter(ep, s)
             r = compare_events(ev, ep, names, shift, ticks, f"{bh.label} events", ignore)

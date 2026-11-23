@@ -166,7 +166,8 @@ impl CommandExecutor for BaseSetExecutor {
             true,
         );
 
-        Ok(value as i32)
+        // vanilla `AttributeCommand.setAttributeBase` returns 1, not the new value
+        Ok(1)
     }
 }
 
@@ -213,7 +214,8 @@ impl CommandExecutor for BaseResetExecutor {
             true,
         );
 
-        Ok(default_val as i32)
+        // vanilla `AttributeCommand.resetAttributeBase` returns 1
+        Ok(1)
     }
 }
 

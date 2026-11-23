@@ -24,6 +24,8 @@ use crate::{
 
 const DEFAULT_DEFLECT_COOLDOWN: u8 = 5;
 pub const WIND_CHARGE_GRAVITY: f64 = 0.0;
+/// Vanilla `AbstractHurtingProjectile.accelerationPower` default.
+const ACCELERATION_POWER: f64 = 0.1;
 
 enum WindChargeKind {
     Normal { deflect_cooldown: AtomicU8 },
@@ -141,7 +143,22 @@ impl EntityBase for WindChargeEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
-        self.thrown_item_entity.process_tick(caller);
+        // Vanilla `AbstractHurtingProjectile.applyInertia`: `delta = (delta + delta.normalize() * accelerationPower) * inertia`
+        // with the default `accelerationPower` 0.1 and the wind charge inertia (and liquid inertia) of 1.0, so a wind charge
+        // speeds up by 0.1 per tick and has no drag.
+        let entity = self.get_entity();
+        let velocity = entity.velocity.load();
+        let length = velocity.length();
+        if length > 0.0 {
+            let scale = ACCELERATION_POWER / length;
+            entity.velocity.store(Vector3::new(
+                velocity.x + velocity.x * scale,
+                velocity.y + velocity.y * scale,
+                velocity.z + velocity.z * scale,
+            ));
+        }
+        self.thrown_item_entity
+            .process_tick_with_inertia(caller, Some(1.0));
 
         if let Some(cooldown) = self.deflect_cooldown() {
             let cooldown_ticks = cooldown.load(Ordering::Relaxed);

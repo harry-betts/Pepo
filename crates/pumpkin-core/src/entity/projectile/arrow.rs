@@ -56,7 +56,7 @@ pub struct ArrowEntity {
     pub owner: ProjectileOwner,
     pub item_stack: RwLock<ItemStack>,
     pub base_damage: AtomicU64,
-    pub pickup: ArrowPickup,
+    pub pickup: AtomicU8,
     pub is_critical: AtomicBool,
     pub no_physics: AtomicBool,
     pub pierce_level: AtomicU8,
@@ -73,6 +73,11 @@ pub struct ArrowEntity {
 }
 
 impl ArrowEntity {
+    #[must_use]
+    pub fn pickup_rule(&self) -> ArrowPickup {
+        ArrowPickup::from_byte(self.pickup.load(Ordering::Relaxed))
+    }
+
     const ARROW_BASE_DAMAGE: f64 = 2.0;
     // vanilla float constants (`getWaterInertia()`, `getAirDrag()`)
     const WATER_INERTIA: f32 = 0.6;
@@ -96,7 +101,7 @@ impl ArrowEntity {
             owner: ProjectileOwner::new(owner),
             item_stack: RwLock::new(item_stack.copy_with_count(1)),
             base_damage: AtomicU64::new(Self::ARROW_BASE_DAMAGE.to_bits()),
-            pickup,
+            pickup: AtomicU8::new(pickup.to_byte()),
             is_critical: AtomicBool::new(false),
             no_physics: AtomicBool::new(false),
             pierce_level: AtomicU8::new(0),
@@ -138,7 +143,7 @@ impl ArrowEntity {
             owner: ProjectileOwner::new(Some(shooter)),
             item_stack: RwLock::new(item_stack.copy_with_count(1)),
             base_damage: AtomicU64::new(Self::ARROW_BASE_DAMAGE.to_bits()),
-            pickup,
+            pickup: AtomicU8::new(pickup.to_byte()),
             is_critical: AtomicBool::new(false),
             no_physics: AtomicBool::new(false),
             pierce_level: AtomicU8::new(0),
@@ -424,7 +429,7 @@ impl EntityBase for ArrowEntity {
             "PierceLevel",
             self.pierce_level.load(Ordering::Relaxed) as i8,
         );
-        nbt.put_byte("pickup", self.pickup.to_byte() as i8);
+        nbt.put_byte("pickup", self.pickup_rule().to_byte() as i8);
     }
 
     fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
@@ -479,6 +484,9 @@ impl EntityBase for ArrowEntity {
         if let Some(pierce) = nbt.get_byte("PierceLevel") {
             self.pierce_level
                 .store(pierce.max(0) as u8, Ordering::Relaxed);
+        }
+        if let Some(pickup) = nbt.get_byte("pickup") {
+            self.pickup.store(pickup.max(0) as u8, Ordering::Relaxed);
         }
     }
 
@@ -644,7 +652,8 @@ impl EntityBase for ArrowEntity {
 
             let _in_ground_time = self.in_ground_time.fetch_add(1, Ordering::Relaxed);
             // Vanilla either starts falling or ticks the despawn timer, never both.
-            if !started_falling && self.life.fetch_add(1, Ordering::Relaxed) >= Self::DESPAWN_TIME {
+            // vanilla `tickDespawn`: `++life; if (life >= 1200) discard()`
+            if !started_falling && self.life.fetch_add(1, Ordering::Relaxed) + 1 >= Self::DESPAWN_TIME {
                 entity.remove();
             }
             // Vanilla `AbstractArrow.tick` runs `applyEffectsFromBlocks` (entityInside) for a stuck arrow too.
@@ -1080,6 +1089,9 @@ impl EntityBase for ArrowEntity {
                     .len();
                 if pierced_count > pierce as usize {
                     entity.remove();
+                } else {
+                    // a piercing arrow keeps flying: vanilla's tick ends at the end of the whole move, not at the hit point
+                    entity.set_pos(pre_hit_pos);
                 }
             }
         }
@@ -1099,13 +1111,15 @@ impl EntityBase for ArrowEntity {
     }
 
     fn on_player_collision(&self, player: &Arc<Player>) {
-        // Only allow picking up grounded arrows
-        if !self.in_ground.load(Ordering::Relaxed) {
+        // Vanilla `playerTouch`: only grounded (or no-physics) arrows whose shake timer ran out
+        if !(self.in_ground.load(Ordering::Relaxed) || self.no_physics.load(Ordering::Relaxed))
+            || self.shake_time.load(Ordering::Relaxed) > 0
+        {
             return;
         }
 
         // Check pickup rules
-        match self.pickup {
+        match self.pickup_rule() {
             ArrowPickup::Disallowed => return,
             ArrowPickup::CreativeOnly if !player.is_creative() => return,
             _ => {}
@@ -1130,7 +1144,12 @@ impl EntityBase for ArrowEntity {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut stack = Self::pickup_item_stack(&item_stack);
-        if player.is_creative() || player.inventory.insert_stack_anywhere(&mut stack) {
+        // vanilla `tryPickup`: ALLOWED adds to the inventory (also for creative players), CREATIVE_ONLY needs infinite materials
+        let picked = match self.pickup_rule() {
+            ArrowPickup::CreativeOnly => player.is_creative(),
+            _ => player.inventory.insert_stack_anywhere(&mut stack),
+        };
+        if picked {
             player.increment_stat(
                 pumpkin_data::statistic::StatisticCategory::PickedUp,
                 stack.item.id as i32,

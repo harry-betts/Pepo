@@ -216,7 +216,13 @@ impl SpearItem {
         if effects.knockback && target.get_living_entity().is_some() {
             let attacker = player.get_entity();
             if config.knockback {
-                combat::handle_knockback(attacker, target.as_ref(), 0.8, total_damage);
+                // vanilla `knockback(0.4F, ..)`: the float constant widened (handle_knockback halves its strength)
+                combat::handle_knockback(
+                    attacker,
+                    target.as_ref(),
+                    f64::from(0.4_f32) * 2.0,
+                    total_damage,
+                );
             }
             // Vanilla syncs after the first knockback, so a hit player's own client
             // doesn't get the enchantment knockback.
@@ -396,7 +402,7 @@ impl SpearItem {
         let mut affected = effects.knockback || dealt_damage;
         if effects.knockback && target.get_living_entity().is_some() {
             // `handle_knockback` halves its strength, a mob's extra knockback does not.
-            combat::handle_knockback(attacker, target.as_ref(), 0.8, damage);
+            combat::handle_knockback(attacker, target.as_ref(), f64::from(0.4_f32) * 2.0, damage);
             let knockback = f64::from(Self::knockback_level(stack))
                 + living.get_attribute_value(&Attributes::ATTACK_KNOCKBACK);
             if knockback > 0.0 {

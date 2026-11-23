@@ -67,6 +67,26 @@ impl EntityBase for LingeringPotionEntity {
         Some(&self.thrown.owner)
     }
 
+    /// Vanilla `ThrowableItemProjectile.addAdditionalSaveData`: the thrown stack is saved under `Item`.
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        let mut item = pumpkin_nbt::compound::NbtCompound::new();
+        self.item_stack
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .copy_with_count(1)
+            .write_item_stack(&mut item);
+        nbt.put_compound("Item", item);
+    }
+
+    fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(item) = nbt
+            .get_compound("Item")
+            .and_then(ItemStack::read_item_stack)
+        {
+            self.set_item_stack(item.copy_with_count(1));
+        }
+    }
+
     fn init_data_tracker(&self) {
         let entity = self.get_entity();
         let stack = self
@@ -157,10 +177,14 @@ impl EntityBase for LingeringPotionEntity {
             color = (r << 16) | (g << 8) | b;
         }
 
-        let has_instant = effects.iter().any(|(e, _, _, _, _, _)| {
-            e.id == pumpkin_data::effect::StatusEffect::INSTANT_DAMAGE.id
-                || e.id == pumpkin_data::effect::StatusEffect::INSTANT_HEALTH.id
-        });
+        // vanilla `AbstractThrownPotion.onHit`: the instant event pair (2007 / 1054) needs a named potion with instant effects
+        let has_instant = stack
+            .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
+            .is_some_and(|pc| pc.potion_id.is_some())
+            && effects.iter().any(|(e, _, _, _, _, _)| {
+                e.id == pumpkin_data::effect::StatusEffect::INSTANT_DAMAGE.id
+                    || e.id == pumpkin_data::effect::StatusEffect::INSTANT_HEALTH.id
+            });
         let event_id = if has_instant { 2007 } else { 2002 };
         let block_pos = BlockPos(Vector3::new(
             hit_pos.x.floor() as i32,
@@ -170,8 +194,21 @@ impl EntityBase for LingeringPotionEntity {
         let chunk_pos = to_chunk_pos(&Vector2::new(block_pos.0.x, block_pos.0.z));
         world.broadcast_to_chunk(
             chunk_pos,
-            &CWorldEvent::new(event_id, block_pos, color, false),
+            // vanilla `PotionContents.getColor` is opaque ARGB
+            &CWorldEvent::new(event_id, block_pos, color | 0xFF00_0000_u32 as i32, false),
         );
+        // vanilla `AbstractThrownPotion.onHit`: the glass-break sound event unless silent
+        if !self.get_entity().silent.load(std::sync::atomic::Ordering::Relaxed) {
+            world.sync_world_event(
+                if has_instant {
+                    pumpkin_data::world::WorldEvent::SoundInstantPotionSplash
+                } else {
+                    pumpkin_data::world::WorldEvent::SoundSpellPotionSplash
+                },
+                block_pos,
+                0,
+            );
+        }
 
         // Spawn and configure an `AreaEffectCloud` entity
         extinguish_fire_if_water_potion(&world, hit_pos, &stack);
@@ -200,10 +237,12 @@ impl EntityBase for LingeringPotionEntity {
             effects,
             600,
             3.0,
+            // vanilla `ThrownLingeringPotion.onHitAsPotion`: `setWaitTime(10)`, `setRadiusOnUse(-0.5F)`; the reapplication delay
+            // (20) and `durationOnUse` (0) keep their `AreaEffectCloud` defaults
             20,
-            20,
+            10,
             -0.5,
-            -100,
+            0,
         );
 
         world.spawn_entity(cloud);
