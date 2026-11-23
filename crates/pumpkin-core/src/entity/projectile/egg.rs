@@ -100,6 +100,19 @@ impl EntityBase for EggEntity {
         // Chicken spawn position offset slightly from hit position
         let spawn_pos = hit_pos.add(&normal.multiply(0.5, 0.5, 0.5));
 
+        // Vanilla `ThrownEgg.onHitEntity`: `entity.hurt(thrown(this, owner), 0.0f)` (hurt time and knockback, no damage)
+        if let crate::entity::projectile::ProjectileHit::Entity { ref entity, .. } = hit {
+            let owner = self.get_owner_entity();
+            entity.damage_with_context(
+                entity.as_ref(),
+                0.0,
+                pumpkin_data::damage::DamageType::THROWN,
+                None,
+                Some(self),
+                owner.as_deref(),
+            );
+        }
+
         // Play egg break particles
         world.send_entity_status(self.get_entity(), EntityStatus::Death, ActorEventID::Death);
 
