@@ -19,6 +19,8 @@ AREA = "L3 menu traces: click validation, cursor sync, creative, crafting flow, 
 RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
 EV = dict(events=("open_screen", "container_set_content", "container_set_slot", "container_close", "set_cursor_item"),
           event_ignore=("state",))
+D59_DATA = ("D59: the furnace data (burn/cook progress) changed by the block entity tick reaches the menu one tick later: Pumpkin broadcasts "
+            "menus in the player tick, which runs before the world tick (vanilla: after)")
 D1 = "D1: random draw (furnace xp fraction / grindstone xp / anvil break)"
 D60 = "D60: wire-equivalent encoding"
 
@@ -158,7 +160,7 @@ def menu01_equipment_broadcast(S):
 
 # ------------------------------------------------------------------------------------------------ MENU-02
 def menu02_creative_slots(S):
-    """MENU-02: creative inventory packets: stone x64 into a hotbar slot, an over-stacked count 100 (rejected), an item with count
+    """MENU-02: creative inventory packets: stone x64 into a hotbar slot, stone x32 into another (an over-stacked count disconnects vanilla: D70), an item with count
     0 (cleared slot), an armor slot and the offhand, a drop through slot -1 (item entity spawns), clearing a slot, and pick block
     (`pick_item_from_block`) on a named chest with and without block entity data, on stone, bedrock and air. Inventory slots
     and slot packets every tick; the dropped item's presence."""
@@ -169,7 +171,7 @@ def menu02_creative_slots(S):
     S.block(0, 0, 3, "stone")
     S.block(2, 0, 3, "bedrock")
     X, Y, Z = S.abs(0, 0, 3)
-    steps = [lambda b: b.set_creative_slot(36, "stone", 64), lambda b: b.set_creative_slot(37, "stone", 100),
+    steps = [lambda b: b.set_creative_slot(36, "stone", 64), lambda b: b.set_creative_slot(37, "stone", 32),
              lambda b: b.set_creative_slot(38, "apple", 0), lambda b: b.set_creative_slot(6, "iron_chestplate"),
              lambda b: b.set_creative_slot(45, "shield"), lambda b: b.set_creative_slot(-1, "apple", 3),
              lambda b: b.set_creative_slot(36, None), lambda b: b.pick_block(X - 2, Y, Z, False),
@@ -237,7 +239,8 @@ def menu04_furnace_fuel_remainder(S):
         click(S, bot, 32, 30, 0, 0)
         close(S, bot, 34)
         S.record(bot, "Inventory", "XpTotal", "XpLevel")
-        S.watch(bot, None, "held", "xp", "slot.36", "slot.37", "slot.38", **{**EV, "events": EV["events"] + ("container_set_data",)})
+        S.watch(bot, None, "held", "xp", "slot.36", "slot.37", "slot.38", event_known=("container_set_data", D59_DATA),
+                **{**EV, "events": EV["events"] + ("container_set_data",)})
 
 
 # ------------------------------------------------------------------------------------------------ MENU-05
@@ -409,7 +412,9 @@ def menu10_remote_changes(S):
     S.at(70, lambda T: T.bot(bot).respawn())
     S.record(bot, "Inventory", "Health")
     S.exclude(bot, "Pos", "respawn point search draws from the level random")
-    S.watch(bot, None, "held", "health", *[f"slot.{n}" for n in (9, 10, 11, 36, 37)], **EV)
+    S.watch(bot, None, "held", "health", *[f"slot.{n}" for n in (9, 10, 11, 36, 37)],
+            event_known=('"count": 26, "id": "stone"', "D59: the hopper's transfer of the last stone and the removal of the chest fall in the same tick; "
+                         "vanilla's player tick (menu broadcast) runs after the world tick, Pumpkin's before it"), **EV)
 
 
 SCENARIOS = [

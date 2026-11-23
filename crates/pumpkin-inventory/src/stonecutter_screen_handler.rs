@@ -9,7 +9,10 @@ use crate::crafting::recipe_provider::{
 use crate::inventory::Inventory;
 use crate::inventory::SimpleInventory;
 use crate::player::player_inventory::PlayerInventory;
-use crate::screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour};
+use crate::screen_handler::{
+    InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
+};
+use crate::window_property::PropertyDelegate;
 use crate::slot::{NormalSlot, Slot};
 
 use pumpkin_data::item::Item;
@@ -183,6 +186,29 @@ impl StonecutterCore {
     }
 }
 
+/// The `selectedRecipeIndex` data slot.
+struct StonecutterSelectedDelegate(Arc<StonecutterCore>);
+
+impl PropertyDelegate for StonecutterSelectedDelegate {
+    fn get_property(&self, index: i32) -> i32 {
+        if index == 0 {
+            self.0.selected.load(Ordering::Relaxed)
+        } else {
+            0
+        }
+    }
+
+    fn set_property(&self, index: i32, value: i32) {
+        if index == 0 {
+            self.0.selected.store(value, Ordering::Relaxed);
+        }
+    }
+
+    fn get_properties_size(&self) -> i32 {
+        1
+    }
+}
+
 pub struct StonecutterScreenHandler {
     behaviour: ScreenHandlerBehaviour,
     pub input_inventory: Arc<SimpleInventory>,
@@ -218,6 +244,11 @@ impl StonecutterScreenHandler {
             recipe_provider,
         };
 
+        handler.add_property(ScreenProperty::new(
+            Arc::new(StonecutterSelectedDelegate(core.clone())),
+            0,
+        ));
+        handler.add_listener(Arc::new(PropertySyncListener));
         handler.add_slot(Arc::new(NormalSlot::new(
             input_inventory as Arc<dyn Inventory>,
             0,

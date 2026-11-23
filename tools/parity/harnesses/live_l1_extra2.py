@@ -42,8 +42,8 @@ def _bundle_clicks(S, bot):
     S.at(10, lambda T: T.bot(bot).container_click(37, 0, 0, 0))    # pick up the beehive
     S.at(12, lambda T: T.bot(bot).container_click(36, 0, 0, 0))    # click the bundle: rejected (bees)
     S.at(16, lambda T: T.bot(bot).container_click(37, 0, 0, 0))    # put the carried item back
-    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="seq", events=("sound",), event_ignore=("pitch", "seed"), known="B7: KI live_l1_extra2: Pumpkin syncs the beehive `bees` item component with the full entity_data (id string) where vanilla sends an empty entity_data (wire bytes differ); insertion behaviour is equal")
-    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="final", known="B7: KI live_l1_extra2: Pumpkin syncs the beehive `bees` item component with the full entity_data (id string) where vanilla sends an empty entity_data (wire bytes differ); insertion behaviour is equal")
+    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="seq", events=("sound",), event_ignore=("pitch", "seed"))
+    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="final")
     S.record(bot, "Inventory", mode="final")
 
 
@@ -82,8 +82,8 @@ def itms13f_bundle_beehive_pick(S):
     S.at(14, lambda T: T.bot(bot).container_click(36, 0, 0, 0))
     S.at(16, lambda T: T.bot(bot).container_click(37, 0, 0, 0))
     S.at(20, lambda T: T.bot(bot).container_click(36, 0, 0, 0))
-    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="seq", events=("sound",), event_ignore=("pitch", "seed"), known="B7: KI live_l1_extra2: Pumpkin syncs the beehive `bees` item component with the full entity_data (id string) where vanilla sends an empty entity_data (wire bytes differ); insertion behaviour is equal")
-    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="final", known="B7: KI live_l1_extra2: Pumpkin syncs the beehive `bees` item component with the full entity_data (id string) where vanilla sends an empty entity_data (wire bytes differ); insertion behaviour is equal")
+    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="seq", events=("sound",), event_ignore=("pitch", "seed"))
+    S.watch(bot, None, "slot.36", "slot.37", "slot.38", mode="final")
     S.record(bot, "Inventory", mode="final")
 
 

@@ -338,7 +338,7 @@ class Bot:
     def set_creative_slot(self, slot, item=None, count=1):
         """Creative inventory slot (menu numbering: 36-44 hotbar, 5-8 armor, 45 offhand; -1 = drop). item None clears."""
         w = W().i16(slot)
-        if item is None:
+        if item is None or count <= 0:
             w.varint(0)
         else:
             ident = {v: k for k, v in D.ITEMS.items()}[item]

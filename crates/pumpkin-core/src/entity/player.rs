@@ -3313,7 +3313,8 @@ impl Player {
             drop(current_screen_handler_guard);
             let is_invalid = current_screen_handler
                 .try_lock()
-                .is_ok_and(|screen_handler| !screen_handler.can_use(self));
+                .is_ok_and(|screen_handler| !screen_handler.can_use(self))
+                || self.block_container_out_of_reach();
 
             if is_invalid {
                 if let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id) {
@@ -4109,6 +4110,35 @@ impl Player {
 
     pub fn position(&self) -> Vector3<f64> {
         self.living_entity.entity.pos.load()
+    }
+
+    /// Vanilla `stillValid` of block containers (`Container.stillValidBlockEntity`, `ContainerLevelAccess`): the block
+    /// entity (or the menu block) is gone, or the player is further away than the interaction range plus 4 blocks
+    /// (block entity containers) / 8 blocks from the block centre (other block menus).
+    fn block_container_out_of_reach(&self) -> bool {
+        let Some(pos) = self.open_container_pos.load() else {
+            return false;
+        };
+        let world = self.world();
+        if !world.is_loaded(&pos) {
+            return false;
+        }
+        if world.get_block_state(&pos).is_air() {
+            return true;
+        }
+        let eye = self.eye_position();
+        if world.get_block_entity(&pos).is_some() {
+            let dx = (f64::from(pos.0.x) - eye.x).max(eye.x - f64::from(pos.0.x + 1)).max(0.0);
+            let dy = (f64::from(pos.0.y) - eye.y).max(eye.y - f64::from(pos.0.y + 1)).max(0.0);
+            let dz = (f64::from(pos.0.z) - eye.z).max(eye.z - f64::from(pos.0.z + 1)).max(0.0);
+            let range = 4.5 + 4.0;
+            dx * dx + dy * dy + dz * dz >= range * range
+        } else {
+            let dx = f64::from(pos.0.x) + 0.5 - self.position().x;
+            let dy = f64::from(pos.0.y) + 0.5 - self.position().y;
+            let dz = f64::from(pos.0.z) + 0.5 - self.position().z;
+            dx * dx + dy * dy + dz * dz > 64.0
+        }
     }
 
     pub fn eye_position(&self) -> Vector3<f64> {
@@ -6108,7 +6138,9 @@ impl Player {
             .as_any()
             .is::<PlayerScreenHandler>();
         if has_foreign_screen {
-            self.close_handled_screen();
+            // vanilla `ServerPlayer.die` does not send `container_close`: the menu is only dropped server-side and the
+            // client leaves it with the death screen
+            self.on_handled_screen_closed();
         }
 
         let keep_inventory = { self.world().level_info.load().game_rules.keep_inventory };
@@ -6580,6 +6612,8 @@ impl Player {
         self.inventory().set_held_item(updated_stack.clone());
 
         self.drop_item(dropped_stack);
+        self.living_entity
+            .send_equipment_changes(&[(EquipmentSlot::MAIN_HAND, updated_stack.clone())]);
 
         let inv: Arc<dyn Inventory> = self.inventory.clone();
         let screen_binding = self

@@ -13,10 +13,37 @@ use pumpkin_data::screen::WindowType;
 
 use crate::{
     player::player_inventory::PlayerInventory,
-    screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, offer_or_drop_stack},
+    screen_handler::{
+        InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
+        offer_or_drop_stack,
+    },
     slot::{NormalSlot, Slot},
-    window_property::{Anvil, WindowProperty},
+    window_property::PropertyDelegate,
 };
+
+/// The `cost` data slot: synced only when the value differs at the end of the tick, not on every write inside
+/// `createResult` (vanilla `DataSlot`).
+struct AnvilCostDelegate(Arc<AtomicI32>);
+
+impl PropertyDelegate for AnvilCostDelegate {
+    fn get_property(&self, index: i32) -> i32 {
+        if index == 0 {
+            self.0.load(Ordering::Relaxed).clamp(0, i32::from(i16::MAX))
+        } else {
+            0
+        }
+    }
+
+    fn set_property(&self, index: i32, value: i32) {
+        if index == 0 {
+            self.0.store(value, Ordering::Relaxed);
+        }
+    }
+
+    fn get_properties_size(&self) -> i32 {
+        1
+    }
+}
 
 pub struct AnvilResultSlot {
     pub inventory: Arc<dyn Inventory>,
@@ -221,6 +248,12 @@ impl AnvilScreenHandler {
             only_renaming: only_renaming.clone(),
         };
 
+        handler.add_property(ScreenProperty::new(
+            Arc::new(AnvilCostDelegate(cost.clone())),
+            0,
+        ));
+        handler.add_listener(Arc::new(PropertySyncListener));
+
         // Slot 0: Input slot
         handler.add_slot(Arc::new(NormalSlot::new(inventory.clone(), 0)));
         // Slot 1: Additional slot
@@ -272,16 +305,6 @@ impl AnvilScreenHandler {
 
     pub fn set_repair_cost(&mut self, cost: i32) {
         self.repair_cost.store(cost, Ordering::Relaxed);
-        if let Some(sync_handler) = self.behaviour.sync_handler.as_ref() {
-            let (property_id, property_value) =
-                WindowProperty::new(Anvil::RepairCost, cost.clamp(0, i16::MAX as i32) as i16)
-                    .into_tuple();
-            sync_handler.update_property(
-                &self.behaviour,
-                property_id as i32,
-                property_value as i32,
-            );
-        }
     }
 
     #[must_use]

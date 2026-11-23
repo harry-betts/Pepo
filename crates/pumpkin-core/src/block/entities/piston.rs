@@ -93,6 +93,19 @@ impl PistonBlockEntity {
             }
 
             let entity_aabb = e.bounding_box.load();
+            // `AABB.intersects` is exclusive: an entity resting on the block's face (touching) is not pushed
+            let moved_block = Block::from_state_id(self.pushed_block_state.id);
+            let sticky = moved_block == &Block::SLIME_BLOCK || moved_block == &Block::HONEY_BLOCK;
+            if !sticky
+                && (entity_aabb.min.x >= swept.max.x
+                || entity_aabb.max.x <= swept.min.x
+                || entity_aabb.min.y >= swept.max.y
+                || entity_aabb.max.y <= swept.min.y
+                || entity_aabb.min.z >= swept.max.z
+                || entity_aabb.max.z <= swept.min.z)
+            {
+                continue;
+            }
             let intersection = Self::intersection_size(swept, motion_dir, entity_aabb);
             if intersection <= 0.0 {
                 continue;

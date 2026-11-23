@@ -51,7 +51,12 @@ impl ItemBehaviour for HoeItem {
         {
             if let Some(sound) = result.entry.sound {
                 // Vanilla `level.playSound(player, ..)`: the acting client plays its own sound.
-                world.play_sound_expect(player, sound, SoundCategory::Blocks, &location.to_f64());
+                world.play_sound_expect(
+                    player,
+                    sound,
+                    SoundCategory::Blocks,
+                    &location.to_centered_f64(),
+                );
             }
             if let Some(particle) = result.entry.particle {
                 world.sync_world_event(particle, location, 0);

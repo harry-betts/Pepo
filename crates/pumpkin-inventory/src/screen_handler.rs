@@ -1462,6 +1462,18 @@ pub trait ScreenHandlerListener: Send + Sync {
     }
 }
 
+/// Sends a changed data slot to the client (vanilla `ClientboundContainerSetDataPacket`), for menus whose properties
+/// are not covered by their own listener (loom, stonecutter).
+pub struct PropertySyncListener;
+
+impl ScreenHandlerListener for PropertySyncListener {
+    fn on_property_update(&self, screen_handler: &ScreenHandlerBehaviour, property: u8, value: i32) {
+        if let Some(sync_handler) = screen_handler.sync_handler.as_ref() {
+            sync_handler.update_property(screen_handler, i32::from(property), value);
+        }
+    }
+}
+
 pub type SharedScreenHandler = Arc<Mutex<dyn ScreenHandler>>;
 
 pub trait ScreenHandlerFactory: Send + Sync {
