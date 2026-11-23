@@ -9,7 +9,7 @@ Pumpkin: `pumpkin-parity spawn_rules` runs the same script on an in-process Pump
 placement-ok flag, rule result and the draw log (so the number, order and bounds of the random draws match too), plus the
 light diagnostics (`E` lines: sky light, block light, max local raw brightness, sky darken, thundering, difficulty).
 
-Env: SPAWN_STAGES=comma list of stages (default `core`; `all` runs every stage), SPAWN_SHOW=n mismatching groups shown,
+Env: SPAWN_BLOCKS_ONLY=comma list of block names (subset of the floor blocks), SPAWN_STAGES=comma list of stages (default `core`; `all` runs every stage), SPAWN_SHOW=n mismatching groups shown,
 SPAWN_STATES_LIMIT=n limit the block-state sweep. Stages: floor feet head fluid light reasons ypos time biome natural states.
 """
 import collections
@@ -414,6 +414,10 @@ def run(lab_, fresh=False, show=8):
         if (ROOT / "assets" / "datapack" / "data" / "minecraft" / "worldgen" / "biome").exists() else []
     blocks = [b for b in blocks_default() if b not in AIRISH or b == "minecraft:air"]
     blocks = blocks[: int(os.environ.get("SPAWN_BLOCKS_LIMIT", "100000"))]
+    only = os.environ.get("SPAWN_BLOCKS_ONLY")      # comma list of block names: a representative subset (the full registry takes hours in the oracle)
+    if only:
+        keep = {"minecraft:" + b.strip().removeprefix("minecraft:") for b in only.split(",") if b.strip()}
+        blocks = [b for b in blocks if b in keep]
     if "states" in stages and not (wdir / f"states-{lab.jar_id()[:12]}.json").exists():
         dump_states(wdir)
     s = build_script(stages, blocks)

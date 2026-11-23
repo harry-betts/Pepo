@@ -315,6 +315,8 @@ def _is_growth_diff(x, y):
 DYNAMIC_FLUIDS = ("minecraft:water", "minecraft:lava")
 DYNAMIC_PLANTS = GROWTH + ("minecraft:vine", "minecraft:glow_lichen")
 GRASS_DIRT = ("minecraft:grass_block", "minecraft:dirt")
+FALLING = ("minecraft:sand", "minecraft:red_sand", "minecraft:gravel")
+FALLING_LANDS = ("minecraft:air", "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern", "minecraft:dead_bush", "minecraft:snow")
 
 
 def _is_dynamic_diff(x, y):
@@ -328,6 +330,8 @@ def _is_dynamic_diff(x, y):
         return True
     if bx == by and bx.endswith(("_door", "_fence_gate", "_trapdoor")):
         return True      # a villager opened / closed a door while the world was loaded (state differs by `open` / `powered` only)
+    if (bx in FALLING and by in FALLING_LANDS) or (by in FALLING and bx in FALLING_LANDS):
+        return True      # a floating sand/gravel block of the generated terrain falls once the world is simulated and lands on (replaces) a plant or air
     return bx in GRASS_DIRT and by in GRASS_DIRT
 
 
