@@ -420,7 +420,7 @@ def cmb05_mace_matrix(S):
     S.rules(difficulty="normal", **NIGHT)
     cases = [(1.0, "mace", False), (2.0, "mace", False), (5.0, "mace", False), (12.0, "mace", False),
              (5.0, "mace[enchantments={density:5}]", False), (5.0, "mace[enchantments={breach:4}]", True),
-             (5.0, "mace", True)]
+             (5.0, "mace", True), (6.0, "mace", False)]
     obs = None
     for i, (drop, item, armor) in enumerate(cases):
         cx = lane(i, len(cases), 3)
@@ -444,7 +444,7 @@ def cmb05_mace_matrix(S):
         S.every(t0, t0 + n, mv)
         S.at(t0 + n + 1, lambda T, b=b, z=z: (T.bot(b).look_at_entity(T.eid(z)), T.bot(b).attack(T.eid(z))))
         S.at(t0 + n + 4, lambda T, b=b, X=X, Y=Y, Z=Z: T.bot(b).move(x=X, y=Y, z=Z, on_ground=True))
-        if drop == 5.0 and item == "mace" and not armor:     # the smash's wind burst pushes a bystander 2 blocks from the target
+        if drop == 6.0:     # (a drop of exactly 5.0 sits on the `fallDistance > 5` boundary of the double knockback: D52 f32 rounding) the smash's wind burst pushes a bystander 2 blocks from the target
             nb = S.summon("zombie", cx - 1.2, 0, 3.6, BIG)
             S.record(nb, "Motion", "Health", "HurtTime")
         S.record(z, "HurtTime")
