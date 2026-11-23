@@ -134,18 +134,29 @@ impl BlockBehaviour for CarvedPumpkinBlock {
         }
         if let Some(pattern) = find_golem_pattern(args.world, args.position) {
             spawn_golem(args.world, &pattern);
+            // `player_placed` runs after this (the pattern is gone by then): remember the golem for its `summoned_entity` trigger
+            if let Ok(mut last) = LAST_GOLEM.lock() {
+                *last = Some((*args.position, pattern.entity_type.resource_name));
+            }
         }
     }
 
     fn player_placed(&self, args: PlayerPlacedArgs<'_>) {
-        if let Some(pattern) = find_golem_pattern(args.world, args.position)
-            && pattern.entity_type == &EntityType::IRON_GOLEM
-        {
+        // vanilla `CarvedPumpkinBlock.trySpawnGolem`: `summoned_entity` for the snow golem and the iron golem
+        let spawned = LAST_GOLEM
+            .lock()
+            .ok()
+            .and_then(|mut last| last.take())
+            .filter(|(pos, _)| pos == args.position);
+        if let Some((_, name)) = spawned {
             args.player.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::SummonedEntity {
-                    entity_type: "minecraft:iron_golem".to_string(),
+                    entity_type: format!("minecraft:{name}"),
                 },
             );
         }
     }
 }
+
+/// The last golem a carved pumpkin placement spawned: its position and entity type name.
+static LAST_GOLEM: std::sync::Mutex<Option<(BlockPos, &'static str)>> = std::sync::Mutex::new(None);

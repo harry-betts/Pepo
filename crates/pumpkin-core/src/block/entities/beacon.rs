@@ -198,12 +198,6 @@ impl BeaconBlockEntity {
                 continue;
             }
 
-            player.trigger_advancement(
-                crate::entity::player::advancement::trigger::AdvancementTrigger::ConstructBeacon {
-                    level: levels,
-                },
-            );
-
             if let Some(effect) = primary_effect {
                 player.add_effect(pumpkin_data::potion::Effect {
                     effect_type: effect,
@@ -237,6 +231,10 @@ impl BeaconBlockEntity {
 impl BlockEntity for BeaconBlockEntity {
     fn resource_location(&self) -> &'static str {
         Self::ID
+    }
+
+    fn get_inventory(self: Arc<Self>) -> Option<Arc<dyn Inventory>> {
+        Some(self)
     }
 
     fn get_position(&self) -> BlockPos {
@@ -324,8 +322,28 @@ impl BlockEntity for BeaconBlockEntity {
         // Check properties every 80 ticks matching Java
         // vanilla `BeaconBlockEntity.tick`: `level.getGameTime() % 80L == 0L`
         if world.get_world_age() % 80 == 0 {
+            let previous = self.levels.load(Ordering::Relaxed);
             let levels = self.update_base(world);
             self.levels.store(levels, Ordering::Relaxed);
+            // vanilla `BeaconBlockEntity.tick`: the beacon switching on (no levels before, some now) triggers `construct_beacon` for the
+            // players in the box of the beacon block (x, y, z) to (x, y - 4, z) inflated by (10, 5, 10)
+            if previous <= 0 && levels > 0 {
+                let p = self.position.0;
+                let bounds = BoundingBox::new_array(
+                    [f64::from(p.x - 10), f64::from(p.y - 4 - 5), f64::from(p.z - 10)],
+                    [f64::from(p.x + 10), f64::from(p.y + 5), f64::from(p.z + 10)],
+                );
+                let players = world.players.load();
+                for player in players.iter() {
+                    if bounds.intersects(&player.living_entity.entity.bounding_box.load()) {
+                        player.trigger_advancement(
+                            crate::entity::player::advancement::trigger::AdvancementTrigger::ConstructBeacon {
+                                level: levels,
+                            },
+                        );
+                    }
+                }
+            }
 
             if levels > 0 {
                 self.apply_effects(world, levels);

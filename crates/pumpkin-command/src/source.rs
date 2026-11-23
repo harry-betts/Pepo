@@ -72,7 +72,13 @@ pub trait CommandSource: Clone + Send + Sync + 'static {
 
     /// Sends an error message to the command sender.
     fn send_error(&self, error: TextComponent) {
-        self.send_message(error);
+        self.send_message(
+            TextComponent::empty()
+                .add_child(error)
+                .color(pumpkin_util::text::color::Color::Named(
+                    pumpkin_util::text::color::NamedColor::Red,
+                )),
+        );
     }
 
     /// Invokes callbacks for the command's return value.
@@ -110,6 +116,11 @@ pub trait CommandSource: Clone + Send + Sync + 'static {
 
     /// The most sources a forking command (`execute as ...`) may produce (vanilla `max_command_forks`).
     fn fork_limit(&self) -> usize {
+        usize::MAX
+    }
+
+    /// The command quota of one command chain (vanilla `max_command_sequence_length`).
+    fn command_limit(&self) -> usize {
         usize::MAX
     }
 }
@@ -182,6 +193,10 @@ impl<S: CommandSource> CommandSource for Arc<S> {
 
     fn fork_limit(&self) -> usize {
         (**self).fork_limit()
+    }
+
+    fn command_limit(&self) -> usize {
+        (**self).command_limit()
     }
 
     fn anchor_position(&self, anchor: EntityAnchor) -> Vector3<f64> {

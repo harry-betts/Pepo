@@ -64,6 +64,55 @@ pub fn matches_float_bounds(bounds: &Value, val: f64) -> bool {
     FloatBounds::from_value(bounds).is_none_or(|b| b.matches(val))
 }
 
+/// One entry of the `effects` map of `minecraft:effects_changed` (vanilla `MobEffectsPredicate.MobEffectInstancePredicate`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EffectRequirement {
+    /// `minecraft:speed`.
+    pub id: String,
+    pub amplifier: Option<IntBounds>,
+    pub duration: Option<IntBounds>,
+    pub ambient: Option<bool>,
+    pub visible: Option<bool>,
+}
+
+impl EffectRequirement {
+    #[must_use]
+    pub const fn id_only(id: String) -> Self {
+        Self {
+            id,
+            amplifier: None,
+            duration: None,
+            ambient: None,
+            visible: None,
+        }
+    }
+
+    #[must_use]
+    pub fn from_value(id: &str, val: &Value) -> Self {
+        Self {
+            id: id.to_string(),
+            amplifier: val.get("amplifier").and_then(IntBounds::from_value),
+            duration: val.get("duration").and_then(IntBounds::from_value),
+            ambient: val.get("ambient").and_then(Value::as_bool),
+            visible: val.get("visible").and_then(Value::as_bool),
+        }
+    }
+
+    /// Whether an active effect satisfies this requirement (`ambient` / `visible` as stored on the effect instance).
+    #[must_use]
+    pub fn matches(&self, amplifier: i32, duration: i32, ambient: bool, visible: bool) -> bool {
+        self.amplifier
+            .as_ref()
+            .is_none_or(|b| b.matches(i64::from(amplifier)))
+            && self
+                .duration
+                .as_ref()
+                .is_none_or(|b| b.matches(i64::from(duration)))
+            && self.ambient.is_none_or(|a| a == ambient)
+            && self.visible.is_none_or(|v| v == visible)
+    }
+}
+
 /// Strongly-typed bounds for integer numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IntBounds {
@@ -164,6 +213,7 @@ impl TagOrIdMatcher {
 pub struct EnchantmentPredicate {
     pub enchantment: String,
     pub min_level: i64,
+    pub max_level: Option<i64>,
 }
 
 /// Strongly-typed condition for item matching.
@@ -173,11 +223,43 @@ pub struct ItemPredicate {
     pub count: Option<IntBounds>,
     pub durability: Option<IntBounds>,
     pub enchantments: Vec<EnchantmentPredicate>,
+    /// `predicates.minecraft:damage.damage`: the stack's damage value.
+    pub damage: Option<IntBounds>,
+    /// `components.minecraft:custom_name`: the plain text of the name.
+    pub custom_name: Option<String>,
+    /// A `components` entry or `predicates` type this evaluator does not know (D105): such a predicate never matches.
+    pub unsupported: bool,
+}
+
+/// What an item predicate looks at (vanilla `ItemStack`): registry key, count, enchantments, damage and max damage, custom name text.
+#[derive(Clone, Debug, Default)]
+pub struct ItemFacts<'a> {
+    pub key: &'a str,
+    pub count: u32,
+    pub enchants: &'a [ItemEnchantment<'a>],
+    /// `(damage, max_damage)` of a damageable stack.
+    pub damage: Option<(i32, i32)>,
+    pub custom_name: Option<String>,
 }
 
 impl ItemPredicate {
     #[must_use]
     pub fn matches(&self, item_key: &str, count: u32, enchantments: &[(&str, u32)]) -> bool {
+        self.matches_facts(&ItemFacts {
+            key: item_key,
+            count,
+            enchants: enchantments,
+            damage: None,
+            custom_name: None,
+        })
+    }
+
+    #[must_use]
+    pub fn matches_facts(&self, facts: &ItemFacts<'_>) -> bool {
+        let (item_key, count, enchantments) = (facts.key, facts.count, facts.enchants);
+        if self.unsupported {
+            return false;
+        }
         if let Some(items) = &self.items
             && !items.matches(RegistryKey::Item, item_key)
         {
@@ -188,10 +270,33 @@ impl ItemPredicate {
         {
             return false;
         }
+        if let Some(d) = &self.damage {
+            // vanilla `DamagePredicate`: only a damageable stack has a damage value
+            let Some((damage, _)) = facts.damage else {
+                return false;
+            };
+            if !d.matches(i64::from(damage)) {
+                return false;
+            }
+        }
+        if let Some(d) = &self.durability {
+            let Some((damage, max)) = facts.damage else {
+                return false;
+            };
+            if !d.matches(i64::from(max - damage)) {
+                return false;
+            }
+        }
+        if let Some(name) = &self.custom_name
+            && facts.custom_name.as_deref() != Some(name.as_str())
+        {
+            return false;
+        }
         for target_ench in &self.enchantments {
             let matched = enchantments.iter().any(|(name, level)| {
                 matches_tag_or_id(RegistryKey::Enchantment, &target_ench.enchantment, name)
                     && i64::from(*level) >= target_ench.min_level
+                    && target_ench.max_level.is_none_or(|max| i64::from(*level) <= max)
             });
             if !matched {
                 return false;
@@ -206,34 +311,65 @@ impl ItemPredicate {
             return TagOrIdMatcher::from_value(pred_val).map_or_else(Self::default, |matcher| {
                 Self {
                     items: Some(matcher),
-                    count: None,
-                    durability: None,
-                    enchantments: Vec::new(),
+                    ..Self::default()
                 }
             });
         };
 
         let items = pred_map.get("items").and_then(TagOrIdMatcher::from_value);
         let count = pred_map.get("count").and_then(IntBounds::from_value);
-        let durability = pred_map.get("durability").and_then(IntBounds::from_value);
+        let mut durability = pred_map.get("durability").and_then(IntBounds::from_value);
+        let mut damage = None;
+        let mut custom_name = None;
+        let mut unsupported = false;
 
         let mut enchantments = Vec::new();
-        if let Some(predicates) = pred_map.get("predicates").and_then(Value::as_object)
-            && let Some(enchants) = predicates
-                .get("minecraft:enchantments")
-                .and_then(Value::as_array)
-        {
-            for ench_cond in enchants {
-                if let Some(target_ench) = ench_cond.get("enchantments").and_then(Value::as_str) {
-                    let min_level = ench_cond
-                        .get("levels")
-                        .and_then(|l| l.get("min"))
-                        .and_then(Value::as_i64)
-                        .unwrap_or(1);
-                    enchantments.push(EnchantmentPredicate {
-                        enchantment: target_ench.to_string(),
-                        min_level,
-                    });
+        if let Some(predicates) = pred_map.get("predicates").and_then(Value::as_object) {
+            for (key, value) in predicates {
+                match key.as_str() {
+                    "minecraft:enchantments" => {
+                        for ench_cond in value.as_array().map(Vec::as_slice).unwrap_or_default() {
+                            if let Some(target_ench) =
+                                ench_cond.get("enchantments").and_then(Value::as_str)
+                            {
+                                let levels =
+                                    ench_cond.get("levels").and_then(IntBounds::from_value);
+                                enchantments.push(EnchantmentPredicate {
+                                    enchantment: target_ench.to_string(),
+                                    min_level: levels.as_ref().and_then(|l| l.min).unwrap_or(1),
+                                    max_level: levels.and_then(|l| l.max),
+                                });
+                            }
+                        }
+                    }
+                    "minecraft:damage" => {
+                        damage = value.get("damage").and_then(IntBounds::from_value);
+                        durability = value
+                            .get("durability")
+                            .and_then(IntBounds::from_value)
+                            .or(durability);
+                    }
+                    _ => unsupported = true,
+                }
+            }
+        }
+        if let Some(components) = pred_map.get("components").and_then(Value::as_object) {
+            for (key, value) in components {
+                match key.as_str() {
+                    "minecraft:custom_name" => {
+                        // a JSON text component: a string is a literal text (quotes included), an object a `{"text": ...}`
+                        let text = match value {
+                            Value::String(raw) => raw.clone(),
+                            Value::Object(o) => o
+                                .get("text")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_string(),
+                            _ => String::new(),
+                        };
+                        custom_name = Some(text);
+                    }
+                    _ => unsupported = true,
                 }
             }
         }
@@ -243,6 +379,9 @@ impl ItemPredicate {
             count,
             durability,
             enchantments,
+            damage,
+            custom_name,
+            unsupported,
         }
     }
 }
@@ -271,6 +410,27 @@ impl InventoryChangedPredicate {
         slots_empty: usize,
         slots_occupied: usize,
     ) -> bool {
+        let facts: Vec<ItemFacts<'_>> = inventory
+            .iter()
+            .map(|(key, count, enchants)| ItemFacts {
+                key,
+                count: *count,
+                enchants,
+                damage: None,
+                custom_name: None,
+            })
+            .collect();
+        self.matches_facts(&facts, slots_full, slots_empty, slots_occupied)
+    }
+
+    #[must_use]
+    pub fn matches_facts(
+        &self,
+        inventory: &[ItemFacts<'_>],
+        slots_full: usize,
+        slots_empty: usize,
+        slots_occupied: usize,
+    ) -> bool {
         if let Some(slots) = &self.slots {
             if let Some(empty) = &slots.empty
                 && !empty.matches(slots_empty as i64)
@@ -290,10 +450,7 @@ impl InventoryChangedPredicate {
         }
 
         for item_pred in &self.items {
-            let matched = inventory
-                .iter()
-                .any(|(key, count, enchants)| item_pred.matches(key, *count, enchants));
-            if !matched {
+            if !inventory.iter().any(|f| item_pred.matches_facts(f)) {
                 return false;
             }
         }
@@ -700,6 +857,7 @@ impl EntityPredicate {
 
         let entity_type = map
             .get("minecraft:entity_type")
+            .or_else(|| map.get("entity_type"))
             .or_else(|| {
                 map.get("type").filter(|t| {
                     t.as_str().is_none_or(|s| {
@@ -791,6 +949,16 @@ impl EntityPredicate {
     }
 }
 
+/// The damage source as seen by `entity_hurt_player` (vanilla `DamageSource`): its type and the two entities.
+#[derive(Clone, Debug, Default)]
+pub struct DamageContext {
+    pub damage_type: Option<pumpkin_data::damage::DamageType>,
+    /// Registry name of the causing entity's type (`minecraft:zombie`) and its entity id.
+    pub source_entity: Option<(&'static str, i32)>,
+    /// Registry name of the direct entity's type and its entity id.
+    pub direct_entity: Option<(&'static str, i32)>,
+}
+
 /// Strongly-typed damage condition.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct DamagePredicate {
@@ -798,11 +966,31 @@ pub struct DamagePredicate {
     pub deflector: Option<bool>,
     pub dealt: Option<FloatBounds>,
     pub taken: Option<FloatBounds>,
+    /// `type.tags`: damage type tag id and whether the type must (not) be in it.
+    pub tags: Vec<(String, bool)>,
+    /// `type.direct_entity` / `type.source_entity` / `type.is_direct` and the top-level `source_entity` (the causing entity).
+    pub type_direct_entity: Option<TagOrIdMatcher>,
+    pub type_source_entity: Option<TagOrIdMatcher>,
+    pub is_direct: Option<bool>,
+    pub source_entity: Option<TagOrIdMatcher>,
 }
 
 impl DamagePredicate {
     #[must_use]
     pub fn matches(&self, is_blocked: bool, is_deflector: bool, damage: Option<f64>) -> bool {
+        self.matches_in(None, is_blocked, is_deflector, damage)
+    }
+
+    /// Like [`Self::matches`], with the damage source known (vanilla `DamagePredicate.matches`).
+    #[must_use]
+    pub fn matches_in(
+        &self,
+        ctx: Option<&DamageContext>,
+        is_blocked: bool,
+        is_deflector: bool,
+        damage: Option<f64>,
+    ) -> bool {
+        use pumpkin_data::tag::Taggable;
         if let Some(blocked) = self.blocked
             && blocked != is_blocked
         {
@@ -828,6 +1016,40 @@ impl DamagePredicate {
             if !taken.matches(d) {
                 return false;
             }
+        }
+        if let Some(ctx) = ctx {
+            for (tag, expected) in &self.tags {
+                let in_tag = ctx
+                    .damage_type
+                    .and_then(|t| t.is_tagged_with(tag))
+                    .unwrap_or(false);
+                if in_tag != *expected {
+                    return false;
+                }
+            }
+            let entity_ok = |m: &Option<TagOrIdMatcher>, e: Option<(&'static str, i32)>| match m {
+                None => true,
+                Some(m) => e.is_some_and(|(t, _)| m.matches(RegistryKey::EntityType, t)),
+            };
+            if !entity_ok(&self.source_entity, ctx.source_entity)
+                || !entity_ok(&self.type_source_entity, ctx.source_entity)
+                || !entity_ok(&self.type_direct_entity, ctx.direct_entity)
+            {
+                return false;
+            }
+            if let Some(direct) = self.is_direct {
+                let same = ctx.source_entity.map(|e| e.1) == ctx.direct_entity.map(|e| e.1);
+                if same != direct {
+                    return false;
+                }
+            }
+        } else if !self.tags.is_empty()
+            || self.source_entity.is_some()
+            || self.type_source_entity.is_some()
+            || self.type_direct_entity.is_some()
+            || self.is_direct.is_some()
+        {
+            return false;
         }
         true
     }
@@ -860,12 +1082,34 @@ impl DamagePredicate {
             });
         let dealt = damage_obj.get("dealt").and_then(FloatBounds::from_value);
         let taken = damage_obj.get("taken").and_then(FloatBounds::from_value);
-
+        let ty = damage_obj.get("type");
+        let tags = ty
+            .and_then(|t| t.get("tags"))
+            .and_then(Value::as_array)
+            .map(|tags| {
+                tags.iter()
+                    .filter_map(|entry| {
+                        let id = entry.get("id").and_then(Value::as_str)?;
+                        let expected = entry.get("expected").and_then(Value::as_bool)?;
+                        Some((id.trim_start_matches('#').to_string(), expected))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let entity_type_of = |v: Option<&Value>| {
+            v.map(EntityPredicate::from_value)
+                .and_then(|e| e.entity_type)
+        };
         Self {
             blocked,
             deflector,
             dealt,
             taken,
+            tags,
+            type_direct_entity: entity_type_of(ty.and_then(|t| t.get("direct_entity"))),
+            type_source_entity: entity_type_of(ty.and_then(|t| t.get("source_entity"))),
+            is_direct: ty.and_then(|t| t.get("is_direct")).and_then(Value::as_bool),
+            source_entity: entity_type_of(damage_obj.get("source_entity")),
         }
     }
 }
@@ -1216,7 +1460,7 @@ pub enum CriterionConditions {
     SummonedEntity(EntityPredicate),
     CrafterRecipeCrafted(String),
     EffectsChanged {
-        effects: Vec<String>,
+        effects: Vec<EffectRequirement>,
     },
     SpearMobs {
         count: Option<i32>,
@@ -1263,9 +1507,11 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                                 .map(|e| EnchantmentPredicate {
                                     enchantment: e.enchantment.to_string(),
                                     min_level: e.min_level,
+                                    max_level: None,
                                 })
                                 .collect(),
-                        })
+                            ..Default::default()
+})
                         .collect();
                 let slots = ic.slots.map(|s| InventorySlotsPredicate {
                     empty: (s.empty_min.is_some() || s.empty_max.is_some()).then_some(IntBounds {
@@ -1317,7 +1563,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 count: None,
                 durability: None,
                 enchantments: Vec::new(),
-            }),
+                ..Default::default()
+}),
             AC::PlacedBlock { block, item } => Self::PlacedBlock(PlacedBlockPredicate {
                 block: block.map(|b| TagOrIdMatcher {
                     patterns: vec![b.to_string()],
@@ -1329,7 +1576,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     count: None,
                     durability: None,
                     enchantments: Vec::new(),
-                }),
+                    ..Default::default()
+}),
             }),
             AC::EnterBlock(b) => Self::EnterBlock(TagOrIdMatcher {
                 patterns: vec![b.to_string()],
@@ -1351,7 +1599,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 count: None,
                 durability: None,
                 enchantments: Vec::new(),
-            }),
+                ..Default::default()
+}),
             AC::FishingRodHooked(item) => Self::FishingRodHooked(ItemPredicate {
                 items: Some(TagOrIdMatcher {
                     patterns: item.items.iter().map(ToString::to_string).collect(),
@@ -1359,7 +1608,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 count: None,
                 durability: None,
                 enchantments: Vec::new(),
-            }),
+                ..Default::default()
+}),
             AC::UsingItem { item, looking_at } => Self::UsingItem {
                 item: ItemPredicate {
                     items: (!item.items.is_empty() || item.tag.is_some()).then_some(
@@ -1381,7 +1631,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     count: None,
                     durability: None,
                     enchantments: Vec::new(),
-                },
+                    ..Default::default()
+},
                 looking_at: looking_at.map(|l| TagOrIdMatcher {
                     patterns: vec![l.to_string()],
                 }),
@@ -1393,7 +1644,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 count: None,
                 durability: None,
                 enchantments: Vec::new(),
-            }),
+                ..Default::default()
+}),
             AC::EntityHurtPlayer(d) => Self::EntityHurtPlayer(DamagePredicate {
                 blocked: d.blocked,
                 deflector: d.is_projectile,
@@ -1405,6 +1657,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     min: Some(min),
                     max: None,
                 }),
+                ..Default::default()
             }),
             AC::PlayerHurtEntity(d) => Self::PlayerHurtEntity(DamagePredicate {
                 blocked: d.blocked,
@@ -1417,6 +1670,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     min: Some(min),
                     max: None,
                 }),
+                ..Default::default()
             }),
             AC::TargetHit(th) => Self::TargetHit(TargetHitPredicate {
                 signal_strength: th.signal_strength.map(|sig| IntBounds {
@@ -1493,7 +1747,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     count: None,
                     durability: None,
                     enchantments: Vec::new(),
-                },
+                    ..Default::default()
+},
                 vehicle_type: vehicle_type.map(|v| TagOrIdMatcher {
                     patterns: vec![v.to_string()],
                 }),
@@ -1549,7 +1804,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 count: None,
                 durability: None,
                 enchantments: Vec::new(),
-            }),
+                ..Default::default()
+}),
             AC::AvoidVibration => Self::AvoidVibration,
             AC::BeeNestDestroyed {
                 block,
@@ -1598,7 +1854,10 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
             AC::SummonedEntity(e) => Self::SummonedEntity(from_entity_condition(&e)),
             AC::CrafterRecipeCrafted(r) => Self::CrafterRecipeCrafted(r.to_string()),
             AC::EffectsChanged { effects } => Self::EffectsChanged {
-                effects: effects.iter().map(|e| (*e).to_string()).collect(),
+                effects: effects
+                    .iter()
+                    .map(|e| EffectRequirement::id_only((*e).to_string()))
+                    .collect(),
             },
             AC::SpearMobs { count } => Self::SpearMobs { count },
             AC::Impossible => Self::Impossible,
@@ -1727,6 +1986,7 @@ fn from_item_condition(i: &pumpkin_data::advancement_data::ItemCondition) -> Ite
             },
         ),
         enchantments: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -1905,12 +2165,7 @@ impl CriterionConditions {
                 distance_horizontal: val
                     .get("distance")
                     .and_then(|d| d.get("horizontal"))
-                    .and_then(|h| h.get("min"))
-                    .and_then(Value::as_f64)
-                    .map(|min| FloatBounds {
-                        min: Some(min),
-                        max: None,
-                    }),
+                    .and_then(FloatBounds::from_value),
             },
             "minecraft:ride_entity_in_lava" => {
                 let distance_horizontal = val
@@ -2035,7 +2290,11 @@ impl CriterionConditions {
                 effects: val
                     .get("effects")
                     .and_then(Value::as_object)
-                    .map(|o| o.keys().cloned().collect())
+                    .map(|o| {
+                        o.iter()
+                            .map(|(id, req)| EffectRequirement::from_value(id, req))
+                            .collect()
+                    })
                     .unwrap_or_default(),
             },
             "minecraft:spear_mobs" => Self::SpearMobs {

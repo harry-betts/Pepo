@@ -578,7 +578,8 @@ impl<S: CommandSource> CommandDispatcher<S> {
         error: CommandSyntaxError,
         command: &str,
     ) {
-        source.send_message(error.message.color(Color::Named(NamedColor::Red)));
+        // vanilla `sendFailure`: the message is wrapped as `{"text":"","color":"red","extra":[message]}`
+        source.send_error(error.message);
 
         if let Some(context) = error.context {
             let i = context.input.len().min(context.cursor);

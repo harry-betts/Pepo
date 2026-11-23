@@ -38,6 +38,22 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         let vd: u8 = std::env::var("PARITY_VD").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
         adv.networking.java.view_distance = std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
         adv.networking.java.simulation_distance = std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
+        // live harness knobs (live_lib `PUMPKIN_ENV`): status and resource pack configuration of the vanilla `server.properties` counterparts
+        if let Ok(v) = std::env::var("PARITY_MOTD") {
+            adv.networking.java.motd = v;
+        }
+        if let Some(v) = std::env::var("PARITY_MAX_PLAYERS").ok().and_then(|v| v.parse().ok()) {
+            adv.networking.java.max_players = v;
+        }
+        if let Ok(v) = std::env::var("PARITY_RESOURCE_PACK") {
+            // url|sha1|prompt|force
+            let mut it = v.split('|');
+            adv.resource_pack.java.enabled = true;
+            adv.resource_pack.java.url = it.next().unwrap_or_default().to_string();
+            adv.resource_pack.java.sha1 = it.next().unwrap_or_default().to_string();
+            adv.resource_pack.java.prompt_message = it.next().unwrap_or_default().to_string();
+            adv.resource_pack.java.force = it.next() == Some("true");
+        }
         adv.networking.bedrock.enabled = false;
         adv.networking.bedrock.online_mode = false;
         adv.networking.bedrock.authentication.enabled = false;
