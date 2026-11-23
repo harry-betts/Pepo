@@ -88,6 +88,7 @@ fn fill_blocks(
 
     let target_state_id = target_state.unwrap_or(target_block.default_state.id);
     let mut changed_positions = Vec::new();
+    let mut deferred_portal_cells: Vec<(BlockPos, BlockStateId)> = Vec::new();
 
     // vanilla `destroyBlock` runs for every position before it is placed over. It must happen here: the chunk closure
     // below holds the section read lock, and breaking a block there needs the write lock (deadlock).
@@ -135,6 +136,7 @@ fn fill_blocks(
             let result = world.level.read_chunk_sync(&chunk_pos, |chunk| {
                 let mut updates_for_chunk = Vec::new();
                 let mut block_entities_to_remove = Vec::new();
+                let mut portal_cells = Vec::new();
                 let min_y_chunk = chunk.section.min_y;
 
                 {
@@ -205,6 +207,14 @@ fn fill_blocks(
                                 };
 
                                 if let Some(state_id) = block_to_place {
+                                    // a nether portal block that is replaced makes its neighbours remove themselves (shape update)
+                                    // before the loop reaches them, so these cells are placed one by one after the batch
+                                    if current_block.id == Block::NETHER_PORTAL.id
+                                        && Block::from_state_id(state_id).id != Block::NETHER_PORTAL.id
+                                    {
+                                        portal_cells.push((pos, state_id));
+                                        continue;
+                                    }
                                     // vanilla `LevelChunk.setBlockState` keeps the block entity when the block stays the same
                                     // block (and returns early, changing nothing, for an identical state)
                                     if current_block.default_state.block_entity_type != u16::MAX
@@ -220,7 +230,7 @@ fn fill_blocks(
                 }
 
                 if updates_for_chunk.is_empty() {
-                    return (Vec::new(), block_entities_to_remove);
+                    return (Vec::new(), block_entities_to_remove, portal_cells);
                 }
 
                 let batch_inputs = updates_for_chunk
@@ -237,10 +247,11 @@ fn fill_blocks(
                     .filter(|&(_, old_id, new_id)| old_id != new_id)
                     .collect::<Vec<_>>();
 
-                (chunk_changed, block_entities_to_remove)
+                (chunk_changed, block_entities_to_remove, portal_cells)
             });
 
-            if let Some((chunk_changed, be_to_remove)) = result {
+            if let Some((chunk_changed, be_to_remove, portal_cells)) = result {
+                deferred_portal_cells.extend(portal_cells);
                 for pos in be_to_remove {
                     world.remove_block_entity(&pos);
                 }
@@ -249,7 +260,17 @@ fn fill_blocks(
         }
     }
 
-    let count = changed_positions.len() as i32 + destroyed_unplaced;
+    // vanilla `BlockPos.betweenClosed` order: x fastest, then y, then z
+    deferred_portal_cells.sort_by_key(|(pos, _)| (pos.0.z, pos.0.y, pos.0.x));
+    let mut portal_placed = 0i32;
+    for (pos, state_id) in deferred_portal_cells {
+        if world.get_block(&pos) != &Block::NETHER_PORTAL {
+            continue;
+        }
+        world.set_block_state(&pos, state_id, BlockFlags::NOTIFY_LISTENERS);
+        portal_placed += 1;
+    }
+    let count = changed_positions.len() as i32 + destroyed_unplaced + portal_placed;
     if count == 0 {
         return Err(ERROR_FAILED.create_without_context());
     }

@@ -401,7 +401,7 @@ def l3_block12s_azalea_trees(S):
 
 def l3_block12t_bonemeal_crops(S):
     """BLOCK-12t: bone meal on growables with a deterministic end state: wheat, carrots, potatoes, beetroots, melon and pumpkin
-    stems, sweet berry bush, cocoa, torchflower crop and pitcher crop: 14 clicks each bring every plant to its maximum age (the
+    stems, sweet berry bush, cocoa, torchflower crop and pitcher crop: 26 clicks each bring every plant to its maximum age (the
     clicks needed are a random draw; the final block state is compared exactly) and the bone meal count used is not."""
     S.rules(**RULES)
     floor(S, -9, -2, 9, 8)
@@ -417,11 +417,12 @@ def l3_block12t_bonemeal_crops(S):
     S.block(-5, 0, 6, "cocoa[age=0,facing=north]")
     give(S, bot, "hotbar.0", "bone_meal 64")
     pts = [(-7 + 2 * i, 0, 3) for i in range(8)] + [(-7, 0, 5), (-5, 0, 6)]
-    for k in range(14):
+    for k in range(26):
         for j, p in enumerate(pts):
             use_on(S, bot, 3 + k * len(pts) + j, p[0], p[1], p[2], 1)
-    for p in pts:
-        S.watch(bot, None, S.blk(*p), mode="final")
+    for n, p in enumerate(pts):
+        # torchflower/pitcher crops grow a random number of stages per bone meal: their final state is a draw (D1)
+        S.watch(bot, None, S.blk(*p), mode="final", known=(KD1 if n in (6, 7) else ""))
         S.watch(bot, None, S.blk(*p), mode="changed", known=KD1)
 
 
@@ -709,9 +710,10 @@ def l3_probe_powder_snow_replace(S):
     """ITMS-02 probe (B16): a powder snow bucket used on the floor below cells holding a water source, flowing water of level 1/7,
     flowing lava, short grass, a snow layer and air: which cells are replaced (block state of every cell, sounds)."""
     S.rules(**RULES)
-    floor(S, -12, -4, 12, 8)
+    floor(S, -12, -4, 24, 8)
     bot = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
-    cells_ = [("water[level=0]", ), ("water[level=1]", ), ("water[level=7]", ), ("lava[level=3]", ), ("short_grass", ), ("snow[layers=2]", ), ("air", )]
+    cells_ = [("water[level=0]", ), ("water[level=1]", ), ("water[level=7]", ), ("lava[level=3]", ), ("short_grass", ), ("snow[layers=2]", ), ("air", ),
+              ("water[level=8]", ), ("water[level=11]", ), ("lava[level=8]", )]
     give(S, bot, "hotbar.0", "powder_snow_bucket 1")
     for i, (blk,) in enumerate(cells_):
         x = -9 + 3 * i
@@ -835,8 +837,9 @@ def l3_blks12_leaves(S):
     use_on(S, bot, 5, 3, -1, 5, 1)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-5 ~ ~3 air", tick=12)
     pts = [(-4 + i, 0, 3) for i in range(8)] + [(-5, 0, 5), (3, 0, 5)]
-    for pt in pts[:8]:
-        S.watch(bot, None, S.blk(*pt), mode="tick", window=(1, 12))
+    for n, pt in enumerate(pts[:8]):
+        # the 7th/8th leaves have distance 7 and decay at random ticks (D1)
+        S.watch(bot, None, S.blk(*pt), mode="tick", window=(1, 12), known=(KD1 if n >= 6 else ""))
         S.watch(bot, None, S.blk(*pt), mode="tick", window=(0, 0),
                 known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pumpkin sends the settled state in the chunk")
     for pt in pts[8:]:
@@ -845,6 +848,51 @@ def l3_blks12_leaves(S):
                 known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pumpkin sends the settled state in the chunk")
     for pt in pts[:8]:
         S.watch(bot, None, S.blk(*pt), mode="changed", known=KD1)
+
+
+def l3_block09_block_entity_updates(S):
+    """BLOCK-09: network updates of block entities (`block_entity_data` packets with the update NBT) and ticking: `data merge block`
+    on a sign (text, colour, wax), a banner (patterns), a command block, a spawner, a lectern (book, page), a skull (profile) and
+    a decorated pot; a furnace smelting 3 raw iron (progress and the lit state per tick), a campfire cooking a steak (the item
+    and the cooking time), a brewing stand brewing a potion (the brew time) and a hopper moving an item into a chest every 8
+    ticks. Block states per tick and the update packets (position, type, NBT) of the observing bot."""
+    S.rules(**RULES)
+    floor(S, -9, -2, 9, 12)
+    bot = S.bot("Bu", 0.5, 0, 0.5, yaw=0)
+    spec = [("oak_sign[rotation=4]", '{front_text:{messages:[\'"a"\',\'"b"\',\'""\',\'""\'],color:"red"},is_waxed:1b}'),
+            ("white_banner[rotation=2]", '{patterns:[{pattern:"minecraft:stripe_top",color:"red"}]}'),
+            ("command_block[facing=north]", '{Command:"say hi",auto:1b}'),
+            ("spawner", '{SpawnCount:3s,MaxNearbyEntities:9s}'),
+            ("lectern[facing=north,has_book=true]", '{Page:2}'),
+            ("player_head[rotation=3]", '{profile:{name:"Notch"}}'),
+            ("decorated_pot", '{sherds:["minecraft:brick","minecraft:brick","minecraft:brick","minecraft:brick"]}')]
+    for i, (blk, nbt) in enumerate(spec):
+        x = -8 + 2 * i
+        S.block(x, 0, 3, blk)
+        X, Y, Z = S.abs(x, 0, 3)
+        S.cmd(f"data merge block {X} {Y} {Z} {nbt}", tick=4 + 2 * i)
+        S.watch(bot, None, S.blk(x, 0, 3), window=(1, 90))
+    S.block(-6, 0, 6, 'furnace[facing=north,lit=false]{Items:[{Slot:0b,id:"minecraft:raw_iron",count:3},{Slot:1b,id:"minecraft:coal",count:1}]}')
+    S.block(-4, 0, 6, 'campfire[lit=true,facing=north]{Items:[{Slot:0b,id:"minecraft:beef",count:1}]}')
+    S.block(-2, 0, 6, 'brewing_stand{Items:[{Slot:0b,id:"minecraft:potion",count:1},{Slot:3b,id:"minecraft:nether_wart",count:1}],Fuel:20b}')
+    S.block(2, 1, 6, "hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:apple\",count:3}]}")
+    S.block(2, 0, 6, "chest[facing=north]")
+    for x in (-6, -4, -2, 2):
+        S.watch(bot, None, S.blk(x, 0, 6), window=(1, 90))
+    S.watch(bot, None, S.blk(2, 1, 6), window=(1, 90))
+    # the update packets are compared by tick, position and type (the tag's form differs in places: D72); the content of the
+    # block entities is compared with `data get` probes below
+    S.watch(bot, None, events=("block_entity_data",), event_ignore=("pitch", "seed", "nbt"), event_shift=1,
+            event_known=[("\"type\": 9", "D72: a spawner's update tag is re-sent on every delay roll (random draw) by vanilla"),
+                         ("pumpkin at tick 1:", "D72: the initial update tag of a block entity set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)")])
+    checks = [(-8, '{front_text:{color:"red"},is_waxed:1b}'), (-6, '{patterns:[{pattern:"minecraft:stripe_top",color:"red"}]}'),
+              (-4, '{Command:"say hi",auto:1b}'), (-2, '{SpawnCount:3s,MaxNearbyEntities:9s}'), (0, '{Page:2}'),
+              (2, '{profile:{name:"Notch"}}')]
+    for k, (x, snippet) in enumerate(checks):
+        X, Y, Z = S.abs(x, 0, 3)
+        pr = S.summon("zombie", -6.5 + k, 0, 14.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+        S.cmd(f"execute store success entity {L.hyphen(pr.uuid)} AbsorptionAmount float 1 if data block {X} {Y} {Z} {snippet}", tick=70)
+        S.record(pr, "AbsorptionAmount", mode="final")
 
 
 SCENARIOS = [
@@ -860,18 +908,19 @@ SCENARIOS = [
     ("l3_block06q_dripstone_cauldron_water", l3_block06q_dripstone_cauldron_water, 600),
     ("l3_block06r_waterlogged_dripstone", l3_block06r_waterlogged_dripstone, 30),
     ("l3_block08_anvil_falling_damage", l3_block08_anvil_falling_damage, 40),
-    ("l3_probe_powder_snow_replace", l3_probe_powder_snow_replace, 40),
+    ("l3_probe_powder_snow_replace", l3_probe_powder_snow_replace, 60),
     ("l3_probe_light_timeline", l3_probe_light_timeline, 24),
     ("l3_block08l_dragon_egg", l3_block08l_dragon_egg, 30),
     ("l3_block11k_piston_entities", l3_block11k_piston_entities, 30),
     ("l3_block12s_azalea_trees", l3_block12s_azalea_trees, 50),
-    ("l3_block12t_bonemeal_crops", l3_block12t_bonemeal_crops, 150),
+    ("l3_block12t_bonemeal_crops", l3_block12t_bonemeal_crops, 275),
     ("l3_block12t_bonemeal_spread", l3_block12t_bonemeal_spread, 40),
     ("l3_block12u_composter", l3_block12u_composter, 60),
     ("l3_block12w_harvest_matrix", l3_block12w_harvest_matrix, 230),
     ("l3_block12w_fortune", l3_block12w_fortune, 380),
     ("l3_blks12_wood_variants", l3_blks12_wood_variants, 110),
     ("l3_blks12_leaves", l3_blks12_leaves, 60),
+    ("l3_block09_block_entity_updates", l3_block09_block_entity_updates, 90),
     ("l3_block12y_eyeblossom_night", l3_block12y_eyeblossom_night, 100),
     ("l3_block12y_eyeblossom_day", l3_block12y_eyeblossom_day, 100),
     ("l3_block13g_nether_ignition", l3_block13g_nether_ignition, 20),

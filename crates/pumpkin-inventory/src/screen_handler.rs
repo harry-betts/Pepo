@@ -203,6 +203,12 @@ pub trait InventoryPlayer: Send + Sync {
     /// Sends an equipment change packet.
     fn enqueue_equipment_change(&self, slot: &EquipmentSlot, stack: &ItemStack);
 
+    /// Main hand and off hand exchanged their items (vanilla `handleHandSwap`: observers get entity event 55).
+    fn enqueue_hand_swap(&self, main: &ItemStack, off: &ItemStack) {
+        self.enqueue_equipment_change(&EquipmentSlot::MAIN_HAND, main);
+        self.enqueue_equipment_change(&EquipmentSlot::OFF_HAND, off);
+    }
+
     /// Awards experience points to the player (used for furnace smelting, etc.)
     fn award_experience(&self, amount: i32);
 
@@ -925,20 +931,39 @@ pub trait ScreenHandler: Send + Sync {
             Vec::new()
         };
         self.do_click(slot_index, button, action_type, player);
+        let mut changed: Vec<(usize, ItemStack, ItemStack)> = Vec::new();
         for (i, old) in before {
             let now = self.get_behaviour().slots[i].get_stack();
             if !old.are_equal(&now) && !(old.is_empty() && now.is_empty()) {
-                let eq = if i == held_screen_slot {
-                    Some(EquipmentSlot::MAIN_HAND)
-                } else {
-                    player_screen_equipment_slot(i)
-                };
-                if let Some(eq) = eq {
-                    player.enqueue_equipment_change(
-                        &eq,
-                        if now.is_empty() { ItemStack::EMPTY } else { &now },
-                    );
-                }
+                changed.push((i, old, now));
+            }
+        }
+        // both hands changed and exchanged their stacks: one hand-swap event instead of two equipment entries
+        let swap = {
+            let main = changed.iter().find(|(i, _, _)| *i == held_screen_slot);
+            let off = changed.iter().find(|(i, _, _)| *i == 45);
+            match (main, off) {
+                (Some((_, mo, mn)), Some((_, oo, on))) if mo.are_equal(on) && oo.are_equal(mn) => Some((mn.clone(), on.clone())),
+                _ => None,
+            }
+        };
+        if let Some((main, off)) = &swap {
+            player.enqueue_hand_swap(main, off);
+        }
+        for (i, _old, now) in changed {
+            if swap.is_some() && (i == held_screen_slot || i == 45) {
+                continue;
+            }
+            let eq = if i == held_screen_slot {
+                Some(EquipmentSlot::MAIN_HAND)
+            } else {
+                player_screen_equipment_slot(i)
+            };
+            if let Some(eq) = eq {
+                player.enqueue_equipment_change(
+                    &eq,
+                    if now.is_empty() { ItemStack::EMPTY } else { &now },
+                );
             }
         }
     }

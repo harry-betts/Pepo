@@ -121,9 +121,9 @@ fn change_force_load(context: &CommandContext, add: bool) -> CommandExecutorResu
     world.update_active_chunks();
     if add {
         world.spawn_forced_entity_chunks(changed.clone());
-    } else {
-        world.unload_unforced_entity_chunks(changed.clone());
     }
+    // an unforced chunk keeps its (no longer ticking) entities until the chunk is unloaded by the sweep: vanilla still finds an
+    // item of a chunk whose ticket was removed 35 ticks earlier (`l2_world.world12_forceload_lifecycle`, Age frozen at 6)
 
     let dimension_name = TextComponent::text(world.dimension.minecraft_name.to_string());
     let text = if let [only] = changed.as_slice() {
@@ -193,7 +193,7 @@ impl CommandExecutor for ForceloadRemoveAllExecutor {
         };
 
         world.update_active_chunks();
-        world.unload_unforced_entity_chunks(unforced);
+        let _ = unforced;
 
         let dimension_name = world.dimension.minecraft_name.to_string();
 

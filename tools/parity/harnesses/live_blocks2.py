@@ -431,7 +431,9 @@ def sign_edit(S):
     use_on(S, bot, 8, 0, 0, 3)
     S.at(10, lambda T: update(T, ["No", "No", "No", "No"]))
     S.watch(bot, None, S.blk(0, 0, 3), mode="final",
-            events=("open_sign_editor", "block_entity_data"), event_ignore=("state",))
+            events=("open_sign_editor", "block_entity_data"), event_ignore=("state",),
+            event_known=[("pumpkin at tick 1:", "D72: the initial update tag of a sign set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)"),
+                         ("NOTE", "D72: diagnostic")])
 
 
 def lectern_menu(S):

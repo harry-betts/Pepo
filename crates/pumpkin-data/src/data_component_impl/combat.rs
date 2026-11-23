@@ -662,10 +662,12 @@ impl DataComponentImpl for WeaponImpl {
     fn write_data(&self) -> NbtTag {
         let mut compound = NbtCompound::new();
         compound.put_int("item_damage_per_attack", self.item_damage_per_attack as i32);
-        compound.put_float(
-            "disable_blocking_for_seconds",
-            self.disable_blocking_for_seconds,
-        );
+        if self.disable_blocking_for_seconds != 0.0 {   // default 0 is omitted (codec `optionalFieldOf`)
+            compound.put_float(
+                "disable_blocking_for_seconds",
+                self.disable_blocking_for_seconds,
+            );
+        }
         NbtTag::Compound(compound)
     }
     fn get_hash(&self) -> i32 {

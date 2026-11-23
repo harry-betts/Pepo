@@ -488,6 +488,14 @@ DECODERS = {f.__name__: f for f in (
 DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
 
 
+def block_entity_data(b, ctx):
+    """BLOCK-09: the update tag of a block entity (position, type id, network NBT)."""
+    return {"pos": list(b.blockpos()), "type": b.varint(), "nbt": b.nbt()}
+
+
+DECODERS["block_entity_data"] = block_entity_data
+
+
 def map_item_data(b, ctx):
     """GAME-09: map id, scale, lock flag, decoration count and a digest of the colour patch (the patch is large)."""
     import hashlib
