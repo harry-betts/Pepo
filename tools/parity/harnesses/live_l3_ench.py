@@ -302,6 +302,32 @@ def probe_soul_speed_tick(S):
         S.record(b, "Inventory", mode="final")
 
 
+def ench02_looting(S):
+    """ENCH-02: looting on mob drops (`enchanted_count_increase`): two bots, one with a looting III sword and one with a plain sword,
+    each kill 30 NoAI zombies (`/damage ... player_attack by <bot>`, night so nothing burns); the zombies drop 0-2 rotten flesh
+    (+ 0-3 with looting III): the total of rotten flesh items (sum of the stack counts, scoreboard) of each group is compared
+    within +-30 (random drops, D1: each group sum has a standard deviation of 5 / 8). The plain group must stay below 60 and
+    the looting group above 40 on both servers (probe flags)."""
+    S.rules(difficulty="normal", time=18000, players_sleeping_percentage=100)
+    floor(S, -24, -8, 24, 12)
+    S.cmd("scoreboard objectives add l3loot dummy", tick=0)
+    base = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]"
+    for g, (item, name, gx) in enumerate((("diamond_sword[enchantments={looting:3}]", "Lg0", -14.0), ("diamond_sword", "Lg1", 12.0))):
+        b = S.bot(name, gx + 0.5, 0, -3.5)
+        give(S, b, "hotbar.0", item)
+        S.at(2, lambda T, b=b: T.bot(b).hotbar(0))
+        zs = [S.summon("zombie", gx + 0.5 + (i % 6) * 1.5, 0, 2.5 + (i // 6) * 1.5, base) for i in range(30)]
+        for z in zs:
+            S.cmd(f"damage {U(z)} 1000 minecraft:player_attack by {{bot:{name}}}", tick=6)
+        S.cmd("scoreboard players set #g%d l3loot 0" % g, tick=1)
+        sel = "@e[type=item,distance=..14,nbt={Item:{id:\"minecraft:rotten_flesh\"}}]"
+        S.cmd("execute positioned {x0} {y0} {z0} run execute positioned ~%.1f ~ ~5 as %s store result score @s l3loot run data get entity @s Item.count" % (gx, sel), tick=14)
+        S.cmd("execute positioned {x0} {y0} {z0} run execute positioned ~%.1f ~ ~5 as %s run scoreboard players operation #g%d l3loot += @s l3loot" % (gx, sel, g), tick=14)
+        pr = S.summon("zombie", -22.5 + 3 * g, 0, 10.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
+        S.cmd(f"execute store result entity {U(pr)} AbsorptionAmount float 1 run scoreboard players get #g{g} l3loot", tick=16)
+        S.record(pr, "AbsorptionAmount", mode="final", tol=30.0)
+
+
 # ------------------------------------------------------------------------------------------------ ITMS-12
 def itms12_tool_component(S):
     """ITMS-12: the `tool` component on a stick (`max_damage` 50, `damage_per_block` 3, a rule for `#mineable/pickaxe` with speed 30
@@ -449,8 +475,9 @@ def ench03_lure_distribution(S):
     12 bots the chance of none is below 3 %)."""
     S.rules(**RULES)
     floor(S, -24, -8, 24, 14)
-    S.fill(-24, -2, 4, 24, -2, 12, "stone")
-    S.fill(-24, -1, 4, 24, -1, 12, "water")
+    # vanilla `FishingHook.isOpenWaterFishing` needs a 5x5 area of water in the two layers around the hook (a one block deep strip is not open water)
+    S.fill(-24, -5, 4, 24, -5, 12, "stone")
+    S.fill(-24, -4, 4, 24, -1, 12, "water")
     S.cmd("scoreboard objectives add l3fish dummy", tick=0)
     S.cmd("scoreboard players set #lure l3fish 0", tick=1)
     S.cmd("scoreboard players set #plain l3fish 0", tick=1)
@@ -479,8 +506,9 @@ def probe_lure_bites(S):
     bobber's metadata changes (`entity_data`) of every bobber are dumped (`LIVE_DUMP_EVENTS=entity_data`)."""
     S.rules(**RULES)
     floor(S, -24, -8, 24, 14)
-    S.fill(-24, -2, 4, 24, -2, 12, "stone")
-    S.fill(-24, -1, 4, 24, -1, 12, "water")
+    # vanilla `FishingHook.isOpenWaterFishing` needs a 5x5 area of water in the two layers around the hook (a one block deep strip is not open water)
+    S.fill(-24, -5, 4, 24, -5, 12, "stone")
+    S.fill(-24, -4, 4, 24, -1, 12, "water")
     for g, rod in enumerate(("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "fishing_rod")):
         for k in range(4):
             bot = S.bot(f"Fq{g}{k}", -22.5 + 6 * k + 3 * g, 0, -1.5 - g * 2, pitch=55 - 5 * g)
@@ -550,6 +578,7 @@ SCENARIOS = [
     ("ench05_vanishing_drops", ench05_vanishing_drops, 20),
     ("ench05_binding_curse", ench05_binding_curse, 30),
     ("probe_mace_enchants", probe_mace_enchants, 24),
+    ("ench02_looting", ench02_looting, 20),
     ("probe_soul_speed_tick", probe_soul_speed_tick, 45),
     ("itms12_tool_component", itms12_tool_component, 140),
     ("itms12_blocks_attacks_and_glider", itms12_blocks_attacks_and_glider, 60),
