@@ -58,7 +58,17 @@ impl BreathManager {
         let prev = self.air_supply.load(Ordering::Relaxed);
 
         if in_water {
-            let mut new_air = prev - AIR_DEPLETION_RATE;
+            // vanilla `LivingEntity.decreaseAirSupply`: respiration (`oxygen_bonus`) skips the decrement with
+            // probability `bonus / (bonus + 1)`
+            let oxygen_bonus = player
+                .living_entity
+                .get_attribute_value(&pumpkin_data::attributes::Attributes::OXYGEN_BONUS)
+                as i32;
+            let skip = oxygen_bonus > 0 && {
+                use rand::RngExt;
+                rand::rng().random_range(0..=oxygen_bonus) > 0
+            };
+            let mut new_air = if skip { prev } else { prev - AIR_DEPLETION_RATE };
             if new_air != prev {
                 let server = player.world().server.upgrade();
                 if let Some(server) = server {
