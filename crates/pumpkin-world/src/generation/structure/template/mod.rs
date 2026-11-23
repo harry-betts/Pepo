@@ -144,6 +144,16 @@ fn resolve_template_block(
     rotation: Rotation,
     keep_jigsaws: bool,
 ) -> Option<(&'static BlockState, Option<NbtCompound>)> {
+    resolve_template_block_mirrored(template, block, rotation, Mirror::default(), keep_jigsaws)
+}
+
+fn resolve_template_block_mirrored(
+    template: &StructureTemplate,
+    block: &TemplateBlock,
+    rotation: Rotation,
+    mirror: Mirror,
+    keep_jigsaws: bool,
+) -> Option<(&'static BlockState, Option<NbtCompound>)> {
     let palette_entry = &template.palette[block.state as usize];
     if palette_entry.name == "minecraft:structure_block" {
         return None;
@@ -164,7 +174,7 @@ fn resolve_template_block(
     if placed_entry.name == "minecraft:structure_void" {
         return None;
     }
-    let state = BlockStateResolver::resolve(placed_entry, rotation, Mirror::default())?;
+    let state = BlockStateResolver::resolve(placed_entry, rotation, mirror)?;
     Some((state, block_entity_nbt))
 }
 
@@ -531,6 +541,87 @@ pub fn place_template_with_seed(
                 }
                 true
             });
+        }
+    }
+}
+
+/// Vanilla `/place template` (`StructureTemplate.placeInWorld` with `StructurePlaceSettings`): the template is mirrored,
+/// then rotated around the pivot at its own origin corner (not inside its bounds like structure pieces), and every block
+/// survives `BlockRotProcessor(integrity)` when `integrity` is below 1 (one `nextFloat` per block in template order, a block
+/// is dropped when the draw is above the integrity).
+#[allow(clippy::too_many_arguments)]
+pub fn place_template_at_pivot(
+    placer: &mut impl BlockPlacer,
+    template: &StructureTemplate,
+    origin: Vector3<i32>,
+    rotation: Rotation,
+    mirror: Mirror,
+    integrity: f32,
+    random: &mut impl RandomImpl,
+) {
+    // vanilla `StructureTemplate.buildInfoList`: full blocks, then the other blocks, then blocks with NBT, each group sorted by
+    // y, x, z (the order the processors, and with them the integrity random, see the blocks)
+    let mut order: Vec<(u8, i32, i32, i32, usize)> = template
+        .blocks
+        .iter()
+        .enumerate()
+        .map(|(idx, block)| {
+            let group = if block.nbt.is_some() {
+                2
+            } else if BlockStateResolver::resolve(
+                &template.palette[block.state as usize],
+                Rotation::None,
+                Mirror::None,
+            )
+            .is_some_and(|st| st.is_full_cube())
+            {
+                0
+            } else {
+                1
+            };
+            (group, block.pos.y, block.pos.x, block.pos.z, idx)
+        })
+        .collect();
+    order.sort_unstable();
+    for (_, _, _, _, idx) in order {
+        let block = &template.blocks[idx];
+        // the processor sees every template block (also the structure blocks and voids placement drops later)
+        let dropped = integrity < 1.0 && random.next_f32() > integrity;
+        let Some((state, block_entity_nbt)) =
+            resolve_template_block_mirrored(template, block, rotation, mirror, false)
+        else {
+            continue;
+        };
+        if dropped {
+            continue;
+        }
+        let local = StructureTemplate::transform_block_pos(
+            block.pos,
+            mirror,
+            rotation,
+            Vector3::new(0, 0, 0),
+        );
+        let pos = Vector3::new(origin.x + local.x, origin.y + local.y, origin.z + local.z);
+        placer.set_block_state(&pos, state);
+        let final_block = pumpkin_data::Block::from_id(state.id.to_block_id());
+        let block_entity_id = get_block_entity_id(final_block.name);
+        if block_entity_nbt.is_some() || block_entity_id.is_some() {
+            let mut placed_nbt = NbtCompound::new();
+            placed_nbt.put_string(
+                "id",
+                block_entity_id.unwrap_or(final_block.name).to_string(),
+            );
+            placed_nbt.put_int("x", pos.x);
+            placed_nbt.put_int("y", pos.y);
+            placed_nbt.put_int("z", pos.z);
+            if let Some(template_nbt) = &block_entity_nbt {
+                for (key, value) in &template_nbt.child_tags {
+                    if key.as_ref() != "x" && key.as_ref() != "y" && key.as_ref() != "z" {
+                        placed_nbt.child_tags.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+            placer.add_block_entity(placed_nbt);
         }
     }
 }

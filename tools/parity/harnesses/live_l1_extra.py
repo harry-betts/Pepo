@@ -106,8 +106,7 @@ def item18_recipe_book_place(S):
 def net09_waypoint_two_bots(S):
     """NET-09: two bots 12 blocks apart (one walks 2 blocks half way): the decoded `waypoint` packets each bot receives
     (op, id, style, color; the payload tail `rest` is ignored) compared as event multisets with a wide timing shift, so
-    only the packet count and kinds matter. KNOWN_ISSUES NET-09: Pumpkin sends an extra empty-type op 0 and an untrack/track
-    pair on join/move, vanilla keeps sending op 2 updates; mismatches print as KNOWN."""
+    only the packet count and kinds matter."""
     S.rules(**RULES)
     floor(S)
     a = S.bot("Wa", -6.5, 0, 0.5)
@@ -119,8 +118,7 @@ def net09_waypoint_two_bots(S):
         c.move(x=x + 0.25, y=y, z=z, on_ground=True)
     S.every(10, 18, walk, step=1)
     for h in (a, b):
-        S.watch(h, None, "present", events=("waypoint",), event_shift=100, event_ignore=("rest",),
-                known="B14: KNOWN_ISSUES NET-09 waypoints")
+        S.watch(h, None, "present", events=("waypoint",), event_ignore=("rest",))
 
 
 SCENARIOS = [

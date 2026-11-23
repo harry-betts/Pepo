@@ -181,6 +181,7 @@
   "ENCH-03": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
   "BLKS-12": "2026-11-24 (batch 6: whole description read against the scenarios, see KNOWN_ISSUES batch 6)",
   "PLAYER-03": "2026-11-24: natural regeneration, starvation, exhaustion of sprinting/jumping/swimming/attacking/mining/damage types and hunger, per tick on both servers",
-  "MOVE-01": "2026-11-24: gravity/drag/friction in air, water, flowing water, lava, bubble columns, levitation, slow falling, cobweb, powder snow, ice, soul sand, honey, slime, climbables, scaffolding (four scenarios, per tick)"
+  "MOVE-01": "2026-11-24: gravity/drag/friction in air, water, flowing water, lava, bubble columns, levitation, slow falling, cobweb, powder snow, ice, soul sand, honey, slime, climbables, scaffolding (four scenarios, per tick)",
+  "NET-09": "2026-11-24: exact per-tick waypoint packet trace (track, update, untrack, style, colour, sneak, logout) of two bots plus the multiset scenario, both with no marker"
  }
 }

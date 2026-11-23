@@ -100,6 +100,52 @@ def cmd01_fill_clone_modes(S):
     run_all(S, items, 3, P6)
 
 
+def cmd01_worldborder_spread_place(S):
+    """CMD-01: `/worldborder` and `/spreadplayers` and `/place` (own server run: the border is global). `worldborder` get/set/add/center/
+    damage amount|buffer/warning time|distance with valid, unchanged, out-of-range and negative values, a timed `set 80 2` read
+    before and after it ends (`add` over time too), then back to the default; `spreadplayers` of four tagged NoAI zombies around the
+    arena (the stored result, then the number of them inside the 2 x 7 block box, and the failed forms: a too small range, a distance
+    larger than the area, a negative one); `place feature` / `place jigsaw` / `place structure` / `place template` error forms and
+    the placed `minecraft:oak` feature near the floor (stored counts of logs)."""
+    S.rules(**{**RULES, "max_command_forks": 65536})
+    S.bot("Cx", 0.5, 0, 0.5)
+    for i in range(4):
+        S.summon("zombie", -2.5 + i * 1.5, 0, 3.5, NOAI + ',Tags:["l3sp"],Invulnerable:1b,NoGravity:1b')
+    X, Y, Z = S.abs(0, 0, 0)
+    items = [("run worldborder get", "result"), ("run worldborder set 100", "result"), ("run worldborder get", "result"),
+             ("run worldborder set 100", "result"), ("run worldborder add 20", "result"), ("run worldborder get", "result"),
+             ("run worldborder add -500", "result"), ("run worldborder set 0", "result"), ("run worldborder set 70000000", "result"),
+             ("run worldborder center 3 4", "result"), ("run worldborder center 40000000 0", "result"),
+             ("run worldborder damage amount 0.5", "result"), ("run worldborder damage amount 0.5", "result"),
+             ("run worldborder damage amount -1", "result"), ("run worldborder damage buffer 3", "result"),
+             ("run worldborder damage buffer -2", "result"), ("run worldborder warning time 20", "result"),
+             ("run worldborder warning time -1", "result"), ("run worldborder warning distance 4", "result"),
+             ("run worldborder warning distance 4", "result"), ("run worldborder set 80 2", "result"),
+             ("run worldborder get", "result"),
+             ("run worldborder get", "result"), ("run worldborder add 10 1", "result"), ("run worldborder get", "result"),
+             ("run worldborder get", "result"), ("run worldborder set 59999968", "result"), ("run worldborder center 0 0", "result"),
+             ("run worldborder damage amount 0.2", "result"), ("run worldborder damage buffer 5", "result"),
+             ("run worldborder warning time 15", "result"), ("run worldborder warning distance 5", "result"),
+             (f"run spreadplayers {X} {Z} 2 7 false @e[tag=l3sp]", "result"),
+             (f"run execute if entity @e[tag=l3sp,x={X - 7},z={Z - 7},dx=14,dz=14]", "success"),
+             ("run execute store result score #n l3x1 if entity @e[tag=l3sp,distance=..9]", "result"),
+             (f"run spreadplayers {X} {Z} 2 7 true @e[tag=l3sp]", "result"),
+             (f"run spreadplayers {X} {Z} 20 7 false @e[tag=l3sp]", "result"),
+             (f"run spreadplayers {X} {Z} -1 7 false @e[tag=l3sp]", "result"),
+             (f"run spreadplayers {X} {Z} 2 1 false @e[tag=l3sp]", "result"),
+             (f"run spreadplayers {X} {Z} 2 7 false @e[tag=nosuchtag]", "result"),
+             ("run place feature minecraft:oak_checked ~ ~ ~", "result"), ("run place feature minecraft:nothing ~ ~ ~", "result"),
+             ("run place jigsaw minecraft:nothing minecraft:nothing 3 ~ ~ ~", "result"),
+             ("run place structure minecraft:nothing ~ ~ ~", "result")]
+    S.cmd("scoreboard objectives add l3x1 dummy", tick=1)
+    ps = run_all(S, items, 3, P)
+    # after the timed changes ended (the last `add 10 1` ended before tick 70 only in the late probes)
+    late = [S.summon("zombie", 7.5, 0, 6.5 + k * 0.5, NOAI + ",Invulnerable:1b,NoGravity:1b", label=f"lt{k}_{S.idx}") for k in range(2)]
+    store(S, late[0], 60, "run worldborder get", "result", P)
+    store(S, late[1], 66, "run worldborder get", "result", P)
+    S.cmd("scoreboard objectives remove l3x1", tick=68)
+
+
 def cmd02_entity_commands(S):
     """CMD-02: entity commands on a NoAI pig, cow and armor stand and a survival bot: `/ride` mount, dismount, evict and a self mount
     (error), `/rotate` absolute, relative and facing, `/damage` plain, by an entity and on an invulnerable target, `/effect`
@@ -354,7 +400,7 @@ def cmd06_scoreboard_team_bossbar(S):
     """CMD-06: scoreboard, team, bossbar, trigger and message commands: every `scoreboard players operation` operator
     (`+= -= *= /= %= = < > ><`) with division by zero, `players add/remove/set/reset/enable/get/list`, objective add/modify
     (display name, render type, number format) and `setdisplay`, `team add/join/leave/modify` (color, friendlyFire, prefix) with counts
-    read through `@e[team=...]`, `bossbar add/set/get/remove` (value, max, visible, players, color), `random value/roll` over a one-value range and `list`. Results in probes; the
+    read through `@e[team=...]`, `bossbar add/set/get/remove` (value, max, visible, players, color), a trigger set by the bot itself through a `chat_command` (`trigger l3t add 3`, `set 9`, `add 1` after `enable`), `random value/roll` over a one-value range and `list`. Results in probes; the
     bot's titles (`/title` title/subtitle/actionbar/times/clear/reset) and chat packets compared as exact bytes."""
     S.rules(**RULES)
     bot = S.bot("Cb", 0.5, 0, 0.5)
@@ -373,7 +419,7 @@ def cmd06_scoreboard_team_bossbar(S):
     items += [("run scoreboard players operation #x l3a /= #z l3a", "result"), ("run scoreboard players operation #x l3a %= #z l3a", "result"),
               ("run scoreboard players add #y l3a 3", "result"), ("run scoreboard players remove #y l3a 20", "result"),
               ("run scoreboard players reset #y l3a", "result"), ("run scoreboard players get #y l3a", "result"),
-              (f"run scoreboard players get {b} l3t", "result"),
+              (f"run scoreboard players enable {b} l3t", "result"), (f"run scoreboard players get {b} l3t", "result"),
               ("run scoreboard players list #x", "result"),
               ("run scoreboard objectives modify l3a displayname {\"text\":\"L3\"}", "result"),
               ("run scoreboard objectives modify l3a rendertype hearts", "result"),
@@ -399,8 +445,12 @@ def cmd06_scoreboard_team_bossbar(S):
     for i, (expr, how) in enumerate(items):
         store(S, ps[i], 3 + i, expr, how, P)
     t = 3 + len(items) + 2
-    # B32: `scoreboard players enable <player> <trigger objective>` and the player's own `trigger` command stall the Pumpkin live
-    # run (the tick never answers); the trigger steps stay out of this scenario until the stall is found
+    S.at(t, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t add 3").bytes()))
+    store(S, ps[len(items)], t + 3, f"run scoreboard players get {b} l3t", "result", P)
+    S.at(t + 4, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t set 9").bytes()))
+    store(S, ps[len(items) + 1], t + 7, f"run scoreboard players get {b} l3t", "result", P)
+    S.at(t + 8, lambda T: T.bot(bot).send("chat_command", __import__("proto").W().string("trigger l3t add 1").bytes()))
+    store(S, ps[len(items) + 2], t + 11, f"run scoreboard players get {b} l3t", "result", P)
     for k, c in enumerate(['title {bot:Cb} times 5 20 5', 'title {bot:Cb} title {"text":"T","color":"gold"}',
                            'title {bot:Cb} subtitle {"text":"S"}', 'title {bot:Cb} actionbar {"text":"A"}', 'title {bot:Cb} clear',
                            'title {bot:Cb} reset', 'say hello', 'tellraw {bot:Cb} {"text":"raw"}']):
@@ -492,8 +542,8 @@ def cmd10_place_templates(S):
         oz = 10 + 9 * (i // 4)
         S.cmd(P + "execute positioned ~%d ~8 ~%d run place template minecraft:igloo/top ~ ~ ~ %s" % (ox, oz, args), tick=3 + 3 * i)
         store(S, ps[k], 5 + 3 * i, "run fill ~%d ~7 ~%d ~%d ~16 ~%d minecraft:air replace minecraft:snow_block" % (ox - 3, oz - 3, ox + 8, oz + 8),
-              "result", P, known=("B31: `/place template` rotates inside the template bounds (structure generation convention) instead of around "
-                                  "the pivot, and ignores mirror and integrity: only the plain placement matches") if i else "")
+              "result", P, known=("B31: `integrity` below 1 drops one block more on Pumpkin (49 vs 48 and 68 vs 67 snow blocks): the draw order "
+                                  "of vanilla's `BlockRotProcessor` over the template blocks is not reproduced yet") if "0." in args.split()[2] else "")
         k += 1
     t = 3 + 3 * len(pl) + 2
     items = [("run place template minecraft:not_there ~ ~8 ~", "success"), ("run place feature minecraft:not_there ~ ~8 ~", "success"),
@@ -546,6 +596,7 @@ def cmd11_data_text_components(S):
 
 SCENARIOS = [
     ("cmd01_fill_clone_modes", cmd01_fill_clone_modes, 40),
+    ("cmd01_worldborder_spread_place", cmd01_worldborder_spread_place, 70),
     ("cmd02_entity_commands", cmd02_entity_commands, 50),
     ("cmd03_sort_random_limit", cmd03_sort_random_limit, 32),
     ("cmd03_player_options", cmd03_player_options, 48),
