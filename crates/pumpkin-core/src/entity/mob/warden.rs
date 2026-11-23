@@ -45,6 +45,7 @@ pub struct WardenEntity {
     /// Vanilla `DIG_COOLDOWN` memory (1200 ticks after spawn and after every anger increase).
     dig_cooldown: Arc<AtomicI32>,
     sniff_cooldown: Arc<AtomicI32>,
+    last_fight_tick: Arc<AtomicI32>,
 }
 
 const DIGGING_DURATION: i32 = 100;
@@ -118,6 +119,8 @@ struct SniffGoal {
     ticks: i32,
     suspects: Suspects,
     dig_cooldown: Arc<AtomicI32>,
+    /// `tick_count` of the last tick the warden had an attack target (the IDLE activity only resumes two ticks later).
+    last_fight_tick: Arc<AtomicI32>,
 }
 
 impl SniffGoal {
@@ -130,10 +133,11 @@ impl SniffGoal {
             .get_nearby_players(pos, 24.0)
             .into_iter()
             .filter(|p| {
-                matches!(
-                    p.gamemode.load(),
-                    GameMode::Survival | GameMode::Adventure
-                ) && p.living_entity.health.load() > 0.0
+                // a dead player still counts until vanilla removes the player entity (about 19 ticks after death, measured against Pumpkin's `death_time`): the warden sniffs
+                // at the corpse of the bot it just killed and the sniff ends when the entity is gone
+                matches!(p.gamemode.load(), GameMode::Survival | GameMode::Adventure)
+                    && (p.living_entity.health.load() > 0.0
+                        || p.living_entity.death_time.load(Ordering::Relaxed) < 22)
             })
             .min_by(|a, b| {
                 a.position()
@@ -146,6 +150,12 @@ impl SniffGoal {
 impl Goal for SniffGoal {
     fn can_start(&mut self, mob: &dyn Mob) -> bool {
         if self.sniff_cooldown.load(Ordering::Relaxed) > 0 {
+            return false;
+        }
+        // vanilla `TryToSniff` needs the `NEAREST_ATTACKABLE` memory, which the sensor first fills at tick 20 (observed: a warden
+        // `/summon`ed beside a player does not sniff before its first fight), and a tick count of two ticks after the fight
+        let tick_count = mob.get_entity().tick_count.load(Ordering::Relaxed);
+        if tick_count < 20 || tick_count - self.last_fight_tick.load(Ordering::Relaxed) < 2 {
             return false;
         }
         mob.get_mob_entity().get_target().is_none() && Self::nearest_player(mob).is_some()
@@ -168,7 +178,9 @@ impl Goal for SniffGoal {
     }
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
-        self.ticks < SNIFFING_DURATION && mob.get_mob_entity().get_target().is_none()
+        self.ticks < SNIFFING_DURATION
+            && mob.get_mob_entity().get_target().is_none()
+            && Self::nearest_player(mob).is_some()
     }
 
     fn tick(&mut self, _mob: &dyn Mob) {
@@ -324,12 +336,14 @@ impl WardenEntity {
         let suspects: Suspects = Arc::new(Mutex::new(HashMap::new()));
         let dig_cooldown = Arc::new(AtomicI32::new(DIGGING_COOLDOWN));
         let sniff_cooldown = Arc::new(AtomicI32::new(0));
+        let last_fight_tick = Arc::new(AtomicI32::new(i32::MIN / 2));
         let warden = Self {
             mob_entity,
             emerge_ticks: emerge_ticks.clone(),
             suspects: suspects.clone(),
             dig_cooldown: dig_cooldown.clone(),
             sniff_cooldown: sniff_cooldown.clone(),
+            last_fight_tick: last_fight_tick.clone(),
         };
         let mob_arc = Arc::new(warden);
         let mob_weak: Weak<dyn Mob> = {
@@ -357,6 +371,7 @@ impl WardenEntity {
                     ticks: 0,
                     suspects: suspects.clone(),
                     dig_cooldown: dig_cooldown.clone(),
+                    last_fight_tick: last_fight_tick.clone(),
                 }),
             );
             // vanilla `FIGHT` activity: walk to the target at 1.2, `MeleeAttack(18)` (observed cadence 19 ticks)
@@ -365,6 +380,7 @@ impl WardenEntity {
                 Box::new(
                     MeleeAttackGoal::new(1.2, true)
                         .with_attack_interval(19)
+                        .without_start_throttle()
                         .performing(|mob, target| {
                             if mob.do_hurt_target(target) {
                                 mob.on_attack(target);
@@ -527,6 +543,12 @@ impl Mob for WardenEntity {
         }
         if self.sniff_cooldown.load(Ordering::Relaxed) > 0 {
             self.sniff_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
+        if self.mob_entity.get_target().is_some() {
+            self.last_fight_tick.store(
+                self.mob_entity.living_entity.entity.tick_count.load(Ordering::Relaxed),
+                Ordering::Relaxed,
+            );
         }
         if self.mob_entity.living_entity.entity.tick_count.load(Ordering::Relaxed) % 20 == 0 {
             self.suspects

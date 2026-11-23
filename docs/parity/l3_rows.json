@@ -198,6 +198,7 @@
   "EFFX-06": "verified 2026-11-24 (live_l3_ent entity13_*/effx06_bottles plus the l2/live scenarios naming the row)",
   "CMD-04": "2026-11-24: execute geometry (positioned/rotated/facing/align/anchored/in/on/summon, local coordinates, anchor reset by positioned), conditions and stores (block/blocks/biome/dimension/loaded/entity/data/score/predicate/items/function), fork limit (max_command_forks) and stopwatch conditions, every result stored in probes and compared",
   "ENCH-01": "2026-11-24 (batch 8: whole description read against `live_l3_ench` ench01_*: protection family matrix with stacking and caps, respiration/aqua affinity underwater, depth strider / swift sneak / soul speed attribute modifiers, thorns, frost walker; soul speed durability and thorns procs are D1)",
-  "ITMS-12": "2026-11-24 (batch 8: whole description read against itms12_components_use, itms12_components_more, itms12_tool_component, itms12_blocks_attacks_and_glider; custom blocks_attacks / death_protection values are D102; bundle_contents and container are compared in ITMS-13 and itms12_components_more)"
+  "ITMS-12": "2026-11-24 (batch 8: whole description read against itms12_components_use, itms12_components_more, itms12_tool_component, itms12_blocks_attacks_and_glider; custom blocks_attacks / death_protection values are D102; bundle_contents and container are compared in ITMS-13 and itms12_components_more)",
+  "ENTITY-15": "verified 2026-11-24 (live_l3_ent2.entity15_effect_side_effects: health boost, absorption, both, instant health, resistance, fire resistance; with entity04_attributes_effects and the player/mob effect scenarios of live_player)"
  }
 }

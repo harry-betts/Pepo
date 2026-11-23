@@ -17,9 +17,11 @@ impl MobEffect for RaidOmenMobEffect {
             && let Some(player) = entity.get_player()
             && !player.is_spectator()
         {
-            let raid_pos = player
-                .get_raid_omen_position()
-                .unwrap_or_else(|| living.entity.block_pos.load());
+            // vanilla `RaidOmenMobEffect`: only the position stored when Bad Omen turned into Raid Omen starts a raid (a Raid
+            // Omen given by `/effect` has none, so it ends without a raid)
+            let Some(raid_pos) = player.get_raid_omen_position() else {
+                return;
+            };
             let mut raids = world
                 .raids
                 .lock()
