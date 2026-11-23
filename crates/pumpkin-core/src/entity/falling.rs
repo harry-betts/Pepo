@@ -126,9 +126,9 @@ impl FallingEntity {
         let per_distance = f32::from_bits(self.stalactite_damage.0.load(Ordering::Relaxed));
         let max_damage = self.stalactite_damage.1.load(Ordering::Relaxed);
         // vanilla `Fallable.getFallDamageSource`: anvil, pointed dripstone, else `fallingBlock`
-        let damage_type = if is_anvil {
-            DamageType::FALLING_ANVIL
-        } else if block == &Block::POINTED_DRIPSTONE {
+        // observed on vanilla 26.3 (`l3_block08_anvil_falling_damage`): an anvil's landing hurt is reported with the
+        // `falling_block` type id although `AnvilBlock.getFallDamageSource` reads `anvil()` in the bytecode
+        let damage_type = if block == &Block::POINTED_DRIPSTONE {
             DamageType::FALLING_STALACTITE
         } else {
             DamageType::FALLING_BLOCK

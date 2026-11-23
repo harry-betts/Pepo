@@ -85,7 +85,16 @@ impl DynamicLightEngine {
             }
         }
         self.perform_block_light_updates(level);
-        for pos in sky {
+        // Darken first: positions that became opaque propagate their decrease before any open position reads
+        // neighbours (a closed room built in one tick would otherwise keep the stale sky light of its air).
+        let (opaque, open): (Vec<_>, Vec<_>) = sky
+            .into_iter()
+            .partition(|pos| level.get_block_state(pos).to_state().opacity == 15);
+        for pos in opaque {
+            self.check_sky_light_updates(level, pos);
+        }
+        self.perform_sky_light_updates(level);
+        for pos in open {
             self.check_sky_light_updates(level, pos);
         }
         self.perform_sky_light_updates(level);
@@ -386,6 +395,10 @@ impl DynamicLightEngine {
 
             if neighbor_light == expected || neighbor_light < removed_light {
                 // This neighbor was lit by us, darken it
+                self.set_sky_light_level(level, &neighbor_pos, 0).ok();
+                self.queue_sky_light_decrease(neighbor_pos, neighbor_light);
+            } else if neighbor_light == 15 && !self.has_open_sky_above(level, &neighbor_pos) {
+                // a full-strength cell without open sky is stale light of the removed column, not a source
                 self.set_sky_light_level(level, &neighbor_pos, 0).ok();
                 self.queue_sky_light_decrease(neighbor_pos, neighbor_light);
             } else if neighbor_light >= removed_light {

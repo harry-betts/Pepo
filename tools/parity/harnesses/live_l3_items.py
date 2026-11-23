@@ -190,7 +190,8 @@ def item04_tool_durability(S):
     S.record(a, "Inventory")
     S.record(b, "Inventory")
     S.watch(a, a, *cells, mode="final")
-    S.watch(b, b, *cells_b, mode="final")
+    S.watch(b, b, *cells_b[:-1], mode="final")
+    S.watch(b, b, cells_b[-1], mode="final", known="D1: the age of the fire placed by flint and steel advances with random ticks (random draw)")
     S.watch(a, None, **EV_SND)
 
 
@@ -269,12 +270,43 @@ def item17_quick_move_rules(S):
         ("stonecutter[facing=north]", 29, ["stone 20", "cobblestone 5", "oak_planks 3", "apple", "iron_ingot", "stone_bricks 4"])])
 
 
+# ------------------------------------------------------------------------------------------------ ENCH-03
+def ench03_mining_speed(S):
+    """ENCH-03: mining modifiers: a bot digs stone cells with a diamond pickaxe of efficiency 0, 2 and 5 (stop packet 3 and 9 ticks
+    after the start: the block is only destroyed when enough progress accumulated), the same pickaxe with an unbreaking III /
+    silk touch enchantment (no speed effect) and an iron pickaxe with efficiency 5 on a dirt block. Per tick block states of every
+    cell (the tick a block is destroyed is the result) and the pickaxe durability."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Em", 0.5, 0, 0.5, yaw=0)
+    specs = [("diamond_pickaxe", "stone"), ("diamond_pickaxe[enchantments={efficiency:2}]", "stone"),
+             ("diamond_pickaxe[enchantments={efficiency:5}]", "stone"), ("diamond_pickaxe[enchantments={unbreaking:3}]", "stone"),
+             ("diamond_pickaxe[enchantments={silk_touch:1}]", "stone"), ("iron_pickaxe[enchantments={efficiency:5}]", "dirt")]
+    cells_ = []
+    t = 4
+    for i, (tool, blk) in enumerate(specs):
+        for stop in (3, 9):
+            x = -9 + 2 * len(cells_) // 2 + (len(cells_) % 2)
+            bx = -10 + len(cells_)
+            S.block(bx, 0, 2, blk)
+            give(S, bot, "hotbar.0", tool, tick=t - 2)
+            X, Y, Z = S.abs(bx, 0, 2)
+            S.at(t - 1, lambda T: T.bot(bot).hotbar(0))
+            S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).dig(X, Y, Z, 1, 0)))
+            S.at(t + stop, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 1, 2))
+            cells_.append(S.blk(bx, 0, 2))
+            t += stop + 4
+    S.watch(bot, None, *cells_)
+    S.record(bot, "Inventory")
+
+
 SCENARIOS = [
     ("item01_stack_entities", item01_stack_entities, 30),
     ("item02_use_interrupt", item02_use_interrupt, 300),
     ("item02_consume_rules", item02_consume_rules, 330),
     ("item04_tool_durability", item04_tool_durability, 240),
     ("item05_equip_paths", item05_equip_paths, 70),
+    ("ench03_mining_speed", ench03_mining_speed, 140),
     ("item17_quick_move_rules", item17_quick_move_rules, 120),
 ]
 

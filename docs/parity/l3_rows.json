@@ -156,6 +156,11 @@
   "SAVE-02": "2026-11-24: entity zoo (13 kinds), block entity zoo (14 types), player data round trip (inventory, ender chest, attributes, xp, abilities) and a mob/armor stand reload",
   "PLAYER-01": "2026-11-24: creative, spectator, survival and adventure bots log in, out and in again; login/config packets, abilities, game mode and state every tick",
   "PLAYER-07": "2026-11-24: quorum, refusals (monsters, obstruction, daytime), respawn at bed/lost bed, anchor in the Nether and bed explosion, death/respawn",
-  "CONN-10": "2026-11-24: custom payloads register/unregister/brand/empty/4 KB/unknown channel in two harnesses"
+  "CONN-10": "2026-11-24: custom payloads register/unregister/brand/empty/4 KB/unknown channel in two harnesses",
+  "BLOCK-12w": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)",
+  "BLOCK-08k": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)",
+  "BLOCK-08m": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)",
+  "BLOCK-08n": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)",
+  "WORLD-13": "2026-11-24 (L3 agent batch 3: scenarios read against the catalog description, all naming scenarios pass)"
  }
 }
