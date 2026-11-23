@@ -246,8 +246,9 @@ def move04_spin_attack(S):
     S.at(3, lambda T: T.bot(a).hotbar(0))
     S.at(5, lambda T: T.bot(a).use_item())
     S.at(20, lambda T: T.bot(a).release_use())
-    K = ("B34: riptide is not implemented: a released riptide trident does not launch the player (no spin attack flag or pose, no "
-         "1.2 block hop, no hit on the zombie, no durability loss)")
+    K = ("B34: riptide spin attack state (flag 4, SPIN_ATTACK pose, 1.2 block hop, hit through `Player.attack` with 8 base damage, damage item) is implemented on Pumpkin; "
+         "vanilla's server moves the bot itself and hits the zombie in the release tick (health 12.128), Pumpkin's player movement is client driven (D2) and the headless bot sends no positions, and "
+         "vanilla's observer never receives the spin pose/flag (cause not isolated)")
     S.record(a, "Pos", "equipment", tol=1e-3, known=K)
     S.record(z, "Health", "Pos", "Motion", tol=1e-3, known=K)
     S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health", "motion", known=K)

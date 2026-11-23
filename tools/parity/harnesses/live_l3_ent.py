@@ -100,7 +100,38 @@ def U(h):
     return L.hyphen(h.uuid)
 
 
-SCENARIOS = [("effx02_effect_states", effx02_effect_states, 100), ("entity13_item_entities", entity13_item_entities, 40), ("entity13_item_physics", entity13_item_physics, 40)]
+def effx07_effect_lifecycle(S):
+    """EFFX-07: effect lifecycle and stacking on NoAI zombies: (1) speed 0 for 200 ticks, then speed 2 for 20 ticks at tick 10 (hidden
+    chain: the weaker effect returns after 20 ticks with its remaining duration), (2) a longer weaker effect over a stronger one
+    (kept hidden/ignored), (3) the same level with a longer duration (replaces), (4) a shorter duration (ignored), (5) infinite
+    duration, (6) `/effect clear` of one effect and of all effects, (7) hide-particles flag. active_effects (amplifier, duration,
+    show_particles, show_icon, ambient) every tick and the observer's `effects` view (mob_effect update/remove packets)."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    obs = S.bot("Ec", 0.5, 0, -6.5, yaw=0)
+    cases = [
+        [(2, "speed 200 0"), (10, "speed 20 2")],
+        [(2, "speed 20 2"), (6, "speed 200 0")],
+        [(2, "strength 100 1"), (6, "strength 300 1")],
+        [(2, "strength 300 1"), (6, "strength 100 1")],
+        [(2, "regeneration infinite 0"), (30, "regeneration 10 3")],
+        [(2, "slowness 200 1"), (2, "weakness 200 0"), (10, "effect_clear slowness")],
+        [(2, "glowing 200 0 true"), (2, "invisibility 200 0 true"), (10, "effect_clear")],
+        [(2, "poison 100 0"), (2, "wither 100 0"), (20, "effect_clear")],
+    ]
+    for i, steps in enumerate(cases):
+        h = S.summon("zombie", -9.5 + i * 2.5, 0, 3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:20f,attributes:[{id:\"minecraft:max_health\",base:40d}]")
+        for t, c in steps:
+            if c.startswith("effect_clear"):
+                what = c.split()[1] if " " in c else ""
+                S.cmd(f"effect clear {U(h)} " + (f"minecraft:{what}" if what else "").strip(), tick=t)
+            else:
+                S.cmd(f"effect give {U(h)} minecraft:{c}", tick=t)
+        S.record(h, "active_effects", "Health", tol=1e-9)
+        S.watch(obs, h, "effects", "meta.DATA_SHARED_FLAGS")
+
+
+SCENARIOS = [("effx07_effect_lifecycle", effx07_effect_lifecycle, 120), ("effx02_effect_states", effx02_effect_states, 100), ("entity13_item_entities", entity13_item_entities, 40), ("entity13_item_physics", entity13_item_physics, 40)]
 
 
 def _wide(build):

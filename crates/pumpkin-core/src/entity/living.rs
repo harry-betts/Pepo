@@ -98,6 +98,9 @@ pub struct LivingEntity {
     pub active_hand: std::sync::Mutex<Option<Hand>>,
     pub recent_kinetic_enemies: std::sync::Mutex<FxHashMap<i32, i32>>,
     pub death_time: AtomicU8,
+    /// Vanilla `autoSpinAttackTicks` / `autoSpinAttackDmg` (riptide).
+    pub auto_spin_ticks: std::sync::atomic::AtomicI32,
+    pub auto_spin_damage: AtomicCell<f32>,
     /// Indicates whether the entity is dead. (`on_death` called)
     pub dead: AtomicBool,
     /// The distance the entity has been falling.
@@ -433,6 +436,8 @@ impl LivingEntity {
             absorption: AtomicCell::new(0.0),
             fall_distance: AtomicCell::new(0.0),
             death_time: AtomicU8::new(0),
+            auto_spin_ticks: std::sync::atomic::AtomicI32::new(0),
+            auto_spin_damage: AtomicCell::new(0.0),
             dead: AtomicBool::new(false),
             item_use_time: AtomicI32::new(0),
             item_in_use: std::sync::Mutex::new(None),
@@ -955,6 +960,17 @@ impl LivingEntity {
         if is_blocking {
             self.set_bedrock_blocking(true);
         }
+    }
+
+    /// Vanilla `LivingEntity.startAutoSpinAttack`.
+    pub fn start_auto_spin_attack(&self, ticks: i32, damage: f32) {
+        self.auto_spin_ticks.store(ticks, Relaxed);
+        self.auto_spin_damage.store(damage);
+        self.set_living_flag(Self::USING_RIPTIDE_FLAG, true);
+    }
+
+    pub fn stop_auto_spin_flag(&self) {
+        self.set_living_flag(Self::USING_RIPTIDE_FLAG, false);
     }
 
     fn set_living_flag(&self, flag: u8, value: bool) {
