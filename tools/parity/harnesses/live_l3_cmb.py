@@ -545,6 +545,36 @@ def cmb08_armor_durability(S):
         S.watch(b, None, events=("damage_event",), event_self=True)
 
 
+def cmb08_thorns_trims(S):
+    """CMB-08: armor enchant triggers and trims: a bot in iron armor with Thorns VII on the chest, legs and boots is hit by an
+    8 damage mob_attack of a 100 HP zombie (thorns always fires at level 7: attacker Health changed, thorns damage 1..4 is a random
+    draw, D1; every piece with Thorns loses 2 durability instead of the normal 2, the helmet normal), a second bot wears a netherite
+    helmet with a `coast` trim (trims have no gameplay effect: durability and damage identical to the untrimmed helmet) and a third
+    wears Protection IV armor against a fall, explosion and magic hit (per-type reduction, exact). Bot Health/equipment and
+    attacker Health every tick."""
+    S.rules(difficulty="normal", **NIGHT)
+    a = S.bot("Th", -4.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", -4.5, 0, 1.6, "PersistenceRequired:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]")   # AI on: a real melee hit triggers Thorns
+    S.cmd("effect give {bot:Th} minecraft:resistance 100 4 true", tick=1)
+    for slot, it in (("head", "iron_helmet"), ("chest", "iron_chestplate[enchantments={thorns:7}]"),
+                     ("legs", "iron_leggings[enchantments={thorns:7}]"), ("feet", "iron_boots[enchantments={thorns:7}]")):
+        give(S, a, f"armor.{slot}", it)
+    S.record(z, "Health", mode="changed")
+    S.record(a, "equipment", mode="changed")
+    b = S.bot("Tr", 0.5, 0, 0.5, yaw=0)
+    give(S, b, "armor.head", 'netherite_helmet[trim={material:"minecraft:gold",pattern:"minecraft:coast"}]')
+    S.cmd("damage {bot:Tr} 8 minecraft:mob_attack", tick=10)
+    S.record(b, "Health", "equipment")
+    c = S.bot("Pr", 4.5, 0, 0.5, yaw=0)
+    for slot, it in (("head", "iron_helmet"), ("chest", "iron_chestplate"), ("legs", "iron_leggings"), ("feet", "iron_boots")):
+        give(S, c, f"armor.{slot}", it + "[enchantments={protection:4}]")
+    for t, dmg in ((10, "8 minecraft:fall"), (30, "8 minecraft:explosion"), (50, "8 minecraft:magic"), (70, "8 minecraft:in_fire")):
+        S.cmd(f"damage {{bot:Pr}} {dmg}", tick=t)
+        S.cmd("effect give {bot:Pr} minecraft:instant_health 1 3 true", tick=t + 15)
+    S.record(c, "Health", "equipment")
+    S.watch(c, None, "health", events=("damage_event",), event_self=True)
+
+
 # ------------------------------------------------------------------------------------------------ CMB-09
 def cmb09_splash_lingering(S):
     """CMB-09: splash and lingering potion potency by distance: a strong healing splash potion (harms undead) lands on the floor
@@ -891,6 +921,7 @@ SCENARIOS = [
     ("cmb06_spear_matrix", cmb06_spear_matrix, 60),
     ("cmb07_shield_matrix", cmb07_shield_matrix, 60),
     ("cmb08_armor_durability", cmb08_armor_durability, 90),
+    ("cmb08_thorns_trims", cmb08_thorns_trims, 100),
     ("cmb09_splash_lingering", cmb09_splash_lingering, 70),
     ("cmb09_pearls_snowballs_bottles", cmb09_pearls_snowballs_bottles, 40),
     ("cmb10_wind_knockback", cmb10_wind_knockback, 30),

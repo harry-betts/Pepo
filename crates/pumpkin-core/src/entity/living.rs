@@ -592,6 +592,16 @@ impl LivingEntity {
     }
 
     pub fn send_equipment_changes(&self, equipment: &[(EquipmentSlot, ItemStack)]) {
+        self.send_equipment_changes_inner(equipment, false);
+    }
+
+    /// Vanilla `LivingEntity.handleHandSwap`: main and off hand exchanged their items, observers get entity event 55
+    /// (`SWAP_HANDS`) instead of two `set_equipment` entries.
+    pub fn send_hand_swap(&self, equipment: &[(EquipmentSlot, ItemStack)]) {
+        self.send_equipment_changes_inner(equipment, true);
+    }
+
+    fn send_equipment_changes_inner(&self, equipment: &[(EquipmentSlot, ItemStack)], hand_swap: bool) {
         if equipment.is_empty() {
             return;
         }
@@ -622,9 +632,16 @@ impl LivingEntity {
                 )
             })
             .collect();
-        let je_packet = CSetEquipment::new(self.entity_id().into(), equipment_java);
         let world = self.entity.world.load();
-        world.send_to_tracking_players(&self.entity, &je_packet);
+        if hand_swap {
+            world.send_to_tracking_players(
+                &self.entity,
+                &pumpkin_protocol::java::client::play::CEntityStatus::new(self.entity_id(), 55),
+            );
+        } else {
+            let je_packet = CSetEquipment::new(self.entity_id().into(), equipment_java);
+            world.send_to_tracking_players(&self.entity, &je_packet);
+        }
 
         let mut armor_changed = false;
         for (slot, stack) in equipment {
@@ -4376,6 +4393,55 @@ impl LivingEntity {
                     source,
                     cause,
                 );
+            }
+        }
+
+        // vanilla `EnchantmentHelper.doPostAttackEffects` for the victim's armor: Thorns (data `thorns.json`: chance 0.15 per level,
+        // 1..5 damage to the attacker, 2 durability on the piece)
+        if took_full_damage
+            && !fully_blocked
+            && matches!(
+                damage_type,
+                DamageType::MOB_ATTACK
+                    | DamageType::PLAYER_ATTACK
+                    | DamageType::ARROW
+                    | DamageType::TRIDENT
+                    | DamageType::MACE_SMASH
+            )
+            && let Some(attacker) = cause.or(source)
+            && attacker.get_living_entity().is_some()
+            && attacker.get_entity().entity_id != self.entity.entity_id
+        {
+            for slot in [
+                EquipmentSlot::HEAD,
+                EquipmentSlot::CHEST,
+                EquipmentSlot::LEGS,
+                EquipmentSlot::FEET,
+                EquipmentSlot::MAIN_HAND,
+                EquipmentSlot::OFF_HAND,
+            ] {
+                let stack = self
+                    .entity_equipment
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&slot);
+                let level = stack.get_enchantment_level(&Enchantment::THORNS);
+                if level > 0 && rand::random::<f32>() < 0.15 * level as f32 {
+                    let thorns = 1.0 + rand::random::<f32>() * 4.0;
+                    attacker.damage_with_context(
+                        attacker,
+                        thorns,
+                        DamageType::THORNS,
+                        None,
+                        Some(caller),
+                        Some(caller),
+                    );
+                    if let Some(player) = caller.get_player() {
+                        player.damage_item_in_slot(&slot, 2);
+                    } else {
+                        self.do_hurt_equipment(caller, DamageType::THORNS, 8.0, &[slot.clone()]);
+                    }
+                }
             }
         }
 
