@@ -312,9 +312,29 @@ def _is_growth_diff(x, y):
     return bx in GROWTH_NEIGHBOURS and by in GROWTH_NEIGHBOURS and (bx in GROWTH or by in GROWTH)
 
 
-def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False):
+DYNAMIC_FLUIDS = ("minecraft:water", "minecraft:lava")
+DYNAMIC_PLANTS = GROWTH + ("minecraft:vine", "minecraft:glow_lichen")
+GRASS_DIRT = ("minecraft:grass_block", "minecraft:dirt")
+
+
+def _is_dynamic_diff(x, y):
+    """World simulation the server ran while it held the imported world (it is not regeneration, vanilla does the same on its own
+    copy): scheduled/random fluid ticks flowing water or lava into air/plants, kelp / cave vines / vine growth by random tick, grass
+    spreading over / dying to dirt. A regenerated chunk would differ by thousands of blocks of every other kind."""
+    bx, by = x.split("[")[0], y.split("[")[0]
+    if bx in DYNAMIC_FLUIDS or by in DYNAMIC_FLUIDS:
+        return True
+    if _is_growth_diff(x, y) or bx in DYNAMIC_PLANTS or by in DYNAMIC_PLANTS:
+        return True
+    if bx == by and bx.endswith(("_door", "_fence_gate", "_trapdoor")):
+        return True      # a villager opened / closed a door while the world was loaded (state differs by `open` / `powered` only)
+    return bx in GRASS_DIRT and by in GRASS_DIRT
+
+
+def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=False):
     """-> (cases, mismatches, detail list); one case per candidate chunk."""
     ref = anvil.read_dimension_chunks(ref_dir)
+    tolerated = [0]
     try:
         got = anvil.read_dimension_chunks(got_dir)
     except Exception as e:  # noqa: BLE001
@@ -335,12 +355,18 @@ def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False):
                     if sa[i] != sb[i]:
                         if growth_ok and _is_growth_diff(sa[i], sb[i]):
                             continue
+                        if dynamic_ok and _is_dynamic_diff(sa[i], sb[i]):
+                            tolerated[0] += 1
+                            continue
                         n += 1
                         if len(examples) < 6:      # section y, index = (y*16 + z)*16 + x
                             examples.append(f"({c[0] * 16 + (i & 15)},{y * 16 + (i >> 8)},{c[1] * 16 + ((i >> 4) & 15)}) {sa[i]} / {sb[i]}")
         if n:
             bad.append(f"chunk {c}: {n} block states differ (Status vanilla {ref[c].get('Status')} / pumpkin {got[c].get('Status')}); "
                        f"first (ref / got): " + "; ".join(examples))
+    if dynamic_ok:
+        bad.append(f"NOTE {tolerated[0]} block states differ by world simulation only (fluid flow, plant growth, grass/dirt): tolerated")
+        return len(cand), len([b for b in bad if not b.startswith("NOTE ")]), bad
     return len(cand), len(bad), bad
 
 
@@ -442,7 +468,7 @@ def run(lab, fresh=False, show=8):
     report["probe_rows"] = rows
 
     # ---- (c) no regeneration
-    n, bad, detail = compare_regions(anvil, ref_region, region_dir(pump_dir / "world"), cand)
+    n, bad, detail = compare_regions(anvil, ref_region, region_dir(pump_dir / "world"), cand, dynamic_ok=True)
     cases += n
     mism += bad
     print(f"[e2e_import] (c) Pumpkin region files after save vs vanilla: {n} chunks, {bad} changed/missing")

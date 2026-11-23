@@ -454,6 +454,12 @@ SKIP_ENT_KEYS = {"UUID", "Air", "FallDistance", "PortalCooldown", "Invulnerable"
                  "PersistenceRequired", "NoAI", "NoGravity", "Silent", "Glowing", "HasVisualFire", "OnGround",
                  # entity base NBT serialisation differences unrelated to explosions (KNOWN_ISSUES "explosions" 7): Pumpkin writes Fire -1 and no fall_distance
                  "Fire", "fall_distance", "invulnerable_time"}
+# EXPL_FULL_NBT=1 (BLOCK-17r evidence): compare the entity base NBT keys `Fire` and `fall_distance` and every key of falling blocks (BlockState,
+# Time, DropItem, ...). `invulnerable_time` stays skipped: a damaged mob still carries the countdown (Pumpkin) or has finished it (vanilla)
+# when the world is saved, a timing artifact of the settle phase, the damage itself is compared through Health.
+FULL_NBT = os.environ.get("EXPL_FULL_NBT") == "1"
+if FULL_NBT:
+    SKIP_ENT_KEYS -= {"Fire", "fall_distance"}
 
 
 def world_entity_dicts(world):
@@ -469,7 +475,7 @@ def world_entity_dicts(world):
                     # the falling block / tnt tick physics differ in the last bit (entity trace rows); explosion knockback itself is compared bitwise
                     # on the other entity types. -0.0 is folded into 0.0 for the same reason.
                     d["Motion"] = [float("%.13g" % v) + 0.0 for v in d["Motion"]]
-                if d.get("id") == "minecraft:falling_block":
+                if d.get("id") == "minecraft:falling_block" and not FULL_NBT:
                     # Pumpkin does not save BlockState/Time/DropItem/... of a falling block (entity NBT row), compare position and motion
                     d = {k: v for k, v in d.items() if k in ("id", "Pos", "Motion")}
                 if d.get("Health") is not None and float(d["Health"]) <= 0.0 and "Item" not in d:
@@ -629,6 +635,10 @@ def run_group(lab_, sel, fresh, show):
         print(f"   trace {l}: vanilla x{a} pumpkin x{b}")
     print("   cells with block diffs:", ",".join(sorted(cellname.get(k, str(k)) for k in bad)))
     failing_names = sorted(cellname.get(k, str(k)) for k in failing)
+    # one result line per cell, `raise_l2.py` own-harness rows match them by name (own_harness_rows.json)
+    for key, name in sorted(cellname.items(), key=lambda kv: kv[1]):
+        n = len(bad.get(key, [])) + len(ent_bad.get(key, []))
+        print(f"  {name}: ok" if n == 0 else f"  {name}: {n} mismatch(es)")
     if failing_names and os.environ.get("EXPL_LIST"):
         print("   failing cells:", ",".join(failing_names))
     return {"cases": ncell, "mismatches": len(failing) + len(trace_bad) + len(seq_bad)}

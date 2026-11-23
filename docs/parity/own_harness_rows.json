@@ -17,11 +17,14 @@
   "PERS-06": ["l2_pers", "PERS-06"], "PERS-08": ["l2_pers", "PERS-08"],
   "WORLD-01": ["l2_pers", "WORLD-01"], "WORLD-15": ["l2_pers", "WORLD-15"],
   "STRU-03": ["l2_stru", "^mansion_"],
-  "STRU-04": ["l2_stru", "^ocean_"], "STRU-06": ["l2_stru", "^mineshaft_starts$"],
-  "STRU-07": ["l2_stru", "^temples_portals_camps_"], "STRU-09": ["l2_stru", "^ancient_city_"],
+  "STRU-04": ["l2_stru", "^ocean_starts$"], "STRU-06": ["l2_stru", "^mineshaft_starts$"],
+  "STRU-07": ["l2_stru", "^temples_portals_camps_starts$"], "STRU-09": ["l2_stru", "^ancient_city_starts$"],
   "STRU-10": ["l2_stru", "^trial_chambers_starts$"], "STRU-11": ["l2_stru", "^end_city_"],
   "CONN-12a": ["l2_mv", "^conn12a_"], "CONN-12b": ["l2_mv", "^conn12b_"], "CONN-12c": ["l2_mv", "^conn12c_"],
   "CONN-12e": ["l2_mv", "^conn12e_"],
   "CONN-12g": ["l2_mv", "^conn12g_"],
-  "CONN-11": [["l2_e2e_modes"], ["server_ops"]]
+  "CONN-11": [["l2_e2e_modes"], ["server_ops"]],
+  "WORLD-06": [["l2_world", "WORLD-06"], ["l2_stru", "^(mansion|ocean|mineshaft|temples_portals_camps|ancient_city|trial_chambers|end_city)_starts$"]],
+  "BLOCK-17m": ["explosion_world", "^open_snow_"],
+  "BLOCK-17r": ["explosion_world", "^(ent_|tntminecart_|endcrystal_|fireball_|wind_|power_|mat_(sand|gravel|red_sand|anvil))"]
 }
