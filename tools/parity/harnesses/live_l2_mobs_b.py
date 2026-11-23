@@ -215,11 +215,15 @@ def mob14b_warden_anger_hit(S):
     floor(S)
     bot = S.bot("Wd", 0.5, 0, 0.5, yaw=0)
     tough(S, [bot], amp=3)
-    wd = S.summon("warden", 0.5, 0, 4.5, f"{P},{FACE}")
+    # a `/summon` with NBT skips `finalizeSpawn`: vanilla's warden has no dig cooldown and digs away at tick 3 (B2), so it gets the
+    # cooldown a spawned warden has (`Brain` memory `dig_cooldown`, 1200 ticks), like a warden met in survival (Pumpkin's goal
+    # based warden ignores the Brain tag)
+    wd = S.summon("warden", 0.5, 0, 4.5, f'{P},{FACE},Brain:{{memories:{{"minecraft:dig_cooldown":{{value:{{}},ttl:1200L}}}}}}')
     hit(S, bot, wd, 8)
-    S.record(wd, "@target", mode="shift", shift=30, known=KI_WARDEN_DIG)
-    S.watch(bot, wd, "meta.DATA_POSE", mode="shift", shift=2, known=KI_WARDEN_DIG)
-    S.watch(bot, None, "health", mode="ever", known=KI_WARDEN_DIG)
+    S.record(wd, "@target", mode="shift", shift=30)
+    S.watch(bot, wd, "meta.DATA_POSE", mode="shift", shift=2,
+            known="B33: the vanilla warden sniffs (pose SNIFFING at tick 80, `WardenAi` SNIFF activity / `TryToSniff`); Pumpkin's goal based warden has no sniff pose")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob15a_creaking_frozen(S):

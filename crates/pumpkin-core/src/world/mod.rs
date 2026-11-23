@@ -1682,6 +1682,28 @@ impl World {
         Self::broadcast_java_grouped(packet, recipients_by_version);
     }
 
+    /// Like [`Self::spawn_particle`] for particle types whose vanilla `overrideLimiter` flag is set (`damage_indicator`).
+    pub fn spawn_particle_override_limiter(
+        &self,
+        position: Vector3<f64>,
+        offset: Vector3<f32>,
+        max_speed: f32,
+        particle_count: i32,
+        particle: Particle,
+    ) {
+        let packet = CParticle::new(
+            true,
+            false,
+            position,
+            offset,
+            max_speed,
+            particle_count,
+            VarInt(particle as i32),
+            &[],
+        );
+        self.broadcast_particle_near(&packet, position);
+    }
+
     pub fn spawn_particle(
         &self,
         position: Vector3<f64>,

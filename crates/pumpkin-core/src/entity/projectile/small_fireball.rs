@@ -71,17 +71,27 @@ impl EntityBase for SmallFireballEntity {
     fn on_hit(&self, hit: ProjectileHit) {
         match hit {
             ProjectileHit::Entity { ref entity, .. } => {
+                // vanilla `SmallFireball.onHitEntity`: ignite for 5 s, restore the old fire ticks when the hit does no damage
+                let remaining_fire_ticks = entity
+                    .get_entity()
+                    .fire_ticks
+                    .load(std::sync::atomic::Ordering::Relaxed);
                 entity.get_entity().set_on_fire_for(5.0);
                 // vanilla `damageSources().fireball(this, owner)`
                 let owner = self.get_owner_entity();
-                let _ = entity.damage_with_context(
+                if !entity.damage_with_context(
                     entity.as_ref(),
                     5.0,
                     pumpkin_data::damage::DamageType::FIREBALL,
                     None,
                     Some(self),
                     owner.as_deref(),
-                );
+                ) {
+                    entity.get_entity().fire_ticks.store(
+                        remaining_fire_ticks,
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
+                }
             }
             ProjectileHit::Block { pos, face, .. } => {
                 // Try to place fire

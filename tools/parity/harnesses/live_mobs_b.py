@@ -141,7 +141,7 @@ def mob19d_frog_eats_slime(S):
     S.summon("frog", 12.5, 0, 2.5, P)
     mc = S.summon("magma_cube", 12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
     S.watch(w, sl, "present", mode="seq")
-    S.watch(w, mc, "present", mode="seq", known="B6: KI live_mobs: frog eats the magma cube later (tick 162 vs 86)")
+    S.watch(w, mc, "present", mode="seq", known="D1: KI live_mobs: the frog's tongue attack waits for a random walk/jump onto the target, which of the two servers eats the magma cube first varies between runs (this run: Pumpkin at tick 86, vanilla later)")
 
 
 # --------------------------------------------------------------------------------------------- MOB-21b

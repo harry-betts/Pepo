@@ -97,7 +97,8 @@ impl EntityBase for DragonFireballEntity {
             duration,
             radius,
             20,
-            10,
+            // vanilla `DragonFireball` never calls `setWaitTime`: the `AreaEffectCloud` default is 20 ticks
+            20,
             0.0,
             0,
         );

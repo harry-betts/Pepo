@@ -282,10 +282,11 @@ impl CombatRules {
         let mut armor_fraction = real_armor / Self::ARMOR_PROTECTION_DIVIDER;
 
         if breach_level > 0 {
-            let mut effectiveness = 1.0f32;
+            // vanilla `CombatRules.getDamageAfterAbsorb`: `Mth.clamp(modifyArmorEffectiveness(.., armorFraction), 0, 1)`; the
+            // Breach effect is an `add` of -0.15 per level applied to the armor fraction itself (not a multiplier of it)
             pumpkin_data::Enchantment::BREACH
-                .modify_armor_effectiveness(breach_level as i32, &mut effectiveness);
-            armor_fraction = (armor_fraction * effectiveness.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+                .modify_armor_effectiveness(breach_level as i32, &mut armor_fraction);
+            armor_fraction = armor_fraction.clamp(0.0, 1.0);
         }
 
         let damage_multiplier = 1.0 - armor_fraction;
@@ -361,38 +362,36 @@ impl FallLocation {
         }
     }
 
+    /// Vanilla `FallLocation.getCurrentFallLocation`: the climbable block the entity last climbed, water, otherwise none.
     pub fn get_current_fall_location(
         living: &crate::entity::living::LivingEntity,
         world: &World,
-    ) -> Self {
-        let pos = living
-            .climbing_pos
-            .load()
-            .unwrap_or_else(|| living.entity.block_pos.load());
-        let block = world.get_block(&pos);
-        if block == &pumpkin_data::Block::LADDER
-            || block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_TRAPDOORS)
-        {
-            Self::Ladder
-        } else if block == &pumpkin_data::Block::VINE {
-            Self::Vines
-        } else if block == &pumpkin_data::Block::WEEPING_VINES
-            || block == &pumpkin_data::Block::WEEPING_VINES_PLANT
-        {
-            Self::WeepingVines
-        } else if block == &pumpkin_data::Block::TWISTING_VINES
-            || block == &pumpkin_data::Block::TWISTING_VINES_PLANT
-        {
-            Self::TwistingVines
-        } else if block == &pumpkin_data::Block::SCAFFOLDING {
-            Self::Scaffolding
-        } else if living.entity.is_in_water() {
-            Self::Water
-        } else if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_CLIMBABLE) {
-            Self::OtherClimbable
-        } else {
-            Self::Generic
+    ) -> Option<Self> {
+        if let Some(pos) = living.climbing_pos.load() {
+            let block = world.get_block(&pos);
+            return Some(if block == &pumpkin_data::Block::LADDER
+                || block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_TRAPDOORS)
+            {
+                Self::Ladder
+            } else if block == &pumpkin_data::Block::VINE {
+                Self::Vines
+            } else if block == &pumpkin_data::Block::WEEPING_VINES
+                || block == &pumpkin_data::Block::WEEPING_VINES_PLANT
+            {
+                Self::WeepingVines
+            } else if block == &pumpkin_data::Block::TWISTING_VINES
+                || block == &pumpkin_data::Block::TWISTING_VINES_PLANT
+            {
+                Self::TwistingVines
+            } else if block == &pumpkin_data::Block::SCAFFOLDING {
+                Self::Scaffolding
+            } else if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_CLIMBABLE) {
+                Self::OtherClimbable
+            } else {
+                Self::Generic
+            });
         }
+        living.entity.is_in_water().then_some(Self::Water)
     }
 }
 
@@ -433,7 +432,7 @@ impl CombatTracker {
         current_tick: i64,
         is_alive: bool,
         fall_distance: f32,
-        fall_location: FallLocation,
+        fall_location: Option<FallLocation>,
         damage_type: pumpkin_data::damage::DamageType,
         damage: f32,
         source: Option<&dyn EntityBase>,
@@ -483,7 +482,7 @@ impl CombatTracker {
         let entry = CombatEntry {
             damage_type,
             damage,
-            fall_location: Some(fall_location),
+            fall_location,
             fall_distance,
             timestamp: current_tick,
             source_id: source.map(|e| e.get_entity().entity_id),
@@ -588,12 +587,9 @@ impl CombatTracker {
                 if let Some(knock_off) = knock_off_entry {
                     Self::get_fall_message(victim_name, knock_off, killing_blow)
                 } else {
-                    let loc = killing_blow.fall_location.unwrap_or(FallLocation::Generic);
-                    pumpkin_util::text::TextComponent::translate_cross(
-                        loc.language_key(),
-                        loc.language_key(),
-                        [victim_name],
-                    )
+                    // vanilla `CombatTracker.getDeathMessage`: `FALL_VARIANTS` only picks a fall message when a most
+                    // significant fall exists, otherwise the damage source's own message (`death.attack.fall`)
+                    self.get_default_death_message(victim_name, killing_blow, kill_credit_name)
                 }
             }
             pumpkin_data::damage::DeathMessageType::IntentionalGameDesign => {

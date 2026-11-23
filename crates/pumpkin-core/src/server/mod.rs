@@ -1432,10 +1432,8 @@ impl Server {
             .execute_function(self, &source, "#minecraft:tick");
 
         self.plugin_manager.tick_loaders(self);
-        self.scheduled_functions.tick(
-            self,
-            self.tick_count.load(std::sync::atomic::Ordering::Relaxed) as u64,
-        );
+        // vanilla `/schedule` events are keyed by the overworld's game time (`getGameTime()`), not by a server tick counter
+        self.scheduled_functions.tick(self, self.overworld_game_time());
 
         self.sync_game_time();
 
@@ -1449,6 +1447,23 @@ impl Server {
     }
 
     /// Vanilla `tickChildren` "timeSync": every 20 ticks, also while frozen.
+    /// The overworld's game time (vanilla `overworld().getGameTime()`), the clock of `/schedule`.
+    #[must_use]
+    pub fn overworld_game_time(&self) -> u64 {
+        self.worlds
+            .load()
+            .iter()
+            .find(|world| world.dimension.minecraft_name == Dimension::OVERWORLD.minecraft_name)
+            .map_or(0, |world| {
+                world
+                    .level_time
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .query_gametime()
+                    .max(0) as u64
+            })
+    }
+
     /// Sync before `tickTime()`. `tick_count + 1` is this vanilla tick.
     fn sync_game_time(&self) {
         if self.tick_count.load(Ordering::Relaxed).wrapping_add(1) % 20 == 0

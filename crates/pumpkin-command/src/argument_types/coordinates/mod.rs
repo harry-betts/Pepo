@@ -347,21 +347,29 @@ fn convert_local_coordinates(
     forward: f64,
     rotation: Vector2<f32>,
 ) -> Vector3<f64> {
+    // vanilla `LocalCoordinates.apply`: float arithmetic and the `Mth.sin` / `Mth.cos` lookup tables, products rounded to float
+    // before they widen to double
+    const DEG_TO_RAD: f32 = 0.017_453_292;
     let pitch = rotation.x;
     let yaw = rotation.y;
 
-    let y = (yaw + 90.0).to_radians() as f64;
-    let y_cos = y.cos();
-    let y_sin = y.sin();
-    let x = (-pitch).to_radians() as f64;
-    let x_cos = x.cos();
-    let x_sin = x.sin();
-    let x_up = (-pitch + 90.0).to_radians() as f64;
-    let x_up_cos = x_up.cos();
-    let x_up_sin = x_up.sin();
+    let cos_y = pumpkin_util::math::cos((yaw + 90.0) * DEG_TO_RAD);
+    let sin_y = pumpkin_util::math::sin((yaw + 90.0) * DEG_TO_RAD);
+    let cos_x = pumpkin_util::math::cos(-pitch * DEG_TO_RAD);
+    let sin_x = pumpkin_util::math::sin(-pitch * DEG_TO_RAD);
+    let cos_x_up = pumpkin_util::math::cos((-pitch + 90.0) * DEG_TO_RAD);
+    let sin_x_up = pumpkin_util::math::sin((-pitch + 90.0) * DEG_TO_RAD);
 
-    let forward_vector = Vector3::new(y_cos * x_cos, x_sin, y_sin * x_cos);
-    let up_vector = Vector3::new(y_cos * x_up_cos, x_up_sin, y_sin * x_up_cos);
+    let forward_vector = Vector3::new(
+        f64::from(cos_y * cos_x),
+        f64::from(sin_x),
+        f64::from(sin_y * cos_x),
+    );
+    let up_vector = Vector3::new(
+        f64::from(cos_y * cos_x_up),
+        f64::from(sin_x_up),
+        f64::from(sin_y * cos_x_up),
+    );
     let left_vector = forward_vector.cross(&up_vector) * -1.0;
 
     Vector3::new(

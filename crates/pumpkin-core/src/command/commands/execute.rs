@@ -435,8 +435,11 @@ fn execute_if_loaded_modifier(
 ) -> crate::command::node::RedirectModifierResult {
     let pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
 
+    // vanilla `if loaded`: `ServerLevel.hasChunk(x >> 4, z >> 4)`, the height does not matter
     if let Some(ref world) = context.source.world
-        && world.is_loaded(&pos)
+        && world
+            .level
+            .is_chunk_loaded(&pumpkin_util::math::vector2::Vector2::new(pos.0.x >> 4, pos.0.z >> 4))
     {
         return Ok(vec![context.source.clone()]);
     }
@@ -449,7 +452,10 @@ fn execute_unless_loaded_modifier(
     let pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
 
     if let Some(ref world) = context.source.world {
-        if !world.is_loaded(&pos) {
+        if !world
+            .level
+            .is_chunk_loaded(&pumpkin_util::math::vector2::Vector2::new(pos.0.x >> 4, pos.0.z >> 4))
+        {
             return Ok(vec![context.source.clone()]);
         }
     } else {

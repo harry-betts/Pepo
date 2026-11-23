@@ -190,9 +190,9 @@ impl EntityBase for FireballEntity {
         let attacker = attacker.get_entity();
         let look = attacker.rotation();
         let look = Vector3::new(f64::from(look.x), f64::from(look.y), f64::from(look.z));
-        let power = self.get_acceleration_power();
         let entity = self.get_entity();
-        entity.velocity.store(look.normalize().multiply(power, power, power));
+        // vanilla `Player.deflectProjectile`: `AIM_DEFLECT` with scale 1 sets the motion to the attacker's look vector
+        entity.velocity.store(look);
         entity.velocity_dirty.store(true, Ordering::SeqCst);
         self.thrown.owner.set_owner(Some(attacker));
         self.on_deflection(true);

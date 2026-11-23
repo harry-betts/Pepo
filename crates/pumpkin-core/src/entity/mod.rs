@@ -2421,9 +2421,14 @@ impl Entity {
     pub fn look_at(&self, target: Vector3<f64>) {
         let position = self.pos.load();
         let delta = target.sub(&position);
-        let root = delta.x.hypot(delta.z);
-        let pitch = wrap_degrees((-delta.y.atan2(root) as f32).to_degrees());
-        let yaw = wrap_degrees((delta.z.atan2(delta.x) as f32).to_degrees() - 90.0);
+        // vanilla `Entity.lookAt`: `Mth.atan2` (table based) and the `57.2957763671875` degree factor
+        let root = (delta.x * delta.x + delta.z * delta.z).sqrt();
+        let pitch = wrap_degrees(
+            (-(pumpkin_util::math::atan2(delta.y, root) * 57.295_776_367_187_5)) as f32,
+        );
+        let yaw = wrap_degrees(
+            (pumpkin_util::math::atan2(delta.z, delta.x) * 57.295_776_367_187_5) as f32 - 90.0,
+        );
         self.pitch.store(pitch);
         self.yaw.store(yaw);
     }
@@ -5159,7 +5164,7 @@ impl Entity {
         Vector3::new(pos.x, pos.y + self.get_eye_height(), pos.z)
     }
 
-    /// No visual-blocking block between the two eye positions (matching vanilla `ClipContext.Block.VISUAL`).
+    /// No collider between the two eye positions (matching vanilla `LivingEntity.hasLineOfSight`, `ClipContext.Block.COLLIDER`).
     #[must_use]
     pub fn has_line_of_sight(&self, other: &Self) -> bool {
         let from = self.get_eye_pos();
@@ -5173,7 +5178,7 @@ impl Entity {
             .clip(&pumpkin_world::clip::ClipContext::new(
                 from,
                 to,
-                pumpkin_world::clip::ClipBlock::Visual,
+                pumpkin_world::clip::ClipBlock::Collider,
                 pumpkin_world::clip::ClipFluid::None,
             ))
             .is_miss

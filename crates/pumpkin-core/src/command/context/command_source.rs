@@ -386,13 +386,11 @@ impl CommandSource {
     pub fn with_looking_at_pos(self, pos: Vector3<f64>) -> Self {
         let source_pos = self.entity_anchor.position_at_source(&self);
         let delta = pos.sub(&source_pos);
-        let horizontal_len = delta.horizontal_length();
-        let pitch = -delta.y.atan2(horizontal_len).to_degrees();
-        let yaw = delta.z.atan2(delta.x).to_degrees() - 90.0;
-        self.with_rotation(Vector2::new(
-            wrap_degrees(pitch as f32),
-            wrap_degrees(yaw as f32),
-        ))
+        // vanilla `CommandSourceStack.facing(Vec3)`: `Mth.atan2` (table based) and the `57.2957763671875` degree factor
+        let horizontal_len = (delta.x * delta.x + delta.z * delta.z).sqrt();
+        let pitch = -(pumpkin_util::math::atan2(delta.y, horizontal_len) * 57.295_776_367_187_5);
+        let yaw = (pumpkin_util::math::atan2(delta.z, delta.x) * 57.295_776_367_187_5) as f32 - 90.0;
+        self.with_rotation(Vector2::new(wrap_degrees(pitch as f32), wrap_degrees(yaw)))
     }
 
     /// Gets the entity as a result:

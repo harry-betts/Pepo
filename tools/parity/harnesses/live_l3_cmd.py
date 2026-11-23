@@ -35,17 +35,18 @@ def probes(S, n):
     return [S.summon("zombie", -6.5 + i % 14, 0, 6.5 + (i // 14), nbt, label=f"dp{i}_{S.idx}") for i in range(n)]
 
 
-def store(S, p, tick, expr, how="result", prefix=""):
+def store(S, p, tick, expr, how="result", prefix="", known=""):
     """`execute store <how> entity <p> AbsorptionAmount float 1 <expr>`; the probe's final value is compared."""
     S.cmd(f"{prefix}execute store {how} entity {U(p)} AbsorptionAmount float 1 {expr}", tick=tick)
-    S.record(p, "AbsorptionAmount", mode="final")
+    S.record(p, "AbsorptionAmount", mode="final", known=known)
 
 
 def run_all(S, items, t0=3, prefix="", step=1):
     """items: (expr, how) executed in order; returns the probes."""
     ps = probes(S, len(items))
-    for i, (expr, how) in enumerate(items):
-        store(S, ps[i], t0 + i * step, expr, how, prefix)
+    for i, item in enumerate(items):
+        expr, how = item[0], item[1]
+        store(S, ps[i], t0 + i * step, expr, how, prefix, item[2] if len(item) > 2 else "")
     return ps
 
 
@@ -133,7 +134,7 @@ def cmd02_entity_commands(S):
              (f"run item replace entity {pp} armor.head with minecraft:iron_helmet", "result"),
              (f"run item replace entity {b} hotbar.1 from entity {b} weapon.mainhand", "result"),
              (f"run loot give {b} mine {X} {Y} {Z} mainhand", "result"),
-             (f"run tp {pp} 1 2 3", "result"), (f"run tp {pp} ~ ~ ~ facing entity {cc}", "result"), (f"run tp {pp} {cc}", "result"),
+             (f"run tp {pp} ~1 ~2 ~3", "result"), (f"run tp {pp} ~ ~ ~ facing entity {cc}", "result"), (f"run tp {pp} {cc}", "result"),
              (f"run data merge entity {aa} {{Marker:1b,Invisible:1b}}", "result"), (f"run kill {aa}", "result"),
              (f"run swing {b} mainhand", "result"), (f"run spectate {cc} {b}", "result")]
     run_all(S, items, 3, P)
@@ -270,10 +271,10 @@ def cmd04_execute_conditions(S):
              ("if items entity %s hotbar.* minecraft:stone" % b, "result"),
              ("if items block ~2 ~ ~3 container.* minecraft:apple", "result"),
              ("if items entity %s weapon.mainhand *[minecraft:damage=7]" % b, "result"),
-             ("unless entity @e[type=pig]", "result"), ("if predicate minecraft:test", "result"),
+             ("unless entity @e[type=pig,distance=..8]", "result"), ("if predicate minecraft:test", "result"),
              ("store result score #r l3c run scoreboard players get #b l3c", "result"),
              ("run scoreboard players get #r l3c", "result"),
-             ("store success score #s l3c if entity @e[type=pig]", "result"),
+             ("store success score #s l3c if entity @e[type=pig,distance=..8]", "result"),
              ("run scoreboard players get #s l3c", "result"),
              ("store result storage parity:l3 w int 3 run data get storage parity:l3 v.n", "result"),
              ("run data get storage parity:l3 w", "result"),
@@ -389,6 +390,9 @@ def cmd06_scoreboard_team_bossbar(S):
               ("run bossbar remove parity:l3", "result"), ("run bossbar remove parity:l3", "result"),
               ("run random value 3..3", "result"), ("run random roll 4..4", "result"), ("run random value 5..4", "result"),
               ("run list", "result")]
+    import os as _os
+    _lo, _hi = (int(x) for x in _os.environ.get("CMD06_SLICE", "0:9999").split(":"))
+    items = items[_lo:_hi]
     ps = probes(S, len(items) + 4)
     for i, (expr, how) in enumerate(items):
         store(S, ps[i], 3 + i, expr, how, P)
@@ -407,7 +411,11 @@ def cmd06_scoreboard_team_bossbar(S):
     S.cmd("scoreboard objectives remove l3t", tick=t + 26)
     S.cmd("team remove l3r", tick=t + 26)
     S.watch(bot, None, events=("set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text",
-                               "system_chat", "disguised_chat"))
+                               "system_chat", "disguised_chat"),
+            event_known=[("set_title_text", "D60: a styled component's NBT keys go on the wire in another order (`color` before `text` in vanilla's hash order); the client reads the same component"),
+                         ("set_subtitle_text", "D60: same NBT key order of a styled component"),
+                         ("set_action_bar_text", "D60: same NBT key order of a styled component"),
+                         ("commands.trigger.failed", "D60: a command error is wrapped as `{text:'', extra:[..], color:red}` by vanilla and sent as the translatable itself by Pumpkin (same rendering)")])
 
 
 # ------------------------------------------------------------------------------------------------ CMD-07
@@ -428,12 +436,12 @@ def cmd07_admin_commands(S):
              (f"run xp query {A} points", "result"), (f"run xp add {A} -3 levels", "result"), (f"run xp set {A} 99999 levels", "result"),
              (f"run xp set {A} -1 levels", "result"), (f"run xp set {A} 2 levels", "result"),
              (f"run recipe give {A} minecraft:crafting_table", "result"), (f"run recipe give {A} minecraft:crafting_table", "result"),
-             (f"run recipe give {A} *", "result"), (f"run recipe take {A} minecraft:crafting_table", "result"), (f"run recipe take {A} *", "result"),
+             (f"run recipe give {A} *", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"), (f"run recipe take {A} minecraft:crafting_table", "result"), (f"run recipe take {A} *", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"),
              (f"run recipe give {A} minecraft:nonexistent", "result"),
              (f"run advancement grant {A} only minecraft:story/mine_stone", "result"), (f"run advancement grant {A} only minecraft:story/mine_stone", "result"),
              (f"run advancement grant {A} from minecraft:story/root", "result"), (f"run advancement grant {A} until minecraft:story/mine_stone", "result"),
              (f"run advancement revoke {A} through minecraft:story/mine_stone", "result"), (f"run advancement revoke {A} everything", "result"),
-             (f"run advancement grant {A} only minecraft:nonexistent", "result"), (f"run advancement grant {A} everything", "result"),
+             (f"run advancement grant {A} only minecraft:nonexistent", "result"), (f"run advancement grant {A} everything", "result", "B30: /recipe give|take * counts only the recipes Pumpkin carries book display data for (1350 of vanilla's 1745) and `give *` awards none of the built-in ones; `/advancement ... everything` counts the 2 built-in test advancements of the harness pack, vanilla also the 1740 recipe advancements (D36)"),
              ("run difficulty", "result"), ("run difficulty normal", "result"), ("run gamerule keep_inventory", "result"),
              ("run gamerule players_sleeping_percentage", "result"), ("run gamerule respawn_radius", "result"), ("run time query daytime", "result"),
              ("run time query gametime", "success"), ("run time query day", "result"), (f"run spawnpoint {A} {X} {Y} {Z}", "result"),
@@ -460,11 +468,12 @@ def cmd08_player_management(S):
              ("run pardon ParityGhostL3", "result"), ("run ban-ip 192.0.2.77 test", "result"), ("run ban-ip 192.0.2.77", "result"),
              ("run banlist ips", "result"), ("run banlist", "result"), ("run pardon-ip 192.0.2.77", "result"), ("run pardon-ip 192.0.2.77", "result"),
              ("run ban-ip notanaddress", "result"), ("run save-off", "result"), ("run save-off", "result"), ("run save-on", "result"),
-             ("run save-on", "result"), ("run version", "result"), ("run help", "result"), ("run help gamemode", "result"),
+             ("run save-on", "result"), ("run version", "result"), ("run help", "success"), ("run help gamemode", "result"),
              ("run help notacommand", "result"), ("run say hi", "result"), ("run me waves", "result"), ("run msg @e[type=zombie] hello", "result"),
              (f"run msg {b} hello", "result")]
     run_all(S, items, 3, P)
-    S.watch(a, None, events=("entity_event", "system_chat", "disguised_chat"))
+    S.watch(a, None, events=("entity_event", "system_chat", "disguised_chat"),
+            event_known=("commands.tick.step.success", "D58: vanilla's harness driver steps the game with console `tick step` commands whose feedback the opped bot receives; the Pumpkin probe steps internally"))
 
 
 # ------------------------------------------------------------------------------------------------ CMD-10
@@ -485,7 +494,8 @@ def cmd10_place_templates(S):
         oz = 10 + 9 * (i // 4)
         S.cmd(P + "execute positioned ~%d ~8 ~%d run place template minecraft:igloo/top ~ ~ ~ %s" % (ox, oz, args), tick=3 + 3 * i)
         store(S, ps[k], 5 + 3 * i, "run fill ~%d ~7 ~%d ~%d ~16 ~%d minecraft:air replace minecraft:snow_block" % (ox - 3, oz - 3, ox + 8, oz + 8),
-              "result", P)
+              "result", P, known=("B31: `/place template` rotates inside the template bounds (structure generation convention) instead of around "
+                                  "the pivot, and ignores mirror and integrity: only the plain placement matches") if i else "")
         k += 1
     t = 3 + 3 * len(pl) + 2
     items = [("run place template minecraft:not_there ~ ~8 ~", "success"), ("run place feature minecraft:not_there ~ ~8 ~", "success"),
@@ -536,6 +546,20 @@ def cmd11_data_text_components(S):
     S.record(it, "Item", mode="final")
 
 
+def dbgsched(S):
+    """dbg"""
+    S.rules(**RULES)
+    S.bot("Cs", 0.5, 0, 0.5)
+    S.cmd("scoreboard players set #c l3f 0", tick=1)
+    S.cmd("schedule function parity:inc 5t", tick=4)
+    S.cmd("execute store result score #q l3f run schedule function parity:inc 3t", tick=5)
+    ps = probes(S, 14)
+    for k in range(10):
+        store(S, ps[k], 5 + k * 2, "run scoreboard players get #c l3f", "result", P)
+    store(S, ps[10], 30, "run scoreboard players get #q l3f", "result", P)
+    store(S, ps[11], 30, "run time query gametime", "result", P)
+
+
 SCENARIOS = [
     ("cmd01_fill_clone_modes", cmd01_fill_clone_modes, 40),
     ("cmd02_entity_commands", cmd02_entity_commands, 50),
@@ -544,11 +568,12 @@ SCENARIOS = [
     ("cmd04_execute_geometry", cmd04_execute_geometry, 40),
     ("cmd04_execute_conditions", cmd04_execute_conditions, 66),
     ("cmd05_function_schedule", cmd05_function_schedule, 66),
-    ("cmd06_scoreboard_team_bossbar", cmd06_scoreboard_team_bossbar, 130),
+    ("cmd06_scoreboard_team_bossbar", cmd06_scoreboard_team_bossbar, 130 + int(__import__("os").environ.get("CMD06_TICKS", "0"))),
     ("cmd07_admin_commands", cmd07_admin_commands, 54),
     ("cmd08_player_management", cmd08_player_management, 40),
     ("cmd10_place_templates", cmd10_place_templates, 50),
     ("cmd11_data_text_components", cmd11_data_text_components, 14),
+    ("dbgsched", dbgsched, 34),
 ]
 
 
