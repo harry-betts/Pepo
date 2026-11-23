@@ -63,23 +63,34 @@ impl BlockBehaviour for TallPlantBlock {
         &self,
         args: GetStateForNeighborUpdateArgs<'_>,
     ) -> BlockStateId {
-        let tall_plant_props = TallSeagrassLikeProperties::from_state_id(args.state_id);
-        let (support_block_pos, other_block_pos) = match tall_plant_props.half {
-            DoubleBlockHalf::Upper => (args.position.down_height(2), args.position.down()),
-            DoubleBlockHalf::Lower => (args.position.down(), args.position.up()),
-        };
-        if !<Self as PlantBlockBase>::can_place_at(self, args.world, &support_block_pos.up()) {
-            return Block::AIR.default_state.id;
-        }
-
-        let (other_block, other_state_id) = args.world.get_block_and_state_id(&other_block_pos);
-        if other_block == args.block {
-            let other_props = TallSeagrassLikeProperties::from_state_id(other_state_id);
-            if other_props.half != tall_plant_props.half {
-                return args.state_id;
+        // vanilla `DoublePlantBlock.updateShape`: only a change of the vertically adjacent block checks the other half
+        // (a horizontal neighbour update, e.g. while `/fill` places a layer, must not remove a lone half).
+        let half = TallSeagrassLikeProperties::from_state_id(args.state_id).half;
+        let lower = half == DoubleBlockHalf::Lower;
+        let y_axis = matches!(args.direction, BlockDirection::Up | BlockDirection::Down);
+        if y_axis && lower == (args.direction == BlockDirection::Up) {
+            let n_block = Block::from_state_id(args.neighbor_state_id);
+            if n_block != args.block
+                || TallSeagrassLikeProperties::from_state_id(args.neighbor_state_id).half == half
+            {
+                return Block::AIR.default_state.id;
             }
         }
-        Block::AIR.default_state.id
+        // `VegetationBlock.updateShape`: `!canSurvive` -> air (`DoublePlantBlock.canSurvive`)
+        let survives = if lower {
+            <Self as PlantBlockBase>::can_place_at(self, args.world, args.position)
+        } else {
+            let (below_block, below_state) =
+                args.world.get_block_and_state_id(&args.position.down());
+            below_block == args.block
+                && TallSeagrassLikeProperties::from_state_id(below_state).half
+                    == DoubleBlockHalf::Lower
+        };
+        if survives {
+            args.state_id
+        } else {
+            Block::AIR.default_state.id
+        }
     }
 
     fn placed(&self, args: PlacedArgs<'_>) {

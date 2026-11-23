@@ -307,6 +307,9 @@ impl TreeFeature {
         direction: pumpkin_data::BlockDirection,
         neighbor_pos: BlockPos,
     ) {
+        if chunk.note_shape_edge(pos, direction) {
+            return;
+        }
         if let Some(new_state) = Self::get_updated_edge_state(chunk, pos, direction) {
             chunk.set_block_state(&pos.0, new_state);
         }

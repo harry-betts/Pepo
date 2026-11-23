@@ -85,6 +85,7 @@ def isolation(name):  # noqa: D401
 
 
 def tnt(x, y, z, power=4.0, fuse=1, extra=""):
+    if os.environ.get("EXPL_FUSE"): fuse = int(os.environ["EXPL_FUSE"])
     return f"summon tnt {x} {y} {z} {{fuse:{fuse}s,explosion_power:{f32(power)}{extra}}}"
 
 
@@ -626,10 +627,15 @@ def run_group(lab_, sel, fresh, show):
     print(f"  cells mismatching: {len(failing)} of {ncell} (blocks {len(bad)}, entities {len(ent_bad)}); explosion trace lines differing: {len(trace_bad)}")
     for key in sorted(failing, key=lambda k: (k[1] if k else 0, k[0] if k else 0))[:show]:
         print(f"   cell {cellname.get(key)} {key}:")
-        for k in sorted(bad.get(key, []), key=lambda k: (k[1], k[2], k[0]))[:6]:
+        for k in sorted(bad.get(key, []), key=lambda k: (k[1], k[2], k[0]))[:int(os.environ.get("EXPL_NB", 6))]:
             print(f"      block {k}: vanilla={vb.get(k)} pumpkin={pb.get(k)}")
         print(f"      {len(bad.get(key, []))} block diffs")
-        for e, a, b in ent_bad.get(key, [])[:4]:
+        if os.environ.get("EXPL_ALLENT"):
+            for lbl, lst in (("V", ve), ("P", pe)):
+                for e in sorted(lst):
+                    if entity_cell(e) == key:
+                        print(f"      all {lbl}: {e[:200]}")
+        for e, a, b in ent_bad.get(key, [])[:int(os.environ.get("EXPL_NB", 4))]:
             print(f"      entity vanilla x{a} pumpkin x{b}: {e[:260]}")
     for l, a, b in trace_bad[:5]:
         print(f"   trace {l}: vanilla x{a} pumpkin x{b}")

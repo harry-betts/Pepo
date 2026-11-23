@@ -101,6 +101,13 @@ pub trait GenerationCache: HeightLimitView + BlockAccessor {
     fn get_sea_level(&self) -> i32 {
         self.get_center_chunk().get_sea_level()
     }
+    /// Vanilla `StructureTemplate.updateShapeAtEdge` runs `BlockState.updateShape` for both blocks of every edge pair of
+    /// a tree's shape. Caches that write into a live world record the pair here so the world's real shape updates (leaf
+    /// distance ticks and vine cascades) run for it. Returns `true` when the cache takes over the update (the generation
+    /// code then skips its own block-state-only vine handling for this pair).
+    fn note_shape_edge(&mut self, _pos: BlockPos, _direction: pumpkin_data::BlockDirection) -> bool {
+        false
+    }
 }
 
 /// Parity-lab debugging aid: when the environment variable `PUMPKIN_PARITY_ONLY_FEATURES` is set to a
