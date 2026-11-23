@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use crate::{
     block::{
-        BlockBehaviour, BrokenArgs, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
-        OnLandedUponArgs, OnPlaceArgs, OnScheduledTickArgs, PathComputationType, PlacedArgs,
+        BlockBehaviour, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
+        OnLandedUponArgs, OnPlaceArgs, OnScheduledTickArgs, PathComputationType,
         RandomTickArgs,
     },
-    entity::player::Player,
+    entity::{EntityBase as _, player::Player},
     world::World,
 };
 use pumpkin_data::{
@@ -59,47 +59,15 @@ impl BlockBehaviour for DripstoneBlock {
         };
 
         dripstone_props.vertical_direction = flip_dir(support_block_ver_dir);
-        dripstone_props.to_state_id(args.block)
-    }
-
-    fn placed(&self, args: PlacedArgs<'_>) {
-        let (len, vertical_dir) = get_stalagmite_or_stalactite_len_and_dir_from_tip_pos(
+        // vanilla `getStateForPlacement`: `calculateSpeleothemThickness(level, pos, tipDirection, !isSecondaryUseActive())`
+        dripstone_props.thickness = calculate_dripstone_thickness(
             args.world,
             args.block,
             args.position,
-            args.state_id,
+            dripstone_props.vertical_direction,
+            !args.player.get_entity().is_sneaking(),
         );
-        match vertical_dir {
-            VerticalDirection::Up => {
-                update_stalagmite(args.world, args.block, len, args.position);
-            }
-            VerticalDirection::Down => {
-                update_stalactite(args.world, args.block, len, args.position);
-            }
-        }
-    }
-
-    fn broken(&self, args: BrokenArgs<'_>) {
-        let broken_dripstone_props = PointedDripstoneLikeProperties::from_state_id(args.state.id);
-        let new_tip_pos = match broken_dripstone_props.vertical_direction {
-            VerticalDirection::Up => args.position.down(),
-            VerticalDirection::Down => args.position.up(),
-        };
-
-        let (len, vertical_dir) = get_stalagmite_or_stalactite_len_and_dir_from_tip_pos(
-            args.world,
-            args.block,
-            &new_tip_pos,
-            args.state.id,
-        );
-        match vertical_dir {
-            VerticalDirection::Up => {
-                update_stalagmite(args.world, args.block, len, &new_tip_pos);
-            }
-            VerticalDirection::Down => {
-                update_stalactite(args.world, args.block, len, &new_tip_pos);
-            }
-        }
+        dripstone_props.to_state_id(args.block)
     }
 
     fn get_state_for_neighbor_update(
@@ -269,198 +237,6 @@ impl BlockBehaviour for DripstoneBlock {
     }
 }
 
-fn update_stalagmite(
-    world: &Arc<World>,
-    speleothem: &Block,
-    stalagmite_len: u8,
-    tip_pos: &BlockPos,
-) {
-    let block_above = world.get_block(&tip_pos.up());
-    if block_above == speleothem {
-        modify_dripstone_thickness_to(world, speleothem, tip_pos, SpeleothemThickness::TipMerge);
-        modify_dripstone_thickness_to(
-            world,
-            speleothem,
-            &tip_pos.up(),
-            SpeleothemThickness::TipMerge,
-        );
-    } else {
-        modify_dripstone_thickness_to(world, speleothem, tip_pos, SpeleothemThickness::Tip);
-    }
-    match stalagmite_len {
-        2 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(1),
-                SpeleothemThickness::Frustum,
-            );
-        }
-        3 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(1),
-                SpeleothemThickness::Frustum,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(2),
-                SpeleothemThickness::Base,
-            );
-        }
-        4 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(1),
-                SpeleothemThickness::Frustum,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(2),
-                SpeleothemThickness::Middle,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(3),
-                SpeleothemThickness::Base,
-            );
-        }
-        5 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(1),
-                SpeleothemThickness::Frustum,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(2),
-                SpeleothemThickness::Middle,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.down_height(3),
-                SpeleothemThickness::Middle,
-            );
-        }
-        _ => {}
-    }
-}
-
-fn update_stalactite(
-    world: &Arc<World>,
-    speleothem: &Block,
-    stalactite_len: u8,
-    tip_pos: &BlockPos,
-) {
-    let block_below = world.get_block(&tip_pos.down());
-    if block_below == speleothem {
-        modify_dripstone_thickness_to(world, speleothem, tip_pos, SpeleothemThickness::TipMerge);
-        modify_dripstone_thickness_to(
-            world,
-            speleothem,
-            &tip_pos.down(),
-            SpeleothemThickness::TipMerge,
-        );
-    } else {
-        modify_dripstone_thickness_to(world, speleothem, tip_pos, SpeleothemThickness::Tip);
-    }
-    match stalactite_len {
-        2 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(1),
-                SpeleothemThickness::Frustum,
-            );
-        }
-        3 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(1),
-                SpeleothemThickness::Frustum,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(2),
-                SpeleothemThickness::Base,
-            );
-        }
-        4 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(1),
-                SpeleothemThickness::Frustum,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(2),
-                SpeleothemThickness::Middle,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(3),
-                SpeleothemThickness::Base,
-            );
-        }
-        5 => {
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(1),
-                SpeleothemThickness::Frustum,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(2),
-                SpeleothemThickness::Middle,
-            );
-            modify_dripstone_thickness_to(
-                world,
-                speleothem,
-                &tip_pos.up_height(3),
-                SpeleothemThickness::Middle,
-            );
-        }
-        _ => {}
-    }
-}
-
-fn get_stalagmite_or_stalactite_len_and_dir_from_tip_pos(
-    world: &Arc<World>,
-    speleothem: &Block,
-    position: &BlockPos,
-    block_state_id: BlockStateId,
-) -> (u8, VerticalDirection) {
-    let props = PointedDripstoneLikeProperties::from_state_id(block_state_id);
-
-    let mut dripstone_len = 1;
-    let mut next_dripstone_pos = offset_pos_by_vertical_dir(position, props.vertical_direction);
-    // We don't care if it's longer than 5 blocks because of how the thickness system works.
-    while dripstone_len < 5 {
-        if world.get_block(&next_dripstone_pos) != speleothem {
-            break;
-        }
-        next_dripstone_pos =
-            offset_pos_by_vertical_dir(&next_dripstone_pos, props.vertical_direction);
-        dripstone_len += 1;
-    }
-    (dripstone_len, props.vertical_direction)
-}
-
 /// Vanilla `SpeleothemBlock.canSurvive`: the support behind the tip is sturdy or continues the same speleothem.
 fn can_survive_state(
     block_accessor: &dyn BlockAccessor,
@@ -606,29 +382,6 @@ fn can_support_dripstone(
         VerticalDirection::Down => BlockDirection::Up,
     };
     support_state.is_side_solid(face)
-}
-
-fn modify_dripstone_thickness_to(
-    world: &Arc<World>,
-    speleothem: &Block,
-    pos: &BlockPos,
-    new_thickness: SpeleothemThickness,
-) {
-    let (block, support_block_state_id) = world.get_block_and_state_id(pos);
-
-    if block != speleothem {
-        return;
-    }
-    let mut support_props = PointedDripstoneLikeProperties::from_state_id(support_block_state_id);
-    if support_props.thickness == new_thickness {
-        return;
-    }
-    support_props.thickness = new_thickness;
-    world.set_block_state(
-        pos,
-        support_props.to_state_id(speleothem),
-        BlockFlags::empty(),
-    );
 }
 
 /// Vanilla `calculateDripstoneThickness(level, pos, tipDirection, mergeOpposingTips)`.

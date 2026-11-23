@@ -666,6 +666,8 @@ pub struct Player {
     /// Indicates if the player is currently mining a block.
     pub mining: AtomicBool,
     pub start_mining_time: AtomicI32,
+    /// Vanilla `destroyDirection`: the face of the block being mined (the `destroy progress` level event carries its ordinal).
+    pub mining_face: std::sync::atomic::AtomicU8,
     pub tick_counter: AtomicI32,
     /// Vanilla `awaitingTeleportTime`: the connection tick of the last teleport or accepted move packet.
     pub awaiting_teleport_time: AtomicI32,
@@ -1017,6 +1019,7 @@ impl Player {
             entered_lava_pos: AtomicCell::new(None),
             tick_counter: AtomicI32::new(0),
             start_mining_time: AtomicI32::new(0),
+            mining_face: std::sync::atomic::AtomicU8::new(0),
             last_input: AtomicI8::new(0),
             carried_item: Mutex::new(None),
             experience_pick_up_delay: Mutex::new(0),
@@ -3561,6 +3564,18 @@ impl Player {
                     state,
                     p.start_mining_time.load(Ordering::Relaxed),
                 );
+                // vanilla `ServerPlayerGameMode.tick`: every tick of a destroy the server broadcasts the destroy progress
+                // particles, with the sound on every fourth tick (`levelEvent(null, 2019 | 2020, pos, destroyDirection)`)
+                if matches!(p.client.as_ref(), ClientPlatform::Java(_)) {
+                    let elapsed =
+                        p.tick_counter.load(Ordering::Relaxed) - p.start_mining_time.load(Ordering::Relaxed);
+                    let event = if elapsed % 4 == 0 {
+                        pumpkin_data::world::WorldEvent::ParticlesAndSoundDestroyProgress
+                    } else {
+                        pumpkin_data::world::WorldEvent::ParticlesDestroyProgress
+                    };
+                    world.sync_world_event(event, pos, i32::from(p.mining_face.load(Ordering::Relaxed)));
+                }
                 if finished && matches!(p.client.as_ref(), ClientPlatform::Bedrock(_)) {
                     p.stop_mining();
                     p.break_block(&pos);
