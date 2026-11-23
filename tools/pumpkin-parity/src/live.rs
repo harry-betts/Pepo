@@ -81,11 +81,15 @@ pub fn run(args: &[String]) {
                     for w in server.worlds.load().iter() {
                         w.entity_tracker.flush_pending_data();
                     }
+                    idle_passes(&server, std::env::var("PARITY_IDLE_CMD").ok().and_then(|v| v.parse().ok()).unwrap_or(1));
                 }
                 "tick" => {
                     for _ in 0..rest.parse::<u32>().unwrap() {
                         let s = server.clone();
                         tokio::task::block_in_place(|| s.tick());
+                        // vanilla's frozen server loop keeps running `ServerEntity.sendChanges` between steps (idle pass):
+                        // the stepped tick's entity changes reach the bots before the next step
+                        idle_passes(&server, std::env::var("PARITY_IDLE_AFTER").ok().and_then(|v| v.parse().ok()).unwrap_or(1));
                         tokio::time::sleep(std::time::Duration::from_millis(4)).await;
                     }
                 }
@@ -145,4 +149,16 @@ pub fn run(args: &[String]) {
         }
         server.shutdown().await;
     });
+}
+
+/// Vanilla's frozen server loop keeps running `ServerEntity.sendChanges` between steps (idle passes).
+fn idle_passes(server: &std::sync::Arc<pumpkin_core::server::Server>, n: u32) {
+    for _ in 0..n {
+        for w in server.worlds.load().iter() {
+            for p in w.players.load().iter() {
+                p.send_velocity_changes();
+            }
+            w.entity_tracker.update_all(w);
+        }
+    }
 }

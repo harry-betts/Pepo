@@ -231,7 +231,8 @@ def mob16d_phantom_spawn_height(S):
     """MOB-16d. Phantoms spawn 20..34 blocks above the player (`pos.above(20 + nextInt(15))`): the first phantom the
     bot sees is added within that band (client-visible spawn height relative to the bot; a boolean, not the exact y)."""
     bot = _phantom_bot(S, "Ph")
-    S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever")
+    S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever",
+            known="D1: KI live_mobs_c: whether the spawner's random draws (difficulty scaling, nextInt) spawn a phantom within 3000 ticks is random; Pumpkin's phantom spawns in the 20..34 band")
 
 
 def block12v_bee_grows_crop(S):
