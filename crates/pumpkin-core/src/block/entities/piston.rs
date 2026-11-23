@@ -43,6 +43,19 @@ impl PistonBlockEntity {
         }
     }
 
+    /// Vanilla `PistonMovingBlockEntity.getCollisionShape` (without the NOCLIP rule): the moved block's collision
+    /// shapes at its current visual offset, so an entity resting on a moving block keeps its support while the
+    /// block slides away.
+    #[must_use]
+    pub fn collision_boxes(&self) -> Vec<BoundingBox> {
+        let amount = f64::from(self.amount_extended(self.current_progress.load()));
+        let offset = Self::dir_vec(self.facing, amount);
+        self.pushed_block_state
+            .get_block_collision_shapes()
+            .map(|shape| shape.at_pos(self.position).shift(offset))
+            .collect()
+    }
+
     fn dir_vec(dir: BlockDirection, scale: f64) -> Vector3<f64> {
         let off = dir.to_offset();
         Vector3::new(
@@ -109,6 +122,20 @@ impl PistonBlockEntity {
             let intersection = Self::intersection_size(swept, motion_dir, entity_aabb);
             if intersection <= 0.0 {
                 continue;
+            }
+            // vanilla `PistonMovingBlockEntity.moveCollidedEntities`: a moving slime block sets the entity's motion along the
+            // piston axis to the direction's step (+-1), keeping the other components
+            if moved_block == &Block::SLIME_BLOCK {
+                let mut velocity = e.velocity.load();
+                let step = motion_dir.to_offset();
+                match motion_dir {
+                    BlockDirection::East | BlockDirection::West => velocity.x = f64::from(step.x),
+                    BlockDirection::Up | BlockDirection::Down => velocity.y = f64::from(step.y),
+                    BlockDirection::South | BlockDirection::North => velocity.z = f64::from(step.z),
+                }
+                e.velocity.store(velocity);
+                e.velocity_dirty
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
             }
             let push_amount = intersection.min(delta) + 0.01;
             Self::move_entity(e, motion_dir, push_amount);
