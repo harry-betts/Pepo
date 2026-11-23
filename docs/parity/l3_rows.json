@@ -166,6 +166,7 @@
   "MENU-02": "2026-11-24 (batch 4: set-slot, validation, drop, pick block with data pass; hotbar save/load and creative middle-click clone are client-side/`clicks` corpus)",
   "ITMS-03": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
   "ITMS-06": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
-  "ITMS-10": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)"
+  "ITMS-10": "2026-11-24 (batch 5: shears/fire charge/flint, collars on owned wolf and cat, horse armor scenarios added next to the existing traces; all naming scenarios pass)",
+  "CMB-03": "verified 2026-11-24 (catalog description read against the naming scenarios of live_l3_cmb / live_l2_mobs_a|b)"
  }
 }
