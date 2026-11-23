@@ -193,6 +193,7 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::{Block, BlockDirection, BlockId, BlockState};
+use pumpkin_data::sound::SoundCategory;
 use pumpkin_inventory::screen_handler::ScreenHandlerFactory;
 use pumpkin_protocol::java::server::play::SUseItemOn;
 use pumpkin_util::math::boundingbox::BoundingBox;
@@ -867,6 +868,20 @@ impl BlockRegistry {
 
         let _replaced_id =
             world.set_block_state(&final_block_pos, new_state, BlockFlags::NOTIFY_ALL);
+        // Vanilla `BlockItem.place`: `playSound(player, pos, placeSound, BLOCKS, (volume + 1) / 2, pitch * 0.8)` (the placing
+        // player predicts it himself), then `gameEvent(player, BLOCK_PLACE, pos)`.
+        {
+            let placed_state = world.get_block_state(&final_block_pos);
+            let sound_type = placed_state.get_sound_type();
+            world.play_sound_raw_expect(
+                player,
+                sound_type.place_sound as u16,
+                SoundCategory::Blocks,
+                &final_block_pos.to_centered_f64(),
+                (sound_type.volume + 1.0) / 2.0,
+                sound_type.pitch * 0.8,
+            );
+        }
         // Vanilla `BlockItem.place`: `gameEvent(player, BLOCK_PLACE, pos)`.
         world.emit_game_event_with_context(
             pumpkin_data::game_event::GameEvent::BlockPlace.name(),

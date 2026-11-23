@@ -16,6 +16,8 @@ RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
 EV = ("sound", "level_event", "block_event", "game_event")
 EV_IGN = ("pitch", "seed", "pos")
 D1 = "D1: random draw"
+D2W = ("D2: client-authoritative movement: water flowing around a bot pushes it on vanilla (swim / step / splash sounds with a velocity "
+       "dependent volume of the server side player movement); Pumpkin takes the position the client sends")
 D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk "
        "broadcast reaches the whole view distance (performance/view distance deviation)")
 
@@ -213,6 +215,70 @@ def blks17_fluid_products(S):
 
 
 
+def blks17_waterlogging(S):
+    """BLKS-17: waterlogging transitions by a player and by a piston, each case in its own closed stone box: a bot places an oak slab
+    into a water source (clicking the wall: the slab is waterlogged), uses a water bucket on a dry slab (waterlogged), an empty bucket
+    on a waterlogged slab (water bucket, slab dry), places a second slab on a waterlogged bottom slab (double slab, dry), a piston
+    pushes a waterlogged slab and a stone block into a water source cell (the pushed slab arrives dry, the water is replaced).
+    Block cells per tick, hotbar slots and the sound / level_event packets."""
+    S.rules(**RULES)
+    floor(S, -24, -8, 24, 12)
+    cells = []
+
+    def box(x0, z0, x1, z1, y1, y0=0):
+        S.fill(x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1, "stone")
+        S.fill(x0, y0, z0, x1, y1, z1, "air")
+        cells.extend(S.blk(x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1))
+
+    def look_use(S, bot, tick, x, y, z):
+        X, Y, Z = S.abs(x, y, z)
+        S.at(tick, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item()))
+
+    # A: a slab placed into a water source (the wall cell west of the source is clicked on its east face)
+    box(-20, 2, -20, 2, 1)
+    S.block(-20, 0, 2, "water")
+    ba = S.bot("Wa", -19.5, 0, -2.5)
+    give(S, ba, "hotbar.0", "oak_slab")
+    S.at(3, lambda T: T.bot(ba).hotbar(0))
+    use_on(S, ba, 5, -21, 0, 2, 5)
+    # B: a water bucket used on a dry slab (the bot stands inside the box next to the slab: no wall in the line of sight)
+    box(-17, 2, -16, 2, 1)
+    S.block(-16, 0, 2, "oak_slab[type=bottom,waterlogged=false]")
+    bb = S.bot("Wb", -16.5, 0, 2.5)
+    give(S, bb, "hotbar.0", "water_bucket")
+    S.at(3, lambda T: T.bot(bb).hotbar(0))
+    look_use(S, bb, 5, -16, 0, 2)
+    # C: an empty bucket on a waterlogged slab
+    box(-13, 2, -12, 2, 1)
+    S.block(-12, 0, 2, "oak_slab[type=bottom,waterlogged=true]")
+    bc = S.bot("Wc", -12.5, 0, 2.5)
+    give(S, bc, "hotbar.0", "bucket")
+    S.at(3, lambda T: T.bot(bc).hotbar(0))
+    look_use(S, bc, 14, -12, 0, 2)
+    # D: a second slab on a waterlogged bottom slab (double slab)
+    box(-8, 2, -8, 2, 1)
+    S.block(-8, 0, 2, "oak_slab[type=bottom,waterlogged=true]")
+    bd = S.bot("Wd", -7.5, 0, -2.5)
+    give(S, bd, "hotbar.0", "oak_slab")
+    S.at(3, lambda T: T.bot(bd).hotbar(0))
+    use_on(S, bd, 5, -8, 0, 2, 1)
+    # E: a piston pushes a waterlogged slab and a stone block into water
+    box(-4, 2, 0, 2, 1)
+    S.block(-4, 0, 2, "piston[facing=east,extended=false]")
+    S.block(-3, 0, 2, "oak_slab[type=bottom,waterlogged=true]")
+    S.block(-2, 0, 2, "water")
+    S.block(-4, 1, 2, "air")
+    cmd_at(S, 5, "setblock ~-4 ~1 ~2 redstone_block")
+    box(3, 2, 7, 2, 1)
+    S.block(3, 0, 2, "piston[facing=east,extended=false]")
+    S.block(4, 0, 2, "stone")
+    S.block(5, 0, 2, "water")
+    cmd_at(S, 5, "setblock ~3 ~1 ~2 redstone_block")
+    S.watch(ba, None, *cells, "slot.36", events=EV, event_ignore=EV_IGN, event_known=[('"event": 2001', D46), ('entity.player.', D2W), ('block.stone.step', D2W)])
+    for b in (bb, bc, bd):
+        S.watch(b, None, "slot.36", events=EV, event_ignore=EV_IGN, event_known=[('"event": 2001', D46), ('entity.player.', D2W), ('block.stone.step', D2W)])
+
+
 # ------------------------------------------------------------------------------------------------ BLKS-06
 def blks06_hives(S):
     """BLKS-06: beehives and bee nests (state and honey): a full bee nest (honey_level 5) and a full beehive, a bottle used on the nest
@@ -332,6 +398,7 @@ SCENARIOS = [
     ("blks01_doors_hand_and_power", blks01_doors_hand_and_power, 80),
     ("blks13_dyed_placement", blks13_dyed_placement, 130),
     ("blks17_fluid_products", blks17_fluid_products, 60),
+    ("blks17_waterlogging", blks17_waterlogging, 40),
     ("blks06_hives", blks06_hives, 40),
     ("blks09_dripstone_shapes", blks09_dripstone_shapes, 50),
 ]
