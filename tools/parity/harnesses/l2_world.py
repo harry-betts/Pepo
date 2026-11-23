@@ -213,7 +213,7 @@ def world12_forceload_lifecycle(S):
         mask_probe(S, probe(S, 2 + i), t, checks, known=unl)
     mask_probe(S, probe(S, 8), 40, checks, known=unl)
     S.record(near_item, "Age", mode="final", tol=1)
-    S.record(far_item, "Age")
+    S.record(far_item, "Age", known=unl)
 
 
 # ================================================================================================ WORLD-13

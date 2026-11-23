@@ -156,6 +156,8 @@ fn execute_positioned_modifier(
     let pos = Vec3ArgumentType::get_vector3(context, "pos")?;
     let mut source = context.source.as_ref().clone();
     source.position = pos;
+    // vanilla `positioned <pos>`: `withPosition(pos).withAnchor(FEET)`
+    source.entity_anchor = crate::command::argument_types::entity_anchor::EntityAnchor::Feet;
     Ok(vec![Arc::new(source)])
 }
 

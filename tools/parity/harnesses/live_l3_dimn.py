@@ -156,9 +156,99 @@ def dimn01_ignition_methods(S):
     S.record(bot, "Inventory", mode="final")
 
 
+NETHER = "execute in minecraft:the_nether run "
+
+
+def mask_init(S, obj="l3m"):
+    S.cmd(f"scoreboard objectives add {obj} dummy", tick=1)
+
+
+def mask_probe(S, p, tick, checks, obj="l3m", known=""):
+    """Bit k of the probe's final `AbsorptionAmount` = the `execute store success` of check k (prefix, test), at most 24 checks."""
+    assert len(checks) <= 24
+    S.cmd(f"scoreboard players set #sum {obj} 0", tick=tick)
+    for k, (prefix, test) in enumerate(checks):
+        S.cmd(f"{prefix}execute store success score #c {obj} {test}", tick=tick)
+        S.cmd(f"scoreboard players set #w {obj} {1 << k}", tick=tick)
+        S.cmd(f"scoreboard players operation #c {obj} *= #w {obj}", tick=tick)
+        S.cmd(f"scoreboard players operation #sum {obj} += #c {obj}", tick=tick)
+    S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #sum {obj}", tick=tick)
+    S.record(p, "AbsorptionAmount", mode="final", known=known)
+
+
+def wide_nether_arena(S, x0, z0, x1, z1):
+    """Flat Nether area (stone floor y=60, air 61..126, stone roof y=127), force-loaded, filled in slabs below the fill limit (twice)."""
+    S.setup.append(f"{NETHER}forceload add {x0} {z0} {x1} {z1}")
+    for t in (3, 8):
+        S.cmd(f"{NETHER}fill {x0} 60 {z0} {x1} 60 {z1} stone", tick=t)
+        y = 61
+        while y <= 126:
+            S.cmd(f"{NETHER}fill {x0} {y} {z0} {x1} {min(y + 7, 126)} {z1} air", tick=t)
+            y += 8
+        S.cmd(f"{NETHER}fill {x0} 127 {z0} {x1} 127 {z1} stone", tick=t)
+
+
+def dimn01_destination_search(S):
+    """DIMN-01 (destination search radius, portal creation): two NoAI pigs stand in two overworld portals (8x scaled destinations 20
+    blocks apart in the Nether). A Nether portal stands 12 blocks from the first destination (inside the 16 block search radius of
+    `PortalForcer`: the pig arrives in it, no portal is created) and 19.5 blocks from the second (outside: a new portal is created
+    at the destination). Per pig: the final `Pos`, and a mask of portal and obsidian blocks around it; and the portal blocks counted
+    around both destinations (the first has only the old portal, the second two)."""
+    S.rules(**{**RULES, "time": 18201})
+    S.near_any = True
+    S.extent = (-80, -32, 32, 32)
+    S.bot("Fs", -7.5, 0, -7.5)
+    nx, nz = int(round((S.ox + 0.5) / 8)), int(round((S.oz + 4.5) / 8))
+    nx2 = int(round((S.ox - 59.5) / 8))
+    wide_nether_arena(S, nx2 - 24, nz - 24, nx + 24, nz + 24)
+    for fx in (0, -60):
+        S.fill(fx - 1, 0, 4, fx + 2, 4, 4, "obsidian")
+        S.fill(fx, 1, 4, fx + 1, 3, 4, "nether_portal[axis=x]")
+    ex = nx + 12
+    S.cmd(f"{NETHER}fill {ex - 1} 61 {nz} {ex + 2} 65 {nz} obsidian", tick=9)
+    S.cmd(f"{NETHER}fill {ex} 62 {nz} {ex + 1} 64 {nz} nether_portal[axis=x]", tick=9)
+    pa = S.summon("pig", 0.5, 1.0, 4.5, NOAI + ',Tags:["dds_a"]', tick=12)
+    pb = S.summon("pig", -59.5, 1.0, 4.5, NOAI + ',Tags:["dds_b"]', tick=12)
+    S.record(pa, "Pos", mode="final", tol=0.05)
+    S.record(pb, "Pos", mode="final", tol=0.05)
+    mask_init(S)
+    chk = []
+    for h in (pa, pb):
+        pre = "execute as %s at @s run " % U(h)
+        chk += [(pre, t) for t in ("if block ~ ~ ~ minecraft:nether_portal", "if block ~ ~1 ~ minecraft:nether_portal", "if block ~ ~-1 ~ minecraft:obsidian",
+                                   "if block ~1 ~ ~ minecraft:nether_portal", "if block ~-1 ~ ~ minecraft:nether_portal")]
+    mask_probe(S, probe_(S, 0), 24, chk)
+    # portal blocks around each destination column and around the old portal (counts)
+    for i, (cx, name) in enumerate(((nx, "dest A"), (nx2, "dest B"), (ex, "old"))):
+        p = probe_(S, 1 + i)
+        S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run execute in minecraft:the_nether run fill {cx - 6} 61 {nz - 6} {cx + 7} 70 {nz + 6} "
+              f"nether_portal replace nether_portal", tick=26)
+        S.record(p, "AbsorptionAmount", mode="final")
+
+
+def probe_(S, n):
+    return S.summon("husk", -6.5 + n % 14, 0, 6.5 - 1.5 * (n // 14), NOAI, label=f"dp{n}_{S.idx}")
+
+
+def dimn05_piglin_zombification_timer(S):
+    """DIMN-05 (piglin_safe): an AI piglin, an AI hoglin and a piglin that is immune to zombification live 40 ticks in the overworld
+    (not piglin safe): `TimeInOverworld` counts the ticks of the first two and stays 0 for the immune one; a baby piglin and a brute
+    behave like the piglin. Final `TimeInOverworld` of each (+-1) and `IsImmuneToZombification`."""
+    S.rules(**{**RULES, "time": 18202, "mob_griefing": False})
+    S.bot("Fz", -10.5, 0, -10.5)
+    keep = "PersistenceRequired:1b,Silent:1b,Brain:{}"
+    hs = [S.summon("piglin", 4.5, 0, 4.5, "PersistenceRequired:1b,Silent:1b"), S.summon("hoglin", 8.5, 0, 4.5, "PersistenceRequired:1b,Silent:1b"),
+          S.summon("piglin", 12.5, 0, 4.5, "PersistenceRequired:1b,Silent:1b,IsImmuneToZombification:1b"),
+          S.summon("piglin_brute", 16.5, 0, 4.5, "PersistenceRequired:1b,Silent:1b"), S.summon("piglin", 20.5, 0, 4.5, "PersistenceRequired:1b,Silent:1b,IsBaby:1b")]
+    for h in hs:
+        S.record(h, "TimeInOverworld", "IsImmuneToZombification", mode="final", tol=1)
+
+
 SCENARIOS = [
     ("dimn01_frame_validation", dimn01_frame_validation, 24),
     ("dimn01_ignition_methods", dimn01_ignition_methods, 26),
+    ("dimn01_destination_search", dimn01_destination_search, 30),
+    ("dimn05_piglin_zombification_timer", dimn05_piglin_zombification_timer, 45),
 ]
 
 
