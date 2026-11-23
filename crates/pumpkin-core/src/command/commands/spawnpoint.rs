@@ -71,14 +71,14 @@ impl CommandExecutor for SpawnpointExecutor {
         if targets.len() == 1 {
             context.source.send_feedback(
                 TextComponent::translate_cross(
-                    translation::java::COMMANDS_SPAWNPOINT_SUCCESS_SINGLE,
+                    translation::java::COMMANDS_SPAWNPOINT_SUCCESS_SINGLE_NEW,
                     translation::bedrock::COMMANDS_SPAWNPOINT_SUCCESS_SINGLE,
                     [
                         TextComponent::text(pos.0.x.to_string()),
                         TextComponent::text(pos.0.y.to_string()),
                         TextComponent::text(pos.0.z.to_string()),
-                        TextComponent::text(yaw.to_string()),
-                        TextComponent::text(pitch.to_string()),
+                        TextComponent::text(format!("{yaw:?}")),
+                        TextComponent::text(format!("{pitch:?}")),
                         TextComponent::text(dimension_name),
                         TextComponent::text(targets[0].gameprofile.name.clone()),
                     ],
@@ -88,14 +88,14 @@ impl CommandExecutor for SpawnpointExecutor {
         } else {
             context.source.send_feedback(
                 TextComponent::translate_cross(
-                    translation::java::COMMANDS_SPAWNPOINT_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_SPAWNPOINT_SUCCESS_MULTIPLE,
+                    translation::java::COMMANDS_SPAWNPOINT_SUCCESS_MULTIPLE_NEW,
+                    translation::java::COMMANDS_SPAWNPOINT_SUCCESS_MULTIPLE_NEW,
                     [
                         TextComponent::text(pos.0.x.to_string()),
                         TextComponent::text(pos.0.y.to_string()),
                         TextComponent::text(pos.0.z.to_string()),
-                        TextComponent::text(yaw.to_string()),
-                        TextComponent::text(pitch.to_string()),
+                        TextComponent::text(format!("{yaw:?}")),
+                        TextComponent::text(format!("{pitch:?}")),
                         TextComponent::text(dimension_name),
                         TextComponent::text(targets.len().to_string()),
                     ],

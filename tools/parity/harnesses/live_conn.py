@@ -386,7 +386,7 @@ def conn_plugin_channels(S):
 
 # ------------------------------------------------------------------------------------------------ persistence
 def pers_player_roundtrip(S):
-    """PERS-03: player data written on disconnect and read on re-login: inventory (hotbar, main, armor, offhand),
+    """PERS-03, SAVE-02: player data written on disconnect and read on re-login: inventory (hotbar, main, armor, offhand),
     ender chest, attribute bases, xp level, game mode and abilities, position, selected slot are the same after the
     bot logs out and in (state compared on the last tick, also between the servers)."""
     S.rules(**RULES)

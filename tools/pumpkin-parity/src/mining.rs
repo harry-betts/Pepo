@@ -48,7 +48,9 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                     (None, None) => None,
                     (h, c) => Some(h.unwrap_or(0).max(c.unwrap_or(0))),
                 };
-                let v = player_destroy_speed(s.get_speed(b), d(t[3]), dig, opt(t[6]), d(t[7]), None, t[8] == "1");
+                // optional tail `<eye in water> <submerged_mining_speed>`: the attribute value is applied only with the eyes in water
+                let submerged = (t.len() > 10 && t[9] == "1").then(|| d(t[10]));
+                let v = player_destroy_speed(s.get_speed(b), d(t[3]), dig, opt(t[6]), d(t[7]), submerged, t[8] == "1");
                 writeln!(out, "{}", fb(v)).unwrap();
             }
             _ => panic!("op"),

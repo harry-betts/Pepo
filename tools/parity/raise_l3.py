@@ -131,11 +131,80 @@ def marker_problems(marks, dev_ids):
     return sorted(set(bad))
 
 
+_texts = {}
+OWN = ROOT / "docs" / "parity" / "own_harness_rows.json"
+
+
+def own_spec():
+    """row -> [(harness, regex|None)] from own_harness_rows.json (whole-corpus harnesses)."""
+    out = {}
+    if OWN.exists():
+        for row, spec in json.loads(OWN.read_text()).items():
+            if row.startswith("_"):
+                continue
+            pairs = spec if spec and isinstance(spec[0], list) else [spec]
+            out[row] = [(p[0], p[1] if len(p) > 1 else None) for p in pairs]
+    return out
+
+
+def own_pass(h, rx):
+    """-> (ok, description): same evidence rules as raise_l2.own_pass (0 mismatches, or the matching cases/segments clean)."""
+    t = _texts[h]
+    if not rx:
+        m = re.findall(r"^\[" + re.escape(h) + r"\] (\d+) cases, (\d+) mismatches", t, re.M)
+        return (bool(m) and int(m[-1][1]) == 0), f"`{h}` 0 mismatches"
+    cases = [(m.group(1), m.group(2)) for m in re.finditer(r"^  (\w+): (.*)$", t, re.M)
+             if re.search(rx, m.group(1)) and ("mismatch" in m.group(2) or m.group(2).startswith(("ok", "no ")))]
+    if cases:
+        return all(c[1].startswith("ok") for c in cases), f"`{h}` {', '.join(c[0] for c in cases)}"
+    segs = [m.group(0) for m in re.finditer(rx + r":?[ \t]([^;\n]*)", t)]
+    if segs:
+        bad = any(re.search(r"[1-9]\d* DIFF|FAIL|MISMATCH", x) for x in segs)
+        return not bad, f"`{h}` `{rx}`"
+    return False, f"`{h}` `{rx}` (no evidence)"
+
+
+def own_marker_problems(h, dev_ids):
+    """Documented-difference tables of an own harness (DOCUMENTED / L2_DOCUMENTED / KNOWN dicts, also those of the
+    harnesses it imports) must cite `Dn:` / `Dn` of DEVIATIONS.md in every reason; a `Bn` or uncited reason blocks."""
+    import importlib
+    sys.path[:0] = [str(HARN), str(HARN.parent)]
+    bad = []
+    try:
+        seen, todo = set(), [h]
+        while todo:
+            hh = todo.pop()
+            if hh in seen:
+                continue
+            seen.add(hh)
+            m = importlib.import_module(hh)
+            for nm in ("DOCUMENTED", "L2_DOCUMENTED", "KNOWN"):
+                d = getattr(m, nm, None)
+                if isinstance(d, dict):
+                    for k, v in d.items():
+                        v = v if isinstance(v, str) else str(v)
+                        ids = re.findall(r"\b([DB])(\d+)\b", v)
+                        if not ids:
+                            bad.append(f"{hh}.{nm}[{k}] uncited")
+                        for kind, n in ids:
+                            if kind == "B":
+                                bad.append(f"{hh}.{nm}[{k}] blocker B{n}")
+                            elif f"D{n}" not in dev_ids:
+                                bad.append(f"{hh}.{nm}[{k}] D{n} not in DEVIATIONS.md")
+            for dep in ("server_ops",):
+                if hasattr(m, "so") or "server_ops" in getattr(m, "__dict__", {}):
+                    todo.append(dep)
+    except Exception as e:  # noqa: BLE001
+        bad.append(f"{h}: cannot inspect ({e})")
+    return sorted(set(bad))
+
+
 def parse_results(args):
     res, harnesses = {}, set()
     for a in args:
         h, f = a.split(":", 1)
         harnesses.add(h)
+        _texts[h] = Path(f).read_text()
         for line in Path(f).read_text().split("\n"):
             m = re.match(r"  (\w+): (.*)$", line.rstrip())
             if m and ("mismatch" in m.group(2) or m.group(2).startswith("ok")):
@@ -177,6 +246,31 @@ def main():
             report.append((rid, f"is {r['level']}, not L2"))
             continue
         scs = named.get(rid, [])
+        own = own_spec().get(rid)
+        if not scs and own:
+            miss = [h for h, _ in own if h not in harnesses]
+            if miss:
+                report.append((rid, "markers ok, results not supplied" if show else "no result file for " + ", ".join(miss)))
+                continue
+            results = [own_pass(h, rx) for h, rx in own]
+            if not all(o for o, _ in results):
+                report.append((rid, "own evidence not ok: " + "; ".join(d for o, d in results if not o)))
+                continue
+            problems = sorted({p for h, _ in own for p in own_marker_problems(h, dev_ids)})
+            if problems:
+                report.append((rid, "BLOCKED " + "; ".join(problems[:4])))
+                continue
+            ev = ", ".join(d for _, d in results)
+            note = (f"L3 {ev}: whole-corpus evidence at 0 mismatches, full row scope covered (docs/parity/l3_rows.json), every documented "
+                    f"difference cites a DEVIATIONS.md id ({datetime.date.today().isoformat()}). Previous: ")
+            report.append((rid, "PROMOTE " + ev))
+            if apply:
+                for i, line in enumerate(cat):
+                    c = [x.strip() for x in line.split("|")]
+                    if len(c) > 5 and c[1] == rid and c[4] == "L2":
+                        cat[i] = f"| {rid} | {c[2]} | Complete | L3 | {note}{c[5]} |"
+                        n_up += 1
+            continue
         if not scs:
             report.append((rid, "no naming scenario"))
             continue

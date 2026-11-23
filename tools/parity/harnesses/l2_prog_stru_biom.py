@@ -522,6 +522,52 @@ def biom02h_snow_golem_series(S):
     S.record(w, "Health")
 
 
+def biom09_ice_snow_runtime(S):
+    """BIOM-09. Ice and snow layers under block light at run time (`random_tick_speed` 3000, so every block is random ticked many
+    times; final state read at the end). Ice melts to water when the block light inside it is above 8 (11 minus its
+    light block 3, the ice itself dims the light by 3): ice 4 blocks (light 9) from a glowstone melts, ice 5 blocks away (light 8)
+    and ice with no light nearby stay, packed ice next to the glowstone stays. A snow layer melts away when the block light is above
+    11: 3 blocks from the glowstone (light 12) and next to it, and stays 4 blocks away (light 11). Probes read each position
+    (`execute if block`)."""
+    S.rules(difficulty="normal", time=6000, random_tick_speed=3000)
+    S.bot("Bi", 0.5, 0, 0.5)
+    S.block(-7, 0, 5, "glowstone")
+    S.block(-3, 0, 5, "ice")       # distance 4: air 12 - 3 = light 9 > 8, melts
+    S.block(-2, 0, 5, "ice")       # distance 5: light 8 (and less behind the first ice), stays
+    S.block(7, 0, 5, "ice")        # far from any light, stays
+    S.block(-7, 0, 4, "packed_ice")   # beside the glowstone: packed ice never melts
+    S.block(-7, 0, -4, "glowstone")    # second light on the other side of the arena (the melt water of the ice must not reach the snow)
+    S.block(-4, 0, -5, "snow[layers=1]")  # distance 4 from the glowstone (-7,0,-4): light 11, stays
+    S.block(-5, 0, -5, "snow[layers=2]")  # distance 3: light 12 > 11, vanishes
+    S.block(-6, 0, -4, "snow[layers=3]")  # next to the glowstone, vanishes
+    S.block(7, 0, -4, "snow[layers=1]")   # far from any light, stays
+    checks = [("minecraft:water", (-3, 0, 5)), ("minecraft:ice", (-2, 0, 5)), ("minecraft:ice", (7, 0, 5)), ("minecraft:packed_ice", (-7, 0, 4)),
+              ("minecraft:snow", (-4, 0, -5)), ("minecraft:air", (-5, 0, -5)), ("minecraft:air", (-6, 0, -4)), ("minecraft:snow", (7, 0, -4))]
+    for i, (blk, (x, y, z)) in enumerate(checks):
+        p = probe(S, i)
+        store(S, p, 40, "if block %d %d %d %s" % (*S.abs(x, y, z), blk), how="success")
+
+
+def biom09_snow_golem_trail(S):
+    """BIOM-09. The snow golem's snow trail. A NoAI snow golem in plains is teleported one block along +x every 2 ticks (its
+    `aiStep` places a snow layer on each air block it passes whose floor holds one, `mob_griefing` on); a second golem is
+    walked the same way on the far side over a path whose middle block is already a stone block (nothing placed there) and a
+    water block (no snow on water). Each cell is read at the end (`execute if block`)."""
+    S.rules(difficulty="normal", time=6000)
+    S.bot("Bt", 0.5, 0, 6.5)
+    S.block(-1, 0, -3, "stone")      # occupied cell on the second path
+    S.block(1, -1, -3, "water")      # water below the cell: no snow on water
+    g1 = S.summon("snow_golem", -3.5, 0, 0.5, f"{P},NoAI:1b,Silent:1b,Invulnerable:1b", tick=1)
+    g2 = S.summon("snow_golem", -3.5, 0, -2.5, f"{P},NoAI:1b,Silent:1b,Invulnerable:1b", tick=1)
+    for k in range(1, 8):
+        S.cmd("tp %s %f %f %f" % (U(g1), *S.abs(-3.5 + k, 0, 0.5)), tick=1 + 2 * k)
+        S.cmd("tp %s %f %f %f" % (U(g2), *S.abs(-3.5 + k, 0, -2.5)), tick=1 + 2 * k)
+    cells = [(x, 0, 0) for x in range(-4, 4)] + [(x, 0, -3) for x in range(-4, 4)]
+    for i, (x, y, z) in enumerate(cells):
+        p = probe(S, i % 16, z=6.5 + i // 16)
+        store(S, p, 24, "if block %d %d %d minecraft:snow" % S.abs(x, y, z), how="success")
+
+
 def biom09_powder_snow_freeze(S):
     """BIOM-09. Entities inside powder snow: a NoAI cow and two survival bots (one with a leather helmet, which makes it
     freeze immune). `TicksFrozen` and `Health` every tick for 200 ticks (freezing damage starts at 140 frozen ticks and
@@ -621,6 +667,8 @@ SCENARIOS = [
     ("biom02d_fire_rain", biom02d_fire_rain, 255),
     ("biom02h_snow_golem_series", biom02h_snow_golem_series, 100),
     ("biom09_powder_snow_freeze", biom09_powder_snow_freeze, 200),
+    ("biom09_ice_snow_runtime", biom09_ice_snow_runtime, 44),
+    ("biom09_snow_golem_trail", biom09_snow_golem_trail, 28),
     ("data07_biome_packets", data07_biome_packets, 18),
     ("data15_tag_pack_reload", data15_tag_pack_reload, 56),
 ]
