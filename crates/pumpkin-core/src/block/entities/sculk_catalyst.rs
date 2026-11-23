@@ -111,16 +111,9 @@ impl GameEventListener for SculkCatalystBlockEntity {
         if living.experience_consumed.load(Ordering::Relaxed) {
             return true;
         }
-        // vanilla `LivingEntity.getExperienceReward`: players always, others only after a recent player hit
-        let rewards_experience = source.get_player().is_some()
-            || (living.last_hurt_by_player_memory_time.load(Ordering::Relaxed) > 0
-                && world.level_info.load().game_rules.mob_drops
-                && source.should_drop_experience());
-        let experience = if rewards_experience {
-            source.get_experience_reward(None)
-        } else {
-            0
-        };
+        // vanilla `getExperienceReward(level, lastDamageSource.getEntity())`: no recent-player-hit rule here (that one
+        // belongs to `dropExperience`)
+        let experience = source.get_experience_reward(None);
         if source.should_drop_experience() && experience > 0 {
             let pos = BlockPos::floored_v(Vector3::new(
                 source_position.x,
