@@ -27,6 +27,10 @@ pub struct MeleeAttackGoal {
     last_target_position: Option<Vector3<f64>>,
     gate: Option<MobFilter>,
     attack: Option<fn(&dyn Mob, &dyn EntityBase)>,
+    /// Vanilla `ATTACK_COOLING_DOWN` set by another behaviour: no attack while it is above zero (warden sonic boom).
+    blocked_while: Option<std::sync::Arc<std::sync::atomic::AtomicI32>>,
+    /// Does not start while this counter is above zero (a brain walk target takes a few ticks to become a path).
+    start_delay: Option<std::sync::Arc<std::sync::atomic::AtomicI32>>,
 }
 
 impl MeleeAttackGoal {
@@ -45,6 +49,8 @@ impl MeleeAttackGoal {
             last_target_position: None,
             gate: None,
             attack: None,
+            blocked_while: None,
+            start_delay: None,
         }
     }
 
@@ -59,6 +65,20 @@ impl MeleeAttackGoal {
     #[must_use]
     pub const fn performing(mut self, attack: fn(&dyn Mob, &dyn EntityBase)) -> Self {
         self.attack = Some(attack);
+        self
+    }
+
+    /// No attack while `counter` is above zero (the goal keeps walking).
+    #[must_use]
+    pub fn blocked_while(mut self, counter: std::sync::Arc<std::sync::atomic::AtomicI32>) -> Self {
+        self.blocked_while = Some(counter);
+        self
+    }
+
+    /// Does not start while `counter` is above zero.
+    #[must_use]
+    pub fn start_delayed_while(mut self, counter: std::sync::Arc<std::sync::atomic::AtomicI32>) -> Self {
+        self.start_delay = Some(counter);
         self
     }
 
@@ -85,6 +105,13 @@ impl MeleeAttackGoal {
 impl Goal for MeleeAttackGoal {
     fn can_start(&mut self, mob: &dyn Mob) -> bool {
         if self.gate.is_some_and(|gate| !gate(mob)) {
+            return false;
+        }
+        if self
+            .start_delay
+            .as_ref()
+            .is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed) > 0)
+        {
             return false;
         }
         let time = mob.get_entity().world.load().get_world_age();
@@ -233,7 +260,12 @@ impl Goal for MeleeAttackGoal {
 
         self.cooldown = (self.cooldown - 1).max(0);
 
+        let blocked = self
+            .blocked_while
+            .as_ref()
+            .is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed) > 0);
         if self.cooldown <= 0
+            && !blocked
             && mob.is_in_attack_range(target.as_ref())
             && mob.has_line_of_sight(target.get_entity())
         {

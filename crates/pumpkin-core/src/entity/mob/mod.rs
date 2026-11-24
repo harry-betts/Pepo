@@ -482,7 +482,7 @@ impl MobEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .tick();
 
-        if (tick_count + entity_id) % 2 != 0 && tick_count > 1 {
+        if (tick_count + entity_id) % 2 != 0 && tick_count > 1 && !mob.selects_goals_every_tick() {
             GoalSelector::tick_goals(&self.target_selector, mob, false);
             GoalSelector::tick_goals(&self.goals_selector, mob, false);
         } else {
@@ -1625,6 +1625,12 @@ pub trait Mob: EntityBase + Send + Sync {
         75.0
     }
 
+    /// Mobs whose vanilla AI is a `Brain` (warden): the brain runs every tick, there is no
+    /// `(tickCount + id) % 2` gate on starting behaviours.
+    fn selects_goals_every_tick(&self) -> bool {
+        false
+    }
+
     fn ticks_look_control(&self) -> bool {
         true
     }
@@ -1922,6 +1928,11 @@ pub trait Mob: EntityBase + Send + Sync {
     fn mob_on_flap(&self) {}
 
     /// See [`EntityBase::play_step_sound`].
+    /// Vanilla `Entity.dampensVibrations` (warden).
+    fn mob_dampens_vibrations(&self) -> bool {
+        false
+    }
+
     fn mob_next_step(&self) -> f32 {
         self.get_entity().default_next_step()
     }
@@ -2996,6 +3007,10 @@ impl<T: Mob + Send + 'static> EntityBase for T {
 
     fn sound_source(&self) -> SoundCategory {
         self.mob_sound_source()
+    }
+
+    fn dampens_vibrations(&self) -> bool {
+        self.mob_dampens_vibrations()
     }
 
     fn next_step(&self) -> f32 {
