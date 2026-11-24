@@ -27,7 +27,7 @@ impl LlamaSpitEntity {
             owner: ProjectileOwner::none(),
             collides_with_projectiles: false,
             has_hit: AtomicBool::new(false),
-            gravity: LLAMA_SPIT_GRAVITY,
+            gravity: 0.0,
         };
 
         Self { thrown }
@@ -49,7 +49,7 @@ impl LlamaSpitEntity {
             owner: ProjectileOwner::new(Some(shooter)),
             collides_with_projectiles: false,
             has_hit: AtomicBool::new(false),
-            gravity: LLAMA_SPIT_GRAVITY,
+            gravity: 0.0,
         };
 
         Self { thrown }
@@ -66,7 +66,19 @@ impl EntityBase for LlamaSpitEntity {
             self.get_entity().remove();
             return;
         }
-        self.thrown.process_tick(caller);
+        // vanilla `LlamaSpit.tick`: move with the current delta first (hit scan over that move), only then drag 0.99 and gravity
+        // 0.06 for the next tick; the generic tick therefore runs without gravity and with inertia 1
+        self.thrown.process_tick_with_inertia(caller, Some(1.0));
+        let entity = self.get_entity();
+        if entity.is_alive() {
+            let mut velocity = entity.velocity.load();
+            let drag = f64::from(0.99_f32);
+            velocity = velocity.multiply(drag, drag, drag);
+            if !entity.has_no_gravity() {
+                velocity.y -= LLAMA_SPIT_GRAVITY;
+            }
+            entity.velocity.store(velocity);
+        }
     }
 
     fn get_entity(&self) -> &Entity {
