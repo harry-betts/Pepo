@@ -20,6 +20,17 @@ TYPES = [t for t in sorted(KEYS) if KEYS[t] is not None and t not in SKIP]
 IGNORE = {"UUID"}
 EXTRA = {"area_effect_cloud": "", "falling_block": 'BlockState:{Name:"minecraft:stone"}'}
 CHUNK = 34
+D119 = "D119: random draw at creation or clock phase of the first tick (entity NBT zoo)"
+D118 = "D118: inert minecart spawner / command block, magma cube attack attribute holds size + 2"
+KNOWN = {
+    ("armadillo", "scute_time"): D119, ("axolotl", "Variant"): D119, ("chicken", "EggLayTime"): D119,
+    ("copper_golem", "next_weather_age"): D119, ("turtle", "home_pos"): D119, ("villager", "LastGossipDecay"): D119,
+    ("zombie_villager", "VillagerData"): D119, ("magma_cube", "attributes"): D118,
+    **{(t, k): D119 for t in ("drowned", "zombie", "zombie_nautilus", "husk", "zombie_villager", "skeleton", "stray", "parched", "bogged", "wither_skeleton", "phantom")
+       for k in ("Fire", "HurtTime", "Health")},
+    **{(t, k): D119 for t in ("horse", "zombie_horse", "skeleton_horse", "donkey", "mule", "nautilus", "zombie_nautilus", "camel", "llama", "trader_llama")
+       for k in ("Health", "attributes")},
+}
 
 
 def build_chunk(i):
@@ -34,7 +45,11 @@ def build_chunk(i):
             extra = EXTRA.get(t)
             nbt = "PersistenceRequired:1b,NoAI:1b,Silent:1b,NoGravity:1b" if extra is None else extra
             h = S.summon(t, x, 0, z, nbt, label=f"{t}_{S.idx}")
-            S.record(h, *[k for k in KEYS[t] if k not in IGNORE], mode="final")
+            keys = [k for k in KEYS[t] if k not in IGNORE]
+            S.record(h, *[k for k in keys if (t, k) not in KNOWN], mode="final")
+            for k in keys:
+                if (t, k) in KNOWN:
+                    S.record(h, k, mode="final", known=KNOWN[(t, k)])
     build.__doc__ = f"ENTITY-16: NBT zoo part {i}: types " + ", ".join(TYPES[i * CHUNK:(i + 1) * CHUNK])
     return build
 

@@ -327,6 +327,7 @@ impl EntityBase for ItemFrameEntity {
         self.facing.store(facing, Ordering::Relaxed);
         // The spawn packet's data field carries the frame's direction.
         self.entity.data.store(i32::from(facing), Ordering::Relaxed);
+        self.recalculate_hanging_position();
         self.item_drop_chance
             .store(nbt.get_float("ItemDropChance").unwrap_or(1.0));
         self.invisible.store(
@@ -335,6 +336,33 @@ impl EntityBase for ItemFrameEntity {
         );
         self.fixed
             .store(nbt.get_bool("Fixed").unwrap_or(false), Ordering::Relaxed);
+    }
+
+    fn recalculate_hanging_position(&self) {
+        let facing = self.facing.load(Ordering::Relaxed);
+        // vanilla `HangingEntity.recalculateBoundingBox`: the frame sits 1/32 of a block off the wall it hangs on, and its
+        // pitch is +-90 on the vertical axes (`Direction` indices: 0 down, 1 up, 2..5 horizontal)
+        {
+            let cell = self.entity.block_pos.load();
+            let (nx, ny, nz) = match facing {
+                0 => (0.0, -1.0, 0.0),
+                1 => (0.0, 1.0, 0.0),
+                2 => (0.0, 0.0, -1.0),
+                3 => (0.0, 0.0, 1.0),
+                4 => (-1.0, 0.0, 0.0),
+                _ => (1.0, 0.0, 0.0),
+            };
+            self.entity.set_pos(Vector3::new(
+                f64::from(cell.0.x) + 0.5 - nx * 0.46875,
+                f64::from(cell.0.y) + 0.5 - ny * 0.46875,
+                f64::from(cell.0.z) + 0.5 - nz * 0.46875,
+            ));
+            match facing {
+                0 => self.entity.pitch.store(90.0),
+                1 => self.entity.pitch.store(-90.0),
+                _ => {}
+            }
+        }
     }
 
     fn get_entity(&self) -> &Entity {

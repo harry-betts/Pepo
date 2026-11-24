@@ -680,6 +680,11 @@ impl Mob for WanderingTraderEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
+        // vanilla `AgeableMob.addAdditionalSaveData` (a trader never ages) and `WanderingTrader`'s `Inventory` list
+        nbt.put_int("Age", self.get_age().max(0));
+        nbt.put_int("ForcedAge", self.ageable_data.forced_age.load(Ordering::Relaxed));
+        nbt.put_bool("AgeLocked", self.is_age_locked());
+        nbt.put_list("Inventory", Vec::new());
         nbt.put_int("DespawnDelay", self.despawn_delay.load(Ordering::Relaxed));
         let wander_target = *self
             .wander_target

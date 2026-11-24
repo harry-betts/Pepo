@@ -361,21 +361,12 @@ fn get_raider_has_raid(entity: &dyn EntityBase) -> Option<bool> {
         .map(crate::entity::mob::raider::Raider::has_active_raid)
 }
 
-fn get_fishing_hook_in_open_water(entity: &dyn EntityBase, world: Option<&World>) -> Option<bool> {
-    if entity.get_entity().entity_type.id != pumpkin_data::entity::EntityType::FISHING_BOBBER.id {
-        return None;
-    }
-    let Some(world) = world else {
-        return Some(true);
-    };
-    let pos = BlockPos::containing(
-        entity.get_entity().pos.load().x,
-        entity.get_entity().pos.load().y,
-        entity.get_entity().pos.load().z,
-    );
-    let state = world.get_block_state(&pos);
-    let block = state.id.to_block();
-    Some(block == &pumpkin_data::Block::WATER)
+fn get_fishing_hook_in_open_water(entity: &dyn EntityBase, _world: Option<&World>) -> Option<bool> {
+    // vanilla `FishingHook.isOpenWaterFishing`
+    entity
+        .cast_any()
+        .downcast_ref::<crate::entity::projectile::fishing_bobber::FishingBobberEntity>()
+        .map(|hook| hook.open_water.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 pub(super) fn json_to_nbt(value: &Value) -> Option<NbtTag> {

@@ -60,6 +60,13 @@ pub fn update_rotation_towards_motion(entity: &Entity, delta: Vector3<f64>) {
     entity.set_rotation(yaw, pitch);
 }
 
+/// Vanilla `ThrowableItemProjectile` / `Fireball` `addAdditionalSaveData`: the shown stack under `Item`.
+pub fn write_item_key(nbt: &mut pumpkin_nbt::compound::NbtCompound, stack: &pumpkin_data::item_stack::ItemStack) {
+    let mut item = pumpkin_nbt::compound::NbtCompound::new();
+    stack.copy_with_count(1).write_item_stack(&mut item);
+    nbt.put_compound("Item", item);
+}
+
 pub fn is_projectile(entity_type: &EntityType) -> bool {
     *entity_type == EntityType::ARROW
         || *entity_type == EntityType::TRIDENT

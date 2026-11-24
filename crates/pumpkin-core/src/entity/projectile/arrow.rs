@@ -430,6 +430,11 @@ impl EntityBase for ArrowEntity {
             self.pierce_level.load(Ordering::Relaxed) as i8,
         );
         nbt.put_byte("pickup", self.pickup_rule().to_byte() as i8);
+        // vanilla `AbstractArrow.addAdditionalSaveData`: `SoundEvent` is the impact sound; `SpectralArrow` saves `Duration`
+        nbt.put_string("SoundEvent", "minecraft:entity.arrow.hit".to_string());
+        if self.entity.entity_type.id == EntityType::SPECTRAL_ARROW.id {
+            nbt.put_int("Duration", 200);
+        }
     }
 
     fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
@@ -732,6 +737,8 @@ impl EntityBase for ArrowEntity {
         let chunk_pos = entity.chunk_pos.load();
         world.broadcast_to_chunk(chunk_pos, &packet);
 
+        // vanilla clips a zero-length move to a miss (`Level.clip`, `AABB.clip`): a motionless arrow never hits
+        let moving = velocity.x != 0.0 || velocity.y != 0.0 || velocity.z != 0.0;
         // Check for collisions using raycasting
         let search_box = BoundingBox::new(
             Vector3::new(
@@ -754,7 +761,8 @@ impl EntityBase for ArrowEntity {
         let (block_cols, block_positions) =
             world.get_block_collisions(search_box, self.get_entity());
         for (idx, bb) in block_cols.iter().enumerate() {
-            if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, bb)
+            if moving
+                && let Some(t) = calculate_ray_intersection(&start_pos, &velocity, bb)
                 && t < closest_t
             {
                 closest_t = t;
@@ -794,7 +802,8 @@ impl EntityBase for ArrowEntity {
                 .bounding_box
                 .load()
                 .expand(margin, margin, margin);
-            if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
+            if moving
+                && let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
                 && t < closest_t
             {
                 closest_t = t;

@@ -82,6 +82,7 @@ impl EntityBase for WitherSkullEntity {
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_bool("dangerous", self.is_dangerous());
+        nbt.put_double("acceleration_power", crate::entity::projectile::fireball::INITIAL_ACCELERATION_POWER);
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {

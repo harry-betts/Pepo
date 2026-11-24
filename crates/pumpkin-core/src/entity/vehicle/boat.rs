@@ -9,6 +9,7 @@ use crate::server::Server;
 
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::tag::Taggable;
 use pumpkin_protocol::java::client::play::Metadata;
 
 use pumpkin_data::Block;
@@ -351,12 +352,21 @@ impl EntityBase for BoatEntity {
         &self.vehicle.entity
     }
 
+    /// Vanilla `AbstractChestBoat.addAdditionalSaveData`: the (here always empty) `Items` list.
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        let name = self.vehicle.entity.entity_type.resource_name;
+        if name.ends_with("_chest_boat") || name.ends_with("_chest_raft") {
+            nbt.put_list("Items", Vec::new());
+        }
+    }
+
     fn get_living_entity(&self) -> Option<&LivingEntity> {
         None
     }
 
     fn get_gravity(&self) -> f64 {
-        Self::DEFAULT_GRAVITY
+        // vanilla `Entity.getGravity`: 0 with `NoGravity`
+        if self.vehicle.entity.has_no_gravity() { 0.0 } else { Self::DEFAULT_GRAVITY }
     }
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
@@ -387,12 +397,55 @@ impl EntityBase for BoatEntity {
         }
 
         // vanilla `AbstractBoat.tick`: every pushable entity in the box inflated by (0.2, -0.01, 0.2) is pushed apart
-        // (`this.push(entity)`; mob boarding is not modelled)
+        // (`this.push(entity)`), except that a living entity narrower than the boat boards it when the boat has a free seat
+        // and is not steered by a player (`startRiding`, refused for 60 ticks after a dismount: nothing is pushed then)
         let own_id = self.vehicle.entity.entity_id;
         let push_box = self.vehicle.entity.bounding_box.load().expand(0.200_000_002_98, -0.009_999_999_776_482_582, 0.200_000_002_98);
-        for other in self.vehicle.entity.world.load().get_all_at_box(&push_box) {
+        let world = self.vehicle.entity.world.load();
+        for other in world.get_all_at_box(&push_box) {
             if other.get_entity().entity_id == own_id || other.is_spectator() || !other.is_pushable() {
                 continue;
+            }
+            let controlled_by_player = self
+                .vehicle
+                .entity
+                .passengers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .any(|p| p.get_player().is_some());
+            let other_entity = other.get_entity();
+            if !controlled_by_player {
+                let (seats_used, is_passenger_here) = {
+                    let passengers = self
+                        .vehicle
+                        .entity
+                        .passengers
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    (
+                        passengers.len(),
+                        passengers.iter().any(|p| p.get_entity().entity_id == other_entity.entity_id),
+                    )
+                };
+                if is_passenger_here {
+                    continue;
+                }
+                if seats_used < 2
+                    && !other_entity.has_vehicle()
+                    && other_entity.entity_dimension.load().width < self.vehicle.entity.entity_dimension.load().width
+                    && other.get_living_entity().is_some()
+                    && !other_entity
+                        .entity_type
+                        .has_tag(&pumpkin_data::tag::EntityType::MINECRAFT_CANNOT_BE_PUSHED_ONTO_BOATS)
+                {
+                    if !other_entity.is_sneaking() && other_entity.riding_cooldown.load(Ordering::Relaxed) <= 0 {
+                        if let Some(vehicle) = world.get_entity_by_id(own_id) {
+                            self.vehicle.entity.add_passenger(vehicle, other.clone());
+                        }
+                    }
+                    continue;
+                }
             }
             caller.push(other.as_ref());
         }

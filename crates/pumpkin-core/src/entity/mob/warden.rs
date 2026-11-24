@@ -502,6 +502,51 @@ impl Mob for WardenEntity {
         self.mob_entity.try_attack(entity, target)
     }
 
+    /// Vanilla `Warden.addAdditionalSaveData`: `anger` (`AngerManagement.codec`: the suspects) and `listener`
+    /// (`VibrationSystem.Data.CODEC`: pending vibration `selector` and `event_delay`).
+    fn mob_write_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
+        let suspects = self.suspects.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !suspects.is_empty() {
+            let list: Vec<NbtTag> = suspects
+                .iter()
+                .map(|(uuid, anger)| {
+                    let mut suspect = NbtCompound::new();
+                    suspect.put_uuid("uuid", *uuid);
+                    suspect.put_int("anger", *anger);
+                    NbtTag::Compound(suspect)
+                })
+                .collect();
+            let mut anger = NbtCompound::new();
+            anger.put_list("suspects", list);
+            nbt.put_compound("anger", anger);
+        }
+        drop(suspects);
+        let mut selector = NbtCompound::new();
+        selector.put_long("tick", -1);
+        let mut listener = NbtCompound::new();
+        listener.put_compound("selector", selector);
+        listener.put_int("event_delay", 0);
+        nbt.put_compound("listener", listener);
+    }
+
+    fn mob_read_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(list) = nbt
+            .get_compound("anger")
+            .and_then(|anger| anger.get_list("suspects"))
+        {
+            let mut suspects = self.suspects.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            suspects.clear();
+            for tag in list {
+                if let Some(c) = tag.extract_compound()
+                    && let Some(uuid) = c.get_uuid("uuid")
+                {
+                    suspects.insert(uuid, c.get_int("anger").unwrap_or(0).clamp(0, MAX_ANGER));
+                }
+            }
+        }
+    }
+
     fn mob_is_pushable(&self) -> bool {
         let pose = self.mob_entity.living_entity.entity.pose.load();
         pose != EntityPose::Digging

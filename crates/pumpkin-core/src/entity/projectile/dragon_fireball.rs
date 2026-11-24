@@ -52,6 +52,10 @@ impl EntityBase for DragonFireballEntity {
         Some(&self.thrown.owner)
     }
 
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        nbt.put_double("acceleration_power", INITIAL_ACCELERATION_POWER);
+    }
+
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         // vanilla `SmallFireball`/`DragonFireball` are `AbstractHurtingProjectile`s (acceleration 0.1, inertia 0.95)
         self.thrown.process_hurting_tick(

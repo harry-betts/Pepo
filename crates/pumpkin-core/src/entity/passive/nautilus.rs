@@ -267,6 +267,8 @@ impl Mob for NautilusEntity {
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_bool("IsTame", self.is_tame.load(Ordering::Relaxed));
+        // vanilla `TamableAnimal.addAdditionalSaveData` (nautilus has no sit command): `Sitting`
+        nbt.put_bool("Sitting", false);
         nbt.put_int("DashCooldown", self.dash_cooldown.load(Ordering::Relaxed));
         if let Some(owner) = self.owner.load() {
             nbt.put_uuid("Owner", owner);

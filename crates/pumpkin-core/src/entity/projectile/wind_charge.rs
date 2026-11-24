@@ -142,6 +142,10 @@ impl EntityBase for WindChargeEntity {
         Some(&self.thrown_item_entity.owner)
     }
 
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        nbt.put_double("acceleration_power", ACCELERATION_POWER);
+    }
+
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         // Vanilla `AbstractHurtingProjectile.applyInertia`: `delta = (delta + delta.normalize() * accelerationPower) * inertia`
         // with the default `accelerationPower` 0.1 and the wind charge inertia (and liquid inertia) of 1.0, so a wind charge

@@ -201,6 +201,10 @@ impl EntityBase for FireballEntity {
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_double("acceleration_power", self.get_acceleration_power());
+        crate::entity::projectile::write_item_key(
+            nbt,
+            &self.item_stack.read().unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
         // vanilla `LargeFireball`: `putByte("ExplosionPower", (byte) explosionPower)`
         nbt.put_byte("ExplosionPower", self.get_explosion_power() as i8);
     }
@@ -234,6 +238,8 @@ impl EntityBase for FireballEntity {
         // vanilla `LargeFireball` is an `AbstractHurtingProjectile`: inertia 0.95 (0.8 in water), no second 0.99 drag
         self.thrown
             .process_hurting_tick(caller, self.get_acceleration_power(), AIR_INERTIA);
+        // vanilla `AbstractHurtingProjectile.tick` (`shouldBurn`): `igniteForSeconds(1)` after the base tick
+        self.get_entity().fire_ticks.store(20, Ordering::Relaxed);
     }
 
     fn get_entity(&self) -> &Entity {

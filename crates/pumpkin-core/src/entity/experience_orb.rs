@@ -334,7 +334,7 @@ impl EntityBase for ExperienceOrbEntity {
             velo.x *= f64::from(0.99_f32);
             velo.y = (velo.y + f64::from(5.0e-4_f32)).min(f64::from(0.06_f32));
             velo.z *= f64::from(0.99_f32);
-        } else if !no_physics {
+        } else if !no_physics && !entity.has_no_gravity() {
             velo.y -= self.get_gravity();
         }
 

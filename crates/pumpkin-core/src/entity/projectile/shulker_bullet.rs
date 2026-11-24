@@ -280,6 +280,29 @@ impl EntityBase for ShulkerBulletEntity {
         &self.entity
     }
 
+    /// Vanilla `ShulkerBullet.addAdditionalSaveData`: `Steps` and the steering deltas (`TXD`, `TYD`, `TZD`).
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        nbt.put_int("Steps", self.flight_steps.load(Ordering::Relaxed));
+        nbt.put_double("TXD", self.target_delta_x.load());
+        nbt.put_double("TYD", self.target_delta_y.load());
+        nbt.put_double("TZD", self.target_delta_z.load());
+    }
+
+    fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(steps) = nbt.get_int("Steps") {
+            self.flight_steps.store(steps, Ordering::Relaxed);
+        }
+        if let Some(v) = nbt.get_double("TXD") {
+            self.target_delta_x.store(v);
+        }
+        if let Some(v) = nbt.get_double("TYD") {
+            self.target_delta_y.store(v);
+        }
+        if let Some(v) = nbt.get_double("TZD") {
+            self.target_delta_z.store(v);
+        }
+    }
+
     fn get_living_entity(&self) -> Option<&crate::entity::living::LivingEntity> {
         None
     }
@@ -406,9 +429,11 @@ impl EntityBase for ShulkerBulletEntity {
             entity.velocity.store(vel);
         } else {
             // No live target – apply gravity and drift
-            let mut vel = entity.velocity.load();
-            vel.y -= 0.04;
-            entity.velocity.store(vel);
+            if !entity.has_no_gravity() {
+                let mut vel = entity.velocity.load();
+                vel.y -= 0.04;
+                entity.velocity.store(vel);
+            }
         }
 
         let vel = entity.velocity.load();

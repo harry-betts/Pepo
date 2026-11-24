@@ -46,6 +46,10 @@ impl EntityBase for SnowballEntity {
         Some(&self.thrown.owner)
     }
 
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        crate::entity::projectile::write_item_key(nbt, &pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::SNOWBALL));
+    }
+
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         self.thrown.process_tick(caller);
     }

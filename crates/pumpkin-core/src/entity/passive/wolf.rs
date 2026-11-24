@@ -85,6 +85,20 @@ impl WolfEntity {
             ageable_data: crate::entity::ageable::AgeableData::default(),
             neutral_data: NeutralData::default(),
         };
+        // vanilla `Wolf.<init>` -> `setTame(false)` -> `applyTamingSideEffects`: a wild wolf's max health instance is 8
+        wolf.mob_entity
+            .living_entity
+            .set_attribute_base(&pumpkin_data::attributes::Attributes::MAX_HEALTH, 8.0);
+        if let Some(instance) = wolf
+            .mob_entity
+            .living_entity
+            .attributes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_mut(&pumpkin_data::attributes::Attributes::MAX_HEALTH.id)
+        {
+            instance.touched = true;
+        }
         let mob_arc = Arc::new(wolf);
         let mob_weak: Weak<dyn Mob> = {
             let mob_arc: Arc<dyn Mob> = mob_arc.clone();
