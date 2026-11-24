@@ -248,6 +248,14 @@
   "MOB-29f": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
   "MOB-29g": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
   "MOB-29h": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
-  "ITMS-02": "verified 2026-11-24 batch 12: buckets and bottles (itms02_buckets_and_bottles), fish/axolotl/tadpole buckets and goat milking (itms02_fish_buckets_and_milking, tropical variant D1), powder snow / fluid placement probes (live_l3_blocks), live_items bucket_fill_empty; no dolphin bucket exists in vanilla"
+  "ITMS-02": "verified 2026-11-24 batch 12: buckets and bottles (itms02_buckets_and_bottles), fish/axolotl/tadpole buckets and goat milking (itms02_fish_buckets_and_milking, tropical variant D1), powder snow / fluid placement probes (live_l3_blocks), live_items bucket_fill_empty; no dolphin bucket exists in vanilla",
+  "MOB-23b": "verified 2026-11-24 (mobs agent): hive release/nectar/honey level (mob23_hive_release_day, live_l3_mobs_e)",
+  "MOB-23d": "verified 2026-11-24 (mobs agent): hive rain keeps bees in (mob23_hive_rain)",
+  "MOB-23e": "verified 2026-11-24 (mobs agent): campfire calms hive (mob23_hive_release_day)",
+  "MOB-24e": "verified 2026-11-24 (mobs agent): copper golem states/oxidation/wax/scrape (mob24e_copper_golem_states, live_mobs_a)",
+  "MOB-26a": "verified 2026-11-24 (mobs agent): villager profession zoo (mob26a_26c_profession_and_bed_zoo)",
+  "MOB-26c": "verified 2026-11-24 (mobs agent): villager bed claim (same zoo)",
+  "MOB-11e": "verified 2026-11-24 (mobs agent): wither block destruction (mob11e_wither_blocks)",
+  "MOB-11g": "verified 2026-11-24 (mobs agent): wither build / death bar star (mob11g_wither_build, mob11f_11g)"
  }
 }
