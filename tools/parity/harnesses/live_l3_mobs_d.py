@@ -272,7 +272,7 @@ def mob29d_drop_chance_zoo(S):
         cz = 4 + 12 * (i // 13)
         S.fill(cx - 3, 0, cz - 4, cx + 3, 5, cz + 4, "stone")
         S.fill(cx - 2, 0, cz - 3, cx + 2, 5, cz + 3, "air")
-        b = S.bot(f"C{i}", cx + 0.5, 0, cz - 2.5, yaw=0)
+        b = S.bot(f"C{i}", cx + 0.5, 0, cz - 6.5, yaw=0)   # outside the bay: a bot inside would pick the drops up (random scatter)
         tough(S, [b])
         ex = ("," + extra) if extra else ""
         pa = S.summon(t, cx - 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '1.0'}{ex}")
