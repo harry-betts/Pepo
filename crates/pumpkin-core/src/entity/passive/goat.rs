@@ -219,7 +219,6 @@ impl Mob for GoatEntity {
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
         let item = item_stack.get_item();
         if item == &Item::BUCKET && !self.is_baby() {
-            item_stack.decrement_unless_creative(player.gamemode.load(), 1);
             let entity = self.get_entity();
             let world = entity.world.load();
             let sound = if self.is_screaming() {
@@ -227,7 +226,9 @@ impl Mob for GoatEntity {
             } else {
                 Sound::EntityGoatMilk
             };
-            world.play_sound(sound, SoundCategory::Neutral, &entity.pos.load());
+            // vanilla `Goat.mobInteract`: `player.playSound(..)` (the other players hear it) and the bucket becomes a milk bucket
+            world.play_sound_expect(player, sound, SoundCategory::Players, &player.position());
+            crate::item::items::bucket::fill_bucket_stack(item_stack, player, &Item::MILK_BUCKET);
             return true;
         }
 
