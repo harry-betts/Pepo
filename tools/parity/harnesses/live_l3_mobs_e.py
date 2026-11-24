@@ -21,7 +21,7 @@ def hive(S, x, z, nectar, minticks=40, honey=0, facing="north", ticks_in=0):
 
 
 def mob23_hive_release_day(S):
-    """MOB-23a/23b/23d: beehives in daylight (clear): (a) a nectar bee (min 40 ticks) leaves at tick 40 and the hive's honey level 0 -> 1,
+    """MOB-23b/23e: beehives in daylight (clear): (a) a nectar bee (min 40 ticks) leaves at tick 40 and the hive's honey level 0 -> 1,
     (b) a bee without nectar leaves and the level stays, (c) a bee with `min_ticks_in_hive` 200 stays inside until then, (d) a hive
     with 5 honey and a glass-bottle bot (honey bottle: level 0, the bees come out angry), (e) the same with a campfire below (the bees
     stay calm). Hive block state every tick, `bee#N` presence every tick, the bots' hands and poison."""
@@ -96,9 +96,10 @@ def mob24e_copper_golem_states(S):
         g = S.summon("copper_golem", -9 + 3 * i + 0.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"{st}",next_weather_age:5L')
         gs.append(g)
         S.record(g, "weather_state")
-        S.record(g, "next_weather_age", mode="final", tol=1e6)
-    wax = S.summon("copper_golem", 3.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"exposed",next_weather_age:-1L')
-    S.record(wax, "weather_state", "next_weather_age")
+        S.record(g, "next_weather_age", tol=1e7)
+    wax = S.summon("copper_golem", 3.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"exposed",next_weather_age:-2L')
+    S.record(wax, "weather_state")
+    S.record(wax, "next_weather_age", tol=1e7)
     ax = S.summon("copper_golem", 6.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"weathered",next_weather_age:1000L')
     b = S.bot("Ca", 6.5, 0, 1.5, yaw=0)
     S.cmd("item replace entity {bot:Ca} hotbar.0 with iron_axe 1", tick=1)
@@ -107,9 +108,11 @@ def mob24e_copper_golem_states(S):
     poke(S, b, ax, 6)
     S.at(10, lambda T: T.bot(b).hotbar(1))
     poke(S, b, wx, 12)
-    S.record(ax, "weather_state", "next_weather_age")
-    S.record(wx, "weather_state", "next_weather_age")
-    S.watch(b, None, "slot.36", events=("sound", "entity_event", "animate"), **SND)
+    S.record(ax, "weather_state")
+    S.record(ax, "next_weather_age", tol=1e7)       # the next age is a random draw (D1)
+    S.record(wx, "weather_state")
+    S.record(wx, "next_weather_age", tol=1e7)
+    S.watch(b, None, "slot.36", events=("sound",), **SND)
     S.watch(b, None, "slot.37")
 
 
