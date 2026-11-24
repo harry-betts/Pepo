@@ -6,13 +6,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
+from live_mobs import uuid_ints  # noqa: E402
 from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, eq, floor, give, hit, lanes, poke, tough, watcher)  # noqa: E402,F401
 
 NAME = "live_l3_mobs_b"
 AREA = "L3 mob traces set B (round 5): elder guardian, trader, armadillo, snow/iron golem, piglin pick-up (live, bot)"
 
 D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
-B43 = "B43: the wandering trader starts drinking its invisibility potion ~32 ticks later on vanilla (effect at tick 65 vs 33): trigger not found"
+B43 = "D121: vanilla UseItemGoal timing of the trader drinks is not stable (a second 32 tick drink in some populations: same config exact in one scenario, 32 ticks late in another)"
 
 
 def probe(S, label, x=-14.5):
@@ -56,6 +57,71 @@ def mob27_trader_despawn_potions(S):
     S.cmd("time set 6000", tick=150)
     d = S.summon("wandering_trader", 16.5, 0, 3.5, f'{P},{FACE},DespawnDelay:6000,active_effects:[{{id:"minecraft:invisibility",duration:1000}}]')
     S.record(d, "active_effects", "equipment", mode="shift", shift=2, known=B43)
+
+
+def mob14b_warden_dig_summon(S):
+    """MOB-14b/14c (B2): a `/summon` with NBT skips `finalizeSpawn`, so the warden has no `dig_cooldown` memory: with no target and
+    nobody near it takes the DIG activity at once (pose DIGGING from tick 3, discarded after the 100 tick animation). A second warden
+    with the memory (`Brain.memories`, ttl 1200) and a third one with an anger entry for a distant bot (it is angry, so it does not
+    dig) stay. Pose every tick, presence every tick."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    w = watcher(S, 0.5, -6.5, "Wd")
+    a = S.summon("warden", -12.5, 0, 12.5, f"{P},{FACE}")
+    S.watch(w, a, "meta.DATA_POSE")
+    S.watch(w, a, "present")
+    b = S.summon("warden", 0.5, 0, 12.5, f'{P},{FACE},Brain:{{memories:{{"minecraft:dig_cooldown":{{value:{{}},ttl:1200L}}}}}}')
+    S.watch(w, b, "meta.DATA_POSE")
+    S.watch(w, b, "present")
+
+
+SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed"))
+D1_SNIFF = ("D1: the warden's first sensor scan is random (`Sensor.timeToTick = nextInt(scanRate)`): a vanilla warden near a player may "
+            "sniff (pose SNIFFING 84 ticks, +35 anger, listening sound) from tick 1..20 on; Pumpkin sniffs from tick 20")
+D1_AMBIENT = "D1: warden ambient sounds (`entity.warden.angry/agitated/ambient`) follow the random `ambientSoundTime` draw"
+D_STEP = ("D122: the vanilla warden's first step after a new brain walk target comes 17 or 18 ticks after the hit (identical scenario, two "
+          "runs: steps at 17/21/25 and 18/22), and its final position differs by float noise (z 14.4999 vs 14.5) which moves the `floor` of the "
+          "sonic boom particle count; Pumpkin's path starts 3 ticks after the target at a fixed phase")
+WARDEN_EV = [("entity.warden.step", D_STEP), ("level_particles", D_STEP), ("entity.warden.listening_angry", D1_SNIFF), ("entity.warden.sniff", D1_SNIFF), ("entity.warden.angry", D1_AMBIENT), ("entity.warden.agitated", D1_AMBIENT),
+             ("entity.warden.ambient", D1_AMBIENT)]
+WARDEN_BRAIN = 'Brain:{memories:{"minecraft:dig_cooldown":{value:{},ttl:1200L}}}'
+
+
+def mob14d_warden_sonic_boom_trace(S):
+    """MOB-14d/14b: a warden behind a glass wall (it cannot melee) that is hurt by the bot (`/damage ... by`: anger 100, direct hit:
+    the attack target is set at once and the sonic boom cooldown becomes 200 ticks): after the cooldown it charges (entity event
+    62, charge sound), 34 ticks later booms (particles, sound, 10 damage that ignores armor, knockback) and repeats every 100 ticks
+    (60 behaviour + 40 cooldown). Warden pose, `@target`, bot health, sound / entity_event / level_particles packets every tick."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    S.fill(-8, 0, 5, 8, 3, 5, "glass")
+    bot = S.bot("Sb", 0.5, 0, 0.5, yaw=0)
+    S.cmd("effect give {bot:Sb} resistance 3000 1 true", tick=1)
+    wd = S.summon("warden", 0.5, 0, 10.5, f"{P},{FACE},{WARDEN_BRAIN}")
+    S.cmd(f"damage {dash(wd)} 1 minecraft:player_attack by {{bot:Sb}}", tick=8)
+    S.watch(bot, None, "health", events=("sound", "entity_event", "level_particles", "damage_event"), event_known=WARDEN_EV, **SND)
+    S.watch(bot, wd, "meta.DATA_POSE", known=D1_SNIFF, **SND)
+    S.record(wd, "@target", mode="seq")
+
+
+def mob14a_warden_vibration_trace(S):
+    """MOB-14a/14g: a warden 12 blocks from a bot that places blocks (`BLOCK_PLACE` vibrations, frequency 2, delay = floor(distance)):
+    tendril clicks (entity event 61 + sound) 12 ticks after each accepted vibration, 40 tick vibration cooldown between them, the
+    anger +35 (listening sound; the second click makes it agitated, the 3rd..: listening_angry), disturbance location and walking
+    (INVESTIGATE). Pose, entity events, sounds and the warden position (`changed`)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    bot = S.bot("Wv", 0.5, 0, 0.5, yaw=0)
+    S.cmd("effect give {bot:Wv} resistance 3000 4 true", tick=1)
+    S.cmd("item replace entity {bot:Wv} hotbar.0 with stone 64", tick=1)
+    wd = S.summon("warden", 0.5, 0, 12.5, f"{P},{FACE},{WARDEN_BRAIN}")
+    for i, (x, z) in enumerate([(-1, 2), (0, 2), (1, 2), (-1, 3), (0, 3), (1, 3)]):
+        X, Y, Z = S.abs(x, -1, z)
+        S.at(10 + i * 14, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5),
+                                                      T.bot(bot).use_item_on(X, Y, Z, face=1)))
+    S.watch(bot, wd, "meta.DATA_POSE", known=D1_SNIFF, **SND)
+    S.watch(bot, None, events=("sound", "entity_event"), event_known=WARDEN_EV, event_shift=1, **SND)
+    S.watch(bot, wd, "pos", tol=1.5, mode="changed")
 
 
 def mob25c_armadillo(S):
@@ -131,6 +197,9 @@ def mob08d_piglin_pickup(S):
 
 
 SCENARIOS = [
+    ("mob14d_warden_sonic_boom_trace", mob14d_warden_sonic_boom_trace, 340),
+    ("mob14a_warden_vibration_trace", mob14a_warden_vibration_trace, 160),
+    ("mob14b_warden_dig_summon", mob14b_warden_dig_summon, 130),
     ("mob17c_elder_curse", mob17c_elder_curse, 2450),
     ("mob27_trader_despawn_potions", mob27_trader_despawn_potions, 300),
     ("mob25c_armadillo", mob25c_armadillo, 80),
