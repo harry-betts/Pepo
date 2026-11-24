@@ -4952,6 +4952,20 @@ impl EntityBase for LivingEntity {
                 server
                     .item_registry
                     .on_use_tick(item, caller, remaining_use_ticks);
+                // vanilla `ServerPlayer.updateUsingItem`: `USING_ITEM` fires on every tick of an item use
+                if let Some(player) = caller.get_player()
+                    && player.has_criterion_listeners("minecraft:using_item")
+                {
+                    let looking_at = player
+                        .get_target_entity(&player.world(), 128.0)
+                        .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name));
+                    player.trigger_advancement(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::UsingItem {
+                            item_id: item.item.registry_key.to_string(),
+                            looking_at,
+                        },
+                    );
+                }
             }
         }
 

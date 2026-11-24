@@ -1860,12 +1860,20 @@ pub trait Mob: EntityBase + Send + Sync {
             }
         }
 
+        let sheared_item_key = stack.item.registry_key;
         let _ = player.damage_item_stack(shears, 1);
         mob_entity.set_item_slot(&slot, ItemStack::EMPTY.clone());
         world.emit_game_event(GameEvent::Unequip.name(), entity.pos.load());
         world.emit_game_event(GameEvent::Shear.name(), entity.pos.load());
         entity.spawn_at_location(stack);
         world.play_sound_event(&shearing_sound, SoundCategory::Neutral, &entity.pos.load());
+        // vanilla `Mob.shearItem`: `PLAYER_SHEARED_EQUIPMENT.trigger(player, sheared item, mob)`
+        player.trigger_advancement(
+            crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerShearedEquipment {
+                entity_type: format!("minecraft:{}", entity.entity_type.resource_name),
+                item_id: format!("minecraft:{sheared_item_key}"),
+            },
+        );
         true
     }
 
