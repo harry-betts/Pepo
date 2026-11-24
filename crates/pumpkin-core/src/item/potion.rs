@@ -152,6 +152,14 @@ impl PotionContents {
 
                 let dur = if duration == -1 {
                     -1
+                } else if source == PotionApplicationSource::Normal && scale != 1.0 {
+                    // vanilla `ThrownSplashPotion.onHitAsPotion`: `(int)(scale * duration + 0.5)`, an effect that would end
+                    // within 20 ticks is not applied
+                    let rounded = (f64::from(duration_scale) * f64::from(duration) + 0.5) as i32;
+                    if rounded <= 20 {
+                        continue;
+                    }
+                    rounded
                 } else {
                     ((duration as f32) * duration_scale).max(1.0) as i32
                 };
