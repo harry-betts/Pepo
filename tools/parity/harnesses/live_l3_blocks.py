@@ -440,7 +440,10 @@ def l3_block12t_bonemeal_crops(S):
     S.block(-7, -1, 5, "grass_block")
     S.block(-5, 0, 5, "jungle_log")
     S.block(-5, 0, 6, "cocoa[age=0,facing=north]")
-    give(S, bot, "hotbar.0", "bone_meal 64")
+    # the sweet berry bush cycles (a ripe bush is harvested, not grown) and eats a bone meal per click: refill so the stack
+    # never runs out (an empty stack made the late plants' end states depend on the random bone meal use of the others)
+    for t in range(1, 263, 30):
+        give(S, bot, "hotbar.0", "bone_meal 64", tick=t)
     pts = [(-7 + 2 * i, 0, 3) for i in range(8)] + [(-7, 0, 5), (-5, 0, 6)]
     for k in range(26):
         for j, p in enumerate(pts):
