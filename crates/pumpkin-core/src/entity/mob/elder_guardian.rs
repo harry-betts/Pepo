@@ -69,11 +69,7 @@ impl Mob for ElderGuardianEntity {
         }
         crate::entity::mob::guardian::flop_on_land(entity);
 
-        if std::env::var("ELDER_DBG").is_ok() && entity.tick_count.load(Ordering::Relaxed) % 100 == 0 {
-            eprintln!("ELDER_DBG tick_count {} id {}", entity.tick_count.load(Ordering::Relaxed), entity.entity_id);
-        }
         if (entity.tick_count.load(Ordering::Relaxed) + entity.entity_id) % EFFECT_INTERVAL == 0 {
-            if std::env::var("ELDER_DBG").is_ok() { eprintln!("ELDER_DBG fire"); }
             let pos = entity.pos.load();
             let world = entity.world.load();
             let players = world.get_nearby_players(pos, 50.0);
