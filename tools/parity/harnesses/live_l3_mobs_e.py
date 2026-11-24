@@ -163,7 +163,7 @@ def mob20b_sheep_wool_zoo(S):
         S.watch(bot, None, "slot.36", events=("sound",), **SND)
         for k, col in enumerate(COLORS):
             ang = 2 * math.pi * k / 16
-            sx, sz = cx + 0.5 + 2.4 * math.cos(ang), 10.5 + 2.4 * math.sin(ang)
+            sx, sz = cx + 0.5 + 2.75 * math.cos(ang), 10.5 + 2.75 * math.sin(ang)
             sh = S.summon("sheep", sx, 0, sz, f"{NOAI},Color:{0 if ring == 'dye' else k}b", label=f"wl_{ring}_{col}_{S.idx}")
             t = 10 + 4 * k
             if ring == "dye":
@@ -173,7 +173,7 @@ def mob20b_sheep_wool_zoo(S):
     for k, col in enumerate(COLORS):
         pr = S.summon("zombie", -14.5 + (k % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"wlp_{col}_{S.idx}")
         X, Y, Z = S.abs(30, 0, 10)
-        S.cmd(f'execute store success entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,x={X},y={Y},z={Z},distance=..6,nbt={{Item:{{id:"minecraft:{col}_wool"}}}}]', tick=100)
+        S.cmd(f'execute store success entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,x={X},y={Y},z={Z},distance=..7,nbt={{Item:{{id:"minecraft:{col}_wool"}}}}]', tick=100)
         S.record(pr, "AbsorptionAmount", window=(100, 100))
     # (c) regrow ensemble
     S.fill(-6, -1, 30, 8, -1, 44, "grass_block")
