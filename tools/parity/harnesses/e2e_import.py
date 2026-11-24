@@ -109,6 +109,7 @@ def launch_pumpkin(perf, lab, workdir, edits=(), anvil_chunks=False, world_src=N
     d.mkdir(parents=True)
     s = perf.Server.__new__(perf.Server)
     s.kind, s.q, s.log, s.dir, s.port = "pumpkin", queue.Queue(), [], d, lab.free_port()
+    perf.ensure_fresh_binary()
     if not perf.PUMPKIN_BIN.exists():
         raise SystemExit(f"{perf.PUMPKIN_BIN} missing (build it or set PUMPKIN_BIN)")
     subprocess.run([str(perf.PUMPKIN_BIN)], cwd=d, input="stop\n", capture_output=True, text=True, timeout=120)
