@@ -401,6 +401,36 @@ def mob24a_iron_golem_targets_zoo(S):
         S.record(pr, "AbsorptionAmount", window=(150, 150))
 
 
+def mob24a_golem_defends_villager(S):
+    """MOB-24a: village defence: (0) a village iron golem (not player created) beside a villager that a survival bot hits (tick 5): the golem
+    targets the bot (`@target` ever) and hurts it (health ever, resistance), (1) a player-created golem does the same (defends villagers
+    too), (2) the same hit with no golem near: nothing, (3) a golem beside a villager nobody hits and a bot standing by: a village golem
+    ignores a player with a clean reputation (no target, no damage), (4) a golem and a zombie attacking (the zombie is attacked: `Health`
+    of a 4 health zombie ever drops)."""
+    S.rules(difficulty="normal", time=DAY)
+    cs = lanes(S, 5, spacing=10, z1=14)
+    imm = f"{P},{FACE}"
+    bots = []
+    for i in range(5):
+        b = S.bot(f"Gd{i}", cs[i] + 0.5, 0, 0.5, yaw=0)
+        tough(S, [b], amp=4)
+        bots.append(b)
+    for i, created in ((0, False), (1, True), (3, False)):
+        v = S.summon("villager", cs[i] + 0.5, 0, 3.5, f"{P},NoAI:1b,Silent:1b,Health:1000f", label=f"gv_v{i}_{S.idx}")
+        g = S.summon("iron_golem", cs[i] + 2.5, 0, 5.5, f"{imm}{',PlayerCreated:1b' if created else ''}", label=f"gv_g{i}_{S.idx}")
+        S.record(g, "@target", mode="ever")
+        if i in (0, 1):
+            hit(S, bots[i], v, 5)
+        S.watch(bots[i], None, "health", mode="ever")
+    S.summon("villager", cs[2] + 0.5, 0, 3.5, f"{P},NoAI:1b,Silent:1b,Health:1000f", label=f"gv_v2_{S.idx}")
+    hit(S, bots[2], S.summon("villager", cs[2] + 0.5, 0, 3.5, f"{P},NoAI:1b,Silent:1b,Health:1000f", label=f"gv_v2b_{S.idx}"), 5)
+    S.watch(bots[2], None, "health", mode="ever")
+    g4 = S.summon("iron_golem", cs[4] + 2.5, 0, 5.5, f"{imm},PlayerCreated:1b", label=f"gv_g4_{S.idx}")
+    z = S.summon("zombie", cs[4] + 0.5, 0, 6.5, f"{P},NoAI:1b,Silent:1b,Health:4f", label=f"gv_z4_{S.idx}")
+    S.record(g4, "@target", mode="ever")
+    S.record(z, "Health", mode="final")
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -588,6 +618,7 @@ SCENARIOS = [
     ("mob08e_piglin_hunts_hoglin_ensemble", mob08e_piglin_hunts_hoglin_ensemble, 505),
     ("mob30_brain_memory_zoo", mob30_brain_memory_zoo, 60),
     ("mob24a_iron_golem_targets_zoo", mob24a_iron_golem_targets_zoo, 155),
+    ("mob24a_golem_defends_villager", mob24a_golem_defends_villager, 120),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
