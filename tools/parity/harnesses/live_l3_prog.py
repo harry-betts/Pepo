@@ -518,7 +518,7 @@ def prog02_used_stat_matrix(S):
     rod, carrot on a stick, wind charge, goat horn, maps, ender eye, firework, bundle, golden apple, milk, potion, bow, crossbow, trident, shield,
     totem, elytra and helmet (equip), buckets, flint and steel, sign, spawn egg, cake, tnt, stone, axe, shovel, hoe, shears, glass bottle,
     bone meal, composter, bookshelf, brush, honeycomb, dye, lead, name tag and a sword swing. The final score of each objective is compared."""
-    S.rules(**{**RULES, "time": 6000, "difficulty": "peaceful"})
+    S.rules(**{**RULES, "time": 6000})   # normal difficulty: peaceful removes the probe zombies
     _flr(S)
     bot = S.bot("Ui", 0.5, 0, 0.5, pitch=35)
     names = []
@@ -547,6 +547,7 @@ def prog02_used_stat_matrix(S):
     ps = probes(S, len(names))
     for p, n in zip(ps, names):
         store(S, p, t + 2, f"run scoreboard players get {{bot:Ui}} u_{n}", how="result")
+        S.record(p, "AbsorptionAmount", mode="tick")   # also per tick (the same value, makes LIVE_SHOWALL print the scores)
     S.ticks_override = t + 6
 
 

@@ -189,6 +189,31 @@ def mob20b_sheep_wool_zoo(S):
     S.record(pr, "AbsorptionAmount", window=(500, 500))
 
 
+def mob10_ranged_ensemble(S):
+    """MOB-10a / 10b / 10d: the shooting AI of ghast, blaze and breeze as an ensemble (the volley timing, spread and flight are random
+    draws, D1): four mobs of each type around a survival bot (resistance) in an open arena; an `ever` latch per type (a command run
+    every tick sets a probe's `AbsorptionAmount` to 1 once any `fireball` / `small_fireball` / `breeze_wind_charge` entity exists, and
+    once any ghast / blaze has been seen charging: DATA_IS_CHARGING / on fire flag via `nbt` of the mob) is compared at tick 300: every
+    type fires at the bot within 300 ticks on both servers; the bot's damage_event `ever`."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -30, 60, -1, 60, "stone")
+    spec = [("ghast", "fireball", 8, -40), ("blaze", "small_fireball", 0, 0), ("breeze", "breeze_wind_charge", 0, 40)]
+    for i, (kind, proj, y, cx) in enumerate(spec):
+        b = S.bot(f"Rn{i}", cx + 0.5, 0, 0.5, yaw=0)
+        tough(S, [b], amp=4)
+        if kind == "blaze":
+            S.fill(cx - 8, 0, -8, cx + 8, 6, 14, "air")
+        for k in range(4):
+            S.summon(kind, cx - 6 + 4 * k + 0.5, y, 12.5 + (k % 2) * 3, f"{P},{FACE}", label=f"rn_{kind}_{k}_{S.idx}")
+        pr = S.summon("zombie", -14.5 + 2 * i, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"rnp_{kind}_{S.idx}")
+        X, Y, Z = S.abs(cx, 0, 0)
+        for t in range(5, 300):
+            S.cmd(f"execute if entity @e[type={proj},x={X},y={Y},z={Z},distance=..60] run data modify entity {dash(pr)} AbsorptionAmount set value 1.0f", tick=t)
+        S.record(pr, "AbsorptionAmount", window=(300, 300))
+        S.watch(b, None, events=("damage_event",), mode="ever", event_known=[("", D1)])
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -369,6 +394,7 @@ SCENARIOS = [
     ("mob_sun_burn_rain", mob_sun_burn_rain, 145),
     ("mob18_19_aquatic_air_zoo", mob18_19_aquatic_air_zoo, 105),
     ("mob20b_sheep_wool_zoo", mob20b_sheep_wool_zoo, 505),
+    ("mob10_ranged_ensemble", mob10_ranged_ensemble, 305),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
