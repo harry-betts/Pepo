@@ -152,7 +152,7 @@ def mob20b_sheep_wool_zoo(S):
     selector per colour at tick 100); (c) 80 sheared adult sheep roam a closed grass pen: each eats grass with chance 1/1000 per tick
     (D1) and regrows its wool, so whether any sheep has regrown wool after 500 ticks is the
     same on both servers (the exact count is random)."""
-    S.rules(difficulty="peaceful", time=DAY)
+    S.rules(difficulty="normal", time=DAY)
     S.extent = (-64, -64, 64, 64)
     S.fill(-60, -1, -4, 60, -1, 60, "stone")
     import math
