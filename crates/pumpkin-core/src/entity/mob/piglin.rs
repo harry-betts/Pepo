@@ -170,8 +170,9 @@ impl PiglinEntity {
                     10,
                     true,
                     false,
-                    Some(move |_target: &LivingEntity, _world: &World| {
-                        piglin_clone.is_adult() && piglin_clone.can_hunt()
+                    Some(move |target: &LivingEntity, _world: &World| {
+                        // vanilla `Hoglin.canBeHunted()`: only an adult hoglin is hunted
+                        !target.is_baby() && piglin_clone.is_adult() && piglin_clone.can_hunt()
                     }),
                 )),
             );
