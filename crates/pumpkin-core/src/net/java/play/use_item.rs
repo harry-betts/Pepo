@@ -91,8 +91,13 @@ impl JavaClient {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .is_some();
+        // the items whose own `use()` awards the stat in vanilla and that Pumpkin does not count itself
+        let counts_on_use = matches!(
+            item_for_use.registry_key,
+            "ender_pearl" | "experience_bottle" | "splash_potion" | "lingering_potion" | "writable_book" | "written_book"
+        );
         if !use_started
-            && server.item_registry.get_pumpkin_item(item_id).is_some()
+            && counts_on_use
             && player.get_stat(StatisticCategory::Used, item_id as i32) == used_before
         {
             player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
@@ -148,6 +153,7 @@ impl JavaClient {
             .filter(|equippable| equippable.swappable)
             .map(|equippable| equippable.slot.clone());
         if let Some(slot) = equipment_slot {
+            let one_id = held.item.id as i32;
             // The equipment lock has to be released before touching the hand again:
             // the off hand lives in the same map, so holding it here would deadlock.
             let current_equipped = inventory
@@ -184,9 +190,12 @@ impl JavaClient {
                 if !current_equipped.is_empty() {
                     inventory.offer(current_equipped, true, player.as_ref());
                 }
+                // vanilla `Equippable.swapWithEquipmentSlot`: the swap counts as a use of the item
+                player.increment_stat(StatisticCategory::Used, one_id, 1);
                 return;
             }
 
+            player.increment_stat(StatisticCategory::Used, one_id, 1);
             player.enqueue_equipment_change(&slot, held);
 
             let equipped = if current_equipped.is_empty() {
