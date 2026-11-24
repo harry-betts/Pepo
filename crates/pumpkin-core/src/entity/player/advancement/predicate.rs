@@ -1454,6 +1454,10 @@ pub enum CriterionConditions {
     },
     FallFromHeight {
         distance_y: Option<FloatBounds>,
+        /// `start_position.position.y.min`
+        start_y_min: Option<f64>,
+        /// the player's `position.y.max` at the landing
+        player_y_max: Option<f64>,
     },
     FallAfterExplosion {
         distance_y: Option<FloatBounds>,
@@ -1824,11 +1828,14 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     max: None,
                 }),
             },
+            // the only built-in user is `adventure/fall_from_world_height`: start y >= 319, landing y <= -59
             AC::FallFromHeight { distance_y_min } => Self::FallFromHeight {
                 distance_y: distance_y_min.map(|min| FloatBounds {
                     min: Some(min),
                     max: None,
                 }),
+                start_y_min: Some(319.0),
+                player_y_max: Some(-59.0),
             },
             AC::FallAfterExplosion {
                 distance_y_min,
@@ -2216,6 +2223,12 @@ impl CriterionConditions {
                         min: Some(min),
                         max: None,
                     }),
+                start_y_min: val
+                    .pointer("/start_position/position/y/min")
+                    .and_then(Value::as_f64),
+                player_y_max: val
+                    .pointer("/player/predicate/minecraft:location/position/y/max")
+                    .and_then(Value::as_f64),
             },
             "minecraft:fall_after_explosion" => Self::FallAfterExplosion {
                 distance_y: val

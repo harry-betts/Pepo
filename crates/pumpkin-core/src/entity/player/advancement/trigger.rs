@@ -839,12 +839,16 @@ impl Player {
                 from_y,
                 to_y,
             } => {
+                let fall = distance_y;
                 self.trigger_criterion_event("minecraft:fall_from_height", |cond| match cond {
                     CriterionConditions::FallFromHeight {
-                        distance_y: Some(bounds),
-                    } => bounds.matches(distance_y) && from_y >= 319.0 && to_y <= -59.0,
-                    CriterionConditions::FallFromHeight { distance_y: None } => {
-                        from_y >= 319.0 && to_y <= -59.0
+                        distance_y,
+                        start_y_min,
+                        player_y_max,
+                    } => {
+                        distance_y_bounds_ok(distance_y.as_ref(), fall)
+                            && start_y_min.is_none_or(|m| from_y >= m)
+                            && player_y_max.is_none_or(|m| to_y <= m)
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
@@ -1214,4 +1218,8 @@ impl Player {
             }
         }
     }
+}
+
+fn distance_y_bounds_ok(bounds: Option<&predicate::FloatBounds>, value: f64) -> bool {
+    bounds.is_none_or(|b| b.matches(value))
 }
