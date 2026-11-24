@@ -1175,7 +1175,8 @@ impl LivingEntity {
 
     fn set_living_flag(&self, flag: u8, value: bool) {
         let index = flag;
-        let mut b = self.livings_flags.load(Ordering::Relaxed);
+        let old = self.livings_flags.load(Ordering::Relaxed);
+        let mut b = old;
         if value {
             b |= index;
         } else {
@@ -1206,8 +1207,11 @@ impl LivingEntity {
             meta
         });
 
-        self.entity
-            .set_synced_data(tracked_data::living_entity::DATA_LIVING_ENTITY_FLAGS, b);
+        // vanilla `SynchedEntityData.set`: an unchanged value (releasing an item that was never in use) sends nothing
+        if b != old {
+            self.entity
+                .set_synced_data(tracked_data::living_entity::DATA_LIVING_ENTITY_FLAGS, b);
+        }
         if let Some(bedrock_meta) = &bedrock_meta {
             self.entity.send_bedrock_actor_data(bedrock_meta);
         }

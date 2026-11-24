@@ -249,8 +249,62 @@ def ench05_binding_curse(S):
                 event_ignore=("pitch", "seed", "pos", "state"), event_self=True)
 
 
-def probe_mace_enchants(S):
-    """PROBE (mace row ENCH-02 not claimed, B25): density, breach and wind burst on a mace smash attack: five bots with a mace (plain, density V, breach IV, plain
+def ench02_melee_matrix(S):
+    """ENCH-02 (sharpness, smite, bane of arthropods, knockback, fire aspect, sweeping edge, impaling): one bot per case hits a 100 HP NoAI
+    mob at ticks 20 and 40 (full attack cooldown; difficulty hard so the damage is not scaled): sharpness III, smite V against a zombie
+    and a cow (no bonus), bane of arthropods V against a spider (bonus damage and slowness) and a zombie, knockback I and II, fire
+    aspect II, a sweeping edge III sword hitting a zombie with two zombies next to it (sweep damage on the neighbours, none on a
+    far one) and without the enchantment, impaling V trident melee against a guardian (aquatic: bonus) and a zombie. Target Health,
+    HurtTime, Fire, Motion and active_effects per tick (random mob scale: none), plus the bot's own damage / sound packets."""
+    S.rules(difficulty="hard", time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+    floor(S, -30, -8, 30, 16)
+    noai = 'PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f],Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
+    cases = [
+        ("diamond_sword[enchantments={sharpness:3}]", ["zombie"]),
+        ("diamond_sword[enchantments={smite:5}]", ["zombie"]),
+        ("diamond_sword[enchantments={smite:5}]", ["cow"]),
+        ("diamond_sword[enchantments={bane_of_arthropods:5}]", ["spider"]),
+        ("diamond_sword[enchantments={bane_of_arthropods:5}]", ["zombie"]),
+        ("diamond_sword[enchantments={knockback:1}]", ["zombie"]),
+        ("diamond_sword[enchantments={knockback:2}]", ["zombie"]),
+        ("diamond_sword[enchantments={fire_aspect:2}]", ["zombie"]),
+        ("diamond_sword[enchantments={sweeping_edge:3}]", ["zombie", "zombie@1.0,0", "zombie@-1.0,0", "zombie@3.5,0"]),
+        ("diamond_sword", ["zombie", "zombie@1.0,0", "zombie@-1.0,0"]),
+        ("trident[enchantments={impaling:5}]", ["guardian"]),
+        ("trident[enchantments={impaling:5}]", ["zombie"]),
+        ("diamond_axe[enchantments={sharpness:5,smite:5,bane_of_arthropods:5}]", ["zombie"]),
+    ]
+    obs = None
+    for i, (item, mobs) in enumerate(cases):
+        x = -29 + 6 * (i % 10)
+        rz = 10.0 * (i // 10)
+        b = S.bot(f"Em{i}", x + 0.5, 0, 0.5 + rz, yaw=0)
+        obs = obs or b
+        give(S, b, "hotbar.0", item)
+        S.at(2, lambda T, b=b: T.bot(b).hotbar(0))
+        zs = []
+        for k, m in enumerate(mobs):
+            ox_, _, oz_ = (m.split("@")[1] + ",0").split(",")[:3] if "@" in m else ("0", "0", "0")
+            etype = m.split("@")[0]
+            zs.append(S.summon(etype, x + 0.5 + float(ox_), 0, 2.5 + rz + (float(oz_) if "@" in m else 0.0), noai))
+        main = zs[0]
+
+        def hit(T, b=b, z=main):
+            T.bot(b).look_at_entity(T.eid(z))
+            T.bot(b).attack(T.eid(z))
+        S.at(20, hit)
+        S.at(40, hit)
+        for z in zs:
+            S.record(z, "Health", "HurtTime", "Fire", "Motion", tol=1e-4)
+            # bane of arthropods: the slowness duration is a uniform draw between 1.5 s and 1.5 + 0.5 * (level - 1) s (D1)
+            S.record(z, "active_effects", tol=1e-4, known=D1 + " (bane of arthropods slowness duration, `apply_mob_effect` min/max duration)" if "spider" in mobs[0] else "")
+    S.watch(obs, None, events=("damage_event", "hurt_animation", "entity_event"), event_self=False,
+            event_ignore=("pitch", "seed"),
+            known="")
+
+
+def ench02_mace_smash(S):
+    """ENCH-02 (density, breach, wind burst; the bot hovers 1.0 block beside the target so no player body push, B25): density, breach and wind burst on a mace smash attack: five bots with a mace (plain, density V, breach IV, plain
     against an armored target, wind burst III) are teleported 9 blocks above a NoAI zombie and walk down one block per tick (client
     positions, falling), then hit the zombie at tick 14 (fall distance 7). Zombie health, Motion and the attacker's own motion /
     explosion / sound events per tick. Plain mace and breach mace face the same diamond armor."""
@@ -268,10 +322,10 @@ def probe_mace_enchants(S):
         S.at(2, lambda T, b=b: T.bot(b).hotbar(0))
         z = S.summon("zombie", bx + 0.5, 0, 4.5, base + (armor if armored else ""))
         X, Y, Z = S.abs(bx + 0.5, 0, 4.5)
-        S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Mc%d} ~%.1f ~9.4 ~4.5" % (i, bx + 1.1), tick=3)
+        S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Mc%d} ~%.1f ~9.4 ~4.5" % (i, bx + 1.5), tick=3)
         for k in range(8):
-            S.at(6 + k, lambda T, b=b, X=X, Y=Y, Z=Z, k=k: T.bot(b).move(x=X + 0.6, y=Y + 9.4 - k, z=Z, on_ground=False))
-        S.at(14, lambda T, b=b, X=X, Y=Y, Z=Z, z=z: (T.bot(b).move(x=X + 0.6, y=Y + 2.4, z=Z, on_ground=False), T.bot(b).look_at_entity(T.eid(z)), T.bot(b).attack(T.eid(z))))
+            S.at(6 + k, lambda T, b=b, X=X, Y=Y, Z=Z, k=k: T.bot(b).move(x=X + 1.0, y=Y + 9.4 - k, z=Z, on_ground=False))
+        S.at(14, lambda T, b=b, X=X, Y=Y, Z=Z, z=z: (T.bot(b).move(x=X + 1.0, y=Y + 2.4, z=Z, on_ground=False), T.bot(b).look_at_entity(T.eid(z)), T.bot(b).attack(T.eid(z))))
         S.record(z, "Health", "Motion", tol=1e-4)
         S.watch(b, None, "slot.36", mode="tick", events=("set_entity_motion", "explosion", "sound", "damage_event", "level_event"),
                 event_ignore=("pitch", "seed", "pos"), event_self=True,
@@ -299,6 +353,126 @@ def probe_soul_speed_tick(S):
         S.watch(b, None, "slot.8", mode="tick", events=("sound", "level_particles"),
                 event_ignore=("pitch", "seed", "pos", "x", "y", "z", "count", "dist", "speed", "options", "particle", "always_show", "long_distance"),
                 event_self=True, event_known=("particle.soul_escape", "D1: the soul_escape sound entry has random_chance 0.35 (Entity.random draw per periodic tick)"))
+        S.record(b, "Inventory", mode="final")
+
+
+def ench04_bow_crossbow_shots(S):
+    """ENCH-04 (power, punch, flame, infinity, multishot, piercing): bots shoot real arrows at 100 HP NoAI cows 4 blocks ahead (the first arrow step ends 3.3 blocks ahead and the second inside or behind the cow, so no hit sits on a tick boundary): a bow
+    drawn for 19 ticks (power 0.93: no crit, so no random bonus damage; the inaccuracy draw moves the arrow by about 0.03 blocks, far
+    inside the cow) plain, with power III, punch II, flame, infinity (the arrow count stays), a crossbow with multishot (three arrows
+    spread by 10 degrees hit three cows side by side) and with piercing III (three cows in line are hit). Target Health, HurtTime, Fire
+    and Motion per tick, the shooter's slots (arrow / ammo counts) per tick and the observer's damage events."""
+    S.rules(difficulty="hard", time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+    floor(S, -30, -8, 30, 16)
+    noai = 'PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[0f,0f],Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
+    cases = [("bow", "arrow 8", 1), ("bow[enchantments={power:3}]", "arrow 8", 1), ("bow[enchantments={punch:2}]", "arrow 8", 1),
+             ("bow[enchantments={flame:1}]", "arrow 8", 1), ("bow[enchantments={infinity:1}]", "arrow 8", 1),
+             ("crossbow[enchantments={multishot:1}]", "arrow 8", 3), ("crossbow[enchantments={piercing:3}]", "arrow 8", 3)]
+    for i, (item, ammo, n) in enumerate(cases):
+        x = -27 + 8 * i
+        b = S.bot(f"Eb{i}", x + 0.5, 0, 0.5, yaw=0, pitch=3)
+        give(S, b, "hotbar.0", item)
+        give(S, b, "hotbar.1", ammo)
+        S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
+        S.at(4, lambda T, b=b: T.bot(b).use_item())
+        if item.startswith("crossbow"):
+            S.at(4 + 26, lambda T, b=b: T.bot(b).release_use())
+            S.at(4 + 32, lambda T, b=b: T.bot(b).use_item())        # fire the loaded crossbow
+        else:
+            S.at(4 + 19, lambda T, b=b: T.bot(b).release_use())
+        zs = []
+        for k in range(n):
+            if "multishot" in item:
+                zs.append(S.summon("cow", x + 0.5 + (k - 1) * 1.67, 0, 9.5, noai))
+            elif "piercing" in item:
+                zs.append(S.summon("cow", x + 0.5, 0, 4.5 + 1.5 * k, noai))
+            else:
+                zs.append(S.summon("cow", x + 0.5, 0, 4.5, noai))
+                break
+        for z in zs:
+            if item.startswith("crossbow"):
+                # a crossbow arrow is always a crit arrow: a random bonus of 0..(damage / 2 + 1) points (D1), so the health is
+                # compared within the bonus, the hit itself (HurtTime, Fire) exactly
+                S.record(z, "Health", tol=7.0)
+                S.record(z, "HurtTime", "Fire", tol=1e-4)
+                S.record(z, "Motion[1]", "Motion[2]", tol=0.5)
+            else:
+                S.record(z, "Health", "HurtTime", "Fire", "Motion[1]", "Motion[2]", tol=1e-4)
+            # the horizontal knock-back follows the arrow direction, which carries the random shot inaccuracy (D1)
+            S.record(z, "Motion[0]", tol=0.05)
+        S.watch(b, None, "slot.36", "slot.37", "slot.38", mode="tick")
+        S.record(b, "Inventory", mode="final")
+
+
+def probe_bow_pull_sweep(S):
+    """PROBE (ENCH-04): a plain bow drawn for 8..19 ticks (one bot each) shoots a 100 HP cow 4 blocks ahead; the arrow damage is
+    ceil(2 * speed), so the health of the cows shows the pull the server counted (the pull difference found by `ench04_bow_crossbow_shots`)."""
+    S.rules(difficulty="hard", time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+    floor(S, -30, -8, 30, 16)
+    noai = 'PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[0f,0f],Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
+    for i, n in enumerate(range(8, 20)):
+        x = -29 + 5 * i
+        b = S.bot(f"Ep{i}", x + 0.5, 0, 0.5, yaw=0, pitch=3)
+        give(S, b, "hotbar.0", "bow")
+        give(S, b, "hotbar.1", "arrow 8")
+        S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
+        S.at(4, lambda T, b=b: T.bot(b).use_item())
+        S.at(4 + n, lambda T, b=b: T.bot(b).release_use())
+        z = S.summon("cow", x + 0.5, 0, 4.5, noai)
+        S.record(z, "Health", mode="final")
+
+
+def ench04_riptide(S):
+    """ENCH-04 (riptide): trident riptide I..III used by a bot standing in a closed water pool (still water: no flow current): the trident is not
+    thrown, the user is launched (a trident without riptide is thrown, a riptide trident out of the water is refused: a bot on the dry
+    floor). One bot per case holds the use for 12 ticks and releases. The bot's own `set_entity_motion`, sounds (`sound` and
+    `sound_entity`: `item.trident.riptide_1..3` or `item.trident.throw`), entity data flags, the inventory (durability) and the slot
+    packets per tick."""
+    S.rules(difficulty="normal", time=6000, players_sleeping_percentage=100)
+    floor(S, -30, -8, 30, 12)
+    for i, (item, wet) in enumerate((("trident[enchantments={riptide:1}]", True), ("trident[enchantments={riptide:2}]", True),
+                                     ("trident[enchantments={riptide:3}]", True), ("trident", True),
+                                     ("trident[enchantments={riptide:3}]", False))):
+        x = -26 + 10 * i
+        if wet:
+            S.fill(x - 3, -4, 0, x + 3, -4, 6, "stone")
+            S.fill(x - 3, -3, -1, x + 3, 1, -1, "stone")
+            S.fill(x - 3, -3, 7, x + 3, 1, 7, "stone")
+            S.fill(x - 4, -3, 0, x - 4, 1, 6, "stone")
+            S.fill(x + 4, -3, 0, x + 4, 1, 6, "stone")
+            S.fill(x - 3, -3, 0, x + 3, 0, 6, "water")
+        b = S.bot(f"Er{i}", x + 0.5, -2.0 if wet else 0.0, 3.5, yaw=0, pitch=-20)
+        give(S, b, "hotbar.0", item)
+        S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
+        S.at(10, lambda T, b=b: T.bot(b).use_item())
+        S.at(22, lambda T, b=b: T.bot(b).release_use())
+        # the entity data of the bot (living flags #8, pose #6) is compared as state; its air supply (#1) drains in the pool at a
+        # different phase on the two servers and is not part of this row
+        S.watch(b, None, "slot.36", "meta.#8", "meta.#6", mode="tick", events=("set_entity_motion", "sound", "sound_entity", "entity_event", "animate"),
+                event_ignore=("pitch", "seed", "pos"), event_self=True,
+                event_known=(('"event": 2001', "D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"),
+                             ("item.trident.hit_ground", "D46: the landing sound of a neighbouring bot's thrown trident: Pumpkin's chunk broadcast reaches further than vanilla's 16 block sound range"),
+                             ("entity.player.swim", "D2: the server does not simulate the player's spin attack movement through the water, vanilla's swim sounds follow its server side velocity")))
+        S.record(b, "Inventory", mode="final")
+
+
+def ench09_enchant_loot_chests(S):
+    """ENCH-09 (enchant_randomly / enchant_with_levels loot functions, treasure books in loot): ten chests with fixed loot seeds of tables
+    that enchant items (end city treasure and bastion treasure: `enchant_with_levels` on tools, armor and books; stronghold library:
+    enchanted books; ancient city: `enchant_randomly` books; woodland mansion, shipwreck treasure, buried treasure, nether bridge, igloo
+    and desert pyramid) are opened by one bot each; the generated stacks (item, count and the enchantment components) are compared
+    byte for byte (`container_set_content`) together with the inventory of the bot (nothing taken)."""
+    S.rules(**RULES)
+    floor(S, -30, -8, 30, 12)
+    tables = ("end_city_treasure", "bastion_treasure", "stronghold_library", "ancient_city", "woodland_mansion",
+              "shipwreck_treasure", "buried_treasure", "nether_bridge", "igloo_chest", "desert_pyramid")
+    for i, t in enumerate(tables):
+        x = -27 + 6 * i
+        S.block(x, 0, 3, f'chest[facing=north]{{LootTable:"minecraft:chests/{t}",LootTableSeed:{1000 + 17 * i}L}}')
+        b = S.bot(f"Ec{i}", x + 0.5, 0, 0.5)
+        S.at(3, lambda T, b=b, x=x: (lambda X, Y, Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(b).use_item_on(X, Y, Z, 2)))(*S.abs(x, 0, 3)))
+        S.at(10, lambda T, b=b: T.bot(b).close_container())
+        S.watch(b, None, events=("open_screen", "container_set_content", "container_close"), event_ignore=("state",))
         S.record(b, "Inventory", mode="final")
 
 
@@ -594,8 +768,13 @@ SCENARIOS = [
     ("ench01_attribute_enchants", ench01_attribute_enchants, 30),
     ("ench05_vanishing_drops", ench05_vanishing_drops, 20),
     ("ench05_binding_curse", ench05_binding_curse, 30),
-    ("probe_mace_enchants", probe_mace_enchants, 24),
+    ("ench02_melee_matrix", ench02_melee_matrix, 50),
+    ("ench02_mace_smash", ench02_mace_smash, 24),
     ("ench02_looting", ench02_looting, 20),
+    ("ench04_bow_crossbow_shots", ench04_bow_crossbow_shots, 60),
+    ("ench04_riptide", ench04_riptide, 40),
+    ("ench09_enchant_loot_chests", ench09_enchant_loot_chests, 16),
+    ("probe_bow_pull_sweep", probe_bow_pull_sweep, 40),
     ("probe_soul_speed_tick", probe_soul_speed_tick, 45),
     ("itms12_tool_component", itms12_tool_component, 140),
     ("itms12_blocks_attacks_and_glider", itms12_blocks_attacks_and_glider, 60),

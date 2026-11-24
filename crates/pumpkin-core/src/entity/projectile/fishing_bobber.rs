@@ -355,6 +355,11 @@ impl FishingBobberEntity {
         let world = entity.world.load();
         self.owner.check_left_owner(entity);
 
+        // vanilla `FishingHook.tick` runs `super.tick()` (`Entity.baseTick`) first: the generic in-water update plays
+        // `entity.generic.splash` (`doWaterSplashEffect`) when the hook enters water after its first tick
+        entity.update_fluid_state(caller);
+        entity.first_tick.store(false, Ordering::Relaxed);
+
         if self.in_ground.load(Ordering::Relaxed) {
             return;
         }

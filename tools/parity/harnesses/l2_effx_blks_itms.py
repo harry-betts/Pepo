@@ -24,6 +24,8 @@ RULES = dict(difficulty="normal", time=6000)
 NIGHT = dict(difficulty="normal", time=18000)
 P = "PersistenceRequired:1b"
 NOAI = P + ",NoAI:1b,Silent:1b,NoGravity:1b"
+D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk "
+       "broadcast reaches the whole view distance (performance/view distance deviation)")
 
 NOT_COVERED = {
     "ENCH-09": "enchant_randomly/enchant_with_levels loot, villager and piglin offers, mob equipment enchants draw from Entity.random/loot random: covered by loot_gen/trade_sets/villager_trade (M1), no deterministic live path",
@@ -747,6 +749,62 @@ def itms02_buckets_and_bottles(S):
     S.watch(bot, "cod#1", "present", "pos", mode="final", tol=1e-3)
 
 
+def itms02_fish_buckets_and_milking(S):
+    """ITMS-02 (fish, axolotl and tadpole buckets, goat milking): one bot per case in front of a closed 3x3 water pool. Placing: salmon,
+    pufferfish, tropical fish (a stored `BucketVariantTag`), axolotl (a stored variant and age), tadpole and cod buckets are used on the
+    water (the entity appears with the stored data: `FromBucket`, variant, puff state; the bucket becomes an empty bucket); catching: an
+    empty bucket used on a NoAI salmon, pufferfish, tropical fish, axolotl, tadpole and cod swimming in a second pool (the bucket becomes
+    the matching fish bucket with `bucket_entity_data` and the mob is gone) and on a goat and a screaming goat (milk bucket). The
+    hotbar slot per tick, the sound / level_event packets (pitch ignored) and the NBT of the entities that were placed (final)."""
+    S.rules(**RULES)
+    floor_(S, 16)
+    placed = (("salmon_bucket", "salmon"), ("pufferfish_bucket", "pufferfish"),
+              ("tropical_fish_bucket[bucket_entity_data={BucketVariantTag:117506305}]", "tropical_fish"),
+              ("axolotl_bucket[bucket_entity_data={Variant:2,Age:0}]", "axolotl"), ("tadpole_bucket", "tadpole"), ("cod_bucket", "cod"))
+    for i, (item, kind) in enumerate(placed):
+        x = -15 + 5 * i
+        S.fill(x - 1, -1, 3, x + 1, -1, 5, "stone")
+        S.fill(x - 2, 0, 2, x + 2, 1, 6, "stone")
+        S.fill(x - 1, 0, 3, x + 1, 0, 5, "water")
+        S.fill(x - 1, 1, 3, x + 1, 1, 5, "air")
+        b = S.bot(f"Ip{i}", x + 0.5, 0, 0.5, yaw=0, pitch=40)
+        give(S, b, "hotbar.0", item)
+        S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
+        X, Y, Z = S.abs(x, 0, 4)
+        S.at(5, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(b).use_item()))
+        e = S.select("@e[type=%s,x=%d,y=%d,z=%d,distance=..3,limit=1]" % (kind, S.ox + x, L.Y0, S.oz + 4), f"placed{i}")
+        for path in ("FromBucket", "Variant", "PuffState", "BucketVariantTag", "Age", "Health", "Air", "NoAI", "Silent", "CustomName"):
+            S.record(e, path, mode="final")
+        S.watch(b, None, "slot.36", events=("sound", "level_event"), event_ignore=("pitch", "seed", "pos"),
+                event_known=('"event": 2001', D46))
+        S.record(b, "Inventory", mode="final")
+    caught = ("salmon", "pufferfish", "tropical_fish", "axolotl", "tadpole", "cod")
+    for i, kind in enumerate(caught):
+        x = -15 + 5 * i
+        zc = 12
+        S.fill(x - 1, -1, zc - 1, x + 1, -1, zc + 1, "stone")
+        S.fill(x - 2, 0, zc - 2, x + 2, 1, zc + 2, "stone")
+        S.fill(x - 1, 0, zc - 1, x + 1, 0, zc + 1, "water")
+        S.fill(x - 1, 1, zc - 1, x + 1, 1, zc + 1, "air")
+        mob = S.summon(kind, x + 0.5, 0, zc + 0.5, NOAI.replace(",NoGravity:1b", "") + ",NoGravity:1b")
+        b = S.bot(f"Ic{i}", x + 0.5, 0, zc - 3.5, yaw=0, pitch=40)
+        give(S, b, "hotbar.0", "bucket")
+        S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
+        S.at(6, lambda T, b=b, mob=mob: (T.bot(b).look_at_entity(T.eid(mob)), T.bot(b).interact(T.eid(mob))))
+        S.watch(b, None, "slot.36", events=("sound", "level_event"), event_ignore=("pitch", "seed", "pos"), event_known=('"event": 2001', D46))
+        S.record(b, "Inventory", mode="final")
+        S.record(mob, "Health", mode="final")
+    for i, kind in enumerate(("goat", "goat")):
+        x = 12 + 4 * i
+        b = S.bot(f"Ig{i}", x + 0.5, 0, 0.5, yaw=0)
+        goat = S.summon("goat", x + 0.5, 0, 2.5, NOAI + (",IsScreamingGoat:1b" if i else ""))
+        give(S, b, "hotbar.0", "bucket")
+        S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
+        S.at(6, lambda T, b=b, goat=goat: (T.bot(b).look_at_entity(T.eid(goat)), T.bot(b).interact(T.eid(goat))))
+        S.watch(b, None, "slot.36", events=("sound", "level_event"), event_ignore=("pitch", "seed", "pos"), event_known=('"event": 2001', D46))
+        S.record(b, "Inventory", mode="final")
+
+
 def itms03_tools_trace(S):
     """ITMS-03. Axe strip, shovel path, hoe till, shears carve, flint and steel, brush on suspicious sand, a hoe on rooted dirt
     and moss bone-meal-free, and a bucket-less campfire put out with a shovel: block states and tool durability in the inventory
@@ -788,6 +846,84 @@ def itms05_books_and_nametag(S):
     plan(S, bot, [(8, "hot", 1), (9, "poke", cow), (12, "hot", 0), (13, "on", (-3, 0, 3), 1)])
     trace(S, bot, blocks=[(-3, 0, 3)])
     S.record(cow, "CustomName", "PersistenceRequired", mode="final")
+
+
+def itms05_nametag_despawn(S):
+    """ITMS-05 (name tag use and despawn rules): a bot 300 blocks away from every other bot uses a name tag on a zombie; it then
+    returns to the scenario origin, which leaves the far group of mobs more than 128 blocks from every player. Presence of
+    each mob after 28 ticks (`Mob.checkDespawn`: a plain zombie is discarded at once, a zombie with `PersistenceRequired` or one
+    that got a name tag stays, a zombie with only a `CustomName` NBT is not persistent and is discarded, cows never despawn) and
+    the name tag's custom name and persistence flag on the tagged mobs (a zombie, a sheep)."""
+    S.rules(**RULES)
+    floor_(S)
+    bot = S.bot("Ik", 0.5, 0, 0.5, yaw=0)
+    X, Y, Z = S.abs(0, 0, 0)
+    FZ = 300
+    S.setup.append(f"forceload add {X - 4} {Z + FZ - 4} {X + 12} {Z + FZ + 6}")
+    S.cmd(f"fill {X - 2} {Y - 1} {Z + FZ - 2} {X + 10} {Y - 1} {Z + FZ + 4} stone", tick=12)
+    plain = S.summon("zombie", 0.5, 0, FZ + 0.5, NOAI.replace(P + ",", "") + ",Invulnerable:1b", tick=14)
+    pers = S.summon("zombie", 2.5, 0, FZ + 0.5, NOAI + ",Invulnerable:1b", tick=14)
+    named_nbt = S.summon("zombie", 4.5, 0, FZ + 0.5, NOAI.replace(P + ",", "") + ",Invulnerable:1b,CustomName:'\"Joe\"'", tick=14)
+    tagged = S.summon("zombie", 6.5, 0, FZ + 0.5, NOAI.replace(P + ",", "") + ",Invulnerable:1b", tick=14)
+    sheep = S.summon("sheep", 6.5, 0, FZ + 2.5, NOAI.replace(P + ",", "") + ",Invulnerable:1b", tick=14)
+    cow = S.summon("cow", 8.5, 0, FZ + 0.5, NOAI.replace(P + ",", "") + ",Invulnerable:1b", tick=14)
+    give(S, bot, "hotbar.0", "name_tag[custom_name='\"Tagged\"']")
+    give(S, bot, "hotbar.1", "name_tag[custom_name='\"Wool\"']")
+    S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Ik} ~6.5 ~ ~%.1f" % (FZ - 1.5), tick=4)
+    plan(S, bot, [(30, "hot", 0), (32, "poke", tagged), (34, "hot", 1), (36, "poke", sheep)])
+    S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Ik} ~0.5 ~ ~0.5", tick=40)
+    for k, z in enumerate((plain, pers, named_nbt, tagged, sheep, cow)):
+        pr = probe(S, k, x=-6.5, z=8.5)
+        store(S, pr, 66, f"if entity {U(z)}", how="success")
+    S.record(tagged, "CustomName", "PersistenceRequired", mode="final")
+    S.record(sheep, "CustomName", "PersistenceRequired", mode="final")
+
+
+def itms05_map_content(S):
+    """ITMS-05 (map content): the world around the arena is replaced by a flat stone floor over the whole 128x128 window of a scale 0 map
+    (the arena floats at Y 199, so no natural terrain is mapped: D3 does not apply) with patches of map colour blocks (wool, sand,
+    grass, snow, ores, wood, terracotta, magma, nether blocks, ice), water of depth 1, 2, 5 and 12 over stone (depth shading), a
+    staircase of stone columns of height 1..4 (height shading against the north neighbour) and a lava patch. A bot uses an empty map
+    (it becomes a filled map centred on the bot) and walks 3 blocks; every `map_item_data` packet (scale, lock, decorations with the
+    player marker, patch rectangle, md5 of all colour bytes and the first runs) and the map item slot are compared per tick, then the
+    block under a patch changes (red wool becomes lime wool, a stone column is added) and the map item data follows."""
+    S.rules(**RULES)
+    S.extent = (-80, -80, 64, 64)
+    S.fill(-80, -1, -80, 63, -1, 63, "stone")
+    a = S.bot("Mp", 0.5, 0, 0.5, yaw=0)
+    row = ("lime_wool", "red_wool", "sand", "grass_block", "snow_block", "gold_block", "diamond_block", "netherrack", "deepslate",
+           "oak_planks", "terracotta", "cyan_terracotta", "magma_block", "ice", "packed_ice", "emerald_block", "lapis_block",
+           "birch_planks", "crimson_planks", "warped_planks", "podzol", "mycelium", "clay", "black_wool", "white_concrete")
+    for i, b in enumerate(row):
+        x = -66 + (i % 12) * 5
+        z = -66 + (i // 12) * 5
+        S.fill(x, -1, z, x + 3, -1, z + 3, b)
+    for i, depth in enumerate((1, 2, 5, 12)):
+        x = -66 + i * 7
+        S.fill(x, -1 - depth, 20, x + 4, -1 - depth, 24, "stone")
+        S.fill(x, -depth, 20, x + 4, -1, 24, "water")
+    for i in range(4):
+        S.fill(-30 + 3 * i, 0, 20, -28 + 3 * i, i, 24, "stone")
+    S.fill(0, -2, 30, 6, -2, 36, "stone")
+    S.fill(0, -1, 30, 6, -1, 36, "lava")
+    give(S, a, "hotbar.0", "map", tick=1)
+    S.at(3, lambda T: T.bot(a).use_item())
+
+    def walk(T):
+        k = T.tick - 5
+        X, Y, Z = S.abs(0.5 + 1.0 * k, 0, 0.5)
+        T.bot(a).move(x=X, y=Y, z=Z, on_ground=True)
+    S.every(6, 8, walk)
+    # a map used on a banner marks it on the map (a named red banner and a plain blue one), used again it is removed
+    S.block(5, 0, 3, 'red_banner[rotation=4]{CustomName:\'"Home"\'}')
+    S.block(1, 0, 5, "blue_banner[rotation=0]")
+    for t, (bx, bz) in ((11, (5, 3)), (12, (1, 5)), (22, (5, 3))):
+        BX, BY, BZ = S.abs(bx, 0, bz)
+        S.at(t, lambda T, BX=BX, BY=BY, BZ=BZ: (T.bot(a).look_at(BX + 0.5, BY + 0.5, BZ + 0.5), T.bot(a).use_item_on(BX, BY, BZ, 1)))
+    S.cmd("setblock %d %d %d lime_wool" % S.abs(-65, -1, -65), tick=14)
+    S.cmd("fill %d %d %d %d %d %d diamond_block" % (S.abs(-40, 0, 20) + S.abs(-38, 3, 24)), tick=16)
+    S.record(a, "Inventory", mode="final")
+    S.watch(a, None, "slot.36", events=("map_item_data",))
 
 
 def itms06_dye_wax_trace(S):
@@ -903,8 +1039,11 @@ SCENARIOS = [
     ("blks19_golems_and_carving", blks19_golems_and_carving, 30),
     ("blks20_break_and_drops", blks20_break_and_drops, 120),
     ("itms02_buckets_and_bottles", itms02_buckets_and_bottles, 35),
+    ("itms02_fish_buckets_and_milking", itms02_fish_buckets_and_milking, 20),
     ("itms03_tools_trace", itms03_tools_trace, 30),
     ("itms05_books_and_nametag", itms05_books_and_nametag, 24),
+    ("itms05_nametag_despawn", itms05_nametag_despawn, 70),
+    ("itms05_map_content", itms05_map_content, 30),
     ("itms06_dye_wax_trace", itms06_dye_wax_trace, 28),
     ("itms08_horns_and_discs", itms08_horns_and_discs, 70),
     ("itms10_armor_equip", itms10_armor_equip, 30),

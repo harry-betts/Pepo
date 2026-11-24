@@ -723,6 +723,10 @@ impl EntityBase for ItemEntity {
 
         if self.should_tick_move(move_velo) {
             self.move_and_apply_friction(caller, move_velo);
+        } else {
+            // vanilla `applyEffectsFromBlocksForLastMovements`: a resting item that skips its move still re-applies the effects of
+            // the blocks it sits in (a downward bubble column keeps dragging it every tick)
+            entity.tick_block_collisions(caller);
         }
 
         if self.process_age_and_merge() {

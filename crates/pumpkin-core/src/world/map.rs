@@ -255,7 +255,13 @@ impl MapData {
                                         break;
                                     }
                                 }
-                                block_color = WATER;
+                                // vanilla `getCorrectStateForFluidBlock`: a waterlogged block whose top face is not sturdy is
+                                // coloured as water; a fluid block keeps its own map colour (lava is `FIRE`, not water)
+                                if !state.is_liquid()
+                                    && !state.is_side_solid(pumpkin_data::BlockDirection::Up)
+                                {
+                                    block_color = WATER;
+                                }
                             }
                             color = block_color;
                         }

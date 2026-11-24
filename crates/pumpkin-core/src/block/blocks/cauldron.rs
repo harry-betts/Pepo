@@ -306,7 +306,7 @@ impl BlockBehaviour for CauldronBlock {
                 if args
                     .item_stack
                     .get_data_component::<pumpkin_data::data_component_impl::BannerPatternsImpl>()
-                    .is_some()
+                    .is_some_and(|patterns| !patterns.layers.is_empty())
                 {
                     let next_level = props.level - 1;
                     if next_level > 0 {
@@ -325,9 +325,26 @@ impl BlockBehaviour for CauldronBlock {
                             BlockFlags::NOTIFY_ALL,
                         );
                     }
-                    args.item_stack.remove_data_component(
-                        pumpkin_data::data_component::DataComponent::BannerPatterns,
-                    );
+                    // vanilla `CauldronInteraction.BANNER`: one copy of the banner loses its LAST layer (`removeLast`) and
+                    // replaces / joins the stack (`ItemUtils.createFilledResult(.., false)`, also in creative mode)
+                    let mut washed = args.item_stack.clone();
+                    washed.item_count = 1;
+                    if let Some(patterns) = washed
+                        .get_data_component::<pumpkin_data::data_component_impl::BannerPatternsImpl>()
+                        .cloned()
+                    {
+                        let mut layers = patterns.layers;
+                        layers.pop();
+                        washed.set_data_component(
+                            pumpkin_data::data_component_impl::BannerPatternsImpl { layers },
+                        );
+                    }
+                    args.item_stack.decrement(1);
+                    if args.item_stack.is_empty() {
+                        *args.item_stack = washed;
+                    } else {
+                        give_stack_or_drop(args.player, args.world, washed);
+                    }
                     args.player.increment_stat(
                         pumpkin_data::statistic::StatisticCategory::Custom,
                         pumpkin_data::statistic::CustomStatistic::CleanBanner as i32,

@@ -8,6 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bot"))
+from proto import W  # noqa: E402
 
 NAME = "live_l3_blks_more"
 AREA = "L3 block traces: doors, hives, amethyst/dripstone, snow/ice, plants, dyes, fluids, block entities (live, bot)"
@@ -16,8 +18,6 @@ RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
 EV = ("sound", "level_event", "block_event", "game_event")
 EV_IGN = ("pitch", "seed", "pos")
 D1 = "D1: random draw"
-D2W = ("D2: client-authoritative movement: water flowing around a bot pushes it on vanilla (swim / step / splash sounds with a velocity "
-       "dependent volume of the server side player movement); Pumpkin takes the position the client sends")
 D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk "
        "broadcast reaches the whole view distance (performance/view distance deviation)")
 
@@ -242,16 +242,18 @@ def blks17_waterlogging(S):
     S.at(3, lambda T: T.bot(ba).hotbar(0))
     use_on(S, ba, 5, -21, 0, 2, 5)
     # B: a water bucket used on a dry slab (the bot stands inside the box next to the slab: no wall in the line of sight)
-    box(-17, 2, -16, 2, 1)
+    box(-17, 2, -16, 2, 3)
     S.block(-16, 0, 2, "oak_slab[type=bottom,waterlogged=false]")
-    bb = S.bot("Wb", -16.5, 0, 2.5)
+    # the bot hovers (client positions, no gravity step on either server) above the slab cell: the water of the waterlogged slab
+    # spreads sideways only, so no bot is ever in water and no player swim / splash sound is produced
+    bb = S.bot("Wb", -15.5, 1.0, 2.5, pitch=90)
     give(S, bb, "hotbar.0", "water_bucket")
     S.at(3, lambda T: T.bot(bb).hotbar(0))
     look_use(S, bb, 5, -16, 0, 2)
     # C: an empty bucket on a waterlogged slab
-    box(-13, 2, -12, 2, 1)
+    box(-13, 2, -12, 2, 3)
     S.block(-12, 0, 2, "oak_slab[type=bottom,waterlogged=true]")
-    bc = S.bot("Wc", -12.5, 0, 2.5)
+    bc = S.bot("Wc", -11.5, 1.0, 2.5, pitch=90)
     give(S, bc, "hotbar.0", "bucket")
     S.at(3, lambda T: T.bot(bc).hotbar(0))
     look_use(S, bc, 14, -12, 0, 2)
@@ -274,12 +276,146 @@ def blks17_waterlogging(S):
     S.block(4, 0, 2, "stone")
     S.block(5, 0, 2, "water")
     cmd_at(S, 5, "setblock ~3 ~1 ~2 redstone_block")
-    S.watch(ba, None, *cells, "slot.36", events=EV, event_ignore=EV_IGN, event_known=[('"event": 2001', D46), ('entity.player.', D2W), ('block.stone.step', D2W)])
+    S.watch(ba, None, *cells, "slot.36", events=EV, event_ignore=EV_IGN, event_known=[('"event": 2001', D46)])
     for b in (bb, bc, bd):
-        S.watch(b, None, "slot.36", events=EV, event_ignore=EV_IGN, event_known=[('"event": 2001', D46), ('entity.player.', D2W), ('block.stone.step', D2W)])
+        S.watch(b, None, "slot.36", events=EV, event_ignore=EV_IGN, event_known=[('"event": 2001', D46)])
 
 
 # ------------------------------------------------------------------------------------------------ BLKS-06
+def blks17_bubble_column_entities(S):
+    """BLKS-17 (bubble columns, entities): item entities, an armor stand, an empty oak boat and a minecart are dropped into a bubble column
+    over soul sand (drag up) and one over magma (drag down), each column in its own closed stone shaft with a 6 deep water column, plus
+    a control item in plain water. Pos and Motion of every entity per tick (tolerance 1e-6) and the column cells (the column keeps
+    its `drag` state). A bot stands outside every shaft (no player is ever in water)."""
+    S.rules(**RULES)
+    floor(S, -24, -8, 24, 14)
+    bot = S.bot("Bb", 0.5, 0, -4.5, yaw=0)
+    cells = []
+    kinds = (("item", 'Item:{id:"minecraft:stick",count:1},PickupDelay:32767s'), ("armor_stand", "NoBasePlate:1b"),
+             ("oak_boat", ""), ("item", 'Item:{id:"minecraft:cobblestone",count:3},PickupDelay:32767s'))
+    for col, floor_block in enumerate(("soul_sand", "magma_block", "stone")):
+        for k, (etype, extra) in enumerate(kinds):
+            x = -20 + col * 14 + k * 3
+            S.fill(x - 1, -1, 1, x + 1, 9, 3, "stone")
+            S.fill(x, 0, 2, x, 9, 2, "air")
+            S.block(x, -1, 2, floor_block)
+            S.fill(x, 0, 2, x, 6, 2, "water")
+            cells.extend(S.blk(x, y, 2) for y in range(0, 7))
+            e = S.summon(etype, x + 0.5, 3.0, 2.5, extra, tick=8)
+            S.record(e, "Pos", "Motion", tol=1e-6)
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
+
+
+def blks17_random_tick_fluids(S):
+    """BLKS-17 (kelp growth, dripping fluids into cauldrons): `randomTickSpeed` 3000 so the random ticks of the 150 ticks run are many:
+    kelp in an 8 deep closed water shaft grows up to the water surface (final cells: kelp plants and the top kelp age), a pointed
+    dripstone tip under a dripstone block below a water source fills a cauldron to level 3, the same under a lava source turns a
+    cauldron into a lava cauldron, a dripstone without a fluid above leaves the cauldron empty, and a stalactite above a cauldron
+    that already holds lava is not changed by a water source. Final block states of the cauldrons and the kelp column."""
+    S.rules(random_tick_speed=3000, **RULES)
+    floor(S, -24, -8, 24, 14)
+    S.bot("Br", 0.5, 0, -4.5, yaw=0)
+    # kelp shaft
+    S.fill(-21, -1, 1, -19, 10, 3, "stone")
+    S.fill(-20, 0, 2, -20, 9, 2, "water")
+    S.block(-20, 0, 2, "kelp[age=0]")
+    ks = [S.blk(-20, y, 2) for y in range(0, 10)]
+    cases = [("water", "water_cauldron[level=1]", -14), ("lava", "cauldron", -9), ("none", "cauldron", -4), ("water", "lava_cauldron", 1)]
+    cells = []
+    for fluid, cauldron, x in cases:
+        S.fill(x - 1, -1, 1, x + 1, 9, 3, "stone")
+        S.fill(x, 0, 2, x, 8, 2, "air")
+        S.block(x, 0, 2, cauldron if cauldron != "water_cauldron[level=1]" else "cauldron")
+        S.block(x, 4, 2, "pointed_dripstone[thickness=tip,vertical_direction=down]")
+        S.block(x, 5, 2, "dripstone_block")
+        if fluid != "none":
+            S.block(x, 6, 2, fluid)
+        cells.append(S.blk(x, 0, 2))
+    bot = S.bot("Bs", 3.5, 0, -4.5, yaw=0)
+    S.watch(bot, None, *ks, *cells, mode="final")
+    S.record(bot, "Health", mode="final")
+
+
+def blks13_banner_patterns(S):
+    """BLKS-13 (banner patterns): a loom with a banner, red dye and each pattern item (creeper, flower, skull, mojang, globe, piglin,
+    flow, guster, field masoned, bordure indented: button 0 is the item's pattern) and without a pattern item (buttons 0, 5 and 12
+    of the plain list), the result taken by shift click (slot 3, banner / dye / pattern counts and the result's `banner_patterns`
+    component per tick); a banner with three layers placed on the floor and on a wall (the block entity patterns copied into an
+    item frame and compared) and washed in a water cauldron (the top layer is removed and the cauldron level drops, once per click
+    until the banner is plain; a plain banner is left alone). Slots, menu packets, cauldron cells and the frame items."""
+    S.rules(**RULES)
+    floor(S, -24, -8, 24, 12)
+    items = ("creeper", "flower", "skull", "mojang", "globe", "piglin", "flow", "guster", "field_masoned", "bordure_indented")
+    bots = []
+    for k in range(2):
+        b = S.bot(f"Bl{k}", -20.5 + 6 * k, 0, 0.5, yaw=0)
+        bots.append(b)
+        S.block(-20 + 6 * k, 0, 3, "loom[facing=north]")
+        give(S, b, "hotbar.0", "white_banner 12")
+        give(S, b, "hotbar.1", "red_dye 12")
+        for j in range(5):
+            give(S, b, f"hotbar.{2 + j}", f"{items[5 * k + j]}_banner_pattern 2")
+        use_on(S, b, 3, -20 + 6 * k, 0, 3, 2)
+        t = 6
+        for j in range(5):
+            if j == 0:
+                S.at(t, lambda T, b=b: T.bot(b).container_click(31, 0, 1))      # banner (hotbar 0) -> slot 0
+                S.at(t + 1, lambda T, b=b: T.bot(b).container_click(32, 0, 1))  # dye -> slot 1
+            S.at(t + 2, lambda T, b=b, j=j: T.bot(b).container_click(33 + j, 0, 1))   # pattern item -> slot 2
+            S.at(t + 4, lambda T, b=b: T.bot(b).send("container_button_click", W().varint(T.bot(b).open_container_id()).varint(0).bytes()))
+            S.at(t + 6, lambda T, b=b: T.bot(b).container_click(3, 0, 1))             # result -> inventory
+            S.at(t + 8, lambda T, b=b: T.bot(b).container_click(2, 0, 1))             # pattern item back to the inventory
+            t += 10
+        S.at(t + 2, lambda T, b=b: T.bot(b).close_container())
+        S.record(b, "Inventory", mode="final")
+        S.watch(b, None, "held", *[f"slot.{n}" for n in range(36, 45)], events=("open_screen", "container_set_content", "container_set_slot", "container_close",
+                                                                           "container_set_data"), event_ignore=("state",))
+    # the plain list (no pattern item): buttons 0, 5, 12
+    pb = S.bot("Bl2", 4.5, 0, 0.5, yaw=0)
+    S.block(4, 0, 3, "loom[facing=north]")
+    give(S, pb, "hotbar.0", "white_banner 12")
+    give(S, pb, "hotbar.1", "blue_dye 12")
+    use_on(S, pb, 3, 4, 0, 3, 2)
+    S.at(6, lambda T: T.bot(pb).container_click(31, 0, 1))
+    S.at(7, lambda T: T.bot(pb).container_click(32, 0, 1))
+    for i, btn in enumerate((0, 5, 12)):
+        S.at(9 + 4 * i, lambda T, btn=btn: T.bot(pb).send("container_button_click", W().varint(T.bot(pb).open_container_id()).varint(btn).bytes()))
+        S.at(11 + 4 * i, lambda T: T.bot(pb).container_click(3, 0, 1))
+    S.at(24, lambda T: T.bot(pb).close_container())
+    S.record(pb, "Inventory", mode="final")
+    S.watch(pb, None, "held", *[f"slot.{n}" for n in range(36, 45)], events=("open_screen", "container_set_content", "container_set_slot", "container_close",
+                                                                        "container_set_data"), event_ignore=("state",))
+    # a three layer banner: placed, copied to an item frame, washed in cauldrons
+    layers = ("banner_patterns=[{pattern:'minecraft:stripe_bottom',color:'red'},{pattern:'minecraft:cross',color:'blue'},"
+              "{pattern:'minecraft:border',color:'black'}]")
+    wb = S.bot("Bw", 12.5, 0, 1.5, yaw=0)
+    give(S, wb, "hotbar.0", f"white_banner[{layers}]")
+    give(S, wb, "hotbar.1", f"white_banner[{layers}]")
+    give(S, wb, "hotbar.2", f"white_banner[{layers}]")
+    give(S, wb, "hotbar.3", "white_banner")
+    S.block(10, 0, 4, "water_cauldron[level=3]")
+    S.block(12, 0, 4, "water_cauldron[level=3]")
+    S.block(8, 0, 4, "cauldron")
+    S.at(3, lambda T: T.bot(wb).hotbar(0))
+    use_on(S, wb, 4, 14, -1, 3, 1)          # placed on the floor east of the cauldrons
+    S.at(6, lambda T: T.bot(wb).hotbar(1))
+    use_on(S, wb, 7, 12, 0, 4, 1)           # water cauldron: wash a layer
+    use_on(S, wb, 8, 12, 0, 4, 1)
+    use_on(S, wb, 9, 12, 0, 4, 1)
+    use_on(S, wb, 10, 12, 0, 4, 1)
+    S.at(12, lambda T: T.bot(wb).hotbar(2))
+    use_on(S, wb, 13, 10, 0, 4, 1)
+    S.at(15, lambda T: T.bot(wb).hotbar(3))
+    use_on(S, wb, 16, 10, 0, 4, 1)          # plain banner: nothing to wash
+    use_on(S, wb, 17, 8, 0, 4, 1)           # empty cauldron: nothing happens
+    fr = S.summon("item_frame", 16.5, 0, 6.5, 'Silent:1b,Facing:3b,Item:{id:"minecraft:white_banner",count:1}')
+    S.cmd("execute positioned {x0} {y0} {z0} run data modify entity %s Item.components.\"minecraft:banner_patterns\" set from block ~14 ~0 ~3 patterns" % U(fr), tick=10)
+    S.record(fr, "Item", mode="final")
+    S.watch(wb, None, S.blk(14, 0, 3), S.blk(12, 0, 4), S.blk(10, 0, 4), S.blk(8, 0, 4), "held", *[f"slot.{n}" for n in range(36, 40)],
+            events=("sound", "level_event", "block_event"), event_ignore=EV_IGN, event_known=('"event": 2001', D46))
+    S.record(wb, "Inventory", mode="final")
+
+
 def blks06_hives(S):
     """BLKS-06: beehives and bee nests (state and honey): a full bee nest (honey_level 5) and a full beehive, a bottle used on the nest
     (honey bottle, level 0), shears used on the hive (level 0, three honeycomb item entities counted by probes), a bottle used on
@@ -397,8 +533,11 @@ def blks09_dripstone_shapes(S):
 SCENARIOS = [
     ("blks01_doors_hand_and_power", blks01_doors_hand_and_power, 80),
     ("blks13_dyed_placement", blks13_dyed_placement, 130),
+    ("blks13_banner_patterns", blks13_banner_patterns, 70),
     ("blks17_fluid_products", blks17_fluid_products, 60),
     ("blks17_waterlogging", blks17_waterlogging, 40),
+    ("blks17_bubble_column_entities", blks17_bubble_column_entities, 70),
+    ("blks17_random_tick_fluids", blks17_random_tick_fluids, 150),
     ("blks06_hives", blks06_hives, 40),
     ("blks09_dripstone_shapes", blks09_dripstone_shapes, 50),
 ]

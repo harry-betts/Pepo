@@ -86,7 +86,9 @@ impl TridentItem {
                 vy * mult,
                 vz * mult,
             ));
-            player.get_entity().send_velocity();
+            // vanilla `TridentItem.releaseUsing` only `push`es the player (no `hurtMarked`): the own client applies the push itself, so
+            // only the watchers learn the new velocity
+            player.get_entity().send_velocity_to_watchers();
         }
 
         player.living_entity.start_auto_spin_attack(20, 8.0);
@@ -104,7 +106,8 @@ impl TridentItem {
             2 => Sound::ItemTridentRiptide2,
             _ => Sound::ItemTridentRiptide3,
         };
-        world.play_sound(sound, SoundCategory::Players, &player.position());
+        // `Level.playSound(null, player, ..)`: an entity bound sound
+        world.play_sound_at_entity(sound, SoundCategory::Players, player.get_entity(), 1.0, 1.0);
 
         let slot = if hand == Hand::Left {
             EquipmentSlot::OFF_HAND
@@ -190,12 +193,16 @@ impl ItemBehaviour for TridentItem {
         );
         trident.set_velocity_from_rotation(pitch, yaw, 0.0, 2.5, 1.0);
         trident.apply_on_projectile_spawned(&stack_guard);
-        world.spawn_entity(Arc::new(trident));
+        let trident = Arc::new(trident);
+        world.spawn_entity(trident.clone());
 
-        world.play_sound(
+        // `Level.playSound(null, thrownTrident, ..)`: an entity bound sound of the thrown trident
+        world.play_sound_at_entity(
             Sound::ItemTridentThrow,
             SoundCategory::Players,
-            &player.position(),
+            trident.get_entity(),
+            1.0,
+            1.0,
         );
 
         if !is_creative {
