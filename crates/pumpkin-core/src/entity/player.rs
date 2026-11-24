@@ -7290,6 +7290,10 @@ impl Player {
 
     /// Add experience points to the player (`Player.giveExperiencePoints`).
     pub fn add_experience_points(self: &Arc<Self>, mut added_points: i32) {
+        // vanilla `ServerPlayer.giveExperiencePoints` returns at once for 0 (no score, no resync of the experience)
+        if added_points == 0 {
+            return;
+        }
         let server = self.world().server.upgrade();
         if let Some(server) = server {
             let mut event = PlayerExpChangeEvent::new(self.clone(), added_points);
