@@ -24,7 +24,7 @@ def probe(S, label, x=-14.5):
 
 
 def entity18_hanging_support(S):
-    """ENTITY-18: hanging entities' survival rules. Item frame, glow item frame, painting (1x1 variant) and a leash knot each on a stone
+    """ENTITY-18/MOB-28e: hanging entities' survival rules. Item frame, glow item frame, painting (1x1 variant) and a leash knot each on a stone
     column / fence post with `/summon` at tick 0: (1)-(3) the support block is replaced by air at tick 30, (4) the knot's fence post is
     removed at tick 30, (5) a frame placed on air from the start, (6) a frame whose wall becomes a flower (no solid face) at tick 30,
     (7) a frame whose wall turns into dirt (still a solid support: stays), (8) two frames in the same cell (the second overlaps the
@@ -76,7 +76,7 @@ def entity18_hanging_support(S):
 
 
 def entity18_hanging_interact(S):
-    """ENTITY-18: interaction with hanging entities by a survival bot holding a diamond (reach 3 blocks, wall of stone behind them): (a) an
+    """ENTITY-18/MOB-28e: interaction with hanging entities by a survival bot holding a diamond (reach 3 blocks, wall of stone behind them): (a) an
     empty item frame: right-click puts the diamond in (`Item`, item removed from the hand), right-click again rotates it (`ItemRotation`
     1, 2, ...), a hit takes the diamond out (drop), the next hit breaks the frame (drop); (b) a `Fixed` frame ignores both; (c) an
     `Invisible` frame holds an item the same way; (d) a painting: a hit breaks it (drop); (e) a glow frame behaves like (a). The frame
@@ -108,7 +108,7 @@ def entity18_hanging_interact(S):
 
 
 def entity18_hanging_place(S):
-    """ENTITY-18: placing hanging entities with the item. A survival bot per case right-clicks with an item frame: (a) a stone wall
+    """ENTITY-18/MOB-28e: placing hanging entities with the item. A survival bot per case right-clicks with an item frame: (a) a stone wall
     (south face: frame faces south), (b) the floor (frame facing up), (c) a ceiling (facing down), (d) a poppy (not a solid support:
     nothing is placed), (e) the side of a repeater (placed), (f) a wall cell already holding a glow item frame (overlap: nothing is
     placed), a glow item frame item on a wall (g) and a painting item on a 4x4 stone wall (h; the variant is a random draw among
@@ -142,7 +142,7 @@ def entity18_hanging_place(S):
 
 
 def entity18_leash_knot(S):
-    """ENTITY-18: leash knots. A survival bot with leads right-clicks a NoAI cow (the cow is leashed to the bot: `leash` key), then right-clicks
+    """ENTITY-18/MOB-28d: leash knots. A survival bot with leads right-clicks a NoAI cow (the cow is leashed to the bot: `leash` key), then right-clicks
     a fence post (`LeadItem.useOn`: a leash knot entity appears at the post and the cow is leashed to it), later the knot's fence is
     removed (the knot goes on its 101 tick check; the cow's leash breaks and drops a lead). `present` / `pos` of the knot from
     its spawn, the cow's `leash` and `Pos` every tick, the number of lead items dropped at the end."""
