@@ -331,8 +331,9 @@ def m3_merchant_sync(S):
     S.at(13, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", mode="final")
     S.record(v, "Xp", "Offers", mode="final")
-    S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("merchant_offers", "set_experience"), event_shift=4,
-            event_ignore=("level", "progress", "total"))   # presence and count of the xp packets are compared (within 4 ticks); the amount and the pickup tick are the random 3..6 xp orb of the trade and its random flight (D1); run alone the ticks agree exactly
+    S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("merchant_offers", "set_experience"), event_shift=1,
+            event_ignore=("level", "progress", "total"),
+            event_known=("set_experience", "D1: the tick of the xp orb pickup is random (orb spawn velocity): vanilla itself picked the three orbs up at ticks 12/17/19 in one run and 14/16/18 in another, so the `set_experience` ticks are not compared; the other packets (merchant_offers) and the final state are"))   # the extra zero-xp resync (B55) was fixed
 
 
 # ------------------------------------------------------------------------------------------------ game systems
