@@ -989,13 +989,56 @@ impl Scoreboard {
     }
 }
 
-/// `ScoreboardSaveData` (`data/minecraft/scoreboard.dat`) codec. Number formats are not persisted yet.
+/// `ScoreboardSaveData` (`data/minecraft/scoreboard.dat`) codec. Like vanilla's codec, fields with their default value are omitted.
 impl Scoreboard {
     const SAVE_VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
     const SEE_FRIENDLY_INVISIBLES: i8 = 0x02;
 
     fn text_to_nbt(text: &TextComponent) -> NbtTag {
         text.to_nbt_tag_for_version(&Self::SAVE_VERSION)
+    }
+
+    /// Vanilla `NumberFormatTypes.CODEC`: `{type:"minecraft:blank"}`, `{type:"minecraft:fixed", value:<component>}` or
+    /// `{type:"minecraft:styled", <style fields>}`.
+    fn number_format_to_nbt(format: &NumberFormat) -> NbtTag {
+        let mut c = NbtCompound::new();
+        match format {
+            NumberFormat::Blank => c.put_string("type", "minecraft:blank".to_string()),
+            NumberFormat::Fixed(text) => {
+                c.put_string("type", "minecraft:fixed".to_string());
+                c.put("value", Self::text_to_nbt(text));
+            }
+            NumberFormat::Styled(style) => {
+                c.put_string("type", "minecraft:styled".to_string());
+                let mut component = TextComponent::empty();
+                component.0.style = Box::new(style.clone());
+                if let NbtTag::Compound(styled) = Self::text_to_nbt(&component) {
+                    for (key, value) in styled.child_tags {
+                        if &*key != "text" {
+                            c.put(&key, value);
+                        }
+                    }
+                }
+            }
+        }
+        NbtTag::Compound(c)
+    }
+
+    fn number_format_from_nbt(tag: &NbtTag) -> Option<NumberFormat> {
+        let c = tag.extract_compound()?;
+        match c.get_string("type")?.trim_start_matches("minecraft:") {
+            "blank" => Some(NumberFormat::Blank),
+            "fixed" => c.get("value").map(|v| NumberFormat::Fixed(TextComponent::from_nbt(v))),
+            "styled" => {
+                let mut styled = c.clone();
+                styled.child_tags.remove("type");
+                styled.put_string("text", String::new());
+                Some(NumberFormat::Styled(
+                    TextComponent::from_nbt(&NbtTag::Compound(styled)).0.style.as_ref().clone(),
+                ))
+            }
+            _ => None,
+        }
     }
 
     #[must_use]
@@ -1009,17 +1052,19 @@ impl Scoreboard {
                 let objective = &self.objectives[name];
                 let mut c = NbtCompound::new();
                 c.put_string("Name", objective.name.clone());
-                c.put_string("CriteriaName", objective.criterion.clone());
+                if objective.criterion != "dummy" {
+                    c.put_string("CriteriaName", objective.criterion.clone());
+                }
                 c.put("DisplayName", Self::text_to_nbt(&objective.display_name));
-                c.put_string(
-                    "RenderType",
-                    match objective.render_type {
-                        RenderType::Integer => "integer",
-                        RenderType::Hearts => "hearts",
-                    }
-                    .to_string(),
-                );
-                c.put_bool("display_auto_update", objective.display_auto_update);
+                if objective.render_type == RenderType::Hearts {
+                    c.put_string("RenderType", "hearts".to_string());
+                }
+                if objective.display_auto_update {
+                    c.put_bool("display_auto_update", true);
+                }
+                if let Some(format) = &objective.number_format {
+                    c.put("format", Self::number_format_to_nbt(format));
+                }
                 NbtTag::Compound(c)
             })
             .collect();
@@ -1035,6 +1080,9 @@ impl Scoreboard {
                 c.put_bool("Locked", score.locked);
                 if let Some(display) = &score.display_name {
                     c.put("display", Self::text_to_nbt(display));
+                }
+                if let Some(format) = &score.number_format {
+                    c.put("format", Self::number_format_to_nbt(format));
                 }
                 scores.push(NbtTag::Compound(c));
             }
@@ -1056,30 +1104,45 @@ impl Scoreboard {
                 let mut c = NbtCompound::new();
                 c.put_string("Name", team.name.clone());
                 c.put("DisplayName", Self::text_to_nbt(&team.display_name));
-                c.put_string("TeamColor", team.color.name().to_string());
-                c.put_bool("AllowFriendlyFire", team.is_allow_friendly_fire());
-                c.put_bool(
-                    "SeeFriendlyInvisibles",
-                    team.options & Self::SEE_FRIENDLY_INVISIBLES != 0,
-                );
-                c.put("MemberNamePrefix", Self::text_to_nbt(&team.player_prefix));
-                c.put("MemberNameSuffix", Self::text_to_nbt(&team.player_suffix));
-                c.put_string(
-                    "NameTagVisibility",
-                    team.nametag_visibility.to_str().to_string(),
-                );
-                c.put_string("CollisionRule", team.collision_rule.to_str().to_string());
-                c.put_string(
-                    "DeathMessageVisibility",
-                    team.death_message_visibility.to_str().to_string(),
-                );
-                c.put_list(
-                    "Players",
-                    team.players
-                        .iter()
-                        .map(|p| NbtTag::String(p.clone().into_boxed_str()))
-                        .collect(),
-                );
+                if team.color != NamedColor::White {
+                    c.put_string("TeamColor", team.color.name().to_string());
+                }
+                if !team.is_allow_friendly_fire() {
+                    c.put_bool("AllowFriendlyFire", false);
+                }
+                if team.options & Self::SEE_FRIENDLY_INVISIBLES == 0 {
+                    c.put_bool("SeeFriendlyInvisibles", false);
+                }
+                if team.player_prefix != TextComponent::empty() {
+                    c.put("MemberNamePrefix", Self::text_to_nbt(&team.player_prefix));
+                }
+                if team.player_suffix != TextComponent::empty() {
+                    c.put("MemberNameSuffix", Self::text_to_nbt(&team.player_suffix));
+                }
+                if team.nametag_visibility.to_str() != "always" {
+                    c.put_string(
+                        "NameTagVisibility",
+                        team.nametag_visibility.to_str().to_string(),
+                    );
+                }
+                if team.collision_rule.to_str() != "always" {
+                    c.put_string("CollisionRule", team.collision_rule.to_str().to_string());
+                }
+                if team.death_message_visibility.to_str() != "always" {
+                    c.put_string(
+                        "DeathMessageVisibility",
+                        team.death_message_visibility.to_str().to_string(),
+                    );
+                }
+                if !team.players.is_empty() {
+                    c.put_list(
+                        "Players",
+                        team.players
+                            .iter()
+                            .map(|p| NbtTag::String(p.clone().into_boxed_str()))
+                            .collect(),
+                    );
+                }
                 NbtTag::Compound(c)
             })
             .collect();
@@ -1115,7 +1178,7 @@ impl Scoreboard {
                 name,
                 display_name,
                 render_type,
-                None,
+                c.get("format").and_then(Self::number_format_from_nbt),
                 c.get_string("CriteriaName").unwrap_or("dummy"),
             );
             objective.display_auto_update = c.get_bool("display_auto_update").unwrap_or(false);
@@ -1131,7 +1194,7 @@ impl Scoreboard {
                 objective,
                 VarInt(c.get_int("Score").unwrap_or(0)),
                 c.get("display").map(TextComponent::from_nbt),
-                None,
+                c.get("format").and_then(Self::number_format_from_nbt),
             );
             score.locked = c.get_bool("Locked").unwrap_or(false);
             board
