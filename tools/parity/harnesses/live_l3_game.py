@@ -203,7 +203,7 @@ def game11e_rule_effects(S):
 def game11f_more_rule_effects(S):
     """GAME-11 (effects, part 2, switched at run time): `pvp` (a bot hits another bot at full cooldown with the rule off, then on: the victim's health
     per tick), `drowning_damage` (a NoAI pig with no air in a water cell, rule off then on: health; `freeze_damage` of a mob in powder snow: see game11g)
-    difference, L3_BLOCKERS B51), `lava_source_conversion` and `water_source_conversion` (two sources with a gap fed by a third: the gap becomes a source or not), `projectiles_can_break_blocks`
+    `lava_source_conversion` and `water_source_conversion` (two sources with a gap fed by a third: the gap becomes a source or not), `projectiles_can_break_blocks`
     (an arrow into a decorated pot: broken or not), `spawner_blocks_enabled` (a pig spawner with delay 1 near a bot: any pig at all, switched on at tick 60),
     `ender_pearls_vanish_on_death` (a pearl owned by a bot that dies: gone or kept) and `mob_griefing` (a primed creeper next to stone: any block lost).
     Probes hold booleans / counts / health read at the end of each experiment."""
