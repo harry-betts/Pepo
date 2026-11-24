@@ -188,6 +188,16 @@ pub enum AdvancementTrigger {
 }
 
 impl Player {
+    /// True when some advancement criterion of the player listens to `trigger_type` (lets a per-tick caller skip building
+    /// the trigger context).
+    pub fn has_criterion_listeners(&self, trigger_type: &str) -> bool {
+        self.lock_advancements().is_some_and(|adv| {
+            adv.active_listeners
+                .get(trigger_type)
+                .is_some_and(|listeners| !listeners.is_empty())
+        })
+    }
+
     /// Evaluates any active criteria listeners for the given trigger type against the provided predicate.
     pub fn trigger_criterion_event(
         &self,
