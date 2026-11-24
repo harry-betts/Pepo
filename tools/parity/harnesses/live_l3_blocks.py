@@ -281,6 +281,31 @@ def l3_block06l_coral_dry(S):
         S.watch(bot, None, S.blk(*p), mode="final")
 
 
+def probe_coral_block_schedule(S):
+    """PROBE BLOCK-06l (coral block): which placement path schedules the death tick of a dry coral block? Variants, 5 blocks apart:
+    A `setblock` at tick 2; B `setblock` at tick 2 and a stone `setblock` next to it at tick 3; C `fill` of 1 block at tick 2;
+    D placed in setup (before tick 0) and a stone next to it in setup; E setup only. `LIVE_SHOWALL=1` shows the death ticks
+    (vanilla: 60..100 ticks after the schedule)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Cq", 0.5, 0, 0.5)
+    for k, name in enumerate("ABCDE"):
+        x = -8 + 4 * k
+        if name == "A":
+            S.cmd(f"execute positioned {{x0}} {{y0}} {{z0}} run setblock ~{x} ~ ~4 fire_coral_block", tick=2)
+        elif name == "B":
+            S.cmd(f"execute positioned {{x0}} {{y0}} {{z0}} run setblock ~{x} ~ ~4 fire_coral_block", tick=2)
+            S.cmd(f"execute positioned {{x0}} {{y0}} {{z0}} run setblock ~{x + 1} ~ ~4 stone", tick=3)
+        elif name == "C":
+            S.cmd(f"execute positioned {{x0}} {{y0}} {{z0}} run fill ~{x} ~ ~4 ~{x} ~ ~4 fire_coral_block", tick=2)
+        elif name == "D":
+            S.block(x, 0, 4, "fire_coral_block")
+            S.block(x + 1, 0, 4, "stone")
+        else:
+            S.block(x, 0, 4, "fire_coral_block")
+        S.watch(bot, None, S.blk(x, 0, 4), mode="tick", known="probe: timeline only")
+
+
 def l3_block06q_dripstone_cauldron_water(S):
     """BLOCK-06q: pointed dripstone under an enclosed water source fills a cauldron below it (random ticks at 5000: the
     cauldron goes empty -> water level 1..3); a second line with a lava source fills a lava cauldron; a third without a
@@ -905,6 +930,7 @@ SCENARIOS = [
     ("l3_block06e_lava_conversion_on", l3_block06e_lava_conversion_on, 100),
     ("l3_block06e_lava_conversion_off", l3_block06e_lava_conversion_off, 100),
     ("l3_block06l_coral_dry", l3_block06l_coral_dry, 115),
+    ("probe_coral_block_schedule", probe_coral_block_schedule, 130),
     ("l3_block06q_dripstone_cauldron_water", l3_block06q_dripstone_cauldron_water, 600),
     ("l3_block06r_waterlogged_dripstone", l3_block06r_waterlogged_dripstone, 30),
     ("l3_block08_anvil_falling_damage", l3_block08_anvil_falling_damage, 40),
