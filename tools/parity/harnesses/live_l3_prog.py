@@ -425,6 +425,60 @@ def prog03_builtin_criteria(S):
         S.watch(h, None, events=SB_EVENTS, event_shift=1)
 
 
+def prog03_stat_criteria_and_formats(S):
+    """PROG-03 (stat criteria, number formats, display names): stat-backed criteria update by themselves (`minecraft.mined:minecraft.stone` while
+    the bot digs two stone blocks, `minecraft.used:minecraft.stick` for a stick used twice, `minecraft.killed:minecraft.zombie` and
+    `minecraft.killed_by:minecraft.zombie` through `/damage ... by`, `minecraft.custom:minecraft.damage_taken` for a `/damage`), then the
+    presentation of an objective: `displayname`, `rendertype integer / hearts`, `numberformat blank / fixed / styled` and back to the default for
+    the objective, `players display numberformat` and `players display name` for one entry, `setdisplay` of list / sidebar / below_name and
+    the removal of an objective. The set_score / set_objective / set_display_objective / reset_score packets of both bots are compared exactly
+    per tick (1 tick of shift), and the final score of every (objective, player) pair."""
+    S.rules(**{**RULES, "time": 18012})   # own server run: the sidebar objectives show every online player
+    S.extent = (-32, -32, 32, 32)
+    a = S.bot("Sc", 0.5, 0, 0.5, pitch=40)
+    b = S.bot("Sd", 2.5, 0, 0.5)
+    z = S.summon("zombie", -2.5, 0, 0.5, NOAI)
+    S.at(1, lambda T: [C.rejoin(T, a, C.RawBot, raw=SB_RAW), C.rejoin(T, b, C.RawBot, raw=SB_RAW)])
+    objs = [("mn", "minecraft.mined:minecraft.stone"), ("us", "minecraft.used:minecraft.stick"), ("kz", "minecraft.killed:minecraft.zombie"),
+            ("kb", "minecraft.killed_by:minecraft.zombie"), ("dt", "minecraft.custom:minecraft.damage_taken"), ("fm", "dummy")]
+    cs = {2: [f"scoreboard objectives add {o} {c}" for o, c in objs],
+          3: ["scoreboard objectives setdisplay list dt", "scoreboard objectives setdisplay sidebar fm", "scoreboard objectives setdisplay below_name mn",
+              "scoreboard players set {bot:Sc} fm 11", "scoreboard players set {bot:Sd} fm 22", "scoreboard players set #hidden fm 5"],
+          4: ["scoreboard objectives modify fm displayname {\"text\":\"Formats\",\"color\":\"gold\"}"],
+          6: ["scoreboard objectives modify fm rendertype hearts", "damage {bot:Sc} 4 minecraft:generic"],
+          8: ["scoreboard objectives modify fm rendertype integer", "scoreboard objectives modify fm numberformat blank"],
+          10: ["scoreboard objectives modify fm numberformat fixed {\"text\":\"many\",\"color\":\"aqua\"}"],
+          12: ["scoreboard objectives modify fm numberformat styled {\"color\":\"red\",\"bold\":true}"],
+          14: ["scoreboard players display numberformat {bot:Sd} fm fixed {\"text\":\"D!\"}", "scoreboard players display name {bot:Sc} fm {\"text\":\"Custom\",\"color\":\"green\"}"],
+          16: ["scoreboard players display numberformat {bot:Sd} fm", "scoreboard players display name {bot:Sc} fm", "scoreboard objectives modify fm numberformat"],
+          18: ["scoreboard players add {bot:Sc} fm 4", "scoreboard players remove {bot:Sd} fm 2", "scoreboard players reset #hidden fm"],
+          20: ["damage %s 100 minecraft:player_attack by {bot:Sc}" % U(z)],
+          24: ["scoreboard objectives setdisplay sidebar", "scoreboard objectives modify dt displayname {\"text\":\"Taken\"}"],
+          28: ["scoreboard objectives remove fm", "scoreboard objectives setdisplay list"]}
+    for t, lst in cs.items():
+        for c in lst:
+            S.cmd(c, tick=t)
+    # two stone blocks dug by the bot, a stick used twice
+    S.block(0, 0, 2, "stone")
+    S.block(0, 1, 2, "stone")
+    X, Y, Z = S.abs(0, 0, 2)
+    _give(S, a, "hotbar.0", "diamond_pickaxe")
+    _give(S, a, "hotbar.1", "stick")
+    S.at(4, lambda T: T.bot(a).hotbar(0))
+    S.at(5, lambda T: (T.bot(a).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(a).dig(X, Y, Z, 1, 0)))
+    S.at(9, lambda T: T.bot(a).dig(X, Y, Z, 1, 2))
+    S.at(11, lambda T: T.bot(a).hotbar(1))
+    S.at(12, lambda T: T.bot(a).use_item())
+    S.at(15, lambda T: T.bot(a).use_item())
+    S.cmd("damage {bot:Sd} 3 minecraft:mob_attack by %s from %s" % (U(z), U(z)), tick=22)
+    pairs = [(o, n_) for o, _ in objs for n_ in ("Sc", "Sd")]
+    ps = probes(S, len(pairs))
+    for p, (o, n_) in zip(ps, pairs):
+        store(S, p, 27, f"run scoreboard players get {{bot:{n_}}} {o}", how="result")
+    for h in (a, b):
+        S.watch(h, None, events=SB_EVENTS, event_shift=1)
+
+
 # ------------------------------------------------------------------------------------------------ PROG-04 team rules
 def prog04_collision_rules(S):
     """PROG-04 (collisionRule): two overlapping zombies (0.3 blocks apart, no gravity, AI on, only pushing is compared: does `Motion` keep changing
@@ -767,6 +821,7 @@ SCENARIOS = [
     ("prog02_item_stats", prog02_item_stats, 50),
     ("prog02_combat_trade_stats", prog02_combat_trade_stats, 105),
     ("prog03_builtin_criteria", prog03_builtin_criteria, 45),
+    ("prog03_stat_criteria_and_formats", prog03_stat_criteria_and_formats, 34),
     ("prog04_collision_rules", prog04_collision_rules, 14),
     ("prog04_death_message_visibility", prog04_death_message_visibility, 42),
     ("prog05_wither_bar", prog05_wither_bar, 60),
