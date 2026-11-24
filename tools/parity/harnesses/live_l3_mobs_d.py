@@ -17,6 +17,10 @@ SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "co
 BIG = f"{P},NoAI:1b,Silent:1b,attributes:[{{id:\"minecraft:max_health\",base:100.0d}}],Health:100f"
 
 
+def probe(S, label, x=-14.5):
+    return S.summon("zombie", x, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"{label}_{S.idx}")
+
+
 def mob28k_28j_spit_and_fangs(S):
     """MOB-28k/28j: (a) a llama spit owned by a llama flies into a 100 HP zombie: spit `present` / `Pos` every tick (tolerance 1e-6), the
     zombie takes 1 damage on the hit tick; an owner-less spit flies into a second zombie (the same) and one into a stone wall (removed
