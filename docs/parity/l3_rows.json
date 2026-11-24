@@ -221,6 +221,19 @@
   "ENTITY-18": "verified 2026-11-24 (mobs agent): support (101 tick check, overlap, wall removal, fence post), interaction (rotate, remove item, break, fixed, invisible, painting), placement (wall, floor, ceiling, non solid, overlap, glow frame, painting) compared per tick",
   "MOB-14c": "verified 2026-11-24 (mobs agent): sensor -> shrieker -> warnings -> warden emerge/sniff, dig on bare summon, per tick",
   "MOB-14g": "verified 2026-11-24 (mobs agent): sensor -> shrieker -> warnings -> warden emerge/sniff, dig on bare summon, per tick",
-  "ENTITY-07": "verified 2026-11-24 (mobs agent): breeding zoo (19 types), feeding zoo (13 types, adult + baby), passive AI headline (panic, tempt, follow parent)"
+  "ENTITY-07": "verified 2026-11-24 (mobs agent): breeding zoo (19 types), feeding zoo (13 types, adult + baby), passive AI headline (panic, tempt, follow parent)",
+  "MOB-28a": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28b": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28d": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28e": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28f": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28g": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28h": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28i": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28j": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28k": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28l": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28m": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "MOB-28n": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118"
  }
 }
