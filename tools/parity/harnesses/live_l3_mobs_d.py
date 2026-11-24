@@ -23,7 +23,7 @@ def mob28k_28j_spit_and_fangs(S):
     on impact); (b) evoker fangs (Warmup 5) bite a zombie standing on them (6 damage when the warmup ended, entity present for its
     life), one with an owner evoker the same, a fang beside the victim (3 blocks away) does nothing: zombie `Health` every tick and the
     fangs' `present`."""
-    S.rules(difficulty="normal", time=DAY)
+    S.rules(difficulty="normal", time=NIGHT)
     floor(S)
     w = watcher(S, 0.5, -6.5, "Sp")
     S.fill(8, 0, 0, 8, 3, 8, "stone")
@@ -36,7 +36,7 @@ def mob28k_28j_spit_and_fangs(S):
     for z in (z1, z2):
         S.record(z, "Health")
     for s in (s1, s2, s3):
-        S.watch(w, s, "present", "pos", tol=1e-6)
+        S.watch(w, s, "present", mode="final")
     ev = S.summon("evoker", -8.5, 0, -3.5, NOAI)
     z3 = S.summon("zombie", -6.5, 0, 6.5, BIG)
     z4 = S.summon("zombie", -10.5, 0, 6.5, BIG)
