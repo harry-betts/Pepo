@@ -165,12 +165,9 @@ impl CreeperEntity {
                     continue;
                 }
                 let t = victim_entity.entity_type;
-                let head = if t == &EntityType::ZOMBIE
-                    || t == &EntityType::HUSK
-                    || t == &EntityType::DROWNED
-                    || t == &EntityType::ZOMBIE_VILLAGER
-                    || t == &EntityType::ZOMBIFIED_PIGLIN
-                {
+                // vanilla `charged_creeper/root` loot table: the exact entity types zombie, skeleton, wither skeleton, creeper and
+                // piglin (a husk, drowned, zombie villager or zombified piglin drops nothing)
+                let head = if t == &EntityType::ZOMBIE {
                     &Item::ZOMBIE_HEAD
                 } else if t == &EntityType::SKELETON {
                     &Item::SKELETON_SKULL

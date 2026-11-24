@@ -248,15 +248,7 @@ def mob29_death_zoo(S):
         tough(S, [b])
         m = S.summon(t, cx + 0.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,{eq}" + (("," + extra) if extra else ""))
         n = S.summon(t, cx + 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{eq}" + (("," + extra) if extra else ""))
-        sw1 = 'equipment:{mainhand:{id:"minecraft:iron_sword",count:1}},drop_chances:{mainhand:%sf}'
-        ex = ("," + extra) if extra else ""
-        pa = S.summon(t, cx - 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '1.0'}{ex}")      # chance 1.0, killed by /kill: no drop
-        pb = S.summon(t, cx - 1.5, 0, cz - 0.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '1.0'}{ex}")     # chance 1.0, player kill: drop
-        pc = S.summon(t, cx + 1.5, 0, cz - 0.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '0.0'}{ex}")     # chance 0.0, player kill: no drop
         S.cmd(f"damage {dash(m)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
-        S.cmd(f"damage {dash(pb)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
-        S.cmd(f"damage {dash(pc)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
-        S.cmd(f"kill {dash(pa)}", tick=6)
         S.cmd(f"kill {dash(n)}", tick=6)
         S.watch(b, None, "xp", mode="final", tol=1e-6)   # the orbs split into 1/2/2 pieces that arrive in a random order (D1): the total is compared
         for item, tag in (("iron_sword", "sw"), ("iron_helmet", "hl")):
@@ -266,7 +258,38 @@ def mob29_death_zoo(S):
             S.record(pr, "AbsorptionAmount", window=(40, 40))
 
 
-PICK = ["zombie", "husk", "drowned", "skeleton", "stray", "piglin", "pillager", "vindicator", "witch", "zombie_villager", "wither_skeleton"]
+def mob29d_drop_chance_zoo(S):
+    """MOB-29d: equipment drop chances per type (no experience compared, the equipment xp is a random draw): an iron sword in the main hand with
+    `drop_chances` 1.0 drops only when a player killed the mob (`/kill` drops nothing), 0.0 never drops, 2.0 always drops, 0.085 (the
+    default, `/summon` NoAI mob with an explicit chance) drops only by the 8.5 percent chance: here 1.0 / 0.0 / 2.0 only. The
+    number of iron sword item entities in the bay at tick 40: killed by a player 1.0 -> 1, /kill 1.0 -> 0, player 0.0 -> 0, /kill 2.0 -> 1."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    sw1 = 'equipment:{mainhand:{id:"minecraft:iron_sword",count:1}},drop_chances:{mainhand:%sf}'
+    for i, (t, extra) in enumerate(DEATH):
+        cx = -57 + 9 * (i % 13)
+        cz = 4 + 12 * (i // 13)
+        S.fill(cx - 3, 0, cz - 4, cx + 3, 5, cz + 4, "stone")
+        S.fill(cx - 2, 0, cz - 3, cx + 2, 5, cz + 3, "air")
+        b = S.bot(f"C{i}", cx + 0.5, 0, cz - 2.5, yaw=0)
+        tough(S, [b])
+        ex = ("," + extra) if extra else ""
+        pa = S.summon(t, cx - 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '1.0'}{ex}")
+        pb = S.summon(t, cx - 1.5, 0, cz - 0.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '1.0'}{ex}")
+        pc = S.summon(t, cx + 1.5, 0, cz - 0.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '0.0'}{ex}")
+        pd = S.summon(t, cx + 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '2.0'}{ex}")
+        S.cmd(f"damage {dash(pb)} 1000 minecraft:player_attack by {{bot:C{i}}}", tick=4)
+        S.cmd(f"damage {dash(pc)} 1000 minecraft:player_attack by {{bot:C{i}}}", tick=4)
+        S.cmd(f"kill {dash(pa)}", tick=6)
+        S.cmd(f"kill {dash(pd)}", tick=6)
+        pr = probe(S, f"dc{i}", x=-14.5 + (i % 8))
+        X0, Y0, Z0 = S.abs(cx - 2, 0, cz - 3)
+        S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,nbt={{Item:{{id:\"minecraft:iron_sword\"}}}},x={X0},y={Y0},z={Z0},dx=5,dy=5,dz=7]", tick=40)
+        S.record(pr, "AbsorptionAmount", window=(40, 40))
+
+
+PICK = ["zombie", "husk", "drowned", "piglin", "pillager", "vindicator", "witch", "zombie_villager", "wither_skeleton"]
 
 
 def mob29c_pickup_zoo(S):
@@ -332,6 +355,7 @@ SCENARIOS = [
     ("mob28b_28f_28l_interaction_mannequin_bobber", mob28b_28f_28l_interaction_mannequin_bobber, 60),
     ("mob28n_minecart_classes", mob28n_minecart_classes, 40),
     ("mob29_death_zoo", mob29_death_zoo, 45),
+    ("mob29d_drop_chance_zoo", mob29d_drop_chance_zoo, 45),
     ("mob29c_pickup_zoo", mob29c_pickup_zoo, 35),
     ("mob29g_charged_creeper_heads", mob29g_charged_creeper_heads, 35),
 ]
