@@ -297,7 +297,7 @@ def ench02_melee_matrix(S):
         for z in zs:
             S.record(z, "Health", "HurtTime", "Fire", "Motion", tol=1e-4)
             # bane of arthropods: the slowness duration is a uniform draw between 1.5 s and 1.5 + 0.5 * (level - 1) s (D1)
-            S.record(z, "active_effects", tol=1e-4, known=D1 + " (bane of arthropods slowness duration, `apply_mob_effect` min/max duration)" if "spider" in mobs[0] else "")
+            S.record(z, "active_effects", tol=1e-4, known="D1: random draw (bane of arthropods slowness duration, `apply_mob_effect` min/max duration)" if "spider" in mobs[0] else "")
     S.watch(obs, None, events=("damage_event", "hurt_animation", "entity_event"), event_self=False,
             event_ignore=("pitch", "seed"),
             known="")

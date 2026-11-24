@@ -234,6 +234,13 @@
   "MOB-28k": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
   "MOB-28l": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
   "MOB-28m": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
-  "MOB-28n": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118"
+  "MOB-28n": "verified 2026-11-24 (mobs agent): entity class scenarios live_l3_mobs_d / live_l3_mobs_c compared per tick (see catalog note); sources of randomness cite D1 / D118",
+  "ENCH-02": "verified 2026-11-24 batch 11 against the naming scenarios",
+  "ENCH-04": "verified 2026-11-24 batch 11 against the naming scenarios",
+  "ENCH-09": "verified 2026-11-24 batch 11 against the naming scenarios",
+  "ENCH-10": "verified 2026-11-24 batch 11 against the naming scenarios",
+  "BLKS-13": "verified 2026-11-24 batch 11 against the naming scenarios",
+  "BLKS-17": "verified 2026-11-24 batch 11 against the naming scenarios",
+  "GAME-11": "verified 2026-11-24 batch 11 against the naming scenarios"
  }
 }
