@@ -321,13 +321,15 @@ impl JavaClient {
     }
 
     /// The blocks whose `useItemOn` awards `ITEM_USED` for the item that worked on them (vanilla `BeehiveBlock`, `CakeBlock`,
-    /// `ChiseledBookShelfBlock`, `ComposterBlock`, `DecoratedPotBlock`, `PumpkinBlock`, `SignBlock`, `TntBlock`).
+    /// `ChiseledBookShelfBlock`, `ComposterBlock`, `DecoratedPotBlock`, `PumpkinBlock`, `SignBlock`, `TntBlock`, and
+    /// `CauldronInteractions` for the cauldrons).
     fn block_counts_item_use(block: &Block) -> bool {
         let name = block.name;
         matches!(
             name,
             "beehive" | "bee_nest" | "cake" | "chiseled_bookshelf" | "composter" | "decorated_pot" | "pumpkin" | "tnt"
-        ) || (name.ends_with("_sign") && !name.ends_with("_hanging_sign"))
+        ) || name.ends_with("cauldron")
+            || (name.ends_with("_sign") && !name.ends_with("_hanging_sign"))
     }
 
     /// Vanilla `handleUseItemOn` ends by sending the real state of the clicked block and of the block next to the
