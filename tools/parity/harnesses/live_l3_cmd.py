@@ -645,8 +645,59 @@ def cmd11_data_text_components(S):
     S.record(it, "Item", mode="final")
 
 
+def cmd09d_feedback_texts(S):
+    """CMD-09d: the feedback and error TEXT (`system_chat`, compared per tick as exact decoded components) of the everyday commands: `/effect`
+    give / clear (with and without the effect, unknown effect), `/give` (amounts, unknown item, bad count), `/clear` (query, count, nothing to
+    clear), `/enchant` (valid, too high, incompatible, empty hand), `/xp` add / set / query for points and levels (negative, over max),
+    `/title` (title / subtitle / actionbar / times / clear / reset), `/playsound` (unknown sound, no target), `/particle`, `/attribute`
+    (get / base get / base set / modifier add / remove), `/tag` (add / remove / list), `/recipe` give / take, `/gamemode`, `/list`,
+    `/difficulty`, `/time` query / add and `/weather` run by an operator bot (one `chat_command` per tick) on itself. The commands are chosen
+    so no random value reaches the text (no `/playsound` positions, no `/give` of random items)."""
+    S.rules(**RULES)
+    S.extent = (-32, -32, 32, 32)
+    bot = S.bot("Fb", 0.5, 0, 0.5)
+    S.cmd("op {bot:Fb}", tick=1)
+    give(S, bot, "weapon.mainhand", "diamond_sword", tick=2)
+    seq = [
+        "effect give @s minecraft:speed 30 1", "effect give @s minecraft:speed 30 1 true", "effect give @s minecraft:no_such_effect",
+        "effect give @s minecraft:instant_health 1 1", "effect give @s minecraft:strength infinite 0", "effect clear @s minecraft:speed",
+        "effect clear @s minecraft:speed", "effect clear @s", "effect clear @s", "effect give @s minecraft:speed 0",
+        "effect give @s minecraft:speed 1000001", "effect give @a[name=nobody] minecraft:speed",
+        "give @s minecraft:stick 3", "give @s minecraft:stick", "give @s minecraft:no_such_item", "give @s minecraft:stick 0",
+        "give @s minecraft:stick -1", "give @s minecraft:diamond 64", "give @a[name=nobody] minecraft:stick",
+        "clear @s minecraft:stick 0", "clear @s minecraft:stick 2", "clear @s minecraft:stick", "clear @s minecraft:stick", "clear @s minecraft:dirt",
+        "clear @s minecraft:dirt 0", "clear @a[name=nobody]",
+        "enchant @s minecraft:sharpness 3", "enchant @s minecraft:sharpness 7", "enchant @s minecraft:protection", "enchant @s minecraft:no_such",
+        "enchant @s minecraft:fire_aspect 2", "enchant @a[name=nobody] minecraft:sharpness",
+        "xp add @s 10 points", "xp add @s 3 levels", "xp query @s points", "xp query @s levels", "xp set @s 5 levels", "xp set @s -1 points",
+        "xp set @s 0 levels", "xp add @s -5 points", "xp set @s 100000 points", "xp query @s levels", "xp set @s 0 points",
+        "title @s title {\"text\":\"Hello\"}", "title @s subtitle {\"text\":\"Sub\"}", "title @s actionbar {\"text\":\"Act\"}",
+        "title @s times 5 20 5", "title @s times -1 20 5", "title @s clear", "title @s reset", "title @a[name=nobody] title {\"text\":\"x\"}",
+        "playsound minecraft:entity.pig.ambient master @s", "playsound minecraft:no_such_sound master @s", "playsound minecraft:entity.pig.ambient master @a[name=nobody]",
+        "particle minecraft:flame ~ ~ ~", "particle minecraft:no_such_particle ~ ~ ~",
+        "attribute @s minecraft:max_health get", "attribute @s minecraft:max_health base get", "attribute @s minecraft:max_health base set 18",
+        "attribute @s minecraft:max_health base set 20", "attribute @s minecraft:no_such get",
+        "attribute @s minecraft:armor modifier add l3:a 2 add_value", "attribute @s minecraft:armor modifier add l3:a 2 add_value",
+        "attribute @s minecraft:armor modifier value get l3:a", "attribute @s minecraft:armor modifier remove l3:a",
+        "attribute @s minecraft:armor modifier remove l3:a",
+        "tag @s add l3t", "tag @s add l3t", "tag @s list", "tag @s remove l3t", "tag @s remove l3t", "tag @s list",
+        "recipe give @s minecraft:stick", "recipe give @s minecraft:stick", "recipe take @s minecraft:stick", "recipe take @s minecraft:stick",
+        "recipe give @s minecraft:no_such_recipe",
+        "gamemode creative", "gamemode creative", "gamemode survival", "gamemode no_mode", "gamemode spectator @a[name=nobody]",
+        "difficulty", "difficulty normal", "difficulty hard", "difficulty normal", "difficulty no_such",
+        "time query daytime", "time query gametime", "time add 10", "time set 18000", "time set no_such",
+        "weather clear", "weather rain 100", "weather clear", "list", "list uuids",
+    ]
+    for i, c in enumerate(seq):
+        S.at(4 + i, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
+    S.watch(bot, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_action_bar_text", "set_titles_animation", "clear_titles"),
+            event_known=("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
+    S.ticks_override = 4 + len(seq) + 4
+
+
 SCENARIOS = [
     ("cmd01_fill_clone_modes", cmd01_fill_clone_modes, 40),
+    ("cmd09d_feedback_texts", cmd09d_feedback_texts, 130),
     ("cmd01_worldborder_spread_place", cmd01_worldborder_spread_place, 70),
     ("cmd02_entity_commands", cmd02_entity_commands, 50),
     ("cmd03_sort_random_limit", cmd03_sort_random_limit, 32),
