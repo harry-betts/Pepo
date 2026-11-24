@@ -72,6 +72,14 @@ pub struct PiglinEntity {
     pub activity: AtomicCell<PiglinActivity>,
 }
 
+/// Vanilla `MeleeAttack.create(..)` does not run while the mob holds a usable projectile weapon (a crossbow): the crossbow
+/// attack behaviour owns the fight then.
+fn not_holding_crossbow(mob: &dyn Mob) -> bool {
+    let equipment = mob.get_mob_entity().living_entity.entity_equipment.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    equipment.get(&EquipmentSlot::MAIN_HAND).item.id != Item::CROSSBOW.id
+        && equipment.get(&EquipmentSlot::OFF_HAND).item.id != Item::CROSSBOW.id
+}
+
 impl PiglinEntity {
     pub const CONVERSION_TIME: i32 = 300;
     pub const INVENTORY_SIZE: usize = 8;
@@ -118,7 +126,10 @@ impl PiglinEntity {
                 2,
                 Box::new(GoToWantedItemGoal::new(Arc::downgrade(&mob_arc), 1.0)),
             );
-            goal_selector.add_goal(3, Box::new(MeleeAttackGoal::new(1.0, true)));
+            goal_selector.add_goal(
+                3,
+                Box::new(MeleeAttackGoal::new(1.0, true).gated_by(not_holding_crossbow)),
+            );
             goal_selector.add_goal(4, Box::new(RangedCrossbowAttackGoal::new(1.0, 8.0)));
             goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(

@@ -298,7 +298,9 @@ def mob08g_piglin_weapons_lanes(S):
         tough(S, [b], amp=4)
         if gold:
             give(S, b, "armor.head", "golden_helmet", tick=0)
-        S.summon(kind, cs[i] + 0.5, 0, 7.5, f'{imm},equipment:{{mainhand:{{id:"minecraft:{wpn}",count:1}}}}', label=f"pw{i}_{S.idx}")
+        pg = S.summon(kind, cs[i] + 0.5, 0, 7.5, f'{imm},equipment:{{mainhand:{{id:"minecraft:{wpn}",count:1}}}}', label=f"pw{i}_{S.idx}")
+        S.record(pg, "@target", mode="changed")
+        S.record(pg, "Pos", "equipment.mainhand.id", mode="changed", tol=1e9)
         S.watch(b, None, "health", mode="ever", known=D1)
         S.watch(w, "arrow#1" if i == 0 else None, "present", mode="ever") if False else None
     pr = []
@@ -306,7 +308,7 @@ def mob08g_piglin_weapons_lanes(S):
         p = S.summon("zombie", -14.5 + i, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"pwp{i}_{S.idx}")
         X, Y, Z = S.abs(cs[i], 0, 4)
         for t in range(5, 250):
-            S.cmd(f"execute if entity @e[type=arrow,x={X},y={Y},z={Z},distance=..9] run data modify entity {dash(p)} AbsorptionAmount set value 1.0f", tick=t)
+            S.cmd(f"execute if entity @e[type=arrow,x={X},y={Y},z={Z},distance=..4.5] run data modify entity {dash(p)} AbsorptionAmount set value 1.0f", tick=t)
         S.record(p, "AbsorptionAmount", window=(250, 250))
 
 
