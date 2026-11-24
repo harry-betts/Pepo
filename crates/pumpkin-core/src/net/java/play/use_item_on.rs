@@ -222,6 +222,10 @@ impl JavaClient {
             if let Some(block) = Block::from_item_id(item_id) {
                 should_try_decrement =
                     Self::run_is_block_place(player, block, server, use_item_on, position, face)?;
+                // a placed sign opens its editor and counts as a use (`SignItem`; other block placements count nothing)
+                if should_try_decrement && item.item.registry_key.ends_with("_sign") {
+                    player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+                }
             }
         }
 
