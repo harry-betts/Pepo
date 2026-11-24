@@ -4202,9 +4202,9 @@ impl Entity {
             && self.tick_count.load(Ordering::Relaxed) % Self::FREEZE_DAMAGE_INTERVAL == 0
         {
             let world = self.world.load_full();
-            if world.level_info.load().game_rules.freeze_damage
-                && let Some(entity) = world.get_entity_by_id(self.entity_id)
-            {
+            // vanilla: the `freeze_damage` rule only gates players (`ServerPlayer.isInvulnerableTo`, checked in
+            // `LivingEntity::damage`), a mob freezes with the rule off too
+            if let Some(entity) = world.get_entity_by_id(self.entity_id) {
                 entity.damage(entity.as_ref(), 1.0, DamageType::FREEZE);
             }
         }
