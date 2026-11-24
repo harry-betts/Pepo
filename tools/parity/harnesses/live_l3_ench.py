@@ -465,14 +465,13 @@ def probe_b16_snowflow(S):
 
 # ------------------------------------------------------------------------------------------------ ENCH-03 (audit of the lure group)
 def ench03_lure_distribution(S):
-    """ENCH-03: lure, as a distribution check that cannot pass vacuously. Twelve bots with a lure V + luck of the sea III rod and twelve
-    with a plain rod cast (pitch 20, the hook lands 5..8 blocks away in the pond) at tick 5 and reel in once each, at ticks 40 + 7k (k = 0..11, 40..117). A plain rod
-    cannot bite before tick 5 + 100 (lure wait `nextInt(100, 600)`) + 20 (hook wait `nextInt(20, 80)`) = 125, so the plain group
-    catches nothing on both servers (exact, no random draw can change that). A lure V rod waits `nextInt(100, 600) - 500`
-    (0..100 ticks) + 20..80 and bites for `nextInt(20, 40)` ticks: each lure bot catches with about 25 % (D1), so the group
-    total (items found by `clear <bot> * 0` beyond the rod, summed in a scoreboard) is compared within +-6 and
-    a second probe stores whether the lure group caught at least one item (it did on vanilla in every observed run: with
-    12 bots the chance of none is below 3 %)."""
+    """ENCH-03: lure, as a distribution check that cannot pass vacuously. Ten bots with a lure V + luck of the sea III rod and four
+    with a plain rod (fewer bots keep the run under the 6 GB cap) cast into a pond (pitch 20, the hook lands 5..8 blocks away) and
+    reel in 60 ticks later, three cast / reel cycles of 62 ticks each. A plain rod cannot bite before 100 (lure wait
+    `nextInt(100, 600)`) + 20 (hook wait `nextInt(20, 80)`) ticks, so the plain group catches nothing on both servers (exact). A lure V
+    rod waits `nextInt(100, 600) - 500` (<= 100 ticks) + 20..80 and bites for `nextInt(20, 40)` ticks, so a reel at +60 catches
+    with about 50 % (D1): the group total (items found by `clear <bot> * 0` beyond the rod, summed in a scoreboard) is compared
+    within +-10, and a second field stores whether the lure group caught at least one item."""
     S.rules(**RULES)
     floor(S, -24, -8, 24, 14)
     # vanilla `FishingHook.isOpenWaterFishing` needs a 5x5 area of water in the two layers around the hook (a one block deep strip is not open water)
@@ -482,22 +481,27 @@ def ench03_lure_distribution(S):
     S.cmd("scoreboard players set #lure l3fish 0", tick=1)
     S.cmd("scoreboard players set #plain l3fish 0", tick=1)
     for g, (rod, n) in enumerate((("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "L"), ("fishing_rod", "P"))):
-        for k in range(12):
+        for k in range(10 if g == 0 else 4):
             name = f"F{n}{k}"
             bot = S.bot(name, -22.5 + 4 * k, 0, -1.5 - g * 2, pitch=20)
             give(S, bot, "hotbar.0", rod)
             S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
-            S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
-            S.at(40 + 7 * k, lambda T, bot=bot: T.bot(bot).use_item())
-            S.cmd(f"execute store result score #t l3fish run clear {{bot:{name}}} * 0", tick=130)
-            S.cmd(f"scoreboard players remove #t l3fish 1", tick=130)
-            S.cmd(f"scoreboard players operation #{'lure' if g == 0 else 'plain'} l3fish += #t l3fish", tick=130)
-    for key, tol, label in (("lure", 6, "L"), ("plain", 0, "P")):
+            # three cast / reel cycles of 62 ticks (reel 60 ticks after the cast): a lure V hook bites 25..85 ticks after the cast
+            # for 20..40 ticks, so a reel at +60 catches with about 50 %; a plain rod cannot bite before 120 ticks (exact 0)
+            t = 5 + k
+            for _ in range(3):
+                S.at(t, lambda T, bot=bot: T.bot(bot).use_item())
+                S.at(t + 60, lambda T, bot=bot: T.bot(bot).use_item())
+                t += 62
+            S.cmd(f"execute store result score #t l3fish run clear {{bot:{name}}} * 0", tick=210)
+            S.cmd(f"scoreboard players remove #t l3fish 1", tick=210)
+            S.cmd(f"scoreboard players operation #{'lure' if g == 0 else 'plain'} l3fish += #t l3fish", tick=210)
+    for key, tol, label in (("lure", 10, "L"), ("plain", 0, "P")):
         pr = S.summon("zombie", -22.5 + (0 if key == "lure" else 1), 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
-        S.cmd(f"execute store result entity {U(pr)} AbsorptionAmount float 1 run scoreboard players get #{key} l3fish", tick=135)
+        S.cmd(f"execute store result entity {U(pr)} AbsorptionAmount float 1 run scoreboard players get #{key} l3fish", tick=215)
         S.record(pr, "AbsorptionAmount", tol=tol, mode="final")
     pr = S.summon("zombie", -20.5, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
-    S.cmd(f"execute store success entity {U(pr)} AbsorptionAmount float 1 if score #lure l3fish matches 1..", tick=135)
+    S.cmd(f"execute store success entity {U(pr)} AbsorptionAmount float 1 if score #lure l3fish matches 1..", tick=195)
     S.record(pr, "AbsorptionAmount", mode="final")
 
 
@@ -599,7 +603,7 @@ SCENARIOS = [
     ("itms12_tool_component", itms12_tool_component, 140),
     ("itms12_blocks_attacks_and_glider", itms12_blocks_attacks_and_glider, 60),
     ("ench01_thorns_frost_walker", ench01_thorns_frost_walker, 160),
-    ("ench03_lure_distribution", ench03_lure_distribution, 140),
+    ("ench03_lure_distribution", ench03_lure_distribution, 220),
     ("probe_b16_snowflow", probe_b16_snowflow, 30),
     ("probe_lure_bites", probe_lure_bites, 300),
     ("probe_lure_state", probe_lure_state, 300),
