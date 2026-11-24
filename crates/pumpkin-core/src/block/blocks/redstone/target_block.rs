@@ -55,6 +55,17 @@ impl BlockBehaviour for TargetBlock {
                 pumpkin_data::statistic::CustomStatistic::TargetHit as i32,
                 1,
             );
+            // vanilla `TargetBlock.onProjectileHit`: `TARGET_BLOCK_HIT.trigger(player, projectile, hit location, power)`; the
+            // projectile predicate's distance is measured from the player to the projectile
+            let projectile_pos = args.projectile.get_entity().pos.load();
+            let player_pos = player.position();
+            let (dx, dz) = (projectile_pos.x - player_pos.x, projectile_pos.z - player_pos.z);
+            player.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::TargetBlockHit {
+                    signal: i32::from(get_redstone_strength(args.hit_pos)),
+                    horizontal_distance: dx.hypot(dz),
+                },
+            );
         }
         if !args
             .world

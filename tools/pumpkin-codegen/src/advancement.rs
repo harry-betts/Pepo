@@ -1288,7 +1288,13 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
                 quote! { AdvancementCondition::VillagerTrade { player_min_y: None } }
             }
             "minecraft:tick" => quote! { AdvancementCondition::Tick },
-            "minecraft:killed_by_arrow" => quote! { AdvancementCondition::KilledByArrow },
+            "minecraft:killed_by_arrow" => quote! {
+                AdvancementCondition::KilledByArrow(KilledByArrowCondition {
+                    victim_types: &[],
+                    unique_entity_types: None,
+                    weapon: None,
+                })
+            },
             "minecraft:enchanted_item" => quote! { AdvancementCondition::EnchantedItem },
             "minecraft:brewed_potion" => quote! { AdvancementCondition::BrewedPotion },
             "minecraft:avoid_vibration" => quote! { AdvancementCondition::AvoidVibration },
@@ -1829,7 +1835,42 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
             quote! { AdvancementCondition::SpearMobs { count: #c_tok } }
         }
         "minecraft:impossible" => quote! { AdvancementCondition::Impossible },
-        "minecraft:killed_by_arrow" => quote! { AdvancementCondition::KilledByArrow },
+        "minecraft:killed_by_arrow" => {
+            let victims: Vec<String> = val
+                .get("victims")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|e| {
+                            e.get("predicate")
+                                .and_then(|p| p.get("minecraft:entity_type").or_else(|| p.get("type")))
+                                .and_then(|t| t.as_str())
+                                .map(ToString::to_string)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let unique = val
+                .get("unique_entity_types")
+                .and_then(|v| v.as_i64())
+                .map(|v| v as i32);
+            let unique_tok = opt_i32_tokens(unique);
+            let weapon_tok = match val
+                .get("fired_from_weapon")
+                .and_then(|w| w.get("items"))
+                .and_then(|i| i.as_str())
+            {
+                Some(w) => quote! { Some(#w) },
+                None => quote! { None },
+            };
+            quote! {
+                AdvancementCondition::KilledByArrow(KilledByArrowCondition {
+                    victim_types: &[#(#victims),*],
+                    unique_entity_types: #unique_tok,
+                    weapon: #weapon_tok,
+                })
+            }
+        }
         "minecraft:slept_in_bed" => quote! { AdvancementCondition::SleptInBed },
         "minecraft:entity_killed_player" => quote! { AdvancementCondition::EntityKilledPlayer },
         "minecraft:used_ender_eye" => quote! { AdvancementCondition::UsedEnderEye },

@@ -10,8 +10,21 @@ pub enum AdvancementTrigger {
         entity_type_resource: String,
     },
     SniperDuel,
-    TwoBirdsOneArrow,
-    Arbalistic,
+    /// Vanilla `KilledByArrowTrigger`: the registry names of the victims (entity types) and the weapon item id.
+    KilledByArrow {
+        victims: Vec<&'static str>,
+        weapon: Option<String>,
+    },
+    /// Vanilla `TargetBlockTrigger`: redstone power of the hit and the horizontal distance between the shooter and the
+    /// projectile.
+    TargetBlockHit {
+        signal: i32,
+        horizontal_distance: f64,
+    },
+    /// Vanilla `AnyBlockInteractionTrigger`: a consumed right click on a block.
+    AnyBlockUse,
+    /// Vanilla `DefaultBlockInteractionTrigger`: a consumed block use without an item.
+    DefaultBlockUse,
     EnterDimension {
         from: String,
         dimension: String,
@@ -46,7 +59,6 @@ pub enum AdvancementTrigger {
     PlayerHurtEntity {
         dealt: f64,
     },
-    Bullseye,
     CuredZombieVillager,
     TradedWithVillager,
     AllayDropItemOnBlock {
@@ -445,8 +457,40 @@ impl Player {
                 });
             }
 
-            AdvancementTrigger::TwoBirdsOneArrow | AdvancementTrigger::Arbalistic => {
-                self.trigger_criterion_event("minecraft:killed_by_arrow", |_cond| true);
+            AdvancementTrigger::KilledByArrow { victims, weapon } => {
+                self.trigger_criterion_event("minecraft:killed_by_arrow", |cond| match cond {
+                    CriterionConditions::KilledByArrow {
+                        victims: victims_pred,
+                        unique_types,
+                        weapon: weapon_pred,
+                    } => predicate::killed_by_arrow_matches(
+                        victims_pred,
+                        unique_types.as_ref(),
+                        weapon_pred.as_ref(),
+                        &victims,
+                        weapon.as_deref(),
+                    ),
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
+            }
+
+            AdvancementTrigger::AnyBlockUse => {
+                self.trigger_criterion_event("minecraft:any_block_use", |cond| {
+                    matches!(
+                        cond,
+                        CriterionConditions::AnyBlockUse | CriterionConditions::Custom { .. }
+                    )
+                });
+            }
+
+            AdvancementTrigger::DefaultBlockUse => {
+                self.trigger_criterion_event("minecraft:default_block_use", |cond| {
+                    matches!(
+                        cond,
+                        CriterionConditions::DefaultBlockUse | CriterionConditions::Custom { .. }
+                    )
+                });
             }
 
             AdvancementTrigger::EnterDimension { from, dimension } => {
@@ -553,9 +597,14 @@ impl Player {
                 });
             }
 
-            AdvancementTrigger::Bullseye => {
+            AdvancementTrigger::TargetBlockHit {
+                signal,
+                horizontal_distance,
+            } => {
                 self.trigger_criterion_event("minecraft:target_hit", |cond| match cond {
-                    CriterionConditions::TargetHit(pred) => pred.matches(15, Some(30.0)),
+                    CriterionConditions::TargetHit(pred) => {
+                        pred.matches(signal, Some(horizontal_distance))
+                    }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
                 });
