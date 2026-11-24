@@ -271,6 +271,7 @@
   "MOB-02e": "verified 2026-11-25 (mobs agent): mob_sun_burn_zoo (live_l3_mobs_e): 9 types x bare/helmet/roof/water, burning state compared at tick 140 (non-vacuous: bare burns, husk and wither skeleton immune, protected cases not)",
   "MOB-16c": "verified 2026-11-25 (mobs agent): mob_sun_burn_zoo (live_l3_mobs_e): 9 types x bare/helmet/roof/water, burning state compared at tick 140 (non-vacuous: bare burns, husk and wither skeleton immune, protected cases not)",
   "ITEM-08g": "verified 2026-11-24 batch 13: `item08g_datapack_recipe_override` replaces the built-in crafting table recipe by a data pack recipe and compares the result slot, grid slots, cursor, container packets (D126) and the recipe book per tick",
-  "BLOCK-17q": "verified 2026-11-24 batch 13: `block17q_tnt_knockback_packet` compares the explode packet's knockback vector per tick plus the damage event and health"
+  "BLOCK-17q": "verified 2026-11-24 batch 13: `block17q_tnt_knockback_packet` compares the explode packet's knockback vector per tick plus the damage event and health",
+  "ITEM-09g": "verified 2026-11-24 batch 13: `item09g_furnace_xp_orbs` takes the stored recipe xp (3.5) from a furnace: the integer part is exact, the fractional roll is a random draw on both servers (D1, tolerance 1 point); inventory exact"
  }
 }
