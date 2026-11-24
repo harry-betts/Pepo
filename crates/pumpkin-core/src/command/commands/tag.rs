@@ -131,8 +131,15 @@ impl CommandExecutor for ListExecutor {
             all_tags.extend(tags.iter().cloned());
         }
 
-        let tag_list =
-            TextComponent::text(all_tags.iter().cloned().collect::<Vec<String>>().join(", "));
+        // vanilla `ComponentUtils.formatList(tags, tag -> literal(tag).withStyle(GREEN))`
+        let tag_list = TextComponent::join_with_comma(
+            all_tags
+                .iter()
+                .map(|tag| {
+                    TextComponent::text(tag.clone()).color_named(pumpkin_util::text::color::NamedColor::Green)
+                })
+                .collect(),
+        );
 
         let msg = if tracked.len() == 1 {
             let name = tracked[0].get_display_name();

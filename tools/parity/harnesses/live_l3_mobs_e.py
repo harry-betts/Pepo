@@ -115,13 +115,13 @@ def mob_sun_burn_rain(S):
         S.record(pr, "AbsorptionAmount", window=(140, 140))
 
 
-AQUA = ["squid", "glow_squid", "cod", "salmon", "tropical_fish", "pufferfish", "axolotl", "dolphin", "turtle", "nautilus", "zombie_nautilus",
-        "drowned"]
+AQUA = ["squid", "glow_squid", "cod", "salmon", "tropical_fish", "pufferfish", "tadpole", "axolotl", "dolphin", "turtle", "nautilus", "zombie_nautilus",
+        "guardian", "drowned"]
 
 
 def mob18_19_aquatic_air_zoo(S):
     """MOB-18d / MOB-19 (air supply of every aquatic type): a NoAI mob of each type (squid, glow squid, cod, salmon, tropical fish, pufferfish,
-    axolotl, dolphin, turtle, nautilus, zombie nautilus, drowned; tadpole and guardian differ, see B56) on dry land with `Air` 20 (dolphin `Moistness` 30)
+    axolotl, dolphin, turtle, nautilus, zombie nautilus, drowned, tadpole, guardian) on dry land with `Air` 20 (dolphin `Moistness` 30)
     and the same type in a one block deep pool (control): `Air`, `Moistness` (dolphin), `Health` and `HurtTime` every tick for 100 ticks
     (air runs out, the drowning / dry-out damage comes at the same ticks on both servers)."""
     S.rules(difficulty="normal", time=DAY)
@@ -129,8 +129,9 @@ def mob18_19_aquatic_air_zoo(S):
     S.fill(-60, -1, -4, 60, -1, 60, "stone")
     for i, t in enumerate(AQUA):
         cx = -56 + 8 * i
+        S.fill(cx - 3, 0, 8, cx + 3, 2, 14, "stone")  # walls: the pool water must not flow towards the land copies
+        S.fill(cx - 2, 0, 9, cx + 2, 2, 13, "air")
         S.fill(cx - 2, 0, 9, cx + 2, 0, 13, "water")
-        S.fill(cx - 2, -1, 9, cx + 2, -1, 13, "stone")
         extra = ",Moistness:30" if t == "dolphin" else ""
         a = S.summon(t, cx + 0.5, 0, 3.5, f"{NOAI},Air:20s{extra}", label=f"aq_{t}_land_{S.idx}")
         b = S.summon(t, cx + 0.5, 0, 11.5, f"{NOAI},Air:20s{extra}", label=f"aq_{t}_pool_{S.idx}")
@@ -138,16 +139,6 @@ def mob18_19_aquatic_air_zoo(S):
             S.record(h, "Air", "Health", "HurtTime", window=(1, 100))
             if t == "dolphin":
                 S.record(h, "Moistness", window=(1, 100))
-
-
-def dbg_tadpole_guardian(S):
-    """diagnostic (B56): tadpole and guardian on land: Air, Pos, OnGround, FallFlying every tick."""
-    S.rules(difficulty="normal", time=DAY)
-    S.extent = (-64, -64, 64, 64)
-    S.fill(-60, -1, -4, 60, -1, 60, "stone")
-    for i, t in enumerate(("tadpole", "guardian", "cod")):
-        h = S.summon(t, -10 + 8 * i + 0.5, 0, 3.5, f"{NOAI},Air:20s", label=f"dbg_{t}_{S.idx}")
-        S.record(h, "Air", "Pos", "OnGround", "Health", "Motion", window=(1, 30))
 
 
 def mob23_hive_rain(S):
@@ -329,7 +320,6 @@ SCENARIOS = [
     ("mob_sun_burn_zoo", mob_sun_burn_zoo, 335),
     ("mob_sun_burn_rain", mob_sun_burn_rain, 145),
     ("mob18_19_aquatic_air_zoo", mob18_19_aquatic_air_zoo, 105),
-    ("dbg_tadpole_guardian", dbg_tadpole_guardian, 35),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),

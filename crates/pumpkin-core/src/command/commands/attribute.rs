@@ -94,7 +94,7 @@ impl CommandExecutor for GetExecutor {
                     [
                         TextComponent::translate(attribute_translation_key(&attribute), []),
                         target.get_display_name(),
-                        TextComponent::text(base_value.to_string()),
+                        TextComponent::text(format!("{base_value:?}")),
                     ],
                 ),
                 false,
@@ -112,7 +112,7 @@ impl CommandExecutor for GetExecutor {
                     [
                         TextComponent::translate(attribute_translation_key(&attribute), []),
                         target.get_display_name(),
-                        TextComponent::text(value.to_string()),
+                        TextComponent::text(format!("{value:?}")),
                     ],
                 ),
                 false,
@@ -160,7 +160,7 @@ impl CommandExecutor for BaseSetExecutor {
                 [
                     TextComponent::translate(attribute_translation_key(&attribute), []),
                     target.get_display_name(),
-                    TextComponent::text(value.to_string()),
+                    TextComponent::text(format!("{value:?}")),
                 ],
             ),
             true,
@@ -208,7 +208,7 @@ impl CommandExecutor for BaseResetExecutor {
                 [
                     TextComponent::translate(attribute_translation_key(&attribute), []),
                     target.get_display_name(),
-                    TextComponent::text(default_val.to_string()),
+                    TextComponent::text(format!("{default_val:?}")),
                 ],
             ),
             true,
@@ -397,7 +397,7 @@ impl CommandExecutor for ModifierGetExecutor {
                     TextComponent::text(modifier_id),
                     TextComponent::translate(attribute_translation_key(&attribute), []),
                     target.get_display_name(),
-                    TextComponent::text(val.to_string()),
+                    TextComponent::text(format!("{val:?}")),
                 ],
             ),
             false,
