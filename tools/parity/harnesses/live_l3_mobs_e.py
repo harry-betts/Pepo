@@ -22,7 +22,7 @@ def hive(S, x, z, nectar, minticks=40, honey=0, facing="north", ticks_in=0, noai
 
 def mob23_hive_release_day(S):
     """MOB-23b/23e: beehives in daylight (clear): (a) a nectar bee (min 40 ticks) leaves at tick 40 and the hive's honey level 0 -> 1,
-    (b) a bee without nectar leaves and the level stays, (c) a bee with `min_ticks_in_hive` 100 stays inside until then, (d) a hive
+    (b) a bee without nectar leaves and the level stays, (c) a bee with `min_ticks_in_hive` 200 stays inside until then, (d) a hive
     with 5 honey and a glass-bottle bot (honey bottle: level 0, the bees come out angry), (e) the same with a campfire below (the bees
     stay calm). Hive block state every tick, the bee count (by type, every tick), the bots' hands and poison."""
     S.rules(difficulty="normal", time=DAY)
@@ -30,16 +30,16 @@ def mob23_hive_release_day(S):
     w = watcher(S, 0.5, -6.5, "Bh")
     hive(S, -9, 4, True, 40, noai=True)
     hive(S, -6, 4, False, 40, noai=True)
-    hive(S, -3, 4, True, 100, noai=True)
+    hive(S, -3, 4, True, 200, noai=True)
     for x in (-9, -6, -3):
         S.watch(w, None, S.blk(x, 0, 4))
-    # bees counted by type (entity ids differ per server): all five hives together (bees cross between the two groups)
-    for nm, x0, tend in (("A", -40, 125),):
+    # bees counted by type (entity ids differ per server): the NoAI bees of the three timed hives (selected by `NoAI:1b`, so the angry bees of the bottle hives that fly around are not counted)
+    for nm, x0, tend in (("A", -40, 239),):
         pr = S.summon("zombie", -14.5 + (4 if nm == "B" else 0), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b",
                       label=f"beecount{nm}_{S.idx}")
         X0, Y0, Z0 = S.abs(x0, -5, -40)
         for t in range(2, tend + 1):
-            S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=bee,x={X0},y={Y0},z={Z0},dx=79,dy=60,dz=80]", tick=t)
+            S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=bee,nbt={{NoAI:1b}},x={X0},y={Y0},z={Z0},dx=79,dy=60,dz=80]", tick=t)
         S.record(pr, "AbsorptionAmount", window=(3, tend))
     b1 = S.bot("Hb", 3.5, 0, 0.5, yaw=0)
     b2 = S.bot("Hc", 9.5, 0, 0.5, yaw=0)
