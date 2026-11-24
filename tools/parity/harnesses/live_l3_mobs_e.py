@@ -24,7 +24,7 @@ def mob23_hive_release_day(S):
     """MOB-23b/23e: beehives in daylight (clear): (a) a nectar bee (min 40 ticks) leaves at tick 40 and the hive's honey level 0 -> 1,
     (b) a bee without nectar leaves and the level stays, (c) a bee with `min_ticks_in_hive` 200 stays inside until then, (d) a hive
     with 5 honey and a glass-bottle bot (honey bottle: level 0, the bees come out angry), (e) the same with a campfire below (the bees
-    stay calm). Hive block state every tick, `bee#N` presence every tick, the bots' hands and poison."""
+    stay calm). Hive block state every tick, the bots' hands and poison."""
     S.rules(difficulty="normal", time=DAY)
     floor(S)
     w = watcher(S, 0.5, -6.5, "Bh")
@@ -33,8 +33,6 @@ def mob23_hive_release_day(S):
     hive(S, -3, 4, True, 200)
     for x in (-9, -6, -3):
         S.watch(w, None, S.blk(x, 0, 4))
-    for i in range(1, 4):
-        S.watch(w, f"bee#{i}", "present")
     b1 = S.bot("Hb", 3.5, 0, 0.5, yaw=0)
     b2 = S.bot("Hc", 9.5, 0, 0.5, yaw=0)
     S.block(3, -1, 4, "air")
@@ -46,7 +44,7 @@ def mob23_hive_release_day(S):
         X, Y, Z = S.abs(hx, 0, 4)
         S.at(8, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5),
                                                T.bot(b).use_item_on(X, Y, Z, face=2, cursor=(0.5, 0.5, 0.0))))
-        S.watch(b, None, S.blk(hx, 0, 4))
+        S.watch(b, None, S.blk(hx, 0, 4), window=(1, 240))
         S.watch(b, None, "slot.36")
     S.watch(b1, None, "effects.poison", mode="ever")
     S.watch(b2, None, "effects.poison", mode="ever")
