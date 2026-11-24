@@ -242,7 +242,7 @@ def mob09a_hoglin_repellent_zoo(S):
         elif i == 6:
             S.block(c + 1, 0, 20, "warped_fungus")
         h = S.summon("hoglin", c + 0.5, 0, 6.5, imm, label=f"hz{i}_{S.idx}")
-        S.record(h, "@target", mode="ever")
+        S.record(h, "@target")
         S.watch(bots[i], None, "health", mode="ever", known=D1 if i in (0, 4, 6) else "")
 
 
