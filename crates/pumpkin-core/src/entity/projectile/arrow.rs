@@ -783,7 +783,12 @@ impl EntityBase for ArrowEntity {
             }
         }
 
-        // Entity collisions (vanilla `ProjectileUtil.getEntityHitResult` sees players too)
+        // Entity collisions (vanilla `ProjectileUtil.getEntityHitResult` sees players too). Vanilla's `stepMoveAndHit` collects
+        // EVERY entity on the move segment up to the block hit (`findHitEntities`, sorted by distance) and hits them in order
+        // until the arrow is gone: a piercing arrow passes several entities in one tick.
+        let block_t = closest_t;
+        let block_hit = hit.take();
+        let mut entity_hits: Vec<(f64, ProjectileHit)> = Vec::new();
         let mut candidates = world.get_entities_at_box(&search_box);
         candidates.extend(
             world
@@ -804,20 +809,32 @@ impl EntityBase for ArrowEntity {
                 .expand(margin, margin, margin);
             if moving
                 && let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
-                && t < closest_t
+                && t < block_t
             {
-                closest_t = t;
                 let hit_pos = start_pos.add(&velocity.multiply(t, t, t));
-                hit = Some(ProjectileHit::Entity {
-                    entity: cand.clone(),
-                    hit_pos,
-                    normal: velocity.normalize().multiply(-1.0, -1.0, -1.0),
-                });
+                entity_hits.push((
+                    t,
+                    ProjectileHit::Entity {
+                        entity: cand.clone(),
+                        hit_pos,
+                        normal: velocity.normalize().multiply(-1.0, -1.0, -1.0),
+                    },
+                ));
             }
         }
+        entity_hits.sort_by(|a, b| a.0.total_cmp(&b.0));
 
         // Handle hit
-        if let Some(h) = hit {
+        let mut pending: Vec<ProjectileHit> = entity_hits.into_iter().map(|(_, h)| h).collect();
+        // vanilla: after the entities of the segment a piercing arrow that is still alive goes on to the block hit of the same tick
+        // (`while (isAlive()) {..}` in `stepMoveAndHit` ends only for a non-piercing arrow); without entities the block is hit at once
+        let entities_hit = !pending.is_empty();
+        if let Some(block) = block_hit
+            && (!entities_hit || self.pierce_level.load(Ordering::Relaxed) > 0)
+        {
+            pending.push(block);
+        }
+        for h in pending {
             match h {
                 ProjectileHit::Block { .. } => {
                     if self.has_hit.swap(true, Ordering::SeqCst) {
@@ -840,6 +857,9 @@ impl EntityBase for ArrowEntity {
                     let land_pos = h.land_event_position();
                     caller.on_hit(h);
                     super::emit_projectile_land(caller, land_pos);
+                    if entity.removed.load(Ordering::Relaxed) {
+                        break;
+                    }
                 }
             }
         }

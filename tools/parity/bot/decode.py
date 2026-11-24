@@ -496,6 +496,9 @@ def block_entity_data(b, ctx):
 DECODERS["block_entity_data"] = block_entity_data
 
 
+import os  # noqa: E402
+
+
 def map_item_data(b, ctx):
     """GAME-09: map id, scale, lock flag, decoration count and a digest of the colour patch (the patch is large)."""
     import hashlib
@@ -522,6 +525,8 @@ def map_item_data(b, ctx):
                 prev, count = v, 1
         if prev is not None:
             runs.append(f"{prev}x{count}")
+        if os.environ.get("MAP_FULL"):       # debugging: the whole colour patch (LIVE_DUMP_EVENTS=map_item_data)
+            d["data"] = bytes(data).hex()
         d["patch"] = (cols, rows, x, z, n, hashlib.md5(data).hexdigest(), " ".join(runs[:24]) + (f" ..{len(runs)} runs" if len(runs) > 24 else ""))
     return d
 

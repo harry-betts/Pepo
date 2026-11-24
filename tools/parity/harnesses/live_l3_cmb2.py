@@ -97,7 +97,7 @@ def cmb04_trident_break(S):
 
 # ------------------------------------------------------------------------------------------------ CMB-06
 def cmb06_lunge_charge(S):
-    """CMB-06: lunge and spear use: a lunge I/II/III spear used on the ground (the lunge costs hunger: exhaustion/food, durability and
+    """CMB-06 / ENCH-02 (lunge): lunge and spear use: a lunge I/II/III spear used on the ground (the lunge costs hunger: exhaustion/food, durability and
     the cooldown), a charge attack held for 25 ticks (`use_item` then `release_use`) at a 100 HP zombie 4 blocks ahead and a netherite
     spear stab at 2.9 blocks (reach 4.5 for spears). The kinetic damage of a charge depends on the speed the client reports
     for the bot, which the headless bot does not move: only the damage of a stationary charge is compared, D2 for the rest.
