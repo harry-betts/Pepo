@@ -1813,6 +1813,13 @@ impl Player {
         // vanilla `Player.attack`: more than 2 health lost shows `damage_indicator` particles (count = lost / 2)
         if let (Some(before), Some(living)) = (victim_health_before, victim.get_living_entity()) {
             let dealt = before - living.health.load();
+            // vanilla `Player.damageStatsAndHearts` (melee `attack` only): `damage_dealt` is the health the target really
+            // lost, so a killing blow counts only the health that was left, and `/damage` or arrows count nothing
+            self.increment_stat(
+                StatisticCategory::Custom,
+                pumpkin_data::statistic::CustomStatistic::DamageDealt as i32,
+                (dealt * 10.0).round() as i32,
+            );
             if dealt > 2.0 {
                 let victim_pos = victim_entity.pos.load();
                 let height = f64::from(victim_entity.height());

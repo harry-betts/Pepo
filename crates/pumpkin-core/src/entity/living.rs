@@ -4642,13 +4642,6 @@ impl LivingEntity {
             self.set_health(new_health);
 
             if let Some(attacker_player) = cause.or(source).and_then(|c| c.get_player()) {
-                // Vanilla `Player.attack`: `damage_dealt` is the health the target really lost (`healthBefore - health`),
-                // so a killing blow counts only the health that was left.
-                attacker_player.increment_stat(
-                    StatisticCategory::Custom,
-                    CustomStatistic::DamageDealt as i32,
-                    ((health_before - new_health) * 10.0).round() as i32,
-                );
                 self.last_hurt_by_player
                     .store(Some(attacker_player.gameprofile.id));
                 self.last_hurt_by_player_memory_time
