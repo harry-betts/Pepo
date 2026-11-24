@@ -597,7 +597,7 @@ def data07_biome_packets(S):
     results at nine points (probes). The biome data that reaches clients after a runtime change is identical."""
     S.rules(**RULES)
     bot = S.bot("Db", -7.5, 0, -7.5)
-    S.at(1, lambda T: rejoin(T, bot, RawBot, raw={"chunks_biomes": 0}))
+    S.at(1, lambda T: rejoin(T, bot, RawBot, raw={"chunks_biomes": ("biomes", 0)}))
     X, Y, Z = S.abs(0, 0, 0)
     S.cmd(f"fillbiome {X} {Y} {Z} {X + 7} {Y + 3} {Z + 7} minecraft:desert", tick=4)
     S.cmd(f"fillbiome {X + 12} {Y} {Z} {X + 21} {Y + 3} {Z + 3} minecraft:deep_ocean", tick=7)
