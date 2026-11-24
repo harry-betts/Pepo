@@ -342,6 +342,18 @@ def pending_ticks(s):
 
 def world_state(s):
     for c in ("scoreboard objectives add l2p dummy", "scoreboard players set #keep l2p 42", "team add kt", "bossbar add parity:keep \"Keep\"",
+              # PROG-03 persistence: criteria (health, stat), display names, render type, number formats, display slots, per-entry
+              # display names / formats, scores, a team with options and a member
+              "scoreboard objectives add l2h health", "scoreboard objectives modify l2h rendertype hearts",
+              'scoreboard objectives add l2m minecraft.mined:minecraft.stone {"text":"Mined","color":"gold"}',
+              'scoreboard objectives modify l2m numberformat fixed {"text":"X"}', "scoreboard objectives add l2s dummy",
+              'scoreboard objectives modify l2s numberformat styled {"color":"red"}',
+              "scoreboard objectives setdisplay sidebar l2m", "scoreboard objectives setdisplay list l2h",
+              "scoreboard objectives setdisplay below_name l2s", "scoreboard objectives setdisplay sidebar.team.red l2p",
+              "scoreboard players set #a l2m 5", "scoreboard players set #b l2s 6", 'scoreboard players display name #a l2m {"text":"Alpha"}',
+              "scoreboard players display numberformat #b l2s blank", "team add red", "team modify red color red",
+              'team modify red prefix {"text":"[R]"}', "team modify red friendlyFire false", "team modify red nametagVisibility never",
+              "team join red #a",
               "bossbar set parity:keep max 77", "data modify storage parity:keep v set value 5",
               "random value 1..1000 parity:seq", "time set 5000", "weather rain 6000", "worldborder set 900", "worldborder center 3 4",
               "gamerule random_tick_speed 5", "difficulty hard", "setworldspawn 7 250 7"):
@@ -382,6 +394,8 @@ RESTART_Q = [
     ("daytime", "time query daytime"), ("raining", 'execute if predicate {type:"minecraft:weather_check",raining:true}'),
     ("border", "worldborder get"),
     ("score", "scoreboard players get #keep l2p"), ("objectives", "scoreboard objectives list"), ("team", "team list kt"),
+    ("sb_players", "scoreboard players list"), ("sb_a", "scoreboard players get #a l2m"), ("sb_b", "scoreboard players get #b l2s"),
+    ("sb_teams", "team list"), ("sb_red", "team list red"),
     ("bossbar", "bossbar get parity:keep max"), ("storage", "data get storage parity:keep v"), ("seed", "seed"),
     ("forceload", "forceload query"), ("block_stone", f"execute if block 5 {PLAT_Y} 5 minecraft:stone"),
     ("datapacks", "datapack list enabled"), ("random_next", "random value 1..1000 parity:seq"),
@@ -442,6 +456,9 @@ def data_file_facts(world):
             root = anvil.parse_nbt(gzip.decompress(p.read_bytes()))
             top = root.get("data", root)
             out[f"pers02_datafile_{rel}"] = {"keys": sorted(top.keys()), "DataVersion": anvil.canon(root.get("DataVersion", "<none>"))}
+            if rel == "minecraft/scoreboard.dat":
+                # PROG-03: the whole saved scoreboard (objectives, scores, teams, display slots) as canonical NBT
+                out["prog03_scoreboard_dat_full"] = anvil.canon(top)
         except Exception as e:  # noqa: BLE001
             out[f"pers02_datafile_{rel}"] = f"<unreadable {type(e).__name__}>"
     out["pers02_datafiles"] = names
