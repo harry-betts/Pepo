@@ -91,6 +91,31 @@ def mob_sun_burn_zoo(S):
                 S.record(pr, "AbsorptionAmount", window=(330, 330))
 
 
+def mob_sun_burn_rain(S):
+    """MOB-01b / MOB-02e / MOB-16c: no sun burning in rain: bare mobs (zombie, drowned, zombie villager, skeleton, stray, bogged, phantom) are
+    summoned at tick 30 in the open while `weather rain` (tick 0) is falling (`weather clear` at tick 100, as in `mob23_hive_rain`: the rain
+    level is still above 0.2 at tick 140): none of them is alight at tick 80 or 140 (`Fire` -1 / 0 counted by selector into probes)."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    S.cmd("weather rain", tick=0)
+    S.cmd("weather clear", tick=100)
+    types = ["zombie", "drowned", "zombie_villager", "skeleton", "stray", "bogged", "phantom"]
+    for i, t in enumerate(types):
+        cx = -40 + 13 * i
+        z = 30
+        h = S.summon(t, cx + 0.5, 0 if t != "phantom" else 1, z + 0.5, f"{NOAI},IsImmuneToZombification:1b", tick=30,
+                     label=f"sr_{t}_{S.idx}")
+        S.record(h, "Fire", mode="changed")
+        X, Y, Z = S.abs(cx, 0, z)
+        for tk in (80, 140):
+            for tag, nm in (("-1s", "m1"), ("0s", "z0")):
+                pr = S.summon("zombie", -14.5 + (i % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b",
+                              label=f"srp_{t}_{tk}_{nm}_{S.idx}")
+                S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={t},x={X},y={Y},z={Z},distance=..3,nbt={{Fire:{tag}}}]", tick=tk)
+                S.record(pr, "AbsorptionAmount", window=(tk, tk))
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -268,6 +293,7 @@ def mob11e_wither_blocks(S):
 SCENARIOS = [
     ("mob23_hive_release_day", mob23_hive_release_day, 240),
     ("mob_sun_burn_zoo", mob_sun_burn_zoo, 335),
+    ("mob_sun_burn_rain", mob_sun_burn_rain, 145),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
