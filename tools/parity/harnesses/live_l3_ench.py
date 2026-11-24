@@ -471,7 +471,7 @@ def ench03_lure_distribution(S):
     `nextInt(100, 600)`) + 20 (hook wait `nextInt(20, 80)`) ticks, so the plain group catches nothing on both servers (exact). A lure V
     rod waits `nextInt(100, 600) - 500` (<= 100 ticks) + 20..80 and bites for `nextInt(20, 40)` ticks, so a reel at +60 catches
     with about 50 % (D1): the group total (items found by `clear <bot> * 0` beyond the rod, summed in a scoreboard) is compared
-    within +-10, and a second field stores whether the lure group caught at least one item."""
+    within +-10. Both servers catch only 1 or 2 items per run (a weak statistic: B8b), so the at-least-one flag is not compared (it flaked at about 13 %)."""
     S.rules(**RULES)
     floor(S, -24, -8, 24, 14)
     # vanilla `FishingHook.isOpenWaterFishing` needs a 5x5 area of water in the two layers around the hook (a one block deep strip is not open water)
@@ -500,9 +500,6 @@ def ench03_lure_distribution(S):
         pr = S.summon("zombie", -22.5 + (0 if key == "lure" else 1), 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
         S.cmd(f"execute store result entity {U(pr)} AbsorptionAmount float 1 run scoreboard players get #{key} l3fish", tick=215)
         S.record(pr, "AbsorptionAmount", tol=tol, mode="final")
-    pr = S.summon("zombie", -20.5, 0, 13.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
-    S.cmd(f"execute store success entity {U(pr)} AbsorptionAmount float 1 if score #lure l3fish matches 1..", tick=195)
-    S.record(pr, "AbsorptionAmount", mode="final")
 
 
 def probe_lure_bites(S):
