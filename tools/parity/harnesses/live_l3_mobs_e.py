@@ -58,6 +58,38 @@ def mob23_hive_release_day(S):
     S.watch(b2, None, "effects.poison", mode="ever")
 
 
+def mob_sun_burn_zoo(S):
+    """MOB-01b / MOB-02e / MOB-16c: sun burning in clear daylight, per type (zombie, drowned, zombie villager, husk, skeleton, stray,
+    bogged, wither skeleton, phantom) in four settings: bare in the open (burns, except husk and wither skeleton), with an iron helmet
+    (protected), under a stone roof (protected), standing in water (protected). A NoAI mob is read at tick 140 (the ignition roll is
+    random each tick, D1, but a burning mob stays alight 8 s after the last roll, so the state at tick 140 is deterministic): whether its
+    `Fire` tag is -1 / 0 counted by selector into probes, the helmet damage as final NBT (`equipment.head.components` presence)."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    S.cmd("weather clear", tick=0)
+    types = ["zombie", "drowned", "zombie_villager", "husk", "skeleton", "stray", "bogged", "wither_skeleton", "phantom"]
+    helm = 'equipment:{head:{id:"minecraft:iron_helmet",count:1}},drop_chances:{head:0.0f},'
+    for i, t in enumerate(types):
+        cx = -56 + 13 * i
+        for k, setting in enumerate(("bare", "helmet", "roof", "water")):
+            z = 4 + 6 * k
+            if setting == "roof":
+                S.fill(cx - 1, 2, z - 1, cx + 1, 2, z + 1, "stone")
+            if setting == "water":
+                S.fill(cx - 1, -1, z - 1, cx + 1, -1, z + 1, "stone")
+                S.block(cx, 0, z, "water")
+            extra = helm if setting == "helmet" else ""
+            h = S.summon(t, cx + 0.5, 0 if t != "phantom" else 1, z + 0.5, f"{NOAI},{extra}IsImmuneToZombification:1b,Invulnerable:0b",
+                         label=f"sb_{t}_{setting}_{S.idx}")
+            S.record(h, "equipment.head.id", mode="final")
+            for tag, nm in (("-1s", "m1"), ("0s", "z0")):
+                pr = S.summon("zombie", -14.5 + (i % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b",
+                              label=f"sbp_{t}_{setting}_{nm}_{S.idx}")
+                S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity {dash(h)}[nbt={{Fire:{tag}}}]", tick=140)
+                S.record(pr, "AbsorptionAmount", window=(140, 140))
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -234,6 +266,7 @@ def mob11e_wither_blocks(S):
 
 SCENARIOS = [
     ("mob23_hive_release_day", mob23_hive_release_day, 240),
+    ("mob_sun_burn_zoo", mob_sun_burn_zoo, 145),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),

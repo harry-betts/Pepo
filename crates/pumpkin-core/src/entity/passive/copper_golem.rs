@@ -365,6 +365,24 @@ impl Mob for CopperGolemEntity {
         let world = entity.world.load();
         let block_pos = entity.block_pos.load();
 
+        // Vanilla `CopperGolem.mobInteract`: an empty hand takes the golem's held item, it throws it toward the player
+        if item_stack.is_empty() {
+            let held = self
+                .mob_entity
+                .living_entity
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&EquipmentSlot::MAIN_HAND)
+                .clone();
+            if !held.is_empty() {
+                crate::entity::ai::brain::behavior::utils::throw_item(self, held, player.position());
+                self.mob_entity
+                    .set_item_slot(&EquipmentSlot::MAIN_HAND, ItemStack::EMPTY.clone());
+                return true;
+            }
+        }
+
         // Honeycomb waxing (`levelEvent` 3003, the wax sound for everyone, the comb is used up)
         if item_stack.item.id == Item::HONEYCOMB.id
             && self.next_weathering_tick.load(Ordering::Relaxed) != -2
