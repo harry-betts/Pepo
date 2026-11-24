@@ -247,6 +247,7 @@
   "MOB-29d": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
   "MOB-29f": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
   "MOB-29g": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
-  "MOB-29h": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)"
+  "MOB-29h": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
+  "ITMS-02": "verified 2026-11-24 batch 12: buckets and bottles (itms02_buckets_and_bottles), fish/axolotl/tadpole buckets and goat milking (itms02_fish_buckets_and_milking, tropical variant D1), powder snow / fluid placement probes (live_l3_blocks), live_items bucket_fill_empty; no dolphin bucket exists in vanilla"
  }
 }
