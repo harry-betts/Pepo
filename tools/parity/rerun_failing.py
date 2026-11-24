@@ -18,7 +18,7 @@ for f in sorted(glob.glob(f".local/parity/queue/{prev}_*.out")):
         continue
     else:
         env["LIVE_ONLY"] = ",".join(fails)
-    r = subprocess.run(["systemd-run", "--user", "--scope", "-p", "MemoryMax=6G", "python3", "tools/parity/parity.py", "--show", "60", h],
+    r = subprocess.run(["systemd-run", "--user", "--scope", "-p", "MemoryMax=12G", "python3", "tools/parity/parity.py", "--show", "60", h],
                        env=env, capture_output=True, text=True, timeout=7200)
     open(f".local/parity/queue/{out}_{h}.out", "w").write(r.stdout + r.stderr)
     m = re.findall(r'\[%s\] \d+ cases, \d+ mismatches' % h, r.stdout)

@@ -891,7 +891,7 @@ def itms05_map_content(S):
     (it becomes a filled map centred on the bot) and walks 3 blocks; every `map_item_data` packet (scale, lock, decorations with the
     player marker, patch rectangle, md5 of all colour bytes and the first runs) and the map item slot are compared per tick, then the
     block under a patch changes (red wool becomes lime wool, a stone column is added) and the map item data follows."""
-    S.rules(**RULES)
+    S.rules(random_tick_speed=0, **RULES)   # a random tick freezing one of the water pools changed a map pixel at a random tick on Pumpkin (flaky one pixel patch)
     S.extent = (-80, -80, 64, 64)
     S.fill(-80, -1, -80, 63, -1, 63, "stone")
     a = S.bot("Mp", 0.5, 0, 0.5, yaw=0)
