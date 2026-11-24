@@ -218,8 +218,8 @@ def mob09a_hoglin_repellent_zoo(S):
     """MOB-09a: hoglin repellents in lanes, each hoglin 2 blocks from the item (hoglin repel range 8) with a survival bot (resistance)
     in front of it: (0) bare (hunts the bot: `@target` `ever`, the bot's health `ever`), (1) warped fungus, (2) nether portal, (3) charged
     respawn anchor, (4) respawn anchor without charge (does not repel in vanilla: hunts), (5) warped fungus potted (a potted fungus is a
-    repellent too), (6) warped fungus 12 blocks away (out of range: hunts): which hoglins ever target the bot and whether the bot ever lost
-    health (the fleeing path is random, D1)."""
+    repellent too), (6) warped fungus 12 blocks away (out of range: hunts): which hoglins ever target the bot (bare and out-of-range) or have no target from tick 40 to 200 (repelled: pacified 200 ticks, vanilla
+    `BecomePassiveIfMemoryPresent`), and whether the bot ever lost health (the fleeing path is random, D1)."""
     S.rules(difficulty="normal", time=DAY)
     cs = lanes(S, 7, spacing=10, z1=24)
     bots = [S.bot(f"Hz{i}", cs[i] + 0.5, 0, 0.5, yaw=0) for i in range(7)]
@@ -242,8 +242,13 @@ def mob09a_hoglin_repellent_zoo(S):
         elif i == 6:
             S.block(c + 1, 0, 20, "warped_fungus")
         h = S.summon("hoglin", c + 0.5, 0, 6.5, imm, label=f"hz{i}_{S.idx}")
-        S.record(h, "@target")
-        S.watch(bots[i], None, "health", mode="ever", known=D1 if i in (0, 4, 6) else "")
+        if i in (0, 6):
+            S.record(h, "@target", mode="ever")
+        else:
+            # the first ticks depend on the random phase of the repellent sensor (it picks the target for a few ticks on vanilla if its
+            # scan comes late, D1); after tick 40 a repelled hoglin has no target (pacified for 200 ticks) on both servers
+            S.record(h, "@target", window=(40, 200))
+        S.watch(bots[i], None, "health", mode="ever", known=D1 if i in (0, 6) else "")
 
 
 def mob23_hive_rain(S):

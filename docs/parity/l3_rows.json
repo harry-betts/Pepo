@@ -276,6 +276,7 @@
   "MENU-07e": "verified 2026-11-24 batch 13: `m3_merchant_sync` opens the trade menu, moves the payment, takes the result: final inventory, villager Xp and offer uses, the merchant_offers and set_experience packets (xp amount masked, D1 random orb) compared per tick",
   "MENU-07d": "verified 2026-11-24 batch 13: allay hand-over (`m3_allay_handover`) and copper golem hand-over (`menu07d_copper_golem_handover`) compare the inventories, equipment and thrown item",
   "CMD-09d": "verified 2026-11-24 batch 13: `cmd09d_feedback_texts` runs about 110 forms of effect / give / clear / enchant / xp / title / playsound / particle / attribute / tag / recipe / gamemode / difficulty / time / weather / list as an operator and compares every feedback and error text (system_chat and title packets) per tick; tolerated differences cite D58, D113, D127, D128, D129",
-  "MOB-20b": "verified 2026-11-25 (mobs agent): mob20b_sheep_wool_zoo (live_l3_mobs_e): 16 dyes on 16 sheep (Color), shearing of 16 colours (Sheared + wool item per colour), regrow ensemble (D1 chance 1/1000, any-regrown compared), plus mob20a_20b_milk_shear_dye"
+  "MOB-20b": "verified 2026-11-25 (mobs agent): mob20b_sheep_wool_zoo (live_l3_mobs_e): 16 dyes on 16 sheep (Color), shearing of 16 colours (Sheared + wool item per colour), regrow ensemble (D1 chance 1/1000, any-regrown compared), plus mob20a_20b_milk_shear_dye",
+  "MOB-09a": "verified 2026-11-25 (mobs agent): mob09a_hoglin_repellent_zoo (live_l3_mobs_e): bare, warped fungus, potted fungus, portal, charged and uncharged respawn anchor, out-of-range fungus; repelled hoglins have no target from tick 40 to 200 (fixed: pacify memory acts while retreating), plus mob09a_hoglin_repellent"
  }
 }
