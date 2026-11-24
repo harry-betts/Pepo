@@ -226,7 +226,9 @@ def itms11f_item_durability_advancement(S):
     10 -> 11 (durability 239). The announcements arrive as `system_chat` packets (compared per tick, 2 ticks of shift);
     the pickaxe's final slot and the stone block are compared too. Unverified: the `item_durability_changed` condition
     names `item`/`durability`/`delta` as parsed by Pumpkin's predicate.rs, and that the pack is auto-enabled."""
-    S.rules(difficulty="normal", time=6000)
+    # no block drops: the cobblestone's flight and pick-up tick are random (D1) and would add the `mine_stone` advancement and a second
+    # inventory entry on a run-dependent side
+    S.rules(difficulty="normal", time=6000, do_tile_drops=False)
     bot = S.bot("Id", 0.5, 0, 0.5, yaw=0)
     S.cmd("effect give {bot:Id} minecraft:haste 999 4 true", tick=1)
     S.cmd("item replace entity {bot:Id} hotbar.0 with iron_pickaxe[damage=10,enchantments={efficiency:5}]", tick=1)
