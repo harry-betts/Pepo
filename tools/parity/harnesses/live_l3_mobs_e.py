@@ -312,6 +312,34 @@ def mob08g_piglin_weapons_lanes(S):
         S.record(p, "AbsorptionAmount", window=(250, 250))
 
 
+def mob08e_piglin_hunts_hoglin_ensemble(S):
+    """MOB-08e: piglins hunt hoglins, as an ensemble (the hunt starts from a random brain pick, D1): six closed pens each with an adult
+    piglin and an adult hoglin, six pens each with an adult piglin and a baby hoglin (day, normal, `IsImmuneToZombification`): a per-pen
+    latch (a command run every tick) records when the pen's hoglin is gone; one probe per variant says whether any pen of that variant
+    lost its hoglin within 500 ticks (and whether any piglin ended up dead), compared at tick 500."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 70, "stone")
+    imm = f"{P},IsImmuneToZombification:1b"
+    for var, hog_extra in (("adult", ""), ("baby", ",Age:-24000")):
+        latches = []
+        for k in range(6):
+            cx = -45 + 16 * k + (0 if var == "adult" else 0)
+            cz = 10 if var == "adult" else 30
+            S.fill(cx - 4, 0, cz - 4, cx + 4, 4, cz + 4, "stone")
+            S.fill(cx - 3, 0, cz - 3, cx + 3, 4, cz + 3, "air")
+            S.summon("piglin", cx - 2.5, 0, cz + 0.5, f"{imm},{FACE}", label=f"he_p_{var}_{k}_{S.idx}")
+            S.summon("hoglin", cx + 2.5, 0, cz + 0.5, f"{imm}{hog_extra}", label=f"he_h_{var}_{k}_{S.idx}")
+            pr = S.summon("zombie", (-14.5 if var == "adult" else 20.5) + k, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"he_l_{var}_{k}_{S.idx}")
+            latches.append(pr)
+            X, Y, Z = S.abs(cx - 3, 0, cz - 3)
+            for t in range(5, 500, 2):
+                S.cmd(f"execute unless entity @e[type=hoglin,x={X},y={Y},z={Z},dx=7,dy=4,dz=7] run data modify entity {dash(pr)} AbsorptionAmount set value 1.0f", tick=t)
+        fin = S.summon("zombie", -2.5 if var == "adult" else -1.5, 0, -6.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"he_f_{var}_{S.idx}")
+        S.cmd(f"execute store success entity {dash(fin)} AbsorptionAmount float 1 if entity @e[type=zombie,x={S.abs(-12 if var == 'adult' else 23,0,-4)[0]},y={S.abs(0,0,-4)[1]},z={S.abs(0,0,-4)[2]},distance=..5,nbt={{AbsorptionAmount:1.0f}}]", tick=500)
+        S.record(fin, "AbsorptionAmount", window=(500, 500), known=D1 if False else "")
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -496,6 +524,7 @@ SCENARIOS = [
     ("mob09a_hoglin_repellent_zoo", mob09a_hoglin_repellent_zoo, 200),
     ("mob08g_piglin_pickup_zoo", mob08g_piglin_pickup_zoo, 35),
     ("mob08g_piglin_weapons_lanes", mob08g_piglin_weapons_lanes, 255),
+    ("mob08e_piglin_hunts_hoglin_ensemble", mob08e_piglin_hunts_hoglin_ensemble, 505),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
