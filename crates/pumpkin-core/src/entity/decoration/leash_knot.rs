@@ -86,6 +86,20 @@ impl EntityBase for LeashKnotEntity {
         None
     }
 
+    /// Vanilla `LeashFenceKnotEntity.getAddEntityPacket`: the spawn position is the fence's block position (lower corner).
+    fn send_java_spawn_packet(&self, client: &crate::net::java::JavaClient) {
+        let mut spawn_packet = self.entity.create_spawn_packet();
+        let block_pos = self.entity.block_pos.load();
+        spawn_packet.position = Vector3::new(
+            f64::from(block_pos.0.x),
+            f64::from(block_pos.0.y),
+            f64::from(block_pos.0.z),
+        );
+        if let Ok(data) = client.serialize_packet(&spawn_packet) {
+            client.try_enqueue_packet(data);
+        }
+    }
+
     fn recalculate_hanging_position(&self) {
         let cell = self.entity.block_pos.load();
         self.entity.set_pos(Vector3::new(
@@ -103,40 +117,8 @@ impl EntityBase for LeashKnotEntity {
         let world = self.entity.world.load();
         let block = world.get_block(&self.entity.block_pos.load());
         if !block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_FENCES) {
-            let knot_id = self.entity.entity_id;
-            let search_dim = EntityDimensions {
-                width: 32.0,
-                height: 32.0,
-                eye_height: 16.0,
-            };
+            // the mobs leashed to this knot notice the missing holder on their own tick (`Leashable.tickLeash`) and drop the lead
             let pos = self.entity.pos.load();
-            let search_box = BoundingBox::new_from_pos(pos.x, pos.y, pos.z, &search_dim);
-            let entities = world.get_entities_at_box(&search_box);
-
-            for entity_base in entities {
-                let ent = entity_base.get_entity();
-                let is_attached_to_knot = ent
-                    .leashed_to
-                    .try_lock()
-                    .ok()
-                    .and_then(|guard| {
-                        guard
-                            .as_ref()
-                            .and_then(std::sync::Weak::upgrade)
-                            .map(|holder| holder.get_entity().entity_id == knot_id)
-                    })
-                    .unwrap_or(false);
-
-                if is_attached_to_knot {
-                    ent.unleash();
-                    let lead_item = pumpkin_data::item_stack::ItemStack::new(
-                        1,
-                        &pumpkin_data::item::Item::LEAD,
-                    );
-                    world.drop_stack(&ent.block_pos.load(), lead_item);
-                }
-            }
-
             world.play_sound(Sound::ItemLeadUntied, SoundCategory::Neutral, &pos);
             self.entity.remove();
         }

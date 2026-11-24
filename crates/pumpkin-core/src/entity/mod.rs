@@ -5459,12 +5459,26 @@ impl Entity {
             self.restore_leash_from_save(delayed);
         }
 
-        let holder = {
+        let (holder, holder_gone) = {
             let Ok(guard) = self.leashed_to.try_lock() else {
                 return LeashTick::NotLeashed;
             };
-            guard.as_ref().and_then(Weak::upgrade)
+            let holder = guard.as_ref().and_then(Weak::upgrade);
+            let gone = guard.is_some() && holder.is_none();
+            (holder, gone)
         };
+        if holder_gone {
+            // the holder (a leash knot whose fence went, a removed entity) no longer exists: `Leashable.dropLeash`
+            self.unleash();
+            if self.is_alive() {
+                let lead_item =
+                    pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::LEAD);
+                self.world
+                    .load()
+                    .drop_stack(&self.block_pos.load(), lead_item);
+            }
+            return LeashTick::NotLeashed;
+        }
         let Some(holder) = holder else {
             return LeashTick::NotLeashed;
         };
@@ -5472,6 +5486,14 @@ impl Entity {
 
         if !self.is_alive() || !holder_entity.is_alive() {
             self.unleash();
+            // vanilla `Leashable.tickLeash`: a leashed mob whose holder is gone `dropLeash()`es: the lead drops as an item
+            if self.is_alive() {
+                let lead_item =
+                    pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::LEAD);
+                self.world
+                    .load()
+                    .drop_stack(&self.block_pos.load(), lead_item);
+            }
             return LeashTick::NotLeashed;
         }
 
