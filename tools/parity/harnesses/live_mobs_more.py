@@ -192,7 +192,7 @@ def mob09a_hoglin_repellent(S):
     tough(S, "Ho")
     tough(S, "Rp")
     S.record(h1, "@target", mode="seq")
-    S.record(h2, "@target", mode="seq", known=KI_GAP)
+    S.record(h2, "@target", mode="seq")
 
 
 def mob09b_hoglin_zoglin(S):
@@ -269,7 +269,7 @@ def mob10d_breeze(S):
     bot = S.bot("Bw", 0.5, 0, 0.5, yaw=0)
     S.summon("breeze", 0.5, 0, 8.5, f"{P}")
     tough(S, "Bw")
-    S.watch(bot, "breeze_wind_charge#1", "present", mode="ever", known=KI_GAP)
+    S.watch(bot, "breeze_wind_charge#1", "present", mode="ever")
 
 
 # --------------------------------------------------------------------------------------------- MOB-11 wither, MOB-13 shulker
@@ -317,7 +317,7 @@ def mob14b_warden_attack(S):
     tough(S, "Wd")
     S.cmd("item replace entity {bot:Wd} hotbar.0 with snowball 16", tick=1)
     S.every(10, 100, lambda T: T.bot(bot).use_item(), step=10)
-    S.watch(bot, None, "health", mode="ever", known=KI_GAP)
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob15a_creaking_frozen(S):
@@ -345,7 +345,7 @@ def mob16c_phantom_sun(S):
     S.rules(difficulty="normal", time=DAY)
     w = watcher(S, 0.5, -7.5, "Pn")
     ph = S.summon("phantom", 0.5, 3, 2.5, f"{P},NoAI:1b")
-    S.record(ph, "Health", mode="changed", known=KI_GAP)
+    S.record(ph, "Health", mode="changed")
     del w
 
 
@@ -362,7 +362,7 @@ def mob17a_guardian_beam(S):
     bot = S.bot("Gu", 0.5, 0, 0.5, yaw=0)
     g = S.summon("guardian", 0.5, 1, 6.5, f"{P}")
     tough(S, "Gu")
-    S.watch(bot, None, "health", mode="ever", known=KI_GAP)
+    S.watch(bot, None, "health", mode="ever")
     S.watch(bot, g, "meta.DATA_ID_ATTACK_TARGET", mode="ever")
 
 
@@ -527,7 +527,7 @@ def mob23f_bee_nbt(S):
     w = watcher(S, 0.5, -7.5, "Bn")
     b = S.summon("bee", 0.5, 1, 2.5, f"{P},NoAI:1b,HasNectar:1b,CannotEnterHiveTicks:400")
     S.record(b, "HasNectar", "HasStung", mode="final")
-    S.record(b, "CannotEnterHiveTicks", mode="changed", known=KI_GAP)
+    S.record(b, "CannotEnterHiveTicks", mode="changed")
     del w
 
 
@@ -574,8 +574,8 @@ def mob25g_panda_aggressive(S):
     pd = S.summon("panda", 0.5, 0, 2.5, f'{P},MainGene:"aggressive",HiddenGene:"aggressive"')
     tough(S, "Pd")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(pd)), T.bot(bot).attack(T.eid(pd))))
-    S.record(pd, "@target", mode="seq", known=KI_GAP)
-    S.watch(bot, None, "health", mode="ever", known=KI_GAP)
+    S.record(pd, "@target", mode="seq")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob25h_polar_bear(S):
@@ -707,7 +707,7 @@ def mob28d_leash_knot(S):
     X, Y, Z = S.abs(2, 0, 1)
     S.at(8, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
     S.record(cow, "leash", mode="changed")
-    S.watch(bot, "leash_knot#1", "present", mode="seq", known=KI_GAP)
+    S.watch(bot, "leash_knot#1", "present", mode="seq")
 
 
 def mob28e_item_frame(S):
@@ -717,7 +717,7 @@ def mob28e_item_frame(S):
     bot = S.bot("If", 0.5, 0, 0.5, yaw=0)
     f = S.summon("item_frame", 0.5, 1, 2.5, "Facing:2b,Invisible:0b")
     use_on(S, bot, f, 4, "diamond")
-    S.record(f, "Item.id", mode="final", known=KI_GAP)
+    S.record(f, "Item.id", mode="final")
 
 
 def mob28f_mannequin(S):
@@ -753,8 +753,8 @@ def mob24e_copper_golem_scrape(S):
     g2 = S.summon("copper_golem", 3.5, 0, 2.5, f"{P},NoAI:1b")
     use_on(S, b1, g1, 4, "iron_axe")
     use_on(S, b2, g2, 4, "honeycomb")
-    S.record(g1, "weather_state", mode="final", known=KI_GAP)
-    S.record(g2, "next_weather_age", mode="final", known=KI_GAP)
+    S.record(g1, "weather_state", mode="final")
+    S.record(g2, "next_weather_age", mode="final")
 
 
 # --------------------------------------------------------------------------------------------- round 3 (MOB-06i, 11, 12, 13)

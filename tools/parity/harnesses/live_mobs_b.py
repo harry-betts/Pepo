@@ -112,10 +112,10 @@ def mob17f_guardian_hunts_squid_axolotl(S):
     sq = S.summon("squid", -8.5, 1, 2.5, f"{P},NoAI:1b")
     g2 = S.summon("guardian", 8.5, 1, 8.5, P)
     ax = S.summon("axolotl", 8.5, 1, 2.5, f"{P},NoAI:1b")
-    S.record(g1, "@target", mode="seq", known=KI_GAP)
-    S.record(g2, "@target", mode="seq", known=KI_GAP)
-    S.record(sq, "Health", mode="changed", known=KI_GAP)
-    S.record(ax, "Health", mode="changed", known=KI_GAP)
+    S.record(g1, "@target", mode="seq")
+    S.record(g2, "@target", mode="seq")
+    S.record(sq, "Health", mode="changed")
+    S.record(ax, "Health", mode="changed")
     del w
 
 
@@ -170,8 +170,8 @@ def mob27d_trader_llama_defends(S):
     ll = S.summon("trader_llama", 3.5, 0, 2.5, f"{P},leash:{{UUID:{uuid_ints(t)}}}")
     tough(S, "Tl")
     hit(S, bot, t, 10)
-    S.record(ll, "leash", mode="final", known=KI_GAP)
-    S.record(ll, "@target", mode="seq", known=KI_GAP)
+    S.record(ll, "leash", mode="final")
+    S.record(ll, "@target", mode="seq")
 
 
 # --------------------------------------------------------------------------------------------- MOB-28
@@ -185,11 +185,11 @@ def mob28e_hanging_entities(S):
     f2 = S.summon("glow_item_frame", 3.5, 1, 2.5, 'facing:2b,Item:{id:"minecraft:emerald",count:1},ItemRotation:3b')
     p = S.summon("painting", -2.5, 1, 2.5, 'facing:2b,variant:"minecraft:kebab"')
     hit(S, bot, f1, 6)
-    S.record(f1, "Item", mode="final", known=KI_GAP)
-    S.record(f2, "Item", "ItemRotation", mode="final", known=KI_GAP)
-    S.record(p, "variant", mode="final", known=KI_GAP)
-    S.watch(bot, f1, "present", mode="seq", known=KI_GAP)
-    S.watch(bot, p, "present", mode="seq", known=KI_GAP)
+    S.record(f1, "Item", mode="final")
+    S.record(f2, "Item", "ItemRotation", mode="final")
+    S.record(p, "variant", mode="final")
+    S.watch(bot, f1, "present", mode="seq")
+    S.watch(bot, p, "present", mode="seq")
 
 
 def mob28h_ominous_item_spawner(S):
