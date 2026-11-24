@@ -45,6 +45,10 @@ impl Mob for WitherSkeletonEntity {
         self.play_entity_sound(Sound::EntityWitherSkeletonStep, 0.15, 1.0);
     }
 
+    fn get_preferred_weapon_type(&self) -> Option<&'static pumpkin_data::tag::Tag> {
+        Some(&pumpkin_data::tag::Item::MINECRAFT_SKELETON_PREFERRED_WEAPONS)
+    }
+
     fn get_mob_entity(&self) -> &MobEntity {
         &self.entity.mob_entity
     }

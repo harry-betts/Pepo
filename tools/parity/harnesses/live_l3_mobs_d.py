@@ -283,7 +283,7 @@ def mob29d_drop_chance_zoo(S):
         S.record(pr, "AbsorptionAmount", window=(40, 40))
 
 
-PICK = ["zombie", "husk", "drowned", "piglin", "pillager", "vindicator", "witch", "zombie_villager", "wither_skeleton"]
+PICK = ["zombie", "husk", "drowned", "piglin", "pillager", "vindicator", "witch", "zombie_villager", "wither_skeleton", "skeleton", "stray"]
 
 
 def mob29c_pickup_zoo(S):
