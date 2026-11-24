@@ -43,10 +43,15 @@ pub const GUARDIAN_HUNTS: &[Hunt] =
 
 /// Vanilla `Guardian.aiStep` for a guardian out of water: it flops with a random hop.
 pub fn flop_on_land(entity: &Entity) {
-    if !entity.is_alive()
-        || entity.touching_water.load(Ordering::Relaxed)
-        || !entity.on_ground.load(Ordering::Relaxed)
-    {
+    if !entity.is_alive() {
+        return;
+    }
+    // Vanilla `Guardian.aiStep`: in water the air supply is refilled at once (not by 4 per tick).
+    if entity.touching_water.load(Ordering::Relaxed) {
+        entity.set_air_supply(300);
+        return;
+    }
+    if !entity.on_ground.load(Ordering::Relaxed) {
         return;
     }
     let mut rng = rand::rng();
