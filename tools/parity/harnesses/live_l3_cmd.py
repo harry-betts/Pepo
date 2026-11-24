@@ -18,8 +18,6 @@ import live_lib as L  # noqa: E402
 NAME = "live_l3_cmd"
 AREA = "L3 command traces: world editing, entity commands, selectors, execute, functions, scoreboard/team/bossbar, admin (live, bot)"
 
-# the vanilla console's own `tick step` feedback would reach an operator bot as `chat.type.admin` every tick
-SERVER_PROPS = {"broadcast-console-to-ops": "false"}
 RULES = dict(difficulty="normal", time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f]"
 P = "execute positioned {x0} {y0} {z0} run "
@@ -694,6 +692,7 @@ def cmd09d_feedback_texts(S):
         S.at(4 + i, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
     S.watch(bot, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_action_bar_text", "set_titles_animation", "clear_titles"),
             event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+                         ("commands.tick.step.success", "the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick (broadcast-console-to-ops is left at its default so the other scenarios of this harness keep their evidence)"),
                          ("commands.item.entity", "D113: Pumpkin always relays console feedback (here the `/item replace` of the setup) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
                          ("commands.enchant.failed.incompatible", "D127: vanilla sends the resolved English item name, Pumpkin the translatable one"),
                          ("chat.type.advancement.task", "D129: the advancement announced after `/give` comes one tick later on Pumpkin"),
@@ -713,7 +712,8 @@ def diag_world_age_alignment(S):
         for k, c in enumerate(("time query gametime", "time query daytime")):
             S.at(t + k * 0 if False else t, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
     S.watch(bot, None, events=("system_chat",),
-            event_known=("commands.op.success", "D113: console feedback relayed to operators"))
+            event_known=[("commands.op.success", "D113: console feedback relayed to operators"),
+                         ("commands.tick.step.success", "the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick")])
 
 
 SCENARIOS = [
