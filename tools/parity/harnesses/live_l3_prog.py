@@ -507,6 +507,9 @@ USED_ITEMS = [
     ("bone_meal", "block", "wheat[age=0]", 0), ("wheat", "block", "composter[level=0]", 0), ("book", "block", "chiseled_bookshelf", 0),
     ("brush", "block", "suspicious_sand", 0), ("honeycomb", "block", "oak_sign", 0), ("ink_sac", "block", "oak_sign", 0),
     ("lead", "block", "oak_fence", 0), ("name_tag", "air", None, 0), ("diamond_sword", "air", None, 0),
+    ("bow", "hold", "arrows", 22), ("crossbow[charged_projectiles=[{id:\"minecraft:arrow\",count:1}]]", "air", None, 0),
+    ("diamond_pickaxe", "dig", "stone", 0), ("diamond_shovel", "dig", "dirt", 0), ("diamond_axe", "dig", "oak_log", 0),
+    ("stone", "dig", "stone", 0), ("diamond_sword", "attack", None, 0), ("shears", "interact", None, 0), ("diamond_hoe", "attack", None, 0),
 ]
 
 
@@ -521,22 +524,36 @@ def prog02_used_stat_matrix(S):
     S.rules(**{**RULES, "time": 6000})   # normal difficulty: peaceful removes the probe zombies
     _flr(S)
     bot = S.bot("Ui", 0.5, 0, 0.5, pitch=35)
+    cow = S.summon("cow", -2.5, 0, 1.5, NOAI)
+    sheep = S.summon("sheep", 2.5, 0, 1.5, NOAI + ",Sheared:0b")
+    S.cmd("effect give {bot:Ui} minecraft:haste 999 4 true", tick=1)
     names = []
     t = 4
     X, Y, Z = S.abs(0, -1, 3)
     for item, kind, setup, hold in USED_ITEMS:
         base = item.split("[")[0]
         names.append(base)
-        S.cmd(f"scoreboard objectives add u_{base} minecraft.used:minecraft.{base}", tick=2)
+        S.cmd(f"scoreboard objectives add u{len(names) - 1} minecraft.used:minecraft.{base}", tick=2)
         # clear the spot and give the item
         S.cmd("execute positioned {x0} {y0} {z0} run fill ~-4 ~ ~1 ~4 ~3 ~5 air", tick=t - 3)
         S.cmd("execute positioned {x0} {y0} {z0} run fill ~-4 ~-1 ~1 ~4 ~-1 ~5 stone", tick=t - 3)
-        if setup:
+        if setup == "arrows":
+            _give(S, bot, "inventory.0", "arrow 8", tick=t - 2)
+        elif setup and kind == "dig":
+            S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~ ~3 " + setup, tick=t - 2)
+        elif setup:
             S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~-1 ~3 " + setup, tick=t - 2)
         _give(S, bot, "hotbar.0", item if item not in ("elytra", "iron_helmet", "totem_of_undying") else item, tick=t - 2)
         S.at(t - 1, lambda T: T.bot(bot).hotbar(0))
         if kind == "block":
             S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, 1)))
+        elif kind == "dig":
+            S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.5, Z + 0.5), T.bot(bot).dig(X, Y + 1, Z, 1, 0)))
+            S.at(t + 4, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y + 1, Z, 1, 2))
+        elif kind == "attack":
+            S.at(t, lambda T: (T.bot(bot).look_at_entity(T.eid(cow)), T.bot(bot).attack(T.eid(cow))))
+        elif kind == "interact":
+            S.at(t, lambda T: (T.bot(bot).look_at_entity(T.eid(sheep)), T.bot(bot).interact(T.eid(sheep))))
         else:
             S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item()))
             if kind == "hold":
@@ -545,8 +562,8 @@ def prog02_used_stat_matrix(S):
     for n in names:
         pass
     ps = probes(S, len(names))
-    for p, n in zip(ps, names):
-        store(S, p, t + 2, f"run scoreboard players get {{bot:Ui}} u_{n}", how="result")
+    for i, p in enumerate(ps):
+        store(S, p, t + 2, f"run scoreboard players get {{bot:Ui}} u{i}", how="result")
         S.record(p, "AbsorptionAmount", mode="tick")   # also per tick (the same value, makes LIVE_SHOWALL print the scores)
     S.ticks_override = t + 6
 
@@ -892,7 +909,7 @@ SCENARIOS = [
     ("prog02_block_interaction_stats", prog02_block_interaction_stats, 70),
     ("prog02_item_stats", prog02_item_stats, 50),
     ("prog02_combat_trade_stats", prog02_combat_trade_stats, 105),
-    ("prog02_used_stat_matrix", prog02_used_stat_matrix, 490),
+    ("prog02_used_stat_matrix", prog02_used_stat_matrix, 566),
     ("prog03_builtin_criteria", prog03_builtin_criteria, 45),
     ("prog03_stat_criteria_and_formats", prog03_stat_criteria_and_formats, 34),
     ("prog04_collision_rules", prog04_collision_rules, 14),
