@@ -367,6 +367,40 @@ def mob30_brain_memory_zoo(S):
         S.record(m, "Brain.memories", mode="final")
 
 
+GOLEM_TARGETS = ["zombie", "husk", "drowned", "zombie_villager", "skeleton", "stray", "bogged", "wither_skeleton", "spider", "cave_spider", "creeper",
+                 "enderman", "endermite", "silverfish", "slime", "magma_cube", "witch", "pillager", "vindicator", "evoker", "ravager", "blaze",
+                 "ghast", "phantom", "vex", "zombified_piglin", "piglin", "piglin_brute", "hoglin", "zoglin", "guardian", "shulker", "wolf",
+                 "cow", "villager", "iron_golem", "snow_golem", "player_dummy"]
+
+
+def mob24a_iron_golem_targets_zoo(S):
+    """MOB-24a: whom a player-built iron golem (`PlayerCreated`) attacks: a golem in a walled bay with one NoAI mob of each type (zombie
+    family, skeletons, spiders, creeper (never), enderman (never), endermite, silverfish, slimes, witch, illagers, ravager, blaze, ghast,
+    phantom, vex, zombified piglin, piglins, hoglin, zoglin, guardian, shulker, and passive controls: wolf, cow, villager, iron golem,
+    snow golem): the target has 2 health, so it is gone at tick 120 exactly when the golem's `Enemy` target selector picks it (whether it
+    is alive is compared per type; the golem's own health stays). Only `Enemy` mobs except creepers are attacked."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 70, "stone")
+    n = 0
+    for t in GOLEM_TARGETS:
+        if t == "player_dummy":
+            continue
+        cx = -57 + 9 * (n % 13)
+        cz = 4 + 10 * (n // 13)
+        n += 1
+        S.fill(cx - 3, 0, cz - 4, cx + 3, 6, cz + 4, "stone")
+        S.fill(cx - 2, 0, cz - 3, cx + 2, 6, cz + 3, "air")
+        S.summon("iron_golem", cx - 1.5, 0, cz + 0.5, f"{P},PlayerCreated:1b,{FACE}", label=f"ig_g_{t}_{S.idx}")
+        y = 1.0 if t in ("vex", "phantom", "ghast", "blaze") else 0
+        h = S.summon(t, cx + 1.5, y, cz + 0.5, f"{P},NoAI:1b,Silent:1b,Health:2f,PersistenceRequired:1b", label=f"ig_t_{t}_{S.idx}")
+        S.record(h, "present", mode="final") if False else None
+        pr = S.summon("zombie", -14.5 + (n % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"igp_{t}_{S.idx}")
+        X0, Y0, Z0 = S.abs(cx + 1, 0, cz - 1)
+        S.cmd(f"execute store success entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={t},x={X0},y={Y0 - 1},z={Z0},dx=2,dy=4,dz=3]", tick=150)
+        S.record(pr, "AbsorptionAmount", window=(150, 150))
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -553,6 +587,7 @@ SCENARIOS = [
     ("mob08g_piglin_weapons_lanes", mob08g_piglin_weapons_lanes, 255),
     ("mob08e_piglin_hunts_hoglin_ensemble", mob08e_piglin_hunts_hoglin_ensemble, 505),
     ("mob30_brain_memory_zoo", mob30_brain_memory_zoo, 60),
+    ("mob24a_iron_golem_targets_zoo", mob24a_iron_golem_targets_zoo, 155),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
