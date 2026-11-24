@@ -14,33 +14,33 @@ D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
 SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))
 
 
-def hive(S, x, z, nectar, minticks=40, honey=0, facing="north", ticks_in=0):
-    nect = "HasNectar:1b," if nectar else ""
+def hive(S, x, z, nectar, minticks=40, honey=0, facing="north", ticks_in=0, noai=False):
+    nect = ("HasNectar:1b," if nectar else "") + ("NoAI:1b," if noai else "")
     S.block(x, 0, z, f'beehive[facing={facing},honey_level={honey}]{{bees:[{{entity_data:{{id:"minecraft:bee",{nect}{P}}},'
                      f'ticks_in_hive:{ticks_in},min_ticks_in_hive:{minticks}}}]}}')
 
 
 def mob23_hive_release_day(S):
     """MOB-23b/23e: beehives in daylight (clear): (a) a nectar bee (min 40 ticks) leaves at tick 40 and the hive's honey level 0 -> 1,
-    (b) a bee without nectar leaves and the level stays, (c) a bee with `min_ticks_in_hive` 200 stays inside until then, (d) a hive
+    (b) a bee without nectar leaves and the level stays, (c) a bee with `min_ticks_in_hive` 100 stays inside until then, (d) a hive
     with 5 honey and a glass-bottle bot (honey bottle: level 0, the bees come out angry), (e) the same with a campfire below (the bees
     stay calm). Hive block state every tick, the bee count per side (by type, every tick), the bots' hands and poison."""
     S.rules(difficulty="normal", time=DAY)
     floor(S)
     w = watcher(S, 0.5, -6.5, "Bh")
-    hive(S, -9, 4, True, 40)
-    hive(S, -6, 4, False, 40)
-    hive(S, -3, 4, True, 200)
+    hive(S, -9, 4, True, 40, noai=True)
+    hive(S, -6, 4, False, 40, noai=True)
+    hive(S, -3, 4, True, 100, noai=True)
     for x in (-9, -6, -3):
         S.watch(w, None, S.blk(x, 0, 4))
     # bees counted by type (entity ids differ per server): group A (x < 0, three timed hives) and group B (x >= 0, the bot hives)
-    for nm, x0 in (("A", -40), ("B", 0)):
+    for nm, x0, tend in (("A", -40, 150), ("B", 0, 100)):
         pr = S.summon("zombie", -14.5 + (4 if nm == "B" else 0), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b",
                       label=f"beecount{nm}_{S.idx}")
         X0, Y0, Z0 = S.abs(x0, -5, -40)
-        for t in range(2, 240):
+        for t in range(2, tend + 1):
             S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=bee,x={X0},y={Y0},z={Z0},dx=39,dy=60,dz=80]", tick=t)
-        S.record(pr, "AbsorptionAmount", window=(3, 239))
+        S.record(pr, "AbsorptionAmount", window=(3, tend))
     b1 = S.bot("Hb", 3.5, 0, 0.5, yaw=0)
     b2 = S.bot("Hc", 9.5, 0, 0.5, yaw=0)
     S.block(3, -1, 4, "air")

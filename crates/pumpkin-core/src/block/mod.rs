@@ -520,8 +520,14 @@ pub fn drop_loot(
     experience: bool,
     params: &LootContextParameters,
 ) {
+    // vanilla `Block.popResource` / `popExperience` only spawn when the `block_drops` rule is on
+    let drops_enabled = world.level_info.load().game_rules.block_drops;
     {
-        let items = block_loot_stacks(world, block, pos, params);
+        let items = if drops_enabled {
+            block_loot_stacks(world, block, pos, params)
+        } else {
+            Vec::new()
+        };
         if !items.is_empty() {
             let mut event = crate::plugin::block::block_drop_item::BlockDropItemEvent {
                 block_pos: *pos,
@@ -556,6 +562,7 @@ pub fn drop_loot(
     }
 
     if experience
+        && drops_enabled
         && !has_silk_touch
         && let Some(experience) = &block.experience
     {
