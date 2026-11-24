@@ -25,7 +25,7 @@ D118 = "D118: inert minecart spawner / command block, magma cube attack attribut
 KNOWN = {
     ("armadillo", "scute_time"): D119, ("axolotl", "Variant"): D119, ("chicken", "EggLayTime"): D119,
     ("copper_golem", "next_weather_age"): D119, ("turtle", "home_pos"): D119, ("villager", "LastGossipDecay"): D119,
-    ("zombie_villager", "VillagerData"): D119, ("magma_cube", "attributes"): D118,
+    ("zombie_villager", "VillagerData"): D119, ("panda", "MainGene"): D119, ("panda", "HiddenGene"): D119, ("magma_cube", "attributes"): D118,
     **{(t, k): D119 for t in ("drowned", "zombie", "zombie_nautilus", "husk", "zombie_villager", "skeleton", "stray", "parched", "bogged", "wither_skeleton", "phantom")
        for k in ("Fire", "HurtTime", "Health")},
     **{(t, k): D119 for t in ("horse", "zombie_horse", "skeleton_horse", "donkey", "mule", "nautilus", "zombie_nautilus", "camel", "llama", "trader_llama")
