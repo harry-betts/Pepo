@@ -61,8 +61,8 @@ def mob23_hive_release_day(S):
 def mob_sun_burn_zoo(S):
     """MOB-01b / MOB-02e / MOB-16c: sun burning in clear daylight, per type (zombie, drowned, zombie villager, husk, skeleton, stray,
     bogged, wither skeleton, phantom) in four settings: bare in the open (burns, except husk and wither skeleton), with an iron helmet
-    (protected), under a stone roof (protected), standing in water (protected). A NoAI mob is read at tick 140 (the ignition roll is
-    random each tick, D1, but a burning mob stays alight 8 s after the last roll, so the state at tick 140 is deterministic): whether its
+    (protected), under a stone roof (protected), standing in water (protected). A NoAI mob is read at tick 330 (scenarios of one run share the world's weather: the rain of `mob23_hive_rain` ends by tick ~200; the ignition roll is
+    random each tick, D1, but a burning mob stays alight 8 s after the last roll, so the state at tick 330 is deterministic): whether its
     `Fire` tag is -1 / 0 counted by selector into probes, the helmet damage as final NBT (`equipment.head.components` presence)."""
     S.rules(difficulty="normal", time=DAY)
     S.extent = (-64, -64, 64, 64)
@@ -87,8 +87,8 @@ def mob_sun_burn_zoo(S):
                 pr = S.summon("zombie", -14.5 + (i % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b",
                               label=f"sbp_{t}_{setting}_{nm}_{S.idx}")
                 X, Y, Z = S.abs(cx, 0, z)
-                S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={t},x={X},y={Y},z={Z},distance=..3,nbt={{Fire:{tag}}}]", tick=140)
-                S.record(pr, "AbsorptionAmount", window=(140, 140))
+                S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={t},x={X},y={Y},z={Z},distance=..3,nbt={{Fire:{tag}}}]", tick=330)
+                S.record(pr, "AbsorptionAmount", window=(330, 330))
 
 
 def mob23_hive_rain(S):
@@ -267,7 +267,7 @@ def mob11e_wither_blocks(S):
 
 SCENARIOS = [
     ("mob23_hive_release_day", mob23_hive_release_day, 240),
-    ("mob_sun_burn_zoo", mob_sun_burn_zoo, 145),
+    ("mob_sun_burn_zoo", mob_sun_burn_zoo, 335),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
