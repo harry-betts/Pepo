@@ -137,6 +137,11 @@ pub fn wants_to_pick_up<M: Mob + ?Sized>(mob: &M, stack: &ItemStack) -> bool {
 }
 
 impl Mob for SkeletonEntityBase {
+    /// Vanilla `getPreferredWeaponType`: `ItemTags.SKELETON_PREFERRED_WEAPONS`.
+    fn get_preferred_weapon_type(&self) -> Option<&'static pumpkin_data::tag::Tag> {
+        Some(&pumpkin_data::tag::Item::MINECRAFT_SKELETON_PREFERRED_WEAPONS)
+    }
+
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
     }

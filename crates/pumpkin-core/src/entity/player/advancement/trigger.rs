@@ -60,7 +60,10 @@ pub enum AdvancementTrigger {
         dealt: f64,
     },
     CuredZombieVillager,
-    TradedWithVillager,
+    TradedWithVillager {
+        /// registry key of the traded result item
+        item_id: String,
+    },
     AllayDropItemOnBlock {
         block_id: String,
         item_id: String,
@@ -624,11 +627,12 @@ impl Player {
                 self.trigger_criterion_event("minecraft:cured_zombie_villager", |_cond| true);
             }
 
-            AdvancementTrigger::TradedWithVillager => {
+            AdvancementTrigger::TradedWithVillager { item_id } => {
                 let y = self.living_entity.entity.pos.load().y;
                 self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
-                    CriterionConditions::VillagerTrade { player_min_y } => {
+                    CriterionConditions::VillagerTrade { player_min_y, item } => {
                         player_min_y.is_none_or(|min| y >= min)
+                            && item.as_ref().is_none_or(|p| p.matches(&item_id, 1, &[]))
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,

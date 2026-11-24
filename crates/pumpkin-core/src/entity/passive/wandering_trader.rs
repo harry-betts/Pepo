@@ -522,7 +522,7 @@ impl WanderingTraderEntity {
     }
 
     fn complete_trade(&self, offer_index: usize, world: &Arc<World>, player_uuid: Uuid) {
-        let (reward_exp, reward_amount) = {
+        let (reward_exp, reward_amount, result_key) = {
             let mut offers = self
                 .offers
                 .lock()
@@ -532,7 +532,7 @@ impl WanderingTraderEntity {
             };
             offer.uses += 1;
             let reward_xp = rand::rng().random_range(3..=6);
-            (offer.reward_exp, reward_xp)
+            (offer.reward_exp, reward_xp, offer.output.0.item.registry_key.to_string())
         };
 
         self.mob_entity
@@ -545,7 +545,7 @@ impl WanderingTraderEntity {
         }
 
         if let Some(player) = world.get_player_by_uuid(player_uuid) {
-            trigger_trade_advancement(&player);
+            trigger_trade_advancement(&player, result_key);
         }
     }
 }

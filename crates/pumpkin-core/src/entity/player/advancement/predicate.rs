@@ -1430,6 +1430,7 @@ pub enum CriterionConditions {
     CuredZombieVillager,
     VillagerTrade {
         player_min_y: Option<f64>,
+        item: Option<ItemPredicate>,
     },
     AllayDropItemOnBlock(ItemUsedOnBlockPredicate),
     ThrownItemPickedUpByPlayer(EntityPredicate),
@@ -1782,7 +1783,10 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
             AC::EntityKilledPlayer => Self::EntityKilledPlayer,
             AC::UsedEnderEye => Self::UsedEnderEye,
             AC::CuredZombieVillager => Self::CuredZombieVillager,
-            AC::VillagerTrade { player_min_y } => Self::VillagerTrade { player_min_y },
+            AC::VillagerTrade { player_min_y } => Self::VillagerTrade {
+                player_min_y,
+                item: None,
+            },
             AC::EnchantedItem => Self::EnchantedItem,
             AC::BrewedPotion => Self::BrewedPotion,
             AC::ItemDurabilityChanged { item, vehicle_type } => Self::ItemDurabilityChanged {
@@ -2152,6 +2156,7 @@ impl CriterionConditions {
                 player_min_y: val
                     .pointer("/player/predicate/minecraft:location/position/y/min")
                     .and_then(Value::as_f64),
+                item: val.get("item").map(ItemPredicate::from_value),
             },
             "minecraft:allay_drop_item_on_block" => {
                 Self::AllayDropItemOnBlock(ItemUsedOnBlockPredicate::from_value(&val))

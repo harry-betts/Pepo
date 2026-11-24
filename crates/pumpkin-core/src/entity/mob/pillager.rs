@@ -139,6 +139,11 @@ impl PillagerEntity {
 }
 
 impl Mob for PillagerEntity {
+    /// Vanilla `getPreferredWeaponType`: `ItemTags.PILLAGER_PREFERRED_WEAPONS`.
+    fn get_preferred_weapon_type(&self) -> Option<&'static pumpkin_data::tag::Tag> {
+        Some(&pumpkin_data::tag::Item::MINECRAFT_PILLAGER_PREFERRED_WEAPONS)
+    }
+
     // Raid banners going into the inventory are not handled yet.
     fn pick_up_item(&self, item: &crate::entity::item::ItemEntity) {
         let is_banner = item
