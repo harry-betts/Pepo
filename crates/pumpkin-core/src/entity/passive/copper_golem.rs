@@ -360,36 +360,47 @@ impl Mob for CopperGolemEntity {
         );
     }
 
-    fn mob_interact(&self, _player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
+    fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
         let entity = self.get_entity();
         let world = entity.world.load();
+        let block_pos = entity.block_pos.load();
 
-        // Honeycomb waxing
+        // Honeycomb waxing (`levelEvent` 3003, the wax sound for everyone, the comb is used up)
         if item_stack.item.id == Item::HONEYCOMB.id
             && self.next_weathering_tick.load(Ordering::Relaxed) != -2
         {
+            world.sync_world_event(pumpkin_data::world::WorldEvent::ParticlesWaxOn, block_pos, 0);
+            world.play_sound(Sound::ItemHoneycombWaxOn, SoundCategory::Blocks, &entity.pos.load());
             self.next_weathering_tick.store(-2, Ordering::Relaxed);
-            let pos = entity.pos.load();
-            world.play_sound(Sound::ItemHoneycombWaxOn, SoundCategory::Blocks, &pos);
+            item_stack.decrement_unless_creative(player.gamemode.load(), 1);
             return true;
         }
 
-        // Axe scraping
+        // Axe: unwax (`levelEvent` 3004) or scrape one stage (3005); the scrape sound skips the player, the axe takes 1 damage
         if item_stack.item.has_tag(&tag::Item::MINECRAFT_AXES) {
             let current_next = self.next_weathering_tick.load(Ordering::Relaxed);
-            if current_next == -2 {
-                self.next_weathering_tick.store(-1, Ordering::Relaxed);
-                let pos = entity.pos.load();
-                world.play_sound(Sound::ItemAxeScrape, SoundCategory::Blocks, &pos);
-                return true;
-            }
-
             let weather_state = self.get_weather_state();
-            if weather_state != WeatherState::Unaffected {
+            let event = if current_next == -2 {
+                self.next_weathering_tick.store(-1, Ordering::Relaxed);
+                Some(pumpkin_data::world::WorldEvent::ParticlesWaxOff)
+            } else if weather_state != WeatherState::Unaffected {
                 self.set_weather_state(weather_state.previous());
                 self.next_weathering_tick.store(-1, Ordering::Relaxed);
-                let pos = entity.pos.load();
-                world.play_sound(Sound::ItemAxeScrape, SoundCategory::Blocks, &pos);
+                Some(pumpkin_data::world::WorldEvent::ParticlesScrape)
+            } else {
+                None
+            };
+            if let Some(event) = event {
+                world.play_sound_at_entity_except(
+                    Some(player),
+                    Sound::ItemAxeScrape,
+                    SoundCategory::Neutral,
+                    entity,
+                    1.0,
+                    1.0,
+                );
+                world.sync_world_event(event, block_pos, 0);
+                let _ = player.damage_item_stack(item_stack, 1);
                 return true;
             }
         }
