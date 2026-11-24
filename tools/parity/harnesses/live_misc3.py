@@ -315,6 +315,20 @@ def m3_allay_handover(S):
     S.record(bot, "Inventory", mode="final")
 
 
+def m3_copper_golem_handover(S):
+    """MENU-07d (copper golem): a NoAI copper golem holding a diamond in its main hand is clicked by a bot with an empty hand: the golem
+    throws the item toward the player (`BehaviorUtils.throwItem`) and its hand is empty. The golem's equipment, the item entity (presence
+    and item metadata per tick; its velocity is a random draw, D1) and the bot's inventory are compared."""
+    S.rules(**RULES)
+    bot = S.bot("Cg", 0.5, 0, 0.5)
+    g = S.summon("copper_golem", 0.5, 0, 2.5, NOAI + ',equipment:{mainhand:{id:"minecraft:diamond",count:1}}')
+    at_entity(S, bot, 4, g)
+    S.record(g, "equipment", mode="final")
+    S.record(bot, "Inventory", mode="final")
+    S.watch(bot, "item#1", "present", "meta.DATA_ITEM", mode="tick")
+    S.watch(bot, g, "equipment.mainhand", mode="tick")
+
+
 def m3_merchant_sync(S):
     """MENU-07e: a NoAI farmer with one offer (emerald -> 2 bread, 5 uses, 3 xp): the bot opens the trade menu, moves an emerald
     into the payment slot and shift-clicks the result. Final bot inventory, villager Xp and offer use count."""
@@ -331,7 +345,7 @@ def m3_merchant_sync(S):
     S.at(13, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", mode="final")
     S.record(v, "Xp", "Offers", mode="final")
-    S.watch(bot, None, "slot.36", "slot.37", mode="final")
+    S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("merchant_offers", "set_experience"), event_shift=1)
 
 
 # ------------------------------------------------------------------------------------------------ game systems
@@ -780,6 +794,7 @@ SCENARIOS = [
     ("m3_loot_open", m3_loot_open, 20),
     ("m3_camel_saddle", m3_camel_saddle, 14),
     ("m3_allay_handover", m3_allay_handover, 16),
+    ("m3_copper_golem_handover", m3_copper_golem_handover, 16),
     ("m3_merchant_sync", m3_merchant_sync, 20),
     ("m3_adv_rewards_order", m3_adv_rewards_order, 20),
     ("m3_vibration_sensors", m3_vibration_sensors, 40),
