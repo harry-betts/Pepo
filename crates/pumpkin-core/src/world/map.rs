@@ -99,6 +99,7 @@ pub fn process_map_post_processing(
                 decorations_dirty: true,
                 decorations_tick: 0,
                 last_player_icon: None,
+                banner_markers: Vec::new(),
             };
             drop(map_data);
             maps.maps.insert(new_id, Arc::new(Mutex::new(locked_map)));
@@ -127,6 +128,8 @@ pub struct MapData {
     pub decorations_tick: u32,
     /// The holder's last decoration `(type, x, z, direction)`.
     pub last_player_icon: Option<(i32, i8, i8, i8)>,
+    /// Vanilla `bannerMarkers`: the banners a map was used on, in insertion order.
+    pub banner_markers: Vec<MapBannerMarker>,
 }
 
 impl MapData {
@@ -148,6 +151,7 @@ impl MapData {
             decorations_dirty: true,
             decorations_tick: 0,
             last_player_icon: None,
+            banner_markers: Vec::new(),
         }
     }
 
@@ -179,6 +183,103 @@ impl MapData {
             true
         } else {
             false
+        }
+    }
+
+    /// Vanilla `MapItemSavedData.addDecoration` for a non-player marker at world `(x, z)`.
+    fn add_banner_decoration(&mut self, marker: &MapBannerMarker, x: f64, z: f64, world_age: i64) {
+        let scale = (1i32 << self.scale) as f32;
+        let dx = (x - f64::from(self.center_x)) as f32 / scale;
+        let dz = (z - f64::from(self.center_z)) as f32 / scale;
+        let clamp = |f: f32| -> i8 {
+            if f <= -63.0 {
+                -128
+            } else if f >= 63.0 {
+                127
+            } else {
+                (f64::from(f * 2.0) + 0.5) as i32 as i8
+            }
+        };
+        // vanilla `calculateRotation(level, 180.0)`; the nether spins the markers
+        let rot = if self.dimension == Dimension::THE_NETHER {
+            let i = (world_age / 10) as i32;
+            ((i.wrapping_mul(i).wrapping_mul(34_187_121).wrapping_add(i.wrapping_mul(121)) >> 15) & 15) as i8
+        } else {
+            (((180.0f64 + 8.0) * 16.0 / 360.0) as i32 & 15) as i8
+        };
+        let key = marker.key();
+        let decoration = MapDecoration {
+            icon_type: marker.decoration_type_id(),
+            x: clamp(dx),
+            z: clamp(dz),
+            direction: rot,
+            display_name: marker.name.clone(),
+            key: Some(key.clone()),
+        };
+        // `Map.put` keeps the position of an existing key
+        if let Some(existing) = self
+            .decorations
+            .iter_mut()
+            .find(|d| d.key.as_deref() == Some(key.as_str()))
+        {
+            *existing = decoration;
+        } else {
+            self.decorations.push(decoration);
+        }
+        self.decorations_dirty = true;
+    }
+
+    fn remove_decoration(&mut self, key: &str) {
+        let before = self.decorations.len();
+        self.decorations.retain(|d| d.key.as_deref() != Some(key));
+        if self.decorations.len() != before {
+            self.decorations_dirty = true;
+        }
+    }
+
+    /// Vanilla `MapItemSavedData.toggleBanner`: a banner inside the map gets a marker, a banner that already has the
+    /// same marker loses it.
+    pub fn toggle_banner(&mut self, world: &Arc<crate::world::World>, pos: &BlockPos) -> bool {
+        let x = f64::from(pos.0.x) + 0.5;
+        let z = f64::from(pos.0.z) + 0.5;
+        let scale = f64::from(1i32 << self.scale);
+        let dx = (x - f64::from(self.center_x)) / scale;
+        let dz = (z - f64::from(self.center_z)) / scale;
+        if !(-63.0..=63.0).contains(&dx) || !(-63.0..=63.0).contains(&dz) {
+            return false;
+        }
+        let Some(marker) = MapBannerMarker::from_world(world, pos) else {
+            return false;
+        };
+        if let Some(i) = self.banner_markers.iter().position(|m| *m == marker) {
+            self.banner_markers.remove(i);
+            self.remove_decoration(&marker.key());
+            return true;
+        }
+        // vanilla `isTrackedCountOverLimit(256)` counts only the decorations whose type tracks its count
+        if self.decorations.len() >= 256 {
+            return false;
+        }
+        self.banner_markers.retain(|m| m.key() != marker.key());
+        self.banner_markers.push(marker.clone());
+        self.add_banner_decoration(&marker, x, z, world.get_world_age());
+        true
+    }
+
+    /// Vanilla `MapItemSavedData.checkBanners`: a marker whose banner changed or vanished is removed.
+    fn check_banners(&mut self, world: &Arc<crate::world::World>, x: i32, z: i32) {
+        let mut gone = Vec::new();
+        for marker in &self.banner_markers {
+            if marker.pos.0.x == x
+                && marker.pos.0.z == z
+                && MapBannerMarker::from_world(world, &marker.pos).as_ref() != Some(marker)
+            {
+                gone.push(marker.key());
+            }
+        }
+        for key in gone {
+            self.banner_markers.retain(|m| m.key() != key);
+            self.remove_decoration(&key);
         }
     }
 
@@ -222,10 +323,14 @@ impl MapData {
                 }
                 let mut fluid_depth = 0i32;
                 let mut height_sum = 0.0f64;
+                let check_markers = !self.banner_markers.is_empty();
                 let mut colors: Vec<(u8, i32)> = Vec::with_capacity(2);
                 for sx in 0..scale {
                     for sz in 0..scale {
                         let (bx, bz) = (world_x + sx, world_z + sz);
+                        if check_markers {
+                            self.check_banners(&world, bx, bz);
+                        }
                         let mut h = world.get_heightmap_height(
                             pumpkin_world::chunk::ChunkHeightmapType::WorldSurface,
                             bx,
@@ -335,6 +440,49 @@ pub struct MapDecoration {
     pub z: i8,
     pub direction: i8,
     pub display_name: Option<String>,
+    /// Vanilla decoration id (`MapItemSavedData.decorations` key), set for banner markers (`banner-x,y,z`).
+    pub key: Option<String>,
+}
+
+/// Vanilla `MapBanner`: a banner a map was used on (position, base colour as dye id, custom name).
+#[derive(Clone, PartialEq, Eq)]
+pub struct MapBannerMarker {
+    pub pos: BlockPos,
+    pub color: u8,
+    pub name: Option<String>,
+}
+
+impl MapBannerMarker {
+    /// Vanilla `MapBanner.fromWorld`: only a banner block entity gives a marker.
+    pub fn from_world(world: &Arc<crate::world::World>, pos: &BlockPos) -> Option<Self> {
+        let block = world.get_block(pos);
+        let color = crate::block::entities::banner::banner_base_color_from_block_name(block.name)?;
+        let entity = world.get_block_entity(pos)?;
+        let banner = entity
+            .as_any()
+            .downcast_ref::<crate::block::entities::banner::BannerBlockEntity>()?;
+        let name = banner
+            .custom_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        Some(Self {
+            pos: *pos,
+            color: color.id(),
+            name,
+        })
+    }
+
+    #[must_use]
+    pub fn key(&self) -> String {
+        format!("banner-{},{},{}", self.pos.0.x, self.pos.0.y, self.pos.0.z)
+    }
+
+    /// Vanilla `MapBanner.getDecoration`: `MapDecorationTypes.<COLOR>_BANNER` (ids 10..25 follow the dye order).
+    #[must_use]
+    pub fn decoration_type_id(&self) -> i32 {
+        pumpkin_data::map_decoration::MapDecorationType::BANNER_WHITE.id as i32 + i32::from(self.color)
+    }
 }
 
 #[cfg(test)]
@@ -374,6 +522,7 @@ mod tests {
                 z: -3,
                 direction: 4,
                 display_name: Some("marker".to_string()),
+                key: None,
             });
         }
         let mut item = ItemStack::new(1, &Item::FILLED_MAP);

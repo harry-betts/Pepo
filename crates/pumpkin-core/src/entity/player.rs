@@ -7043,7 +7043,11 @@ impl Player {
                                     display_name: decoration
                                         .display_name
                                         .as_ref()
-                                        .map(|name| TextComponent::text(name.clone())),
+                                        .map(|name| {
+                                            // a banner's custom name is stored as JSON text
+                                            serde_json::from_str::<TextComponent>(name)
+                                                .unwrap_or_else(|_| TextComponent::text(name.clone()))
+                                        }),
                                 }
                             }));
                             icons

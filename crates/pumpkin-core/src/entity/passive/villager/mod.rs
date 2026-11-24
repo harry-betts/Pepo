@@ -599,6 +599,7 @@ impl VillagerEntity {
                 z: 0,
                 direction: 8,
                 display_name: None,
+                key: None,
             });
 
         // 26.3 trades hand out a dedicated map item that already carries its own
