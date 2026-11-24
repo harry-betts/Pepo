@@ -18,6 +18,8 @@ import live_lib as L  # noqa: E402
 NAME = "live_l3_cmd"
 AREA = "L3 command traces: world editing, entity commands, selectors, execute, functions, scoreboard/team/bossbar, admin (live, bot)"
 
+# the vanilla console's own `tick step` feedback would reach an operator bot as `chat.type.admin` every tick
+SERVER_PROPS = {"broadcast-console-to-ops": "false"}
 RULES = dict(difficulty="normal", time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[180f,0f]"
 P = "execute positioned {x0} {y0} {z0} run "
