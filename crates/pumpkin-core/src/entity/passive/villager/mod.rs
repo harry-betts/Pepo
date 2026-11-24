@@ -54,9 +54,11 @@ pub use data::{
 pub use gossip::GossipContainer;
 pub use reputation::ReputationEventType;
 
-pub(crate) fn trigger_trade_advancement(player: &Player) {
+pub(crate) fn trigger_trade_advancement(player: &Player, item_id: String) {
     player.trigger_advancement(
-        crate::entity::player::advancement::trigger::AdvancementTrigger::TradedWithVillager,
+        crate::entity::player::advancement::trigger::AdvancementTrigger::TradedWithVillager {
+            item_id,
+        },
     );
 }
 
@@ -820,7 +822,7 @@ impl VillagerEntity {
     }
 
     fn complete_trade(&self, offer_index: usize, world: &Arc<World>, player_uuid: Uuid) {
-        let (xp_gain, reward_exp) = {
+        let (xp_gain, reward_exp, result_key) = {
             let mut offers = self
                 .offers
                 .lock()
@@ -829,7 +831,7 @@ impl VillagerEntity {
                 return;
             };
             offer.uses += 1;
-            (offer.xp, offer.reward_exp)
+            (offer.xp, offer.reward_exp, offer.output.0.item.registry_key.to_string())
         };
 
         let mut pop_xp = 3 + self.get_random().random_range(0..4);
@@ -866,7 +868,7 @@ impl VillagerEntity {
 
         if let Some(player) = world.get_player_by_uuid(player_uuid) {
             // Vanilla `Villager.notifyTrade`: `CriteriaTriggers.TRADE` for the trading player.
-            trigger_trade_advancement(&player);
+            trigger_trade_advancement(&player, result_key);
             self.resend_offers_to_player(&player);
         }
     }
