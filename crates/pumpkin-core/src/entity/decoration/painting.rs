@@ -49,6 +49,7 @@ const fn facing_to_horizontal(direction: BlockDirection) -> u8 {
 pub struct PaintingEntity {
     pub entity: Entity,
     variant_id: AtomicU32,
+    check: super::HangingCheck,
 }
 
 impl PaintingEntity {
@@ -62,6 +63,7 @@ impl PaintingEntity {
         Self {
             entity,
             variant_id: AtomicU32::new(variant.id()),
+            check: super::HangingCheck::new(),
         }
     }
 
@@ -224,7 +226,7 @@ impl PaintingEntity {
             target.0.z - step.z,
         ));
         let world = self.entity.world.load();
-        Self::painting_fits(&world, location, face, variant)
+        Self::painting_fits(&world, location, face, variant) && !super::overlaps_hanging(&self.entity)
     }
 
     fn drop_and_remove(&self, caused_by: Option<&dyn EntityBase>) {
@@ -363,11 +365,8 @@ impl EntityBase for PaintingEntity {
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         self.entity.tick(caller, server);
-        // Vanilla `HangingEntity.tick`: re-check support every 100 ticks.
-        if self.entity.tick_count.load(Ordering::Relaxed) % 100 == 0
-            && self.entity.is_alive()
-            && !self.survives()
-        {
+        // Vanilla `HangingEntity.tick`: re-check support on every 101st tick.
+        if self.check.due() && self.entity.is_alive() && !self.survives() {
             self.drop_and_remove(None);
         }
     }
