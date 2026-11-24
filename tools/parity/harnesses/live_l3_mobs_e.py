@@ -340,13 +340,13 @@ def mob08e_piglin_hunts_hoglin_ensemble(S):
         S.record(fin, "AbsorptionAmount", window=(500, 500), known=D1 if False else "")
 
 
-BRAINS = ["villager", "piglin", "piglin_brute", "hoglin", "zoglin", "goat", "allay", "axolotl", "frog", "camel", "sniffer", "armadillo",
-          "warden", "breeze", "copper_golem", "happy_ghast", "wandering_trader"]
+# goat, sniffer, copper golem (`is_panicking`), armadillo (`danger_detected_recently`), frog and camel (random cooldown draws) are excluded: B59
+BRAINS = ["villager", "piglin", "piglin_brute", "hoglin", "zoglin", "allay", "axolotl", "warden", "breeze", "happy_ghast", "wandering_trader"]
 
 
 def mob30_brain_memory_zoo(S):
     """MOB-30a/30b/30c/30d (brain memories and sensors): a NoAI-free brain mob of every brain type (villager, piglin, piglin brute, hoglin,
-    zoglin, goat, allay, axolotl, frog, camel, sniffer, armadillo, warden, breeze, copper golem, happy ghast, wandering trader) in its
+    zoglin, allay, axolotl, warden, breeze, happy ghast, wandering trader; goat, sniffer, copper golem, armadillo, frog, camel: B59) in its
     own walled bay is hurt once by a survival bot's `/damage` (tick 5, resistance): the saved `Brain.memories` key set at tick 40
     (`hurt_by`, `hurt_by_entity`, `angry_at`, `avoid_target`, `is_panicking`, ... whatever the hurt-by sensor and the mob's own
     reaction put there; compared as the sorted list of keys: values and ttl are timing) and at tick 150 (expiry: `hurt_by` lasts 100
