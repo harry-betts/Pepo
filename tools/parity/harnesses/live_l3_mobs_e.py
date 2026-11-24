@@ -160,6 +160,8 @@ def mob20b_sheep_wool_zoo(S):
         bot = S.bot("Dy" if ring == "dye" else "Sh", cx + 0.5, 0, 10.5, yaw=0)
         if ring == "shear":
             give(S, bot, "hotbar.0", "shears")
+            for slot in range(1, 36):  # a full inventory: the bot cannot pick the wool up (random drop scatter)
+                give(S, bot, f"container.{slot}", "dirt 64")
         S.watch(bot, None, "slot.36", events=("sound",), **SND)
         for k, col in enumerate(COLORS):
             ang = 2 * math.pi * k / 16

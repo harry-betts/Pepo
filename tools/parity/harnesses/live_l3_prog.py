@@ -487,6 +487,69 @@ def prog03_stat_criteria_and_formats(S):
         S.watch(h, None, events=SB_EVENTS, event_shift=1)
 
 
+# (item to give, kind, extra setup block at the target spot or None, hold ticks). kind: air = use_item; hold = use_item, release after `hold`
+# ticks; block = use_item_on the spot in front of the bot (the floor / the placed block); entity = interact with a sheep.
+USED_ITEMS = [
+    ("stick", "air", None, 0), ("snowball", "air", None, 0), ("egg", "air", None, 0), ("ender_pearl", "air", None, 0),
+    ("experience_bottle", "air", None, 0), ("splash_potion[potion_contents={potion:\"minecraft:water\"}]", "air", None, 0),
+    ("lingering_potion[potion_contents={potion:\"minecraft:water\"}]", "air", None, 0), ("knowledge_book", "air", None, 0),
+    ("writable_book", "air", None, 0), ("written_book[written_book_content={title:\"t\",author:\"a\",pages:[\"p\"]}]", "air", None, 0),
+    ("spyglass", "hold", None, 4), ("fishing_rod", "air", None, 0), ("carrot_on_a_stick", "air", None, 0), ("wind_charge", "air", None, 0),
+    ("goat_horn[instrument=\"minecraft:ponder_goat_horn\"]", "air", None, 0), ("map", "air", None, 0), ("ender_eye", "air", None, 0),
+    ("firework_rocket", "air", None, 0), ("bundle", "air", None, 0), ("golden_apple", "hold", None, 34), ("apple", "air", None, 0),
+    ("milk_bucket", "hold", None, 34), ("potion[potion_contents={potion:\"minecraft:water\"}]", "hold", None, 34),
+    ("bow", "hold", None, 22), ("crossbow", "hold", None, 30), ("trident", "hold", None, 12), ("shield", "hold", None, 6),
+    ("totem_of_undying", "air", None, 0), ("elytra", "air", None, 0), ("iron_helmet", "air", None, 0),
+    ("water_bucket", "block", None, 0), ("lava_bucket", "block", None, 0), ("bucket", "air", None, 0), ("flint_and_steel", "block", None, 0),
+    ("oak_sign", "block", None, 0), ("pig_spawn_egg", "block", None, 0), ("cake", "block", None, 0), ("tnt", "block", None, 0),
+    ("stone", "block", None, 0), ("diamond_axe", "block", "oak_log", 0), ("diamond_shovel", "block", "grass_block", 0),
+    ("diamond_hoe", "block", "grass_block", 0), ("shears", "block", "pumpkin", 0), ("glass_bottle", "block", "water", 0),
+    ("bone_meal", "block", "wheat[age=0]", 0), ("wheat", "block", "composter[level=0]", 0), ("book", "block", "chiseled_bookshelf", 0),
+    ("brush", "block", "suspicious_sand", 0), ("honeycomb", "block", "oak_sign", 0), ("ink_sac", "block", "oak_sign", 0),
+    ("lead", "block", "oak_fence", 0), ("name_tag", "air", None, 0), ("diamond_sword", "air", None, 0),
+]
+
+
+def prog02_used_stat_matrix(S):
+    """PROG-02 (`minecraft.used` per item): every item of a wide set is used once by a survival bot, in the air or on a block / entity, and the
+    `minecraft.used:<item>` objective of that item is read at the end. Counts happen at different points in vanilla (when the use itself
+    succeeds, when a thrown / shot / drunk item is released or finished, when a tool changes a block, when a sword hits, when the item is
+    equipped or blocks): stick, snowball, egg, ender pearl, experience / splash / lingering / water potion bottles, books, spyglass, fishing
+    rod, carrot on a stick, wind charge, goat horn, maps, ender eye, firework, bundle, golden apple, milk, potion, bow, crossbow, trident, shield,
+    totem, elytra and helmet (equip), buckets, flint and steel, sign, spawn egg, cake, tnt, stone, axe, shovel, hoe, shears, glass bottle,
+    bone meal, composter, bookshelf, brush, honeycomb, dye, lead, name tag and a sword swing. The final score of each objective is compared."""
+    S.rules(**{**RULES, "time": 6000, "difficulty": "peaceful"})
+    _flr(S)
+    bot = S.bot("Ui", 0.5, 0, 0.5, pitch=35)
+    names = []
+    t = 4
+    X, Y, Z = S.abs(0, -1, 3)
+    for item, kind, setup, hold in USED_ITEMS:
+        base = item.split("[")[0]
+        names.append(base)
+        S.cmd(f"scoreboard objectives add u_{base} minecraft.used:minecraft.{base}", tick=2)
+        # clear the spot and give the item
+        S.cmd("execute positioned {x0} {y0} {z0} run fill ~-4 ~ ~1 ~4 ~3 ~5 air", tick=t - 3)
+        S.cmd("execute positioned {x0} {y0} {z0} run fill ~-4 ~-1 ~1 ~4 ~-1 ~5 stone", tick=t - 3)
+        if setup:
+            S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~-1 ~3 " + setup, tick=t - 2)
+        _give(S, bot, "hotbar.0", item if item not in ("elytra", "iron_helmet", "totem_of_undying") else item, tick=t - 2)
+        S.at(t - 1, lambda T: T.bot(bot).hotbar(0))
+        if kind == "block":
+            S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, 1)))
+        else:
+            S.at(t, lambda T: T.bot(bot).use_item())
+            if kind == "hold":
+                S.at(t + hold, lambda T: T.bot(bot).release_use())
+        t += max(6, hold + 4)
+    for n in names:
+        pass
+    ps = probes(S, len(names))
+    for p, n in zip(ps, names):
+        store(S, p, t + 2, f"run scoreboard players get {{bot:Ui}} u_{n}", how="result")
+    S.ticks_override = t + 6
+
+
 # ------------------------------------------------------------------------------------------------ PROG-04 team rules
 def prog04_collision_rules(S):
     """PROG-04 (collisionRule): two overlapping zombies (0.3 blocks apart, no gravity, AI on, only pushing is compared: does `Motion` keep changing
@@ -828,6 +891,7 @@ SCENARIOS = [
     ("prog02_block_interaction_stats", prog02_block_interaction_stats, 70),
     ("prog02_item_stats", prog02_item_stats, 50),
     ("prog02_combat_trade_stats", prog02_combat_trade_stats, 105),
+    ("prog02_used_stat_matrix", prog02_used_stat_matrix, 490),
     ("prog03_builtin_criteria", prog03_builtin_criteria, 45),
     ("prog03_stat_criteria_and_formats", prog03_stat_criteria_and_formats, 34),
     ("prog04_collision_rules", prog04_collision_rules, 14),
