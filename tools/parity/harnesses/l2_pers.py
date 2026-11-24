@@ -458,7 +458,12 @@ def data_file_facts(world):
             out[f"pers02_datafile_{rel}"] = {"keys": sorted(top.keys()), "DataVersion": anvil.canon(root.get("DataVersion", "<none>"))}
             if rel == "minecraft/scoreboard.dat":
                 # PROG-03: the whole saved scoreboard (objectives, scores, teams, display slots) as canonical NBT
-                out["prog03_scoreboard_dat_full"] = anvil.canon(top)
+                # (the list order is the hash order of each server, D130: the lists are sorted before the comparison)
+                top2 = dict(top)
+                for key in ("Objectives", "PlayerScores", "Teams"):
+                    if key in top2 and isinstance(top2[key], list):
+                        top2[key] = sorted(top2[key], key=lambda e: (anvil.canon(e.get("Name", "")), anvil.canon(e.get("Objective", ""))) if isinstance(e, dict) else ("", ""))
+                out["prog03_scoreboard_dat_full"] = anvil.canon(top2)
         except Exception as e:  # noqa: BLE001
             out[f"pers02_datafile_{rel}"] = f"<unreadable {type(e).__name__}>"
     out["pers02_datafiles"] = names
@@ -752,7 +757,8 @@ ROWS = {
 LEVEL_LAYOUT = "Pumpkin writes the pre-26.x level.dat layout (KNOWN_ISSUES 31b); the keys both have are compared separately"
 DOCUMENTED = {
     "pers02_level_keys": LEVEL_LAYOUT,
-    "pers02_re_objectives": "objective list order follows the hash order of each server (KNOWN_ISSUES 31d)",
+    "pers02_re_objectives": "D130: objective list order follows the hash order of each server (KNOWN_ISSUES 31d)",
+    "pers02_re_sb_players": "D130: the tracked entity list order follows the hash order of each server",
     "pers02_datafile_minecraft/game_rules.dat": "Pumpkin also saves `max_minecart_speed` (vanilla registers that rule only with the minecart_improvements experiment)",
     "pers02_save_flush": "console wording of the save feedback differs by server; only the files matter (DEVIATIONS.md `Console log wording`)",
 }
@@ -764,6 +770,7 @@ DOC_RULES = [
     (r"pers06_c\d_\d_(structures|post_processing)$", CHUNK_OMIT),
     (r"pers06_c\d_\d_blocklight$", "block light across chunk borders differs from vanilla (light engine, not persistence)"),
     (r"pers06_c\d_\d_ticks$", "scheduled fluid ticks are saved with the flowing fluid id (`minecraft:flowing_water`), vanilla with the source fluid"),
+    (r"xp_x_(objectives|sb_players)$|xv_x_(objectives|sb_players)$", "D130: objective and tracked entity list order follows the hash order of each server"),
     (r"pers02_datafile_minecraft/(scoreboard|world_clocks)\.dat$", "scoreboard.dat has an extra `DisplaySlots`; world_clocks.dat only holds the overworld clock"),
     (r"pers02_datafile_minecraft/wandering_trader\.dat$", "Pumpkin saves the wandering trader timers to `wandering_trader.dat`, vanilla keeps them elsewhere"),
     (r"pers02_(datafiles|tree)$", "file tree: Pumpkin has `wandering_trader.dat` and no `players/stats/<uuid>.json` (see below)"),
