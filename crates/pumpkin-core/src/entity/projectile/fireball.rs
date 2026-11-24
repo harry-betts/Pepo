@@ -259,10 +259,15 @@ impl EntityBase for FireballEntity {
 
         if let ProjectileHit::Entity { ref entity, .. } = hit {
             entity.get_entity().set_on_fire_for(5.0);
-            let _ = entity.damage(
+            // vanilla `LargeFireball.onHitEntity`: `damageSources().fireball(this, owner)`
+            let owner = self.get_owner_entity();
+            let _ = entity.damage_with_context(
                 entity.as_ref(),
                 6.0,
                 pumpkin_data::damage::DamageType::FIREBALL,
+                None,
+                Some(self),
+                owner.as_deref(),
             );
         }
 
