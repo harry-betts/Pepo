@@ -340,6 +340,33 @@ def mob08e_piglin_hunts_hoglin_ensemble(S):
         S.record(fin, "AbsorptionAmount", window=(500, 500), known=D1 if False else "")
 
 
+BRAINS = ["villager", "piglin", "piglin_brute", "hoglin", "zoglin", "goat", "allay", "axolotl", "frog", "camel", "sniffer", "armadillo",
+          "warden", "breeze", "copper_golem", "happy_ghast", "wandering_trader"]
+
+
+def mob30_brain_memory_zoo(S):
+    """MOB-30a/30b/30c/30d (brain memories and sensors): a NoAI-free brain mob of every brain type (villager, piglin, piglin brute, hoglin,
+    zoglin, goat, allay, axolotl, frog, camel, sniffer, armadillo, warden, breeze, copper golem, happy ghast, wandering trader) in its
+    own walled bay is hurt once by a survival bot's `/damage` (tick 5, resistance): the saved `Brain.memories` key set at tick 40
+    (`hurt_by`, `hurt_by_entity`, `angry_at`, `avoid_target`, `is_panicking`, ... whatever the hurt-by sensor and the mob's own
+    reaction put there; compared as the sorted list of keys: values and ttl are timing) and at tick 150 (expiry: `hurt_by` lasts 100
+    ticks)."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    bot = S.bot("Bm", -50.5, 0, -2.5, yaw=0, gamemode="creative")
+    for i, t in enumerate(BRAINS):
+        cx = -54 + 9 * (i % 13)
+        cz = 8 + 12 * (i // 13)
+        S.fill(cx - 3, 0, cz - 3, cx + 3, 6, cz + 3, "stone")
+        S.fill(cx - 2, 0, cz - 2, cx + 2, 6, cz + 2, "air")
+        S.fill(cx - 3, 7, cz - 3, cx + 3, 7, cz + 3, "stone")
+        y = 1.0 if t in ("allay", "breeze", "happy_ghast") else 0
+        m = S.summon(t, cx + 0.5, y, cz + 0.5, f"{P},Silent:1b", label=f"bm_{t}_{S.idx}")
+        S.cmd(f"damage {dash(m)} 1 minecraft:player_attack by {{bot:Bm}}", tick=5)
+        S.record(m, "Brain.memories", mode="final")
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -525,6 +552,7 @@ SCENARIOS = [
     ("mob08g_piglin_pickup_zoo", mob08g_piglin_pickup_zoo, 35),
     ("mob08g_piglin_weapons_lanes", mob08g_piglin_weapons_lanes, 255),
     ("mob08e_piglin_hunts_hoglin_ensemble", mob08e_piglin_hunts_hoglin_ensemble, 505),
+    ("mob30_brain_memory_zoo", mob30_brain_memory_zoo, 60),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
