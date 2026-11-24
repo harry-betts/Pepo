@@ -2107,7 +2107,11 @@ impl TextComponent {
     /// # Returns
     /// The resultant text component with all the elements joined in it.
     #[must_use]
-    pub fn join(elements: Vec<Self>, separator: &Self) -> Self {
+    pub fn join(mut elements: Vec<Self>, separator: &Self) -> Self {
+        // vanilla `ComponentUtils.formatList`: a single element is returned as it is
+        if elements.len() == 1 {
+            return elements.remove(0);
+        }
         let mut result = Self::empty();
         let mut first = true;
 
