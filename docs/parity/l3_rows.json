@@ -257,6 +257,13 @@
   "MOB-26c": "verified 2026-11-24 (mobs agent): villager bed claim (same zoo)",
   "MOB-11e": "verified 2026-11-24 (mobs agent): wither block destruction (mob11e_wither_blocks)",
   "MOB-11g": "verified 2026-11-24 (mobs agent): wither build / death bar star (mob11g_wither_build, mob11f_11g)",
-  "MOB-29c": "verified 2026-11-24 (mobs agent): per-type pickup zoo incl. skeleton/stray/piglin/illagers (mob29c_pickup_zoo, live_l3_mobs_d) plus mob29c_pickup_rules (live_mobs_b)"
+  "MOB-29c": "verified 2026-11-24 (mobs agent): per-type pickup zoo incl. skeleton/stray/piglin/illagers (mob29c_pickup_zoo, live_l3_mobs_d) plus mob29c_pickup_rules (live_mobs_b)",
+  "MENU-06h": "verified 2026-11-24 batch 13: `m3_locked_container` compares the overlay chat / sound / block event packets per tick for a locked chest without and with the key",
+  "MENU-07c": "verified 2026-11-24 batch 13: `m3_camel_saddle` compares the saddle and chest slot command results, the equipment packets and the rider",
+  "ITEM-08f": "verified 2026-11-24 batch 13: `m3_map_clone` (clone with an empty map) and `m3_map_extend` (zoom level 1 with eight paper) compare the resulting inventories",
+  "ITEM-08h": "verified 2026-11-24 batch 13: `m3_recipe_unlock` compares the recipe book and inventory after crafting",
+  "ITMS-11e": "verified 2026-11-24 batch 13: `m3_item_break` compares the break status event and sound for flint and steel and shears and the emptied slots",
+  "ITMS-13f": "verified 2026-11-24 batch 13: both bundle scenarios (item component and a picked beehive block) compare slots, inventory and insert / fail sounds",
+  "ITMS-11g": "verified 2026-11-24 batch 13: four dispensers (armor stand, zombie, bot, zombie with chestplate) compare equipment, inventory, slot 6 and sounds"
  }
 }
