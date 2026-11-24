@@ -4825,11 +4825,6 @@ impl EntityBase for LivingEntity {
         if self.hurt_time.load(Relaxed) > 0 {
             self.hurt_time.fetch_sub(1, Relaxed);
         }
-        if let Some(mob) = caller.get_mob()
-            && mob.air_supply_managed()
-        {
-            mob.base_tick();
-        }
         // a player's lava contact (`aiStep` -> `applyEffectsFromBlocks`) lands after the decrement: HurtTime stays 10
         if self.entity.player_lava_pending.swap(false, Relaxed) {
             self.entity
@@ -4840,6 +4835,13 @@ impl EntityBase for LivingEntity {
         }
 
         self.tick_death_time();
+        // `WaterAnimal.baseTick` air handling runs after `LivingEntity.baseTick` (`hurtTime--`, `tickDeath`): its drowning damage keeps
+        // `hurtTime` 10 and the death animation starts counting on the next tick.
+        if let Some(mob) = caller.get_mob()
+            && mob.air_supply_managed()
+        {
+            mob.base_tick();
+        }
 
         // Only tick movement if the entity is alive. This prevents a dead "corpse"
         // from continuing to be simulated (accumulating fall_distance/velocity).
