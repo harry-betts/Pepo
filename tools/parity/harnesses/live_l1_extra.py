@@ -54,8 +54,8 @@ def item09g_furnace_xp_orbs(S):
     S.at(40, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", mode="final")
     S.record(bot, "XpTotal", "XpLevel", mode="final", tol=1.0,
-             reason="fractional recipe xp: floor or floor+1, random draw")
-    S.watch(bot, None, "xp", mode="final", tol=1.0, reason="fractional recipe xp: floor or floor+1, random draw")
+             reason="D1: fractional recipe xp: floor or floor+1, random draw", known="D1: random draw (floor or floor+1 of the fractional recipe xp)")
+    S.watch(bot, None, "xp", mode="final", tol=1.0, reason="D1: fractional recipe xp: floor or floor+1, random draw", known="D1: random draw (floor or floor+1 of the fractional recipe xp)")
     S.watch(bot, None, "slot.30", "slot.31", "slot.32", "slot.33", "slot.34", "slot.35", mode="final")
 
 
