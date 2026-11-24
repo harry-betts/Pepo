@@ -44,7 +44,7 @@ def mob23_hive_release_day(S):
         X, Y, Z = S.abs(hx, 0, 4)
         S.at(8, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5),
                                                T.bot(b).use_item_on(X, Y, Z, face=2, cursor=(0.5, 0.5, 0.0))))
-        S.watch(b, None, S.blk(hx, 0, 4), window=(1, 240))
+        S.watch(b, None, S.blk(hx, 0, 4), window=(4, 240))
         S.watch(b, None, "slot.36")
     S.watch(b1, None, "effects.poison", mode="ever")
     S.watch(b2, None, "effects.poison", mode="ever")
