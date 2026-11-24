@@ -96,7 +96,8 @@ impl ExperienceExecutor {
             }
         };
 
-        let bedrock_amount = if amount >= 0 { amount } else { amount.abs() };
+        // vanilla Java prints the signed amount (`-5`)
+        let bedrock_amount = amount;
 
         if targets.len() > 1 {
             TextComponent::translate_cross(

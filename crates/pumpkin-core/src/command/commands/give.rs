@@ -47,21 +47,29 @@ impl CommandExecutor for GiveExecutor {
             }
         }
 
-        let item_name = item.registry_key;
+        // vanilla `ItemStack.getDisplayName`: `[name]` as `chat.square_brackets` in the rarity colour with a `show_item` hover
+        let rarity_color = match parsed_stack.get_rarity() {
+            pumpkin_data::data_component_impl::Rarity::Common => pumpkin_util::text::color::NamedColor::White,
+            pumpkin_data::data_component_impl::Rarity::Uncommon => pumpkin_util::text::color::NamedColor::Yellow,
+            pumpkin_data::data_component_impl::Rarity::Rare => pumpkin_util::text::color::NamedColor::Aqua,
+            pumpkin_data::data_component_impl::Rarity::Epic => pumpkin_util::text::color::NamedColor::LightPurple,
+        };
+        let item_display_name = TextComponent::text("")
+            .add_child(item.translated_name())
+            .wrap_in_square_brackets()
+            .color_named(rarity_color)
+            .hover_event(HoverEvent::ShowItem {
+                id: format!("minecraft:{}", item.registry_key).into(),
+                count: None,
+                components: None,
+            });
         let msg = if targets.len() == 1 {
             TextComponent::translate_cross(
                 pumpkin_data::translation::java::COMMANDS_GIVE_SUCCESS_SINGLE,
                 pumpkin_data::translation::bedrock::COMMANDS_GIVE_SUCCESS,
                 [
                     TextComponent::text(item_count.to_string()),
-                    TextComponent::text("[")
-                        .add_child(item.translated_name())
-                        .add_child(TextComponent::text("]"))
-                        .hover_event(HoverEvent::ShowItem {
-                            id: item_name.to_string().into(),
-                            count: Some(item_count.min(99)),
-                            components: None,
-                        }),
+                    item_display_name.clone(),
                     targets[0].as_ref().get_display_name(),
                 ],
             )
@@ -71,14 +79,7 @@ impl CommandExecutor for GiveExecutor {
                 pumpkin_data::translation::bedrock::COMMANDS_GIVE_SUCCESS,
                 [
                     TextComponent::text(item_count.to_string()),
-                    TextComponent::text("[")
-                        .add_child(item.translated_name())
-                        .add_child(TextComponent::text("]"))
-                        .hover_event(HoverEvent::ShowItem {
-                            id: item_name.to_string().into(),
-                            count: Some(item_count.min(99)),
-                            components: None,
-                        }),
+                    item_display_name,
                     TextComponent::text(targets.len().to_string()),
                 ],
             )

@@ -130,7 +130,11 @@ impl CommandExecutor for GiveExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
-                    [translation_name, targets[0].get_display_name()],
+                    [
+                        translation_name,
+                        targets[0].get_display_name(),
+                        TextComponent::text((duration_ticks / 20).to_string()),
+                    ],
                 ),
                 true,
             );
@@ -142,6 +146,7 @@ impl CommandExecutor for GiveExecutor {
                     [
                         translation_name,
                         TextComponent::text(targets.len().to_string()),
+                        TextComponent::text((duration_ticks / 20).to_string()),
                     ],
                 ),
                 true,
@@ -299,7 +304,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         PermissionDefault::Op(PermissionLvl::Two),
     ));
 
-    let seconds_node = argument("seconds", IntegerArgumentType::new(0, 1_000_000))
+    let seconds_node = argument("seconds", IntegerArgumentType::new(1, 1_000_000))
         .executes(GiveExecutor {
             duration: Duration::Specified,
             has_amplifier: false,
