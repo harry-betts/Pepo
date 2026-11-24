@@ -26,6 +26,50 @@ TICK_RE = re.compile(r"Average time per tick: ([\d.,]+) ?ms")
 PCT_RE = re.compile(r"P50: ([\d.,]+) ?ms,? P95: ([\d.,]+) ?ms,? P99: ([\d.,]+) ?ms\.?,? sample: (\d+)", re.I)
 
 
+_FRESH_CHECKED = False
+
+
+def ensure_fresh_binary():
+    """Guard against a stale `target/parity/pumpkin` (a harness result from an old binary proves nothing about the sources): the binary must
+    be newer than the newest `crates/**/*.rs`, `Cargo.toml` and `Cargo.lock`, else the default parity binary is rebuilt once through
+    `tools/parity/cargo_locked.sh build --profile parity -p pumpkin` (in its own systemd scope, like `lab.probe_binary`). `PARITY_NO_BUILD=1`
+    skips the build (run_queue_par.sh builds before it starts its streams); a custom PUMPKIN_BIN is only warned about. Always prints the
+    binary's mtime."""
+    global _FRESH_CHECKED
+    if _FRESH_CHECKED:
+        return
+    _FRESH_CHECKED = True
+    binp = Path(PUMPKIN_BIN)
+    default = lab.ROOT / "target" / "parity" / "pumpkin"
+
+    def newest_source():
+        best = 0.0
+        for pat in ("crates/**/*.rs", "crates/**/Cargo.toml"):
+            for f in lab.ROOT.glob(pat):
+                best = max(best, f.stat().st_mtime)
+        for f in ("Cargo.lock", "Cargo.toml"):
+            if (lab.ROOT / f).exists():
+                best = max(best, (lab.ROOT / f).stat().st_mtime)
+        return best
+
+    def stale():
+        return (not binp.exists()) or binp.stat().st_mtime < newest_source()
+
+    if stale() and os.environ.get("PARITY_NO_BUILD") != "1" and binp == default:
+        print("[parity] Pumpkin binary missing or older than the sources: building it (tools/parity/cargo_locked.sh build --profile parity -p pumpkin)", flush=True)
+        cmd = [str(lab.ROOT / "tools/parity/cargo_locked.sh"), "build", "--profile", "parity", "-p", "pumpkin"]
+        if shutil.which("systemd-run"):
+            cmd = ["systemd-run", "--user", "--scope", "-q", "--collect"] + cmd
+        r = subprocess.run(cmd, cwd=lab.ROOT)
+        if r.returncode:
+            raise SystemExit("cargo build of the parity pumpkin binary failed")
+    if not binp.exists():
+        raise SystemExit(f"{binp} missing: tools/parity/cargo_locked.sh build --profile parity -p pumpkin")
+    age = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(binp.stat().st_mtime))
+    note = "STALE (older than the sources, PARITY_NO_BUILD or a custom PUMPKIN_BIN: results do NOT cover the current code)" if stale() else "up to date"
+    print(f"[parity] ##### PUMPKIN BINARY {binp} built {age}: {note} #####", flush=True)
+
+
 def num(x):
     return float(x.replace(",", "."))
 
@@ -73,6 +117,7 @@ class Server(vanilla_world.Server):
                                                             "server-port": str(self.port), "max-players": "100", "white-list": "false", "gamemode": gamemode, "enforce-whitelist": "false", "network-compression-threshold": "256"}, **(props or {})))
             return
         # Pumpkin: the first boot writes config/*.toml, then patch them and boot again.
+        ensure_fresh_binary()
         if not PUMPKIN_BIN.exists():
             raise SystemExit(f"{PUMPKIN_BIN} missing: CARGO_TARGET_DIR=target-perf cargo build --release -p pumpkin")
         subprocess.run([str(PUMPKIN_BIN)], cwd=self.dir, input="stop\n", capture_output=True, text=True, timeout=120)
