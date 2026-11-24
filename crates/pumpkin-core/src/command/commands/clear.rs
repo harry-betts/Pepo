@@ -16,6 +16,7 @@ use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
+use crate::entity::EntityBase;
 use crate::entity::player::Player;
 
 const DESCRIPTION: &str = "Clear your inventory or that of target(s).";
@@ -116,8 +117,7 @@ fn clear_inventory(
 
     if total_count == 0 {
         if players.len() == 1 {
-            let player_name = players[0].gameprofile.name.clone();
-            Err(ERROR_SINGLE.create_without_context(TextComponent::text(player_name)))
+            Err(ERROR_SINGLE.create_without_context(players[0].get_display_name()))
         } else {
             Err(ERROR_MULTIPLE
                 .create_without_context(TextComponent::text(players.len().to_string())))
@@ -125,14 +125,14 @@ fn clear_inventory(
     } else {
         if max_count == 0 {
             if players.len() == 1 {
-                let player_name = players[0].gameprofile.name.clone();
+                let player_name = players[0].get_display_name();
                 source.send_feedback(
                     TextComponent::translate_cross(
                         translation::java::COMMANDS_CLEAR_TEST_SINGLE,
                         translation::java::COMMANDS_CLEAR_TEST_SINGLE,
                         [
                             TextComponent::text(total_count.to_string()),
-                            TextComponent::text(player_name),
+                            player_name,
                         ],
                     ),
                     true,
@@ -151,14 +151,14 @@ fn clear_inventory(
                 );
             }
         } else if players.len() == 1 {
-            let player_name = players[0].gameprofile.name.clone();
+            let player_name = players[0].get_display_name();
             source.send_feedback(
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_CLEAR_SUCCESS_SINGLE,
                     translation::java::COMMANDS_CLEAR_SUCCESS_SINGLE,
                     [
                         TextComponent::text(total_count.to_string()),
-                        TextComponent::text(player_name),
+                        player_name,
                     ],
                 ),
                 true,

@@ -116,39 +116,37 @@ impl CommandExecutor for ListExecutor {
 
         // BTreeSet keeps the output deterministic.
         let mut all_tags = BTreeSet::new();
+        // vanilla `CommandResponseTracker`: only the targets that have at least one tag are tracked; the single message is
+        // used when exactly one target is tracked (an empty result is the "multiple" message with a count of 0)
+        let mut tracked = Vec::new();
         for target in &targets {
             let tags = target
                 .get_entity()
                 .scoreboard_tags
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !tags.is_empty() {
+                tracked.push(target.clone());
+            }
             all_tags.extend(tags.iter().cloned());
         }
 
         let tag_list =
             TextComponent::text(all_tags.iter().cloned().collect::<Vec<String>>().join(", "));
 
-        let msg = if targets.len() == 1 {
-            let name = targets[0].get_display_name();
-            if all_tags.is_empty() {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_TAG_LIST_SINGLE_EMPTY,
-                    translation::bedrock::COMMANDS_TAG_LIST_SINGLE_EMPTY,
-                    [name],
-                )
-            } else {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_TAG_LIST_SINGLE_SUCCESS,
-                    translation::bedrock::COMMANDS_TAG_LIST_SINGLE_SUCCESS,
-                    [
-                        name,
-                        TextComponent::text(all_tags.len().to_string()),
-                        tag_list,
-                    ],
-                )
-            }
+        let msg = if tracked.len() == 1 {
+            let name = tracked[0].get_display_name();
+            TextComponent::translate_cross(
+                translation::java::COMMANDS_TAG_LIST_SINGLE_SUCCESS,
+                translation::bedrock::COMMANDS_TAG_LIST_SINGLE_SUCCESS,
+                [
+                    name,
+                    TextComponent::text(all_tags.len().to_string()),
+                    tag_list,
+                ],
+            )
         } else {
-            let count = TextComponent::text(targets.len().to_string());
+            let count = TextComponent::text(tracked.len().to_string());
             if all_tags.is_empty() {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_TAG_LIST_MULTIPLE_EMPTY,
