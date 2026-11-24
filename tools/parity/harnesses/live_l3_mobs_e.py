@@ -124,7 +124,7 @@ def mob18_19_aquatic_air_zoo(S):
     axolotl, dolphin, turtle, nautilus, zombie nautilus, drowned, tadpole, guardian) on dry land with `Air` 20 (dolphin `Moistness` 30)
     and the same type in a one block deep pool (control): `Air`, `Moistness` (dolphin), `Health` and `HurtTime` every tick for 100 ticks
     (air runs out, the drowning / dry-out damage comes at the same ticks on both servers)."""
-    S.rules(difficulty="normal", time=DAY)
+    S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-64, -64, 64, 64)
     S.fill(-60, -1, -4, 60, -1, 60, "stone")
     for i, t in enumerate(AQUA):

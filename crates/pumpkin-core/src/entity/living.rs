@@ -4803,7 +4803,11 @@ impl EntityBase for LivingEntity {
         self.tick_last_hurt_by_mob();
         if let Some(mob) = caller.get_mob() {
             mob.tick_ambient_sound();
-            mob.base_tick();
+            // Water animals handle their air in `WaterAnimal.baseTick` AFTER `LivingEntity.baseTick` (which decrements `hurtTime`): their
+            // drowning damage keeps `hurtTime` 10 and starts the death animation one tick later; see below.
+            if !mob.air_supply_managed() {
+                mob.base_tick();
+            }
             // Vanilla `Entity.baseTick` air handling (regen out of water, drowning); skipped when nothing can change.
             if !mob.air_supply_managed()
                 && (self.entity.air_supply.load(Relaxed) < mob.get_max_air_supply()
@@ -4820,6 +4824,11 @@ impl EntityBase for LivingEntity {
         }
         if self.hurt_time.load(Relaxed) > 0 {
             self.hurt_time.fetch_sub(1, Relaxed);
+        }
+        if let Some(mob) = caller.get_mob()
+            && mob.air_supply_managed()
+        {
+            mob.base_tick();
         }
         // a player's lava contact (`aiStep` -> `applyEffectsFromBlocks`) lands after the decrement: HurtTime stays 10
         if self.entity.player_lava_pending.swap(false, Relaxed) {
