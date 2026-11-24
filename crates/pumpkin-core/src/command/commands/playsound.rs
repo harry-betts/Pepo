@@ -25,6 +25,7 @@ use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
 use crate::command::suggestion::suggestions::SuggestionsBuilder;
+use crate::entity::EntityBase;
 use crate::entity::player::Player;
 
 const DESCRIPTION: &str = "Plays a sound at a position.";
@@ -120,14 +121,14 @@ fn play_sound(
 
     let sound_str = sound.to_string();
     if count == 1 {
-        let player_name = played_for[0].gameprofile.name.clone();
+        let player_name = played_for[0].get_display_name();
         source.send_feedback(
             TextComponent::translate_cross(
                 translation::java::COMMANDS_PLAYSOUND_SUCCESS_SINGLE,
                 translation::java::COMMANDS_PLAYSOUND_SUCCESS_SINGLE,
                 [
                     TextComponent::text(sound_str),
-                    TextComponent::text(player_name),
+                    player_name,
                 ],
             ),
             true,
