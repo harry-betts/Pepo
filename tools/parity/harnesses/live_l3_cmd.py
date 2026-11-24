@@ -701,9 +701,25 @@ def cmd09d_feedback_texts(S):
     S.ticks_override = 4 + len(seq) + 4
 
 
+def diag_world_age_alignment(S):
+    """DIAGNOSTIC (tick alignment of the two servers): an operator bot asks `time query gametime` and `time query daytime` at ticks 2, 5, 10,
+    30, 60 and 90 of its scenario; the replies (`system_chat`) show the world age the server had when it handled the command. Run alone and
+    inside the full harness run to see whether the offset between vanilla and Pumpkin depends on the scenario population."""
+    S.rules(**RULES)
+    S.extent = (-32, -32, 32, 32)
+    bot = S.bot("Wa", 0.5, 0, 0.5)
+    S.cmd("op {bot:Wa}", tick=1)
+    for t in (2, 5, 10, 30, 60, 90):
+        for k, c in enumerate(("time query gametime", "time query daytime")):
+            S.at(t + k * 0 if False else t, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
+    S.watch(bot, None, events=("system_chat",),
+            event_known=("commands.op.success", "D113: console feedback relayed to operators"))
+
+
 SCENARIOS = [
     ("cmd01_fill_clone_modes", cmd01_fill_clone_modes, 40),
     ("cmd09d_feedback_texts", cmd09d_feedback_texts, 130),
+    ("diag_world_age_alignment", diag_world_age_alignment, 100),
     ("cmd01_worldborder_spread_place", cmd01_worldborder_spread_place, 70),
     ("cmd02_entity_commands", cmd02_entity_commands, 50),
     ("cmd03_sort_random_limit", cmd03_sort_random_limit, 32),
