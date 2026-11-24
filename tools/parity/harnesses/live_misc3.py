@@ -345,7 +345,8 @@ def m3_merchant_sync(S):
     S.at(13, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", mode="final")
     S.record(v, "Xp", "Offers", mode="final")
-    S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("merchant_offers",), event_shift=1)   # the xp orb of a trade is a random 3..6 (D1): the player xp packets are not compared
+    S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("merchant_offers", "set_experience"), event_shift=1,
+            event_ignore=("level", "progress", "total"))   # presence, count and tick of the xp packets are compared; the amount is the random 3..6 xp orb of the trade (D1)
 
 
 # ------------------------------------------------------------------------------------------------ game systems
