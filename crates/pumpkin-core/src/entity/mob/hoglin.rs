@@ -343,15 +343,16 @@ impl Default for HoglinRepelGoal {
     }
 }
 
-impl Goal for HoglinRepelGoal {
-    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+impl HoglinRepelGoal {
+    /// Sensor scan plus vanilla `BecomePassiveIfMemoryPresent(NEAREST_REPELLENT, 200)`: with a repellent in range a
+    /// targeting hoglin is pacified for 200 ticks and drops its target; while pacified it finds none. Runs every tick,
+    /// also while the retreat is under way (the memory acts in the brain whatever activity runs).
+    fn refresh(&mut self, mob: &dyn Mob) {
         self.scan_cooldown -= 1;
         if self.scan_cooldown <= 0 {
             self.scan_cooldown = Self::SCAN_INTERVAL;
             self.repellent = Self::scan(mob);
         }
-        // Vanilla `BecomePassiveIfMemoryPresent(NEAREST_REPELLENT, 200)`: with a repellent in range a
-        // targeting hoglin is pacified for 200 ticks and drops its target; while pacified it finds none.
         let now = mob.get_entity().tick_count.load(std::sync::atomic::Ordering::Relaxed);
         let mob_entity = mob.get_mob_entity();
         if self.repellent.is_some() && now >= self.pacified_until && mob_entity.get_target().is_some()
@@ -361,6 +362,12 @@ impl Goal for HoglinRepelGoal {
         if now < self.pacified_until {
             mob_entity.set_target(None);
         }
+    }
+}
+
+impl Goal for HoglinRepelGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        self.refresh(mob);
         let Some(repellent) = self.repellent else {
             return false;
         };
@@ -370,6 +377,7 @@ impl Goal for HoglinRepelGoal {
     }
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.refresh(mob);
         !mob.is_navigator_idle()
     }
 
