@@ -53,7 +53,7 @@ def mob28k_28j_spit_and_fangs(S):
 
 def mob28h_28g_spawner_and_cushion(S):
     """MOB-28h/28g: an ominous item spawner (diamond, 20 ticks) vanishes when it has spawned its item: spawner and `item#1` presence every
-    tick, the item's stack, its position on the first tick (tolerance 1e-6); a spawner with a long delay stays; a cushion
+    tick, the item's stack (its position is a random ejection, D1); a spawner with a long delay stays; a cushion
     (summoned with a colour) is hurt by `damage` and by a bot's hit (cushion `present`), a ridden cushion carries the bot (set_passengers):
     the bot right-clicks it and the rider list is compared."""
     S.rules(difficulty="normal", time=DAY)
@@ -64,7 +64,6 @@ def mob28h_28g_spawner_and_cushion(S):
     S.watch(w, sp, "present")
     S.watch(w, sp2, "present")
     S.watch(w, "item#1", "present", "meta.DATA_ITEM")
-    S.watch(w, "item#1", "pos", tol=1e-6, window=(20, 22))
     b = S.bot("Cu", -6.5, 0, 0.5, yaw=0)
     cu = S.summon("cushion", -6.5, 0, 2.5, "color:\"red\"")
     cu2 = S.summon("cushion", -9.5, 0, 2.5, "color:\"blue\"")
@@ -95,7 +94,7 @@ def mob28i_lightning_conversions(S):
     for x in (-12.5, -8.5, -4.5, -0.5, 3.5, 7.5):
         S.summon("lightning_bolt", x, 0, 3.5, "", tick=3)
     S.summon("lightning_bolt", 20.5, 0, 1.5, "", tick=5)
-    S.summon("lightning_bolt", 0.5, 0, 20.5, "", tick=7)
+    S.summon("lightning_bolt", 0.5, 1, 20.5, "", tick=7)
     w = watcher(S, 0.5, -6.5, "Lw")
     for h in (v, pg, cr, mo, sh, zv):
         S.watch(w, h, "present")
@@ -103,7 +102,7 @@ def mob28i_lightning_conversions(S):
     S.watch(w, "zombified_piglin#1", "present", "pos", tol=1e-6)
     S.record(cr, "powered")
     S.record(mo, "Type")
-    S.watch(near, None, "health")
+    S.watch(near, None, "health", known="D1: a lightning bolt strikes `flashes` = 1..3 times (random draw), every flash hurts again")
     S.watch(far, None, "health")
     X, Y, Z = S.abs(0, 1, 20)
     S.watch(w, None, S.blk(0, 1, 20))
@@ -114,7 +113,7 @@ def mob28m_splash_potions(S):
     """MOB-28m: splash potions summoned at tick 3 in front of zombies (100 HP) at 0, 1, 2 and 5 blocks from the impact point (poison and
     healing instant, a lingering potion leaves an area effect cloud): the zombies' `active_effects` / `Health` every tick (durations
     scale with the distance, none beyond 4 blocks), the potion's `present` and `area_effect_cloud#1` (radius, duration, effects)."""
-    S.rules(difficulty="normal", time=DAY)
+    S.rules(difficulty="normal", time=NIGHT)
     floor(S)
     w = watcher(S, 0.5, -6.5, "Pt")
     zs = []
@@ -123,13 +122,13 @@ def mob28m_splash_potions(S):
         zs.append(z)
     pois = ('Item:{id:"minecraft:splash_potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:poison"}}},'
             'Motion:[0.0d,-0.5d,0.0d]')
-    S.summon("potion", -6.5, 1.5, 4.5, pois, tick=3)
+    S.summon("splash_potion", -6.5, 1.5, 4.5, pois, tick=3)
     for z in zs:
         S.record(z, "active_effects", "Health")
     lz = [S.summon("zombie", 6.5 + dx, 0, 4.5, BIG) for dx in (0.0, 2.0)]
     ling = ('Item:{id:"minecraft:lingering_potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:slowness"}}},'
             'Motion:[0.0d,-0.5d,0.0d]')
-    S.summon("potion", 6.5, 1.5, 4.5, ling, tick=3)
+    S.summon("lingering_potion", 6.5, 1.5, 4.5, ling, tick=3)
     for z in lz:
         S.record(z, "active_effects")
     S.watch(w, "area_effect_cloud#1", "present", "pos", tol=1e-6)
