@@ -200,7 +200,103 @@ def game11e_rule_effects(S):
     S.watch(a, None, events=("system_chat", "player_combat_kill"))
 
 
-SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_LIST) + 9 + 4), ("game11e_rule_effects", game11e_rule_effects, 152)]
+def game11f_more_rule_effects(S):
+    """GAME-11 (effects, part 2, switched at run time): `pvp` (a bot hits another bot at full cooldown with the rule off, then on: the victim's health
+    per tick), `drowning_damage` (a NoAI pig with no air in a water cell, rule off then on: health; `freeze_damage` of a mob in powder snow is an open
+    difference, L3_BLOCKERS B51), `lava_source_conversion` and `water_source_conversion` (two sources with a gap fed by a third: the gap becomes a source or not), `projectiles_can_break_blocks`
+    (an arrow into a decorated pot: broken or not), `spawner_blocks_enabled` (a pig spawner with delay 1 near a bot: any pig at all, switched on at tick 60),
+    `ender_pearls_vanish_on_death` (a pearl owned by a bot that dies: gone or kept) and `mob_griefing` (a primed creeper next to stone: any block lost).
+    Probes hold booleans / counts / health read at the end of each experiment."""
+    S.rules(**{**RULES, "time": 6000, "max_block_modifications": 100000})
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-30, -1, -20, 30, -1, 14, "stone")
+    a = S.bot("Ga", 0.5, 0, 0.5, yaw=0)
+    b = S.bot("Gb", 0.5, 0, 2.5, yaw=180)
+    ps = _probes(S, 24)
+    pos = "execute positioned {x0} {y0} {z0} run "
+    n = 0
+
+    def hit(T):
+        T.bot(a).look_at_entity(T.eid(b))
+        T.bot(a).attack(T.eid(b))
+    # pvp off then on (the hit at tick 20 does nothing, the hit at tick 60 hurts)
+    S.cmd("gamerule pvp false", tick=2)
+    S.at(20, hit)
+    S.cmd("gamerule pvp true", tick=40)
+    S.at(60, hit)
+    S.record(b, "Health", tol=0.01)
+    # drowning: pigs without air in water, rule off first
+    S.fill(-24, 0, 6, -22, 3, 8, "water")
+    pig_d = S.summon("pig", -23.5, 1, 7.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Air:-19s", tick=3)
+    S.cmd("gamerule drowning_damage false", tick=2)
+    S.cmd("gamerule drowning_damage true", tick=50)
+    S.fill(-18, 0, 6, -16, 3, 8, "water")
+    pig_d2 = S.summon("pig", -17.5, 1, 7.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Air:-19s", tick=52)
+    S.record(pig_d, "Health", mode="final", tol=0.01)
+    S.record(pig_d2, "Health", mode="final", tol=0.01)
+    # source conversion: two sources with a one cell gap between them over solid ground; the rule is switched before each build
+    conv = (("lava", "lava_source_conversion", 4, 8, 3, None), ("lava", "lava_source_conversion", 4, 13, 35, "true"),
+            ("water", "water_source_conversion", 12, 8, 3, None), ("water", "water_source_conversion", 12, 13, 35, "false"))
+    for fluid, rule, X, Z, t, val in conv:
+        S.fill(X - 1, 0, Z - 1, X + 3, 1, Z + 1, "stone")
+        S.fill(X, 0, Z, X + 2, 1, Z, "air")
+        if val:
+            S.cmd(f"gamerule {rule} {val}", tick=t - 1)
+        S.cmd(pos + f"setblock ~{X} ~ ~{Z} {fluid}", tick=t)
+        S.cmd(pos + f"setblock ~{X + 2} ~ ~{Z} {fluid}", tick=t)
+    S.cmd("gamerule lava_source_conversion false", tick=70)
+    S.cmd("gamerule water_source_conversion true", tick=70)
+    # decorated pot hit by an arrow
+    S.block(18, 0, -6, "decorated_pot")
+    S.block(24, 0, -6, "decorated_pot")
+    S.cmd("gamerule projectiles_can_break_blocks false", tick=2)
+    S.cmd(pos + "summon arrow ~18.5 ~0.4 ~-10 {Motion:[0.0d,0.0d,1.0d],NoGravity:1b,pickup:0b}", tick=6)
+    S.cmd("gamerule projectiles_can_break_blocks true", tick=20)
+    S.cmd(pos + "summon arrow ~24.5 ~0.4 ~-10 {Motion:[0.0d,0.0d,1.0d],NoGravity:1b,pickup:0b}", tick=22)
+    # spawner (rule off, then on)
+    S.block(-20, 0, -10, 'spawner{Delay:1s,SpawnData:{entity:{id:"minecraft:pig",Tags:["sp"],Silent:1b}},SpawnPotentials:[{weight:1,data:{entity:{id:"minecraft:pig",Tags:["sp"],Silent:1b}}}],MinSpawnDelay:20s,MaxSpawnDelay:20s,SpawnCount:4s,MaxNearbyEntities:20s,RequiredPlayerRange:60s,SpawnRange:4s}')
+    S.cmd("gamerule spawner_blocks_enabled false", tick=2)
+    S.cmd("gamerule spawner_blocks_enabled true", tick=60)
+    # ender pearl and a dying bot
+    c = S.bot("Gc", 6.5, 0, -10.5, yaw=0)
+    S.cmd("gamerule ender_pearls_vanish_on_death false", tick=2)
+    S.cmd(pos + "summon ender_pearl ~6.5 ~3 ~-10.5 {Owner:[I;%s],NoGravity:1b,Motion:[0.0d,0.0d,0.0d],Tags:[\"pe\"]}" % _ints_g(c), tick=5)
+    S.cmd("kill {bot:Gc}", tick=10)
+    S.at(14, lambda T: T.bot(c).respawn())
+    S.cmd("gamerule ender_pearls_vanish_on_death true", tick=20)
+    S.cmd(pos + "summon ender_pearl ~6.5 ~3 ~-10.5 {Owner:[I;%s],NoGravity:1b,Motion:[0.0d,0.0d,0.0d],Tags:[\"pf\"]}" % _ints_g(c), tick=25)
+    S.cmd("kill {bot:Gc}", tick=30)
+    S.at(34, lambda T: T.bot(c).respawn())
+    # mob griefing: creepers next to a stone wall
+    S.fill(-30, 0, -16, -26, 3, -16, "stone")
+    S.cmd("gamerule mob_griefing false", tick=2)
+    S.cmd(pos + "summon creeper ~-28 ~ ~-14 {Fuse:1,ignited:1b,ExplosionRadius:3b,NoAI:1b,Silent:1b}", tick=40)
+    S.cmd("gamerule mob_griefing true", tick=60)
+    S.fill(-24, 0, -16, -20, 3, -16, "stone")
+    S.cmd(pos + "summon creeper ~-22 ~ ~-14 {Fuse:1,ignited:1b,ExplosionRadius:3b,NoAI:1b,Silent:1b}", tick=62)
+    # probes at the end (tick 110)
+    T_END = 110
+    put = lambda i, e, how="result": _put(S, ps[i], T_END, e, how)
+    put(0, pos + "execute if entity @e[tag=sp,distance=..60]", "success")
+    put(1, pos + "execute if block ~18 ~ ~-6 decorated_pot", "success")
+    put(2, pos + "execute if block ~24 ~ ~-6 decorated_pot", "success")
+    for k, (blk, X, Z) in enumerate((("lava", 4, 8), ("lava", 4, 13), ("water", 12, 8), ("water", 12, 13))):
+        put(3 + k, pos + f"execute if block ~{X + 1} ~ ~{Z} {blk}[level=0]", "success")
+    put(9, pos + "execute if entity @e[tag=pe]", "success")
+    put(10, pos + "execute if entity @e[tag=pf]", "success")
+    put(11, pos + "fill ~-30 ~ ~-16 ~-26 ~3 ~-16 stone replace stone", "result")
+    put(12, pos + "fill ~-24 ~ ~-16 ~-20 ~3 ~-16 stone replace stone", "result")
+    S.watch(b, None, "health")
+    S.watch(a, None, events=("system_chat",))
+
+
+def _ints_g(h):
+    return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16))
+                    for i in range(0, 32, 8))
+
+
+SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_LIST) + 9 + 4), ("game11e_rule_effects", game11e_rule_effects, 152),
+             ("game11f_more_rule_effects", game11f_more_rule_effects, 112)]
 
 
 def run(lab, fresh=False, show=8):

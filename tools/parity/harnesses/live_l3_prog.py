@@ -13,6 +13,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import l2_common as C  # noqa: E402
 from l2_common import L  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bot"))
+from proto import W  # noqa: E402
 
 NAME = "live_l3_prog"
 AREA = "L3 progression traces: advancement triggers, statistics, scoreboard criteria (live, bot)"
@@ -96,12 +98,60 @@ TRIGGERS = [
 ]
 
 
+# player action triggers driven by the bots (second scenario family; the command scenario does not read these rows)
+def _ep(**kw):
+    return {"type": "minecraft:entity_properties", "entity": "this", "predicate": kw}
+
+
+TRIGGERS_P = [
+    ("pf_water", "minecraft:filled_bucket", {"item": {"items": "minecraft:water_bucket"}}),
+    ("pf_lava", "minecraft:filled_bucket", {"item": {"items": "minecraft:lava_bucket"}}),
+    ("pf_any", "minecraft:filled_bucket", {}),
+    ("px_crossbow", "minecraft:shot_crossbow", {"item": {"items": "minecraft:crossbow"}}),
+    ("px_bow", "minecraft:shot_crossbow", {"item": {"items": "minecraft:bow"}}),
+    ("pk_arrow", "minecraft:killed_by_arrow", {}),
+    ("pk_crossbow", "minecraft:killed_by_arrow", {"fired_from_weapon": {"items": "minecraft:crossbow"}}),
+    ("pk_bow", "minecraft:killed_by_arrow", {"fired_from_weapon": {"items": "minecraft:bow"}}),
+    ("pu_bow", "minecraft:using_item", {"item": {"items": "minecraft:bow"}}),
+    ("pu_stick", "minecraft:using_item", {"item": {"items": "minecraft:stick"}}),
+    ("pb_any", "minecraft:any_block_use", {}),
+    ("pb_default", "minecraft:default_block_use", {}),
+    ("pl_dungeon", "minecraft:player_generates_container_loot", {"loot_tables": "minecraft:chests/simple_dungeon"}),
+    ("pl_other", "minecraft:player_generates_container_loot", {"loot_tables": "minecraft:chests/igloo_chest"}),
+    ("pt_stick", "minecraft:thrown_item_picked_up_by_player", {"item": {"items": "minecraft:stick"}}),
+    ("pt_dirt", "minecraft:thrown_item_picked_up_by_player", {"item": {"items": "minecraft:dirt"}}),
+    ("ps_wolf_armor", "minecraft:player_sheared_equipment", {"item": {"items": "minecraft:wolf_armor"}}),
+    ("pw_any", "minecraft:brewed_potion", {}),
+    ("pe_any", "minecraft:enchanted_item", {}),
+    ("pe_level1", "minecraft:enchanted_item", {"levels": {"min": 1, "max": 3}}),
+    ("pe_sword", "minecraft:enchanted_item", {"item": {"items": "minecraft:diamond_sword"}}),
+    ("pc_planks", "minecraft:recipe_crafted", {"recipes": "minecraft:oak_planks"}),
+    ("pc_stick", "minecraft:recipe_crafted", {"recipes": "minecraft:stick"}),
+    ("pv_trade", "minecraft:villager_trade", {}),
+    ("pv_bread", "minecraft:villager_trade", {"item": {"items": "minecraft:bread"}}),
+    ("pv_sword", "minecraft:villager_trade", {"item": {"items": "minecraft:iron_sword"}}),
+    ("pz_cured", "minecraft:cured_zombie_villager", {}),
+    ("pz_cured_villager", "minecraft:cured_zombie_villager", {"villager": _ep(entity_type="minecraft:villager")}),
+    ("pq_catalyst", "minecraft:kill_mob_near_sculk_catalyst", {}),
+    ("pn_nest", "minecraft:bee_nest_destroyed", {"blocks": "minecraft:bee_nest"}),
+    ("pn_nest3", "minecraft:bee_nest_destroyed", {"blocks": "minecraft:bee_nest", "num_bees_inside": 3}),
+    ("pn_hive", "minecraft:bee_nest_destroyed", {"blocks": "minecraft:beehive"}),
+    ("pd_fall15", "minecraft:fall_from_height", {"distance": {"y": {"min": 15.0}}}),
+    ("pd_fall40", "minecraft:fall_from_height", {"distance": {"y": {"min": 40.0}}}),
+    ("pg_levit", "minecraft:levitation", {"distance": {"y": {"min": 3.0}}}),
+    ("pg_levit_far", "minecraft:levitation", {"distance": {"y": {"min": 80.0}}}),
+    ("pr_cow", "minecraft:bred_animals", {"child": _ep(entity_type="minecraft:cow")}),
+    ("pr_pig", "minecraft:bred_animals", {"child": _ep(entity_type="minecraft:pig")}),
+]
+
+
 def _pack(trigs):
     return {f"data/parity3/advancement/{n}.json": json.dumps({"criteria": {"c": {"trigger": t, **({"conditions": c} if c else {})}}})
             for n, t, c in trigs}
 
 
-DATAPACKS = {"l3_prog": {"pack.mcmeta": json.dumps({"pack": {"description": "l3_prog", "min_format": 121, "max_format": 121}}), **_pack(TRIGGERS)}}
+DATAPACKS = {"l3_prog": {"pack.mcmeta": json.dumps({"pack": {"description": "l3_prog", "min_format": 121, "max_format": 121}}),
+                         **_pack(TRIGGERS + TRIGGERS_P)}}
 
 
 def has(name, crit=None):
@@ -236,6 +286,89 @@ def prog02_block_interaction_stats(S):
 # ------------------------------------------------------------------------------------------------ PROG-03 scoreboard criteria
 SB_RAW = {"set_score": 0, "set_objective": 0, "set_display_objective": 0, "reset_score": 0, "set_player_team": 0}
 SB_EVENTS = ("raw:set_score", "raw:set_objective", "raw:set_display_objective", "raw:reset_score", "raw:set_player_team")
+
+
+def prog02_combat_trade_stats(S):
+    """PROG-02 (combat, trade, enchant, bred, target, sleep statistics): scoreboard stat criteria read at the end. A bot takes `/damage` 7
+    (`damage_taken`), then 8 with resistance II (`damage_resisted`) and with absorption (`damage_absorbed`), blocks `/damage` by a zombie
+    with a raised shield (`damage_blocked_by_shield`) and dies once (`deaths`); a second bot hits a 100 HP zombie twice with an iron sword
+    (`damage_dealt`), kills a 1 HP zombie (`mob_kills`) and kills the first scenario's third bot with `/damage .. player_attack by` (`player_kills`);
+    a third bot trades with a villager (`traded_with_villager`), enchants a sword (`enchant_item`), feeds two cows (`animals_bred`, after the
+    cows meet), shoots a target block (`target_hit`) and sleeps in a bed at night (`sleep_in_bed`). Final score of each objective."""
+    S.rules(**{**RULES, "time": 18000})
+    _flr(S)
+    k = S.bot("Pk", -24.5, 0, 0.5)
+    m = S.bot("Pm", -14.5, 0, 0.5)
+    v = S.bot("Pv", -9.5, 0, 0.5)
+    z = S.bot("Pz", 0.5, 0, 0.5, pitch=3)
+    crit = [("sdt", CUSTOM + "damage_taken"), ("sdr", CUSTOM + "damage_resisted"), ("sda", CUSTOM + "damage_absorbed"),
+            ("sdb", CUSTOM + "damage_blocked_by_shield"), ("sde", CUSTOM + "deaths"), ("sdd", CUSTOM + "damage_dealt"),
+            ("smk", CUSTOM + "mob_kills"), ("spk", CUSTOM + "player_kills"), ("str", CUSTOM + "traded_with_villager"),
+            ("sen", CUSTOM + "enchant_item"), ("sbr", CUSTOM + "animals_bred"), ("stg", CUSTOM + "target_hit"), ("ssl", CUSTOM + "sleep_in_bed")]
+    ps = _objectives(S, "Pk", crit)
+    # bot k
+    zk = S.summon("zombie", -24.5, 0, 3.5, NOAI + ",Invulnerable:1b")
+    _give(S, k, "weapon.offhand", "shield")
+    S.cmd("damage {bot:Pk} 7 minecraft:generic", tick=3)
+    S.cmd("effect give {bot:Pk} minecraft:resistance 30 1 true", tick=6)
+    S.cmd("damage {bot:Pk} 8 minecraft:generic", tick=8)
+    S.cmd("effect clear {bot:Pk}", tick=10)
+    S.cmd("effect give {bot:Pk} minecraft:absorption 30 1 true", tick=12)
+    S.cmd("damage {bot:Pk} 5 minecraft:generic", tick=14)
+    S.cmd("effect clear {bot:Pk}", tick=16)
+    S.at(18, lambda T: T.bot(k).use_item(hand=1))
+    S.cmd("execute positioned {x0} {y0} {z0} run damage {bot:Pk} 4 minecraft:mob_attack by %s from %s" % (U(zk), U(zk)), tick=26)
+    S.at(30, lambda T: T.bot(k).release_use())
+    S.cmd("damage {bot:Pk} 100 minecraft:generic", tick=34)
+    S.at(38, lambda T: T.bot(k).respawn())
+    # bot m
+    zd = S.summon("zombie", -14.5, 0, 2.5, NOAI + ",Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]")
+    zl = S.summon("zombie", -12.5, 0, 2.5, NOAI + ",Health:1f")
+    _give(S, m, "hotbar.0", "iron_sword")
+    S.at(3, lambda T: T.bot(m).hotbar(0))
+    S.at(20, lambda T: (T.bot(m).look_at_entity(T.eid(zd)), T.bot(m).attack(T.eid(zd))))
+    S.at(40, lambda T: (T.bot(m).look_at_entity(T.eid(zd)), T.bot(m).attack(T.eid(zd))))
+    S.at(44, lambda T: (T.bot(m).look_at_entity(T.eid(zl)), T.bot(m).attack(T.eid(zl))))
+    S.cmd("damage {bot:Pv} 100 minecraft:player_attack by {bot:Pm}", tick=48)
+    # bot z: villager, enchanting table, cows, target, bed
+    vl = S.summon("villager", -1.5, 0, 2.5, NOAI + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Xp:0,'
+                  'Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:2},maxUses:3,uses:0,xp:3,'
+                  'priceMultiplier:0.05f,demand:0,specialPrice:0}]}')
+    _give(S, z, "hotbar.0", "emerald 6")
+    S.at(3, lambda T: (T.bot(z).look_at_entity(T.eid(vl)), T.bot(z).interact(T.eid(vl))))
+    S.at(6, lambda T: T.bot(z).send("select_trade", W().varint(0).bytes()))
+    S.at(8, lambda T: T.bot(z).container_click(2, 0, 1))
+    S.at(11, lambda T: T.bot(z).close_container())
+    S.block(2, 0, 2, "enchanting_table")
+    _give(S, z, "hotbar.1", "diamond_sword", tick=12)
+    _give(S, z, "hotbar.2", "lapis_lazuli 8", tick=12)
+    S.cmd("xp set {bot:Pz} 30 levels", tick=12)
+    _use_on(S, z, 14, 2, 0, 2)
+    S.at(16, lambda T: T.bot(z).container_click(30, 0, 1))
+    S.at(17, lambda T: T.bot(z).container_click(31, 0, 1))
+    S.at(19, lambda T: T.bot(z).send("container_button_click", W().varint(T.bot(z).open_container_id()).varint(0).bytes()))
+    S.at(22, lambda T: T.bot(z).close_container())
+    c1 = S.summon("cow", 4.5, 0, 3.5, "PersistenceRequired:1b,Silent:1b")
+    c2 = S.summon("cow", 5.5, 0, 3.5, "PersistenceRequired:1b,Silent:1b")
+    _give(S, z, "hotbar.3", "wheat 4", tick=23)
+    S.at(24, lambda T: T.bot(z).hotbar(3))
+    S.at(26, lambda T: (T.bot(z).look_at_entity(T.eid(c1)), T.bot(z).interact(T.eid(c1))))
+    S.at(28, lambda T: (T.bot(z).look_at_entity(T.eid(c2)), T.bot(z).interact(T.eid(c2))))
+    S.block(0, 1, 5, "target")
+    _give(S, z, "hotbar.4", "bow", tick=30)
+    _give(S, z, "hotbar.5", "arrow 4", tick=30)
+    S.at(31, lambda T: (T.bot(z).hotbar(4), T.bot(z).look_at(*S.abs(0.5, 1.9, 5.5))))
+    S.at(32, lambda T: T.bot(z).use_item())
+    S.at(51, lambda T: T.bot(z).release_use())
+    S.block(-4, 0, 0, "red_bed[facing=south,part=foot]")
+    S.block(-4, 0, 1, "red_bed[facing=south,part=head]")
+    _use_on(S, z, 60, -4, 0, 1, 1)
+    owner = {"sdt": "Pk", "sdr": "Pk", "sda": "Pk", "sdb": "Pk", "sde": "Pk", "sdd": "Pm", "smk": "Pm", "spk": "Pm",
+             "str": "Pz", "sen": "Pz", "sbr": "Pz", "stg": "Pz", "ssl": "Pz"}
+    for p, (obj, _) in zip(ps, crit):
+        store(S, p, 100, f"run scoreboard players get {{bot:{owner[obj]}}} {obj}", how="result")
+    px = S.summon("zombie", 8.5, 0, 9.5, NOAI + ",Invulnerable:1b", label=f"dpx_{S.idx}")
+    store(S, px, 100, "run scoreboard players get {bot:Pv} sde", how="result")
 
 
 def prog03_builtin_criteria(S):
@@ -459,11 +592,180 @@ def prog04_death_message_visibility(S):
         S.watch(h, None, events=("system_chat",))
 
 
+def _ints(h):
+    return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16))
+                    for i in range(0, 32, 8))
+
+
+def _flr(S, x0=-34, z0=-6, x1=34, z1=14):
+    S.extent = (-40, -40, 40, 40)
+    S.fill(x0, -1, z0, x1, -1, z1, "stone")
+
+
+def _use_on(S, bot, tick, x, y, z, face=1):
+    X, Y, Z = S.abs(x, y, z)
+    S.at(tick, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face)))
+
+
+def _give(S, bot, slot, item, tick=1):
+    S.cmd("item replace entity {bot:%s} %s with %s" % (bot.label[:-len(str(S.idx))], slot, item), tick=tick)
+
+
+def prog01_player_item_triggers(S):
+    """PROG-01 (player action triggers, items): `filled_bucket` (a water bucket from a pool: the water and any-item rows are granted, the
+    lava row is not), `shot_crossbow` (crossbow row, not the bow row) and `killed_by_arrow` of a 1 HP zombie shot with that crossbow (the
+    any and crossbow rows, not the bow row), `using_item` for a drawn bow (not for a stick), `any_block_use` and `default_block_use` for a bot
+    that right-clicks a lever and bare stone, `player_generates_container_loot` for a seeded simple dungeon chest (not the igloo table),
+    `thrown_item_picked_up_by_player` for a stick thrown by another bot (and not the dirt row), `player_sheared_equipment` for a tamed wolf's
+    armor cut off with shears, `brewed_potion` for an awkward potion taken from a brewing stand (not the water row), `enchanted_item` at
+    an enchanting table (any, level range and sword rows), `recipe_crafted` for logs crafted into planks (not the stick row) and
+    `villager_trade` for bread bought from a villager (not the sword row). Every row's granted state is read back with `@a[advancements=..]`."""
+    S.rules(**RULES)
+    _flr(S)
+    bots = {}
+    ps = probes(S, 40)
+    names = [n for n, _, _ in TRIGGERS_P if n[:2] in ("pf", "px", "pk", "pu", "pb", "pl", "pt", "ps", "pw", "pe", "pc", "pv")]
+    # bucket
+    b = S.bot("Pf", -28.5, 0, 0.5, pitch=40)
+    S.block(-28, 0, 3, "stone")
+    S.fill(-29, -1, 2, -27, -1, 4, "stone")
+    S.block(-28, 0, 3, "air")
+    S.block(-28, -1, 3, "water")
+    _give(S, b, "hotbar.0", "bucket")
+    S.at(3, lambda T: T.bot(b).hotbar(0))
+    X, Y, Z = S.abs(-28, -1, 3)
+    S.at(6, lambda T: (T.bot(b).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(b).use_item()))
+    # crossbow, 1 HP zombie
+    cb = S.bot("Px", -23.5, 0, 0.5, pitch=3)
+    _give(S, cb, "hotbar.0", "crossbow")
+    _give(S, cb, "hotbar.1", "arrow 8")
+    z1 = S.summon("zombie", -23.5, 0, 4.5, NOAI + ",Health:1f,Invulnerable:0b,CanPickUpLoot:0b,equipment:{head:{id:\"minecraft:stone\",count:1}}")
+    S.at(3, lambda T: T.bot(cb).hotbar(0))
+    S.at(4, lambda T: T.bot(cb).use_item())
+    S.at(30, lambda T: T.bot(cb).release_use())
+    S.at(36, lambda T: T.bot(cb).use_item())
+    # bow draw (using_item) and a stick in the hand
+    ub = S.bot("Pu", -18.5, 0, 0.5)
+    _give(S, ub, "hotbar.0", "bow")
+    _give(S, ub, "hotbar.1", "arrow 4")
+    _give(S, ub, "hotbar.2", "stick")
+    S.at(3, lambda T: T.bot(ub).hotbar(0))
+    S.at(4, lambda T: T.bot(ub).use_item())
+    S.at(16, lambda T: T.bot(ub).release_use())
+    S.at(18, lambda T: T.bot(ub).hotbar(2))
+    S.at(19, lambda T: T.bot(ub).use_item())
+    # block use
+    kb = S.bot("Pb", -13.5, 0, 0.5)
+    S.block(-14, 0, 3, "lever[face=floor,facing=north,powered=false]")
+    S.block(-12, 0, 3, "stone")
+    _use_on(S, kb, 4, -14, 0, 3)
+    _use_on(S, kb, 7, -12, 0, 3)
+    # loot chest
+    lb = S.bot("Pl", -8.5, 0, 0.5)
+    S.block(-8, 0, 3, 'chest[facing=north]{LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:42L}')
+    _use_on(S, lb, 4, -8, 0, 3, 2)
+    S.at(10, lambda T: T.bot(lb).close_container())
+    # thrown stick picked up
+    tb = S.bot("Pt", -3.5, 0, 0.5)
+    thrower = S.bot("Pq", 0.5, 0, 0.5)
+    S.cmd("execute positioned {x0} {y0} {z0} run summon item ~-3.5 ~ ~1.5 {Item:{id:\"minecraft:stick\",count:1},Thrower:[I;%s],PickupDelay:0s,Motion:[0.0d,0.0d,0.0d]}" % _ints(thrower), tick=3)
+    # wolf armor shears
+    wb = S.bot("Ps", 6.5, 0, 0.5)
+    _give(S, wb, "hotbar.0", "shears")
+    wolf = S.summon("wolf", 6.5, 0, 2.5, NOAI + ",Owner:[I;%s],equipment:{body:{id:\"minecraft:wolf_armor\",count:1}}" % _ints(wb))
+    S.at(3, lambda T: T.bot(wb).hotbar(0))
+    S.at(6, lambda T: (T.bot(wb).look_at_entity(T.eid(wolf)), T.bot(wb).interact(T.eid(wolf))))
+    # brewing stand: take an awkward potion
+    bb = S.bot("Pw", 11.5, 0, 0.5)
+    S.block(11, 0, 3, 'brewing_stand{Items:[{Slot:0b,id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:awkward"}}}]}')
+    _use_on(S, bb, 4, 11, 0, 3)
+    S.at(8, lambda T: T.bot(bb).container_click(0, 0, 1))
+    S.at(11, lambda T: T.bot(bb).close_container())
+    # enchanting table
+    eb = S.bot("Pe", 16.5, 0, 0.5)
+    S.block(16, 0, 3, "enchanting_table")
+    _give(S, eb, "hotbar.0", "diamond_sword")
+    _give(S, eb, "hotbar.1", "lapis_lazuli 8")
+    S.cmd("xp set {bot:Pe} 30 levels", tick=2)
+    _use_on(S, eb, 4, 16, 0, 3)
+    S.at(6, lambda T: T.bot(eb).container_click(29, 0, 1))
+    S.at(7, lambda T: T.bot(eb).container_click(30, 0, 1))
+    S.at(9, lambda T: T.bot(eb).send("container_button_click", W().varint(T.bot(eb).open_container_id()).varint(0).bytes()))
+    S.at(12, lambda T: T.bot(eb).close_container())
+    # crafting table
+    cr = S.bot("Pc", 21.5, 0, 0.5)
+    S.block(21, 0, 3, "crafting_table")
+    _give(S, cr, "hotbar.0", "oak_log 4")
+    _use_on(S, cr, 4, 21, 0, 3)
+    S.at(6, lambda T: T.bot(cr).container_click(37, 0, 1))
+    S.at(8, lambda T: T.bot(cr).container_click(0, 0, 1))
+    S.at(11, lambda T: T.bot(cr).close_container())
+    # villager trade
+    vb = S.bot("Pv", 26.5, 0, 0.5)
+    v = S.summon("villager", 26.5, 0, 2.5, NOAI + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Xp:0,'
+                 'Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:2},maxUses:3,uses:0,xp:3,'
+                 'priceMultiplier:0.05f,demand:0,specialPrice:0}]}')
+    _give(S, vb, "hotbar.0", "emerald 6")
+    S.at(3, lambda T: (T.bot(vb).look_at_entity(T.eid(v)), T.bot(vb).interact(T.eid(v))))
+    S.at(6, lambda T: T.bot(vb).send("select_trade", W().varint(0).bytes()))
+    S.at(8, lambda T: T.bot(vb).container_click(2, 0, 1))
+    S.at(11, lambda T: T.bot(vb).close_container())
+    for p, n in zip(ps, names):
+        store(S, p, 60, has(n))
+    S.record(z1, "Health", mode="final")
+
+
+def prog01_world_triggers(S):
+    """PROG-01 (player action triggers, world): `cured_zombie_villager` (a zombie villager with a conversion time and the bot as converting
+    player; any row and the villager row), `kill_mob_near_sculk_catalyst` (a zombie killed with `/damage .. by <bot>` three blocks from a
+    sculk catalyst), `bee_nest_destroyed` (a bee nest with three bees dug by the bot: any and three-bee rows, not the beehive row),
+    `fall_from_height` (a bot positioned 18 blocks above the floor falls with client positions: the 15 block row is granted, the 40 block
+    row is not), `levitation` (levitation for 30 ticks and a client that rises 0.2 per tick: the 3 block row, not the 80 block row) and
+    `bred_animals` (two cows fed wheat by the bot next to each other: the cow row, not the pig row). Granted state of every row at the end."""
+    S.rules(**RULES)
+    _flr(S)
+    ps = probes(S, 20)
+    names = [n for n, _, _ in TRIGGERS_P if n[:2] in ("pz", "pq", "pn", "pd", "pg", "pr")]
+    zb = S.bot("Pz", -26.5, 0, 0.5)
+    S.summon("zombie_villager", -26.5, 0, 2.5, NOAI + ",ConversionTime:20,ConversionPlayer:[I;%s],VillagerData:{profession:\"minecraft:none\",level:1,type:\"minecraft:plains\"}" % _ints(zb))
+    qb = S.bot("Pq", -20.5, 0, 0.5)
+    S.block(-20, 0, 4, "sculk_catalyst")
+    qz = S.summon("zombie", -20.5, 0, 2.5, NOAI + ",Health:5f,equipment:{head:{id:\"minecraft:stone\",count:1}}")
+    S.cmd("damage %s 20 minecraft:player_attack by {bot:Pq}" % U(qz), tick=5)
+    nb = S.bot("Pn", -14.5, 0, 0.5, pitch=35)
+    S.block(-14, 0, 2, 'bee_nest{bees:[{entity_data:{id:"minecraft:bee"},min_ticks_in_hive:100,ticks_in_hive:0},{entity_data:{id:"minecraft:bee"},min_ticks_in_hive:100,ticks_in_hive:0},{entity_data:{id:"minecraft:bee"},min_ticks_in_hive:100,ticks_in_hive:0}]}')
+    X, Y, Z = S.abs(-14, 0, 2)
+    S.at(4, lambda T: (T.bot(nb).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(nb).dig(X, Y, Z, 3, 0)))
+    S.at(30, lambda T: T.bot(nb).dig(X, Y, Z, 3, 2))
+    fb = S.bot("Pd", -8.5, 0, 0.5)
+    S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Pd} ~-8.5 ~18 ~0.5", tick=3)
+    FX, FY, FZ = S.abs(-8.5, 0, 0.5)
+    for k in range(19):
+        S.at(5 + k, lambda T, k=k: T.bot(fb).move(x=FX, y=FY + 18 - (k + 1), z=FZ, on_ground=(k == 18)))
+    lb = S.bot("Pg", -2.5, 0, 0.5)
+    S.cmd("effect give {bot:Pg} minecraft:levitation 30 0 true", tick=3)
+    LX, LY, LZ = S.abs(-2.5, 0, 0.5)
+    for k in range(30):
+        S.at(4 + k, lambda T, k=k: T.bot(lb).move(x=LX, y=LY + 0.2 * (k + 1), z=LZ, on_ground=False))
+    rb = S.bot("Pr", 3.5, 0, 0.5)
+    _give(S, rb, "hotbar.0", "wheat 4")
+    c1 = S.summon("cow", 3.5, 0, 2.5, "PersistenceRequired:1b,Silent:1b")
+    c2 = S.summon("cow", 4.5, 0, 2.5, "PersistenceRequired:1b,Silent:1b")
+    S.at(3, lambda T: T.bot(rb).hotbar(0))
+    S.at(5, lambda T: (T.bot(rb).look_at_entity(T.eid(c1)), T.bot(rb).interact(T.eid(c1))))
+    S.at(8, lambda T: (T.bot(rb).look_at_entity(T.eid(c2)), T.bot(rb).interact(T.eid(c2))))
+    for p, n in zip(ps, names):
+        store(S, p, 118, has(n))
+
+
 SCENARIOS = [
     ("prog01_command_triggers", prog01_command_triggers, 125),
     ("prog01_summoned_entities", prog01_summoned_entities, 40),
+    ("prog01_player_item_triggers", prog01_player_item_triggers, 64),
+    ("prog01_world_triggers", prog01_world_triggers, 122),
     ("prog02_block_interaction_stats", prog02_block_interaction_stats, 70),
     ("prog02_item_stats", prog02_item_stats, 50),
+    ("prog02_combat_trade_stats", prog02_combat_trade_stats, 105),
     ("prog03_builtin_criteria", prog03_builtin_criteria, 45),
     ("prog04_collision_rules", prog04_collision_rules, 14),
     ("prog04_death_message_visibility", prog04_death_message_visibility, 42),

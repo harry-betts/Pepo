@@ -472,7 +472,9 @@ def ench09_enchant_loot_chests(S):
         b = S.bot(f"Ec{i}", x + 0.5, 0, 0.5)
         S.at(3, lambda T, b=b, x=x: (lambda X, Y, Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(b).use_item_on(X, Y, Z, 2)))(*S.abs(x, 0, 3)))
         S.at(10, lambda T, b=b: T.bot(b).close_container())
-        S.watch(b, None, events=("open_screen", "container_set_content", "container_close"), event_ignore=("state",))
+        # D60: the entries of an enchantment map are written in vanilla's hash order, Pumpkin's order differs (the same enchantments)
+        S.watch(b, None, events=("open_screen", "container_set_content", "container_close"), event_ignore=("state",),
+                event_known=("container_set_content", "D60: enchantment map entry order of stacks with several enchantments (wire-equivalent encoding)") if t == "ancient_city" else None)
         S.record(b, "Inventory", mode="final")
 
 
