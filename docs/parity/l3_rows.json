@@ -256,6 +256,7 @@
   "MOB-26a": "verified 2026-11-24 (mobs agent): villager profession zoo (mob26a_26c_profession_and_bed_zoo)",
   "MOB-26c": "verified 2026-11-24 (mobs agent): villager bed claim (same zoo)",
   "MOB-11e": "verified 2026-11-24 (mobs agent): wither block destruction (mob11e_wither_blocks)",
-  "MOB-11g": "verified 2026-11-24 (mobs agent): wither build / death bar star (mob11g_wither_build, mob11f_11g)"
+  "MOB-11g": "verified 2026-11-24 (mobs agent): wither build / death bar star (mob11g_wither_build, mob11f_11g)",
+  "MOB-29c": "verified 2026-11-24 (mobs agent): per-type pickup zoo incl. skeleton/stray/piglin/illagers (mob29c_pickup_zoo, live_l3_mobs_d) plus mob29c_pickup_rules (live_mobs_b)"
  }
 }
