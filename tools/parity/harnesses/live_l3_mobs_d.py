@@ -248,7 +248,15 @@ def mob29_death_zoo(S):
         tough(S, [b])
         m = S.summon(t, cx + 0.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,{eq}" + (("," + extra) if extra else ""))
         n = S.summon(t, cx + 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{eq}" + (("," + extra) if extra else ""))
+        sw1 = 'equipment:{mainhand:{id:"minecraft:iron_sword",count:1}},drop_chances:{mainhand:%sf}'
+        ex = ("," + extra) if extra else ""
+        pa = S.summon(t, cx - 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '1.0'}{ex}")      # chance 1.0, killed by /kill: no drop
+        pb = S.summon(t, cx - 1.5, 0, cz - 0.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '1.0'}{ex}")     # chance 1.0, player kill: drop
+        pc = S.summon(t, cx + 1.5, 0, cz - 0.5, f"{P},NoAI:1b,Silent:1b,{sw1 % '0.0'}{ex}")     # chance 0.0, player kill: no drop
         S.cmd(f"damage {dash(m)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
+        S.cmd(f"damage {dash(pb)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
+        S.cmd(f"damage {dash(pc)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
+        S.cmd(f"kill {dash(pa)}", tick=6)
         S.cmd(f"kill {dash(n)}", tick=6)
         S.watch(b, None, "xp", mode="final", tol=1e-6)   # the orbs split into 1/2/2 pieces that arrive in a random order (D1): the total is compared
         for item, tag in (("iron_sword", "sw"), ("iron_helmet", "hl")):
@@ -256,6 +264,63 @@ def mob29_death_zoo(S):
             X0, Y0, Z0 = S.abs(cx - 2, 0, cz - 3)
             S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,nbt={{Item:{{id:\"minecraft:{item}\"}}}},x={X0},y={Y0},z={Z0},dx=5,dy=5,dz=7]", tick=40)
             S.record(pr, "AbsorptionAmount", window=(40, 40))
+
+
+PICK = ["zombie", "husk", "drowned", "skeleton", "stray", "piglin", "pillager", "vindicator", "witch", "zombie_villager", "wither_skeleton"]
+
+
+def mob29c_pickup_zoo(S):
+    """MOB-29c: pick-up rules per type: a NoAI mob with `CanPickUpLoot` stands on a floor of items (iron chestplate, golden boots, a
+    diamond sword, a bow, a carrot, a leather helmet) and a second one without `CanPickUpLoot` beside it: what each wears / holds
+    after 30 ticks (`equipment` / `HandItems` keys: the wanted slot items, better replaces worse, piglins only want gold, the item
+    left on the ground), compared as final NBT; the item entities left in the bay are counted into a probe."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    drops = ["iron_chestplate", "golden_boots", "diamond_sword", "bow", "carrot", "leather_helmet", "golden_sword"]
+    for i, t in enumerate(PICK):
+        cx = -57 + 9 * (i % 13)
+        cz = 4
+        S.fill(cx - 3, 0, cz - 4, cx + 3, 5, cz + 4, "stone")
+        S.fill(cx - 2, 0, cz - 3, cx + 2, 5, cz + 3, "air")
+        a = S.summon(t, cx - 1.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,CanPickUpLoot:1b,IsImmuneToZombification:1b")
+        b = S.summon(t, cx + 1.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,CanPickUpLoot:0b,IsImmuneToZombification:1b")
+        for k, it in enumerate(drops):
+            ix, iz = cx - 1.5 + (k % 4) * 0.1, cz + 0.5 + (k // 4) * 0.1
+            S.summon("item", ix, 0.1, iz, f'Item:{{id:"minecraft:{it}",count:1}},Motion:[0.0d,0.0d,0.0d],PickupDelay:0s', tick=2)
+        S.record(a, "equipment", "drop_chances", mode="final")
+        S.record(b, "equipment", mode="final")
+        pr = probe(S, f"pk{i}", x=-14.5 + (i % 8))
+        X0, Y0, Z0 = S.abs(cx - 2, 0, cz - 3)
+        S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,x={X0},y={Y0},z={Z0},dx=5,dy=5,dz=7]", tick=30)
+        S.record(pr, "AbsorptionAmount", window=(30, 30))
+
+
+HEADS = ["zombie_head", "skeleton_skull", "creeper_head", "piglin_head", "wither_skeleton_skull"]
+
+
+def mob29g_charged_creeper_heads(S):
+    """MOB-29g: a charged creeper (`powered`, fuse 1, ignited) beside a victim in its own bay kills it with the explosion: the victim types
+    zombie, husk, drowned, skeleton, stray, creeper, piglin, wither_skeleton, zombified_piglin (head loot condition: only zombie, skeleton,
+    creeper, piglin, wither skeleton drop their head, exactly one) and a plain uncharged creeper explosion as control: head item entities
+    per head type counted into probes at tick 30."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    victims = ["zombie", "husk", "drowned", "skeleton", "stray", "creeper", "piglin", "wither_skeleton", "zombified_piglin", "zombie"]
+    for i, t in enumerate(victims):
+        cx = -57 + 9 * (i % 13)
+        cz = 4
+        S.fill(cx - 3, 0, cz - 4, cx + 3, 5, cz + 4, "stone")
+        S.fill(cx - 2, 0, cz - 3, cx + 2, 5, cz + 3, "air")
+        charged = "powered:1b," if i < 9 else ""
+        S.summon("creeper", cx - 1.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,{charged}Fuse:1s,ignited:1b", tick=3)
+        S.summon(t, cx + 1.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,Health:1f,attributes:[{{id:\"minecraft:max_health\",base:1.0d}}]")
+        X0, Y0, Z0 = S.abs(cx - 3, 0, cz - 4)
+        for h in HEADS:
+            pr = probe(S, f"{h[:3]}{i}", x=-14.5 + (i % 8) + 0.3 * HEADS.index(h))
+            S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,nbt={{Item:{{id:\"minecraft:{h}\"}}}},x={X0},y={Y0},z={Z0},dx=7,dy=6,dz=9]", tick=30)
+            S.record(pr, "AbsorptionAmount", window=(30, 30))
 
 
 SCENARIOS = [
@@ -267,6 +332,8 @@ SCENARIOS = [
     ("mob28b_28f_28l_interaction_mannequin_bobber", mob28b_28f_28l_interaction_mannequin_bobber, 60),
     ("mob28n_minecart_classes", mob28n_minecart_classes, 40),
     ("mob29_death_zoo", mob29_death_zoo, 45),
+    ("mob29c_pickup_zoo", mob29c_pickup_zoo, 35),
+    ("mob29g_charged_creeper_heads", mob29g_charged_creeper_heads, 35),
 ]
 
 
