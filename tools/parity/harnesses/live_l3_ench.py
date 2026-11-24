@@ -476,15 +476,15 @@ def ench03_lure_distribution(S):
     S.rules(**RULES)
     floor(S, -24, -8, 24, 14)
     # vanilla `FishingHook.isOpenWaterFishing` needs a 5x5 area of water in the two layers around the hook (a one block deep strip is not open water)
-    S.fill(-24, -5, 4, 24, -5, 12, "stone")
-    S.fill(-24, -4, 4, 24, -1, 12, "water")
+    S.fill(-24, -5, 1, 24, -5, 12, "stone")
+    S.fill(-24, -4, 1, 24, -1, 12, "water")
     S.cmd("scoreboard objectives add l3fish dummy", tick=0)
     S.cmd("scoreboard players set #lure l3fish 0", tick=1)
     S.cmd("scoreboard players set #plain l3fish 0", tick=1)
     for g, (rod, n) in enumerate((("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "L"), ("fishing_rod", "P"))):
         for k in range(12):
             name = f"F{n}{k}"
-            bot = S.bot(name, -22.5 + 4 * k, 0, -1.5 - g * 2, pitch=55 - 5 * g)
+            bot = S.bot(name, -22.5 + 4 * k, 0, -1.5 - g * 2, pitch=20)
             give(S, bot, "hotbar.0", rod)
             S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
             S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
@@ -507,15 +507,31 @@ def probe_lure_bites(S):
     S.rules(**RULES)
     floor(S, -24, -8, 24, 14)
     # vanilla `FishingHook.isOpenWaterFishing` needs a 5x5 area of water in the two layers around the hook (a one block deep strip is not open water)
-    S.fill(-24, -5, 4, 24, -5, 12, "stone")
-    S.fill(-24, -4, 4, 24, -1, 12, "water")
+    S.fill(-24, -5, 1, 24, -5, 12, "stone")
+    S.fill(-24, -4, 1, 24, -1, 12, "water")
     for g, rod in enumerate(("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "fishing_rod")):
         for k in range(4):
-            bot = S.bot(f"Fq{g}{k}", -22.5 + 6 * k + 3 * g, 0, -1.5 - g * 2, pitch=55 - 5 * g)
+            bot = S.bot(f"Fq{g}{k}", -22.5 + 6 * k + 3 * g, 0, -1.5 - g * 2, pitch=20)
             give(S, bot, "hotbar.0", rod)
             S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
             S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
             S.watch(bot, None, events=("set_entity_data", "sound"), event_ignore=("pitch", "seed", "pos"))
+
+
+def probe_lure_state(S):
+    """PROBE ENCH-03: the bobber height of a lure V cast, per tick (a bite dips the bobber: `Motion[1]` -0.2 at the bite); run with
+    `LIVE_SHOWALL=1`. The cast lands at a random spot (D1), so only the dips are of interest."""
+    S.rules(**RULES)
+    floor(S, -24, -8, 24, 14)
+    S.fill(-24, -5, 1, 24, -5, 12, "stone")
+    S.fill(-24, -4, 1, 24, -1, 12, "water")
+    bot = S.bot("Fs", 0.5, 0, -1.5, pitch=20)
+    give(S, bot, "hotbar.0", "fishing_rod[enchantments={lure:5}]")
+    S.at(3, lambda T: T.bot(bot).hotbar(0))
+    S.at(5, lambda T: T.bot(bot).use_item())
+    b = S.select("@e[type=fishing_bobber,limit=1]", "bob")
+    S.record(b, "Pos", "Motion[1]", tol=1e9)
+    S.watch(bot, None, *[S.blk(0, y, z) for y in (-1, -2) for z in (0, 1, 3, 6)])
 
 
 def probe_b16_bucket_water_spread(S):
@@ -586,6 +602,7 @@ SCENARIOS = [
     ("ench03_lure_distribution", ench03_lure_distribution, 140),
     ("probe_b16_snowflow", probe_b16_snowflow, 30),
     ("probe_lure_bites", probe_lure_bites, 300),
+    ("probe_lure_state", probe_lure_state, 300),
     ("probe_b16_bucket_water_spread", probe_b16_bucket_water_spread, 30),
     ("probe_b16_setblock_water_spread", probe_b16_setblock_water_spread, 30),
     ("probe_b16_button", probe_b16_button, 40),

@@ -81,6 +81,13 @@ impl EntityBase for EggEntity {
         );
     }
 
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        crate::entity::projectile::write_item_key(
+            nbt,
+            &self.item_stack.read().unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+    }
+
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         self.thrown.process_tick(caller);
     }

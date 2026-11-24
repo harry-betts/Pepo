@@ -271,6 +271,10 @@ pub trait EntityBase: Send + Sync + std::any::Any {
 
     fn write_custom_nbt(&self, _nbt: &mut NbtCompound) {}
 
+    /// Vanilla `HangingEntity.setPos` / `recalculateBoundingBox`: a hanging entity derives its position from its block
+    /// position and facing after every `setPos`/`snapTo` (called by `/summon` after the position is set).
+    fn recalculate_hanging_position(&self) {}
+
     fn get_max_air_supply(&self) -> i32 {
         self.get_mob()
             .map_or(breath::MAX_AIR, mob::Mob::mob_max_air_supply)

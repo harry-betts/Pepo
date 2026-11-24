@@ -12,13 +12,18 @@ use std::sync::Arc;
 
 pub struct LeashKnotEntity {
     entity: Entity,
+    /// vanilla `HangingEntity.checkInterval`: the support check runs on every 101st tick
+    check_interval: std::sync::atomic::AtomicI32,
 }
 
 impl LeashKnotEntity {
     pub const OFFSET_Y: f64 = 0.375;
 
     pub const fn new(entity: Entity) -> Self {
-        Self { entity }
+        Self {
+            entity,
+            check_interval: std::sync::atomic::AtomicI32::new(0),
+        }
     }
 
     pub fn get_or_create(world: &Arc<World>, pos: BlockPos) -> Arc<dyn EntityBase> {
@@ -81,7 +86,20 @@ impl EntityBase for LeashKnotEntity {
         None
     }
 
+    fn recalculate_hanging_position(&self) {
+        let cell = self.entity.block_pos.load();
+        self.entity.set_pos(Vector3::new(
+            f64::from(cell.0.x) + 0.5,
+            f64::from(cell.0.y) + Self::OFFSET_Y,
+            f64::from(cell.0.z) + 0.5,
+        ));
+    }
+
     fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {
+        if self.check_interval.fetch_add(1, std::sync::atomic::Ordering::Relaxed) != 100 {
+            return;
+        }
+        self.check_interval.store(0, std::sync::atomic::Ordering::Relaxed);
         let world = self.entity.world.load();
         let block = world.get_block(&self.entity.block_pos.load());
         if !block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_FENCES) {

@@ -434,6 +434,12 @@ impl Mob for EndermanEntity {
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         let carried = nbt
             .get("carriedBlockState")
+            // vanilla 26.3 `BlockState.CODEC` is a block id string or `{id, properties}`: the legacy `{Name, Properties}`
+            // palette layout is not read (an `/summon` with it carries no block)
+            .filter(|tag| {
+                tag.extract_compound()
+                    .is_none_or(|compound| compound.get_string("id").is_some())
+            })
             .and_then(BlockStateCodec::state_from_tag)
             // Older Pumpkin saves stored the raw state id.
             .or_else(|| {

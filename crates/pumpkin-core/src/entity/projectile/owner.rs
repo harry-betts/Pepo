@@ -221,6 +221,8 @@ impl ProjectileOwner {
         if self.left_owner.load(Relaxed) {
             nbt.put_bool("LeftOwner", true);
         }
+        // vanilla `Projectile.addAdditionalSaveData`: `HasBeenShot` is always written
+        nbt.put_bool("HasBeenShot", self.has_been_shot.load(Relaxed));
     }
 
     /// Updates only the keys present, so a partial read keeps the rest.
@@ -230,6 +232,9 @@ impl ProjectileOwner {
             self.left_owner
                 .store(nbt.get_bool("LeftOwner").unwrap_or(false), Relaxed);
         }
+        if let Some(shot) = nbt.get_bool("HasBeenShot") {
+            self.has_been_shot.store(shot, Relaxed);
+        }
     }
 
     /// Resets the removed keys to vanilla's defaults.
@@ -238,6 +243,7 @@ impl ProjectileOwner {
             match &**key {
                 "Owner" => self.owner.clear(),
                 "LeftOwner" => self.left_owner.store(false, Relaxed),
+                "HasBeenShot" => self.has_been_shot.store(false, Relaxed),
                 _ => {}
             }
         }

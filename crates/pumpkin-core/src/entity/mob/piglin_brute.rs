@@ -189,6 +189,10 @@ impl Mob for PiglinBruteEntity {
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
+        if nbt.get_bool("CanPickUpLoot").is_none() {
+            // vanilla `AbstractPiglin.readAdditionalSaveData`: the default is true
+            self.get_mob_entity().set_can_pick_up_loot(true);
+        }
         if let Some(immune) = nbt.get_bool("IsImmuneToZombification") {
             self.set_immune_to_zombification(immune);
         }

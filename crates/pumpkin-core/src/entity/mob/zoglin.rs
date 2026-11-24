@@ -42,14 +42,7 @@ impl ZoglinEntity {
                 health.base_value = 40.0;
                 health.dirty.store(true, Ordering::Relaxed);
             }
-            if let Some(speed) = attributes.get_mut(&Attributes::MOVEMENT_SPEED.id) {
-                speed.base_value = 0.3;
-                speed.dirty.store(true, Ordering::Relaxed);
-            }
-            if let Some(knockback_res) = attributes.get_mut(&Attributes::KNOCKBACK_RESISTANCE.id) {
-                knockback_res.base_value = 0.6;
-                knockback_res.dirty.store(true, Ordering::Relaxed);
-            }
+            // movement speed 0.3F and knockback resistance 0.6F are the entity type defaults
             if let Some(attack_kb) = attributes.get_mut(&Attributes::ATTACK_KNOCKBACK.id) {
                 attack_kb.base_value = 1.0;
                 attack_kb.dirty.store(true, Ordering::Relaxed);

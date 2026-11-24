@@ -180,19 +180,17 @@ impl Mob for PillagerEntity {
             .inventory
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !inv.is_empty() {
-            let mut items_tag = Vec::new();
-            for item in inv.iter() {
-                if !item.is_empty() {
-                    let mut item_nbt = NbtCompound::new();
-                    item.write_item_stack(&mut item_nbt);
-                    items_tag.push(NbtTag::Compound(item_nbt));
-                }
-            }
-            if !items_tag.is_empty() {
-                nbt.put_list("Inventory", items_tag);
-            }
-        }
+        // vanilla `Pillager.addAdditionalSaveData`: `writeInventoryToTag` always writes the (possibly empty) list
+        let items_tag: Vec<NbtTag> = inv
+            .iter()
+            .filter(|item| !item.is_empty())
+            .map(|item| {
+                let mut item_nbt = NbtCompound::new();
+                item.write_item_stack(&mut item_nbt);
+                NbtTag::Compound(item_nbt)
+            })
+            .collect();
+        nbt.put_list("Inventory", items_tag);
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {

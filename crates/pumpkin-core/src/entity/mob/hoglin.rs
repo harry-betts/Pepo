@@ -52,14 +52,7 @@ impl HoglinEntity {
                 health.base_value = 40.0;
                 health.dirty.store(true, Ordering::Relaxed);
             }
-            if let Some(speed) = attributes.get_mut(&Attributes::MOVEMENT_SPEED.id) {
-                speed.base_value = 0.3;
-                speed.dirty.store(true, Ordering::Relaxed);
-            }
-            if let Some(knockback_res) = attributes.get_mut(&Attributes::KNOCKBACK_RESISTANCE.id) {
-                knockback_res.base_value = 0.6;
-                knockback_res.dirty.store(true, Ordering::Relaxed);
-            }
+            // movement speed 0.3F and knockback resistance 0.6F are the entity type defaults
             if let Some(attack_kb) = attributes.get_mut(&Attributes::ATTACK_KNOCKBACK.id) {
                 attack_kb.base_value = 1.0;
                 attack_kb.dirty.store(true, Ordering::Relaxed);
@@ -224,6 +217,11 @@ impl Mob for HoglinEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
+        // vanilla `Animal.addAdditionalSaveData`: `InLove` (and `LoveCause`)
+        nbt.put_int("InLove", self.mob_entity.love_ticks.load(Ordering::Relaxed));
+        if let Some(uuid) = self.mob_entity.breeder.load() {
+            nbt.put_uuid("LoveCause", uuid);
+        }
         nbt.put_bool("IsImmuneToZombification", self.is_immune_to_zombification());
         let time = self.time_in_overworld.load(Ordering::Relaxed);
         nbt.put_int("TimeInOverworld", time);
@@ -234,6 +232,8 @@ impl Mob for HoglinEntity {
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
+        self.mob_entity
+            .set_love_ticks(nbt.get_int("InLove").unwrap_or(0), nbt.get_uuid("LoveCause"));
         if let Some(immune) = nbt.get_bool("IsImmuneToZombification") {
             self.set_immune_to_zombification(immune);
         }

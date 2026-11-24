@@ -48,6 +48,11 @@ impl EntityBase for SmallFireballEntity {
         Some(&self.thrown.owner)
     }
 
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        crate::entity::projectile::write_item_key(nbt, &pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::FIRE_CHARGE));
+        nbt.put_double("acceleration_power", INITIAL_ACCELERATION_POWER);
+    }
+
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         // vanilla `SmallFireball`/`DragonFireball` are `AbstractHurtingProjectile`s (acceleration 0.1, inertia 0.95)
         self.thrown.process_hurting_tick(
@@ -55,6 +60,10 @@ impl EntityBase for SmallFireballEntity {
             crate::entity::projectile::fireball::INITIAL_ACCELERATION_POWER,
             crate::entity::projectile::fireball::AIR_INERTIA,
         );
+        // vanilla `AbstractHurtingProjectile.tick` (`shouldBurn`): `igniteForSeconds(1)` after the base tick
+        self.get_entity()
+            .fire_ticks
+            .store(20, std::sync::atomic::Ordering::Relaxed);
     }
 
     fn get_entity(&self) -> &Entity {

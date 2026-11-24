@@ -122,6 +122,13 @@ fn lerp(t: f64, start: f64, end: f64) -> f64 {
 }
 
 impl EntityBase for EyeOfEnder {
+    fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        crate::entity::projectile::write_item_key(
+            nbt,
+            &self.item_stack.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+    }
+
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = &self.entity;
         entity.tick(caller, server);

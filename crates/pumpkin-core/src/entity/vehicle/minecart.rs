@@ -502,6 +502,30 @@ impl EntityBase for MinecartEntity {
                         nbt.put(key, value.clone());
                     }
                 }
+                // vanilla `MinecartCommandBlock` / `MinecartSpawner` (the command and the spawner logic are not run here:
+                // only their saved state, D118): the keys a fresh minecart reports
+                let id = self.vehicle.entity.entity_type.id;
+                if id == EntityType::COMMAND_BLOCK_MINECART.id {
+                    if !nbt.has("SuccessCount") {
+                        nbt.put_int("SuccessCount", 0);
+                    }
+                    if !nbt.has("UpdateLastExecution") {
+                        nbt.put_bool("UpdateLastExecution", true);
+                    }
+                } else if id == EntityType::SPAWNER_MINECART.id {
+                    if !nbt.has("Delay") {
+                        nbt.put_short("Delay", 20);
+                    }
+                    if !nbt.has("SpawnPotentials") {
+                        // vanilla default: one entry whose spawn data has no entity yet
+                        let mut data = NbtCompound::new();
+                        data.put_compound("entity", NbtCompound::new());
+                        let mut entry = NbtCompound::new();
+                        entry.put_compound("data", data);
+                        entry.put_int("weight", 1);
+                        nbt.put_list("SpawnPotentials", vec![pumpkin_nbt::tag::NbtTag::Compound(entry)]);
+                    }
+                }
             }
         }
     }
@@ -536,6 +560,15 @@ impl EntityBase for MinecartEntity {
     #[allow(clippy::too_many_lines)]
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         self.vehicle.tick();
+        if self.vehicle.entity.entity_type.id == EntityType::SPAWNER_MINECART.id
+            && let Ok(mut stored) = self.stored.lock()
+        {
+            // `BaseSpawner.serverTick`: the delay counts down one per tick (the spawn itself is not run, D118)
+            let delay = stored.get_short("Delay").unwrap_or(20);
+            if delay > 0 {
+                stored.put_short("Delay", delay - 1);
+            }
+        }
         if let MinecartKind::Furnace(minecart) = &self.kind {
             minecart.tick(&self.vehicle.entity);
         }

@@ -782,7 +782,8 @@ impl MobEntity {
             "Brain",
             self.with_brain(mob, |brain| brain.pack().into_nbt()),
         );
-        nbt.put_bool("CanPickUpLoot", self.can_pick_up_loot());
+        // vanilla `Mob.addAdditionalSaveData`: the virtual `canPickUpLoot()` (a sulfur cube or allay overrides it)
+        nbt.put_bool("CanPickUpLoot", mob.can_pick_up_loot(None));
         nbt.put_bool(
             "PersistenceRequired",
             self.persistence_required.load(Relaxed),
@@ -811,8 +812,9 @@ impl MobEntity {
     }
 
     pub fn read_mob_nbt(&self, nbt: &NbtCompound) {
-        // vanilla `Mob.readAdditionalSaveData`: a missing key keeps the mob's default (piglins pick up loot from construction)
-        self.set_can_pick_up_loot(nbt.get_bool("CanPickUpLoot").unwrap_or_else(|| self.can_pick_up_loot()));
+        // vanilla `Mob.readAdditionalSaveData`: a missing key means false, so a `/summon`ed villager does not pick up
+        // items (`AbstractPiglin` overrides the default with true: see `PiglinEntity::mob_read_nbt`)
+        self.set_can_pick_up_loot(nbt.get_bool("CanPickUpLoot").unwrap_or(false));
         self.persistence_required.store(
             nbt.get_bool("PersistenceRequired").unwrap_or(false),
             Relaxed,

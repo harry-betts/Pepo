@@ -75,6 +75,7 @@ impl CommandExecutor for SummonExecutor {
                 if !nbt.has("Rotation") {
                     entity.get_entity().set_rotation(0.0, 0.0);
                 }
+                entity.recalculate_hanging_position();
                 entity
             },
         );

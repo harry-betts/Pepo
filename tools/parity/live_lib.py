@@ -921,7 +921,7 @@ def compare_series(series_v, series_p, f, ticks, where):
                     for tt in ticks:
                         v = series.get(tt, {}).get(k)
                         if v != last:
-                            out.append(f"{tt}:{fmt(v)}"[:40])
+                            out.append(f"{tt}:{fmt(v)}"[:int(os.environ.get("LIVE_SHOWW", "40"))])
                             last = v
                     return " ".join(out[:40])
                 print(f"SHOWALL {where} {k}: vanilla [{_ch(series_v)}] pumpkin [{_ch(series_p)}]")
@@ -936,7 +936,7 @@ def compare_series(series_v, series_p, f, ticks, where):
                         for tt in ticks:
                             v = series.get(tt, {}).get(k)
                             if v != last:
-                                out.append(f"{tt}:{fmt(v)}"[:40])
+                                out.append(f"{tt}:{fmt(v)}"[:int(os.environ.get("LIVE_SHOWW", "40"))])
                                 last = v
                         return " ".join(out[:40])
                     msg = f"{where} {k} at tick {t}: vanilla={fmt(a.get(k))} pumpkin={fmt(b.get(k))}"

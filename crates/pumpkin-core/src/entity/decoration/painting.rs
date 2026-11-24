@@ -262,6 +262,9 @@ impl EntityBase for PaintingEntity {
                     self.variant().asset_id().to_string()
                 });
         nbt.put_string("variant", variant_str);
+        // vanilla `HangingEntity` saves its block position
+        let pos = self.entity.block_pos.load();
+        nbt.put("block_pos", pumpkin_nbt::tag::NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]));
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
@@ -281,6 +284,19 @@ impl EntityBase for PaintingEntity {
             self.variant_id.store(raw_id, Ordering::Relaxed);
             self.sync_variant();
         }
+        self.recalculate_hanging_position();
+    }
+
+    /// Vanilla `HangingEntity.recalculateBoundingBox`: the position is the centre of the painting in front of its wall.
+    fn recalculate_hanging_position(&self) {
+        let index = self.entity.data.load(Ordering::Relaxed) as u8;
+        let facing = BlockDirection::from_index(index).unwrap_or(BlockDirection::South);
+        let variant = self.variant();
+        let cell = self.entity.block_pos.load();
+        let off = facing.to_offset();
+        let wall = BlockPos(Vector3::new(cell.0.x - off.x, cell.0.y - off.y, cell.0.z - off.z));
+        self.entity
+            .set_pos(Self::calculate_center_pos(wall, facing, variant.width(), variant.height()));
     }
 
     fn get_entity(&self) -> &Entity {

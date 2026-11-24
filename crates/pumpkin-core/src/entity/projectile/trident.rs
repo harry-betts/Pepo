@@ -264,6 +264,11 @@ impl EntityBase for TridentEntity {
         nbt.put_short("life", self.life.load(Ordering::Relaxed) as i16);
         nbt.put_byte("shake", self.shake_time.load(Ordering::Relaxed) as i8);
         nbt.put_byte("pickup", self.pickup_rule().to_byte() as i8);
+        // vanilla `AbstractArrow.addAdditionalSaveData` keys of a trident (base damage 2, impact sound)
+        nbt.put_bool("crit", false);
+        nbt.put_double("damage", 2.0);
+        nbt.put_byte("PierceLevel", 0);
+        nbt.put_string("SoundEvent", "minecraft:item.trident.hit_ground".to_string());
     }
 
     fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
@@ -365,11 +370,14 @@ impl EntityBase for TridentEntity {
         let mut closest_t = 1.0f64;
         let mut hit = None;
 
+        // vanilla clips a zero-length move to a miss: a motionless trident never hits
+        let moving = velocity.x != 0.0 || velocity.y != 0.0 || velocity.z != 0.0;
         // Block collisions
         let (block_cols, block_positions) =
             world.get_block_collisions(search_box, self.get_entity());
         for (idx, bb) in block_cols.iter().enumerate() {
-            if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, bb)
+            if moving
+                && let Some(t) = calculate_ray_intersection(&start_pos, &velocity, bb)
                 && t < closest_t
             {
                 closest_t = t;
@@ -410,7 +418,8 @@ impl EntityBase for TridentEntity {
 
             let margin = super::hit_margin(entity);
             let ebb = cand.get_entity().bounding_box.load().expand(margin, margin, margin);
-            if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
+            if moving
+                && let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
                 && t < closest_t
             {
                 closest_t = t;
@@ -440,7 +449,7 @@ impl EntityBase for TridentEntity {
             Self::AIR_INERTIA
         });
         let mut v = entity.velocity.load().multiply(inertia, inertia, inertia);
-        if !no_physics && !self.in_ground.load(Ordering::Relaxed) {
+        if !no_physics && !self.in_ground.load(Ordering::Relaxed) && !entity.has_no_gravity() {
             v.y -= Self::GRAVITY;
         }
         entity.velocity.store(v);

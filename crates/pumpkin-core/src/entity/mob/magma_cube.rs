@@ -24,10 +24,6 @@ impl MagmaCubeEntity {
                 .attributes
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(speed) = attributes.get_mut(&Attributes::MOVEMENT_SPEED.id) {
-                speed.base_value = 0.2;
-                speed.dirty.store(true, Ordering::Relaxed);
-            }
             if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
                 damage.base_value = (size + 2) as f64;
                 damage.dirty.store(true, Ordering::Relaxed);
@@ -100,10 +96,6 @@ impl Mob for MagmaCubeEntity {
             .attributes
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(speed) = attributes.get_mut(&Attributes::MOVEMENT_SPEED.id) {
-            speed.base_value = 0.2;
-            speed.dirty.store(true, Ordering::Relaxed);
-        }
         if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
             damage.base_value = f64::from(size + 2);
             damage.dirty.store(true, Ordering::Relaxed);
