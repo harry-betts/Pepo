@@ -251,6 +251,65 @@ def mob09a_hoglin_repellent_zoo(S):
         S.watch(bots[i], None, "health", mode="ever", known=D1 if i in (0, 6) else "")
 
 
+def mob08g_piglin_pickup_zoo(S):
+    """MOB-08g: piglin and piglin brute weapon choice: NoAI mobs with `CanPickUpLoot` holding nothing / a golden sword / a crossbow / a
+    golden axe stand on one item (crossbow, golden sword, golden axe, iron sword, gold ingot, bow): what each holds in both hands after
+    30 ticks (`equipment` final: a piglin takes a crossbow or golden sword per `canReplaceCurrentItem`, a brute only wants the axe, gold
+    goes to the off hand) and whether the item is left on the ground (counted into a probe)."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 70, "stone")
+    held = [None, "golden_sword", "crossbow", "golden_axe"]
+    items = ["crossbow", "golden_sword", "golden_axe", "iron_sword", "gold_ingot", "bow"]
+    n = 0
+    for t in ("piglin", "piglin_brute"):
+        for h in held:
+            for it in items:
+                cx = -57 + 9 * (n % 13)
+                cz = 4 + 10 * (n // 13)
+                n += 1
+                S.fill(cx - 3, 0, cz - 4, cx + 3, 5, cz + 4, "stone")
+                S.fill(cx - 2, 0, cz - 3, cx + 2, 5, cz + 3, "air")
+                eq = f',equipment:{{mainhand:{{id:"minecraft:{h}",count:1}}}},drop_chances:{{mainhand:0.0f}}' if h else ""
+                m = S.summon(t, cx + 0.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,CanPickUpLoot:1b,IsImmuneToZombification:1b{eq}",
+                             label=f"pg_{t}_{h}_{it}_{S.idx}")
+                S.summon("item", cx + 0.5, 0.1, cz + 0.5, f'Item:{{id:"minecraft:{it}",count:1}},Motion:[0.0d,0.0d,0.0d],PickupDelay:0s', tick=2)
+                S.record(m, "equipment", mode="final")
+                pr = S.summon("zombie", -14.5 + (n % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b",
+                              label=f"pgp_{t}_{h}_{it}_{S.idx}")
+                X0, Y0, Z0 = S.abs(cx - 2, 0, cz - 3)
+                S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,x={X0},y={Y0},z={Z0},dx=5,dy=5,dz=7]", tick=30)
+                S.record(pr, "AbsorptionAmount", window=(30, 30))
+
+
+def mob08g_piglin_weapons_lanes(S):
+    """MOB-08g: piglin attack mode follows the held weapon: lanes (day, normal) with a survival bot (resistance) 7 blocks from (0) a piglin
+    with a crossbow (shoots arrows: an `arrow` entity ever exists, the bot ever loses health; no melee), (1) a piglin with a golden
+    sword (melee: no arrow ever, the bot ever loses health), (2) a brute with a golden axe (melee, even against a bot in gold armour),
+    (3) a piglin with a crossbow and a bot in gold armour (neutral: no arrow, no damage). Arrow existence and bot health `ever`, the
+    exact timings are random (D1)."""
+    S.rules(difficulty="normal", time=DAY)
+    cs = lanes(S, 4, spacing=9, z1=20)
+    imm = f"{P},IsImmuneToZombification:1b,{FACE}"
+    w = watcher(S, cs[0] + 0.5, -1.5, "Pw")
+    spec = [("piglin", "crossbow", False), ("piglin", "golden_sword", False), ("piglin_brute", "golden_axe", True), ("piglin", "crossbow", True)]
+    for i, (kind, wpn, gold) in enumerate(spec):
+        b = S.bot(f"Pm{i}", cs[i] + 0.5, 0, 0.5, yaw=0)
+        tough(S, [b], amp=4)
+        if gold:
+            give(S, b, "armor.head", "golden_helmet", tick=0)
+        S.summon(kind, cs[i] + 0.5, 0, 7.5, f'{imm},equipment:{{mainhand:{{id:"minecraft:{wpn}",count:1}}}}', label=f"pw{i}_{S.idx}")
+        S.watch(b, None, "health", mode="ever", known=D1)
+        S.watch(w, "arrow#1" if i == 0 else None, "present", mode="ever") if False else None
+    pr = []
+    for i in range(4):
+        p = S.summon("zombie", -14.5 + i, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"pwp{i}_{S.idx}")
+        X, Y, Z = S.abs(cs[i], 0, 4)
+        for t in range(5, 250):
+            S.cmd(f"execute if entity @e[type=arrow,x={X},y={Y},z={Z},distance=..9] run data modify entity {dash(p)} AbsorptionAmount set value 1.0f", tick=t)
+        S.record(p, "AbsorptionAmount", window=(250, 250))
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -433,6 +492,8 @@ SCENARIOS = [
     ("mob20b_sheep_wool_zoo", mob20b_sheep_wool_zoo, 505),
     ("mob10_ranged_ensemble", mob10_ranged_ensemble, 405),
     ("mob09a_hoglin_repellent_zoo", mob09a_hoglin_repellent_zoo, 200),
+    ("mob08g_piglin_pickup_zoo", mob08g_piglin_pickup_zoo, 35),
+    ("mob08g_piglin_weapons_lanes", mob08g_piglin_weapons_lanes, 255),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
