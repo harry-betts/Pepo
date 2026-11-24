@@ -106,7 +106,7 @@ def mob14d_warden_sonic_boom_trace(S):
 
 def mob14a_warden_vibration_trace(S):
     """MOB-14a/14g: a warden 12 blocks from a bot that places blocks (`BLOCK_PLACE` vibrations, frequency 2, delay = floor(distance)):
-    tendril clicks (entity event 61 + sound) 12 ticks after each accepted vibration, 40 tick vibration cooldown between them, the
+    tendril clicks (entity event 61 + sound; only the sound is compared: a fresh vanilla world has wild rabbits whose jump events would be noise) 12 ticks after each accepted vibration, 40 tick vibration cooldown between them, the
     anger +35 (listening sound; the second click makes it agitated, the 3rd..: listening_angry), disturbance location and walking
     (INVESTIGATE). Pose, entity events, sounds and the warden position (`changed`)."""
     S.rules(difficulty="normal", time=NIGHT)
@@ -120,7 +120,8 @@ def mob14a_warden_vibration_trace(S):
         S.at(10 + i * 14, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5),
                                                       T.bot(bot).use_item_on(X, Y, Z, face=1)))
     S.watch(bot, wd, "meta.DATA_POSE", known=D1_SNIFF, **SND)
-    S.watch(bot, None, events=("sound", "entity_event"), event_known=WARDEN_EV, event_shift=1, **SND)
+    S.watch(bot, None, events=("sound",), event_shift=1, **SND,
+            event_known=WARDEN_EV + [("entity.warden.roar", D1_SNIFF), ("entity.warden.attack_impact", D1_SNIFF)])
     S.watch(bot, wd, "pos", tol=1.5, mode="changed")
 
 
@@ -141,6 +142,32 @@ def mob14d_warden_roar_trace(S):
     S.watch(bot, wd, "meta.DATA_POSE", mode="seq", known=D1_SNIFF, **SND)
     S.watch(bot, None, events=("sound",), event_shift=45, event_known=WARDEN_EV, **SND)
     S.record(wd, "@target", mode="seq")
+
+
+def mob14a_warden_vibration_filters(S):
+    """MOB-14a: what the warden's vibration listener ignores. Three groups 40 blocks apart (listener range 16), each a warden 12 blocks
+    from a bot placing blocks: (a) the bot sneaks (`ignore_vibrations_sneaking`: block_place is ignored), (b) a wool wall between the
+    placed blocks and the warden (`occludes_vibration_signals`), (c) the control (tendril clicks). Observer = bot (c): tendril clicks /
+    entity event 61 / listening sounds of all three wardens at their exact ticks (a and b: none), pose and positions."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    S.fill(-45, -1, -8, 45, -1, 20, "stone")
+    wool = "white_wool"
+    S.fill(-6, 0, 7, 6, 8, 7, wool)       # group (b) is at x = 0
+    bots = []
+    for gx in (-40, 0, 40):
+        b = S.bot(f"V{gx // 40 + 1}", gx + 0.5, 0, 0.5, yaw=0)
+        S.cmd("effect give {bot:%s} resistance 3000 4 true" % bn(S, b), tick=1)
+        S.cmd("item replace entity {bot:%s} hotbar.0 with stone 64" % bn(S, b), tick=1)
+        S.summon("warden", gx + 0.5, 0, 12.5, f"{P},{FACE},{WARDEN_BRAIN}")
+        bots.append((gx, b))
+    S.at(4, lambda T: T.bot(bots[0][1]).sneak(True))
+    for gx, b in bots:
+        for i, (x, z) in enumerate([(-1, 2), (0, 2), (1, 2), (-1, 3)]):
+            X, Y, Z = S.abs(gx + x, -1, z)
+            S.at(10 + i * 14, lambda T, X=X, Y=Y, Z=Z, b=b: (T.bot(b).look_at(X + 0.5, Y + 1.0, Z + 0.5),
+                                                              T.bot(b).use_item_on(X, Y, Z, face=1)))
+    S.watch(bots[2][1], None, events=("sound",), event_known=WARDEN_EV, event_shift=1, **SND)
 
 
 def mob25c_armadillo(S):
@@ -216,6 +243,7 @@ def mob08d_piglin_pickup(S):
 
 
 SCENARIOS = [
+    ("mob14a_warden_vibration_filters", mob14a_warden_vibration_filters, 140),
     ("mob14d_warden_roar_trace", mob14d_warden_roar_trace, 200),
     ("mob14d_warden_sonic_boom_trace", mob14d_warden_sonic_boom_trace, 340),
     ("mob14a_warden_vibration_trace", mob14a_warden_vibration_trace, 160),
