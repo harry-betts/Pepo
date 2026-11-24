@@ -694,7 +694,7 @@ def cmd09d_feedback_texts(S):
             event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
                          ("commands.tick.step.success", "D58: the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick (the Pumpkin probe steps internally)"),
                          ("commands.item.entity", "D113: Pumpkin always relays console feedback (here the `/item replace` of the setup) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
-                         ("commands.enchant.failed.incompatible", "D127: vanilla sends the resolved English item name, Pumpkin the translatable one"),
+                         ("enchant.failed.incompatible", "D127: vanilla sends the resolved English item name, Pumpkin the translatable one"),
                          ("chat.type.advancement.task", "D129: the advancement announced after `/give` comes one tick later on Pumpkin"),
                          ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)")])
     S.ticks_override = 4 + len(seq) + 4
