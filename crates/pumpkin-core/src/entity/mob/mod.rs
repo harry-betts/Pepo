@@ -2135,7 +2135,12 @@ pub trait Mob: EntityBase + Send + Sync {
     fn on_attack(&self, _target: &dyn EntityBase) {}
 
     fn do_hurt_target(&self, target: &dyn EntityBase) -> bool {
-        self.get_mob_entity().try_attack(self.get_entity(), target)
+        // the damage source's attacker must be the full mob (`get_mob()` is Some), not the bare `Entity`
+        let entity = self.get_entity();
+        match entity.world.load().get_entity_by_id(entity.entity_id) {
+            Some(full) => self.get_mob_entity().try_attack(full.as_ref(), target),
+            None => self.get_mob_entity().try_attack(entity, target),
+        }
     }
 
     fn do_push(&self, _entity: &Arc<dyn EntityBase>) {}
