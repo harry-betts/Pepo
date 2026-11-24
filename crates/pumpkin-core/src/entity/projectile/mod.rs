@@ -244,6 +244,12 @@ impl ThrownItemEntity {
         let chunk_pos = entity.chunk_pos.load();
         world.broadcast_to_chunk(chunk_pos, &packet);
 
+        // vanilla `ProjectileUtil.getHitResultOnMoveVector` clips a zero-length move: `Level.clip` and `AABB.clip` return a
+        // miss, so a motionless projectile (NoGravity, no motion) never hits anything and is never discarded
+        if delta.x == 0.0 && delta.y == 0.0 && delta.z == 0.0 {
+            return;
+        }
+
         // Calculate search box for collisions
         let search_box = BoundingBox::new(
             Vector3::new(

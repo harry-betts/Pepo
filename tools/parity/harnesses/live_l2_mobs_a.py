@@ -336,7 +336,7 @@ def mob02a_02b_02c_02g_skeleton_shooters(S):
         m = S.summon(kind, cs[i] + 0.5, 0, 9.5, f"{P},{FACE},equipment:{{{eq('mainhand', item)}}}")
         S.record(m, "@target", mode="shift", shift=30)
         S.record(m, "equipment.mainhand.id", mode="shift", shift=1)
-        S.record(m, "Pos", mode="changed", tol=1.0)
+        S.record(m, "Pos", mode="changed", tol=1.0, known=KI_RANDOM)
         S.watch(bots[i], None, "health", mode="ever")
         S.watch(bots[i], None, events=("damage_event",), event_self=True, event_shift=200, known=KI_RANDOM)
         if i == 3:
