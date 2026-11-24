@@ -257,6 +257,10 @@ impl Mob for AxolotlEntity {
         6000
     }
 
+    fn as_bucketable(&self) -> Option<&dyn crate::entity::bucketable::Bucketable> {
+        Some(self)
+    }
+
     fn as_ageable(&self) -> Option<&dyn AgeableMob> {
         Some(self)
     }
@@ -399,6 +403,7 @@ impl crate::entity::bucketable::Bucketable for AxolotlEntity {
             .and_then(|data| data.nbt.clone())
             .unwrap_or_default();
         nbt.put_int("Age", self.get_age());
+        nbt.put_bool("AgeLocked", AgeableMob::is_age_locked(self));
         bucket.set_data_component(BucketEntityDataImpl { nbt: Some(nbt) });
     }
 }

@@ -763,18 +763,24 @@ def itms02_fish_buckets_and_milking(S):
               ("axolotl_bucket[bucket_entity_data={Variant:2,Age:0}]", "axolotl"), ("tadpole_bucket", "tadpole"), ("cod_bucket", "cod"))
     for i, (item, kind) in enumerate(placed):
         x = -15 + 5 * i
-        S.fill(x - 1, -1, 3, x + 1, -1, 5, "stone")
-        S.fill(x - 2, 0, 2, x + 2, 0, 6, "stone")   # one block high: the bot looks over the rim (a 2 high wall made the bucket hit the wall and spill water at the bot)
-        S.fill(x - 1, 0, 3, x + 1, 0, 5, "water")
-                b = S.bot(f"Ip{i}", x + 0.5, 0, 0.5, yaw=0, pitch=40)
+        # a pool sunk into the floor (no rim above it): the bucket ray goes straight into the pool; a raised rim made the
+        # bucket hit the rim and spill the water at the bot (splash / swim sounds)
+        S.fill(x - 1, -2, 3, x + 1, -2, 5, "stone")
+        S.fill(x - 1, -1, 3, x + 1, -1, 5, "water")
+        b = S.bot(f"Ip{i}", x + 0.5, 0, 0.5, yaw=0, pitch=40)
         give(S, b, "hotbar.0", item)
         S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
-        X, Y, Z = S.abs(x, 0, 4)
+        X, Y, Z = S.abs(x, -1, 4)
         S.at(5, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(b).use_item()))
         e = S.select("@e[type=%s,x=%d,y=%d,z=%d,distance=..6,limit=1]" % (kind, S.ox + x, L.Y0, S.oz + 4), f"placed{i}")
         S.record(e, "Pos", mode="final", tol=2.0, known="D1: placed fish swim by random goals")
         for path in ("FromBucket", "Variant", "PuffState", "BucketVariantTag", "Age", "Health", "Air", "NoAI", "Silent", "CustomName"):
-            S.record(e, path, mode="final")
+            if kind == "tropical_fish" and path == "Variant":
+                # D1: vanilla ignores `BucketVariantTag` for a placed tropical fish and draws a fresh random variant (three
+                # runs: 918273, 117506305, 67699456); Pumpkin applies the stored one
+                S.record(e, path, mode="final", known="D1: placed tropical fish variant is a random draw on vanilla")
+            else:
+                S.record(e, path, mode="final")
         S.watch(b, None, "slot.36", events=("sound", "level_event"), event_ignore=("pitch", "seed", "pos"),
                 event_known=('"event": 2001', D46))
         S.record(b, "Inventory", mode="final")
@@ -782,10 +788,9 @@ def itms02_fish_buckets_and_milking(S):
     for i, kind in enumerate(caught):
         x = -15 + 5 * i
         zc = 12
-        S.fill(x - 1, -1, zc - 1, x + 1, -1, zc + 1, "stone")
-        S.fill(x - 2, 0, zc - 2, x + 2, 0, zc + 2, "stone")
-        S.fill(x - 1, 0, zc - 1, x + 1, 0, zc + 1, "water")
-                mob = S.summon(kind, x + 0.5, 0, zc + 0.5, NOAI.replace(",NoGravity:1b", "") + ",NoGravity:1b")
+        S.fill(x - 1, -2, zc - 1, x + 1, -2, zc + 1, "stone")
+        S.fill(x - 1, -1, zc - 1, x + 1, -1, zc + 1, "water")
+        mob = S.summon(kind, x + 0.5, -1, zc + 0.5, NOAI.replace(",NoGravity:1b", "") + ",NoGravity:1b")
         b = S.bot(f"Ic{i}", x + 0.5, 0, zc - 3.5, yaw=0, pitch=40)
         give(S, b, "hotbar.0", "bucket")
         S.at(3, lambda T, b=b: T.bot(b).hotbar(0))

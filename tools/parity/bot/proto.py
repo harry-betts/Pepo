@@ -247,7 +247,10 @@ COMPONENT_READERS = {
     48: lambda b: b.varint(),                               # map_id
     51: lambda b: [b.item() for _ in range(b.varint())],    # charged_projectiles
     54: lambda b: b.f32(),                                  # potion_duration_scale
+    60: lambda b: b.nbt(),                                  # entity_data
+    61: lambda b: b.nbt(),                                  # bucket_entity_data
     65: lambda b: b.varint(),                               # ominous_bottle_amplifier
+    111: lambda b: b.varint(),                              # axolotl/variant
 }
 
 
