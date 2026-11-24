@@ -56,6 +56,29 @@ impl AxolotlVariant {
     }
 
     #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Lucy => "minecraft:lucy",
+            Self::Wild => "minecraft:wild",
+            Self::Gold => "minecraft:gold",
+            Self::Cyan => "minecraft:cyan",
+            Self::Blue => "minecraft:blue",
+        }
+    }
+
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name.strip_prefix("minecraft:").unwrap_or(name) {
+            "lucy" => Self::Lucy,
+            "wild" => Self::Wild,
+            "gold" => Self::Gold,
+            "cyan" => Self::Cyan,
+            "blue" => Self::Blue,
+            _ => return None,
+        })
+    }
+
+    #[must_use]
     pub fn random_variant() -> Self {
         let mut rng = rand::rng();
         if rng.random_range(0..1200) == 0 {
@@ -83,7 +106,8 @@ pub struct AxolotlEntity {
 impl AxolotlEntity {
     pub fn new(entity: Entity) -> Arc<Self> {
         let mob_entity = MobEntity::new(entity);
-        let variant = AxolotlVariant::random_variant();
+        // vanilla default is LUCY; the random common variant is drawn by `finalizeSpawn` (not for buckets)
+        let variant = AxolotlVariant::Lucy;
         let axolotl = Self {
             mob_entity,
             ageable_data: AgeableData::default(),
@@ -246,6 +270,40 @@ impl Mob for AxolotlEntity {
         nbt.put_bool("FromBucket", self.is_from_bucket());
     }
 
+    fn finalize_spawn(
+        &self,
+        _world: &Arc<crate::world::World>,
+        reason: crate::entity::mob::spawn::EntitySpawnReason,
+        group_data: Option<crate::entity::mob::spawn::SpawnGroupData>,
+    ) -> Option<crate::entity::mob::spawn::SpawnGroupData> {
+        // vanilla `Axolotl.finalizeSpawn`: a bucket keeps the variant of its `axolotl/variant` component
+        if reason == crate::entity::mob::spawn::EntitySpawnReason::Bucket {
+            return group_data;
+        }
+        self.set_variant(AxolotlVariant::random_variant());
+        self.finalize_spawn_super(group_data)
+    }
+
+    fn mob_set_variant_name(&self, name: &str) {
+        if let Some(variant) = AxolotlVariant::from_name(name) {
+            self.set_variant(variant);
+        }
+    }
+
+    fn mob_get_component(
+        &self,
+        component: pumpkin_data::data_component::DataComponent,
+    ) -> Option<Box<dyn pumpkin_data::data_component_impl::DataComponentImpl>> {
+        match component {
+            pumpkin_data::data_component::DataComponent::AxolotlVariant => {
+                Some(Box::new(pumpkin_data::data_component_impl::AxolotlVariantImpl {
+                    value: self.get_variant().name().into(),
+                }))
+            }
+            _ => None,
+        }
+    }
+
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         if let Some(variant) = nbt.get_int("Variant") {
             self.set_variant(AxolotlVariant::from_id(variant));
@@ -320,11 +378,22 @@ impl crate::entity::bucketable::Bucketable for AxolotlEntity {
         Sound::ItemBucketFillAxolotl
     }
 
-    // Vanilla `Axolotl.saveToBucketTag`: the default data plus `Age` (the variant travels as the
-    // `axolotl/variant` component, not written here yet).
+    // Vanilla `Axolotl.loadFromBucketTag`: the default data, `Age` and `AgeLocked` (the variant is not read
+    // from the tag: it comes from the `axolotl/variant` component).
+    fn load_from_bucket_tag(&self, nbt: &NbtCompound) {
+        self.load_default_data_from_bucket_tag(nbt);
+        AgeableMob::set_age(self, nbt.get_int("Age").unwrap_or(0));
+        AgeableMob::set_age_locked(self, nbt.get_bool("AgeLocked").unwrap_or(false));
+    }
+
+    // Vanilla `Axolotl.saveToBucketTag`: the default data, the `axolotl/variant` component and `Age`
+    // / `AgeLocked`.
     fn save_to_bucket_tag(&self, bucket: &mut ItemStack) {
         use pumpkin_data::data_component_impl::BucketEntityDataImpl;
         self.save_default_data_to_bucket_tag(bucket);
+        bucket.set_data_component(pumpkin_data::data_component_impl::AxolotlVariantImpl {
+            value: self.get_variant().name().into(),
+        });
         let mut nbt = bucket
             .get_data_component::<BucketEntityDataImpl>()
             .and_then(|data| data.nbt.clone())
