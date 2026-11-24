@@ -148,6 +148,88 @@ def canon_tags(p):
                        if any(not k.startswith("minecraft:") for k in t)}}
 
 
+def canon_biomes(p):
+    """`chunks_biomes` payload with every biome container rewritten canonically: entries that no cell uses are dropped
+    (vanilla keeps the unused default plains entry of a generated section whose cells are all another biome, Pumpkin
+    stores such a section single valued: wire equivalent), the used entries keep their order, bits per entry are the
+    minimum. The chunk positions and the section count stay."""
+    pos = 0
+
+    def var():
+        nonlocal pos
+        v = sh = 0
+        while True:
+            b = p[pos]
+            pos += 1
+            v |= (b & 0x7F) << sh
+            sh += 7
+            if not b & 0x80:
+                return v
+
+    def enc(v):
+        out = bytearray()
+        while True:
+            if v < 0x80:
+                out.append(v)
+                return bytes(out)
+            out.append(v & 0x7F | 0x80)
+            v >>= 7
+
+    out = bytearray()
+    try:
+        n = var()
+        out += enc(n)
+        for _ in range(n):
+            out += p[pos:pos + 8]
+            pos += 8
+            length = var()
+            end = pos + length
+            body = bytearray()
+            while pos < end:
+                bits = p[pos]
+                pos += 1
+                if bits == 0:
+                    body += b"\0" + enc(var())
+                    continue
+                if bits <= 3:
+                    pal = [var() for _ in range(var())]
+                else:
+                    pal = None                  # direct: the entries are registry ids
+                per = 64 // bits
+                longs = -(-64 // per)
+                cells = []
+                for i in range(longs):
+                    w = int.from_bytes(p[pos:pos + 8], "big")
+                    pos += 8
+                    for j in range(per):
+                        if len(cells) < 64:
+                            cells.append(w >> (j * bits) & ((1 << bits) - 1))
+                vals = [pal[c] if pal is not None else c for c in cells]
+                used = []
+                for v in vals:
+                    if v not in used:
+                        used.append(v)
+                if pal is not None:             # keep the stored order of the used entries
+                    used = [v for v in pal if v in used]
+                if len(used) == 1:
+                    body += b"\0" + enc(used[0])
+                    continue
+                nb = max(1, (len(used) - 1).bit_length())
+                body += bytes([nb]) + enc(len(used)) + b"".join(enc(v) for v in used)
+                per2 = 64 // nb
+                for i in range(-(-64 // per2)):
+                    w = 0
+                    for j in range(per2):
+                        k = i * per2 + j
+                        if k < 64:
+                            w |= used.index(vals[k]) << (j * nb)
+                    body += w.to_bytes(8, "big")
+            out += enc(len(body)) + body
+    except (IndexError, ValueError):
+        return p
+    return bytes(out)
+
+
 class RawBot(ConnBot):
     def __init__(self, name, raw=None, cfg=(), parse=None):
         super().__init__(name)
@@ -162,6 +244,8 @@ class RawBot(ConnBot):
             skip = self.raw[name]
             if isinstance(skip, tuple) and skip[0] == "tags":   # update_tags: digest independent of the (hash map) order
                 self._syn("raw:" + name, canon_tags(payload[skip[1]:]))
+            elif isinstance(skip, tuple) and skip[0] == "biomes":   # chunks_biomes: unused palette entries dropped
+                self._syn("raw:" + name, {"hex": canon_biomes(payload[skip[1]:]).hex()})
             elif isinstance(skip, tuple):       # ("sha", skip): digest instead of the bytes (large packets)
                 self._syn("raw:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload[skip[1]:]).hexdigest()[:16]})
             else:
