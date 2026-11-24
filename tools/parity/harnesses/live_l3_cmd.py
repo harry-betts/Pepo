@@ -693,7 +693,10 @@ def cmd09d_feedback_texts(S):
     for i, c in enumerate(seq):
         S.at(4 + i, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
     S.watch(bot, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_action_bar_text", "set_titles_animation", "clear_titles"),
-            event_known=("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
+            event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+                         ("commands.item.entity", "D113: Pumpkin always relays console feedback (here the `/item replace` of the setup) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+                         ("commands.enchant.failed.incompatible", "D127: vanilla sends the resolved English item name, Pumpkin the translatable one"),
+                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)")])
     S.ticks_override = 4 + len(seq) + 4
 
 
