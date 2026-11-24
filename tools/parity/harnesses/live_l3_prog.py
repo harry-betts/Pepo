@@ -510,6 +510,8 @@ USED_ITEMS = [
     ("bow", "hold", "arrows", 22), ("crossbow[charged_projectiles=[{id:\"minecraft:arrow\",count:1}]]", "air", None, 0),
     ("diamond_pickaxe", "dig", "stone", 0), ("diamond_shovel", "dig", "dirt", 0), ("diamond_axe", "dig", "oak_log", 0),
     ("stone", "dig", "stone", 0), ("diamond_sword", "attack", None, 0), ("shears", "interact", None, 0), ("diamond_hoe", "attack", None, 0),
+    ("dirt 3", "block", None, 0), ("stone 3", "block", None, 0), ("cobblestone", "block", None, 0), ("oak_planks 2", "block", None, 0),
+    ("dirt", "block", "dirt", 0),
 ]
 
 
@@ -531,7 +533,7 @@ def prog02_used_stat_matrix(S):
     t = 4
     X, Y, Z = S.abs(0, -1, 3)
     for item, kind, setup, hold in USED_ITEMS:
-        base = item.split("[")[0]
+        base = item.split("[")[0].split(" ")[0]
         names.append(base)
         S.cmd(f"scoreboard objectives add u{len(names) - 1} minecraft.used:minecraft.{base}", tick=2)
         # clear the spot and give the item
@@ -909,7 +911,7 @@ SCENARIOS = [
     ("prog02_block_interaction_stats", prog02_block_interaction_stats, 70),
     ("prog02_item_stats", prog02_item_stats, 50),
     ("prog02_combat_trade_stats", prog02_combat_trade_stats, 105),
-    ("prog02_used_stat_matrix", prog02_used_stat_matrix, 566),
+    ("prog02_used_stat_matrix", prog02_used_stat_matrix, 594),
     ("prog03_builtin_criteria", prog03_builtin_criteria, 45),
     ("prog03_stat_criteria_and_formats", prog03_stat_criteria_and_formats, 34),
     ("prog04_collision_rules", prog04_collision_rules, 14),
