@@ -267,7 +267,7 @@ def mob29d_drop_chance_zoo(S):
     S.extent = (-64, -64, 64, 64)
     S.fill(-60, -1, -4, 60, -1, 60, "stone")
     sw1 = 'equipment:{mainhand:{id:"minecraft:iron_sword",count:1}},drop_chances:{mainhand:%sf}'
-    for i, (t, extra) in enumerate(DEATH):
+    for i, (t, extra) in enumerate([d for d in DEATH if d[0] != "enderman"]):   # a hit enderman teleports away at random (D1)
         cx = -57 + 9 * (i % 13)
         cz = 4 + 12 * (i // 13)
         S.fill(cx - 3, 0, cz - 4, cx + 3, 5, cz + 4, "stone")
