@@ -53,16 +53,21 @@ def mob23_hive_release_day(S):
 
 
 def mob23_hive_rain(S):
-    """MOB-23d: while it rains a hive keeps its bee (min 40 ticks) in: the hive block state and the bee presence every tick for 200 ticks."""
+    """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
+    time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
+    and they leave once the rain level fell below 0.2 (the same tick on both servers). Hive block states and `bee#N` presence every tick."""
     S.rules(difficulty="normal", time=DAY)
     floor(S)
     w = watcher(S, 0.5, -6.5, "Br")
     S.cmd("weather rain", tick=0)
-    hive(S, -3, 4, True, 40)
-    hive(S, 3, 4, False, 40)
-    for x in (-3, 3):
+    for x, nectar in ((-3, True), (3, False)):
+        X, Y, Z = S.abs(x, 0, 4)
+        nect = "HasNectar:1b," if nectar else ""
+        S.cmd(f'setblock {X} {Y} {Z} beehive[facing=north,honey_level=0]{{bees:[{{entity_data:{{id:"minecraft:bee",{nect}{P}}},ticks_in_hive:500,min_ticks_in_hive:40}}]}}', tick=60)
         S.watch(w, None, S.blk(x, 0, 4))
+    S.cmd("weather clear", tick=100)
     S.watch(w, "bee#1", "present")
+    S.watch(w, "bee#2", "present")
 
 
 def mob23_hive_night(S):
@@ -220,7 +225,7 @@ def mob11e_wither_blocks(S):
 
 SCENARIOS = [
     ("mob23_hive_release_day", mob23_hive_release_day, 240),
-    ("mob23_hive_rain", mob23_hive_rain, 120),
+    ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
     ("mob26a_26c_profession_and_bed_zoo", mob26a_26c_profession_and_bed_zoo, 300),
