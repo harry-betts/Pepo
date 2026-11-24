@@ -88,6 +88,7 @@ def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None, k
     S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore), known=known,
             event_known=event_known or [("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"),
                                         ('"entity": "rabbit@', "D58: a naturally spawned rabbit of the shared vanilla world hops (entity_event 1, `rabbit@N` is not a scenario entity)"),
+                                        ('"event": 2001', D46),
                                         ('"sound": "item.goat_horn', "D46: a goat horn sound of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the sound's own range (performance/view distance deviation)")])
     S.record(bot, "Inventory", mode="final")
 
