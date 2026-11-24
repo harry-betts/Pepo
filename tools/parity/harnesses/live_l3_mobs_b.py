@@ -124,6 +124,25 @@ def mob14a_warden_vibration_trace(S):
     S.watch(bot, wd, "pos", tol=1.5, mode="changed")
 
 
+D1_ANGER = ("D1: NBT loaded anger is converted at `AngerManagement.conversionDelay` (random 0..2 anger ticks of 20 ticks): the roar "
+            "starts at tick 21..61 on either server")
+
+
+def mob14d_warden_roar_trace(S):
+    """MOB-14d/14b: an angry warden (suspect anger 150 in its NBT, dig cooldown) behind glass: after the anger conversion (random
+    21..61, D1) it roars (pose ROARING 85 ticks, roar sound 26 ticks in), then the roar target becomes the attack target (`@target`).
+    Pose sequence, `@target` sequence, the sound / entity_event packets (shifted by the random conversion)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    S.fill(-8, 0, 5, 8, 3, 5, "glass")
+    bot = S.bot("Rr", 0.5, 0, 0.5, yaw=0)
+    S.cmd("effect give {bot:Rr} resistance 3000 4 true", tick=1)
+    wd = S.summon("warden", 0.5, 0, 10.5, f"{P},{FACE},{WARDEN_BRAIN},anger:{{suspects:[{{uuid:{uuid_ints(bot)},anger:150}}]}}")
+    S.watch(bot, wd, "meta.DATA_POSE", mode="seq", known=D1_SNIFF, **SND)
+    S.watch(bot, None, events=("sound",), event_shift=45, event_known=WARDEN_EV, **SND)
+    S.record(wd, "@target", mode="seq")
+
+
 def mob25c_armadillo(S):
     """MOB-25c: armadillo scutes and rolling. NoAI armadillos with scute_time 20: the timer counts down every tick and a scute drops
     (item entity `item#1`, take after drop); a hit armadillo curls (state scared -> rolling, NBT `state`, DATA_ARMADILLO_STATE,
@@ -197,6 +216,7 @@ def mob08d_piglin_pickup(S):
 
 
 SCENARIOS = [
+    ("mob14d_warden_roar_trace", mob14d_warden_roar_trace, 200),
     ("mob14d_warden_sonic_boom_trace", mob14d_warden_sonic_boom_trace, 340),
     ("mob14a_warden_vibration_trace", mob14a_warden_vibration_trace, 160),
     ("mob14b_warden_dig_summon", mob14b_warden_dig_summon, 130),

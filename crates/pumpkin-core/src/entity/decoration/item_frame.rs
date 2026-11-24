@@ -327,6 +327,13 @@ impl EntityBase for ItemFrameEntity {
         self.facing.store(facing, Ordering::Relaxed);
         // The spawn packet's data field carries the frame's direction.
         self.entity.data.store(i32::from(facing), Ordering::Relaxed);
+        // vanilla `HangingEntity.readAdditionalSaveData`: the saved `block_pos` is the block the entity hangs on (the position
+        // is derived from it)
+        if let Some(&[x, y, z]) = nbt.get_int_array("block_pos") {
+            self.entity
+                .block_pos
+                .store(pumpkin_util::math::position::BlockPos::new(x, y, z));
+        }
         self.recalculate_hanging_position();
         self.item_drop_chance
             .store(nbt.get_float("ItemDropChance").unwrap_or(1.0));
@@ -357,11 +364,7 @@ impl EntityBase for ItemFrameEntity {
                 f64::from(cell.0.y) + 0.5 - ny * 0.46875,
                 f64::from(cell.0.z) + 0.5 - nz * 0.46875,
             ));
-            match facing {
-                0 => self.entity.pitch.store(90.0),
-                1 => self.entity.pitch.store(-90.0),
-                _ => {}
-            }
+            super::set_hanging_rotation(&self.entity, facing);
         }
     }
 

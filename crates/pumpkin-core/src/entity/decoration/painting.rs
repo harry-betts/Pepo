@@ -284,6 +284,13 @@ impl EntityBase for PaintingEntity {
             self.variant_id.store(raw_id, Ordering::Relaxed);
             self.sync_variant();
         }
+        // vanilla `HangingEntity.readAdditionalSaveData`: the saved `block_pos` is the block the entity hangs on (the position
+        // is derived from it)
+        if let Some(&[x, y, z]) = nbt.get_int_array("block_pos") {
+            self.entity
+                .block_pos
+                .store(pumpkin_util::math::position::BlockPos::new(x, y, z));
+        }
         self.recalculate_hanging_position();
     }
 
@@ -297,6 +304,7 @@ impl EntityBase for PaintingEntity {
         let wall = BlockPos(Vector3::new(cell.0.x - off.x, cell.0.y - off.y, cell.0.z - off.z));
         self.entity
             .set_pos(Self::calculate_center_pos(wall, facing, variant.width(), variant.height()));
+        super::set_hanging_rotation(&self.entity, index);
     }
 
     fn get_entity(&self) -> &Entity {

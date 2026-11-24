@@ -153,6 +153,12 @@ impl EntityBase for CushionEntity {
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
+        // vanilla `BlockAttachedEntity.readAdditionalSaveData`: the saved `block_pos` replaces the attachment position
+        if let Some(&[x, y, z]) = nbt.get_int_array("block_pos") {
+            self.entity
+                .block_pos
+                .store(pumpkin_util::math::position::BlockPos::new(x, y, z));
+        }
         if let Some(color) = nbt
             .get_string("color")
             .and_then(pumpkin_data::dye_color::DyeColor::by_name)
