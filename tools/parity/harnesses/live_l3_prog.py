@@ -440,7 +440,8 @@ def prog03_stat_criteria_and_formats(S):
     z = S.summon("zombie", -2.5, 0, 0.5, NOAI)
     S.at(1, lambda T: [C.rejoin(T, a, C.RawBot, raw=SB_RAW), C.rejoin(T, b, C.RawBot, raw=SB_RAW)])
     objs = [("mn", "minecraft.mined:minecraft.stone"), ("us", "minecraft.used:minecraft.stick"), ("kz", "minecraft.killed:minecraft.zombie"),
-            ("kb", "minecraft.killed_by:minecraft.zombie"), ("dt", "minecraft.custom:minecraft.damage_taken"), ("fm", "dummy")]
+            ("kb", "minecraft.killed_by:minecraft.zombie"), ("dt", "minecraft.custom:minecraft.damage_taken"), ("fm", "dummy"),
+            ("sn", "minecraft.used:minecraft.snowball"), ("eg", "minecraft.used:minecraft.egg")]
     cs = {2: [f"scoreboard objectives add {o} {c}" for o, c in objs],
           3: ["scoreboard objectives setdisplay list dt", "scoreboard objectives setdisplay sidebar fm", "scoreboard objectives setdisplay below_name mn",
               "scoreboard players set {bot:Sc} fm 11", "scoreboard players set {bot:Sd} fm 22", "scoreboard players set #hidden fm 5"],
@@ -464,12 +465,19 @@ def prog03_stat_criteria_and_formats(S):
     X, Y, Z = S.abs(0, 0, 2)
     _give(S, a, "hotbar.0", "diamond_pickaxe")
     _give(S, a, "hotbar.1", "stick")
+    _give(S, a, "hotbar.2", "snowball 4")
+    _give(S, a, "hotbar.3", "egg 4")
     S.at(4, lambda T: T.bot(a).hotbar(0))
     S.at(5, lambda T: (T.bot(a).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(a).dig(X, Y, Z, 1, 0)))
     S.at(9, lambda T: T.bot(a).dig(X, Y, Z, 1, 2))
     S.at(11, lambda T: T.bot(a).hotbar(1))
     S.at(12, lambda T: T.bot(a).use_item())
     S.at(15, lambda T: T.bot(a).use_item())
+    S.at(17, lambda T: T.bot(a).hotbar(2))
+    S.at(18, lambda T: T.bot(a).use_item())
+    S.at(19, lambda T: T.bot(a).hotbar(3))
+    S.at(20, lambda T: T.bot(a).use_item())
+    S.at(21, lambda T: T.bot(a).use_item())
     S.cmd("damage {bot:Sd} 3 minecraft:mob_attack by %s from %s" % (U(z), U(z)), tick=22)
     pairs = [(o, n_) for o, _ in objs for n_ in ("Sc", "Sd")]
     ps = probes(S, len(pairs))

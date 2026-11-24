@@ -433,16 +433,25 @@ impl Scoreboard {
             self.send_start_tracking(target, name);
         }
 
-        let je_display = CDisplayObjective::new(slot, obj_name_str.to_string());
-        let be_display = BSetDisplayObjective {
-            display_slot_name: slot_str.to_string(),
-            objective_name: obj_name_str.to_string(),
-            objective_display_name: display_name,
-            criteria_name: "dummy".to_string(),
-            sort_order: VarInt(0),
-        };
+        // vanilla sends the display packet of a cleared slot only while another slot still shows the previous objective
+        // (otherwise the objective just stops being tracked: the remove packet above is all that goes out)
+        let previous_still_shown = previous.as_deref().is_some_and(|previous| {
+            self.display_slots
+                .iter()
+                .any(|(other, name)| *other != slot && name == previous)
+        });
+        if objective_name.is_some() || previous_still_shown {
+            let je_display = CDisplayObjective::new(slot, obj_name_str.to_string());
+            let be_display = BSetDisplayObjective {
+                display_slot_name: slot_str.to_string(),
+                objective_name: obj_name_str.to_string(),
+                objective_display_name: display_name,
+                criteria_name: "dummy".to_string(),
+                sort_order: VarInt(0),
+            };
 
-        target.send_editioned(&je_display, &be_display);
+            target.send_editioned(&je_display, &be_display);
+        }
 
         if let Some(name) = objective_name {
             self.display_slots.insert(slot, name.to_string());
