@@ -1239,6 +1239,43 @@ impl TargetHitPredicate {
     }
 }
 
+/// Vanilla `KilledByArrowTrigger.TriggerInstance.matches`: the weapon predicate first, then every victim predicate against its
+/// own victim (each victim answers once), then the count of distinct victim types.
+#[must_use]
+pub fn killed_by_arrow_matches(
+    victims_pred: &[EntityPredicate],
+    unique_types: Option<&IntBounds>,
+    weapon_pred: Option<&ItemPredicate>,
+    victim_types: &[&str],
+    weapon: Option<&str>,
+) -> bool {
+    if let Some(pred) = weapon_pred
+        && !weapon.is_some_and(|w| pred.matches(w, 1, &[]))
+    {
+        return false;
+    }
+    let mut remaining: Vec<&str> = victim_types.to_vec();
+    for pred in victims_pred {
+        let Some(i) = remaining
+            .iter()
+            .position(|t| pred.matches(&format!("minecraft:{t}"), None, None))
+        else {
+            return false;
+        };
+        remaining.remove(i);
+    }
+    let unique = {
+        let mut seen: Vec<&str> = Vec::new();
+        for t in victim_types {
+            if !seen.contains(t) {
+                seen.push(t);
+            }
+        }
+        seen.len() as i64
+    };
+    unique_types.is_none_or(|b| b.matches(unique))
+}
+
 /// Strongly-typed beacon construction condition.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct BeaconPredicate {
@@ -1359,7 +1396,17 @@ pub enum CriterionConditions {
     InventoryChanged(InventoryChangedPredicate),
     Location(LocationPredicate),
     PlayerKilledEntity(EntityPredicate),
-    KilledByArrow,
+    /// `minecraft:killed_by_arrow`: every victim predicate needs its own distinct victim, `unique_entity_types` bounds the
+    /// number of distinct victim types, `fired_from_weapon` is an item predicate.
+    KilledByArrow {
+        victims: Vec<EntityPredicate>,
+        unique_types: Option<IntBounds>,
+        weapon: Option<ItemPredicate>,
+    },
+    /// `minecraft:any_block_use`: a consumed right click on any block (`location` conditions are not evaluated).
+    AnyBlockUse,
+    /// `minecraft:default_block_use`: a consumed block use without an item (`location` conditions are not evaluated).
+    DefaultBlockUse,
     ChangedDimension(DimensionPredicate),
     SleptInBed,
     ConsumeItem(ItemPredicate),
@@ -1709,7 +1756,28 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     patterns: vec![f.to_string()],
                 }),
             }),
-            AC::KilledByArrow => Self::KilledByArrow,
+            AC::KilledByArrow(k) => Self::KilledByArrow {
+                victims: k
+                    .victim_types
+                    .iter()
+                    .map(|t| EntityPredicate {
+                        entity_type: Some(TagOrIdMatcher {
+                            patterns: vec![(*t).to_string()],
+                        }),
+                        ..EntityPredicate::default()
+                    })
+                    .collect(),
+                unique_types: k.unique_entity_types.map(|n| IntBounds {
+                    min: Some(i64::from(n)),
+                    max: Some(i64::from(n)),
+                }),
+                weapon: k.weapon.map(|w| ItemPredicate {
+                    items: Some(TagOrIdMatcher {
+                        patterns: vec![w.to_string()],
+                    }),
+                    ..ItemPredicate::default()
+                }),
+            },
             AC::SleptInBed => Self::SleptInBed,
             AC::EntityKilledPlayer => Self::EntityKilledPlayer,
             AC::UsedEnderEye => Self::UsedEnderEye,
@@ -2017,7 +2085,17 @@ impl CriterionConditions {
             }
             "minecraft:location" => Self::Location(LocationPredicate::from_value(&val)),
             "minecraft:player_killed_entity" => Self::PlayerKilledEntity(parse_entity_pred(&val)),
-            "minecraft:killed_by_arrow" => Self::KilledByArrow,
+            "minecraft:killed_by_arrow" => Self::KilledByArrow {
+                victims: val
+                    .get("victims")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().map(parse_entity_pred).collect())
+                    .unwrap_or_default(),
+                unique_types: val.get("unique_entity_types").and_then(IntBounds::from_value),
+                weapon: val.get("fired_from_weapon").map(ItemPredicate::from_value),
+            },
+            "minecraft:any_block_use" => Self::AnyBlockUse,
+            "minecraft:default_block_use" => Self::DefaultBlockUse,
             "minecraft:changed_dimension" => {
                 Self::ChangedDimension(DimensionPredicate::from_value(&val))
             }

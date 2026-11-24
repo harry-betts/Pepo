@@ -7835,7 +7835,7 @@ impl Advancement {
         criteria_definitions: &[AdvancementCriterion {
             name: "two_birds",
             trigger: "minecraft:killed_by_arrow",
-            conditions: AdvancementCondition::KilledByArrow,
+            conditions: AdvancementCondition::KilledByArrow(KilledByArrowCondition { victim_types: &["minecraft:phantom", "minecraft:phantom"], unique_entity_types: None, weapon: Some("minecraft:crossbow") }),
         }],
     };
     pub const ADVENTURE_UNDER_LOCK_AND_KEY: &Self = &Self {
@@ -7970,7 +7970,7 @@ impl Advancement {
         criteria_definitions: &[AdvancementCriterion {
             name: "kill_pillager",
             trigger: "minecraft:killed_by_arrow",
-            conditions: AdvancementCondition::KilledByArrow,
+            conditions: AdvancementCondition::KilledByArrow(KilledByArrowCondition { victim_types: &["minecraft:pillager"], unique_entity_types: None, weapon: Some("minecraft:crossbow") }),
         }],
     };
     pub const END_KILL_DRAGON: &Self = &Self {
@@ -70634,7 +70634,7 @@ impl Advancement {
         criteria_definitions: &[AdvancementCriterion {
             name: "arbalistic",
             trigger: "minecraft:killed_by_arrow",
-            conditions: AdvancementCondition::KilledByArrow,
+            conditions: AdvancementCondition::KilledByArrow(KilledByArrowCondition { victim_types: &[], unique_entity_types: Some(5i32), weapon: Some("minecraft:crossbow") }),
         }],
     };
     pub const ADVENTURE_BLOWBACK: &Self = &Self {

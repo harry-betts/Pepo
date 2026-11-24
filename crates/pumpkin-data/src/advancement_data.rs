@@ -255,7 +255,7 @@ pub enum AdvancementCondition {
     ThrownItemPickedUpByPlayer(EntityCondition),
     ItemUsedOnBlock(&'static ItemUsedOnBlockCondition),
     Location(&'static LocationCondition),
-    KilledByArrow,
+    KilledByArrow(KilledByArrowCondition),
     SleptInBed,
     EntityKilledPlayer,
     UsedEnderEye,
@@ -420,6 +420,15 @@ pub struct DamageCondition {
     pub is_projectile: Option<bool>,
     pub dealt_min: Option<f64>,
     pub taken_min: Option<f64>,
+}
+
+/// `minecraft:killed_by_arrow`: the entity types (registry ids) every victim list must contain (one distinct victim each),
+/// the exact number of distinct victim types and the weapon item id the arrow was fired from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct KilledByArrowCondition {
+    pub victim_types: &'static [&'static str],
+    pub unique_entity_types: Option<i32>,
+    pub weapon: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]

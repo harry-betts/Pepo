@@ -70,6 +70,9 @@ pub struct ArrowEntity {
     pub last_block_pos: Arc<std::sync::RwLock<Option<BlockPos>>>,
     pub pierced_entities: Arc<RwLock<Vec<i32>>>,
     pub weapon: RwLock<Option<ItemStack>>,
+    /// Vanilla `piercedAndKilledEntities`: the registry names of the entity types a piercing arrow killed (created by the
+    /// first hit of an arrow with a pierce level).
+    pub pierced_and_killed: RwLock<Option<Vec<&'static str>>>,
 }
 
 impl ArrowEntity {
@@ -115,6 +118,7 @@ impl ArrowEntity {
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
             pierced_entities: Arc::new(RwLock::new(Vec::new())),
             weapon: RwLock::new(None),
+            pierced_and_killed: RwLock::new(None),
         }
     }
 
@@ -157,6 +161,7 @@ impl ArrowEntity {
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
             pierced_entities: Arc::new(RwLock::new(Vec::new())),
             weapon: RwLock::new(None),
+            pierced_and_killed: RwLock::new(None),
         }
     }
 
@@ -170,6 +175,49 @@ impl ArrowEntity {
         let mut arrow = Self::new_shot(entity, shooter, item_stack, pickup);
         arrow.weapon = RwLock::new(Some(weapon.copy_with_count(1)));
         arrow
+    }
+
+    /// Vanilla `AbstractArrow.onHitEntity` after a successful hurt: a piercing arrow keeps the list of the entities it
+    /// killed (created at its first hit), and `KILLED_BY_ARROW` fires for the owning player with that list, or with the
+    /// target alone when a plain arrow killed it.
+    fn record_killed_by_arrow(
+        &self,
+        world: &Arc<crate::world::World>,
+        target: &dyn crate::entity::EntityBase,
+        pierce: u8,
+    ) {
+        let dead = target.get_living_entity().map_or_else(
+            || !target.get_entity().is_alive(),
+            crate::entity::living::LivingEntity::is_dead_or_dying,
+        );
+        let type_name = target.get_entity().entity_type.resource_name;
+        let victims = {
+            let mut list = self
+                .pierced_and_killed
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if pierce > 0 && list.is_none() {
+                *list = Some(Vec::new());
+            }
+            if dead && let Some(list) = list.as_mut() {
+                list.push(type_name);
+            }
+            match list.as_ref() {
+                Some(list) => list.clone(),
+                None if dead => vec![type_name],
+                None => return,
+            }
+        };
+        if let Some(player) = self.owner.get_player(world) {
+            player.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::KilledByArrow {
+                    victims,
+                    weapon: self
+                        .get_weapon_item()
+                        .map(|w| w.item.registry_key.to_string()),
+                },
+            );
+        }
     }
 
     #[must_use]
@@ -934,14 +982,6 @@ impl EntityBase for ArrowEntity {
                         .on_projectile_hit(block, &world, self, &pos, state, &hit_pos, &server);
                 }
 
-                if block == &pumpkin_data::Block::TARGET
-                    && let Some(player) = self.owner.get_player(&world)
-                {
-                    player.trigger_advancement(
-                        crate::entity::player::advancement::trigger::AdvancementTrigger::Bullseye,
-                    );
-                }
-
                 // Stop the arrow with slight position offset backwards
                 // vanilla steps back by `Math.signum` of the motion on every axis (`signum(0.0)` is 0.0 in Java)
                 let velocity = entity.velocity.load();
@@ -1032,6 +1072,9 @@ impl EntityBase for ArrowEntity {
                         (target.get_living_entity(), owner_entity.as_deref())
                 {
                     victim.do_post_attack_thorns(target.as_ref(), shooter);
+                }
+                if damage_succeeded {
+                    self.record_killed_by_arrow(&world, target.as_ref(), pierce);
                 }
                 if is_enderman && !damage_succeeded {
                     self.has_hit.store(false, Ordering::Relaxed);

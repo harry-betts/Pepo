@@ -114,7 +114,7 @@ impl JavaClient {
 
         // Code based on the java class ServerPlayerInteractionManager
         if !(sneaking && (!held_item_empty || !off_hand_item_empty)) {
-            let result = Self::call_use_item_on(
+            let (result, via_default_use) = Self::call_use_item_on(
                 player,
                 &position,
                 &cursor_pos,
@@ -155,14 +155,22 @@ impl JavaClient {
 
                 let biome = Some(world.get_biome(&position).registry_id.to_string());
 
+                // vanilla fires `ITEM_USED_ON_BLOCK` for a consumed `useItemOn` (the default block use of an empty
+                // hand fires `DEFAULT_BLOCK_USE` instead, in `call_use_item_on`)
+                if !via_default_use {
+                    player.trigger_advancement(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::ItemUsedOnBlock {
+                            block_id: format!("minecraft:{}", block.name),
+                            item_id: before.item.registry_key.to_string(),
+                            state,
+                            smokey: Some(is_smokey),
+                            biome,
+                        },
+                    );
+                }
+                // vanilla `handleUseItemOn`: a consumed use fires `ANY_BLOCK_USE`
                 player.trigger_advancement(
-                    crate::entity::player::advancement::trigger::AdvancementTrigger::ItemUsedOnBlock {
-                        block_id: format!("minecraft:{}", block.name),
-                        item_id: before.item.registry_key.to_string(),
-                        state,
-                        smokey: Some(is_smokey),
-                        biome,
-                    },
+                    crate::entity::player::advancement::trigger::AdvancementTrigger::AnyBlockUse,
                 );
 
                 if matches!(result, BlockActionResult::SuccessServer) {
@@ -218,6 +226,12 @@ impl JavaClient {
         }
 
         let after = item.clone();
+
+        if item_result.consumes_action() || should_try_decrement || !item.are_equal(&before) {
+            player.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::AnyBlockUse,
+            );
+        }
 
         if item_result.consumes_action() || !item.are_equal(&before) {
             let state = pumpkin_data::block_properties::CopperBulbLikeProperties::handles_block_id(
@@ -315,7 +329,7 @@ impl JavaClient {
         world: &Arc<World>,
         block: &Block,
         server: &Arc<Server>,
-    ) -> BlockActionResult {
+    ) -> (BlockActionResult, bool) {
         let result = server.block_registry.use_with_item(
             block,
             player,
@@ -331,8 +345,7 @@ impl JavaClient {
         );
 
         if result.consumes_action() {
-            // TODO: Trigger ITEM_USED_ON_BLOCK Criteria
-            return result;
+            return (result, false);
         }
 
         if matches!(result, BlockActionResult::PassToDefaultBlockAction) {
@@ -349,12 +362,18 @@ impl JavaClient {
             );
 
             if result.consumes_action() {
-                // TODO: Trigger DEFAULT_BLOCK_USE Criteria
-                return result;
+                // vanilla `ServerPlayerGameMode.useItemOn`: `DEFAULT_BLOCK_USE` for a consumed use without an item
+                // (main hand only)
+                if *equipment_slot == EquipmentSlot::MAIN_HAND {
+                    player.trigger_advancement(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::DefaultBlockUse,
+                    );
+                }
+                return (result, true);
             }
         }
 
-        BlockActionResult::Pass
+        (BlockActionResult::Pass, false)
     }
 
     fn run_is_block_place(
