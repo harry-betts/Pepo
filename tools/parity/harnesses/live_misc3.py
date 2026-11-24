@@ -346,7 +346,8 @@ def m3_merchant_sync(S):
     S.record(bot, "Inventory", mode="final")
     S.record(v, "Xp", "Offers", mode="final")
     S.watch(bot, None, "slot.36", "slot.37", mode="final", events=("merchant_offers", "set_experience"), event_shift=1,
-            event_ignore=("level", "progress", "total"))   # presence, count and tick of the xp packets are compared; the amount is the random 3..6 xp orb of the trade (D1)
+            event_ignore=("level", "progress", "total"),
+            event_known=("set_experience", "B55: Pumpkin sends set_experience packets vanilla does not (a zero-xp resync at the trade take, tick 10) and its orb pickups come at other ticks; the orb flight is random (D1) but the extra resync is a real difference"))   # presence, count and tick of the xp packets are compared; the amount is the random 3..6 xp orb of the trade (D1)
 
 
 # ------------------------------------------------------------------------------------------------ game systems
