@@ -220,6 +220,7 @@
   "MOB-14d": "verified 2026-11-24 (mobs agent, warden port): roar and sonic boom traces",
   "ENTITY-18": "verified 2026-11-24 (mobs agent): support (101 tick check, overlap, wall removal, fence post), interaction (rotate, remove item, break, fixed, invisible, painting), placement (wall, floor, ceiling, non solid, overlap, glow frame, painting) compared per tick",
   "MOB-14c": "verified 2026-11-24 (mobs agent): sensor -> shrieker -> warnings -> warden emerge/sniff, dig on bare summon, per tick",
-  "MOB-14g": "verified 2026-11-24 (mobs agent): sensor -> shrieker -> warnings -> warden emerge/sniff, dig on bare summon, per tick"
+  "MOB-14g": "verified 2026-11-24 (mobs agent): sensor -> shrieker -> warnings -> warden emerge/sniff, dig on bare summon, per tick",
+  "ENTITY-07": "verified 2026-11-24 (mobs agent): breeding zoo (19 types), feeding zoo (13 types, adult + baby), passive AI headline (panic, tempt, follow parent)"
  }
 }
