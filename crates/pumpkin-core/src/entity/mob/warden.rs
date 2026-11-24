@@ -411,7 +411,8 @@ fn set_disturbance_location(mob: &dyn Mob, state: &WardenState, pos: BlockPos) {
 }
 
 const DIGGING_DURATION: i32 = 102;
-const SNIFFING_DURATION: i32 = 84;
+/// `Sniffing(83.2 -> 84)`: pose SNIFFING lasts 86 ticks as seen by a client (measured after a shrieker summon).
+const SNIFFING_DURATION: i32 = 86;
 const DIGGING_COOLDOWN: i32 = 1200;
 
 /// Vanilla `Digging` behaviour (DIG activity): without a target, once the dig cooldown ran out, the warden digs into
@@ -929,6 +930,15 @@ impl Goal for EmergeGoal {
 
     fn start(&mut self, mob: &dyn Mob) {
         mob.get_mob_entity().steered().navigator().stop();
+        // vanilla `Emerging.start`: the emerge sound
+        let entity = mob.get_entity();
+        entity.world.load().play_sound_fine(
+            Sound::EntityWardenEmerge,
+            SoundCategory::Hostile,
+            &entity.pos.load(),
+            5.0,
+            1.0,
+        );
     }
 
     fn stop(&mut self, mob: &dyn Mob) {

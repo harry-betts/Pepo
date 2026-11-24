@@ -188,8 +188,10 @@ def mob14g_shrieker_summons_warden_trace(S):
         X, Y, Z = S.abs(x, -1, z)
         S.at(10 + i * 40, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5),
                                                       T.bot(bot).use_item_on(X, Y, Z, face=1)))
-    S.watch(bot, None, "effects.darkness", events=("sound",), event_shift=3, **SND)
-    S.watch(bot, "warden#1", "present", "meta.DATA_POSE")
+    # the bot's block placement lands one tick apart between the servers (D2: client driven), which moves the whole chain
+    S.watch(bot, None, "effects.darkness", mode="shift", shift=2, events=("sound",), event_shift=3, event_known=WARDEN_EV, **SND)
+    S.watch(bot, "warden#1", "present", mode="shift", shift=2)
+    S.watch(bot, "warden#1", "meta.DATA_POSE", mode="shift", shift=2)
 
 
 def mob25c_armadillo(S):
