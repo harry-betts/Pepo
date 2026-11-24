@@ -217,6 +217,7 @@
   "MOB-24c": "verified 2026-11-24 (mobs agent)",
   "MOB-14a": "verified 2026-11-24 (mobs agent, warden port): vibration listener ported, trace + filters (sneaking, wool occlusion) compared",
   "MOB-14b": "verified 2026-11-24 (mobs agent, warden port): anger from hits / vibrations / sniffing / roar, dig on bare summon, darkness pulse (L2 trace)",
-  "MOB-14d": "verified 2026-11-24 (mobs agent, warden port): roar and sonic boom traces"
+  "MOB-14d": "verified 2026-11-24 (mobs agent, warden port): roar and sonic boom traces",
+  "ENTITY-18": "verified 2026-11-24 (mobs agent): support (101 tick check, overlap, wall removal, fence post), interaction (rotate, remove item, break, fixed, invisible, painting), placement (wall, floor, ceiling, non solid, overlap, glow frame, painting) compared per tick"
  }
 }

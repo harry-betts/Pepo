@@ -111,6 +111,7 @@ impl ItemFrameEntity {
         let index = facing.to_index();
         self.facing.store(index, Ordering::Relaxed);
         self.entity.data.store(i32::from(index), Ordering::Relaxed);
+        super::set_hanging_rotation(&self.entity, index);
     }
 
     pub fn get_item(&self) -> ItemStack {
@@ -232,7 +233,7 @@ impl ItemFrameEntity {
     }
 
     /// The block it hangs on must still be solid (or a repeater/comparator for wall frames).
-    fn survives(&self) -> bool {
+    pub(crate) fn survives(&self) -> bool {
         let facing = self.get_facing();
         let world = self.entity.world.load();
         let pos = self.entity.block_pos.load();

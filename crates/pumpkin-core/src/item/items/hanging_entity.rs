@@ -117,6 +117,11 @@ impl ItemBehaviour for HangingEntityItem {
             let entity = Entity::new(world.clone(), frame_pos, entity_type);
             let frame = ItemFrameEntity::new(entity);
             frame.set_facing(face);
+            // vanilla `HangingEntityItem.useOn`: `if (!hangingEntity.survives()) return CONSUME`: an overlapping hanging entity
+            // refuses the placement
+            if !frame.survives() {
+                return BlockActionResult::Consume;
+            }
             let sound = frame.get_place_sound();
             let frame_arc = Arc::new(frame);
             world.play_sound(sound, SoundCategory::Blocks, &frame_pos);
