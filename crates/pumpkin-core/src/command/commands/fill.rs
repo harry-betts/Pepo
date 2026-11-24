@@ -340,6 +340,26 @@ fn fill_blocks(
             {
                 world.on_block_placed(&pos, new_block, new_id, old_id, false);
             }
+            // vanilla `BlockInput.place` (flags 2|256, no UPDATE_KNOWN_SHAPE) first runs `Block.updateFromNeighbourShapes` on the
+            // placed state: it connects fences / panes and lets blocks schedule their ticks (a dry coral block, a fluid-sensitive
+            // plant). A state written with explicit properties keeps them (`overwriteWithDefinedProperties`), so it is only
+            // run for its side effects.
+            let mut new_id = new_id;
+            if world.get_block_state_id(&pos) == new_id {
+                let updated = world.update_from_neighbor_shapes(new_id, &pos);
+                if target_state.is_none()
+                    && updated != new_id
+                    && !pumpkin_data::block_properties::is_air(updated)
+                    && world.get_block_state_id(&pos) == new_id
+                {
+                    world.set_block_state(
+                        &pos,
+                        updated,
+                        BlockFlags::NOTIFY_LISTENERS | BlockFlags::FORCE_STATE,
+                    );
+                    new_id = updated;
+                }
+            }
             // vanilla `fill` places with flags 2|256 (no UPDATE_KNOWN_SHAPE): every placed block runs the shape updates of
             // `Level.setBlock` (neighbours such as portals, torches or fences re-validate themselves)
             if old_id != new_id && world.get_block_state_id(&pos) == new_id {

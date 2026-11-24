@@ -466,7 +466,7 @@ def probe_b16_snowflow(S):
 # ------------------------------------------------------------------------------------------------ ENCH-03 (audit of the lure group)
 def ench03_lure_distribution(S):
     """ENCH-03: lure, as a distribution check that cannot pass vacuously. Twelve bots with a lure V + luck of the sea III rod and twelve
-    with a plain rod cast into a water strip at tick 5 and reel in once each, at ticks 40 + 7k (k = 0..11, 40..117). A plain rod
+    with a plain rod cast (pitch 20, the hook lands 5..8 blocks away in the pond) at tick 5 and reel in once each, at ticks 40 + 7k (k = 0..11, 40..117). A plain rod
     cannot bite before tick 5 + 100 (lure wait `nextInt(100, 600)`) + 20 (hook wait `nextInt(20, 80)`) = 125, so the plain group
     catches nothing on both servers (exact, no random draw can change that). A lure V rod waits `nextInt(100, 600) - 500`
     (0..100 ticks) + 20..80 and bites for `nextInt(20, 40)` ticks: each lure bot catches with about 25 % (D1), so the group
