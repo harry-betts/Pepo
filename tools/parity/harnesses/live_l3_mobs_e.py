@@ -106,7 +106,7 @@ def mob_sun_burn_rain(S):
         z = 30
         h = S.summon(t, cx + 0.5, 0 if t != "phantom" else 1, z + 0.5, f"{NOAI},IsImmuneToZombification:1b", tick=30,
                      label=f"sr_{t}_{S.idx}")
-        S.record(h, "Fire", mode="changed")
+        S.record(h, "Fire", window=(31, 145))
         X, Y, Z = S.abs(cx, 0, z)
         for tk in (80, 140):
             for tag, nm in (("-1s", "m1"), ("0s", "z0")):
