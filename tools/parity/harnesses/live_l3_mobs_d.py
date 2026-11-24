@@ -250,7 +250,7 @@ def mob29_death_zoo(S):
         n = S.summon(t, cx + 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{eq}" + (("," + extra) if extra else ""))
         S.cmd(f"damage {dash(m)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
         S.cmd(f"kill {dash(n)}", tick=6)
-        S.watch(b, None, "xp", mode="final")   # the orbs split into 1/2/2 pieces that arrive in a random order (D1): the total is compared
+        S.watch(b, None, "xp", mode="final", tol=1e-6)   # the orbs split into 1/2/2 pieces that arrive in a random order (D1): the total is compared
         for item, tag in (("iron_sword", "sw"), ("iron_helmet", "hl")):
             pr = probe(S, f"{tag}{i}", x=-14.5 + (i % 8))
             X0, Y0, Z0 = S.abs(cx - 2, 0, cz - 3)
