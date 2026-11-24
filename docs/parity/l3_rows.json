@@ -214,6 +214,9 @@
   "MOB-06e": "verified 2026-11-24 (mobs agent)",
   "MOB-25c": "verified 2026-11-24 (mobs agent)",
   "MOB-24b": "verified 2026-11-24 (mobs agent)",
-  "MOB-24c": "verified 2026-11-24 (mobs agent)"
+  "MOB-24c": "verified 2026-11-24 (mobs agent)",
+  "MOB-14a": "verified 2026-11-24 (mobs agent, warden port): vibration listener ported, trace + filters (sneaking, wool occlusion) compared",
+  "MOB-14b": "verified 2026-11-24 (mobs agent, warden port): anger from hits / vibrations / sniffing / roar, dig on bare summon, darkness pulse (L2 trace)",
+  "MOB-14d": "verified 2026-11-24 (mobs agent, warden port): roar and sonic boom traces"
  }
 }
