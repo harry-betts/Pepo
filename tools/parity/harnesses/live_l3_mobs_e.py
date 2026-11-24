@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_lib as L  # noqa: E402
+from live_mobs import uuid_ints  # noqa: E402
 from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, give, hit, lanes, poke, tough, watcher)  # noqa: E402,F401
 
 NAME = "live_l3_mobs_e"
@@ -402,33 +403,32 @@ def mob24a_iron_golem_targets_zoo(S):
 
 
 def mob24a_golem_defends_villager(S):
-    """MOB-24a: village defence: (0) a village iron golem (not player created) beside a villager that a survival bot hits (tick 5): the golem
-    targets the bot (`@target` ever) and hurts it (health ever, resistance), (1) a player-created golem does the same (defends villagers
-    too), (2) the same hit with no golem near: nothing, (3) a golem beside a villager nobody hits and a bot standing by: a village golem
-    ignores a player with a clean reputation (no target, no damage), (4) a golem and a zombie attacking (the zombie is attacked: `Health`
-    of a 4 health zombie ever drops)."""
-    S.rules(difficulty="normal", time=DAY)
+    """MOB-24a: village defence by reputation: a villager whose `Gossips` hold `major_negative` for the bot (value 25: reputation -125, below
+    the golem's -100 limit) beside (0) a village iron golem: the golem targets the bot (`@target` ever) and hurts it (health ever), (1)
+    the same with value 10 (reputation -50: tolerated), (2) a player-created golem (defends the same way), (3) a village golem and a
+    villager with no gossip (nothing), (4) a player-created golem and a zombie with 4 health at night: the golem kills the zombie
+    (`@target` and `Health` sequences, the swing timing is random: D1, only the end state: the zombie is gone and the golem's target
+    ended)."""
+    S.rules(difficulty="normal", time=NIGHT)
     cs = lanes(S, 5, spacing=10, z1=14)
     imm = f"{P},{FACE}"
     bots = []
     for i in range(5):
         b = S.bot(f"Gd{i}", cs[i] + 0.5, 0, 0.5, yaw=0)
-        tough(S, [b], amp=4)
+        tough(S, [b], amp=1)
         bots.append(b)
-    for i, created in ((0, False), (1, True), (3, False)):
-        v = S.summon("villager", cs[i] + 0.5, 0, 3.5, f"{P},NoAI:1b,Silent:1b,Health:1000f", label=f"gv_v{i}_{S.idx}")
+    spec = [(0, 25, False), (1, 10, False), (2, 25, True), (3, 0, False)]
+    for i, val, created in spec:
+        gos = f'Gossips:[{{Type:"major_negative",Target:{uuid_ints(bots[i])},Value:{val}}}],' if val else ""
+        S.summon("villager", cs[i] + 0.5, 0, 2.0, f"{P},{gos}NoAI:1b,Silent:1b", label=f"gv_v{i}_{S.idx}")
         g = S.summon("iron_golem", cs[i] + 2.5, 0, 5.5, f"{imm}{',PlayerCreated:1b' if created else ''}", label=f"gv_g{i}_{S.idx}")
         S.record(g, "@target", mode="ever")
-        if i in (0, 1):
-            hit(S, bots[i], v, 5)
         S.watch(bots[i], None, "health", mode="ever")
-    S.summon("villager", cs[2] + 0.5, 0, 3.5, f"{P},NoAI:1b,Silent:1b,Health:1000f", label=f"gv_v2_{S.idx}")
-    hit(S, bots[2], S.summon("villager", cs[2] + 0.5, 0, 3.5, f"{P},NoAI:1b,Silent:1b,Health:1000f", label=f"gv_v2b_{S.idx}"), 5)
-    S.watch(bots[2], None, "health", mode="ever")
     g4 = S.summon("iron_golem", cs[4] + 2.5, 0, 5.5, f"{imm},PlayerCreated:1b", label=f"gv_g4_{S.idx}")
     z = S.summon("zombie", cs[4] + 0.5, 0, 6.5, f"{P},NoAI:1b,Silent:1b,Health:4f", label=f"gv_z4_{S.idx}")
     S.record(g4, "@target", mode="ever")
-    S.record(z, "Health", mode="final")
+    S.record(g4, "@target", window=(80, 120))
+    S.record(z, "Health", window=(80, 120))
 
 
 def mob23_hive_rain(S):
@@ -618,7 +618,7 @@ SCENARIOS = [
     ("mob08e_piglin_hunts_hoglin_ensemble", mob08e_piglin_hunts_hoglin_ensemble, 505),
     ("mob30_brain_memory_zoo", mob30_brain_memory_zoo, 60),
     ("mob24a_iron_golem_targets_zoo", mob24a_iron_golem_targets_zoo, 155),
-    ("mob24a_golem_defends_villager", mob24a_golem_defends_villager, 120),
+    ("mob24a_golem_defends_villager", mob24a_golem_defends_villager, 160),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
