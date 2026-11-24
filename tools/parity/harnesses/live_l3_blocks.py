@@ -282,7 +282,7 @@ def l3_block06l_coral_dry(S):
 
 
 def probe_coral_block_schedule(S):
-    """PROBE BLOCK-06l (coral block): which placement path schedules the death tick of a dry coral block? Variants, 5 blocks apart:
+    """PROBE (dry coral block): which placement path schedules the death tick of a dry coral block? Variants, 5 blocks apart:
     A `setblock` at tick 2; B `setblock` at tick 2 and a stone `setblock` next to it at tick 3; C `fill` of 1 block at tick 2;
     D placed in setup (before tick 0) and a stone next to it in setup; E setup only. `LIVE_SHOWALL=1` shows the death ticks
     (vanilla: 60..100 ticks after the schedule)."""
