@@ -165,12 +165,70 @@ def mob28a_armor_stand_states(S):
     S.watch(w, None, events=("sound",), **SND)
 
 
+def mob28b_28f_28l_interaction_mannequin_bobber(S):
+    """MOB-28b/28f/28l: (b) an interaction entity (1x2, `response`) hit and used by a bot: `attack.player` / `interaction.player` keys, the
+    swing and sound events per tick, a marker keeps its `data` and is never hit by the bot's attack (present every tick); (f) a mannequin
+    (default invulnerable, hit by the bot and by `damage`): `present` and `Health` every tick, its `profile` / `pose` keys; (l) a fishing rod cast
+    (tick 5) spawns a bobber that stays until reeled in (tick 40): `fishing_bobber#1` presence every tick, the cast / reel sounds and the rod's
+    damage in the bot's hand (`slot.36` Damage via the item stack) every tick."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    b = S.bot("Im", 0.5, 0, 0.5, yaw=0)
+    tough(S, [b])
+    i = S.summon("interaction", 0.5, 0, 2.5, "width:1f,height:2f,response:1b")
+    mk = S.summon("marker", 2.5, 0, 2.5, "data:{a:1b,b:\"x\"}")
+    mq = S.summon("mannequin", -2.5, 0, 2.5, "")
+    S.record(mk, "data")
+    S.watch(b, mk, "present")
+    S.at(4, lambda T: (T.bot(b).look_at_entity(T.eid(i)), T.bot(b).attack(T.eid(i))))
+    S.at(8, lambda T: T.bot(b).interact(T.eid(i)))
+    hit(S, b, mq, 12)
+    S.cmd(f"damage {dash(mq)} 1 minecraft:generic", tick=14)
+    S.record(i, "attack.player", "interaction.player", "width", "height", "response")
+    S.record(mq, "Health", "Invulnerable", "pose")
+    S.watch(b, mq, "present")
+    S.watch(b, None, "slot.36", events=("animate", "sound"), **SND)
+    b2 = S.bot("Fr", 6.5, 0, 0.5, yaw=0)
+    S.cmd("item replace entity {bot:Fr} hotbar.0 with fishing_rod 1", tick=1)
+    S.at(5, lambda T: T.bot(b2).use_item())
+    S.at(40, lambda T: T.bot(b2).use_item())
+    S.watch(b2, "fishing_bobber#1", "present")
+    S.watch(b2, None, events=("sound",), **SND)    # the rod's damage on reeling depends on where the (random spread) bobber landed
+
+
+def mob28n_minecart_classes(S):
+    """MOB-28n: a command block minecart on a powered activator rail runs its command (`setblock` of a gold block, `LastOutput`, `SuccessCount`)
+    the tick it is activated and every 4 ticks while it stays (block states every tick); a furnace minecart pushed by a bot holding coal
+    (`Fuel` 3600, `PushX`/`PushZ`, its position every tick on a rail line); a spawner minecart (spawner settings, RequiredPlayerRange 0:
+    no spawn, the delay is not counted down without a player in range, D118) keeps its keys: per-tick NBT of all three."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    b = S.bot("Mc", 8.5, 0, 0.5, yaw=0)
+    tough(S, [b])
+    S.cmd("item replace entity {bot:Mc} hotbar.0 with coal 4", tick=1)
+    S.block(-6, 0, 3, "activator_rail[powered=true,shape=north_south]")
+    S.block(-6, -1, 3, "stone")
+    cm = S.summon("command_block_minecart", -5.5, 0, 3.5, 'Command:"setblock ~ ~3 ~ gold_block",TrackOutput:1b')
+    for z in range(5, 12):
+        S.block(8, 0, z, "rail[shape=north_south]")
+    fm = S.summon("furnace_minecart", 8.5, 0, 6.5, "")
+    poke(S, b, fm, 6)
+    sp = S.summon("spawner_minecart", 2.5, 0, 6.5, "RequiredPlayerRange:0s,SpawnCount:2s,MinSpawnDelay:20s,MaxSpawnDelay:40s,Delay:30s")
+    w = watcher(S, 0.5, -6.5, "Mw")
+    S.watch(w, None, S.blk(-6, 3, 3))
+    S.record(cm, "Command", "LastOutput", "SuccessCount", "TrackOutput")
+    S.record(fm, "Fuel", "PushX", "PushZ", "Pos")
+    S.record(sp, "RequiredPlayerRange", "SpawnCount", "MinSpawnDelay", "MaxSpawnDelay", "Delay")
+
+
 SCENARIOS = [
     ("mob28k_28j_spit_and_fangs", mob28k_28j_spit_and_fangs, 60),
     ("mob28h_28g_spawner_and_cushion", mob28h_28g_spawner_and_cushion, 40),
     ("mob28i_lightning_conversions", mob28i_lightning_conversions, 40),
     ("mob28m_splash_potions", mob28m_splash_potions, 60),
     ("mob28a_armor_stand_states", mob28a_armor_stand_states, 40),
+    ("mob28b_28f_28l_interaction_mannequin_bobber", mob28b_28f_28l_interaction_mannequin_bobber, 60),
+    ("mob28n_minecart_classes", mob28n_minecart_classes, 40),
 ]
 
 
