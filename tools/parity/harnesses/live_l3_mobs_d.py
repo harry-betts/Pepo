@@ -231,10 +231,9 @@ DEATH = [("zombie", ""), ("zombie", "IsBaby:1b"), ("husk", ""), ("drowned", ""),
 
 
 def mob29_death_zoo(S):
-    """MOB-29c/29d/29f/29h: per type a NoAI mob in its own bay with a survival bot beside it: the mob holds an iron sword / wears an iron
-    helmet (`drop_chances` 2.0 = always dropped, also without a player kill) and is killed by the bot at tick 4 (`damage ... player_attack by`,
-    a player kill: experience orbs): the bot's experience every tick (the orb value of the type), the number of iron sword / iron helmet
-    item entities in the bay at tick 40, and a second mob of the same type killed by `/kill` (no player: no experience orbs)."""
+    """MOB-29f/29h: per type a NoAI mob in its own bay with a survival bot beside it: the mob holds an iron sword / wears an iron
+    helmet (`drop_chances` 2.0: the drops are compared in the drop chance zoo) and is killed by the bot at tick 4 (`damage ... player_attack by`,
+    a player kill: experience orbs): the bot's experience total at the end (the orb value of the type), and a second mob of the same type killed by `/kill` (no player: no experience orbs)."""
     S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-64, -64, 64, 64)
     S.fill(-60, -1, -4, 60, -1, 60, "stone")
@@ -251,11 +250,6 @@ def mob29_death_zoo(S):
         S.cmd(f"damage {dash(m)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
         S.cmd(f"kill {dash(n)}", tick=6)
         S.watch(b, None, "xp", mode="final", tol=1e-6)   # the orbs split into 1/2/2 pieces that arrive in a random order (D1): the total is compared
-        for item, tag in (("iron_sword", "sw"), ("iron_helmet", "hl")):
-            pr = probe(S, f"{tag}{i}", x=-14.5 + (i % 8))
-            X0, Y0, Z0 = S.abs(cx - 2, 0, cz - 3)
-            S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,nbt={{Item:{{id:\"minecraft:{item}\"}}}},x={X0},y={Y0},z={Z0},dx=5,dy=5,dz=7]", tick=40)
-            S.record(pr, "AbsorptionAmount", window=(40, 40))
 
 
 def mob29d_drop_chance_zoo(S):
