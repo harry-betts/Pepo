@@ -308,7 +308,9 @@ impl SnifferEntity {
         }
     }
 
-    pub fn spawn_child_from_breeding(&self, partner: &dyn EntityBase) {
+    /// Vanilla `Sniffer.spawnChildFromBreeding`: the parents drop a sniffer egg item (no baby); the cooldowns and the
+    /// experience are the breed goal's.
+    fn drop_egg_after_breeding(&self) {
         let entity = self.get_entity();
         let world = entity.world.load();
         let pos = entity.pos.load();
@@ -319,13 +321,6 @@ impl SnifferEntity {
         world.spawn_entity_non_save(egg_arc as Arc<dyn EntityBase>);
 
         world.play_sound(Sound::BlockSnifferEggPlop, SoundCategory::Neutral, &pos);
-
-        self.mob_entity.reset_love_ticks();
-        self.mob_entity
-            .breeding_cooldown
-            .store(6000, Ordering::Relaxed);
-        partner.reset_love();
-        partner.set_breeding_cooldown(6000);
     }
 }
 
@@ -344,6 +339,14 @@ impl AgeableMob for SnifferEntity {
 }
 
 impl Animal for SnifferEntity {
+    fn spawns_offspring(&self) -> bool {
+        false
+    }
+
+    fn on_bred_without_offspring(&self, _brain: Option<&mut crate::entity::ai::brain::BrainState>) {
+        self.drop_egg_after_breeding();
+    }
+
     fn play_eating_sound(&self) {
         let pitch = 0.8 + self.get_random().random::<f32>() * 0.4;
         self.play_entity_sound(Sound::EntitySnifferEat, 1.0, pitch);
