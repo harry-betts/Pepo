@@ -687,7 +687,7 @@ def cmd09d_feedback_texts(S):
         "recipe give @s minecraft:no_such_recipe",
         "gamemode creative", "gamemode creative", "gamemode survival", "gamemode no_mode", "gamemode spectator @a[name=nobody]",
         "difficulty", "difficulty normal", "difficulty hard", "difficulty normal", "difficulty no_such",
-        "time query daytime", "time query gametime", "time add 10", "time set 18000", "time set no_such",
+        "time query daytime", "time query day", "time add 10", "time set 18000", "time set no_such",
         "weather clear", "weather rain 100", "weather clear", "list", "list uuids",
     ]
     for i, c in enumerate(seq):
