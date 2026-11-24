@@ -202,7 +202,7 @@ def game11e_rule_effects(S):
 
 def game11f_more_rule_effects(S):
     """GAME-11 (effects, part 2, switched at run time): `pvp` (a bot hits another bot at full cooldown with the rule off, then on: the victim's health
-    per tick), `drowning_damage` (a NoAI pig with no air in a water cell, rule off then on: health; `freeze_damage` of a mob in powder snow is an open
+    per tick), `drowning_damage` (a NoAI pig with no air in a water cell, rule off then on: health; `freeze_damage` of a mob in powder snow: see game11g)
     difference, L3_BLOCKERS B51), `lava_source_conversion` and `water_source_conversion` (two sources with a gap fed by a third: the gap becomes a source or not), `projectiles_can_break_blocks`
     (an arrow into a decorated pot: broken or not), `spawner_blocks_enabled` (a pig spawner with delay 1 near a bot: any pig at all, switched on at tick 60),
     `ender_pearls_vanish_on_death` (a pearl owned by a bot that dies: gone or kept) and `mob_griefing` (a primed creeper next to stone: any block lost).
@@ -290,13 +290,34 @@ def game11f_more_rule_effects(S):
     S.watch(a, None, events=("system_chat",))
 
 
+def game11g_freeze_damage(S):
+    """GAME-11 (`freeze_damage`): NoAI pigs standing in powder snow (3 ticks to the first frozen tick, fully frozen after 140, then one point every
+    40 ticks), one with the rule off for the whole run and one with the rule on (vanilla only gates the damage of PLAYERS with the rule, a mob
+    freezes either way), and a bot in the snow with the rule switched at run time. Health of every pig per tick."""
+    S.rules(**{**RULES, "time": 6000, "freeze_damage": False})
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-12, -1, -6, 12, -1, 10, "stone")
+    pigs = []
+    for i in range(2):
+        x = -6 + 6 * i
+        S.fill(x - 1, 0, 3, x + 1, 2, 5, "stone")
+        S.fill(x, 0, 4, x, 2, 4, "powder_snow")
+        pigs.append(S.summon("pig", x + 0.5, 0.01, 4.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b", tick=3))
+    # the rule is switched on after the first damage tick (162)
+    S.cmd("gamerule freeze_damage true", tick=190)
+    for pig in pigs:
+        S.record(pig, "Health", "TicksFrozen", tol=0.01)
+    S.watch(S.bot("Gf", 0.5, 0, 0.5, yaw=0), None, "health")
+
+
 def _ints_g(h):
     return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16))
                     for i in range(0, 32, 8))
 
 
 SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_LIST) + 9 + 4), ("game11e_rule_effects", game11e_rule_effects, 152),
-             ("game11f_more_rule_effects", game11f_more_rule_effects, 112)]
+             ("game11f_more_rule_effects", game11f_more_rule_effects, 112),
+             ("game11g_freeze_damage", game11g_freeze_damage, 260)]
 
 
 def run(lab, fresh=False, show=8):
