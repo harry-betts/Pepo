@@ -314,14 +314,14 @@ def mob08g_piglin_weapons_lanes(S):
 
 def mob08e_piglin_hunts_hoglin_ensemble(S):
     """MOB-08e: piglins hunt hoglins, as an ensemble (the hunt starts from a random brain pick, D1): six closed pens each with an adult
-    piglin and an adult hoglin, six pens each with an adult piglin and a baby hoglin (day, normal, `IsImmuneToZombification`): a per-pen
+    piglin and an adult hoglin, six pens each with an adult piglin and a baby hoglin (hoglin Health 2 so one hit kills; day, normal, `IsImmuneToZombification`): a per-pen
     latch (a command run every tick) records when the pen's hoglin is gone; one probe per variant says whether any pen of that variant
     lost its hoglin within 500 ticks (and whether any piglin ended up dead), compared at tick 500."""
     S.rules(difficulty="normal", time=DAY)
     S.extent = (-64, -64, 64, 64)
     S.fill(-60, -1, -4, 60, -1, 70, "stone")
     imm = f"{P},IsImmuneToZombification:1b"
-    for var, hog_extra in (("adult", ""), ("baby", ",Age:-24000")):
+    for var, hog_extra in (("adult", ",Health:2f"), ("baby", ",Age:-24000,Health:2f")):
         latches = []
         for k in range(6):
             cx = -45 + 16 * k + (0 if var == "adult" else 0)
