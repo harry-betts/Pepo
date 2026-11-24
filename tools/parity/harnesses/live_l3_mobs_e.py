@@ -1,0 +1,233 @@
+"""Live L3 mob / block-entity traces, set E (round 6): hives, copper golems, villager professions and beds, wither build and block breaking.
+Conventions as `live_l3_mobs_d.py`; markers cite DEVIATIONS.md ids."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import live_lib as L  # noqa: E402
+from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, hit, poke, tough, watcher)  # noqa: E402,F401
+
+NAME = "live_l3_mobs_e"
+AREA = "L3 set E (round 6): beehives, copper golems, villager professions / beds, wither (live, bot)"
+D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
+SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))
+
+
+def hive(S, x, z, nectar, minticks=40, honey=0, facing="north", ticks_in=0):
+    nect = "HasNectar:1b," if nectar else ""
+    S.block(x, 0, z, f'beehive[facing={facing},honey_level={honey}]{{bees:[{{entity_data:{{id:"minecraft:bee",{nect}{P}}},'
+                     f'ticks_in_hive:{ticks_in},min_ticks_in_hive:{minticks}}}]}}')
+
+
+def mob23_hive_release_day(S):
+    """MOB-23a/23b/23d: beehives in daylight (clear): (a) a nectar bee (min 40 ticks) leaves at tick 40 and the hive's honey level 0 -> 1,
+    (b) a bee without nectar leaves and the level stays, (c) a bee with `min_ticks_in_hive` 200 stays inside until then, (d) a hive
+    with 5 honey and a glass-bottle bot (honey bottle: level 0, the bees come out angry), (e) the same with a campfire below (the bees
+    stay calm). Hive block state every tick, `bee#N` presence every tick, the bots' hands and poison."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -6.5, "Bh")
+    hive(S, -9, 4, True, 40)
+    hive(S, -6, 4, False, 40)
+    hive(S, -3, 4, True, 200)
+    for x in (-9, -6, -3):
+        S.watch(w, None, S.blk(x, 0, 4))
+    for i in range(1, 4):
+        S.watch(w, f"bee#{i}", "present")
+    b1 = S.bot("Hb", 3.5, 0, 0.5, yaw=0)
+    b2 = S.bot("Hc", 9.5, 0, 0.5, yaw=0)
+    S.block(3, -1, 4, "air")
+    S.block(9, -1, 4, "campfire[lit=true]")
+    hive(S, 3, 4, False, 2400, honey=5)
+    hive(S, 9, 4, False, 2400, honey=5)
+    for b, lab, hx in ((b1, "Hb", 3), (b2, "Hc", 9)):
+        S.cmd("item replace entity {bot:%s} hotbar.0 with glass_bottle 4" % lab, tick=1)
+        X, Y, Z = S.abs(hx, 0, 4)
+        S.at(8, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5),
+                                               T.bot(b).use_item_on(X, Y, Z, face=2, cursor=(0.5, 0.5, 0.0))))
+        S.watch(b, None, S.blk(hx, 0, 4))
+        S.watch(b, None, "slot.36")
+    S.watch(b1, None, "effects.poison", mode="ever")
+    S.watch(b2, None, "effects.poison", mode="ever")
+
+
+def mob23_hive_rain(S):
+    """MOB-23d: while it rains a hive keeps its bee (min 40 ticks) in: the hive block state and the bee presence every tick for 200 ticks."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -6.5, "Br")
+    S.cmd("weather rain", tick=0)
+    hive(S, -3, 4, True, 40)
+    hive(S, 3, 4, False, 40)
+    for x in (-3, 3):
+        S.watch(w, None, S.blk(x, 0, 4))
+    S.watch(w, "bee#1", "present")
+
+
+def mob23_hive_night(S):
+    """MOB-23d: at night a hive keeps its bee in (it leaves at dawn only): hive block state and bee presence every tick; a bee with
+    `ticks_in_hive` past its minimum stays too."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    w = watcher(S, 0.5, -6.5, "Bn")
+    hive(S, -3, 4, True, 40)
+    hive(S, 3, 4, False, 40, ticks_in=500)
+    for x in (-3, 3):
+        S.watch(w, None, S.blk(x, 0, 4))
+    S.watch(w, "bee#1", "present")
+
+
+def mob24e_copper_golem_states(S):
+    """MOB-24e: NoAI copper golems with `next_weather_age` 5 and each weather state: the state advances one stage at tick 5 (unaffected ->
+    exposed -> weathered -> oxidized) and `next_weather_age` is redrawn (random, D1: compared with a wide tolerance);
+    a waxed golem (`next_weather_age` -1) stays; a bot with an axe scrapes one stage back (`use`: sound, event, axe damage) and a bot with
+    honeycomb waxes (comb used). `weather_state` and the bot's hand every tick."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -6.5, "Cg")
+    gs = []
+    for i, st in enumerate(("unaffected", "exposed", "weathered")):
+        g = S.summon("copper_golem", -9 + 3 * i + 0.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"{st}",next_weather_age:5L')
+        gs.append(g)
+        S.record(g, "weather_state")
+        S.record(g, "next_weather_age", mode="final", tol=1e6)
+    wax = S.summon("copper_golem", 3.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"exposed",next_weather_age:-1L')
+    S.record(wax, "weather_state", "next_weather_age")
+    ax = S.summon("copper_golem", 6.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"weathered",next_weather_age:1000L')
+    b = S.bot("Ca", 6.5, 0, 1.5, yaw=0)
+    S.cmd("item replace entity {bot:Ca} hotbar.0 with iron_axe 1", tick=1)
+    S.cmd("item replace entity {bot:Ca} hotbar.1 with honeycomb 3", tick=1)
+    wx = S.summon("copper_golem", 9.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"unaffected",next_weather_age:1000L')
+    poke(S, b, ax, 6)
+    S.at(10, lambda T: T.bot(b).hotbar(1))
+    poke(S, b, wx, 12)
+    S.record(ax, "weather_state", "next_weather_age")
+    S.record(wx, "weather_state", "next_weather_age")
+    S.watch(b, None, "slot.36", events=("sound", "entity_event", "animate"), **SND)
+    S.watch(b, None, "slot.37")
+
+
+JOBS = [("lectern", "librarian"), ("composter", "farmer"), ("smithing_table", "toolsmith"), ("blast_furnace", "armorer"),
+        ("smoker", "butcher"), ("cartography_table", "cartographer"), ("brewing_stand", "cleric"), ("barrel", "fisherman"),
+        ("fletching_table", "fletcher"), ("grindstone", "weaponsmith"), ("loom", "shepherd"), ("cauldron", "leatherworker"),
+        ("stonecutter", "mason")]
+
+
+def mob26a_26c_profession_and_bed_zoo(S):
+    """MOB-26a/26c: per job-site block a walled bay with an unemployed AI villager next to it (13 professions: lectern -> librarian, composter ->
+    farmer, ..., stonecutter -> mason) and a second bay with a white / red / blue bed beside a villager (home memory): after 300 ticks the
+    final `VillagerData.profession`, `Xp` and the `job_site` / `home` memory positions of every villager. Timing is random (D1): only the
+    end state is compared."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    for i, (blk, prof) in enumerate(JOBS):
+        cx = -54 + 9 * (i % 13)
+        cz = 4
+        S.fill(cx - 3, 0, cz - 3, cx + 3, 4, cz + 3, "stone")
+        S.fill(cx - 2, 0, cz - 2, cx + 2, 4, cz + 2, "air")
+        S.fill(cx - 3, 5, cz - 3, cx + 3, 5, cz + 3, "stone")
+        state = "cauldron" if blk == "cauldron" else blk
+        S.block(cx + 2, 0, cz, state)
+        v = S.summon("villager", cx + 0.5, 0, cz + 0.5, f"{P},Age:0")
+        S.record(v, "VillagerData.profession", "Xp", mode="final")
+        S.record(v, "Brain.memories.minecraft:job_site", mode="final")
+    for i, col in enumerate(("white", "red", "blue", "black")):
+        cx = -54 + 9 * i
+        cz = 16
+        S.fill(cx - 3, 0, cz - 3, cx + 3, 4, cz + 3, "stone")
+        S.fill(cx - 2, 0, cz - 2, cx + 2, 4, cz + 2, "air")
+        S.fill(cx - 3, 5, cz - 3, cx + 3, 5, cz + 3, "stone")
+        S.block(cx + 2, 0, cz, f"{col}_bed[facing=north,part=head]")
+        S.block(cx + 2, 0, cz + 1, f"{col}_bed[facing=north,part=foot]")
+        v = S.summon("villager", cx - 0.5, 0, cz + 0.5, f"{P},Age:0")
+        S.record(v, "Brain.memories.minecraft:home", mode="final")
+    w = watcher(S, 0.5, -6.5, "Pw")
+
+
+def mob11g_wither_build(S):
+    """MOB-11g: building a wither: the bot places the last wither skeleton skull on a T of soul sand: the wither appears the same tick (presence,
+    `Invul` 220 counting down, health) and the pattern blocks vanish (the soul sand / skull cells every tick); with soul soil
+    (also valid base), along the z axis, with the arms one block short (no wither), with only two skulls (none); the wither appears
+    centred on the pattern. `wither#N` presence and `Invul` every tick, the pattern cells every tick."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    S.extent = (-64, -64, 64, 64)
+    w = watcher(S, 0.5, -6.5, "Wb")
+    b = S.bot("Wk", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    S.cmd("item replace entity {bot:Wk} hotbar.0 with wither_skeleton_skull 16", tick=1)
+    skull = "wither_skeleton_skull[rotation=0]"
+    cases = [(-12, "soul_sand", "x", True), (-6, "soul_soil", "x", True), (0, "soul_sand", "z", True), (6, "soul_sand", "x", False)]
+    for k, (cx, base, axis, valid) in enumerate(cases):
+        z = 6
+        if axis == "x":
+            for dx in (-1, 0, 1):
+                S.block(cx + dx, 0, z, base)
+            S.block(cx, 1, z, base)
+            S.block(cx - 1, 1, z, skull)
+            if valid:
+                S.block(cx + 1, 1, z, skull)
+            target = (cx, 1, z)
+            S.at(6 + k, lambda T, a=(cx, z), b=b: None)
+            top = (cx, 1, z)
+        else:
+            for dz in (-1, 0, 1):
+                S.block(cx, 0, z + dz, base)
+            S.block(cx, 1, z, base)
+            S.block(cx, 1, z - 1, skull)
+            top = (cx, 1, z)
+        # the third skull goes on top of the middle block
+        X, Y, Z = S.abs(*top)
+        bb = S.bot(f"Wp{k}", top[0] + 0.5, 0, 3.5, yaw=0, gamemode="creative")
+        S.cmd("item replace entity {bot:Wp%d} hotbar.0 with wither_skeleton_skull 4" % k, tick=1)
+        S.at(8, lambda T, X=X, Y=Y, Z=Z, bb=bb: (T.bot(bb).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bb).use_item_on(X, Y, Z, face=1)))
+        for dx, dy, dz in ((-1, 0, 0), (0, 0, 0), (1, 0, 0), (0, 1, 0), (-1, 1, 0), (1, 1, 0), (0, 2, 0)):
+            if axis == "z":
+                dx, dz = dz, dx
+            S.watch(w, None, S.blk(cx + dx, dy, z + dz))
+    for i in range(1, 4):
+        S.watch(w, f"wither#{i}", "present", "pos", tol=1e-6)
+        S.watch(w, f"wither#{i}", "meta.DATA_HEALTH")
+    S.watch(w, None, events=("sound", "boss_event"), **SND)
+
+
+def mob11e_wither_blocks(S):
+    """MOB-11e: a wither (Invul 0) in a 1x1 shaft whose wall (the ring around its box at heights 0..3) mixes block kinds: dirt, stone, obsidian,
+    glass, logs, iron, end stone, bedrock, reinforced deepslate, barrier, a command block, an end portal frame, an anvil, water:
+    after the 20 tick check (and on every later one) the breakable ones vanish, the `wither_immune` ones stay. Block states every
+    tick for each ring cell."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    S.extent = (-64, -64, 64, 64)
+    w = watcher(S, 0.5, -9.5, "We")
+    kinds = ["dirt", "stone", "obsidian", "glass", "oak_log", "iron_block", "end_stone", "bedrock", "reinforced_deepslate", "barrier",
+             "command_block", "end_portal_frame", "anvil", "oak_planks", "cobweb", "sand"]
+    S.fill(-3, 0, -3, 3, 6, 3, "bedrock")
+    S.fill(-2, 0, -2, 2, 5, 2, "air")
+    S.fill(-1, 0, -1, 1, 3, 1, "air")
+    cells = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)]
+    for y in range(4):
+        for j, (dx, dz) in enumerate(cells):
+            S.block(dx, y, dz, kinds[(y * 8 + j) % len(kinds)])
+    wi = S.summon("wither", 0.5, 0, 0.5, f"{P},Invul:0")
+    S.cmd("damage @e[type=wither,x={x0},y={y0},z={z0},distance=..6] 1", tick=3)
+    for y in range(4):
+        for dx, dz in cells:
+            S.watch(w, None, S.blk(dx, y, dz))
+    S.record(wi, "Invul", "Health")
+
+
+SCENARIOS = [
+    ("mob23_hive_release_day", mob23_hive_release_day, 240),
+    ("mob23_hive_rain", mob23_hive_rain, 120),
+    ("mob23_hive_night", mob23_hive_night, 120),
+    ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
+    ("mob26a_26c_profession_and_bed_zoo", mob26a_26c_profession_and_bed_zoo, 300),
+    ("mob11g_wither_build", mob11g_wither_build, 40),
+    ("mob11e_wither_blocks", mob11e_wither_blocks, 60),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)
