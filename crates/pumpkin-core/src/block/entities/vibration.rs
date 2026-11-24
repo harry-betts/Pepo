@@ -319,7 +319,11 @@ fn send_vibration_particle(world: &World, block: BlockPos, pos: Vector3<f64>, de
 /// The source entity of a vibration, if it is still in the world.
 #[must_use]
 pub fn source_entity(world: &World, info: &VibrationInfo) -> Option<Arc<dyn EntityBase>> {
-    world.get_entity_by_uuid(info.source?)
+    let uuid = info.source?;
+    world
+        .get_player_by_uuid(uuid)
+        .map(|p| p as Arc<dyn EntityBase>)
+        .or_else(|| world.get_entity_by_uuid(uuid))
 }
 
 /// Vanilla `distanceBetweenInBlocks`.

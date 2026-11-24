@@ -172,11 +172,43 @@ def entity18_leash_knot(S):
     S.record(pr, "AbsorptionAmount", window=(125, 125))
 
 
+BREEDERS = ["cow", "sheep", "pig", "chicken", "horse", "donkey", "llama", "rabbit", "cat", "fox", "panda", "goat", "camel",
+            "mooshroom", "armadillo", "hoglin", "bee", "sniffer", "ocelot", "mule", "trader_llama"]
+D_BREED = "D1: the breed tick is random (goal delay / `AnimalMakeLove` `60 + nextInt(50)`), so the parents' breeding cooldown `Age` differs by up to 110"
+
+
+def entity07_breeding_zoo(S):
+    """ENTITY-07 / MOB-20..25 breeding: one 7x7 walled pen per breedable type, two adults in love (`InLove:600`, `Age:0`) 2 blocks apart.
+    After 400 ticks (all pairs have met and bred on both servers): both parents' `InLove` (0), the parents' `Age` (the 6000 tick
+    breeding cooldown minus the random breed time, tolerance 120, D1) and the number of living entities of the type inside the pen
+    (3: the baby), counted by a command into a probe."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 40, "stone")
+    w = watcher(S, 0.5, -6.5, "Bz")
+    for i, t in enumerate(BREEDERS):
+        cx = -54 + 9 * (i % 13)
+        cz = 2 + 10 * (i // 13)
+        S.fill(cx - 3, 0, cz - 3, cx + 3, 2, cz + 3, "stone")
+        S.fill(cx - 2, 0, cz - 2, cx + 2, 2, cz + 2, "air")
+        extra = ",Tame:1b" if t in ("horse", "donkey", "mule", "llama", "trader_llama", "camel") else ""
+        a = S.summon(t, cx - 1 + 0.5, 0, cz + 0.5, f"{P},InLove:600,Age:0{extra}")
+        b = S.summon(t, cx + 1 + 0.5, 0, cz + 0.5, f"{P},InLove:600,Age:0{extra}")
+        for h in (a, b):
+            S.record(h, "InLove", mode="final")
+            S.record(h, "Age", mode="final", tol=120)
+        pr = probe(S, f"bz{i}", x=-14.5 + (i % 8))
+        X0, Y0, Z0 = S.abs(cx - 3, 0, cz - 3)
+        S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=minecraft:{t},x={X0},y={Y0},z={Z0},dx=6,dy=2,dz=6]", tick=399)
+        S.record(pr, "AbsorptionAmount", window=(399, 399))
+
+
 SCENARIOS = [
     ("entity18_hanging_support", entity18_hanging_support, 125),
     ("entity18_hanging_interact", entity18_hanging_interact, 65),
     ("entity18_hanging_place", entity18_hanging_place, 60),
     ("entity18_leash_knot", entity18_leash_knot, 130),
+    ("entity07_breeding_zoo", entity07_breeding_zoo, 400),
 ]
 
 

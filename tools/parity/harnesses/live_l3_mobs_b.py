@@ -170,6 +170,28 @@ def mob14a_warden_vibration_filters(S):
     S.watch(bots[2][1], None, events=("sound",), event_known=WARDEN_EV, event_shift=1, **SND)
 
 
+def mob14g_shrieker_summons_warden_trace(S):
+    """MOB-14c/14g: a `can_summon` sculk shrieker next to a sculk sensor (the shrieker only listens to `sculk_sensor_tendrils_clicking`)
+    and a bot placing a block every 40 ticks (the sensor fires, the shrieker shrieks): bot Darkness effect, shriek / warning sounds
+    (positions and pitch ignored) and, after the 4th warning (>= 200 ticks apart), the warden: presence and pose every tick.
+    The warden's spawn cell is a random pick (D1) and not compared."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-48, -48, 48, 48)
+    floor(S)
+    bot = S.bot("Sh", 0.5, 0, 0.5, yaw=0)
+    S.block(0, 0, -2, "sculk_sensor")
+    S.block(0, 0, -4, "sculk_shrieker[can_summon=true]")
+    S.cmd("effect give {bot:Sh} resistance 3000 4 true", tick=1)
+    S.cmd("item replace entity {bot:Sh} hotbar.0 with stone 64", tick=1)
+    cells = [(x, z) for z in (1, 2, 3, 4) for x in (-3, -2, -1, 1, 2, 3)]
+    for i, (x, z) in enumerate(cells):
+        X, Y, Z = S.abs(x, -1, z)
+        S.at(10 + i * 40, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5),
+                                                      T.bot(bot).use_item_on(X, Y, Z, face=1)))
+    S.watch(bot, None, "effects.darkness", events=("sound",), event_shift=3, **SND)
+    S.watch(bot, "warden#1", "present", "meta.DATA_POSE")
+
+
 def mob25c_armadillo(S):
     """MOB-25c: armadillo scutes and rolling. NoAI armadillos with scute_time 20: the timer counts down every tick and a scute drops
     (item entity `item#1`, take after drop); a hit armadillo curls (state scared -> rolling, NBT `state`, DATA_ARMADILLO_STATE,
@@ -243,6 +265,7 @@ def mob08d_piglin_pickup(S):
 
 
 SCENARIOS = [
+    ("mob14g_shrieker_summons_warden_trace", mob14g_shrieker_summons_warden_trace, 1100),
     ("mob14a_warden_vibration_filters", mob14a_warden_vibration_filters, 140),
     ("mob14d_warden_roar_trace", mob14d_warden_roar_trace, 200),
     ("mob14d_warden_sonic_boom_trace", mob14d_warden_sonic_boom_trace, 340),
