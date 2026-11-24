@@ -191,7 +191,8 @@ def itms13c_bundle_use_drops(S):
     # slot update one tick after the use, Pumpkin in the same tick (shift 1)
     for n in (1, 2):
         S.watch(bot, f"item#{n}", "present", "meta.DATA_ITEM", mode="tick")
-    S.watch(bot, None, "slot.36", mode="shift", shift=1)
+    S.watch(bot, None, "slot.36", mode="shift", shift=1,
+            known="D125: vanilla syncs the bundle slot one tick after the use, Pumpkin in the same tick")
 
 
 def itms13g_bundle_click_sounds(S):
