@@ -228,5 +228,15 @@
  ],
  "PLAYER-06": [
   "mining"
+ ],
+ "PROG-03": [
+  [
+   "live_l3_prog",
+   "^prog03_"
+  ],
+  [
+   "l2_pers",
+   "PERS-02"
+  ]
  ]
 }
