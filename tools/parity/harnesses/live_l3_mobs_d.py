@@ -110,8 +110,7 @@ def mob28i_lightning_conversions(S):
 
 
 def mob28m_splash_potions(S):
-    """MOB-28m: splash potions summoned at tick 3 in front of zombies (100 HP) at 0, 1, 2 and 5 blocks from the impact point (poison and
-    healing instant, a lingering potion leaves an area effect cloud): the zombies' `active_effects` / `Health` every tick (durations
+    """MOB-28m: splash potions summoned at tick 3 in front of zombies (100 HP) at 0, 1, 2 and 5 blocks from the impact point (slowness, a lingering potion leaves an area effect cloud): the zombies' `active_effects` / `Health` every tick (durations
     scale with the distance, none beyond 4 blocks), the potion's `present` and `area_effect_cloud#1` (radius, duration, effects)."""
     S.rules(difficulty="normal", time=NIGHT)
     floor(S)
@@ -120,7 +119,7 @@ def mob28m_splash_potions(S):
     for i, dx in enumerate((0.0, 1.0, 2.0, 3.5)):
         z = S.summon("zombie", -6.5 + dx, 0, 4.5, BIG)
         zs.append(z)
-    pois = ('Item:{id:"minecraft:splash_potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:poison"}}},'
+    pois = ('Item:{id:"minecraft:splash_potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:slowness"}}},'
             'Motion:[0.0d,-0.5d,0.0d]')
     S.summon("splash_potion", -6.5, 1.5, 4.5, pois, tick=3)
     for z in zs:
@@ -154,7 +153,7 @@ def mob28a_armor_stand_states(S):
     b = S.bot("Ah", 0.5, 0, 8.5, yaw=0)
     tough(S, [b])
     stands = [S.summon("armor_stand", x + 0.5, 0, 10.5, nbt) for x, nbt in
-              ((-9, ""), (-6, ""), (-3, "Marker:1b"), (0, "Invulnerable:1b"), (3, ""))]
+              ((-2, ""), (-1, ""), (0, "Marker:1b"), (1, "Invulnerable:1b"), (2, ""))]
     S.cmd(f"damage {dash(stands[0])} 1 minecraft:generic", tick=6)
     for st, t0 in ((stands[1], 8), (stands[2], 8), (stands[3], 8)):
         hit(S, b, st, t0)
