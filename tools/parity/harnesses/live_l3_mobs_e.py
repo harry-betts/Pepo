@@ -94,8 +94,9 @@ def mob_sun_burn_zoo(S):
 def mob_sun_burn_rain(S):
     """MOB-01b / MOB-02e / MOB-16c: sun burning while it rains (`weather rain` at tick 0, `weather clear` at tick 100 as in `mob23_hive_rain`, the
     rain level is still above 0.2 at tick 140): six bare mobs of each type (zombie, drowned, zombie villager, skeleton, stray, bogged,
-    phantom) are summoned at tick 30 in the open; the number of them alight (`Fire` not 0) is counted by selector into a probe at tick 140
-    (ignition is a random roll per tick, D1, so each type has six chances: every one of them is alight on both servers, or none is)."""
+    phantom) are summoned at tick 30 in the open; whether any of them is alight (`Fire` not 0) is stored by selector into a probe at tick 140
+    (ignition is a random roll per tick, D1, so each type has six chances: either some are alight on both servers, or none is; vanilla
+    lets skeleton-family mobs and phantoms burn in rain, the zombie family does not, and Pumpkin does the same)."""
     S.rules(difficulty="normal", time=DAY)
     S.extent = (-64, -64, 64, 64)
     S.fill(-60, -1, -4, 60, -1, 60, "stone")
@@ -110,7 +111,7 @@ def mob_sun_burn_rain(S):
                      label=f"sr_{t}_{k}_{S.idx}")
         X, Y, Z = S.abs(cx, 0, z)
         pr = S.summon("zombie", -14.5 + (i % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"srp_{t}_{S.idx}")
-        S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={t},x={X},y={Y},z={Z},dx=7,dy=3,dz=2,nbt=!{{Fire:0s}}]", tick=140)
+        S.cmd(f"execute store success entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={t},x={X},y={Y},z={Z},dx=7,dy=3,dz=2,nbt=!{{Fire:0s}}]", tick=140)
         S.record(pr, "AbsorptionAmount", window=(140, 140))
 
 
