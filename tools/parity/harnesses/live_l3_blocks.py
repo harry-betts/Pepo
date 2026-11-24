@@ -449,8 +449,9 @@ def l3_block12t_bonemeal_crops(S):
         for j, p in enumerate(pts):
             use_on(S, bot, 3 + k * len(pts) + j, p[0], p[1], p[2], 1)
     for n, p in enumerate(pts):
-        # torchflower/pitcher crops grow a random number of stages per bone meal: their final state is a draw (D1)
-        S.watch(bot, None, S.blk(*p), mode="final", known=(KD1 if n in (6, 7) else ""))
+        # torchflower/pitcher crops grow a random number of stages per bone meal and a stem reaching age 7 by bone meal
+        # random-ticks at once (`StemBlock.performBonemeal`: maybe an attached stem and a fruit): their final state is a draw (D1)
+        S.watch(bot, None, S.blk(*p), mode="final", known=(KD1 if n in (4, 5, 6, 7) else ""))
         S.watch(bot, None, S.blk(*p), mode="changed", known=KD1)
 
 
