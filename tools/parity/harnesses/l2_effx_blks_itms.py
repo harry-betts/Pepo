@@ -772,8 +772,8 @@ def itms02_fish_buckets_and_milking(S):
         S.at(3, lambda T, b=b: T.bot(b).hotbar(0))
         X, Y, Z = S.abs(x, 0, 4)
         S.at(5, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(b).use_item()))
-        e = S.select("@e[type=%s,x=%d,y=%d,z=%d,distance=..3,limit=1]" % (kind, S.ox + x, L.Y0, S.oz + 4), f"placed{i}")
-        for path in ("FromBucket", "Variant", "PuffState", "BucketVariantTag", "Age", "Health", "Air", "NoAI", "Silent", "CustomName"):
+        e = S.select("@e[type=%s,x=%d,y=%d,z=%d,distance=..6,limit=1]" % (kind, S.ox + x, L.Y0, S.oz + 4), f"placed{i}")
+        for path in ("Pos", "FromBucket", "Variant", "PuffState", "BucketVariantTag", "Age", "Health", "Air", "NoAI", "Silent", "CustomName"):
             S.record(e, path, mode="final")
         S.watch(b, None, "slot.36", events=("sound", "level_event"), event_ignore=("pitch", "seed", "pos"),
                 event_known=('"event": 2001', D46))
