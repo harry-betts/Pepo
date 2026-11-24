@@ -241,6 +241,12 @@
   "ENCH-10": "verified 2026-11-24 batch 11 against the naming scenarios",
   "BLKS-13": "verified 2026-11-24 batch 11 against the naming scenarios",
   "BLKS-17": "verified 2026-11-24 batch 11 against the naming scenarios",
-  "GAME-11": "verified 2026-11-24 batch 11 against the naming scenarios"
+  "GAME-11": "verified 2026-11-24 batch 11 against the naming scenarios",
+  "MOB-27b": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
+  "MOB-27c": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
+  "MOB-29d": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
+  "MOB-29f": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
+  "MOB-29g": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)",
+  "MOB-29h": "verified 2026-11-24 (mobs agent): per-type death / drop chance / charged creeper zoos (live_l3_mobs_d), trader scenario (D121)"
  }
 }
