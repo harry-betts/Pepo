@@ -132,6 +132,14 @@ impl Mob for GuardianEntity {
         flop_on_land(&self.mob_entity.living_entity.entity);
     }
 
+    /// Vanilla `Guardian.aiStep` runs for NoAI guardians too: a guardian in water has its air supply refilled at once.
+    fn post_tick(&self) {
+        let entity = &self.mob_entity.living_entity.entity;
+        if entity.is_alive() && entity.touching_water.load(Ordering::Relaxed) {
+            entity.set_air_supply(300);
+        }
+    }
+
     /// Vanilla `Guardian.hurtServer`: the attacker is hurt by `damageSources().thorns(this)`, whose causing and
     /// direct entity is the guardian itself.
     fn on_damage_with_context(
