@@ -37,7 +37,9 @@ impl JavaClient {
         }
 
         let (item_id, _item) = (item_in_hand.item.id, item_in_hand.item);
-        player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+        // vanilla awards `ITEM_USED` inside the item's own use (an item without a use, like a stick, counts nothing); several
+        // Pumpkin items count themselves, so the generic count below only happens when the use left the stat unchanged
+        let used_before = player.get_stat(StatisticCategory::Used, item_id as i32);
 
         let hit = player.world().clip(&pumpkin_world::clip::ClipContext::new(
             player.eye_position(),
@@ -81,6 +83,20 @@ impl JavaClient {
                     .on_use_with_rotation(&stack_for_use, player, use_yaw, use_pitch, hand);
             }
         }}
+
+        // an item whose use started a use animation (bow, food, shield...) counts when the use finishes or is released
+        let use_started = player
+            .living_entity
+            .active_hand
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some();
+        if !use_started
+            && server.item_registry.get_pumpkin_item(item_id).is_some()
+            && player.get_stat(StatisticCategory::Used, item_id as i32) == used_before
+        {
+            player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+        }
 
         // vanilla `ServerPlayerGameMode.useItem`: when the use did not start a use animation the whole player menu is
         // resent (`inventoryMenu.sendAllDataToRemote`), e.g. the firing tick of a crossbow (debug18).
