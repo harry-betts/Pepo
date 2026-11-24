@@ -428,7 +428,7 @@ def l3_block12t_bonemeal_crops(S):
     """BLOCK-12t: bone meal on growables with a deterministic end state: wheat, carrots, potatoes, beetroots, melon and pumpkin
     stems, sweet berry bush, cocoa, torchflower crop and pitcher crop: 26 clicks each bring every plant to its maximum age (the
     clicks needed are a random draw; the final block state is compared exactly) and the bone meal count used is not."""
-    S.rules(**RULES)
+    S.rules(random_tick_speed=0, **RULES)   # a mature stem / bush random-ticks into a fruit or a new age: the end state must come from bone meal only
     floor(S, -9, -2, 9, 8)
     bot = S.bot("Bm", 0.5, 0, 0.5)
     S.fill(-8, -1, 3, 8, -1, 4, "farmland[moisture=7]")
