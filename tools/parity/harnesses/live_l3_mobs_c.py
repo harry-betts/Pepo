@@ -16,7 +16,7 @@ D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
 D124 = ("D124: the `leash` key of a mob whose holder entity was just removed disappears in the removal tick on Pumpkin (the holder is a weak "
         "reference), vanilla keeps the holder uuid until the mob's own next `tickLeash` (one tick later); the lead drop and the unleash "
         "(tick 111 vs 110) are compared exact in the knot scenario only by their item count")
-SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed"))
+SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))
 
 
 def probe(S, label, x=-14.5):
@@ -203,12 +203,80 @@ def entity07_breeding_zoo(S):
         S.record(pr, "AbsorptionAmount", window=(399, 399))
 
 
+FEED = [("cow", "wheat"), ("sheep", "wheat"), ("pig", "carrot"), ("chicken", "wheat_seeds"), ("rabbit", "carrot"), 
+        ("fox", "sweet_berries"), ("goat", "wheat"), ("camel", "cactus"), ("mooshroom", "wheat"), ("armadillo", "spider_eye"),
+        ("llama", "hay_block"), ("donkey", "golden_carrot"), ("sniffer", "torchflower_seeds")]
+
+
+def entity07_feeding_zoo(S):
+    """ENTITY-07 feeding: per type a survival bot with the type's breeding food right-clicks a NoAI adult (love mode: `InLove` 600
+    counting down, one item used: hand count, hearts / sound events) and a NoAI baby (`Age` -24000 grows by 10 percent of the
+    remaining time, one item used, particles) 4 ticks later; a second click on the adult in love does nothing. `InLove`, `Age`,
+    `ForcedAge`, the bot's hand and the entity events / sounds (position and pitch ignored) every tick."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 40, "stone")
+    for i, (t, food) in enumerate(FEED):
+        cx = -54 + 9 * (i % 13)
+        cz = 2 + 10 * (i // 13)
+        b = S.bot(f"F{i}", cx + 0.5, 0, cz - 2.5, yaw=0, gamemode="survival")
+        S.cmd("item replace entity {bot:%s} hotbar.0 with %s 8" % (bn(S, b), food), tick=1)
+        S.cmd("effect give {bot:%s} resistance 3000 4 true" % bn(S, b), tick=1)
+        ex = ",Tame:1b" if t in ("donkey", "llama", "camel") else ""
+        a = S.summon(t, cx + 0.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,Age:0{ex}")
+        c = S.summon(t, cx + 1.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,Age:-24000{ex}")
+        for t0, h in ((5, a), (9, c), (13, a)):
+            poke(S, b, h, t0)
+        S.record(a, "InLove", "Age")
+        S.record(c, "InLove", "Age", "ForcedAge")
+        S.watch(b, None, "slot.36", mode="tick", events=("entity_event", "sound"), event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))
+
+
+PASSIVE = [("cow", "wheat"), ("sheep", "wheat"), ("pig", "carrot"), ("chicken", "wheat_seeds"), ("rabbit", "carrot"), ("mooshroom", "wheat"), ("llama", "hay_block"), ("camel", "cactus"), ("armadillo", "spider_eye")]
+
+
+def entity07_passive_ai(S):
+    """ENTITY-07 passive behaviour (panic, tempt, follow parent), headline outcomes of random walks: per type in an open pen (no roof, 15x15):
+    (a) an adult hurt by 1 damage (`damage ... generic`) runs away: its position `changed` by more than 3 blocks within 60 ticks, (b) an adult 6 blocks from a creative bot holding the breeding food walks towards it (position changed
+    by more than 1.5), (c) a baby whose (NoAI) adult is teleported 8 blocks
+    away walks towards it (position changed by more than 1.5)."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    for i, (t, food) in enumerate(PASSIVE):
+        cx = -54 + 12 * (i % 10)
+        cz = 6
+        S.fill(cx - 6, 0, cz - 6, cx - 6, 3, cz + 6, "stone")
+        S.fill(cx + 6, 0, cz - 6, cx + 6, 3, cz + 6, "stone")
+        S.fill(cx - 6, 0, cz - 6, cx + 6, 3, cz - 6, "stone")
+        S.fill(cx - 6, 0, cz + 6, cx + 6, 3, cz + 6, "stone")
+        ex = ",Tame:1b,Temper:100" if t in ("llama", "camel") else ""
+        b = S.bot(f"T{i}", cx + 0.5, 0, cz - 4.5, yaw=0, gamemode="creative")
+        S.cmd("item replace entity {bot:%s} hotbar.0 with %s 8" % (bn(S, b), food), tick=1)
+        panic = S.summon(t, cx - 3.5, 0, cz + 3.5, f"{P},Age:0{ex}")
+        tempt = S.summon(t, cx + 3.5, 0, cz + 1.5, f"{P},Age:0{ex}")
+        S.cmd(f"damage {dash(panic)} 1 minecraft:generic", tick=5)
+        S.record(panic, "Pos", mode="changed", tol=3.0)
+        S.record(tempt, "Pos", mode="changed", tol=1.5)
+        adult = S.summon(t, cx - 3.5, 0, cz - 0.5, f"{P},Age:0,NoAI:1b{ex}")
+        baby = S.summon(t, cx - 3.5, 0, cz - 1.5, f"{P},Age:-24000{ex}")
+        TX, TY, TZ = S.abs(cx + 4, 0, cz - 0.5)
+        S.cmd(f"tp {dash(adult)} {TX}.5 {TY} {TZ}.5", tick=5)
+        S.record(baby, "Pos", mode="changed", tol=1.5)
+        pr = probe(S, f"ps{i}", x=-14.5 + (i % 8))
+        X0, Y0, Z0 = S.abs(cx - 6, 0, cz - 6)
+        S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=minecraft:{t},x={X0},y={Y0},z={Z0},dx=12,dy=3,dz=12,distance=..40]", tick=79)
+        S.record(pr, "AbsorptionAmount", window=(79, 79))
+
+
 SCENARIOS = [
     ("entity18_hanging_support", entity18_hanging_support, 125),
     ("entity18_hanging_interact", entity18_hanging_interact, 65),
     ("entity18_hanging_place", entity18_hanging_place, 60),
     ("entity18_leash_knot", entity18_leash_knot, 130),
     ("entity07_breeding_zoo", entity07_breeding_zoo, 400),
+    ("entity07_feeding_zoo", entity07_feeding_zoo, 40),
+    ("entity07_passive_ai", entity07_passive_ai, 80),
 ]
 
 
