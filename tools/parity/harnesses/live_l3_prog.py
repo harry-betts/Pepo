@@ -902,6 +902,7 @@ def prog01_world_triggers(S):
     S.at(8, lambda T: (T.bot(rb).look_at_entity(T.eid(c2)), T.bot(rb).interact(T.eid(c2))))
     for p, n in zip(ps, names):
         store(S, p, 118, has(n))
+        S.record(p, "AbsorptionAmount", mode="tick")   # per tick as well: LIVE_SHOWALL then prints the granted state of every row
 
 
 SCENARIOS = [
