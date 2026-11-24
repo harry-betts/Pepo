@@ -539,6 +539,7 @@ def prog02_used_stat_matrix(S):
         # clear the spot and give the item
         S.cmd("execute positioned {x0} {y0} {z0} run fill ~-4 ~ ~1 ~4 ~3 ~5 air", tick=t - 3)
         S.cmd("execute positioned {x0} {y0} {z0} run fill ~-4 ~-1 ~1 ~4 ~-1 ~5 stone", tick=t - 3)
+        S.cmd("execute positioned {x0} {y0} {z0} run kill @e[type=pig,distance=..10]", tick=t - 3)
         if setup == "arrows":
             _give(S, bot, "inventory.0", "arrow 8", tick=t - 2)
         elif setup and kind == "dig":
