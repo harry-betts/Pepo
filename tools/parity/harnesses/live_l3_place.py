@@ -20,7 +20,7 @@ def U(h):
     return L.hyphen(h.uuid)
 
 
-def _place(S, tag, command, blocks, ox, oz, box=24):
+def _place(S, tag, command, blocks, ox, oz, box=24, tol=None):
     """Place at the spot (ox, oz) and count `blocks` inside the box of +-`box` blocks around it, y 40..130."""
     ps = [S.summon("zombie", -6.5 + i % 14, 0, 6.5 + i // 14, NOAI + ",Invulnerable:1b", label=f"{tag}{i}_{S.idx}") for i in range(len(blocks) + 1)]
     X, Y, Z = S.abs(ox, 0, oz)
@@ -29,7 +29,7 @@ def _place(S, tag, command, blocks, ox, oz, box=24):
     S.record(ps[0], "AbsorptionAmount", mode="final")
     for i, b in enumerate(blocks):
         S.cmd(f"execute store result entity {U(ps[i + 1])} AbsorptionAmount float 1 run fill {X - box} 40 {Z - box} {X + box} 130 {Z + box} minecraft:air replace minecraft:{b}", tick=12 + i)
-        S.record(ps[i + 1], "AbsorptionAmount", mode="final")
+        S.record(ps[i + 1], "AbsorptionAmount", mode="final", tol=(tol or {}).get(b, 0.0))
 
 
 def cmd01_place_structure_desert_pyramid(S):
@@ -49,7 +49,8 @@ def cmd01_place_structure_swamp_hut(S):
     S.extent = (-32, -32, 32, 32)
     S.bot("Ph", 0.5, 0, 0.5)
     _place(S, "swp", "place structure minecraft:swamp_hut {x} 70 {z}",
-           ["spruce_planks", "oak_log", "spruce_stairs", "oak_fence", "cauldron", "crafting_table", "potted_red_mushroom"], 96, -96)
+           ["spruce_planks", "oak_log", "spruce_stairs", "oak_fence", "cauldron", "crafting_table", "potted_red_mushroom"], 96, -96,
+           tol={"oak_log": 6})   # D120: the stilt length follows the random rotation / hut spot (unseeded `level.getRandom()` of PlaceCommand)
 
 
 def cmd01_place_structure_igloo(S):
@@ -92,7 +93,10 @@ def cmd01_place_structure_ruined_portal(S):
     S.rules(**{**RULES, "time": 18004})
     S.extent = (-32, -32, 32, 32)
     S.bot("Pr", 0.5, 0, 0.5)
-    _place(S, "rpt", "place structure minecraft:ruined_portal {x} 70 {z}", ["obsidian", "crying_obsidian", "netherrack", "magma_block", "chest", "stone_bricks", "cobblestone", "gold_block"], -160, 160)
+    _place(S, "rpt", "place structure minecraft:ruined_portal {x} 70 {z}", ["obsidian", "crying_obsidian", "netherrack", "magma_block", "chest", "stone_bricks", "cobblestone", "gold_block"], -160, 160,
+           # D120: the portal variant, rotation, mossiness, overgrowth and the spot come from the unseeded `level.getRandom()` of
+           # PlaceCommand: exact for the fixed part (obsidian, chest), an envelope for the random decorations
+           tol={"netherrack": 120, "magma_block": 120, "stone_bricks": 8, "cobblestone": 40, "gold_block": 4, "crying_obsidian": 6})
 
 
 SCENARIOS = [
