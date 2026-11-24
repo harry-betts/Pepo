@@ -60,21 +60,35 @@ impl FurnaceMinecart {
 
     pub(super) fn velocity(&self, entity: &Entity, velocity: Vector3<f64>) -> Vector3<f64> {
         let mut push = self.push.load();
-        let push_length_squared = push.x.mul_add(push.x, push.z * push.z);
-        let velocity_length_squared = velocity.x.mul_add(velocity.x, velocity.z * velocity.z);
+        // vanilla `horizontalDistanceSqr`: plain `x * x + z * z` (no fused multiply-add)
+        let push_length_squared = push.x * push.x + push.z * push.z;
+        let velocity_length_squared = velocity.x * velocity.x + velocity.z * velocity.z;
 
         let mut next = if push.length_squared() > 1.0e-7 {
             if push_length_squared > 1.0e-4 && velocity_length_squared > 0.001 {
                 // Vanilla `calculateNewPushAlong`: `push.projectedOn(delta).normalize().scale(push.length())`, with the
                 // full 3-D delta (its vertical share shortens the horizontal push).
-                let velocity_direction = velocity.normalize();
-                let push_length = push.length();
-                let push_scale = if velocity_direction.dot(&push) < 0.0 {
-                    -push_length
+                let dot = push.x * velocity.x + push.y * velocity.y + push.z * velocity.z;
+                let delta_len_sq = velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z;
+                // `Vec3.projectedOn`, `normalize` (zero below 1.0E-5) and `scale(push.length())`, operation for operation
+                let projected = if delta_len_sq == 0.0 {
+                    velocity
                 } else {
-                    push_length
+                    let k = dot / delta_len_sq;
+                    Vector3::new(velocity.x * k, velocity.y * k, velocity.z * k)
                 };
-                push = velocity_direction.multiply(push_scale, push_scale, push_scale);
+                let plen = (projected.x * projected.x + projected.y * projected.y + projected.z * projected.z).sqrt();
+                let push_length =
+                    (push.x * push.x + push.y * push.y + push.z * push.z).sqrt();
+                push = if plen < 9.999_999_747_378_752e-6 {
+                    Vector3::new(0.0, 0.0, 0.0)
+                } else {
+                    Vector3::new(
+                        projected.x / plen * push_length,
+                        projected.y / plen * push_length,
+                        projected.z / plen * push_length,
+                    )
+                };
                 self.push.store(push);
             }
             velocity.multiply(0.8, 0.0, 0.8).add(&push)

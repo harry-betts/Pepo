@@ -566,12 +566,13 @@ impl EntityBase for MinecartEntity {
             // `BaseSpawner.serverTick`: the delay counts down one per tick (the spawn itself is not run, D118)
             // and only while a non-spectator player is within `RequiredPlayerRange` (16) of it (`isNearPlayer`)
             let delay = stored.get_short("Delay").unwrap_or(20);
-            let near_player = self
+            let range = f64::from(stored.get_short("RequiredPlayerRange").unwrap_or(16));
+            let near_player = range > 0.0 && self
                 .vehicle
                 .entity
                 .world
                 .load()
-                .get_nearby_players(self.vehicle.entity.pos.load(), 16.0)
+                .get_nearby_players(self.vehicle.entity.pos.load(), range)
                 .iter()
                 .any(|p| p.gamemode.load() != pumpkin_util::GameMode::Spectator);
             if delay > 0 && near_player {
