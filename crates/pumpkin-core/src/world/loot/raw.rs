@@ -510,6 +510,7 @@ impl Generator<'_, '_> {
                         z: 0,
                         direction: 8,
                         display_name: None,
+                        key: None,
                     });
                 stack.item = &Item::FILLED_MAP;
                 stack
