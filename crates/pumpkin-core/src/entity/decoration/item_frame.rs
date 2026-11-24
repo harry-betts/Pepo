@@ -34,6 +34,7 @@ pub struct ItemFrameEntity {
     item_drop_chance: AtomicCell<f32>,
     invisible: AtomicBool,
     fixed: AtomicBool,
+    check: super::HangingCheck,
 }
 
 impl ItemFrameEntity {
@@ -53,6 +54,7 @@ impl ItemFrameEntity {
             item_drop_chance: AtomicCell::new(1.0),
             invisible: AtomicBool::new(false),
             fixed: AtomicBool::new(false),
+            check: super::HangingCheck::new(),
         }
     }
 
@@ -236,8 +238,9 @@ impl ItemFrameEntity {
         let pos = self.entity.block_pos.load();
         let wall = pos.offset(facing.opposite().to_offset());
         let (block, state) = world.get_block_and_state(&wall);
-        state.is_solid()
-            || (facing.is_horizontal() && (block == &Block::REPEATER || block == &Block::COMPARATOR))
+        (state.is_solid()
+            || (facing.is_horizontal() && (block == &Block::REPEATER || block == &Block::COMPARATOR)))
+            && !super::overlaps_hanging(&self.entity)
     }
 
     pub fn drop_item(&self, caused_by: Option<&dyn EntityBase>, with_frame: bool) {
@@ -522,11 +525,8 @@ impl EntityBase for ItemFrameEntity {
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         self.entity.tick(caller, server);
-        // Vanilla `HangingEntity.tick`: re-check support every 100 ticks.
-        if self.entity.tick_count.load(Ordering::Relaxed) % 100 == 0
-            && self.entity.is_alive()
-            && !self.survives()
-        {
+        // Vanilla `HangingEntity.tick`: re-check support on every 101st tick.
+        if self.check.due() && self.entity.is_alive() && !self.survives() {
             self.drop_item(None, true);
             self.entity.remove();
         }

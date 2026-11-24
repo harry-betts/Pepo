@@ -22,3 +22,40 @@ pub(crate) fn set_hanging_rotation(entity: &crate::entity::Entity, facing: u8) {
     entity.yaw.store(yaw);
     entity.pitch.store(pitch);
 }
+
+/// Vanilla `HangingEntity.checkInterval`: `if (checkInterval++ == 100) { checkInterval = 0; check support }`, so the check runs
+/// on every 101st tick counted from the spawn.
+pub(crate) struct HangingCheck(std::sync::atomic::AtomicI32);
+
+impl HangingCheck {
+    pub(crate) const fn new() -> Self {
+        Self(std::sync::atomic::AtomicI32::new(0))
+    }
+
+    pub(crate) fn due(&self) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        if self.0.fetch_add(1, Relaxed) != 100 {
+            return false;
+        }
+        self.0.store(0, Relaxed);
+        true
+    }
+}
+
+/// Vanilla `BlockAttachedEntity.survives`: `level.getEntities(this, boundingBox, HANGING_ENTITY).isEmpty()`: another item
+/// frame, glow item frame or painting overlapping this one makes the check fail.
+pub(crate) fn overlaps_hanging(entity: &crate::entity::Entity) -> bool {
+    use pumpkin_data::entity::EntityType;
+    entity
+        .world
+        .load()
+        .get_entities_at_box(&entity.bounding_box.load())
+        .iter()
+        .any(|other| {
+            let t = other.get_entity();
+            t.entity_id != entity.entity_id
+                && (t.entity_type == &EntityType::ITEM_FRAME
+                    || t.entity_type == &EntityType::GLOW_ITEM_FRAME
+                    || t.entity_type == &EntityType::PAINTING)
+        })
+}
