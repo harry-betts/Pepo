@@ -132,7 +132,7 @@ def item08g_datapack_recipe_override(S):
     S.watch(bot, None, *[f"slot.{n}" for n in range(0, 5)], "slot.36", "slot.37", mode="tick",
             events=("container_set_slot",), event_ignore=("state",), event_shift=1,
             event_known=('"item": null, "slot": 0}',
-                         "vanilla `CraftingMenu.slotChangedCraftingGrid` sends the result slot packet on EVERY grid change, even an empty "
+                         "D126: vanilla `CraftingMenu.slotChangedCraftingGrid` sends the result slot packet on EVERY grid change, even an empty "
                          "result; Pumpkin sends the result slot only when it differs from what the client has (the slot values per tick agree)"))
     S.record(bot, "recipeBook", mode="final")
 
