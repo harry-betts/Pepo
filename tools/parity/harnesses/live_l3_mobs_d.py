@@ -220,6 +220,40 @@ def mob28n_minecart_classes(S):
     S.record(sp, "RequiredPlayerRange", "SpawnCount", "MinSpawnDelay", "MaxSpawnDelay", "Delay")
 
 
+DEATH = [("zombie", ""), ("zombie", "IsBaby:1b"), ("husk", ""), ("drowned", ""), ("skeleton", ""), ("stray", ""), ("creeper", ""), ("spider", ""),
+         ("cave_spider", ""), ("enderman", ""), ("blaze", ""), ("witch", ""), ("pillager", ""), ("vindicator", ""), ("piglin", ""),
+         ("zombified_piglin", ""), ("wither_skeleton", ""), ("silverfish", ""), ("guardian", ""), ("ghast", ""), ("zombie_villager", ""),
+         ("piglin_brute", ""), ("evoker", ""), ("ravager", ""), ("bogged", ""), ("parched", "")]
+
+
+def mob29_death_zoo(S):
+    """MOB-29c/29d/29f/29h: per type a NoAI mob in its own bay with a survival bot beside it: the mob holds an iron sword / wears an iron
+    helmet (`drop_chances` 2.0 = always dropped, also without a player kill) and is killed by the bot at tick 4 (`damage ... player_attack by`,
+    a player kill: experience orbs): the bot's experience every tick (the orb value of the type), the number of iron sword / iron helmet
+    item entities in the bay at tick 40, and a second mob of the same type killed by `/kill` (no player: no experience orbs)."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    eq = 'equipment:{mainhand:{id:"minecraft:iron_sword",count:1},head:{id:"minecraft:iron_helmet",count:1}},drop_chances:{mainhand:2.0f,head:2.0f}'
+    for i, (t, extra) in enumerate(DEATH):
+        cx = -57 + 9 * (i % 13)
+        cz = 4 + 12 * (i // 13)
+        S.fill(cx - 3, 0, cz - 4, cx + 3, 5, cz + 4, "stone")
+        S.fill(cx - 2, 0, cz - 3, cx + 2, 5, cz + 3, "air")
+        b = S.bot(f"D{i}", cx + 0.5, 0, cz - 2.5, yaw=0)
+        tough(S, [b])
+        m = S.summon(t, cx + 0.5, 0, cz + 0.5, f"{P},NoAI:1b,Silent:1b,{eq}" + (("," + extra) if extra else ""))
+        n = S.summon(t, cx + 1.5, 0, cz + 2.5, f"{P},NoAI:1b,Silent:1b,{eq}" + (("," + extra) if extra else ""))
+        S.cmd(f"damage {dash(m)} 1000 minecraft:player_attack by {{bot:D{i}}}", tick=4)
+        S.cmd(f"kill {dash(n)}", tick=6)
+        S.watch(b, None, "xp")
+        for item, tag in (("iron_sword", "sw"), ("iron_helmet", "hl")):
+            pr = probe(S, f"{tag}{i}", x=-14.5 + (i % 8))
+            X0, Y0, Z0 = S.abs(cx - 2, 0, cz - 3)
+            S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,nbt={{Item:{{id:\"minecraft:{item}\"}}}},x={X0},y={Y0},z={Z0},dx=5,dy=5,dz=7]", tick=40)
+            S.record(pr, "AbsorptionAmount", window=(40, 40))
+
+
 SCENARIOS = [
     ("mob28k_28j_spit_and_fangs", mob28k_28j_spit_and_fangs, 60),
     ("mob28h_28g_spawner_and_cushion", mob28h_28g_spawner_and_cushion, 40),
@@ -228,6 +262,7 @@ SCENARIOS = [
     ("mob28a_armor_stand_states", mob28a_armor_stand_states, 40),
     ("mob28b_28f_28l_interaction_mannequin_bobber", mob28b_28f_28l_interaction_mannequin_bobber, 60),
     ("mob28n_minecart_classes", mob28n_minecart_classes, 40),
+    ("mob29_death_zoo", mob29_death_zoo, 45),
 ]
 
 
