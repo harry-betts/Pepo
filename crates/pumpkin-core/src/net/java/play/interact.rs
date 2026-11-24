@@ -144,7 +144,7 @@ impl JavaClient {
                                 );
                             }
                             if native_interaction.is_none() && !stack.are_equal(&before) {
-                                player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+                                // (vanilla awards no `ITEM_USED` for an item used on an entity, only the sulfur cube does)
                                 // Only a stack that was at its last durability point broke; a damageable
                                 // item consumed whole (wolf armor put on a wolf) did not.
                                 if before.is_damageable()
