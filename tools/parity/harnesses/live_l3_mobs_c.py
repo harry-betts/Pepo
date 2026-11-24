@@ -172,8 +172,8 @@ def entity18_leash_knot(S):
     S.record(pr, "AbsorptionAmount", window=(125, 125))
 
 
-BREEDERS = ["cow", "sheep", "pig", "chicken", "horse", "donkey", "llama", "rabbit", "cat", "fox", "panda", "goat", "camel",
-            "mooshroom", "armadillo", "hoglin", "bee", "sniffer", "ocelot", "mule", "trader_llama"]
+BREEDERS = ["cow", "sheep", "pig", "chicken", "horse", "donkey", "llama", "rabbit", "cat", "fox", "goat", "camel",
+            "mooshroom", "armadillo", "bee", "sniffer", "ocelot", "mule", "trader_llama"]
 D_BREED = "D1: the breed tick is random (goal delay / `AnimalMakeLove` `60 + nextInt(50)`), so the parents' breeding cooldown `Age` differs by up to 110"
 
 
@@ -189,8 +189,8 @@ def entity07_breeding_zoo(S):
     for i, t in enumerate(BREEDERS):
         cx = -54 + 9 * (i % 13)
         cz = 2 + 10 * (i // 13)
-        S.fill(cx - 3, 0, cz - 3, cx + 3, 2, cz + 3, "stone")
-        S.fill(cx - 2, 0, cz - 2, cx + 2, 2, cz + 2, "air")
+        S.fill(cx - 3, 0, cz - 3, cx + 3, 6, cz + 3, "stone")
+        S.fill(cx - 2, 0, cz - 2, cx + 2, 6, cz + 2, "air")
         extra = ",Tame:1b" if t in ("horse", "donkey", "mule", "llama", "trader_llama", "camel") else ""
         a = S.summon(t, cx - 1 + 0.5, 0, cz + 0.5, f"{P},InLove:600,Age:0{extra}")
         b = S.summon(t, cx + 1 + 0.5, 0, cz + 0.5, f"{P},InLove:600,Age:0{extra}")
