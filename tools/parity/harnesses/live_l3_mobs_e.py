@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_lib as L  # noqa: E402
-from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, hit, poke, tough, watcher)  # noqa: E402,F401
+from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, give, hit, poke, tough, watcher)  # noqa: E402,F401
 
 NAME = "live_l3_mobs_e"
 AREA = "L3 set E (round 6): beehives, copper golems, villager professions / beds, wither (live, bot)"
@@ -139,6 +139,52 @@ def mob18_19_aquatic_air_zoo(S):
             S.record(h, "Air", "Health", "HurtTime", window=(1, 100))
             if t == "dolphin":
                 S.record(h, "Moistness", window=(1, 100))
+
+
+COLORS = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
+          "green", "red", "black"]
+
+
+def mob20b_sheep_wool_zoo(S):
+    """MOB-20b: sheep wool, shearing, dye colours and regrowth. (a) a survival bot with each of the 16 dyes in turn on its own white
+    NoAI sheep: the sheep's `Color` is the dye colour (final) and the bot's dye stack is consumed one by one (slot every tick);
+    (b) a bot with shears shears 16 NoAI sheep of the 16 colours: `Sheared` final and the wool item of that colour exists (counted by
+    selector per colour at tick 100); (c) 80 sheared adult sheep roam a closed grass pen: each eats grass with chance 1/1000 per tick
+    (D1) and regrows its wool, so whether any sheep has regrown wool after 500 ticks is the
+    same on both servers (the exact count is random)."""
+    S.rules(difficulty="peaceful", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    import math
+    for ring, cx in (("dye", -30), ("shear", 30)):
+        bot = S.bot("Dy" if ring == "dye" else "Sh", cx + 0.5, 0, 10.5, yaw=0)
+        if ring == "shear":
+            give(S, bot, "hotbar.0", "shears")
+        S.watch(bot, None, "slot.36", events=("sound",), **SND)
+        for k, col in enumerate(COLORS):
+            ang = 2 * math.pi * k / 16
+            sx, sz = cx + 0.5 + 2.4 * math.cos(ang), 10.5 + 2.4 * math.sin(ang)
+            sh = S.summon("sheep", sx, 0, sz, f"{NOAI},Color:{0 if ring == 'dye' else k}b", label=f"wl_{ring}_{col}_{S.idx}")
+            t = 10 + 4 * k
+            if ring == "dye":
+                give(S, bot, "hotbar.0", f"{col}_dye 1", tick=t - 1)
+            poke(S, bot, sh, t)
+            S.record(sh, "Color", "Sheared", mode="final")
+    for k, col in enumerate(COLORS):
+        pr = S.summon("zombie", -14.5 + (k % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"wlp_{col}_{S.idx}")
+        X, Y, Z = S.abs(30, 0, 10)
+        S.cmd(f'execute store success entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=item,x={X},y={Y},z={Z},distance=..6,nbt={{Item:{{id:"minecraft:{col}_wool"}}}}]', tick=100)
+        S.record(pr, "AbsorptionAmount", window=(100, 100))
+    # (c) regrow ensemble
+    S.fill(-6, -1, 30, 8, -1, 44, "grass_block")
+    S.fill(-7, 0, 29, 9, 3, 45, "stone")
+    S.fill(-6, 0, 30, 8, 3, 44, "air")
+    for i in range(80):
+        S.summon("sheep", -5.5 + (i % 14), 0, 30.5 + (i // 14) * 2, f"{P},Sheared:1b", label=f"wr_{i}_{S.idx}")
+    pr = S.summon("zombie", -14.5, 0, -2.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"wrp_{S.idx}")
+    X, Y, Z = S.abs(-6, 0, 30)
+    S.cmd(f"execute store success entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=sheep,x={X},y={Y},z={Z},dx=16,dy=3,dz=16,nbt={{Sheared:0b}}]", tick=500)
+    S.record(pr, "AbsorptionAmount", window=(500, 500))
 
 
 def mob23_hive_rain(S):
@@ -320,6 +366,7 @@ SCENARIOS = [
     ("mob_sun_burn_zoo", mob_sun_burn_zoo, 335),
     ("mob_sun_burn_rain", mob_sun_burn_rain, 145),
     ("mob18_19_aquatic_air_zoo", mob18_19_aquatic_air_zoo, 105),
+    ("mob20b_sheep_wool_zoo", mob20b_sheep_wool_zoo, 505),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
