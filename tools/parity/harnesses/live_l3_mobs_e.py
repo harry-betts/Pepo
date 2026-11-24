@@ -86,7 +86,8 @@ def mob_sun_burn_zoo(S):
             for tag, nm in (("-1s", "m1"), ("0s", "z0")):
                 pr = S.summon("zombie", -14.5 + (i % 8), 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b",
                               label=f"sbp_{t}_{setting}_{nm}_{S.idx}")
-                S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity {dash(h)}[nbt={{Fire:{tag}}}]", tick=140)
+                X, Y, Z = S.abs(cx, 0, z)
+                S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={t},x={X},y={Y},z={Z},distance=..3,nbt={{Fire:{tag}}}]", tick=140)
                 S.record(pr, "AbsorptionAmount", window=(140, 140))
 
 
