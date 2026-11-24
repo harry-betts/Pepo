@@ -210,7 +210,7 @@ def d_tp_chorus(S):
     p = S.summon("pig", 3.5, 0, 3.5, NOAI)
     q = S.summon("pig", -3.5, 0, 3.5, NOAI)
     S.cmd(f"execute positioned {{x0}} {{y0}} {{z0}} rotated 90 0 run tp {U(p)} ~ ~ ~ ~ ~", tick=2)
-    S.cmd(f"tp {U(q)} ~ ~ ~ facing {{x0}} {{y0}} {{z0}}", tick=4)
+    S.cmd(f"execute as {U(q)} at {U(q)} run tp @s ~ ~ ~ facing {{x0}} {{y0}} {{z0}}", tick=4)
     S.cmd(f"execute as {U(p)} at {U(q)} run tp ~1 ~ ~ ~10 ~5", tick=6)
     S.cmd("effect give {bot:Tc} saturation 1 0 true", tick=1)
     give(S, bot, "hotbar.0", "chorus_fruit 3")

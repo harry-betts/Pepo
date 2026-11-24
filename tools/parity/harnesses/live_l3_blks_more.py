@@ -109,7 +109,9 @@ def blks01_doors_hand_and_power(S):
     door(9, "oak", "right", z=8)
     cmd_at(S, 50, "setblock ~8 ~ ~9 redstone_block")
     cmd_at(S, 62, "setblock ~8 ~ ~9 air")
-    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN,
+            event_known=(('"event": 2001', D46),
+                         ('"sound": "entity.generic.splash", "volume": 0.016', "D58: a naturally spawned entity of the shared vanilla world (a mineshaft minecart of the arena's chunks) splashes in water near the observer")))
     S.record(bot, "Inventory", mode="final")
 
 
