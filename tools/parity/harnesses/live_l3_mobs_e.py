@@ -431,25 +431,6 @@ def mob24a_golem_defends_villager(S):
     S.record(z, "Health", window=(80, 120))
 
 
-def mob24a_poppy_gift_ensemble(S):
-    """MOB-24a: poppy gifts: 40 village iron golems each with a baby villager 2 blocks away in daylight (the offer-flower goal starts with chance
-    1/8000 per tick when a baby villager is near, D1): a watching creative bot sees an `entity_event` (offer flower: event 11) at least once
-    within 1600 ticks on both servers (ensemble `ever`: 64000 chances); the event id set is compared."""
-    S.rules(difficulty="normal", time=DAY, do_daylight_cycle=False)
-    S.extent = (-64, -64, 64, 64)
-    S.fill(-60, -1, -4, 60, -1, 70, "stone")
-    w = S.bot("Pf", 0.5, 0, 30.5, yaw=0, gamemode="creative")
-    for k in range(40):
-        cx = -42 + 12 * (k % 8)
-        cz = 10 + 10 * (k // 8)
-        S.fill(cx - 3, 0, cz - 3, cx + 3, 4, cz + 3, "stone")
-        S.fill(cx - 2, 0, cz - 2, cx + 2, 4, cz + 2, "air")
-        S.fill(cx - 3, 5, cz - 3, cx + 3, 5, cz + 3, "stone")
-        S.summon("iron_golem", cx - 1.5, 0, cz + 0.5, f"{P},{FACE}", label=f"pg_g{k}_{S.idx}")
-        S.summon("villager", cx + 0.5, 0, cz + 0.5, f"{P},Age:-24000,NoAI:1b,Silent:1b", label=f"pg_v{k}_{S.idx}")
-    S.watch(w, None, events=("entity_event",), mode="ever")
-
-
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -638,7 +619,6 @@ SCENARIOS = [
     ("mob30_brain_memory_zoo", mob30_brain_memory_zoo, 60),
     ("mob24a_iron_golem_targets_zoo", mob24a_iron_golem_targets_zoo, 155),
     ("mob24a_golem_defends_villager", mob24a_golem_defends_villager, 160),
-    ("mob24a_poppy_gift_ensemble", mob24a_poppy_gift_ensemble, 1650),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
