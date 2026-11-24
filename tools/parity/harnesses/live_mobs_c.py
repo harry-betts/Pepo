@@ -187,9 +187,11 @@ def itms13c_bundle_use_drops(S):
     S.cmd('item replace entity {bot:Bu} hotbar.0 with bundle[bundle_contents=[{id:"minecraft:apple",count:3},'
           '{id:"minecraft:stick",count:5}]] 1', tick=1)
     S.at(3, lambda T: T.bot(bot).use_item())
-    S.watch(bot, "item#1", "present", "meta.DATA_ITEM", mode="seq")
-    S.watch(bot, "item#2", "present", "meta.DATA_ITEM", mode="seq")
-    S.watch(bot, None, "slot.36", mode="seq", shift=1)
+    # the drop velocity is random (D1: only presence and the item metadata are compared per tick); vanilla sends the bundle
+    # slot update one tick after the use, Pumpkin in the same tick (shift 1)
+    for n in (1, 2):
+        S.watch(bot, f"item#{n}", "present", "meta.DATA_ITEM", mode="tick")
+    S.watch(bot, None, "slot.36", mode="shift", shift=1)
 
 
 def itms13g_bundle_click_sounds(S):

@@ -264,6 +264,8 @@
   "ITEM-08h": "verified 2026-11-24 batch 13: `m3_recipe_unlock` compares the recipe book and inventory after crafting",
   "ITMS-11e": "verified 2026-11-24 batch 13: `m3_item_break` compares the break status event and sound for flint and steel and shears and the emptied slots",
   "ITMS-13f": "verified 2026-11-24 batch 13: both bundle scenarios (item component and a picked beehive block) compare slots, inventory and insert / fail sounds",
-  "ITMS-11g": "verified 2026-11-24 batch 13: four dispensers (armor stand, zombie, bot, zombie with chestplate) compare equipment, inventory, slot 6 and sounds"
+  "ITMS-11g": "verified 2026-11-24 batch 13: four dispensers (armor stand, zombie, bot, zombie with chestplate) compare equipment, inventory, slot 6 and sounds",
+  "ITMS-13c": "verified 2026-11-24 batch 13: `itms13c_bundle_use_drops` compares the dropped item entities' presence and metadata per tick and the bundle slot (1 tick packet shift); drop velocity is random (D1)",
+  "ITMS-11f": "verified 2026-11-24 batch 13: `itms11f_item_durability_advancement` data pack with item / durability / delta rows (and a non-matching diamond pickaxe row), announcements compared per tick"
  }
 }
