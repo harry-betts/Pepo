@@ -5115,6 +5115,14 @@ impl EntityBase for LivingEntity {
                 }
 
                 if let Some(player) = caller.get_player() {
+                    // vanilla `Consumable.onConsume`: a finished consumable counts as a use of the item
+                    if item.get_data_component::<ConsumableImpl>().is_some() {
+                        player.increment_stat(
+                            pumpkin_data::statistic::StatisticCategory::Used,
+                            i32::from(item.item.id),
+                            1,
+                        );
+                    }
                     player.trigger_advancement(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::ConsumeItem {
                             item_id: format!("minecraft:{}", item.item.registry_key),

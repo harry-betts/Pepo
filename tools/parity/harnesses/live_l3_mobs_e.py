@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_lib as L  # noqa: E402
-from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, give, hit, poke, tough, watcher)  # noqa: E402,F401
+from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, give, hit, lanes, poke, tough, watcher)  # noqa: E402,F401
 
 NAME = "live_l3_mobs_e"
 AREA = "L3 set E (round 6): beehives, copper golems, villager professions / beds, wither (live, bot)"
@@ -214,6 +214,38 @@ def mob10_ranged_ensemble(S):
         S.watch(b, None, events=("damage_event",), mode="ever", event_known=[("", D1)])
 
 
+def mob09a_hoglin_repellent_zoo(S):
+    """MOB-09a: hoglin repellents in lanes, each hoglin 2 blocks from the item (hoglin repel range 8) with a survival bot (resistance)
+    in front of it: (0) bare (hunts the bot: `@target` `ever`, the bot's health `ever`), (1) warped fungus, (2) nether portal, (3) charged
+    respawn anchor, (4) respawn anchor without charge (does not repel in vanilla: hunts), (5) warped fungus potted (a potted fungus is a
+    repellent too), (6) warped fungus 12 blocks away (out of range: hunts): which hoglins ever target the bot and whether the bot ever lost
+    health (the fleeing path is random, D1)."""
+    S.rules(difficulty="normal", time=DAY)
+    cs = lanes(S, 7, spacing=10, z1=24)
+    bots = [S.bot(f"Hz{i}", cs[i] + 0.5, 0, 0.5, yaw=0) for i in range(7)]
+    tough(S, bots, amp=4)
+    imm = f"{P},IsImmuneToZombification:1b,{FACE}"
+    for i in range(7):
+        c = cs[i]
+        if i == 1:
+            S.fill(c - 3, -1, 4, c + 3, -1, 9, "crimson_nylium")
+            S.block(c + 1, 0, 8, "warped_fungus")
+        elif i == 2:
+            S.fill(c - 1, 0, 8, c + 2, 4, 8, "obsidian")
+            S.fill(c, 1, 8, c + 1, 3, 8, "nether_portal[axis=x]")
+        elif i == 3:
+            S.block(c + 1, 0, 8, "respawn_anchor[charges=4]")
+        elif i == 4:
+            S.block(c + 1, 0, 8, "respawn_anchor[charges=0]")
+        elif i == 5:
+            S.block(c + 1, 0, 8, "potted_warped_fungus")
+        elif i == 6:
+            S.block(c + 1, 0, 20, "warped_fungus")
+        h = S.summon("hoglin", c + 0.5, 0, 6.5, imm, label=f"hz{i}_{S.idx}")
+        S.record(h, "@target", mode="ever")
+        S.watch(bots[i], None, "health", mode="ever", known=D1 if i in (0, 4, 6) else "")
+
+
 def mob23_hive_rain(S):
     """MOB-23d: rain keeps the bees in: `weather rain` at tick 0, two hives (a nectar bee and a plain bee, both already past their minimum
     time) are placed at tick 60 (the rain level has passed 0.2 by then): neither bee leaves while it rains, `weather clear` at tick 100
@@ -395,6 +427,7 @@ SCENARIOS = [
     ("mob18_19_aquatic_air_zoo", mob18_19_aquatic_air_zoo, 105),
     ("mob20b_sheep_wool_zoo", mob20b_sheep_wool_zoo, 505),
     ("mob10_ranged_ensemble", mob10_ranged_ensemble, 305),
+    ("mob09a_hoglin_repellent_zoo", mob09a_hoglin_repellent_zoo, 200),
     ("mob23_hive_rain", mob23_hive_rain, 260),
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),

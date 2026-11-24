@@ -78,7 +78,9 @@ impl JavaClient {
         let mut item = inventory.get_stack_in_hand(hand);
         let before = item.clone();
         let item_id = item.item.id;
-        player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+        // vanilla awards `ITEM_USED` only where the use succeeds (`ItemStack.useOn` with an item interaction, a few blocks, the item
+        // classes themselves); a block placement counts nothing. Items that count themselves leave the stat changed.
+        let used_before = player.get_stat(StatisticCategory::Used, item_id as i32);
 
         let entity = &player.get_entity();
         let world = entity.world.load_full();
@@ -126,6 +128,12 @@ impl JavaClient {
                 server,
             );
             if result.consumes_action() {
+                if !via_default_use
+                    && Self::block_counts_item_use(block)
+                    && player.get_stat(StatisticCategory::Used, item_id as i32) == used_before
+                {
+                    player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+                }
                 let state =
                     pumpkin_data::block_properties::CopperBulbLikeProperties::handles_block_id(
                         block.id,
@@ -225,6 +233,12 @@ impl JavaClient {
             }
         }
 
+        if item_result.consumes_action()
+            && player.get_stat(StatisticCategory::Used, item_id as i32) == used_before
+        {
+            player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+        }
+
         let after = item.clone();
 
         if item_result.consumes_action() || should_try_decrement || !item.are_equal(&before) {
@@ -300,6 +314,16 @@ impl JavaClient {
 
         Self::resync_use_item_on(player, &world, position, face);
         Ok(())
+    }
+
+    /// The blocks whose `useItemOn` awards `ITEM_USED` for the item that worked on them (vanilla `BeehiveBlock`, `CakeBlock`,
+    /// `ChiseledBookShelfBlock`, `ComposterBlock`, `DecoratedPotBlock`, `PumpkinBlock`, `SignBlock`, `TntBlock`).
+    fn block_counts_item_use(block: &Block) -> bool {
+        let name = block.name;
+        matches!(
+            name,
+            "beehive" | "bee_nest" | "cake" | "chiseled_bookshelf" | "composter" | "decorated_pot" | "pumpkin" | "tnt"
+        ) || (name.ends_with("_sign") && !name.ends_with("_hanging_sign"))
     }
 
     /// Vanilla `handleUseItemOn` ends by sending the real state of the clicked block and of the block next to the

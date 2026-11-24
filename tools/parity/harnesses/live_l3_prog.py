@@ -500,10 +500,10 @@ USED_ITEMS = [
     ("milk_bucket", "hold", None, 34), ("potion[potion_contents={potion:\"minecraft:water\"}]", "hold", None, 34),
     ("bow", "hold", None, 22), ("crossbow", "hold", None, 30), ("trident", "hold", None, 12), ("shield", "hold", None, 6),
     ("totem_of_undying", "air", None, 0), ("elytra", "air", None, 0), ("iron_helmet", "air", None, 0),
-    ("water_bucket", "block", None, 0), ("lava_bucket", "block", None, 0), ("bucket", "air", None, 0), ("flint_and_steel", "block", None, 0),
+    ("water_bucket", "air", None, 0), ("lava_bucket", "air", None, 0), ("bucket", "air", "water", 0), ("flint_and_steel", "block", None, 0),
     ("oak_sign", "block", None, 0), ("pig_spawn_egg", "block", None, 0), ("cake", "block", None, 0), ("tnt", "block", None, 0),
     ("stone", "block", None, 0), ("diamond_axe", "block", "oak_log", 0), ("diamond_shovel", "block", "grass_block", 0),
-    ("diamond_hoe", "block", "grass_block", 0), ("shears", "block", "pumpkin", 0), ("glass_bottle", "block", "water", 0),
+    ("diamond_hoe", "block", "grass_block", 0), ("shears", "block", "pumpkin", 0), ("glass_bottle", "air", "water", 0),
     ("bone_meal", "block", "wheat[age=0]", 0), ("wheat", "block", "composter[level=0]", 0), ("book", "block", "chiseled_bookshelf", 0),
     ("brush", "block", "suspicious_sand", 0), ("honeycomb", "block", "oak_sign", 0), ("ink_sac", "block", "oak_sign", 0),
     ("lead", "block", "oak_fence", 0), ("name_tag", "air", None, 0), ("diamond_sword", "air", None, 0),
@@ -538,7 +538,7 @@ def prog02_used_stat_matrix(S):
         if kind == "block":
             S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, 1)))
         else:
-            S.at(t, lambda T: T.bot(bot).use_item())
+            S.at(t, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item()))
             if kind == "hold":
                 S.at(t + hold, lambda T: T.bot(bot).release_use())
         t += max(6, hold + 4)
