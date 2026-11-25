@@ -216,6 +216,32 @@ def world12_forceload_lifecycle(S):
     S.record(far_item, "Age", known=unl)
 
 
+def world12_player_tickets(S):
+    """WORLD-12. Player tickets (no forceload ticket on the probed chunks): the bot starts at the origin, so the origin chunk is
+    loaded and a column 300 blocks east is not (tick 3). At tick 5 the bot teleports there; at tick 120 the east chunk is loaded
+    (generated and ticking) and at tick 400 the origin chunk, 300 blocks behind, is no longer loaded (vanilla unloads it a few
+    ticks after the ticket expires, Pumpkin in its 100 tick sweep, D44: both are gone by then). The result probe is a husk in a
+    forced chunk 250 blocks south (forced chunks stay loaded, B11), written with the bits of the five `if loaded` checks."""
+    S.rules(**RULES)
+    S.bot("Wt", 0.5, 0, 0.5)
+    mask_init(S)
+    X, Y, Z = S.abs(0, 0, 0)
+    PZ = Z + 250
+    S.cmd(f"forceload add {X} {PZ}", tick=1)
+    p1 = S.summon("husk", 0.5, 0, 250.5, NOAI, label=f"wt1_{S.idx}", tick=3)
+    p2 = S.summon("husk", 1.5, 0, 250.5, NOAI, label=f"wt2_{S.idx}", tick=3)
+    p3 = S.summon("husk", 2.5, 0, 250.5, NOAI, label=f"wt3_{S.idx}", tick=3)
+    ox, oy, oz = X, Y, Z
+    ex, ez = X + 300, Z
+    here = f"execute positioned {ox} {oy} {oz} run "
+    east = f"execute positioned {ex} {oy} {ez} run "
+    test = lambda x, y, z: f"if loaded {x} {y} {z}"  # noqa: E731
+    mask_probe(S, p1, 3, [(here, test(ox, oy, oz)), (east, test(ex, oy, ez))])
+    S.cmd(f"tp {{bot:Wt}} {ex + 0.5} {Y} {ez + 0.5}", tick=5)
+    mask_probe(S, p2, 120, [(here, test(ox, oy, oz)), (east, test(ex, oy, ez))])
+    mask_probe(S, p3, 400, [(here, test(ox, oy, oz)), (east, test(ex, oy, ez))])
+
+
 # ================================================================================================ WORLD-13
 LIGHT_KNOWN = ""
 
@@ -379,6 +405,7 @@ SCENARIOS = [
     ("world16_border_lerp_and_damage", world16_border_lerp_and_damage, 90),
     ("world16_weather_and_daylight", world16_weather_and_daylight, 260),
     ("world12_forceload_lifecycle", world12_forceload_lifecycle, 45),
+    ("world12_player_tickets", world12_player_tickets, 410),
     ("world13_light_propagation_and_updates", world13_light_propagation_and_updates, 40),
     ("world14_poi_types_and_removal", world14_poi_types_and_removal, 34),
 ]
