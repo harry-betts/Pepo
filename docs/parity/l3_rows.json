@@ -283,6 +283,11 @@
   "ITEM-09h": "verified 2026-11-25 (live_l3_items3)",
   "ITEM-09i": "verified 2026-11-25 (live_l3_items3)",
   "ITEM-09k": "verified 2026-11-25 (live_l3_items3)",
-  "ITEM-09l": "verified 2026-11-25 (live_l3_items3)"
+  "ITEM-09l": "verified 2026-11-25 (live_l3_items3)",
+  "GAME-02a": "2026-11-25: command_tree 2471 nodes exact apart from D5/D15/D32/D132 documented nodes",
+  "GAME-02c": "2026-11-25: command_suggest 24651 lines, 0 mismatches with the D131 documented exclusions",
+  "CMD-09b": "2026-11-25: command_suggest 24651 lines, 0 mismatches with the D131 documented exclusions",
+  "BIOM-02e": "2026-11-25: random_tick_world farmland family in rain (moisture 0..7, watered, crop above) exact at 5/60/100 ticks",
+  "BIOM-02g": "2026-11-25: random_tick_world campfire and soul campfire lit in rain exact at 5/60/100 ticks"
  }
 }
