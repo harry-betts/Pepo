@@ -291,9 +291,11 @@ def dimn03_end_city_entities(S):
     S.rules(**RULES)
     S.bot("Pe", -7.5, 0, -7.5)
     mask_init(S)
-    S.cmd(END + "forceload add 960 352 1039 431", tick=1)
+    for cx in range(60, 65):
+        for cz in range(22, 27):
+            S.cmd(END + f"forceload add {cx * 16 + 8} {cz * 16 + 8}", tick=1)
     c = "execute in minecraft:the_end positioned 1000 100 392 run "
-    checks = [(c, "if loaded 1000 100 392"),
+    checks = [(c, "if loaded 1000 100 392"), (c, "run forceload query 1000 392"),
               (c, 'if entity @e[type=minecraft:item_frame,distance=..70,nbt={Item:{id:"minecraft:elytra"}}]'),
               (c, "if entity @e[type=minecraft:shulker,distance=..70]"),
               (c, "if entity @e[type=minecraft:item_frame,distance=..70]"),
