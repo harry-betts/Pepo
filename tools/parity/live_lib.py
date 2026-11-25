@@ -462,8 +462,8 @@ class PumpkinDriver:
         if not reuse:             # reuse=True: boot again on the world folder of an earlier driver (preset fixture, `_prepare_world`)
             shutil.rmtree(root, ignore_errors=True)
             root.mkdir(parents=True)
-            for name, files in (packs or {}).items():
-                for rel, text in files.items():
+            for name, pack_files in (packs or {}).items():
+                for rel, text in pack_files.items():
                     f = root / "datapacks" / name / rel
                     f.parent.mkdir(parents=True, exist_ok=True)
                     f.write_text(text)
