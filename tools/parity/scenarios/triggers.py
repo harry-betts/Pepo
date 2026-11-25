@@ -9,12 +9,12 @@ PROJ = {
 # Open parity gaps (see docs/parity/KNOWN_ISSUES.md "Trigger scenarios"); REDSTONE_TRIGGERS_OPEN=1 runs them too.
 OPEN_PREFIXES = ("trg_tripwire_armor_stand", "trg_tripwire_cloud", "trg_tripwire_falling_block", "trg_tripwire_item",
                  "trg_tripwire_bat", "trg_tripwire_egg", "trg_tripwire_snowball", "trg_tripwire_tnt", "trg_tripwire_pos_",
-                 "trg_detector_two_carts", "trg_plate_light_weighted_falling_block", "trg_tripwire_arrow", "trg_tripwire_cow",
-                 "trg_tripwire_marker_stand", "trg_tripwire_release", "trg_observer_oak_door", "trg_rod_redirect_far",
+                 "trg_tripwire_arrow", "trg_tripwire_cow",
+                 "trg_tripwire_marker_stand", "trg_tripwire_release", "trg_observer_oak_door",
                  "trg_sculk_sculk_sensor_arrow", "trg_sculk_calibrated_sculk_sensor_arrow", "trg_sculk_sculk_sensor_block_break",
                  "trg_sculk_calibrated_sculk_sensor_block_break", "trg_sculk_sculk_sensor_zombie_hurt",
                  "trg_sculk_calibrated_sculk_sensor_zombie_hurt", "trg_sculk_calibrated_sculk_sensor_minecart")
-OPEN_NT = {("trg_sculk_sculk_sensor_item", 45), ("trg_sculk_calibrated_sculk_sensor_redstone_block", 45)}
+OPEN_NT = {("trg_rod_redirect_far", 10), ("trg_sculk_sculk_sensor_item", 45), ("trg_sculk_calibrated_sculk_sensor_redstone_block", 45)}
 
 
 def register(add_real, ctx):
@@ -23,7 +23,7 @@ def register(add_real, ctx):
 
     def add(name, build, ticks):
         if (name.startswith(OPEN_PREFIXES) or (name, ticks) in OPEN_NT
-                or name.endswith("_falling_block") or (name == "trg_plate_release_heavy_weighted" and ticks == 30) or name == "trg_tripwire_minecart"
+                or (name.endswith("_falling_block") and name.startswith("trg_tripwire")) or name == "trg_tripwire_minecart"
                 or (name.startswith("trg_tripwire_") and (ticks == 30 or name.endswith("xp_orb")))) and os.environ.get("REDSTONE_TRIGGERS_OPEN") != "1":
             return
         add_real(name, build, ticks)
@@ -242,6 +242,14 @@ def register(add_real, ctx):
             return [f"setblock {ox + 1} {Y} 3 lightning_rod[facing=up]", f"setblock {ox + 2} {Y} 3 redstone_wire",
                     f"summon lightning_bolt {ox + 6.5} {Y} 3.5"]
         add("trg_rod_redirect_far", build, t)
+    # `trg_rod_redirect_far` at t=10 stays open: LightningBolt's 1..3 flashes and their timing are unseeded draws (D1), and every
+    # extra flash runs `spawnFire(0)` (no difficulty check), so a fire at the strike cell appears in one server and not the other.
+    # This variant removes the floor under the strike cell so no fire can survive there, the rod check stays deterministic.
+    for t in (10, 30):
+        def build(ox):
+            return [f"setblock {ox + 1} {Y} 3 lightning_rod[facing=up]", f"setblock {ox + 2} {Y} 3 redstone_wire",
+                    f"setblock {ox + 6} {Y - 1} 3 air", f"summon lightning_bolt {ox + 6.5} {Y} 3.5"]
+        add("trg_rod_redirect_far_nofloor", build, t)
 
     for sensor in ("sculk_sensor", "calibrated_sculk_sensor"):
         for ev in ("item", "arrow", "block_place", "block_break", "redstone_block", "zombie_hurt", "tnt", "minecart"):
