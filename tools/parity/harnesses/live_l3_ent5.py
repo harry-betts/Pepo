@@ -120,7 +120,7 @@ def mob26g_breed_farm(S):
 
 def mob26h_raid_response(S):
     """MOB-26h: raid response. A villager with a preset home (bed 12 blocks away) stands beside a NoAI pillager (a raider); a creative bot rings the bell
-    (`use_item_on`) at tick 5: the raider gets Glowing (flag in its shared flags), the villager records `hear_bell_time`, and after 200 ticks the number of
+    (`use_item_on`) at tick 5: the raider gets the Glowing effect (`active_effects`, `ever`), the villager records `hear_bell_time`, and after 200 ticks the number of
     villagers within 3 blocks of the bed (they run home, tolerance 1: random walk speed) is stored; a control villager 40 blocks away (outside the 32 block
     bell range) keeps its schedule (it is not near the bed: count of villagers near the second bed 0)."""
     S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
@@ -140,8 +140,8 @@ def mob26h_raid_response(S):
     S.summon("villager", -34.5, 0, 3.5, P + "," + home(-40, 3), label=f"rc_{S.idx}")
     X, Y, Z = S.abs(0, 0, 3)
     S.at(5, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=2, cursor=(0.5, 0.5, 0.0))))
-    S.record(pil, "Glowing", mode="final")
-    S.record(v, "Brain.memories.minecraft:hear_bell_time.value", mode="ever")
+    S.record(pil, "active_effects", mode="ever")
+    S.record(v, "Brain.memories.minecraft:hear_bell_time", mode="ever")
     _count(S, 200, 0, 1.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(12.5, 3.5))
     _count(S, 200, 1, 0.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(-40.0, 3.5))
 
