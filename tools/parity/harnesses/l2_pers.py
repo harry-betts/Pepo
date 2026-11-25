@@ -754,13 +754,13 @@ ROWS = {
     "WORLD-15": ("pers02_",),
     "WORLD-01": ("pers02_tree", "pers02_dims", "pers02_level"),
 }
-LEVEL_LAYOUT = "Pumpkin writes the pre-26.x level.dat layout (KNOWN_ISSUES 31b); the keys both have are compared separately"
+LEVEL_LAYOUT = "D133: Pumpkin writes the pre-26.x level.dat layout (KNOWN_ISSUES 31b); the keys both have are compared separately"
 DOCUMENTED = {
     "pers02_level_keys": LEVEL_LAYOUT,
     "pers02_re_objectives": "D130: objective list order follows the hash order of each server (KNOWN_ISSUES 31d)",
     "pers02_re_sb_players": "D130: the tracked entity list order follows the hash order of each server",
-    "pers02_datafile_minecraft/game_rules.dat": "Pumpkin also saves `max_minecart_speed` (vanilla registers that rule only with the minecart_improvements experiment)",
-    "pers02_save_flush": "console wording of the save feedback differs by server; only the files matter (DEVIATIONS.md `Console log wording`)",
+    "pers02_datafile_minecraft/game_rules.dat": "D32: Pumpkin also saves `max_minecart_speed` (vanilla registers that rule only with the minecart_improvements experiment)",
+    "pers02_save_flush": "D133: console wording of the save feedback differs by server; only the files matter (DEVIATIONS.md `Console log wording`)",
 }
 # (regex on the check name, reason): real Pumpkin differences that are accepted / not fixed yet (see KNOWN_ISSUES `l2_pers`)
 CHUNK_OMIT = ("Pumpkin chunks do not store `LastUpdate`, `PostProcessing` and `structures` (structure starts and references are "
