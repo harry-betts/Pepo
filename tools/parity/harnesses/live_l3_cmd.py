@@ -636,7 +636,7 @@ def cmd08_permission_levels(S):
         for c in cmds:
             S.at(t, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
             t += 12 if phase == 0 else 1   # D136: Pumpkin's anti-spam counts commands of non-operators (20 per command, decay 1 per tick)
-        t += 2
+        t += 8
         if phase == 0:
             S.cmd("op {bot:Pl}", tick=t - 1)
         elif phase == 1:
@@ -648,6 +648,7 @@ def cmd08_permission_levels(S):
                          ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)"),
                          ('"content": "/', "D134: vanilla's /help sends one usage line per command"),
                          ("---------------- ", "D134: Pumpkin's /help is one paginated component"),
+                         ("commands.seed.success", "D137: the world seed differs per server (each lab server has its own seed)"),
                          ("disguised_chat", "D135: NBT key order of the sender name component")])
     S.ticks_override = t + 4
 
@@ -809,7 +810,7 @@ SCENARIOS = [
     ("cmd08_player_management", cmd08_player_management, 40),
     ("cmd07_defaultgamemode_waypoint_datapack", cmd07_defaultgamemode_waypoint_datapack, 48),
     ("cmd08_kick_ban_whitelist_targets", cmd08_kick_ban_whitelist_targets, 34),
-    ("cmd08_permission_levels", cmd08_permission_levels, 400),
+    ("cmd08_permission_levels", cmd08_permission_levels, 420),
     ("cmd08_idle_transfer_publish", cmd08_idle_transfer_publish, 30),
     ("cmd10_place_templates", cmd10_place_templates, 50),
     ("cmd11_data_text_components", cmd11_data_text_components, 14),
