@@ -296,7 +296,7 @@ def entity11_hit_effects(S):
 
 
 def mob26_schedule_envelope(S):
-    """MOB-26b/26j (statistical envelope): the villager schedule. Three farmers (VillagerData farmer level 1, Xp 1: profession locked) each with a
+    """MOB-26b (statistical envelope): the villager schedule. Three farmers (VillagerData farmer level 1, Xp 1: profession locked) each with a
     bed, a composter (job site) and a bell (meeting point) 6 to 10 blocks apart, memories home / job_site / meeting_point preset in `Brain.memories`.
     The time is set to 6000 (work) at tick 1, to 10500 (meet) at tick 301 and to 14000 (rest) at tick 601, and at 290, 590 and 890 the
     number of villagers within 5 blocks of the composter, within 6 blocks of the bell and in an occupied bed is stored in probe markers. The
