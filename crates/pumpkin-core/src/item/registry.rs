@@ -61,8 +61,12 @@ impl ItemRegistry {
             pumpkin_item.normal_use_with_hand(item, player, yaw, pitch, hand);
         }
 
+        // a consumable (chorus fruit) starts its use cooldown when the eating finishes (`LivingEntity.completeUsingItem`), not when the use starts
         if let Some(cooldown) = cooldown
             && self.get_use_duration(item.id).is_none()
+            && stack
+                .get_data_component::<pumpkin_data::data_component_impl::ConsumableImpl>()
+                .is_none()
         {
             player.start_cooldown(cooldown_group, (cooldown.seconds * 20.0) as i32);
         }
