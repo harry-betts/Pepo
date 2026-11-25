@@ -872,6 +872,8 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
                 state[f"slot.{i}"] = json.dumps(it, sort_keys=True)
         # events: canonical tuple with entity ids replaced by labels
         ev = {k: (lab(v) if k in ("entity", "item", "collector", "player") and isinstance(v, int) else v) for k, v in d.items() if k not in SKIP_EVENT_KEYS}
+        if name == "remove_entities":             # labels instead of raw ids (equal on both servers: aligned ids), foreign ones show as `?<id>`
+            ev["entities"] = [lab(e) for e in d["entities"]]
         if name == "set_passengers":              # debug19: entity ids differ between the servers, compare by label
             ev["vehicle"] = lab(d["vehicle"])
             ev["passengers"] = [lab(p) for p in d["passengers"]]
@@ -1101,7 +1103,10 @@ def compare(scens, V, P):
             if s.drop_foreign_events:
                 def local(e):
                     try:
-                        return not str(json.loads(e[1]).get("entity", "")).startswith("?")
+                        j = json.loads(e[1])
+                        if isinstance(j.get("entities"), list) and j["entities"]:      # remove_entities of entities unknown to the scenario only
+                            return not all(str(x).startswith("?") or "@" in str(x) for x in j["entities"])
+                        return not str(j.get("entity", "")).startswith("?")
                     except (ValueError, AttributeError, TypeError):
                         return True
                 ev = {t: {k2: c for k2, c in d.items() if local(k2)} for t, d in ev.items()}
