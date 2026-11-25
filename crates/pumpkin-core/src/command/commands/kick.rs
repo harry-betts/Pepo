@@ -2,7 +2,6 @@ use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
-use pumpkin_util::text::color::NamedColor;
 
 use crate::command::argument_builder::{ArgumentBuilder, argument, command};
 use crate::command::argument_types::core::string::StringArgumentType;
@@ -55,7 +54,7 @@ impl CommandExecutor for KickExecutor {
 
             context
                 .source
-                .send_feedback(feedback.color_named(NamedColor::Blue), true);
+                .send_feedback(feedback, true);
         }
 
         Ok(targets.len() as i32)
