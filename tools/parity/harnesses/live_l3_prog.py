@@ -905,6 +905,26 @@ def prog01_world_triggers(S):
         S.record(p, "AbsorptionAmount", mode="tick")   # per tick as well: LIVE_SHOWALL then prints the granted state of every row
 
 
+def prog09_xp_and_food_sync(S):
+    """PROG-09: experience and food display sync of a survival bot: `/xp add|set` in points and levels (crossing a level boundary, several
+    levels at once, back down, set to zero), and the food state changing through `hunger`,
+    `saturation` and `instant_health` effects and `/damage`. Every tick the bot's `XpTotal`, `XpLevel`, `XpP`, `foodLevel`, `foodSaturationLevel`
+    and the received `set_experience`, `set_health` and `sound` packets (the level up sound) are compared."""
+    S.rules(**RULES)
+    bot = S.bot("Px", 0.5, 0, 0.5)
+    T0 = 105   # the level up sound needs `tickCount - 100 > lastLevelUpTime (0)`
+    seq = ["xp add {bot:Px} 7 points", "xp add {bot:Px} 3 levels", "xp add {bot:Px} 1 points", "xp add {bot:Px} 20 levels", "xp set {bot:Px} 5 levels",
+           "xp add {bot:Px} -2 levels", "xp set {bot:Px} 0 points", "xp add {bot:Px} 1000 points", "xp set {bot:Px} 0 levels"]
+    for i, c in enumerate(seq):
+        S.cmd(c, tick=T0 + 3 + 2 * i)
+    S.cmd("effect give {bot:Px} minecraft:hunger 5 9", tick=T0 + 30)
+    S.cmd("effect give {bot:Px} minecraft:saturation 1 0", tick=T0 + 45)
+    S.cmd("effect clear {bot:Px} minecraft:hunger", tick=T0 + 46)
+    S.cmd("damage {bot:Px} 3 minecraft:generic", tick=T0 + 50)
+    S.record(bot, "XpTotal", "XpLevel", "XpP", "foodLevel", "foodSaturationLevel", "foodExhaustionLevel", tol=1e-4)
+    S.watch(bot, None, events=("set_experience", "set_health", "sound"), event_ignore=("pitch", "seed"))
+
+
 SCENARIOS = [
     ("prog01_command_triggers", prog01_command_triggers, 125),
     ("prog01_summoned_entities", prog01_summoned_entities, 40),
@@ -920,6 +940,7 @@ SCENARIOS = [
     ("prog04_death_message_visibility", prog04_death_message_visibility, 42),
     ("prog05_wither_bar", prog05_wither_bar, 60),
     ("prog05_bossbar_queries", prog05_bossbar_queries, 40),
+    ("prog09_xp_and_food_sync", prog09_xp_and_food_sync, 165),
 ]
 
 
