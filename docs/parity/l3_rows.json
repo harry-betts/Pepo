@@ -291,6 +291,8 @@
   "BIOM-02g": "2026-11-25: random_tick_world campfire and soul campfire lit in rain exact at 5/60/100 ticks",
   "CORE-02b": "2026-11-25: random_sources 2533 sequences, the single HotSpot Math.log ULP sequence is the documented D53 exclusion",
   "GAME-04": "2026-11-25: cmd05_function_schedule (functions, #load tag, macros, return values, schedule ticks/replace/append/clear) plus the cmdx function corpus",
-  "BIOM-02f": "2026-11-25: bees stay in the hive in rain, a nectar bee returns home, an unroofed villager ignores the rain (live_mobs_a)"
+  "BIOM-02f": "2026-11-25: bees stay in the hive in rain, a nectar bee returns home, an unroofed villager ignores the rain (live_mobs_a)",
+  "GAME-03": "2026-11-25: cmdx execution corpus (~1,700 instances) plus live_l3_cmd scenarios cmd01..cmd11 (random, time, weather, gamemode, xp, recipe, advancement, datapack, waypoint forms)",
+  "DATA-01": "2026-11-25: server_ops 174 checks, every difference cites D3/D25/D26/D28/D130/D133"
  }
 }

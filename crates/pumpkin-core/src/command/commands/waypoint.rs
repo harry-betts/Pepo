@@ -2,6 +2,10 @@ use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
+use pumpkin_util::text::click::ClickEvent;
+use pumpkin_util::text::hover::HoverEvent;
+use std::borrow::Cow;
+use crate::entity::EntityBase;
 
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::entity::EntityArgumentType;
@@ -21,16 +25,61 @@ impl CommandExecutor for ListExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let world = context.source.world();
         let dimension = world.dimension.minecraft_name.to_string();
+        let players = world.players.load();
+        let transmitters: Vec<_> = players
+            .iter()
+            .filter(|p| crate::world::waypoint::is_transmitting(p))
+            .collect();
 
+        if transmitters.is_empty() {
+            context.source.send_feedback(
+                pumpkin_macros::translate_cross!(
+                    translation::java::COMMANDS_WAYPOINT_LIST_EMPTY,
+                    translation::java::COMMANDS_WAYPOINT_LIST_EMPTY,
+                    TextComponent::text(dimension)
+                ),
+                false,
+            );
+            return Ok(0);
+        }
+
+        // vanilla `listWaypoints`: each transmitter's feedback name, with a click-to-suggest teleport and its icon colour
+        let names: Vec<TextComponent> = transmitters
+            .iter()
+            .map(|p| {
+                let pos = p.living_entity.entity.block_pos.load();
+                let rgb = crate::world::waypoint::icon_color(p.gameprofile.id);
+                p.get_display_name()
+                    .click_event(ClickEvent::SuggestCommand {
+                        command: Cow::from(format!(
+                            "/execute in {dimension} run tp @s {} {} {}",
+                            pos.0.x, pos.0.y, pos.0.z
+                        )),
+                    })
+                    .hover_event(HoverEvent::show_text(TextComponent::translate_cross(
+                        translation::java::CHAT_COORDINATES_TOOLTIP,
+                        translation::java::CHAT_COORDINATES_TOOLTIP,
+                        [],
+                    )))
+                    .color_rgb(pumpkin_util::text::color::RGBColor::new(
+                        ((rgb >> 16) & 0xFF) as u8,
+                        ((rgb >> 8) & 0xFF) as u8,
+                        (rgb & 0xFF) as u8,
+                    ))
+            })
+            .collect();
+        let count = i32::try_from(names.len()).unwrap_or(i32::MAX);
         context.source.send_feedback(
             pumpkin_macros::translate_cross!(
-                translation::java::COMMANDS_WAYPOINT_LIST_EMPTY,
-                translation::java::COMMANDS_WAYPOINT_LIST_EMPTY,
-                TextComponent::text(dimension)
+                translation::java::COMMANDS_WAYPOINT_LIST_SUCCESS,
+                translation::java::COMMANDS_WAYPOINT_LIST_SUCCESS,
+                TextComponent::text(count.to_string()),
+                TextComponent::text(dimension),
+                TextComponent::join_with_comma(names)
             ),
             false,
         );
-        Ok(0)
+        Ok(count)
     }
 }
 
