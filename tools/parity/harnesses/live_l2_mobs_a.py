@@ -166,7 +166,7 @@ def mob01j_01k_pickup_and_giant(S):
     S.record(g, "Pos", "Motion", tol=1e-6)
     S.record(g, "Health", "OnGround", "attributes")
     S.watch(sb, g, "pos", tol=1e-6,
-            known="the vanilla bot's per-tick view of a fresh entity races between the add packet and the first tracker pass (KNOWN_ISSUES entity11/blks09): vanilla shows the giant one fall step ahead at tick 2; the server-side Pos/Motion rows above are exact")
+            known="D58: the vanilla bot's per-tick view of a fresh entity races between the add packet and the first tracker pass (KNOWN_ISSUES entity11/blks09): vanilla shows the giant one fall step ahead at tick 2; the server-side Pos/Motion rows above are exact")
     S.watch(sb, None, "health", **EV_DMG)
 
 

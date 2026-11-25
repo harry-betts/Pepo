@@ -894,12 +894,7 @@ impl EntityBase for ArrowEntity {
                 }
                 ProjectileHit::Entity { .. } => {
                     let pierce = self.pierce_level.load(Ordering::Relaxed);
-                    let pierced_len = self
-                        .pierced_entities
-                        .read()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .len();
-                    if pierced_len >= pierce as usize && self.has_hit.swap(true, Ordering::SeqCst) {
+                    if pierce == 0 && self.has_hit.swap(true, Ordering::SeqCst) {
                         return;
                     }
                     let land_pos = h.land_event_position();
@@ -1048,6 +1043,19 @@ impl EntityBase for ArrowEntity {
 
                 let owner_entity = self.owner.get(&world);
 
+                // vanilla `AbstractArrow.onHitEntity`: a piercing arrow remembers up to `pierceLevel + 1` entities; the hit on one more
+                // discards the arrow before any damage
+                if pierce > 0
+                    && self
+                        .pierced_entities
+                        .read()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .len()
+                        > pierce as usize
+                {
+                    entity.remove();
+                    return;
+                }
                 self.pierced_entities
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1160,12 +1168,8 @@ impl EntityBase for ArrowEntity {
                 }
 
                 // Check pierce level
-                let pierced_count = self
-                    .pierced_entities
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .len();
-                if pierced_count > pierce as usize {
+                if pierce == 0 {
+                    // vanilla discards a non-piercing arrow at the end of `onHitEntity`
                     entity.remove();
                 } else {
                     // a piercing arrow keeps flying: vanilla's tick ends at the end of the whole move, not at the hit point

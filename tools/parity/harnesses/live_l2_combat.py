@@ -288,7 +288,7 @@ def cmb10a_fireball_flight(S):
         h = S.summon(kind, x, 1.5, 2.5, nbt, tick=2)
         S.record(h, "Pos", "Motion", tol=1e-9)
         S.watch(obs, h, "present", "pos", "motion", tol=1e-4, mode="shift", shift=1,
-                known="the vanilla bot's per-tick view of a fresh projectile races between the add packet and the first tracker pass (KNOWN_ISSUES entity11), the NBT rows above are exact")
+                known="D58: the vanilla bot's per-tick view of a fresh projectile races between the add packet and the first tracker pass (KNOWN_ISSUES entity11), the NBT rows above are exact")
     S.watch(obs, None, events=("explode",), event_ignore=("rest", "blocks", "pos"), event_shift=1)
 
 
