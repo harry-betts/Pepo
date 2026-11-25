@@ -233,27 +233,51 @@ def move04_poses_swim_glide(S):
 
 
 def move04_spin_attack(S):
-    """MOVE-04: the spin attack pose (riptide). A bot standing in water with a riptide II trident uses the item, releases it after 15
-    ticks: the server launches it (spin attack flag in the living-entity flags and the SPIN_ATTACK pose for 20 ticks, a velocity
-    packet to the bot, the trident loses one durability, a riptide sound) and the spin hits a NoAI zombie standing in front of it
-    (health and knockback of the zombie). Pose, flags, health and the observer's view are compared every tick."""
+    """MOVE-04: the spin attack pose (riptide). An observer joins first, then a bot standing in water with a riptide II trident uses the item and
+    releases it after 15 ticks: the server launches it (spin attack flag in the living-entity flags and the SPIN_ATTACK pose for 20 ticks, a velocity
+    packet to the bot, the trident loses one durability, a riptide sound) and the spin hits a NoAI zombie standing in front of it. The pose and the
+    flags depend on the spin ending at the zombie hit (D2); the parts that depend on the player's own movement (the bot's position and
+    motion, the spin hit on the zombie and the trident's second durability point) are client driven on Pumpkin (D2: vanilla's server moves the bot
+    itself and hits in the release tick, the headless bot sends no positions) and carry that marker."""
     S.rules(**RULES)
     S.fill(-1, 0, -1, 1, 0, 1, "water")
-    a = S.bot("Rp", 0.5, 0, 0.5, yaw=0)
     o = S.bot("Ro", -5.5, 0, 0.5, yaw=-90)
+    a = S.bot("Rp", 0.5, 0, 0.5, yaw=0)
     z = S.summon("zombie", 0.5, 0, 2.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,NoGravity:1b,Health:100f,Rotation:[180f,0f]", tick=1)
     S.cmd('item replace entity {bot:Rp} hotbar.0 with trident[enchantments={riptide:2}]', tick=1)
     S.at(3, lambda T: T.bot(a).hotbar(0))
     S.at(5, lambda T: T.bot(a).use_item())
     S.at(20, lambda T: T.bot(a).release_use())
-    K = ("B34: riptide spin attack state (flag 4, SPIN_ATTACK pose, 1.2 block hop, hit through `Player.attack` with 8 base damage, damage item) is implemented on Pumpkin; "
-         "vanilla's server moves the bot itself and hits the zombie in the release tick (health 12.128), Pumpkin's player movement is client driven (D2) and the headless bot sends no positions, and "
-         "vanilla's observer never receives the spin pose/flag (cause not isolated)")
+    K = ("D2: client-authoritative movement: vanilla's server moves the bot itself through the spin and hits the zombie in the release tick (health 12.128), "
+         "Pumpkin's player movement is client driven and the headless bot sends no positions")
     S.record(a, "Pos", "equipment", tol=1e-3, known=K)
     S.record(z, "Health", "Pos", "Motion", tol=1e-3, known=K)
-    S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health", "motion", known=K)
-    S.watch(o, a, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3, known=K)
+    K2 = ("D2: vanilla's spin attack ends in the release tick when it hits the zombie (`checkAutoSpinAttack` clears `autoSpinAttackTicks`), so its flags and pose never "
+          "show the 20 tick spin; Pumpkin does not move the bot server side and keeps the 20 ticks (see `move04_spin_attack_free` for the unobstructed spin, exact)")
+    S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health", known=K2)
+    S.watch(a, None, "motion", known=K)
+    S.watch(o, a, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3, known=K2)
     S.watch(o, z, "pos", "motion", "health", tol=1e-3, known=K)
+
+
+def move04_spin_attack_free(S):
+    """MOVE-04: the unobstructed spin attack. An observer joins first, then a bot in water with a riptide II trident releases it after 15 ticks with nothing
+    in the way: the spin attack flag (living flags 4) and the SPIN_ATTACK pose for 20 ticks, the trident's durability, the bot's own and the
+    observer's view every tick. The bot's own movement is client driven (D2), only its position and motion carry that marker."""
+    S.rules(**RULES)
+    S.fill(-1, 0, -1, 1, 0, 1, "water")
+    o = S.bot("Fo", -5.5, 0, 0.5, yaw=-90)
+    a = S.bot("Fp", 0.5, 0, 0.5, yaw=0)
+    S.cmd('item replace entity {bot:Fp} hotbar.0 with trident[enchantments={riptide:2}]', tick=1)
+    S.at(3, lambda T: T.bot(a).hotbar(0))
+    S.at(5, lambda T: T.bot(a).use_item())
+    S.at(20, lambda T: T.bot(a).release_use())
+    K = "D2: client-authoritative movement: vanilla's server moves the bot itself through the spin, Pumpkin's player movement is client driven"
+    S.record(a, "Pos", tol=1e-3, known=K)
+    S.record(a, "equipment", tol=1e-3)
+    S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health")
+    S.watch(a, None, "motion", known=K)
+    S.watch(o, a, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3)
 
 
 FLOORS = ("ice", "soul_sand", "honey_block", "slime_block", "cobweb")
@@ -306,6 +330,7 @@ SCENARIOS = [
     ("move05_swim_jumpboost_hunger", move05_swim_jumpboost_hunger, 150),
     ("move04_poses_swim_glide", move04_poses_swim_glide, 90),
     ("move04_spin_attack", move04_spin_attack, 60),
+    ("move04_spin_attack_free", move04_spin_attack_free, 60),
     ("move01_friction_surfaces", move01_friction_surfaces, 30),
 ]
 
