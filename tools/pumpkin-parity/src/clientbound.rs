@@ -60,6 +60,7 @@ fn vi(v: i32) -> VarInt {
 pub fn run(out: &mut impl Write) {
     let bp = BlockPos::new(-12345, 70, 9876);
     let o = out;
+    run_more(o);
     emit(o, "login", "set_compression", CSetCompression::new(vi(256)));
     emit(o, "status", "pong_response", CStatusPong::new(0x0102030405060708));
     emit(o, "configuration", "ping", CConfigPing::new(-77));
@@ -572,4 +573,94 @@ pub fn run(out: &mut impl Write) {
             CSetContainerContent::new(vi(0), vi(7), &serializers, &carried),
         );
     }
+}
+
+
+/// Not sampled on purpose (never sent by the server; wasm plugin-API stubs with a pre-26.3 layout): game_test_highlight_pos, debug/* (4), place_ghost_recipe (string form;
+/// the in-use form is `CPlaceGhostRecipeDisplay`). See DEVIATIONS.md D150.
+/// L3 (NET-03) batch: the clientbound packet types that had no layout sample (cookies, transfer, bundle, dialogs, stats, scoreboard
+/// display, combat events, recipe book settings, debug sample, ghost recipe, minecart steps, resource packs, links, login/status).
+fn run_more(o: &mut impl Write) {
+    use pumpkin_protocol::java::client::play as pl;
+    use pumpkin_protocol::java::client::{config as cf, login as lg, status as st};
+    let bp = BlockPos::new(-12345, 70, 9876);
+    let key = "minecraft:cookie_key".to_string();
+    let uuid = uuid::Uuid::from_u128(0x0123456789abcdef0123456789abcdef);
+    emit(o, "play", "bundle_delimiter", pl::CBundleDelimiter);
+    emit(o, "play", "award_stats", pl::CAwardStats { stats: &[pl::Statistic { category_id: vi(8), statistic_id: vi(3), value: vi(123456) }, pl::Statistic { category_id: vi(0), statistic_id: vi(1), value: vi(1) }] });
+    emit(o, "play", "block_entity_data", pl::CBlockEntityData::new(bp, vi(7), vec![0x0a, 0x00].into_boxed_slice()));
+    emit(o, "play", "set_chunk_cache_center", pl::CCenterChunk { chunk_x: vi(-3), chunk_z: vi(1000) });
+    emit(o, "play", "cookie_request", pl::CPlayCookieRequest::new(&key));
+    emit(o, "play", "delete_chat_id", pl::CDeleteChat::from_id(vi(5)));
+    emit(o, "play", "delete_chat_signature", pl::CDeleteChat::from_signature(&[7u8; 256]));
+    emit(o, "play", "low_disk_space_warning", pl::CLowDiskSpaceWarning::new());
+    emit(o, "play", "set_display_objective", pl::CDisplayObjective::new(pumpkin_data::scoreboard::ScoreboardDisplaySlot::Sidebar, "obj".to_string()));
+    emit(o, "play", "start_configuration", pl::CStartConfiguration);
+    emit(o, "play", "store_cookie", pl::CStoreCookie::new(&key, &[1, 2, 3, 250]));
+    emit(o, "play", "tag_query", pl::CTagQueryResponse::new(vi(9), &[0x0a, 0x00]));
+    emit(o, "play", "transfer", pl::CTransfer::new("example.org", vi(25566)));
+    emit(o, "play", "player_combat_enter", pl::CCombatEnter);
+    emit(o, "play", "player_combat_end", pl::CCombatEnd::new(vi(40)));
+    emit(o, "play", "recipe_book_settings", pl::CRecipeBookSettings { crafting_open: true, crafting_filtering: false, furnace_open: false, furnace_filtering: true, blast_furnace_open: true, blast_furnace_filtering: true, smoker_open: false, smoker_filtering: false });
+    emit(o, "play", "recipe_book_remove", pl::CRecipeBookRemove::new(&[vi(1), vi(300), vi(20000)]));
+    emit(o, "play", "debug_sample", pl::CDebugSample::new(&[1, -2, 3_000_000_000], vi(0)));
+    emit(o, "play", "resource_pack_push", pl::CAddResourcePack::new(&uuid, "http://127.0.0.1:9/p.zip", "0123456789abcdef0123456789abcdef01234567", true, Some(TextComponent::text("prompt"))));
+    emit(o, "play", "resource_pack_push_no_prompt", pl::CAddResourcePack::new(&uuid, "http://127.0.0.1:9/p.zip", "", false, None));
+    emit(o, "play", "resource_pack_pop", pl::CRemoveResourcePack::new(Some(&uuid)));
+    emit(o, "play", "resource_pack_pop_all", pl::CRemoveResourcePack::new(None));
+    emit(o, "play", "custom_report_details", pl::CPlayCustomReportDetails::new(&[("a", "b"), ("key", "value")]));
+    emit(o, "play", "clear_dialog", pl::CPlayClearDialog::new());
+    emit(o, "play", "game_rule_values", pl::CGameRuleValues::new(&[("minecraft:keep_inventory", "true"), ("minecraft:random_tick_speed", "3")]));
+    emit(o, "play", "custom_chat_completions", pl::CCustomChatCompletions::new(vi(0), &["alpha", "beta"]));
+    emit(o, "play", "move_minecart_along_track", pl::CMoveMinecartAlongTrack::new(vi(77), &[
+        pl::MinecartStep { position: Vector3::new(1.0, 2.0, 3.0), movement: Vector3::new(0.1, 0.0, -0.1), yaw: 90.0, pitch: 5.0, weight: 0.5 },
+        pl::MinecartStep { position: Vector3::new(2.0, 2.0, 3.0), movement: Vector3::new(0.2, 0.0, -0.2), yaw: 91.0, pitch: 6.0, weight: 1.0 }]));
+    emit(o, "play", "level_particles", pl::CParticle::new(true, false, Vector3::new(1.5, 64.0, -2.5), Vector3::new(0.1, 0.2, 0.3), 0.05, 7, vi(0), &[]));
+    emit(o, "play", "player_look_at", pl::CPlayerLookAt::at_position(vi(1), 1.5, 64.0, -2.5));
+    emit(o, "play", "player_look_at_entity", pl::CPlayerLookAt::at_entity(vi(0), 1.5, 64.0, -2.5, vi(77), vi(1)));
+    {
+        let dn = TextComponent::text("Team A");
+        let pre = TextComponent::text("[A] ");
+        let suf = TextComponent::text(" (a)");
+        let params = || pl::TeamParameters { display_name: &dn, options: 3, nametag_visibility: "hideForOtherTeams", collision_rule: "pushOwnTeam", color: 12, player_prefix: &pre, player_suffix: &suf };
+        emit(o, "play", "set_player_team_create", pl::CSetPlayerTeam { team_name: "red".to_string(), method: pl::TeamMethod::Create, parameters: Some(params()), players: vec!["Alice".to_string(), "Bob".to_string()].into_boxed_slice() });
+        emit(o, "play", "set_player_team_update", pl::CSetPlayerTeam { team_name: "red".to_string(), method: pl::TeamMethod::Update, parameters: Some(params()), players: Vec::new().into_boxed_slice() });
+        emit(o, "play", "set_player_team_add", pl::CSetPlayerTeam { team_name: "red".to_string(), method: pl::TeamMethod::AddPlayers, parameters: None, players: vec!["Carol".to_string()].into_boxed_slice() });
+        emit(o, "play", "set_player_team_remove_players", pl::CSetPlayerTeam { team_name: "red".to_string(), method: pl::TeamMethod::RemovePlayers, parameters: None, players: vec!["Carol".to_string()].into_boxed_slice() });
+        emit(o, "play", "set_player_team_remove", pl::CSetPlayerTeam { team_name: "red".to_string(), method: pl::TeamMethod::Remove, parameters: None, players: Vec::new().into_boxed_slice() });
+    }
+    emit(o, "play", "section_blocks_update", pl::CMultiBlockUpdate::new_with_section(Vector3::new(-3, 4, 7), false, vec![(BlockPos::new(-48, 64, 112), pumpkin_data::BlockStateId::new(1).unwrap()), (BlockPos::new(-47, 65, 113), pumpkin_data::BlockStateId::new(2000).unwrap()), (BlockPos::new(-33, 79, 127), pumpkin_data::BlockStateId::new(15).unwrap())]));
+    {
+        let msg = TextComponent::text("hi");
+        let sender = TextComponent::text("Alice");
+        let target = TextComponent::text("Bob");
+        emit(o, "play", "disguised_chat", pl::CDisguisedChatMessage::new(&msg, vi(1), &sender, Some(&target)));
+        emit(o, "play", "disguised_chat_no_target", pl::CDisguisedChatMessage::new(&msg, vi(2), &sender, None));
+    }
+    let fx = vec!["minecraft:creeper".to_string(), "minecraft:spider".to_string()];
+    emit(o, "play", "post_effects", pl::CPostEffects::new(&fx));
+    emit(o, "configuration", "post_effects", cf::CConfigPostEffects::new(&fx));
+    emit(o, "play", "test_instance_block_status", pl::CTestInstanceBlockStatus::new(TextComponent::text("ok"), Some([vi(1), vi(2), vi(3)])));
+    emit(o, "play", "test_instance_block_status_nosize", pl::CTestInstanceBlockStatus::new(TextComponent::text("ok"), None));
+    emit(o, "play", "command_suggestions", pl::CCommandSuggestions::new(vi(3), vi(1), vi(4), vec![pl::CommandSuggestion::new("give".to_string(), None), pl::CommandSuggestion::new("gamemode".to_string(), Some(TextComponent::text("tip")))].into_boxed_slice()));
+    emit(o, "play", "swing_animation", pl::CSwingArm::new(vi(11), true));
+    emit(o, "play", "swing_animation_stab", pl::CSwingArm::with_animation(vi(300), false, 2, 12));
+    emit(o, "configuration", "reset_chat", cf::CConfigResetChat);
+    emit(o, "configuration", "code_of_conduct", cf::CCodeOfConduct::new("be nice"));
+    emit(o, "configuration", "cookie_request", cf::CCookieRequest::new(&key));
+    emit(o, "configuration", "store_cookie", cf::CStoreCookie::new(&key, &[9, 8, 7]));
+    emit(o, "configuration", "custom_report_details", cf::CConfigCustomReportDetails::new(&[("k", "v")]));
+    emit(o, "configuration", "clear_dialog", cf::CConfigClearDialog::new());
+    emit(o, "configuration", "resource_pack_pop", cf::CConfigRemoveResourcePack::new(Some(&uuid)));
+    emit(o, "configuration", "resource_pack_push", cf::CConfigAddResourcePack::new(&uuid, "http://127.0.0.1:9/p.zip", "0123456789abcdef0123456789abcdef01234567", true, Some(TextComponent::text("prompt"))));
+    let url = "https://example.org/bugs".to_string();
+    let url2 = "https://example.org/x".to_string();
+    let links = [pumpkin_protocol::Link::new(pumpkin_protocol::Label::BuiltIn(pumpkin_protocol::LinkType::BugReport), &url),
+                 pumpkin_protocol::Link::new(pumpkin_protocol::Label::TextComponent(Box::new(TextComponent::text("Custom"))), &url2)];
+    emit(o, "configuration", "server_links", cf::CConfigServerLinks::new(&links));
+    emit(o, "play", "server_links", pl::CPlayServerLinks::new(&links));
+    emit(o, "login", "cookie_request", lg::CLoginCookieRequest::new(&key));
+    emit(o, "login", "custom_query", lg::CLoginPluginRequest::new(vi(4), "minecraft:test", &[1, 2, 3]));
+    emit(o, "login", "hello", lg::CEncryptionRequest::new("", &[1, 2, 3, 4, 5], &[9, 8, 7, 6], true));
+    emit(o, "status", "status_response", st::CStatusResponse::new("{\"version\":{\"name\":\"26.3\",\"protocol\":1},\"players\":{\"max\":2,\"online\":0},\"description\":{\"text\":\"x\"}}".to_string()));
 }
