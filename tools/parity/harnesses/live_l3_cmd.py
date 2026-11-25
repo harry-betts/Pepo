@@ -388,7 +388,7 @@ DATAPACKS = {"l3cmd": {"pack.mcmeta": json.dumps({"pack": {"description": "l3cmd
 
 
 def cmd05_function_schedule(S):
-    """CMD-05: functions and scheduling with a data pack: `/function` plain, with macro arguments (compound and storage), a nested
+    """CMD-05, GAME-04: functions, function tags (`#load`) and scheduling with a data pack: `/function` plain, with macro arguments (compound and storage), a nested
     function with `return run`, the `return` value stored through `execute store`, `/schedule function` (ticks, absolute-time `replace`
     and `append`, a later one for the same id replacing an earlier one, `schedule clear`), a load-tag function that ran at load, and
     `/function` with an unknown id. The score `#c` after each step is read at fixed ticks into probes (a delayed function
@@ -576,6 +576,47 @@ def cmd08_player_management(S):
             event_known=("commands.tick.step.success", "D58: vanilla's harness driver steps the game with console `tick step` commands whose feedback the opped bot receives; the Pumpkin probe steps internally"))
 
 
+def cmd07_defaultgamemode_waypoint_datapack(S):
+    """GAME-03, CMD-07: `/defaultgamemode` (set, unchanged, invalid), `/seed`, `/datapack list|enable|disable` (listings and error forms; no pack is
+    disabled), `/waypoint list` and `/waypoint modify` (color, hex, style, reset) on a waypoint-carrying probe and `/time set|add|query`
+    forms: the stored result of every command and the final state of the probe's waypoint data."""
+    S.rules(**RULES)
+    S.bot("Wd", 0.5, 0, 0.5)
+    wp = S.summon("zombie", 0.5, 0, 4.5, NOAI + ",Invulnerable:1b,Tags:[\"l3wp\"]")
+    items = [("run defaultgamemode creative", "result"), ("run defaultgamemode creative", "result"), ("run defaultgamemode survival", "result"),
+             ("run defaultgamemode no_such_mode", "result"), ("run seed", "success"),
+             ("run datapack list", "result", "D15: Pumpkin lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"), ("run datapack list enabled", "result", "D15: Pumpkin lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"), ("run datapack list available", "result", "D15: Pumpkin lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"),
+             ("run datapack enable vanilla", "result"), ("run datapack enable no_such_pack", "result"), ("run datapack disable no_such_pack", "result"),
+             ("run waypoint list", "result"),
+             ("run waypoint modify @e[tag=l3wp] color red", "result"), ("run waypoint modify @e[tag=l3wp] color hex ff8800", "result"),
+             ("run waypoint modify @e[tag=l3wp] color reset", "result"), ("run waypoint modify @e[tag=l3wp] style set minecraft:default", "result"),
+             ("run waypoint modify @e[tag=l3wp] style reset", "result"), ("run waypoint modify @e[tag=l3wp] color no_such", "result"),
+             ("run waypoint modify @a[name=nobody] color red", "result"),
+             ("run time set day", "result"), ("run time set noon", "result"), ("run time set 18000", "result"), ("run time add 5", "result"),
+             ("run time query daytime", "result"), ("run time set night", "result"), ("run time set midnight", "result"),
+             ("run time add -5", "result"), ("run time set 18000", "result"),
+             ("run random value 5..5", "result"), ("run random roll 7..7", "result"), ("run random value 1..0", "result"),
+             ("run random value 0..2147483647", "success"), ("run random reset l3:y", "result"), ("run random reset l3:x 7", "result"),
+             ("run random reset l3:x 7 0 true", "result"), ("run random value 3..3 l3:x", "result")]
+    run_all(S, items, 3, P)
+    S.record(wp, "AbsorptionAmount", mode="final")
+
+
+def cmd08_idle_transfer_publish(S):
+    """CMD-08: `/setidletimeout` (query-free set forms: valid, zero, negative, repeated), `/publish` and `/transfer` with a target that matches
+    nobody (a bot would be sent away), `/debug` forms, `/perf`, `/jfr`: the stored result / success of each from the console."""
+    S.rules(**RULES)
+    S.bot("It", 0.5, 0, 0.5)
+    items = [("run setidletimeout 5", "result"), ("run setidletimeout 5", "result"), ("run setidletimeout 0", "result"),
+             ("run setidletimeout -1", "result"), ("run setidletimeout 0", "result"),
+             ("run publish", "success"), ("run publish 25999", "success"), ("run publish 70000", "success"),
+             ("run transfer localhost 25566 @a[name=nobody]", "result"), ("run transfer localhost @a[name=nobody]", "result"),
+             ("run transfer localhost 0 @a[name=nobody]", "result"), ("run transfer localhost", "success"),
+             ("run debug start", "success"), ("run debug stop", "success"), ("run perf start", "success"), ("run perf stop", "success"),
+             ("run jfr start", "success"), ("run jfr stop", "success")]
+    run_all(S, items, 3, P)
+
+
 # ------------------------------------------------------------------------------------------------ CMD-10
 def cmd10_place_templates(S):
     """CMD-10: `/place template` variants of the igloo templates 40 m above the arena: plain, mirrored (`left_right`, `front_back` mirrors),
@@ -716,6 +757,8 @@ SCENARIOS = [
     ("cmd07_admin_commands", cmd07_admin_commands, 54),
     ("cmd07_recipe_book_all", cmd07_recipe_book_all, 14),
     ("cmd08_player_management", cmd08_player_management, 40),
+    ("cmd07_defaultgamemode_waypoint_datapack", cmd07_defaultgamemode_waypoint_datapack, 48),
+    ("cmd08_idle_transfer_publish", cmd08_idle_transfer_publish, 30),
     ("cmd10_place_templates", cmd10_place_templates, 50),
     ("cmd11_data_text_components", cmd11_data_text_components, 14),
 ]
