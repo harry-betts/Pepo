@@ -95,11 +95,10 @@ def itms13d_container_items_destroyed(S):
     S_ = 'Item:{id:"minecraft:shulker_box",count:1,components:{"minecraft:container":[{slot:0,item:{id:"minecraft:dirt",count:3}},{slot:5,item:{id:"minecraft:cobblestone",count:64}}]}}'
     S.summon("item", 0.5, 0.5, 3.5, B_ + ",Motion:[0.0d,0.0d,0.0d],NoGravity:1b")
     S.summon("item", 4.5, 0.5, 3.5, S_ + ",Motion:[0.0d,0.0d,0.0d],NoGravity:1b")
-    # the containers sit in a cactus cell: 1 damage per tick kills an item entity (health 5) on the 5th tick
-    S.block(0, -1, 3, "sand")
-    S.block(0, 0, 3, "cactus")
-    S.block(4, -1, 3, "sand")
-    S.block(4, 0, 3, "cactus")
+    # lava appears under each container at tick 3: lava burns a non-fire-resistant item entity (health 5, 4 per hit) and its `onDestroyed` spills
+    # the contents (which burn too, a tick or two later)
+    S.cmd("setblock %d %d %d lava" % S.abs(0, 0, 3), tick=3)
+    S.cmd("setblock %d %d %d lava" % S.abs(4, 0, 3), tick=3)
     for item in ("stone", "apple", "stick", "dirt", "cobblestone", "bundle", "shulker_box"):
         pj = S.summon("zombie", -6.5, 0, -3.5 - 0.0, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"c_{item}_{S.idx}")
         for t in range(2, 16):
