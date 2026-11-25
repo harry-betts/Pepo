@@ -301,6 +301,7 @@
   "OPS-01": "verified 2026-11-25: lifecycle, shutdown, autosave cadence and SIGKILL recovery (l3_lifecycle, server_ops)",
   "MOB-26e": "verified 2026-11-25",
   "BLOCK-12q": "verified 2026-11-25",
-  "BLOCK-12p": "verified 2026-11-25"
+  "BLOCK-12p": "verified 2026-11-25",
+  "OPS-02": "verified 2026-11-25: server_ops + l2_srvc phase B (op/deop, whitelist, ban/pardon, kick of a connected player, join refusals); D25/D26/D50 documented"
  }
 }
