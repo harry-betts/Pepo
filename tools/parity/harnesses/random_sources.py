@@ -59,3 +59,12 @@ def corpus():
     for kind in ["legacy", "xoro", "worldgen"]:
         for seed in range(-256, 256):
             yield f"{kind} {seed} " + " ".join(["g"] * 128)
+
+
+# D53 (CORE-02b): HotSpot's `Math.log` intrinsic rounds one ULP differently from libm in this single Gaussian stream (draws 10 and 11);
+# listed explicitly, counted in every run, never silent.
+EXCLUSION_NOTE = "D53: worldgen seed -195, 128 Gaussian draws (HotSpot Math.log intrinsic, one ULP in draws 10/11)"
+
+
+def excluded(case):
+    return case == "worldgen -195 " + " ".join(["g"] * 128)
