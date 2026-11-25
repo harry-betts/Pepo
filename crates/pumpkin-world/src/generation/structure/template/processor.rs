@@ -88,7 +88,8 @@ impl BlockTagFilter {
     #[must_use]
     pub fn matches(&self, block_id: BlockId) -> bool {
         match self {
-            Self::Static(ids) => ids.binary_search(&block_id.as_u16()).is_ok(),
+            // the generated tag id lists are in tag-file order, not sorted (`ancient_city_replaceable`): no binary search
+            Self::Static(ids) => ids.contains(&block_id.as_u16()),
             Self::Dynamic(tag) => check_block_has_tag(block_id, tag),
         }
     }
