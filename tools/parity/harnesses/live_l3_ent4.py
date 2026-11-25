@@ -177,7 +177,35 @@ def move12a_item_floors(S):
             S.record(h, "Pos", tol=1e-9)
 
 
-SCENARIOS = [("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def move07_climbables_more(S):
+    """MOVE-07: climbing and clinging beyond ladders/vines/scaffolding: NoAI pigs fall (from 6 blocks above) into 8 high columns of twisting
+    vines, weeping vines, cave vines (berries and plain), glow lichen is not climbable (control: stone wall with lichen), powder snow
+    (sinks, freezes) and a honey block wall (the pig falls past its side: slide-down speed and the reset fall distance). Pos, Motion, OnGround,
+    fall_distance every tick. Sneaking on scaffolding is the player's own movement (D2: client-authoritative, not run server side)."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-12, -1, -6, 12, -1, 12, "stone")
+    cols = [("twisting_vines", "twisting_vines[age=25]"), ("weeping_vines", "weeping_vines[age=25]"), ("cave_vines", "cave_vines[age=25,berries=false]"),
+            ("cave_vines", "cave_vines[age=25,berries=true]"), ("honey_block", "honey_block"), ("powder_snow", "powder_snow"), ("glow_lichen", "glow_lichen[north=true]")]
+    for i, (name, st) in enumerate(cols):
+        x = -9 + i * 3
+        if name == "honey_block":
+            S.fill(x, 0, 3, x, 7, 3, "honey_block")
+            h = S.summon("pig", x + 1.0, 8.0, 3.5, NOAI + ",Rotation:[0f,0f]")
+        elif name == "powder_snow":
+            S.fill(x, 0, 3, x, 3, 3, "powder_snow")
+            h = S.summon("pig", x + 0.5, 6.0, 3.5, NOAI)
+        elif name == "glow_lichen":
+            S.fill(x, 0, 4, x, 7, 4, "stone")
+            S.fill(x, 0, 3, x, 7, 3, st)
+            h = S.summon("pig", x + 0.5, 8.0, 3.5, NOAI)
+        else:
+            S.fill(x, 0, 3, x, 7, 3, st)
+            h = S.summon("pig", x + 0.5, 8.0, 3.5, NOAI)
+        S.record(h, "Pos", "Motion", "OnGround", "fall_distance", "Health", tol=1e-4)
+
+
+SCENARIOS = [("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
