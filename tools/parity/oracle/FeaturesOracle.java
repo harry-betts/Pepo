@@ -72,6 +72,18 @@ public class FeaturesOracle {
         sb.append(run).append(' ').append(prev).append('\n');
         out.print(sb);
         out.println("end");
+        String bf = System.getenv("PARITY_BIOME_FILE");
+        if (bf != null) {
+            StringBuilder bb = new StringBuilder();
+            for (int qy = 18; qy <= 24; qy++)
+                for (int qz = 0; qz < 4; qz++)
+                    for (int qx = 0; qx < 4; qx++) {
+                        var h = c.getNoiseBiome(cx * 4 + qx, qy, cz * 4 + qz);
+                        bb.append("B ").append(cx).append(' ').append(cz).append(' ').append(qx).append(' ').append(qy).append(' ').append(qz)
+                          .append(' ').append(h.unwrapKey().get().identifier().getPath()).append('\n');
+                    }
+            try { Files.writeString(Path.of(bf), bb.toString(), StandardOpenOption.CREATE, StandardOpenOption.APPEND); } catch (IOException e) { throw new RuntimeException(e); }
+        }
     }
 
     public static void main(String[] a) throws Exception {
