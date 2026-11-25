@@ -622,13 +622,13 @@ def cmd08_kick_ban_whitelist_targets(S):
 
 def cmd08_permission_levels(S):
     """CMD-08: per-command permission defaults. A bot without operator rights runs commands of every permission level through `chat_command`
-    (`/list`, `/me`, `/msg`, `/help` are open to everyone; `/kill`, `/gamemode`, `/give`, `/op`, `/ban`, `/kick`, `/whitelist`,
+    (`/list`, `/me`, `/msg`, `/help` are open to everyone; `/effect`, `/gamemode`, `/give`, `/op`, `/ban`, `/kick`, `/whitelist`,
     `/save-all`, `/setidletimeout`, `/seed`, `/tp` and `/function` need rights: the answer is the
     unknown-command error). The same list is run once more after the console made the bot an operator and again after `/deop`. The
     received `system_chat` / `disguised_chat` lines and the permission-level `entity_event` are compared per tick."""
     S.rules(**RULES)
     bot = S.bot("Pl", 0.5, 0, 0.5)
-    cmds = ["list", "me waves", "help", "seed", "kill @s", "gamemode creative", "give @s stick", "op @s", "pardon Nobody", "kick Nobody",
+    cmds = ["list", "me waves", "help", "seed", "effect clear @s", "gamemode creative", "give @s stick", "op @s", "pardon Nobody", "kick Nobody",
             "whitelist list", "save-all", "setidletimeout 0", "tp @s ~ ~ ~", "function l3cmd:inc", "difficulty",
             "weather clear", "tell Nobody hi"]
     t = 3
@@ -647,7 +647,7 @@ def cmd08_permission_levels(S):
                          ("commands.tick.step.success", "D58: the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick"),
                          ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)"),
                          ('"content": "/', "D134: vanilla's /help sends one usage line per command"),
-                         ("---------------- ", "D134: Pumpkin's /help is one paginated component"),
+                         ("<<<", "D134: Pumpkin's /help is one paginated component"),
                          ("commands.seed.success", "D137: the world seed differs per server (each lab server has its own seed)"),
                          ("disguised_chat", "D135: NBT key order of the sender name component")])
     S.ticks_override = t + 4
