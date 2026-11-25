@@ -280,7 +280,28 @@ def cmb09_pearl_endermites(S):
     S.record(bot, "Health", mode="final", tol=1e-4)
 
 
-SCENARIOS = [("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+def cmb15_kill_credit_message(S):
+    """CMB-15: the death message names the kill credit. Four bots die from a source-less `/damage 100 generic` (tick 20): the first was hurt by a NoAI zombie
+    (`/damage ... mob_attack by`) at tick 3 (the zombie is the kill credit for 100 ticks: `death.attack.generic.player`), the second at tick 3 by a
+    skeleton arrow-less `arrow` source, the third never hurt (plain message), the fourth hurt by the zombie 120 ticks before dying
+    (expired: plain message; scenario time shortened by dying at tick 140). player_combat_kill message and Health each tick (D80 window)."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
+    S.extent = (-16, -16, 16, 16)
+    S.fill(-12, -1, -12, 12, -1, 12, "stone")
+    z = S.summon("zombie", 0.5, 0, 8.5, P + ",NoAI:1b", label=f"kz_{S.idx}")
+    for i in range(4):
+        b = S.bot(f"Km{i}", -6.0 + i * 4.0, 0, 0.5)
+        n = bn(S, b)
+        if i in (0, 3):
+            S.cmd("damage {bot:%s} 1 minecraft:mob_attack by %s" % (n, U(z)), tick=3)
+        if i == 1:
+            S.cmd("damage {bot:%s} 1 minecraft:thorns by %s" % (n, U(z)), tick=3)
+        S.cmd("damage {bot:%s} 100 minecraft:generic" % n, tick=20 if i < 3 else 140)
+        S.watch(b, None, "health", events=("player_combat_kill",), event_self=True,
+                event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
+
+
+SCENARIOS = [("cmb15_kill_credit_message", cmb15_kill_credit_message, 145), ("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
              ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
 
 
