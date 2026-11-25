@@ -23,16 +23,39 @@ pub struct ServerPlayerData {
     last_save: AtomicCell<Instant>,
     /// Players whose connection ended but whose data is not saved yet; a login of the same player waits for them.
     leaving: std::sync::Mutex<std::collections::HashSet<uuid::Uuid>>,
+    /// `players/stats`, one vanilla `ServerStatsCounter` JSON file per player.
+    stats_dir: PathBuf,
 }
 
 impl ServerPlayerData {
     /// Creates a new `ServerPlayerData` with specified configuration.
     pub fn new(data_path: impl Into<PathBuf>, save_interval: Duration, enabled: bool) -> Self {
+        let data_path = data_path.into();
+        let stats_dir = data_path
+            .parent()
+            .map_or_else(|| PathBuf::from("stats"), |p| p.join("stats"));
         Self {
+            stats_dir,
             storage: Arc::new(PlayerDataStorage::new(data_path, enabled)),
             save_interval,
             last_save: AtomicCell::new(Instant::now()),
             leaving: std::sync::Mutex::new(std::collections::HashSet::new()),
+        }
+    }
+
+    fn stats_json(player: &Player) -> String {
+        player
+            .stats
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .to_json()
+    }
+
+    fn write_stats_file(dir: &std::path::Path, uuid: &uuid::Uuid, json: &str) {
+        if let Err(e) = std::fs::create_dir_all(dir)
+            .and_then(|()| std::fs::write(dir.join(format!("{uuid}.json")), json))
+        {
+            error!("Failed to save statistics for {uuid}: {e}");
         }
     }
 
@@ -74,6 +97,9 @@ impl ServerPlayerData {
         let mut nbt = NbtCompound::new();
         player.write_nbt(&mut nbt);
 
+        if self.storage.is_save_enabled() {
+            Self::write_stats_file(&self.stats_dir, &player.gameprofile.id, &Self::stats_json(player));
+        }
         let result = self.storage.save_player_data(&player.gameprofile.id, nbt);
         self.leaving
             .lock()
@@ -102,7 +128,7 @@ impl ServerPlayerData {
                 for player in world.players.load().iter() {
                     let mut nbt = NbtCompound::new();
                     player.write_nbt(&mut nbt);
-                    snapshots.push((player.gameprofile.id, nbt));
+                    snapshots.push((player.gameprofile.id, nbt, Self::stats_json(player)));
                 }
             }
 
@@ -111,10 +137,12 @@ impl ServerPlayerData {
             }
 
             let storage = self.storage.clone();
+            let stats_dir = self.stats_dir.clone();
             // The tick runs on a simulation thread with no Tokio context, so use the
             // server's runtime handle instead of `tokio::task::spawn_blocking`.
             server.runtime.spawn_blocking(move || {
-                for (uuid, nbt) in snapshots {
+                for (uuid, nbt, stats) in snapshots {
+                    Self::write_stats_file(&stats_dir, &uuid, &stats);
                     if let Err(e) = storage.save_player_data(&uuid, nbt) {
                         error!("Failed to save player data for {uuid}: {e}");
                     }
@@ -164,6 +192,8 @@ impl ServerPlayerData {
                     // No data to load, continue with default data
                     return Ok(None);
                 }
+                let mut data = data;
+                self.merge_stats_file(uuid, &mut data);
                 Ok(Some(data))
             }
             Err(e) => {
@@ -178,6 +208,16 @@ impl ServerPlayerData {
                 Ok(None)
             }
         }
+    }
+
+    /// Puts the statistics of `players/stats/<uuid>.json` (when it exists) into `data` as the `Statistics` compound `Player` reads.
+    fn merge_stats_file(&self, uuid: &uuid::Uuid, data: &mut NbtCompound) {
+        let Ok(text) = std::fs::read_to_string(self.stats_dir.join(format!("{uuid}.json"))) else {
+            return;
+        };
+        let mut stats = crate::entity::player::statistics::Statistics::default();
+        stats.read_json(&text);
+        stats.write_nbt(data);
     }
 
     /// Extracts and saves data from a player.
@@ -200,6 +240,7 @@ impl ServerPlayerData {
         let mut nbt = NbtCompound::new();
         player.write_nbt(&mut nbt);
 
+        Self::write_stats_file(&self.stats_dir, &uuid, &Self::stats_json(player));
         self.storage.save_player_data(&uuid, nbt)?;
         Ok(())
     }

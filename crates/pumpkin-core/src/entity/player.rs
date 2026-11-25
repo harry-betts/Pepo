@@ -8980,10 +8980,7 @@ impl EntityBase for Player {
         if let Some(vehicle_uuid) = vehicle_uuid {
             write_root_vehicle(nbt, vehicle_uuid);
         }
-        self.stats
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .write_nbt(nbt);
+        // Statistics are saved in `players/stats/<uuid>.json` like vanilla (see `ServerPlayerData`), not in the `.dat`.
     }
 
     #[expect(clippy::too_many_lines)]

@@ -151,10 +151,10 @@ impl BlockEntity for BeehiveBlockEntity {
     }
 
     fn write_nbt(&self, nbt: &mut NbtCompound) {
-        if let Ok(b) = self.bees.lock()
-            && let Some(b) = b.as_ref()
-        {
-            nbt.put_list("bees", b.clone());
+        // Vanilla always saves the (possibly empty) `bees` list.
+        match self.bees.lock() {
+            Ok(b) => nbt.put_list("bees", b.as_ref().cloned().unwrap_or_default()),
+            Err(_) => nbt.put_list("bees", Vec::new()),
         }
         if let Ok(fp) = self.flower_pos.lock()
             && let Some(fp) = fp.as_ref()
