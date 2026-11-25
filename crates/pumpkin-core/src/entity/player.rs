@@ -8909,10 +8909,6 @@ impl EntityBase for Player {
             "spawn_extra_particles_on_fall",
             self.spawn_extra_particles_on_fall.load(Ordering::Relaxed),
         );
-        nbt.put_bool(
-            "HasPlayedBefore",
-            self.has_played_before.load(Ordering::Relaxed),
-        );
 
         // Store food level, saturation, exhaustion, and tick timer
         self.hunger_manager.write_nbt(nbt);
@@ -8923,14 +8919,17 @@ impl EntityBase for Player {
             .load(Ordering::Relaxed)
             .min(super::breath::MAX_AIR);
         nbt.put_short("Air", air_supply as i16);
-        nbt.put_int("AirSupply", air_supply);
-        nbt.put_int(
-            "DrowningTick",
-            self.breath_manager
-                .drowning_tick
-                .load(Ordering::Relaxed)
-                .clamp(0, super::breath::DROWNING_INTERVAL - 1),
+        // Vanilla saves `Air` only (no `AirSupply`, `DrowningTick` or `HasPlayedBefore`; the last is implied by the file).
+        nbt.put_compound("Brain", {
+            let mut brain = NbtCompound::new();
+            brain.put_compound("memories", NbtCompound::new());
+            brain
+        });
+        nbt.put_list(
+            "post_effects",
+            self.get_post_effects().into_iter().map(|e| NbtTag::String(e.into())).collect(),
         );
+        nbt.child_tags.remove("id");
 
         nbt.put_string(
             "Dimension",
@@ -9091,6 +9090,16 @@ impl EntityBase for Player {
         );
 
         self.hunger_manager.read_nbt_non_mut(nbt);
+
+        if let Some(effects) = nbt.get_list("post_effects") {
+            *self
+                .post_effects
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = effects
+                .iter()
+                .filter_map(|e| e.extract_string().map(ToString::to_string))
+                .collect();
+        }
 
         if let Some(air) = nbt
             .get_short("Air")

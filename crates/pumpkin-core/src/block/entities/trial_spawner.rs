@@ -568,16 +568,27 @@ impl TrialSpawnerFullConfig {
     }
 
     pub fn write_nbt(&self, nbt: &mut NbtCompound) {
+        // Vanilla only saves what differs from the defaults (a freshly placed spawner saves none of these).
+        let mut default_cmp = NbtCompound::new();
+        TrialSpawnerConfig::default().write_nbt(&mut default_cmp);
         let mut normal_cmp = NbtCompound::new();
         self.normal.write_nbt(&mut normal_cmp);
-        nbt.put_compound("normal_config", normal_cmp);
+        if normal_cmp != default_cmp {
+            nbt.put_compound("normal_config", normal_cmp);
+        }
 
         let mut ominous_cmp = NbtCompound::new();
         self.ominous.write_nbt(&mut ominous_cmp);
-        nbt.put_compound("ominous_config", ominous_cmp);
+        if ominous_cmp != default_cmp {
+            nbt.put_compound("ominous_config", ominous_cmp);
+        }
 
-        nbt.put_long("target_cooldown_length", self.target_cooldown_length);
-        nbt.put_int("required_player_range", self.required_player_range);
+        if self.target_cooldown_length != 36000 {
+            nbt.put_long("target_cooldown_length", self.target_cooldown_length);
+        }
+        if self.required_player_range != 14 {
+            nbt.put_int("required_player_range", self.required_player_range);
+        }
     }
 }
 
@@ -700,7 +711,9 @@ impl TrialSpawnerStateData {
             data.total_mobs_spawned = v;
         }
 
-        if let Some(spawn_data_cmp) = nbt.get_compound("spawn_data") {
+        if let Some(spawn_data_cmp) = nbt.get_compound("spawn_data")
+            .filter(|c| c.get_compound("entity").is_none_or(|e| e.get_string("id").is_some()))
+        {
             data.next_spawn_data = Some(SpawnData::from_nbt(spawn_data_cmp));
         }
 
@@ -726,23 +739,36 @@ impl TrialSpawnerStateData {
                 .collect()
         };
 
-        nbt.put(
-            "registered_players",
-            NbtTag::List(write_uuid_list(&self.registered_players)),
-        );
-        nbt.put(
-            "current_mobs",
-            NbtTag::List(write_uuid_list(&self.current_mobs)),
-        );
-        nbt.put_long("cooldown_ends_at", self.cooldown_ends_at);
-        nbt.put_long("next_mob_spawns_at", self.next_mob_spawns_at);
-        nbt.put_int("total_mobs_spawned", self.total_mobs_spawned);
-
-        if let Some(spawn_data) = &self.next_spawn_data {
-            let mut spawn_cmp = NbtCompound::new();
-            spawn_data.write_nbt(&mut spawn_cmp);
-            nbt.put_compound("spawn_data", spawn_cmp);
+        // Vanilla omits the fields at their defaults and always saves `spawn_data` (an empty entity when none is picked yet).
+        if !self.registered_players.is_empty() {
+            nbt.put(
+                "registered_players",
+                NbtTag::List(write_uuid_list(&self.registered_players)),
+            );
         }
+        if !self.current_mobs.is_empty() {
+            nbt.put(
+                "current_mobs",
+                NbtTag::List(write_uuid_list(&self.current_mobs)),
+            );
+        }
+        if self.cooldown_ends_at != 0 {
+            nbt.put_long("cooldown_ends_at", self.cooldown_ends_at);
+        }
+        if self.next_mob_spawns_at != 0 {
+            nbt.put_long("next_mob_spawns_at", self.next_mob_spawns_at);
+        }
+        if self.total_mobs_spawned != 0 {
+            nbt.put_int("total_mobs_spawned", self.total_mobs_spawned);
+        }
+
+        let mut spawn_cmp = NbtCompound::new();
+        if let Some(spawn_data) = &self.next_spawn_data {
+            spawn_data.write_nbt(&mut spawn_cmp);
+        } else {
+            spawn_cmp.put_compound("entity", NbtCompound::new());
+        }
+        nbt.put_compound("spawn_data", spawn_cmp);
 
         if let Some(loot) = &self.ejecting_loot_table {
             nbt.put_string("ejecting_loot_table", loot.clone());
