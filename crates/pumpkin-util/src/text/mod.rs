@@ -117,7 +117,7 @@ impl TextComponentBase {
             } => {
                 compound.put_string("translate", translate.to_string());
                 // vanilla's `command.unknown.command` carries no argument (Pumpkin keeps it for the Bedrock text)
-                if !with.is_empty() && translate != "command.unknown.command" {
+                if !with.is_empty() && !matches!(translate.as_ref(), "command.unknown.command" | "commands.pardon.failed") {
                     let list = with
                         .iter()
                         .map(|w| w.to_nbt_tag_for_version(version))
@@ -513,7 +513,7 @@ impl TextComponentBase {
                     "translate".to_string(),
                     serde_json::Value::String(translate.to_string()),
                 );
-                if !with.is_empty() && translate != "command.unknown.command" {
+                if !with.is_empty() && !matches!(translate.as_ref(), "command.unknown.command" | "commands.pardon.failed") {
                     let list: Vec<serde_json::Value> = with
                         .iter()
                         .map(|w| w.to_json_value_for_version(version))
