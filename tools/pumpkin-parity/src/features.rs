@@ -86,6 +86,20 @@ pub fn run(args: &[String]) {
                 }
                 writeln!(out, "{run} {}", prev.unwrap()).unwrap();
                 writeln!(out, "end").unwrap();
+                // debug: PARITY_BIOME_FILE=<path> also dumps the stored quart biomes (qy 18..=24) of every chunk, same
+                // line format as `FeaturesOracle` (`B cx cz qx qy qz name`), to compare biome storage with vanilla
+                if let Some(bpath) = std::env::var_os("PARITY_BIOME_FILE") {
+                    use std::io::Write as _;
+                    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(bpath).unwrap();
+                    for qy in 18..=24 {
+                        for qz in 0..4 {
+                            for qx in 0..4 {
+                                let b = p.get_biome(qx, qy, qz);
+                                writeln!(f, "B {} {} {qx} {qy} {qz} {}", cx + dx, cz + dz, b.registry_id).unwrap();
+                            }
+                        }
+                    }
+                }
             }
         }
         server.shutdown().await;

@@ -266,5 +266,17 @@
   [
    "l3_lifecycle"
   ]
+ ],
+ "WORLD-02": [
+  "l2_world",
+  "WORLD-02"
+ ],
+ "WORLD-03": [
+  "l2_world",
+  "WORLD-03"
+ ],
+ "WORLD-05": [
+  "l2_world",
+  "WORLD-05"
  ]
 }
