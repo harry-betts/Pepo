@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
-from l2_common import probe, U, bn  # noqa: E402
+from l2_common import probe, U, bn, W  # noqa: E402
 
 NAME = "live_l3_ent4"
 AREA = "L3 entity traces round 6: mob loot with and without looting (statistical sums)"
@@ -359,7 +359,35 @@ def entity05_hurt_chase(S):
         S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
 
-SCENARIOS = [("entity05_hurt_chase", entity05_hurt_chase, 50), ("mob26_schedule_envelope", mob26_schedule_envelope, 900), ("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def mob26j_level_up(S):
+    """MOB-26j: villager level-up XP. A farmer (AI on, Xp 8 of the 10 needed for level 2, trade xp 3) is traded with twice by a bot (emerald -> bread):
+    the first trade takes the villager's Xp to 11, which starts the level-up timer (`updateMerchantTimer` 40 ticks); after it the villager is level 2
+    (VillagerData.level), keeps its Xp, and has the extra offers (their number; the offers themselves are random draws): `Xp`, `VillagerData` and the
+    number of offers at tick 120, plus the first two offers (the NBT given) and the trade uses every tick. A second farmer with Xp 0 trades once and
+    stays level 1 (the reward xp only)."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-12, -1, -12, 12, -1, 12, "stone")
+    bots, vs = [], []
+    for k, xp in enumerate((8, 0)):
+        x = k * 6.0
+        bot = S.bot(f"Vl{k}", x + 0.5, 0, 0.5)
+        v = S.summon("villager", x + 0.5, 0, 2.5, 'PersistenceRequired:1b,Silent:1b,VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Xp:%d,'
+                     'Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:2},maxUses:10,uses:0,xp:3,'
+                     'priceMultiplier:0.05f,demand:0,specialPrice:0}]}' % xp, label=f"vl_{k}_{S.idx}")
+        S.cmd("item replace entity {bot:%s} hotbar.0 with emerald 6" % bn(S, bot), tick=1)
+        S.at(3, lambda T, bot=bot, v=v: (T.bot(bot).look_at_entity(T.eid(v)), T.bot(bot).interact(T.eid(v))))
+        S.at(6, lambda T, bot=bot: T.bot(bot).send("select_trade", W().varint(0).bytes()))
+        S.at(8, lambda T, bot=bot: T.bot(bot).container_click(2, 0, 1))
+        S.at(12, lambda T, bot=bot: T.bot(bot).close_container())
+        S.record(v, "Xp", "VillagerData", "Offers.Recipes[0]", tol=0.0)
+        pr = probe(S, k, x=-6.5, z=-9.5)
+        S.cmd("execute store result entity %s AbsorptionAmount float 1 run data get entity %s Offers.Recipes" % (U(pr), U(v)), tick=110)
+        S.record(pr, "AbsorptionAmount", mode="final")
+        bots.append(bot); vs.append(v)
+
+
+SCENARIOS = [("mob26j_level_up", mob26j_level_up, 120), ("entity05_hurt_chase", entity05_hurt_chase, 50), ("mob26_schedule_envelope", mob26_schedule_envelope, 900), ("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):

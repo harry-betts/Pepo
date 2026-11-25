@@ -341,6 +341,7 @@
   "PERS-03": "verified 2026-11-25: players/data/<uuid>.dat key set and values (inventory, ender chest, attributes, effects, abilities, position, dimension, respawn, recipe book, xp, food, score, seen credits), advancements and stats JSON in vanilla format, usercache (l2_pers: 29 identical, 0 documented); ops/whitelist/ban JSON layout D25",
   "BLKS-02i": "verified 2026-11-25",
   "DIMN-05": "2026-11-25 (worlds agent: dimension_type attribute probes (sky light, ambient light, height, scale, spawn light, fast lava) and anchor / bed rules are compared live, piglin-safe / compass / clock / cloud / fog fields are the dimension_type data compared exactly by registry_sync: fresh l2_dimn 16/16 and registry_sync 432 cases 0 mismatches)",
-  "MENU-06i": "verified 2026-11-25"
+  "MENU-06i": "verified 2026-11-25",
+  "MOB-26i": "verified 2026-11-25: mob26i_cure_discounts compares the cured villager's VillagerData, Xp, Offers (special prices) and Gossips (curing player entries) over the conversion; live_mobs_more fresh 87/87"
  }
 }
