@@ -480,6 +480,8 @@ impl RegionalDifficulty {
                 )
             });
 
+        // vanilla `ServerLevel.getCurrentDifficultyAt` passes `getOverworldClockTime()` (the overworld world clock's total ticks, `/time set`
+        // moves it; not the game time) as the global term, which Pumpkin's `time_of_day` is
         Self::calculate(difficulty, time_of_day, inhabited_time, moon_brightness)
     }
 

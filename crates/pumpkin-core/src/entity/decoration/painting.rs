@@ -321,6 +321,30 @@ impl EntityBase for PaintingEntity {
         self.sync_variant();
     }
 
+    /// Vanilla `Painting.getAddEntityPacket`: the spawn position is the painting's block position (lower corner), not its
+    /// offset-from-the-wall centre.
+    fn send_java_spawn_packet(&self, client: &crate::net::java::JavaClient) {
+        let mut spawn_packet = self.entity.create_spawn_packet();
+        let block_pos = self.entity.block_pos.load();
+        spawn_packet.position = Vector3::new(
+            f64::from(block_pos.0.x),
+            f64::from(block_pos.0.y),
+            f64::from(block_pos.0.z),
+        );
+        if let Ok(data) = client.serialize_packet(&spawn_packet) {
+            client.try_enqueue_packet(data);
+        }
+        if let Some(meta) = self.java_spawn_metadata(client.wire_version()) {
+            let meta_packet = pumpkin_protocol::java::client::play::CSetEntityMetadata::new(
+                self.entity.entity_id.into(),
+                meta,
+            );
+            if let Ok(meta_data) = client.serialize_packet(&meta_packet) {
+                client.try_enqueue_packet(meta_data);
+            }
+        }
+    }
+
     fn java_spawn_metadata(&self, version: JavaMinecraftVersion) -> Option<Box<[u8]>> {
         let mut metadata = Vec::new();
         Metadata::new(
