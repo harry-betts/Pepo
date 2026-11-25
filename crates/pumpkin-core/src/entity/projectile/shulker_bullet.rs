@@ -351,31 +351,8 @@ impl EntityBase for ShulkerBulletEntity {
         }
         self.owner.check_left_owner(&self.entity);
 
-        // Discard bullet after 150 ticks if it never hits anything
-        let age = self.age.fetch_add(1, Ordering::Relaxed) + 1;
-        if age > 150 {
-            if !self.has_hit.swap(true, Ordering::SeqCst) {
-                let entity = &self.entity;
-                let world = entity.world.load();
-                let pos = entity.pos.load();
-                world.play_sound_fine(
-                    Sound::EntityShulkerBulletHit,
-                    SoundCategory::Hostile,
-                    &pos,
-                    1.0,
-                    1.0,
-                );
-                world.spawn_particle(
-                    pos,
-                    Vector3::new(0.2, 0.2, 0.2),
-                    0.0,
-                    2,
-                    Particle::Explosion,
-                );
-                entity.remove();
-            }
-            return;
-        }
+        // Vanilla has no lifetime limit for a bullet that never hits anything (it only discards on peaceful difficulty).
+        self.age.fetch_add(1, Ordering::Relaxed);
 
         let entity = &self.entity;
         let world = entity.world.load();
