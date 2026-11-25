@@ -107,6 +107,10 @@ impl Animal for StriderEntity {
 }
 
 impl Mob for StriderEntity {
+    fn mob_tick(&self, _caller: &dyn EntityBase) {
+        crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
+    }
+
     fn can_dispenser_equip_into_slot(&self, slot: &EquipmentSlot) -> bool {
         *slot == EquipmentSlot::SADDLE || self.mob_entity.can_pick_up_loot()
     }

@@ -55,3 +55,20 @@ impl ItemBasedSteering {
         }
     }
 }
+
+/// Vanilla `Pig.tickRidden` / `Strider.tickRidden`: a mount steered by its player rider takes the rider's yaw and half of the rider's pitch
+/// (`setRot(player.getYRot(), player.getXRot() * 0.5F)`, then the previous, body and head yaw follow).
+pub fn adopt_rider_rotation(entity: &crate::entity::Entity, rider: Option<std::sync::Arc<dyn crate::entity::EntityBase>>) {
+    let Some(rider) = rider else {
+        return;
+    };
+    if rider.get_player().is_none() {
+        return;
+    }
+    let rider_entity = rider.get_entity();
+    let yaw = rider_entity.yaw.load();
+    entity.yaw.store(yaw);
+    entity.pitch.store(rider_entity.pitch.load() * 0.5);
+    entity.body_yaw.store(yaw);
+    entity.head_yaw.store(yaw);
+}
