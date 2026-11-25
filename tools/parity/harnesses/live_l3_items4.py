@@ -83,7 +83,33 @@ def itms11d_elytra(S):
         S.record(b, "FallFlying", mode="changed")
 
 
+def itms13d_container_items_destroyed(S):
+    """ITMS-13d: a bundle and a shulker box item entity destroyed by damage (item entity health 5, `/damage` 100) drop their contents as item
+    entities at the item's position (`ItemUtils.onContainerDestroyed`): per item id the number of item entities nearby every tick (the
+    original container is counted too) and the first drop's `Pos` at the tick it appears (the random motion is a D1 draw)."""
+    S.rules(**RULES)
+    floor(S)
+    w = S.bot("Wd", 0.5, 0, -4.5, gamemode="creative")
+    S.watch(w, None, "pos")
+    B_ = 'Item:{id:"minecraft:bundle",count:1,components:{"minecraft:bundle_contents":[{id:"minecraft:stone",count:5},{id:"minecraft:apple",count:2},{id:"minecraft:stick",count:7}]}}'
+    S_ = 'Item:{id:"minecraft:shulker_box",count:1,components:{"minecraft:container":[{slot:0,item:{id:"minecraft:dirt",count:3}},{slot:5,item:{id:"minecraft:cobblestone",count:64}}]}}'
+    S.summon("item", 0.5, 0.5, 3.5, B_ + ",Motion:[0.0d,0.0d,0.0d],NoGravity:1b")
+    S.summon("item", 4.5, 0.5, 3.5, S_ + ",Motion:[0.0d,0.0d,0.0d],NoGravity:1b")
+    S.cmd("damage @e[type=item,x={x0},y={y0},z={z0},distance=..8,nbt={Item:{id:\"minecraft:bundle\"}}] 100 minecraft:out_of_world", tick=4)
+    S.cmd("damage @e[type=item,x={x0},y={y0},z={z0},distance=..8,nbt={Item:{id:\"minecraft:shulker_box\"}}] 100 minecraft:out_of_world", tick=4)
+    pr = S.summon("zombie", -6.5, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label="cnt_%d" % S.idx)
+    for item in ("stone", "apple", "stick", "dirt", "cobblestone", "bundle", "shulker_box"):
+        pj = S.summon("zombie", -6.5, 0, -3.5 - 0.0, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"c_{item}_{S.idx}")
+        for t in range(2, 12):
+            S.cmd("execute store result entity %s AbsorptionAmount float 1 if entity @e[type=item,x={x0},y={y0},z={z0},distance=..10,nbt={Item:{id:\"minecraft:%s\"}}]" % (L.hyphen(pj.uuid), item), tick=t)
+        S.record(pj, "AbsorptionAmount", window=(3, 11))
+    for item in ("stone", "dirt"):
+        h = S.select("@e[type=item,x={x0},y={y0},z={z0},distance=..10,nbt={Item:{id:\"minecraft:%s\"}},limit=1]" % item, "d_%s_%d" % (item, S.idx))
+        S.record(h, "Pos", window=(5, 5), tol=0.5)
+
+
 SCENARIOS = [
+    ("itms13d_container_items_destroyed", itms13d_container_items_destroyed, 14),
     ("itms11d_elytra", itms11d_elytra, 90),
     ("itms11d_ranged_tools", itms11d_ranged_tools, 240),
 ]

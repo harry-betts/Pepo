@@ -3,6 +3,7 @@ use pumpkin_data::item_stack::ItemStack;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicI64;
 
 pub struct BrushableBlockBlockEntity {
     pub position: BlockPos,
@@ -11,6 +12,9 @@ pub struct BrushableBlockBlockEntity {
     pub hit_direction: Mutex<Option<u8>>,
     pub loot_table: Mutex<Option<String>>,
     pub loot_table_seed: Mutex<i64>,
+    /// Vanilla `brushCountResetsAtTick` / `coolDownEndsAtTick` (game time; not saved).
+    pub brush_resets_at: AtomicI64,
+    pub cooldown_ends_at: AtomicI64,
 }
 
 impl BlockEntity for BrushableBlockBlockEntity {
@@ -43,6 +47,8 @@ impl BlockEntity for BrushableBlockBlockEntity {
             hit_direction: Mutex::new(hit_direction),
             loot_table: Mutex::new(loot_table),
             loot_table_seed: Mutex::new(loot_table_seed),
+            brush_resets_at: AtomicI64::new(0),
+            cooldown_ends_at: AtomicI64::new(0),
         }
     }
 
@@ -108,6 +114,8 @@ impl BrushableBlockBlockEntity {
             hit_direction: Mutex::new(None),
             loot_table: Mutex::new(None),
             loot_table_seed: Mutex::new(0),
+            brush_resets_at: AtomicI64::new(0),
+            cooldown_ends_at: AtomicI64::new(0),
         }
     }
 }
