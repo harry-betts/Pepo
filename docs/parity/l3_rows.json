@@ -351,6 +351,7 @@
   "MOB-26k": "verified 2026-11-25: food sharing receiver flag and ground pickup (3 clean runs)",
   "CMD-08": "2026-11-25: server_ops (console op/deop/whitelist/ban/pardon/kick/list/save/stop/version), cmd08_player_management, cmd08_kick_ban_whitelist_targets, cmd08_idle_transfer_publish, cmd08_permission_levels (per-command permission defaults, op/deop transition); /jfr /perf /test per D5, /help layout D134",
   "MOB-26g": "verified 2026-11-25: farmer harvest/replant with a preset job site (3 clean runs) plus breeding counts and the older harvest/breeding scenarios",
-  "MOB-27d": "verified 2026-11-25: trader llama keeps the leash and targets the attacker of its trader (mob27d_trader_llama_defends fresh)"
+  "MOB-27d": "verified 2026-11-25: trader llama keeps the leash and targets the attacker of its trader (mob27d_trader_llama_defends fresh)",
+  "ITMS-13d": "verified 2026-11-25"
  }
 }
