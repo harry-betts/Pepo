@@ -334,6 +334,10 @@
   "WORLD-12": "2026-11-25 (worlds agent: forced chunk lifecycle + player ticket load/unload scenarios read against the catalog row, fresh l2_world; markers cite D44)",
   "ENTITY-11": "verified 2026-11-25: trajectories plus hit effects (tipped/flame/punch/power/spectral arrows, snowball), cmb12_hit_rules; 3 clean runs",
   "ENTITY-17": "verified 2026-11-25: ownership/sitting plus follow and owner teleport envelope (probe: follower beside the owner, 2 clean runs)",
-  "DIMN-07": "2026-11-25 (worlds agent: portal / /tp transfer of players, mobs, items, arrows, passenger stacks and riding chains, villager trades, leash and leash knot, unloaded destination chunk, dimension packets read against the catalog row; fresh l2_dimn 16/16, markers cite D ids)"
+  "DIMN-07": "2026-11-25 (worlds agent: portal / /tp transfer of players, mobs, items, arrows, passenger stacks and riding chains, villager trades, leash and leash knot, unloaded destination chunk, dimension packets read against the catalog row; fresh l2_dimn 16/16, markers cite D ids)",
+  "MENU-06g": "verified 2026-11-25",
+  "MENU-06j": "verified 2026-11-25",
+  "MOB-26b": "verified 2026-11-25: sleeps at night plus mob26_schedule_envelope (work/meet/rest counts, tolerance 1 for a villager mid-walk; 3 of 3 runs within it, 2 exact)",
+  "PERS-03": "verified 2026-11-25: players/data/<uuid>.dat key set and values (inventory, ender chest, attributes, effects, abilities, position, dimension, respawn, recipe book, xp, food, score, seen credits), advancements and stats JSON in vanilla format, usercache (l2_pers: 29 identical, 0 documented); ops/whitelist/ban JSON layout D25"
  }
 }
