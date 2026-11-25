@@ -5,6 +5,7 @@ use pumpkin_data::damage::DamageType;
 use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::potion::Effect;
+use pumpkin_data::sound::Sound;
 use pumpkin_protocol::java::client::play::{CGameEvent, GameEvent};
 use pumpkin_util::GameMode;
 
@@ -61,6 +62,23 @@ impl ElderGuardianEntity {
 impl Mob for ElderGuardianEntity {
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
+    }
+
+    /// Vanilla `ElderGuardian.getAmbientSound`: the land variant out of water.
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        Some(
+            if self
+                .mob_entity
+                .living_entity
+                .entity
+                .touching_water
+                .load(Ordering::Relaxed)
+            {
+                Sound::EntityElderGuardianAmbient
+            } else {
+                Sound::EntityElderGuardianAmbientLand
+            },
+        )
     }
 
     fn custom_server_ai_step(&self, caller: &dyn EntityBase) {

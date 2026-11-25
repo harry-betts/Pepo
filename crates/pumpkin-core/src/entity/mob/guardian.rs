@@ -2,9 +2,9 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Weak};
 
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::{damage::DamageType, sound::Sound};
 use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
-use pumpkin_data::{damage::DamageType, sound::Sound};
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::target_match::TargetMatch;
@@ -126,6 +126,23 @@ impl CustomSound for GuardianEntity {
 impl Mob for GuardianEntity {
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
+    }
+
+    /// Vanilla `Guardian.getAmbientSound`: the land variant out of water.
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        Some(
+            if self
+                .mob_entity
+                .living_entity
+                .entity
+                .touching_water
+                .load(Ordering::Relaxed)
+            {
+                Sound::EntityGuardianAmbient
+            } else {
+                Sound::EntityGuardianAmbientLand
+            },
+        )
     }
 
     fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
