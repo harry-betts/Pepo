@@ -107,7 +107,9 @@ def mob26g_breed_farm(S):
         S.block(0, -1, z, "farmland[moisture=7]")
         S.block(0, 0, z, "wheat[age=7]")
         S.block(-2, 0, z, "composter")
-        S.summon("villager", -1.5, 0, z + 0.5, P + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Inventory:[{id:"minecraft:wheat_seeds",count:8}]', label=f"fv{j}_{S.idx}")
+        X, Y, Z = S.abs(-2, 0, z)
+        js = '"minecraft:job_site":{value:{dimension:"minecraft:overworld",pos:[I;%d,%d,%d]}}' % (X, Y, Z)
+        S.summon("villager", -1.5, 0, z + 0.5, P + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Xp:1,Inventory:[{id:"minecraft:wheat_seeds",count:8}],Brain:{memories:{%s}}' % js, label=f"fv{j}_{S.idx}")
     _count(S, 1500, 0, 2.0, "@e[type=villager,x={x0},y={y0},z={z0},distance=..40]", at=(-6.0, 0.0))
     for j in range(2):
         z = 12 + j * 6
@@ -116,7 +118,35 @@ def mob26g_breed_farm(S):
         S.record(p, "AbsorptionAmount", mode="final", reason=D1)
 
 
-SCENARIOS = [("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+def mob26h_raid_response(S):
+    """MOB-26h: raid response. A villager with a preset home (bed 12 blocks away) stands beside a NoAI pillager (a raider); a creative bot rings the bell
+    (`use_item_on`) at tick 5: the raider gets Glowing (flag in its shared flags), the villager records `hear_bell_time`, and after 200 ticks the number of
+    villagers within 3 blocks of the bed (they run home, tolerance 1: random walk speed) is stored; a control villager 40 blocks away (outside the 32 block
+    bell range) keeps its schedule (it is not near the bed: count of villagers near the second bed 0)."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
+    S.extent = (-48, -48, 48, 48)
+    S.fill(-44, -1, -20, 44, -1, 20, "stone")
+    bot = S.bot("Rb", 0.5, 0, -2.5, yaw=0, gamemode="creative")
+    S.block(0, 0, 3, "bell[attachment=floor,facing=north]")
+    S.block(12, 0, 3, "red_bed[facing=south,part=foot]")
+    S.block(12, 0, 4, "red_bed[facing=south,part=head]")
+    S.block(-40, 0, 3, "red_bed[facing=south,part=foot]")
+    S.block(-40, 0, 4, "red_bed[facing=south,part=head]")
+    def home(x, z):
+        X, Y, Z = S.abs(x, 0, z)
+        return 'Brain:{memories:{"minecraft:home":{value:{dimension:"minecraft:overworld",pos:[I;%d,%d,%d]}}}}' % (X, Y, Z)
+    v = S.summon("villager", 3.5, 0, 3.5, P + "," + home(12, 3), label=f"rv_{S.idx}")
+    pil = S.summon("pillager", 8.5, 0, 3.5, P + ",NoAI:1b", label=f"rp_{S.idx}")
+    S.summon("villager", -34.5, 0, 3.5, P + "," + home(-40, 3), label=f"rc_{S.idx}")
+    X, Y, Z = S.abs(0, 0, 3)
+    S.at(5, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=2, cursor=(0.5, 0.5, 0.0))))
+    S.record(pil, "Glowing", mode="final")
+    S.record(v, "Brain.memories.minecraft:hear_bell_time.value", mode="ever")
+    _count(S, 200, 0, 1.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(12.5, 3.5))
+    _count(S, 200, 1, 0.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(-40.0, 3.5))
+
+
+SCENARIOS = [("mob26h_raid_response", mob26h_raid_response, 210), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
              ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
 
 
