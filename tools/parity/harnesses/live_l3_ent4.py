@@ -243,7 +243,56 @@ def entity04_attribute_matrix(S):
         S.record(h, "Pos", "Motion", "fall_distance", tol=1e-5)
 
 
-SCENARIOS = [("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def _ints(h):
+    return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16)) for i in range(0, 32, 8))
+
+
+def entity17_follow_teleport(S):
+    """ENTITY-17: following and owner teleport (statistical envelope). A standing owned wolf, cat and parrot-free control (a stranger wolf) with AI:
+    the owner (a bot) moves 10 blocks away at tick 5 (the wolf follows on foot), at tick 40 it moves 40 blocks away (beyond the 12 block teleport
+    distance: the wolf teleports next to the owner within the tick budget). A sitting owned wolf stays. Final position of each wolf within a 7 block
+    envelope of the vanilla one (random path/landing point; the owner is the same on both), `Sitting` exact."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-48, -48, 64, 48)
+    S.fill(-44, -1, -20, 60, -1, 20, "stone")
+    bot = S.bot("Fo", 0.5, 0, 0.5, yaw=0)
+    o = ",Owner:[I;%s]" % _ints(bot)
+    foll = S.summon("wolf", 2.5, 0, 2.5, "PersistenceRequired:1b,Silent:1b" + o)
+    sit = S.summon("wolf", -2.5, 0, 2.5, "PersistenceRequired:1b,Silent:1b,Sitting:1b" + o)
+    stray = S.summon("wolf", 0.5, 0, -3.5, "PersistenceRequired:1b,Silent:1b")
+    S.at(5, lambda T: T.bot(bot).move(x=S.abs(10.5, 0, 0.5)[0], y=S.abs(0, 0, 0)[1], z=S.abs(0, 0, 0.5)[2]))
+    S.at(40, lambda T: T.bot(bot).move(x=S.abs(40.5, 0, 0.5)[0], y=S.abs(0, 0, 0)[1], z=S.abs(0, 0, 0.5)[2]))
+    S.record(foll, "Pos", mode="final", tol=7.0, reason="D1: wolf follows the owner by pathing, random landing point of the teleport")
+    S.record(sit, "Pos", "Sitting", tol=1e-3)
+    S.record(foll, "Sitting", "Owner", tol=1e-3)
+
+
+def entity11_hit_effects(S):
+    """ENTITY-11: projectile hit effects. Arrows summoned with fixed Motion 1.5 along +x into pigs 4 blocks away: a tipped arrow of poison and one of
+    slowness (the target's active effects, duration scaled 1/8 for arrows), a flame arrow (fire ticks of the target), a punch II arrow
+    (knockback Motion), a power III arrow (damage from the weapon's enchantments), a spectral arrow (glowing), a thrown snowball (the egg spawns a random chicken that pushes the pig: CMB-09)
+    (knockback, no damage); fireballs are CMB-10 (the explosion fire blocks are random). Target Health, Fire, active_effects, Motion every tick."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-12, -1, -4, 24, -1, 40, "stone")
+    kinds = [
+        ("arrow", 'item:{id:"minecraft:tipped_arrow",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:poison"}}}'),
+        ("arrow", 'item:{id:"minecraft:tipped_arrow",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:slowness"}}}'),
+        ("arrow", 'weapon:{id:"minecraft:bow",count:1,components:{"minecraft:enchantments":{flame:1}}}'),
+        ("arrow", 'weapon:{id:"minecraft:bow",count:1,components:{"minecraft:enchantments":{punch:2}}}'),
+        ("arrow", 'weapon:{id:"minecraft:bow",count:1,components:{"minecraft:enchantments":{power:3}}}'),
+        ("spectral_arrow", ""),
+        ("snowball", ""),
+    ]
+    for i, (ty, nbt) in enumerate(kinds):
+        z = i * 3.0
+        p = S.summon("pig", 4.5, 0, z + 0.5, NOAI + ",Health:100f,attributes:[{id:\"minecraft:max_health\",base:100d}]", label=f"eh_pig{i}_{S.idx}")
+        a = S.summon(ty, 0.5, 0.5, z + 0.5, "Motion:[1.5d,0.0d,0.0d]" + ("," + nbt if nbt else ""), label=f"eh_proj{i}_{S.idx}")
+        S.record(p, "Health", "Fire", "active_effects", "Motion", tol=1e-5)
+        S.record(a, "Pos", tol=1e-5)
+
+
+SCENARIOS = [("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
