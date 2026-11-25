@@ -41,7 +41,9 @@ def _spawn_remove(S, i):
     bot = S.bot("Zs", 0.5, 0, -8.5, yaw=0, gamemode="creative")
     for t, h in _spawn(S, Z.TYPES[i * CHUNK:(i + 1) * CHUNK]):
         S.cmd(f"kill {U(h)}", tick=12)
-        S.watch(bot, h, "present", "pos", "yaw", tol=1e-4)
+        # Shulker.hurt: a hit that leaves it under half health teleports it with probability 1/4 (random draw on both servers: D1), also the lethal /kill
+        S.watch(bot, h, "present", "yaw", tol=1e-4)
+        S.watch(bot, h, "pos", tol=1e-4, known="D1: Shulker.hurt random teleport (1/4)" if t == "shulker" else "")
     S.watch(bot, None, events=("add_entity", "remove_entities"), event_ignore=(),
             event_known=("item@", "D58: an item of the vanilla world's own terrain (leaf decay, far from the scenario) reaches the bot"))
 
