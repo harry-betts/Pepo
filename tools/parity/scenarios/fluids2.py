@@ -174,7 +174,7 @@ def register(add, ctx):
             fl(f"fluidx_wlog_leak_{nm}", (3, 30), lambda ox, wb=wb: [put(ox, 6, Y, 6, wb), put(ox, 4, Y, 6, wb), put(ox, 8, Y + 1, 6, wb)])
     fl("fluidx_wlog_replace_water", (3, 10), lambda ox: [put(ox, 6, Y, 6, "water"), put(ox, 6, Y, 6, "oak_slab[type=bottom,waterlogged=true]"), put(ox, 6, Y, 6, "air")])
     fl("fluidx_wlog_slab_double", (3, 10), lambda ox: [put(ox, 6, Y, 6, "oak_slab[type=bottom,waterlogged=true]"), put(ox, 6, Y, 6, "oak_slab[type=double,waterlogged=false]")])
-    fl("fluidx_wlog_support_break", (3, 10, 40), lambda ox: [put(ox, 6, Y, 6, "oak_sign[waterlogged=true]"), put(ox, 6, Y - 1, 6, "air"), put(ox, 6, Y - 2, 6, "stone")])
+    fl("fluidx_wlog_support_break", (3, 5, 7, 10, 13, 20, 40), lambda ox: [put(ox, 6, Y, 6, "oak_sign[waterlogged=true]"), put(ox, 6, Y - 1, 6, "air"), put(ox, 6, Y - 2, 6, "stone")])
     fl("fluidx_wlog_stairs_wall", (3, 30), lambda ox: [put(ox, 6, Y, 6, "oak_stairs[facing=east,half=bottom,waterlogged=true]"), put(ox, 6, Y, 5, "stone"), put(ox, 6, Y, 7, "stone")])
     fl("fluidx_wlog_stairs_wall_top", (3, 30), lambda ox: [put(ox, 6, Y, 6, "oak_stairs[facing=east,half=top,waterlogged=true]"), put(ox, 6, Y, 5, "stone"), put(ox, 6, Y, 7, "stone")])
     fl("fluidx_wlog_slab_row", (3, 30), lambda ox: [f"fill {ox + 3} {Y} 6 {ox + 9} {Y} 6 oak_slab[type=bottom,waterlogged=true]", put(ox, 6, Y, 6, "air")])
