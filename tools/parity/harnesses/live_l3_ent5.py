@@ -8,6 +8,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
 from l2_common import probe, U, bn  # noqa: E402
 
+
+def _ints(h):
+    return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16)) for i in range(0, 32, 8))
+
+
 NAME = "live_l3_ent5"
 AREA = "L3 entity traces round 7: villager panic, gossip, food sharing, breeding, farming (forced triggers, probes)"
 
@@ -258,7 +263,24 @@ def mob26h_active_raid(S):
     _count(S, 700, 2, 3.0, "@e[type=pillager,distance=..60,x={x0},y={y0},z={z0}]")
 
 
-SCENARIOS = [("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+def cmb09_pearl_endermites(S):
+    """CMB-09: ender pearl landings and endermites. Ender pearls owned by a creative bot land on the floor 400 times (one per tick from tick 3, each beside
+    the previous landing so the bot is teleported every tick). Vanilla 26.3 spawns no endermite from a landing (400 of 400 landings gave none in the
+    probe run, where the old 5 percent chance would give about 20): the endermite count at tick 430 is compared exactly (0 on both servers), and the bot's
+    final health (creative: no fall damage)."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    bot = S.bot("Pe", 0.5, 0, 0.5, gamemode="creative")
+    for k in range(400):
+        x = -10.0 + (k % 20)
+        z = -10.0 + (k // 20) % 20 * 1.0
+        S.summon("ender_pearl", x + 0.5, 0.3, z + 0.5, "Owner:[I;%s],Motion:[0.0d,-0.3d,0.0d]" % _ints(bot), tick=3 + k, label=f"ep{k}_{S.idx}")
+    _count(S, 430, 0, 0.0, "@e[type=endermite,x={x0},y={y0},z={z0},distance=..80]")
+    S.record(bot, "Health", mode="final", tol=1e-4)
+
+
+SCENARIOS = [("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
              ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
 
 
