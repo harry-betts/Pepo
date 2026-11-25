@@ -327,6 +327,7 @@
   "MOVE-12a": "verified 2026-11-25: 12 floors plus a cobweb corridor, slide and drop (move12a_item_floors, 22 ticks: B64 resting phase)",
   "MOVE-07": "verified 2026-11-25: ladders, vines, scaffolding, twisting/weeping/cave vines, powder snow, honey slide (move07_climbables_more); sneaking on scaffolding is player movement (D2)",
   "ENTITY-04": "verified 2026-11-25: effects, attribute commands, plus entity04_attribute_matrix (three operations, armor/toughness/knockback/max health/scale/gravity)",
-  "NET-02": "verified 2026-11-25: every serverbound type decoded from vanilla-generated samples (protocol_serverbound) plus the malformed/out-of-state matrix (l3_net_malformed, D153/D154)"
+  "NET-02": "verified 2026-11-25: every serverbound type decoded from vanilla-generated samples (protocol_serverbound) plus the malformed/out-of-state matrix (l3_net_malformed, D153/D154)",
+  "DIMN-02": "2026-11-25 (worlds agent: scenarios read against the catalog description, fresh l2_dimn 14/14 and l2_world 0 mismatches; markers cite D ids)"
  }
 }
