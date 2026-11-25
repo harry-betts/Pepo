@@ -303,6 +303,7 @@
   "BLOCK-12q": "verified 2026-11-25",
   "BLOCK-12p": "verified 2026-11-25",
   "OPS-02": "verified 2026-11-25: server_ops + l2_srvc phase B (op/deop, whitelist, ban/pardon, kick of a connected player, join refusals); D25/D26/D50 documented",
+  "BLOCK-12r": "verified 2026-11-25",
   "ENTITY-02": "verified 2026-11-25: fluid columns/effects, steps/collision/push, item collisions, floors (move01, move02, d_entity_collision, floors)",
   "ENTITY-12": "verified 2026-11-25: boats, rails/carts, passengers/leash, tracking plus live_l3_ent3 move09_cart_variants (cart variants, activator ejection, derail, slopes, mob pickup)",
   "MOVE-09": "verified 2026-11-25: rail physics, cart variants (hopper/TNT/furnace/chest, command block D118), derail, ejection, pickup (live_l3_ent3 move09_cart_variants)",
@@ -318,6 +319,9 @@
   "ENTITY-19": "verified 2026-11-25: stands/displays/interaction scenarios",
   "MOB-28c": "verified 2026-11-25: text/block/item displays (entity19_display_and_stands, mob28c_text_display)",
   "MOB-29e": "verified 2026-11-25: cow loot scenarios plus mob29e_loot_sums (10 mob types, 30+ item ids, looting III vs none, statistical sums)",
-  "CMB-04": "verified 2026-11-25: throw/return/loyalty (trident_throw, cmb04_trident_states), impaling, ricochet, channeling, void return, break, pickup, riptide launch (cmb04_riptide, D2 for the client-driven movement)"
+  "MOB-17c": "verified 2026-11-25",
+  "BLOCK-12d": "verified 2026-11-25",
+  "CMB-04": "verified 2026-11-25: throw/return/loyalty (trident_throw, cmb04_trident_states), impaling, ricochet, channeling, void return, break, pickup, riptide launch (cmb04_riptide, D2 for the client-driven movement)",
+  "NET-03": "verified 2026-11-25: 196 layout samples of 144/173 clientbound types, command_suggestions corpus, join/chunk/entity/block/chat traces (l2_conn, live_l3_conn); remaining unsampled types are traced live or are D150 stubs"
  }
 }
