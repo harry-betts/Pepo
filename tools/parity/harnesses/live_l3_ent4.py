@@ -205,7 +205,45 @@ def move07_climbables_more(S):
         S.record(h, "Pos", "Motion", "OnGround", "fall_distance", "Health", tol=1e-4)
 
 
-SCENARIOS = [("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def entity04_attribute_matrix(S):
+    """ENTITY-04: attributes and modifier application during behaviour. NoAI zombies get modifiers (all three operations, stacked and removed) on
+    armor, armor_toughness, knockback_resistance, max_health, scale and gravity, then take `/damage 10 mob_attack by` another zombie: the final
+    Health (armor and toughness reduction), the knockback Motion (knockback resistance), the max_health clamp (Health above the new maximum),
+    the entity dimensions after `scale`, and the fall speed with a gravity modifier (a pig dropped from 6 blocks). Health, Motion, Pos and the saved
+    `attributes` list every tick."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-16, -1, -8, 16, -1, 16, "stone")
+    src = S.summon("zombie", -14.5, 0, -6.5, NOAI + ",NoGravity:1b")
+    setups = [
+        ("armor_add", ["attribute {t} minecraft:armor modifier add parity:a 10 add_value"]),
+        ("armor_toughness", ["attribute {t} minecraft:armor modifier add parity:a 10 add_value", "attribute {t} minecraft:armor_toughness modifier add parity:b 8 add_value"]),
+        ("armor_mult_base", ["attribute {t} minecraft:armor base set 4", "attribute {t} minecraft:armor modifier add parity:a 0.5 add_multiplied_base"]),
+        ("armor_mult_total", ["attribute {t} minecraft:armor base set 4", "attribute {t} minecraft:armor modifier add parity:a 0.5 add_multiplied_total", "attribute {t} minecraft:armor modifier add parity:b 1 add_value"]),
+        ("knockback_res", ["attribute {t} minecraft:knockback_resistance modifier add parity:a 1 add_value"]),
+        ("knockback_half", ["attribute {t} minecraft:knockback_resistance base set 0.5"]),
+        ("max_health_up", ["attribute {t} minecraft:max_health modifier add parity:a 20 add_value"]),
+        ("max_health_down", ["attribute {t} minecraft:max_health modifier add parity:a -12 add_value"]),
+        ("modifier_removed", ["attribute {t} minecraft:armor modifier add parity:a 10 add_value", "attribute {t} minecraft:armor modifier remove parity:a"]),
+        ("scale_2", ["attribute {t} minecraft:scale base set 2"]),
+        ("scale_half", ["attribute {t} minecraft:scale base set 0.5"]),
+    ]
+    for i, (name, cmds) in enumerate(setups):
+        z = -4.0 + (i % 6) * 3.0
+        x = -8.0 + (i // 6) * 6.0
+        v = S.summon("zombie", x + 0.5, 0, z + 4.0, NOAI + ',equipment:{head:{id:"minecraft:stone",count:1}}', label=f"at_{name}_{S.idx}")
+        for c in cmds:
+            S.cmd(c.format(t=U(v)), tick=2)
+        S.cmd(f"damage {U(v)} 10 minecraft:mob_attack by {U(src)}", tick=5)
+        S.record(v, "Health", "Motion", "Pos", "attributes", tol=1e-5)
+    # gravity modifier
+    for k, g in enumerate((0.04, 0.16)):
+        h = S.summon("pig", 8.5 + k * 3, 6.0, 8.5, NOAI.replace("NoAI:1b,", ""), label=f"at_grav{k}_{S.idx}")
+        S.cmd(f"attribute {U(h)} minecraft:gravity base set {g}", tick=1)
+        S.record(h, "Pos", "Motion", "fall_distance", tol=1e-5)
+
+
+SCENARIOS = [("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
