@@ -29,6 +29,7 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
             allow_end: true,
             allow_chat_reports: false,
             op_permission_level: PermissionLvl::Four,
+            hardcore: std::env::var("PARITY_HARDCORE").is_ok_and(|v| v == "true"),
             ..Default::default()
         };
         let mut adv = AdvancedConfiguration::default();
