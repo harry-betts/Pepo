@@ -155,8 +155,8 @@ impl FireBlock {
                 }
             }
             let old_block = block;
-            if world.random_int(i32::from(age) + 10) < 5 && !Self::is_near_rain(world.as_ref(), pos)
-            {
+            // vanilla `checkBurnOut` tests `isRainingAt(pos)` only (not the four neighbours)
+            if world.random_int(i32::from(age) + 10) < 5 && !world.is_raining_at(pos) {
                 let new_age = (age + (world.random_int(5) as u8 / 4)).min(15);
                 let state_id = self.get_state_for_position(world.as_ref(), &Block::FIRE, pos);
                 let mut fire_props = FireProperties::from_state_id(state_id);
