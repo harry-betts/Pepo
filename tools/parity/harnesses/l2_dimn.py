@@ -225,6 +225,37 @@ def dimn07_passenger_stack_tp(S):
     mask_probe(S, probe(S, 1), 28, checks)
 
 
+def dimn07_leash_trade_chain(S):
+    """DIMN-07. Three transfers by `/tp` into the Nether, state read after: (a) a plain NoAI pig is teleported alone (the leash part is not compared: loading a `leash` compound did not
+    give a leash on vanilla in the first run, KNOWN_ISSUES / B78); (b) a villager with a fixed
+    trade (`Offers`, `Xp`, `VillagerData`) keeps them (final); (c) a three-deep riding chain pig > zombie > skeleton moves as
+    one (`Passengers` of the pig, final). Presence masks (selector in the Nether / at the origin) show where each entity and the
+    dropped lead ended up."""
+    S.rules(**RULES)
+    S.bot("Pl", -7.5, 0, -7.5)
+    nx, nz = nether_xz(S, 0.0, 0.0)
+    nether_arena(S, nx, nz)
+    cow = S.summon("cow", 2.5, 0, 6.5, NOAI + ',Tags:["dlt_cow"]')
+    pig = S.summon("pig", 4.5, 0, 6.5, NOAI + ',Tags:["dlt_pig"]')
+    vil = S.summon("villager", 6.5, 0, 6.5, NOAI + ',Tags:["dlt_vil"],VillagerData:{type:"minecraft:plains",profession:"minecraft:librarian",level:2},Xp:5,'
+                   'Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:3},sell:{id:"minecraft:paper",count:4},maxUses:12,uses:1,xp:2,priceMultiplier:0.05f}]}')
+    chain = S.summon("pig", 8.5, 0, 6.5, NOAI + ',Tags:["dlt_chain"],Passengers:[{id:"minecraft:zombie",NoAI:1b,Silent:1b,PersistenceRequired:1b,UUID:[I;88001,88002,88003,88004],Tags:["dlt_z"],'
+                     'Passengers:[{id:"minecraft:skeleton",NoAI:1b,Silent:1b,PersistenceRequired:1b,UUID:[I;88011,88012,88013,88014],Tags:["dlt_s"]}]}]')
+    for i, h in enumerate((pig, vil, chain)):
+        S.cmd(f"{NETHER}tp {U(h)} {nx + 0.5 + 2 * i} 61 {nz + 0.5}", tick=12)
+    S.record(pig, "Pos", mode="final", tol=1e-3)
+    S.record(vil, "Offers", "Xp", "VillagerData", "Pos", mode="final", tol=1e-3)
+    S.record(chain, "Passengers", "Pos", mode="final", tol=1e-3)
+    inn = f"execute in minecraft:the_nether positioned {nx} 61 {nz} run "
+    out = "execute positioned %d %d %d run " % S.abs(5.5, 0, 6.5)
+    tags = ("dlt_pig", "dlt_vil", "dlt_chain", "dlt_z", "dlt_s")
+    checks = [(inn, f"if entity @e[tag={t},distance=..12]") for t in tags] + [(out, f"if entity @e[tag={t},distance=..12]") for t in tags] + \
+             [(inn, "if entity @e[type=item,distance=..12]"), (out, "if entity @e[type=item,distance=..12]")]
+    mask_init(S)
+    mask_probe(S, probe(S, 0), 16, checks)
+    mask_probe(S, probe(S, 1), 40, checks)
+
+
 def dimn07_unloaded_destination(S):
     """DIMN-07. An item with `NoGravity` is teleported with `/execute in minecraft:the_nether run tp` to a Nether column
     that is not loaded (3000, 100, 3000): the destination chunk gets loaded for the arrival. Presence probes (selector
@@ -501,6 +532,7 @@ SCENARIOS = [
     ("dimn01_portal_nether_to_overworld_linked", dimn01_portal_nether_to_overworld_linked, 135),
     ("dimn07_entities_through_portal", dimn07_entities_through_portal, 60),
     ("dimn07_passenger_stack_tp", dimn07_passenger_stack_tp, 30),
+    ("dimn07_leash_trade_chain", dimn07_leash_trade_chain, 45),
     ("dimn07_unloaded_destination", dimn07_unloaded_destination, 104),
     ("dimn02_end_portal_activate_and_arrive", dimn02_end_portal_activate_and_arrive, 60),
     ("dimn02_end_exit_portal_return_and_credits", dimn02_end_exit_portal_return_and_credits, 45),
