@@ -31,6 +31,10 @@ def mob17c_elder_curse(S):
     far = S.bot("Ef", 60.5, 0, 0.5, yaw=0)
     for b in (a, far):
         S.cmd("effect give {bot:%s} resistance 1000 4 true" % bn(S, b), tick=1)
+    # a glass pen around the elder: its random hops on land cannot take it off the platform (vanilla alone lost or killed it at tick 410 /
+    # 1296 in some runs, which has nothing to do with the curse); glass blocks its beam (no line of sight), so the bot is never attacked
+    S.fill(-1, -1, 2, 6, 4, 9, "glass")
+    S.fill(0, 0, 3, 5, 3, 8, "air")
     eg = S.summon("elder_guardian", 2.5, 1, 5.5, f"{P},{FACE}")
     S.record(a, "active_effects")
     S.record(far, "active_effects")
