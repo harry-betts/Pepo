@@ -246,8 +246,9 @@ impl Server {
                 let mut default_data =
                     LevelData::from_world_generator(basic_config.seed, &overworld_gen);
                 if basic_config.hardcore {
+                    // vanilla creates a hardcore world on hard and does not lock the difficulty
                     default_data.difficulty = Difficulty::Hard;
-                    default_data.difficulty_locked = true;
+                    default_data.hardcore = true;
                 }
                 AnvilLevelInfo.write_world_info(&default_data, &world_path)?;
                 default_data
@@ -1142,6 +1143,7 @@ impl Server {
             return;
         }
 
+        // a hardcore world is always hard (vanilla `Level.getDifficulty`), the command still reports the requested one
         let new_difficulty = if self.basic_config.hardcore {
             Difficulty::Hard
         } else {

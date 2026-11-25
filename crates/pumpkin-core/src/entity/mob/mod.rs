@@ -157,6 +157,8 @@ pub struct MobEntity {
     pub breeding_cooldown: AtomicI32,
     pub breeder: AtomicCell<Option<Uuid>>,
     pub persistence_required: AtomicBool,
+    /// Set while an `EscapeDangerGoal` runs; goal based goat, sniffer and copper golem save it as the brain memory `is_panicking`.
+    pub panicking: AtomicBool,
     pub death_loot_table: std::sync::Mutex<Option<String>>,
     pub death_loot_table_seed: AtomicI64,
     pub ambient_sound_time: AtomicI32,
@@ -311,6 +313,7 @@ impl MobEntity {
             breeding_cooldown: AtomicI32::new(0),
             breeder: AtomicCell::new(None),
             persistence_required: AtomicBool::new(initially_persistent),
+            panicking: AtomicBool::new(false),
             death_loot_table: std::sync::Mutex::new(None),
             death_loot_table_seed: AtomicI64::new(0),
             ambient_sound_time: AtomicI32::new(0),
@@ -778,10 +781,18 @@ impl MobEntity {
     }
 
     pub fn write_mob_nbt(&self, mob: &dyn Mob, nbt: &mut NbtCompound) {
-        nbt.put_compound(
-            "Brain",
-            self.with_brain(mob, |brain| brain.pack().into_nbt()),
-        );
+        let mut brain_nbt = self.with_brain(mob, |brain| brain.pack().into_nbt());
+        if self.panicking.load(Relaxed) {
+            let key = self.living_entity.entity.entity_type;
+            if key == &EntityType::GOAT || key == &EntityType::SNIFFER || key == &EntityType::COPPER_GOLEM {
+                let mut memories = brain_nbt.get_compound("memories").cloned().unwrap_or_default();
+                let mut value = NbtCompound::new();
+                value.put_bool("value", true);
+                memories.put_compound("minecraft:is_panicking", value);
+                brain_nbt.put_compound("memories", memories);
+            }
+        }
+        nbt.put_compound("Brain", brain_nbt);
         // vanilla `Mob.addAdditionalSaveData`: the virtual `canPickUpLoot()` (a sulfur cube or allay overrides it)
         nbt.put_bool("CanPickUpLoot", mob.can_pick_up_loot(None));
         nbt.put_bool(

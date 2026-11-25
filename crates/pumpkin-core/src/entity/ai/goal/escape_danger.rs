@@ -180,11 +180,13 @@ impl Goal for EscapeDangerGoal {
                 .set_progress(NavigatorGoal::new(pos, target, self.speed));
         }
         self.running = true;
+        mob.get_mob_entity().panicking.store(true, Relaxed);
     }
 
-    fn stop(&mut self, _mob: &dyn Mob) {
+    fn stop(&mut self, mob: &dyn Mob) {
         self.target = None;
         self.running = false;
+        mob.get_mob_entity().panicking.store(false, Relaxed);
     }
 
     fn tick(&mut self, mob: &dyn Mob) {
