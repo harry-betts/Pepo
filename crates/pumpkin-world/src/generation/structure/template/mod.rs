@@ -132,6 +132,7 @@ pub fn place_template_with_options(
         chunk_box,
         keep_jigsaws,
         None,
+        None,
     );
 }
 
@@ -306,6 +307,16 @@ fn select_capped_blocks(
     Some(selected)
 }
 
+/// Block entities that implement vanilla `RandomizableContainer` (`RandomizableContainerBlockEntity`: chests, barrels, hoppers,
+/// dispensers / droppers, shulker boxes).
+pub(crate) fn is_randomizable_container(name: &str) -> bool {
+    let name = name.strip_prefix("minecraft:").unwrap_or(name);
+    matches!(
+        name,
+        "chest" | "trapped_chest" | "barrel" | "hopper" | "dispenser" | "dropper"
+    ) || name.ends_with("shulker_box")
+}
+
 /// [`place_template_with_options`] plus the whole-piece `Capped` processor selection: `capped = Some((world_seed,
 /// piece_position))` makes `Capped` processors pick their blocks over the entire piece like vanilla; `None` caps per
 /// placed chunk.
@@ -322,6 +333,7 @@ pub fn place_template_with_seed(
     chunk_box: Option<&pumpkin_util::math::block_box::BlockBox>,
     keep_jigsaws: bool,
     capped: Option<(i64, Vector3<i32>)>,
+    mut shared_random: Option<&mut pumpkin_util::random::RandomGenerator>,
 ) {
     let (rotated_ox, rotated_oz) = rotation.rotate_offset(offset.0, offset.1);
     let world_x = origin.x + rotated_ox;
@@ -499,7 +511,14 @@ pub fn place_template_with_seed(
                 }
             }
 
-            if placed_nbt.get_string("LootTable").is_some()
+            // vanilla `StructureTemplate.placeInWorld`: a `RandomizableContainer` block entity with template NBT gets
+            // `LootTableSeed = random.nextLong()` from the piece's shared random, in placement order
+            if block_entity_nbt.is_some()
+                && is_randomizable_container(final_block.name)
+                && let Some(random) = shared_random.as_deref_mut()
+            {
+                placed_nbt.put_long("LootTableSeed", random.next_i64());
+            } else if placed_nbt.get_string("LootTable").is_some()
                 && placed_nbt.get_long("LootTableSeed").is_none()
             {
                 let mut random = LegacyRand::from_seed(hash_block_pos(wx, wy, wz) as u64);

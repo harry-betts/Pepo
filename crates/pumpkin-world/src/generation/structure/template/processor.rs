@@ -588,14 +588,22 @@ fn get_random_facing_stairs(
     rng: &mut impl RandomImpl,
     stair_block: &'static Block,
 ) -> &'static BlockState {
-    use pumpkin_data::block_properties::{Facing, Half};
-    let facings = [Facing::North, Facing::South, Facing::East, Facing::West];
-    let halves = [Half::Bottom, Half::Top];
+    use pumpkin_data::block_properties::{Half, HorizontalFacing, StairsProperties};
+    // vanilla `Direction.Plane.HORIZONTAL.getRandomDirection` (NORTH, EAST, SOUTH, WEST) then `Util.getRandom(Half.values())`
+    // (TOP, BOTTOM): two `nextInt` draws in that order
+    let facings = [
+        HorizontalFacing::North,
+        HorizontalFacing::East,
+        HorizontalFacing::South,
+        HorizontalFacing::West,
+    ];
+    let halves = [Half::Top, Half::Bottom];
     let facing = facings[rng.next_bounded_i32(4) as usize];
     let half = halves[rng.next_bounded_i32(2) as usize];
-    let props = [Property::Facing(facing), Property::Half(half)];
-    let state_id = stair_block.from_properties(&props).to_state_id(stair_block);
-    BlockState::from_id(state_id)
+    let mut props = StairsProperties::default(stair_block);
+    props.facing = facing;
+    props.half = half;
+    BlockState::from_id(props.to_state_id(stair_block))
 }
 
 fn process_block_age(
@@ -623,11 +631,10 @@ fn process_block_age(
                 Block::MOSSY_STONE_BRICKS.default_state,
                 get_random_facing_stairs(rng, &Block::MOSSY_STONE_BRICK_STAIRS),
             ];
+            // vanilla `getRandomBlock(random, nonMossy, mossy)`: the mossiness roll comes first, then `nextInt(2)`
+            let is_mossy = rng.next_f32() < mossiness;
             let idx = rng.next_bounded_i32(2) as usize;
-            if rng.next_f32() < mossiness {
-                return mossy[idx];
-            }
-            return non_mossy[idx];
+            return if is_mossy { mossy[idx] } else { non_mossy[idx] };
         }
     } else if block_id.has_tag(pumpkin_data::tag::Block::MINECRAFT_STAIRS) {
         if rng.next_f32() < 0.5 {
@@ -639,11 +646,9 @@ fn process_block_age(
                 replace_preserving_properties(state, &Block::MOSSY_STONE_BRICK_STAIRS),
                 Block::MOSSY_STONE_BRICK_SLAB.default_state,
             ];
+            let is_mossy = rng.next_f32() < mossiness;
             let idx = rng.next_bounded_i32(2) as usize;
-            if rng.next_f32() < mossiness {
-                return mossy[idx];
-            }
-            return non_mossy[idx];
+            return if is_mossy { mossy[idx] } else { non_mossy[idx] };
         }
     } else if block_id.has_tag(pumpkin_data::tag::Block::MINECRAFT_SLABS) {
         if rng.next_f32() < mossiness {
