@@ -59,7 +59,39 @@ def mob29e_loot_sums(S):
                 S.record(p, "AbsorptionAmount", mode="final", tol=0.25 * N * 1.0 + 6.0, reason="statistical sum of drops (looting adds 0..3 per kill)")
 
 
-SCENARIOS = [("mob29e_loot_sums", mob29e_loot_sums, 20)]
+def _types():
+    import os
+    d = str(Path(__file__).resolve().parents[3] / "assets/datapack/data/minecraft/damage_type")
+    return sorted(f[:-5] for f in os.listdir(d) if f[:-5] not in ("generic_kill", "out_of_world", "outside_border"))
+
+
+def _cmb16(diff):
+    def f(S):
+        S.rules(difficulty=diff, **NIGHT)
+        S.extent = (-16, -16, 16, 16)
+        S.fill(-12, -1, -12, 12, -1, 12, "stone")
+        bot = S.bot("Dm", 0.5, 0, 0.5, yaw=0)
+        z = S.summon("zombie", 4.5, 0, 4.5, NOAI + ',equipment:{head:{id:"minecraft:stone",count:1}}')
+        n = bn(S, bot)
+        for i, t in enumerate(_types()):
+            S.cmd(f"damage {{bot:{n}}} 6 minecraft:{t} by {U(z)}", tick=4 + 12 * i)
+            S.cmd(f"effect give {{bot:{n}}} instant_health 1 3 true", tick=10 + 12 * i)
+            S.cmd(f"effect clear {{bot:{n}}}", tick=12 + 12 * i)
+            S.cmd(f"clear {{bot:{n}}}", tick=12 + 12 * i)
+        S.record(bot, "Health", "Fire", tol=1e-4)
+        S.watch(bot, None, "health", events=("damage_event",), event_self=True)
+    f.__doc__ = ("CMB-16: difficulty scaling of damage, %s. Every damage type of the data pack except generic_kill, out_of_world and outside_border "
+                 "hits a survival bot for 6 points with a zombie as the attacker (`/damage ... by`), 12 ticks apart, the bot is healed in between: Health, Fire "
+                 "every tick and the damage_event packets (scaling `when_caused_by_living_non_player` and `always`: easy min(x/2+1, x), hard x*1.5)." % diff)
+    return f
+
+
+cmb16_difficulty_easy = _cmb16("easy")
+cmb16_difficulty_normal = _cmb16("normal")
+cmb16_difficulty_hard = _cmb16("hard")
+
+
+SCENARIOS = [("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
