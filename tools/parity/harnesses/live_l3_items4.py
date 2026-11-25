@@ -95,9 +95,9 @@ def itms13d_container_items_destroyed(S):
     S_ = 'Item:{id:"minecraft:shulker_box",count:1,components:{"minecraft:container":[{slot:0,item:{id:"minecraft:dirt",count:3}},{slot:5,item:{id:"minecraft:cobblestone",count:64}}]}}'
     S.summon("item", 0.5, 0.5, 3.5, B_ + ",Motion:[0.0d,0.0d,0.0d],NoGravity:1b")
     S.summon("item", 4.5, 0.5, 3.5, S_ + ",Motion:[0.0d,0.0d,0.0d],NoGravity:1b")
-    S.cmd("damage @e[type=item,x={x0},y={y0},z={z0},distance=..8,nbt={Item:{id:\"minecraft:bundle\"}}] 100 minecraft:out_of_world", tick=4)
-    S.cmd("damage @e[type=item,x={x0},y={y0},z={z0},distance=..8,nbt={Item:{id:\"minecraft:shulker_box\"}}] 100 minecraft:out_of_world", tick=4)
-    pr = S.summon("zombie", -6.5, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label="cnt_%d" % S.idx)
+    # the containers are destroyed by a primed tnt next to each (explosion damage kills an item entity)
+    S.summon("tnt", 0.5, 0.5, 2.5, "fuse:1", tick=3)
+    S.summon("tnt", 4.5, 0.5, 2.5, "fuse:1", tick=3)
     for item in ("stone", "apple", "stick", "dirt", "cobblestone", "bundle", "shulker_box"):
         pj = S.summon("zombie", -6.5, 0, -3.5 - 0.0, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"c_{item}_{S.idx}")
         for t in range(2, 12):
