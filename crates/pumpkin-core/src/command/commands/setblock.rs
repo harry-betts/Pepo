@@ -279,5 +279,6 @@ pub(super) fn creates_partner_on_placed(block: &Block) -> bool {
                 | "rose_bush"
                 | "peony"
                 | "pitcher_plant"
+                | "small_dripleaf"
         )
 }
