@@ -40,6 +40,22 @@ FAMILIES = {
         f"fill 0 {Y} 11 31 {Y} 11 oak_sapling[stage=0]",
         f"fill 0 {Y} 14 31 {Y} 14 birch_sapling[stage=0]",
     ],
+    # every other sapling species (BLOCK-12q): single saplings spaced 8 apart (a tree is up to 7 wide) and 2x2 groups for the mega / dark
+    # species, one species group per family so the trees stay apart (select with RT_FAMILIES=sap_spruce,... one per run)
+    "sap_spruce": [
+        *[f"setblock {x} {Y} 3 spruce_sapling[stage=0]" for x in (2, 10, 18, 26)],
+        *[f"fill {x} {Y} 18 {x + 1} {Y} 19 spruce_sapling[stage=0]" for x in (6, 22)],
+    ],
+    "sap_jungle": [
+        *[f"setblock {x} {Y} 3 jungle_sapling[stage=0]" for x in (2, 10, 18, 26)],
+        *[f"fill {x} {Y} 18 {x + 1} {Y} 19 jungle_sapling[stage=0]" for x in (6, 22)],
+    ],
+    "sap_dark_oak": [f"fill {x} {Y} {z} {x + 1} {Y} {z + 1} dark_oak_sapling[stage=0]" for x in (4, 20) for z in (4, 20)],
+    "sap_pale_oak": [f"fill {x} {Y} {z} {x + 1} {Y} {z + 1} pale_oak_sapling[stage=0]" for x in (4, 20) for z in (4, 20)],
+    "sap_acacia_cherry": [
+        *[f"setblock {x} {Y} 4 acacia_sapling[stage=0]" for x in (3, 11, 19, 27)],
+        *[f"setblock {x} {Y} 20 cherry_sapling[stage=0]" for x in (3, 11, 19, 27)],
+    ],
     "cactus_cane": [
         f"fill 0 {Y-1} 17 31 {Y-1} 17 sand",
         *[f"setblock {x} {Y} 17 cactus[age=0]" for x in range(0, 32, 2)],   # spaced: adjacent cacti break each other in vanilla
