@@ -93,6 +93,11 @@ impl FallingEntity {
             Block::AIR.default_state.id
         };
         world.set_block_state(&position, leftover, BlockFlags::NOTIFY_ALL);
+        // vanilla `FallingBlockEntity.fall` clears `waterlogged` from the entity's state (it lands dry unless it lands in source water)
+        let block_state = block_state
+            .to_state()
+            .set_waterlogged(false)
+            .map_or(block_state, |s| s.id);
 
         let position = position.0.to_f64().add_raw(0.5, 0.0, 0.5);
         let entity = Entity::new(world.clone(), position, &EntityType::FALLING_BLOCK);
