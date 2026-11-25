@@ -681,26 +681,26 @@ def normalise(name, v):
 
 # Checks whose difference is understood and recorded (DEVIATIONS.md / KNOWN_ISSUES.md "server ops"). They are
 # counted and printed as documented differences, never silently passed.
-NAME_CASE = ("vanilla offline-mode name resolution lowercases the name before the (failing) profile lookup and "
+NAME_CASE = ("D26: vanilla offline-mode name resolution lowercases the name before the (failing) profile lookup and "
              "keys the offline UUID on it; Pumpkin keeps the typed case (the UUID the player logs in with)")
 DOCUMENTED = {
-    "cmd_ticks_clear": "terrain at the fixed test spot differs between the two worldgens (46 vs 21 blocks cleared); not a command difference",
-    "cmd_ticks_sand_column_clear": "same: terrain at the test spot differs (7 vs 3 blocks)",
-    "cmd_save_on": "vanilla logs an authlib connection error line right after; log noise",
-    "cmd_save_off_again": "vanilla's asynchronous authlib connection error (an earlier name lookup) lands in this command's console capture; log noise (the answer line is identical)",
-    "re_difficulty": "Pumpkin prints startup log lines before the answer after a restart; log noise",
+    "cmd_ticks_clear": "D3: terrain at the fixed test spot differs between the two worldgens (46 vs 21 blocks cleared); not a command difference",
+    "cmd_ticks_sand_column_clear": "D3: same: terrain at the test spot differs (7 vs 3 blocks)",
+    "cmd_save_on": "D133: vanilla logs an authlib connection error line right after; log noise",
+    "cmd_save_off_again": "D133: vanilla's asynchronous authlib connection error (an earlier name lookup) lands in this command's console capture; log noise (the answer line is identical)",
+    "re_difficulty": "D133: Pumpkin prints startup log lines before the answer after a restart; log noise",
     **{k: NAME_CASE for k in ("cmd_ban", "cmd_ban_noreason", "cmd_banlist", "cmd_banlist_players", "cmd_deop", "cmd_op",
                               "cmd_op2", "cmd_pardon", "cmd_whitelist_add", "cmd_whitelist_add2", "cmd_whitelist_list",
                               "cmd_whitelist_remove", "re_banlist", "re_whitelist_list", "file_ops.json",
                               "file_whitelist.json", "file_banned-players.json", "msmp_allowlist_add", "msmp_bans_add",
                               "msmp_operators_add")},
-    "cmd_setworldspawn": "console text of keys renamed by lang/deprecated.json (Pumpkin renders the old text)",
-    "level_dat_keys": "Pumpkin writes the pre-26.x level.dat layout (Border*/Spawn*/Difficulty keys); round trip works",
-    "status_version": "native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
-    "status_old_protocol_version": "native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
-    "status_description": "Pumpkin sends the MOTD as {\"text\": ...}; vanilla as a plain string (same component)",
-    "re_sb_list": "objective list order (vanilla hash-map order)",
-    "file_banned-ips.json": "Pumpkin writes the default reason into the file; vanilla omits a missing reason",
+    "cmd_setworldspawn": "D133: console text of keys renamed by lang/deprecated.json (Pumpkin renders the old text)",
+    "level_dat_keys": "D133: Pumpkin writes the pre-26.x level.dat layout (Border*/Spawn*/Difficulty keys); round trip works",
+    "status_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
+    "status_old_protocol_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
+    "status_description": "D133: Pumpkin sends the MOTD as {\"text\": ...}; vanilla as a plain string (same component)",
+    "re_sb_list": "D130: objective list order (vanilla hash-map order)",
+    "file_banned-ips.json": "D25: Pumpkin writes the default reason into the file; vanilla omits a missing reason",
 }
 
 
