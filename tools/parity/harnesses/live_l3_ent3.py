@@ -247,7 +247,7 @@ def move15_mobs_fluids(S):
     pig = S.summon("pig", -10.5, 1.0, -4.5, NOAI)
     strider = S.summon("strider", -9.5, 0, -4.5, NOAI)
     for h in (zl, zw):
-        S.record(h, "Pos", mode="final", tol=1.5, reason="the walking path of a hunting zombie")
+        S.record(h, "Pos", mode="final", tol=5.0, reason="D1: envelope for the random walk of a hunting zombie near its target (final standing point)")
         S.record(h, "Health", "Fire", mode="final", tol=1e-4)
     S.record(pig, "Health", "Fire", mode="final", tol=1e-4)
     S.record(strider, "Health", "Fire", mode="final", tol=1e-4)
