@@ -39,7 +39,22 @@ def cmb16_hardcore(S):
             event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
 
 
-SCENARIOS = [("cmb16_hardcore", cmb16_hardcore, 45)]
+def cmb15_hardcore_kill_credit(S):
+    """CMB-15 (hardcore world): a bot hurt by a NoAI zombie at tick 3 (`/damage ... mob_attack by`) and killed by a source-less `/damage 100 generic` at tick 20:
+    the death message (kill credit) and Health, as in the normal world scenario `cmb15_kill_credit_message`."""
+    S.rules(time=6000, keep_inventory=False, respawn_radius=0)
+    S.extent = (-16, -16, 16, 16)
+    S.fill(-12, -1, -12, 12, -1, 12, "stone")
+    b = S.bot("Hk", 0.5, 0, 0.5)
+    z = S.summon("zombie", 4.5, 0, 4.5, P + ",NoAI:1b")
+    n = bn(S, b)
+    S.cmd("damage {bot:%s} 1 minecraft:mob_attack by %s" % (n, U(z)), tick=3)
+    S.cmd("damage {bot:%s} 100 minecraft:generic" % n, tick=20)
+    S.watch(b, None, "health", events=("player_combat_kill",), event_self=True,
+            event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
+
+
+SCENARIOS = [("cmb15_hardcore_kill_credit", cmb15_hardcore_kill_credit, 45), ("cmb16_hardcore", cmb16_hardcore, 45)]
 
 
 def _wide(build):
