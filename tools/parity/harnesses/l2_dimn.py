@@ -256,6 +256,33 @@ def dimn07_leash_trade_chain(S):
     mask_probe(S, probe(S, 1), 40, checks)
 
 
+def dimn07_leash_knot(S):
+    """DIMN-07. A NoAI pig leashed to a fence post (`leash:[I;x,y,z]`, the holder is the leash knot vanilla creates at the
+    fence) and a second NoAI pig leashed to a NoAI cow (`leash:{UUID:[I;..]}`) are teleported into the Nether. Each pig
+    keeps its leash only while holder and animal are in the same level: the leash must be gone after the transfer on both
+    servers, with the lead item dropped or not as vanilla does. Masks: entities (selectors in the Nether / at the origin),
+    item entities, leash knots; the leash NBT of each pig is recorded before (tick 8) and after the transfer."""
+    S.rules(**RULES)
+    S.bot("Pk", -7.5, 0, -7.5)
+    nx, nz = nether_xz(S, 0.0, 0.0)
+    nether_arena(S, nx, nz)
+    FX, FY, FZ = S.abs(2, 0, 6)
+    S.cmd(f"setblock {FX} {FY} {FZ} minecraft:oak_fence", tick=1)
+    cow = S.summon("cow", 6.5, 0, 6.5, NOAI + ',Tags:["dlk_cow"]')
+    cow_ints = [0x5000 + S.idx, S.n - 1, 0x1234, 0x5678]
+    pig1 = S.summon("pig", 3.5, 0, 6.5, NOAI + ',Tags:["dlk_pig1"],leash:[I;%d,%d,%d]' % (FX, FY, FZ), tick=2)
+    pig2 = S.summon("pig", 5.5, 0, 6.5, NOAI + ',Tags:["dlk_pig2"],leash:{UUID:[I;%d,%d,%d,%d]}' % tuple(cow_ints), tick=2)
+    S.cmd(f"{NETHER}tp {U(pig1)} {nx + 0.5} 61 {nz + 0.5}", tick=12)
+    S.cmd(f"{NETHER}tp {U(pig2)} {nx + 2.5} 61 {nz + 0.5}", tick=12)
+    inn = f"execute in minecraft:the_nether positioned {nx} 61 {nz} run "
+    out = "execute positioned %d %d %d run " % S.abs(4.5, 0, 6.5)
+    checks = [(inn, f"if entity @e[tag=dlk_pig{i},distance=..12]") for i in (1, 2)] + [(out, f"if entity @e[tag=dlk_pig{i},distance=..12]") for i in (1, 2)] + \
+             [(inn, "if entity @e[type=item,distance=..12]"), (out, "if entity @e[type=item,distance=..12]"), (out, "if entity @e[type=leash_knot,distance=..12]")]
+    mask_init(S)
+    mask_probe(S, probe(S, 0), 8, checks)
+    mask_probe(S, probe(S, 1), 40, checks)
+
+
 def dimn07_unloaded_destination(S):
     """DIMN-07. An item with `NoGravity` is teleported with `/execute in minecraft:the_nether run tp` to a Nether column
     that is not loaded (3000, 100, 3000): the destination chunk gets loaded for the arrival. Presence probes (selector
@@ -533,6 +560,7 @@ SCENARIOS = [
     ("dimn07_entities_through_portal", dimn07_entities_through_portal, 60),
     ("dimn07_passenger_stack_tp", dimn07_passenger_stack_tp, 30),
     ("dimn07_leash_trade_chain", dimn07_leash_trade_chain, 45),
+    ("dimn07_leash_knot", dimn07_leash_knot, 45),
     ("dimn07_unloaded_destination", dimn07_unloaded_destination, 104),
     ("dimn02_end_portal_activate_and_arrive", dimn02_end_portal_activate_and_arrive, 60),
     ("dimn02_end_exit_portal_return_and_credits", dimn02_end_exit_portal_return_and_credits, 45),
