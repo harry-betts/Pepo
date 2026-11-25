@@ -26,7 +26,7 @@ def itms11d_ranged_tools(S):
     floor(S)
     bots = [S.bot("Ds", 0.5, 0, 0.5, pitch=60.0), S.bot("Dc", -4.5, 0, 0.5, gamemode="creative", pitch=60.0)]
     for b, sx in zip(bots, (0, -5)):
-        S.block(sx + 0, 0, 3, "suspicious_sand")
+        S.block(sx + 0, 0, 3, 'suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:5L}')
         give(S, b, "hotbar.0", "crossbow")
         give(S, b, "hotbar.1", "trident")
         give(S, b, "hotbar.2", "fishing_rod")
@@ -48,16 +48,44 @@ def itms11d_ranged_tools(S):
         X, Y, Z = S.abs(sx, 0, 3)
         S.at(90, lambda T, b=b, X=X, Y=Y, Z=Z: (T.bot(b).hotbar(3), T.bot(b).look_at(X + 0.5, Y + 0.9, Z + 0.5)))
         S.at(91, lambda T, b=b, X=X, Y=Y, Z=Z: T.bot(b).use_item_on(X, Y, Z, 1))
-        S.at(125, lambda T, b=b: T.bot(b).release_use())
-        S.at(128, lambda T, b=b: T.bot(b).hotbar(4))
-        S.at(129, lambda T, b=b: T.bot(b).use_item())
-        S.at(135, lambda T, b=b: T.bot(b).release_use())
+        S.at(215, lambda T, b=b: T.bot(b).release_use())
+        S.at(218, lambda T, b=b: T.bot(b).hotbar(4))
+        S.at(219, lambda T, b=b: T.bot(b).use_item())
+        S.at(225, lambda T, b=b: T.bot(b).release_use())
         S.record(b, "Inventory", mode="final")
         S.record(b, "Inventory", mode="changed")
 
 
+def itms11d_elytra(S):
+    """ITMS-11d: gliding with an elytra costs one durability every 20 ticks of `fall_flying` (`LivingEntity.updateFallFlying`: every 10th tick
+    the counter is odd/even checked) for a survival bot, nothing for a creative bot. Each bot is lifted 40 blocks (position packet with
+    `on_ground` false), starts gliding with the `start_fall_flying` player command and keeps sending glide positions for 70 ticks. Final
+    inventories and the elytra slot every tick."""
+    from proto import W
+    S.rules(**RULES)
+    floor(S)
+    S.extent = (-32, -32, 32, 32)
+    bots = [S.bot("Es", 0.5, 0, 0.5), S.bot("Ec", -4.5, 0, 0.5, gamemode="creative")]
+    for b in bots:
+        give(S, b, "armor.chest", "elytra")
+    for b in bots:
+        def lift(T, b=b):
+            bt = T.bot(b)
+            bt.move(dy=40.0, on_ground=False)
+        def glide(T, b=b):
+            bt = T.bot(b)
+            bt.send("player_command", W().varint(bt.entity_id).varint(6).varint(0).bytes())
+        S.at(4, lift)
+        S.at(6, glide)
+        for t in range(8, 80, 2):
+            S.at(t, lambda T, b=b: T.bot(b).move(on_ground=False))
+        S.record(b, "equipment", mode="final")
+        S.record(b, "FallFlying", mode="changed")
+
+
 SCENARIOS = [
-    ("itms11d_ranged_tools", itms11d_ranged_tools, 150),
+    ("itms11d_elytra", itms11d_elytra, 90),
+    ("itms11d_ranged_tools", itms11d_ranged_tools, 240),
 ]
 
 
