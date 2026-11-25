@@ -114,6 +114,24 @@ fn azimuth(receiver: &Player, source: &Player) -> f32 {
     (r.x - s.x).atan2(-(r.z - s.z)) as f32
 }
 
+/// `isTransmittingWaypoint` of a player (the members of vanilla's `ServerWaypointManager.transmitters()` for `/waypoint list`).
+#[must_use]
+pub fn is_transmitting(player: &Player) -> bool {
+    transmit_range(player) > 0.0
+}
+
+/// The `/waypoint modify ... color` of a source as `0xRRGGBB`, or white (vanilla `Icon.color.orElse(-1)`).
+#[must_use]
+pub fn icon_color(source: Uuid) -> i32 {
+    ICONS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .and_then(|m| m.get(&source))
+        .and_then(|(_, c)| *c)
+        .unwrap_or(-1)
+}
+
 /// Per-source waypoint icon set by `/waypoint modify` (style key, `0xRRGGBB` colour); absent = vanilla default.
 static ICONS: std::sync::Mutex<Option<HashMap<Uuid, (Option<String>, Option<i32>)>>> =
     std::sync::Mutex::new(None);
