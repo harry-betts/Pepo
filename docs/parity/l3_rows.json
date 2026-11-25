@@ -338,6 +338,7 @@
   "MENU-06g": "verified 2026-11-25",
   "MENU-06j": "verified 2026-11-25",
   "MOB-26b": "verified 2026-11-25: sleeps at night plus mob26_schedule_envelope (work/meet/rest counts, tolerance 1 for a villager mid-walk; 3 of 3 runs within it, 2 exact)",
-  "PERS-03": "verified 2026-11-25: players/data/<uuid>.dat key set and values (inventory, ender chest, attributes, effects, abilities, position, dimension, respawn, recipe book, xp, food, score, seen credits), advancements and stats JSON in vanilla format, usercache (l2_pers: 29 identical, 0 documented); ops/whitelist/ban JSON layout D25"
+  "PERS-03": "verified 2026-11-25: players/data/<uuid>.dat key set and values (inventory, ender chest, attributes, effects, abilities, position, dimension, respawn, recipe book, xp, food, score, seen credits), advancements and stats JSON in vanilla format, usercache (l2_pers: 29 identical, 0 documented); ops/whitelist/ban JSON layout D25",
+  "BLKS-02i": "verified 2026-11-25"
  }
 }
