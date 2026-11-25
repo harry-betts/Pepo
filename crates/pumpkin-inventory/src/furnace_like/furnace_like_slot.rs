@@ -149,15 +149,12 @@ impl Slot for FurnaceOutputSlot {
             stack.item_count as i32,
         );
         // Extract accumulated experience and award to player
-        let experience: i32 = self
+        // vanilla pops one orb group per used recipe at the player's position
+        for experience in self
             .experience_container
             .extract_experience(&mut || player.random_float())
-            .iter()
-            .sum();
-        debug!("FurnaceOutputSlot: extracted experience = {experience}");
-        if experience > 0 {
-            debug!("FurnaceOutputSlot: awarding {experience} xp to player");
-            player.award_experience(experience);
+        {
+            player.pop_experience(experience);
         }
         self.mark_dirty();
     }

@@ -32,11 +32,7 @@ impl BlockBehaviour for CampfireBlock {
     }
 
     fn use_with_item(&self, args: UseWithItemArgs<'_>) -> BlockActionResult {
-        let state = args.world.get_block_state(args.position);
-        if !CampfireLikeProperties::from_state_id(state.id).lit {
-            return BlockActionResult::PassToDefaultBlockAction;
-        }
-
+        // vanilla `CampfireBlock.useItemOn`: no lit check (an unlit campfire takes food too)
         let Some(recipe) = get_cooking_recipe_with_ingredient(
             args.item_stack.item,
             CookingRecipeKind::CampfireCooking,
@@ -96,7 +92,8 @@ impl BlockBehaviour for CampfireBlock {
             return BlockActionResult::Success;
         }
 
-        BlockActionResult::PassToDefaultBlockAction
+        // vanilla: a campfire item with a cooking recipe whose four slots are full is CONSUME (no block placement)
+        BlockActionResult::Consume
     }
 
     fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
