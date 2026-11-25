@@ -51,6 +51,18 @@ pub fn run(args: &[String]) {
                         world.get_block(&p).name
                     );
                 }
+                "align" => {
+                    // `align <mod> <rem>`: tick until the world age is `rem` modulo `mod` (opt-in game-time phase alignment with
+                    // the vanilla run, REDSTONE_PHASE_ALIGN); at most `mod` ticks
+                    let v: Vec<i64> = rest.split(' ').map(|x| x.parse().unwrap()).collect();
+                    let mut n = 0;
+                    while world.get_world_age() % v[0] != v[1] && n < v[0] {
+                        let s = server.clone();
+                        tokio::task::block_in_place(|| s.tick());
+                        tokio::time::sleep(std::time::Duration::from_millis(8)).await;
+                        n += 1;
+                    }
+                }
                 "tick" => {
                     for _ in 0..rest.parse::<u32>().unwrap() {
                         let s = server.clone();
