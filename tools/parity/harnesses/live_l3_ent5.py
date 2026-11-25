@@ -1,0 +1,135 @@
+"""Live L3 entity traces, round 7 (vanilla 26.3 server vs Pumpkin, bots): villager forced triggers (panic, gossip, food sharing, breeding,
+farming) as statistical envelopes with probes. Machinery and conventions as `live_l3_ent4.py`."""
+import functools
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_lib as L  # noqa: E402
+from l2_common import probe, U, bn  # noqa: E402
+
+NAME = "live_l3_ent5"
+AREA = "L3 entity traces round 7: villager panic, gossip, food sharing, breeding, farming (forced triggers, probes)"
+
+DAY = dict(time=6000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+P = "PersistenceRequired:1b,Silent:1b"
+D1 = "D1: the exact walk/timing follows Entity.random, the counts are compared"
+
+
+def _count(S, tick, k, tol, selector, at=(0.0, 0.0), reason=D1):
+    """A probe marker whose value is the number of entities matching `selector` (relative to `at`) at `tick`."""
+    p = probe(S, k, x=-6.5, z=-9.5)
+    S.cmd("execute positioned {x0} {y0} {z0} positioned ~%.1f ~ ~%.1f run execute store result entity %s AbsorptionAmount float 1 if entity %s" % (at[0], at[1], U(p), selector), tick=tick)
+    S.record(p, "AbsorptionAmount", mode="final", tol=tol, reason=reason)
+
+
+def mob26f_panic_forced(S):
+    """MOB-26f: panic. Three villagers 2 blocks from a NoAI zombie each: the first is hurt by the zombie (`/damage ... mob_attack by`) at tick 3, the
+    second only sees it, the third is hurt by a generic source (no attacker). After 80 ticks the number of villagers farther than 5 blocks from each
+    zombie is stored (tolerance 1: a villager that has not left yet), and the hurt villager's `Brain.memories.minecraft:is_panicking` at tick 20 (`ever`)."""
+    S.rules(difficulty="normal", **DAY)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    pairs = []
+    for i in range(3):
+        x = -8.0 + i * 8.0
+        z = S.summon("zombie", x + 0.5, 0, 6.5, P + ",NoAI:1b,Rotation:[0f,0f]", label=f"pz_{i}_{S.idx}")
+        v = S.summon("villager", x + 0.5, 0, 4.5, P, label=f"pv_{i}_{S.idx}")
+        pairs.append((v, z))
+    S.cmd("damage %s 1 minecraft:mob_attack by %s" % (U(pairs[0][0]), U(pairs[0][1])), tick=3)
+    S.cmd("damage %s 1 minecraft:generic" % U(pairs[2][0]), tick=3)
+    for i in range(3):
+        x = -8.0 + i * 8.0
+        _count(S, 80, i, 1.0, "@e[type=villager,distance=5..14,x={x0},y={y0},z={z0}]", at=(x + 0.5, 6.5))
+    S.record(pairs[0][0], "Brain.memories.minecraft:is_panicking.value", mode="ever")
+
+
+def mob26k_food_sharing(S):
+    """MOB-26k: inventory and food sharing. A farmer with 8 bread beside a villager with an empty inventory (both in a roofed pen, daytime), a second
+    pair with a farmer carrying 8 carrots, and a control farmer alone with its bread: after 600 ticks the number of bread and carrot items inside the
+    receiving villagers (their `Inventory` counts through `execute if data`) is stored; sharing is a random interval (D1) so the compared value is
+    whether any food reached the receiver (0 or 1, tolerance 1 is not used: exact flag)."""
+    S.rules(difficulty="normal", **DAY)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-12, -1, -12, 12, -1, 12, "stone")
+    S.fill(-8, 0, -4, 8, 3, 4, "glass")
+    S.fill(-7, 0, -3, 7, 2, 3, "air")
+    S.fill(-8, 4, -4, 8, 4, 4, "stone")
+    S.summon("villager", -4.5, 0, 0.5, P + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Inventory:[{id:"minecraft:bread",count:8}]', label=f"sg1_{S.idx}")
+    r1 = S.summon("villager", -3.5, 0, 0.5, P + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"sr1_{S.idx}")
+    S.summon("villager", 3.5, 0, 0.5, P + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Inventory:[{id:"minecraft:carrot",count:8}]', label=f"sg2_{S.idx}")
+    r2 = S.summon("villager", 4.5, 0, 0.5, P + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"sr2_{S.idx}")
+    for k, r in enumerate((r1, r2)):
+        p = probe(S, k, x=-6.5, z=-9.5)
+        S.cmd("execute store success entity %s AbsorptionAmount float 1 if data entity %s Inventory[0]" % (U(p), U(r)), tick=600)
+        S.record(p, "AbsorptionAmount", mode="final", reason=D1)
+
+
+def mob26d_gossip_spread(S):
+    """MOB-26d: gossip spreading. Villager A holds `major_positive` gossip about a player UUID (value 20) and `minor_negative` about another (value 5), villager B
+    none: they stand 1 block apart in a roofed pen for 1200 ticks; the number of entries of each villager's `Gossips` is stored (spreading is a
+    random interval, D1: compared as the entry count of B, with tolerance 2). A's own list is exact."""
+    S.rules(difficulty="normal", **DAY)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-12, -1, -12, 12, -1, 12, "stone")
+    S.fill(-6, 0, -3, 6, 3, 3, "glass")
+    S.fill(-5, 0, -2, 5, 2, 2, "air")
+    S.fill(-6, 4, -3, 6, 4, 3, "stone")
+    g = 'Gossips:[{Type:"major_positive",Target:[I;1,2,3,4],Value:20},{Type:"minor_negative",Target:[I;5,6,7,8],Value:5}]'
+    a = S.summon("villager", -0.5, 0, 0.5, P + "," + g, label=f"ga_{S.idx}")
+    b = S.summon("villager", 0.5, 0, 0.5, P, label=f"gb_{S.idx}")
+    S.record(a, "Gossips", mode="final")
+    pa = probe(S, 0, x=-6.5, z=-9.5)
+    S.cmd("execute store result entity %s AbsorptionAmount float 1 run data get entity %s Gossips" % (U(pa), U(b)), tick=1190)
+    S.record(pa, "AbsorptionAmount", mode="final", tol=2.0, reason=D1)
+
+
+def mob26g_breed_farm(S):
+    """MOB-26g: farming and breeding. Three pairs of willing villagers (6 bread each, a free bed each) in a roofed pen with two beds per pair: the
+    number of villagers (adults and babies) in the pen at tick 1500 (tolerance 2: breeding is random, D1) and two farmer lanes: ripe wheat next to a
+    composter is harvested and the farmland replanted from the seed inventory (the crop block `wheat[age=0]` counts at tick 400, tolerance 1)."""
+    S.rules(difficulty="normal", **DAY)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-30, -1, -30, 30, -1, 30, "stone")
+    for i in range(3):
+        x = -20 + i * 14
+        S.fill(x - 5, 0, -6, x + 5, 3, 6, "glass")
+        S.fill(x - 4, 0, -5, x + 4, 2, 5, "air")
+        S.fill(x - 5, 4, -6, x + 5, 4, 6, "stone")
+        for bx in (-3, 3):
+            S.block(x + bx, 0, 3, "red_bed[facing=south,part=foot]")
+            S.block(x + bx, 0, 4, "red_bed[facing=south,part=head]")
+        bread = 'Inventory:[{id:"minecraft:bread",count:6}]'
+        S.summon("villager", x - 0.5, 0, 0.5, P + "," + bread, label=f"bv{i}a_{S.idx}")
+        S.summon("villager", x + 0.5, 0, 0.5, P + "," + bread, label=f"bv{i}b_{S.idx}")
+    for j in range(2):
+        z = 12 + j * 6
+        S.block(0, -1, z, "farmland[moisture=7]")
+        S.block(0, 0, z, "wheat[age=7]")
+        S.block(-2, 0, z, "composter")
+        S.summon("villager", -1.5, 0, z + 0.5, P + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Inventory:[{id:"minecraft:wheat_seeds",count:8}]', label=f"fv{j}_{S.idx}")
+    _count(S, 1500, 0, 2.0, "@e[type=villager,x={x0},y={y0},z={z0},distance=..40]", at=(-6.0, 0.0))
+    for j in range(2):
+        z = 12 + j * 6
+        p = probe(S, 1 + j, x=-6.5, z=-9.5)
+        S.cmd("execute positioned {x0} {y0} {z0} run execute store success entity %s AbsorptionAmount float 1 if block ~ ~ ~%d minecraft:wheat[age=0]" % (U(p), z), tick=400)
+        S.record(p, "AbsorptionAmount", mode="final", reason=D1)
+
+
+SCENARIOS = [("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+             ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
+
+
+def _wide(build):
+    @functools.wraps(build)
+    def f(S):
+        S.drop_foreign_events = True
+        return build(S)
+    return f
+
+
+SCENARIOS = [(n, _wide(b), t) for n, b, t in SCENARIOS]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)
