@@ -6,6 +6,7 @@ use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::potion::Effect;
 use pumpkin_protocol::java::client::play::{CGameEvent, GameEvent};
+use pumpkin_util::GameMode;
 
 use crate::entity::ai::behavior::hunting;
 use crate::entity::mob::guardian::GUARDIAN_HUNTS;
@@ -62,21 +63,41 @@ impl Mob for ElderGuardianEntity {
         &self.mob_entity
     }
 
-    fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
+    fn custom_server_ai_step(&self, caller: &dyn EntityBase) {
         let entity = &self.mob_entity.living_entity.entity;
         if !entity.is_alive() {
             return;
         }
         crate::entity::mob::guardian::flop_on_land(entity);
 
+        // vanilla `ElderGuardian.customServerAiStep`: `MobEffectUtil.addEffectToPlayersAround` (survival / adventure players within
+        // 50 blocks that are not allied, lack the effect, have a lower amplifier or less than 1200 ticks left)
         if (entity.tick_count.load(Ordering::Relaxed) + entity.entity_id) % EFFECT_INTERVAL == 0 {
             let pos = entity.pos.load();
             let world = entity.world.load();
             let players = world.get_nearby_players(pos, 50.0);
-            let packet = CGameEvent::new(GameEvent::PlayElderGuardianMobAppearance, 1.0);
+            let appearance = CGameEvent::new(
+                GameEvent::PlayElderGuardianMobAppearance,
+                if entity.is_silent() { 0.0 } else { 1.0 },
+            );
 
             for player in players {
-                player.try_send_client_packet(&packet);
+                if !matches!(
+                    player.gamemode.load(),
+                    GameMode::Survival | GameMode::Adventure
+                ) || caller.is_allied_to(&*player)
+                {
+                    continue;
+                }
+                let applies = player
+                    .living_entity
+                    .get_effect(&StatusEffect::MINING_FATIGUE)
+                    .is_none_or(|existing| {
+                        existing.amplifier < 2 || existing.duration <= EFFECT_INTERVAL - 1
+                    });
+                if !applies {
+                    continue;
+                }
                 player.living_entity.add_effect(Effect {
                     effect_type: &StatusEffect::MINING_FATIGUE,
                     duration: 6000,
@@ -86,7 +107,11 @@ impl Mob for ElderGuardianEntity {
                     show_icon: true,
                     blend: false,
                 });
+                player.try_send_client_packet(&appearance);
             }
+        }
+        if !self.mob_entity.has_position_target() {
+            self.mob_entity.set_home_to(entity.block_pos.load(), 16);
         }
     }
 
