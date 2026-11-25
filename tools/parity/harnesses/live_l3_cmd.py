@@ -628,7 +628,7 @@ def cmd08_permission_levels(S):
     received `system_chat` / `disguised_chat` lines and the permission-level `entity_event` are compared per tick."""
     S.rules(**RULES)
     bot = S.bot("Pl", 0.5, 0, 0.5)
-    cmds = ["list", "me waves", "help", "seed", "effect clear @s", "gamemode creative", "give @s stick", "op @s", "pardon Nobody", "kick Nobody",
+    cmds = ["list", "me waves", "help", "list uuids", "effect clear @s", "gamemode creative", "give @s stick", "op @s", "pardon Nobody", "kick Nobody", "seed",
             "whitelist list", "save-all", "setidletimeout 0", "tp @s ~ ~ ~", "function l3cmd:inc", "difficulty",
             "weather clear", "tell Nobody hi"]
     t = 3
