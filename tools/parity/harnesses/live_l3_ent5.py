@@ -353,6 +353,7 @@ def mob_steering(S):
         m = S.summon(ty, x, 3.0 if ty == "happy_ghast" else 0.0, z, f"PersistenceRequired:1b,Silent:1b,{nbt}", label=f"sm_{ty}_{S.idx}")
         if item:
             S.cmd("item replace entity {bot:%s} weapon.mainhand with %s" % (n, item), tick=1)
+        S.at(2, lambda T, b=b: T.bot(b).look(0.0, 20.0))
         S.cmd("ride {bot:%s} mount %s" % (n, U(m)), tick=3)
         S.at(6, lambda T, b=b: T.bot(b).forward_input(True))
         if ty == "camel":
