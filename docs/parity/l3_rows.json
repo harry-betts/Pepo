@@ -354,6 +354,7 @@
   "MOB-27d": "verified 2026-11-25: trader llama keeps the leash and targets the attacker of its trader (mob27d_trader_llama_defends fresh)",
   "ITMS-13d": "verified 2026-11-25",
   "BLKS-02g": "verified 2026-11-25",
-  "CMB-15": "verified 2026-11-25: drops with and without keepInventory, death messages per source, kill stats/advancements, totem timing (offhand, mainhand, hotbar-only, creative, mob), respawn; D80 for the dead entity window"
+  "CMB-15": "verified 2026-11-25: drops with and without keepInventory, death messages per source, kill stats/advancements, totem timing (offhand, mainhand, hotbar-only, creative, mob), respawn; D80 for the dead entity window",
+  "CMB-13": "verified 2026-11-25: attack/enchant/sprint/resistance knockback matrix, explosion and TNT, piston/slime impulses, wind charges, fire aspect; entity pushing pairs are move02_steps_collision_push (ENTITY-02)"
  }
 }
