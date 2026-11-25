@@ -354,7 +354,7 @@ def entity05_hurt_chase(S):
     S.fill(8, 0, 6, 12, 0, 12, "stone")     # step block area
     spec = [("zombie", 0.5, 6.5), ("zombie", 3.5, 16.5), ("husk", -6.5, 18.5), ("zombie", 10.5, 14.5)]
     for i, (ty, x, z) in enumerate(spec):
-        h = S.summon(ty, x, 0 if i < 3 else 1.0, z, 'PersistenceRequired:1b,Silent:1b,equipment:{head:{id:"minecraft:stone",count:1}}', label=f"hc_{ty}{i}_{S.idx}")
+        h = S.summon(ty, x, 0 if i < 3 else 1.0, z, 'PersistenceRequired:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}', label=f"hc_{ty}{i}_{S.idx}")
         S.cmd(f"damage {U(h)} 0.1 minecraft:player_attack by {{bot:{bn(S, bot)}}}", tick=3)
         S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
