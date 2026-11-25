@@ -337,7 +337,29 @@ def mob26_schedule_envelope(S):
             S.record(pr, "AbsorptionAmount", mode="final", tol=1.0, reason="D1: the schedule is followed by random strolls inside the envelope")
 
 
-SCENARIOS = [("mob26_schedule_envelope", mob26_schedule_envelope, 900), ("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def entity05_hurt_chase(S):
+    """ENTITY-05/ENTITY-08 (random-free trigger): zombies and a husk with AI are hurt once by a survival bot with resistance V (`/damage ... by`
+    at tick 3: the hurt-by target goal sets the target in the same tick, so no random target scan decides when the chase starts). Their
+    positions every tick for 50 ticks: a straight chase, a chase around a 1x7 wall, a chase through a 1 wide gap and a chase up a 1 block step,
+    with the target (`@target`) and Health each tick. Pathing is the A* result of the same start and goal, the walk speed is attribute driven."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-20, -1, -12, 20, -1, 24, "stone")
+    bot = S.bot("Hc", 0.5, 0, 0.5, yaw=0)
+    S.cmd("effect give {bot:%s} resistance 99 4 true" % bn(S, bot), tick=1)
+    S.cmd("effect give {bot:%s} regeneration 99 4 true" % bn(S, bot), tick=1)
+    S.fill(3, 0, 8, 3, 3, 14, "stone")      # wall for the around-chase
+    S.fill(-8, 0, 12, -4, 3, 12, "stone")   # wall with a gap
+    S.block(-6, 0, 12, "air"); S.block(-6, 1, 12, "air")
+    S.fill(8, 0, 6, 12, 0, 12, "stone")     # step block area
+    spec = [("zombie", 0.5, 6.5), ("zombie", 3.5, 16.5), ("husk", -6.5, 18.5), ("zombie", 10.5, 14.5)]
+    for i, (ty, x, z) in enumerate(spec):
+        h = S.summon(ty, x, 0 if i < 3 else 1.0, z, 'PersistenceRequired:1b,Silent:1b,equipment:{head:{id:"minecraft:stone",count:1}}', label=f"hc_{ty}{i}_{S.idx}")
+        S.cmd(f"damage {U(h)} 0.1 minecraft:player_attack by {{bot:{bn(S, bot)}}}", tick=3)
+        S.record(h, "Pos", "Health", "@target", tol=1e-4)
+
+
+SCENARIOS = [("entity05_hurt_chase", entity05_hurt_chase, 50), ("mob26_schedule_envelope", mob26_schedule_envelope, 900), ("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
