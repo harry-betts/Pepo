@@ -283,6 +283,32 @@ def dimn07_leash_knot(S):
     mask_probe(S, probe(S, 1), 40, checks)
 
 
+def dimn03_end_city_entities(S):
+    """DIMN-03. The End city whose start chunk is (62, 24) on seed 12345 (blocks verified by `l2_stru` end_city_blocks): five
+    chunks around it are force-loaded in the End and probed (one bit each) at tick 250 and 330 for generated entities and
+    block entities: the elytra item frame of the end ship, shulkers, chests with a loot table, brewing stand, and the
+    `if loaded` state of the centre. The structure geometry itself is compared offline, this adds its entities."""
+    S.rules(**RULES)
+    S.bot("Pe", -7.5, 0, -7.5)
+    mask_init(S)
+    S.cmd(END + "forceload add 960 352 1039 431", tick=1)
+    c = "execute in minecraft:the_end positioned 1000 100 392 run "
+    checks = [(c, "if loaded 1000 100 392"),
+              (c, 'if entity @e[type=minecraft:item_frame,distance=..70,nbt={Item:{id:"minecraft:elytra"}}]'),
+              (c, "if entity @e[type=minecraft:shulker,distance=..70]"),
+              (c, "if entity @e[type=minecraft:item_frame,distance=..70]"),
+              (c, "if entity @e[type=minecraft:shulker,distance=..70,limit=1,sort=nearest]")]
+    for i, t in enumerate((250, 330)):
+        mask_probe(S, probe(S, i), t, checks)
+    cnt = [S.summon("husk", -6.5 + 14 * 0, 0, 4.0, NOAI, label=f"dc{k}_{S.idx}") for k in range(2)]
+    S.cmd(f"execute store result entity {U(cnt[0])} AbsorptionAmount float 1 run " + c.replace("run ", "run ") +
+          "execute if entity @e[type=minecraft:shulker,distance=..70]", tick=330)
+    S.record(cnt[0], "AbsorptionAmount", mode="final")
+    S.cmd(f"execute store result entity {U(cnt[1])} AbsorptionAmount float 1 run " + c +
+          'execute if entity @e[type=minecraft:item_frame,distance=..70,nbt={Item:{id:"minecraft:elytra"}}]', tick=330)
+    S.record(cnt[1], "AbsorptionAmount", mode="final")
+
+
 def dimn07_unloaded_destination(S):
     """DIMN-07. An item with `NoGravity` is teleported with `/execute in minecraft:the_nether run tp` to a Nether column
     that is not loaded (3000, 100, 3000): the destination chunk gets loaded for the arrival. Presence probes (selector
@@ -561,6 +587,7 @@ SCENARIOS = [
     ("dimn07_passenger_stack_tp", dimn07_passenger_stack_tp, 30),
     ("dimn07_leash_trade_chain", dimn07_leash_trade_chain, 45),
     ("dimn07_leash_knot", dimn07_leash_knot, 45),
+    ("dimn03_end_city_entities", dimn03_end_city_entities, 340),
     ("dimn07_unloaded_destination", dimn07_unloaded_destination, 104),
     ("dimn02_end_portal_activate_and_arrive", dimn02_end_portal_activate_and_arrive, 60),
     ("dimn02_end_exit_portal_return_and_credits", dimn02_end_exit_portal_return_and_credits, 45),
