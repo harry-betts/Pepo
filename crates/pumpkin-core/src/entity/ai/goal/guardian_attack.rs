@@ -1,6 +1,8 @@
 use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::mob::Mob;
 use pumpkin_data::damage::DamageType;
+use pumpkin_data::entity::EntityStatus;
+use pumpkin_protocol::bedrock::server::ActorEventID;
 use pumpkin_util::Difficulty;
 
 /// Vanilla `Guardian.GuardianAttackGoal`: the beam charges while the guardian stands still and
@@ -30,28 +32,40 @@ impl Goal for GuardianAttackGoal {
             .is_some_and(|target| target.get_entity().is_alive())
     }
 
+    /// Vanilla `canContinueToUse`: an elder keeps attacking at any range, a guardian only beyond 3 blocks.
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
         self.can_start(mob)
+            && (self.elder
+                || mob.get_mob_entity().get_target().is_some_and(|target| {
+                    mob.get_entity()
+                        .pos
+                        .load()
+                        .squared_distance_to_vec(&target.get_entity().pos.load())
+                        > 9.0
+                }))
     }
 
     fn start(&mut self, mob: &dyn Mob) {
         self.attack_time = -10;
-        mob.get_mob_entity().steered().navigator().stop();
-        // Vanilla `Guardian.setActiveAttackTarget`: the client draws the beam from this id.
-        if let Some(target) = mob.get_mob_entity().get_target() {
-            mob.get_entity().set_synced_data(
-                pumpkin_data::tracked_data::guardian::DATA_ID_ATTACK_TARGET,
-                pumpkin_protocol::codec::var_int::VarInt(target.get_entity().entity_id),
-            );
+        let mob_entity = mob.get_mob_entity();
+        mob_entity.steered().navigator().stop();
+        if let Some(target) = mob_entity.get_target() {
+            mob_entity
+                .look_control
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .look_at_entity_with_range(&target, 90.0, 90.0);
         }
     }
 
+    /// Vanilla `stop`: the beam target is cleared and so is the attack target.
     fn stop(&mut self, mob: &dyn Mob) {
         self.attack_time = 0;
         mob.get_entity().set_synced_data(
             pumpkin_data::tracked_data::guardian::DATA_ID_ATTACK_TARGET,
             pumpkin_protocol::codec::var_int::VarInt(0),
         );
+        mob.get_mob_entity().set_target(None);
     }
 
     fn should_run_every_tick(&self) -> bool {
@@ -77,7 +91,21 @@ impl Goal for GuardianAttackGoal {
         }
 
         self.attack_time += 1;
-        if self.attack_time >= self.attack_duration {
+        if self.attack_time == 0 {
+            // Vanilla `setActiveAttackTarget` (the client draws the beam from this id) and the attack sound event
+            mob.get_entity().set_synced_data(
+                pumpkin_data::tracked_data::guardian::DATA_ID_ATTACK_TARGET,
+                pumpkin_protocol::codec::var_int::VarInt(target.get_entity().entity_id),
+            );
+            let entity = &mob_entity.living_entity.entity;
+            if !entity.is_silent() {
+                entity.world.load().send_entity_status(
+                    entity,
+                    EntityStatus::GuardianAttackSound,
+                    ActorEventID::None,
+                );
+            }
+        } else if self.attack_time >= self.attack_duration {
             let world = mob_entity.living_entity.entity.world.load_full();
             let mut damage = 1.0_f32;
             if world.level_info.load().difficulty == Difficulty::Hard {
