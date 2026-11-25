@@ -90,10 +90,94 @@ def read_region(path):
         elif comp == 1: raw = gzip.decompress(raw)
         elif comp == 3: pass
         elif comp == 4:
-            import lz4.frame  # optional dependency
-            raw = lz4.frame.decompress(raw)
+            try:
+                import lz4.frame  # optional dependency
+                raw = lz4.frame.decompress(raw)
+            except ImportError:
+                raw = _lz4_frame_decompress(raw)
         else: raise ValueError(f"compression {comp}")
         yield rx * 32 + (i % 32), rz * 32 + (i // 32), parse_nbt(raw)
+
+
+def _lz4_block(src, out):
+    i = 0
+    n = len(src)
+    while i < n:
+        tok = src[i]
+        i += 1
+        lit = tok >> 4
+        if lit == 15:
+            while True:
+                b = src[i]
+                i += 1
+                lit += b
+                if b != 255:
+                    break
+        out += src[i:i + lit]
+        i += lit
+        if i >= n:
+            break
+        off = src[i] | (src[i + 1] << 8)
+        i += 2
+        ml = tok & 15
+        if ml == 15:
+            while True:
+                b = src[i]
+                i += 1
+                ml += b
+                if b != 255:
+                    break
+        ml += 4
+        start = len(out) - off
+        for k in range(ml):
+            out.append(out[start + k])
+
+
+def _lz4_frame_decompress(data):
+    """Pure python LZ4 frame decoder (used when the optional `lz4` module is missing)."""
+    if data[:8] == b"LZ4Block":        # lz4-java `LZ4BlockOutputStream` framing, which vanilla's region LZ4 uses
+        out = bytearray()
+        pos = 0
+        while pos + 21 <= len(data):
+            assert data[pos:pos + 8] == b"LZ4Block"
+            token = data[pos + 8]
+            clen, dlen = struct.unpack_from("<II", data, pos + 9)
+            pos += 21
+            if dlen == 0:
+                break
+            blk = data[pos:pos + clen]
+            pos += clen
+            if token & 0xF0 == 0x10:
+                out += blk
+            else:
+                _lz4_block(blk, out)
+        return bytes(out)
+    if struct.unpack_from("<I", data, 0)[0] != 0x184D2204:
+        raise ValueError("not an LZ4 frame")
+    flg, bd = data[4], data[5]
+    pos = 6
+    if flg & 0x08:
+        pos += 8
+    if flg & 0x01:
+        pos += 4
+    pos += 1  # header checksum
+    out = bytearray()
+    while True:
+        size = struct.unpack_from("<I", data, pos)[0]
+        pos += 4
+        if size == 0:
+            break
+        raw = size & 0x80000000
+        size &= 0x7FFFFFFF
+        blk = data[pos:pos + size]
+        pos += size
+        if flg & 0x10:
+            pos += 4
+        if raw:
+            out += blk
+        else:
+            _lz4_block(blk, out)
+    return bytes(out)
 
 
 def read_dimension_chunks(region_dir):
