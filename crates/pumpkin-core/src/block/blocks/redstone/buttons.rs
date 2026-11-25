@@ -36,17 +36,31 @@ fn is_abstract_arrow(entity_type: &EntityType) -> bool {
         || entity_type == &EntityType::TRIDENT
 }
 
+/// Vanilla `BlockSetType.buttonClickOn` / `buttonClickOff`.
 fn get_sound(block: &Block, on: bool) -> Sound {
-    if is_stone_button(block) {
-        if on {
-            Sound::BlockStoneButtonClickOn
-        } else {
-            Sound::BlockStoneButtonClickOff
-        }
-    } else if on {
-        Sound::BlockWoodenButtonClickOn
+    let name = block.name;
+    let kind = if is_stone_button(block) {
+        0
+    } else if name.starts_with("crimson") || name.starts_with("warped") {
+        1
+    } else if name.starts_with("bamboo") {
+        2
+    } else if name.starts_with("cherry") {
+        3
     } else {
-        Sound::BlockWoodenButtonClickOff
+        4
+    };
+    match (kind, on) {
+        (0, true) => Sound::BlockStoneButtonClickOn,
+        (0, false) => Sound::BlockStoneButtonClickOff,
+        (1, true) => Sound::BlockNetherWoodButtonClickOn,
+        (1, false) => Sound::BlockNetherWoodButtonClickOff,
+        (2, true) => Sound::BlockBambooWoodButtonClickOn,
+        (2, false) => Sound::BlockBambooWoodButtonClickOff,
+        (3, true) => Sound::BlockCherryWoodButtonClickOn,
+        (3, false) => Sound::BlockCherryWoodButtonClickOff,
+        (_, true) => Sound::BlockWoodenButtonClickOn,
+        (_, false) => Sound::BlockWoodenButtonClickOff,
     }
 }
 
@@ -55,7 +69,7 @@ pub struct ButtonBlock;
 
 impl BlockBehaviour for ButtonBlock {
     fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
-        if Self::press(args.world, args.position) {
+        if Self::press(args.world, args.position, Some(args.player)) {
             BlockActionResult::Success
         } else {
             BlockActionResult::Consume
@@ -66,13 +80,13 @@ impl BlockBehaviour for ButtonBlock {
         if !is_stone_button(args.block) {
             let entity_type = args.entity.get_entity().entity_type;
             if is_abstract_arrow(entity_type) {
-                Self::press(args.world, args.position);
+                Self::press(args.world, args.position, None);
             }
         }
     }
 
     fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
-        Self::press(args.world, args.position);
+        Self::press(args.world, args.position, None);
     }
 
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
@@ -178,7 +192,11 @@ impl ButtonBlock {
     /// Presses the button, unless it is already pressed. Returns whether it was
     /// pressed, so callers can tell the two cases apart the way vanilla's
     /// `ButtonBlock::useWithoutItem` does.
-    pub(crate) fn press(world: &Arc<World>, block_pos: &BlockPos) -> bool {
+    pub(crate) fn press(
+        world: &Arc<World>,
+        block_pos: &BlockPos,
+        player: Option<&crate::entity::player::Player>,
+    ) -> bool {
         let (block, state) = world.get_block_and_state_id(block_pos);
 
         let mut button_props = ButtonLikeProperties::from_state_id(state);
@@ -195,7 +213,17 @@ impl ButtonBlock {
         let delay = if is_stone_button(block) { 20 } else { 30 };
         world.schedule_block_tick(block, *block_pos, delay, TickPriority::Normal);
         Self::update_neighbors(world, block_pos, button_props);
-        world.play_block_sound(get_sound(block, true), SoundCategory::Blocks, *block_pos);
+        // vanilla `ButtonBlock.playSound(player, ..., on = true)`: the pressing player predicts the click locally and is excluded
+        if let Some(player) = player {
+            world.play_block_sound_expect(
+                player,
+                get_sound(block, true),
+                SoundCategory::Blocks,
+                *block_pos,
+            );
+        } else {
+            world.play_block_sound(get_sound(block, true), SoundCategory::Blocks, *block_pos);
+        }
         world.emit_game_event(GameEvent::BlockActivate.name(), block_pos.to_centered_f64());
 
         true
