@@ -4473,6 +4473,23 @@ impl LivingEntity {
                 Relaxed,
             );
             self.last_damage_stamp.store(world.get_world_age(), Relaxed);
+
+            // vanilla `LivingEntity.hurtServer`: every active effect sees the hurt (infested silverfish)
+            let hurt_effects: Vec<_> = {
+                let effects = self
+                    .active_effects
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                effects
+                    .values()
+                    .map(|e| (e.effect_type, e.amplifier))
+                    .collect()
+            };
+            for (effect_type, amplifier) in hurt_effects {
+                if let Some(mob_effect) = crate::entity::effect::get_mob_effect(effect_type) {
+                    mob_effect.on_mob_hurt(self, amplifier, &damage_type, damage_amount);
+                }
+            }
         }
 
         let Some(server) = world.server.upgrade() else {
