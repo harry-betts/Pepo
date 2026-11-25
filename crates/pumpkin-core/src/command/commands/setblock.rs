@@ -190,13 +190,6 @@ impl CommandExecutor for SetBlockExecutor {
             }
         };
 
-        if success && !same_state_nbt && !matches!(mode, Mode::Destroy) {
-            // vanilla `Level.setBlock` reports the change as a BLOCK_CHANGE game event (sculk sensors hear it)
-            world.emit_game_event(
-                pumpkin_data::game_event::GameEvent::BlockChange.name(),
-                pos.to_centered_f64(),
-            );
-        }
         if success {
             // vanilla `BlockInput.place`: the NBT of the argument is loaded into the block entity that placing created
             if !same_state_nbt && let Some(tag) = &input.nbt {
