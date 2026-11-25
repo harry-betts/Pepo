@@ -267,6 +267,46 @@ pub fn lazily_generate_structure(
         }
     }
 
+    if matches!(
+        key,
+        StructureKeys::RuinedPortal
+            | StructureKeys::RuinedPortalDesert
+            | StructureKeys::RuinedPortalJungle
+            | StructureKeys::RuinedPortalSwamp
+            | StructureKeys::RuinedPortalMountain
+            | StructureKeys::RuinedPortalOcean
+            | StructureKeys::RuinedPortalNether
+    ) {
+        // `cold` needs the biome at the piece origin (vanilla `isCold(origin, biomeResolver.getNoiseBiome(origin), seaLevel)`)
+        let sea_level = context.sea_level;
+        let generator = RuinedPortalGenerator { variant: *key };
+        let position = generator.get_structure_position_with_biome(context, &mut |origin| {
+            let biome = biome_supplier.biome(
+                biome_coords::from_block(origin.x),
+                biome_coords::from_block(origin.y),
+                biome_coords::from_block(origin.z),
+                multi_noise_sampler,
+            );
+            // `Biome.coldEnoughToSnow` = `!warmEnoughToRain` = `!(temperature >= 0.15)`
+            let temperature = biome.weather.compute_temperature(
+                f64::from(origin.x),
+                origin.y,
+                f64::from(origin.z),
+                sea_level,
+            );
+            !(temperature >= 0.15)
+        });
+        return position.filter(|pos| {
+            let biome = biome_supplier.biome(
+                biome_coords::from_block(pos.start_pos.0.x),
+                biome_coords::from_block(pos.start_pos.0.y),
+                biome_coords::from_block(pos.start_pos.0.z),
+                multi_noise_sampler,
+            );
+            biomes.contains(&(biome.id as u16))
+        });
+    }
+
     generate_structure_position_checked(*key, structure, context, |start_pos| {
         let biome_x = biome_coords::from_block(start_pos.0.x);
         let biome_y = biome_coords::from_block(start_pos.0.y);

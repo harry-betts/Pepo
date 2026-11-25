@@ -294,7 +294,22 @@ pub struct RuinedPortalGenerator {
 impl StructureGenerator for RuinedPortalGenerator {
     fn get_structure_position(
         &self,
+        context: StructureGeneratorContext<'_>,
+    ) -> Option<StructurePosition> {
+        // without a biome source every cold-capable setup counts as cold (the previous behaviour)
+        self.get_structure_position_with_biome(context, &mut |_| true)
+    }
+}
+
+impl RuinedPortalGenerator {
+    /// Vanilla `RuinedPortalStructure.findGenerationPoint`: `Properties.cold = setup.canBeCold() && Biome.coldEnoughToSnow(origin,
+    /// seaLevel)` where the biome is the noise biome at the piece origin (`chunk min x`, final y, `chunk min z`). `is_cold(origin)`
+    /// answers that second half; it decides the netherrack / magma draws and the lava processor rule, so a wrong answer
+    /// desynchronises the whole decoration random.
+    pub fn get_structure_position_with_biome(
+        &self,
         mut context: StructureGeneratorContext<'_>,
+        is_cold: &mut dyn FnMut(Vector3<i32>) -> bool,
     ) -> Option<StructurePosition> {
         let setups = RuinedPortalSetup::setups_for_variant(self.variant);
         let chosen_setup = if setups.len() > 1 {
@@ -372,7 +387,7 @@ impl StructureGenerator for RuinedPortalGenerator {
 
         let origin = Vector3::new(base_position.x, projected_y, base_position.z);
         let properties = RuinedPortalProperties {
-            cold: chosen_setup.can_be_cold,
+            cold: chosen_setup.can_be_cold && is_cold(origin),
             mossiness: chosen_setup.mossiness,
             air_pocket,
             overgrown: chosen_setup.overgrown,
@@ -439,7 +454,12 @@ impl RuinedPortalPiece {
         }
     }
 
-    fn place_blocks(&self, cache: &mut dyn GenerationCache, chunk_box: &BlockBox) {
+    fn place_blocks(
+        &self,
+        cache: &mut dyn GenerationCache,
+        chunk_box: &BlockBox,
+        random: &mut RandomGenerator,
+    ) {
         let mut chunk = RegionPlacer(cache);
         let chunk = &mut chunk;
         let rotation = self.place_settings.get_rotation();
@@ -543,7 +563,12 @@ impl RuinedPortalPiece {
                     }
                 }
 
-                if placed_nbt.get_string("LootTable").is_some()
+                // vanilla `StructureTemplate.placeInWorld`: every placed block with template NBT whose block entity is a
+                // `RandomizableContainer` gets `LootTableSeed = random.nextLong()` from the piece's shared random (the draw
+                // happens in placement order, before `spreadNetherrack`, so skipping it desynchronises the netherrack rolls)
+                if block_entity_nbt.is_some() && is_randomizable_container(final_block.name) {
+                    placed_nbt.put_long("LootTableSeed", random.next_i64());
+                } else if placed_nbt.get_string("LootTable").is_some()
                     && placed_nbt.get_long("LootTableSeed").is_none()
                 {
                     let mut rng =
@@ -726,6 +751,16 @@ impl RuinedPortalPiece {
     }
 }
 
+/// Block entities that implement vanilla `RandomizableContainer` (`RandomizableContainerBlockEntity`: chests, barrels, hoppers,
+/// dispensers / droppers, shulker boxes).
+fn is_randomizable_container(name: &str) -> bool {
+    let name = name.strip_prefix("minecraft:").unwrap_or(name);
+    matches!(
+        name,
+        "chest" | "trapped_chest" | "barrel" | "hopper" | "dispenser" | "dropper"
+    ) || name.ends_with("shulker_box")
+}
+
 /// Vanilla `BoundingBox.getCenter()`: `min + (max - min + 1) / 2` per axis (not the floored midpoint).
 fn bounding_box_center(bb: &BlockBox) -> (i32, i32, i32) {
     (
@@ -795,7 +830,7 @@ impl StructurePieceBase for RuinedPortalPiece {
             let mut enlarged_box = *chunk_box;
             enlarged_box.encompass(&bounding_box);
 
-            self.place_blocks(cache, &enlarged_box);
+            self.place_blocks(cache, &enlarged_box, random);
             self.spread_netherrack(random, cache);
             self.add_netherrack_drip_columns_below_portal(random, cache);
 
