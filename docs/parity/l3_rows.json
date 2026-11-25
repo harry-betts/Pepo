@@ -357,6 +357,7 @@
   "CMB-15": "verified 2026-11-25: drops with and without keepInventory, death messages per source, kill stats/advancements, totem timing (offhand, mainhand, hotbar-only, creative, mob), respawn; D80 for the dead entity window",
   "CMB-13": "verified 2026-11-25: attack/enchant/sprint/resistance knockback matrix, explosion and TNT, piston/slime impulses, wind charges, fire aspect; entity pushing pairs are move02_steps_collision_push (ENTITY-02)",
   "BLOCK-08c": "verified 2026-11-25",
-  "CMB-06": "verified 2026-11-25: spear matrix, lunge charge, moving charge, jab/charge timing and the mounted charge with the mount's reported speed (cmb06_riding_charge, 2 clean runs; B78 was sun burn of the target)"
+  "CMB-06": "verified 2026-11-25: spear matrix, lunge charge, moving charge, jab/charge timing and the mounted charge with the mount's reported speed (cmb06_riding_charge, 2 clean runs; B78 was sun burn of the target)",
+  "MOVE-11": "verified 2026-11-26: /tp variants, pearl wall/ceiling/pit landing, chorus fruit destination envelope and cooldown timing (move11_chorus_pearl_landing, 2 clean runs; the use cooldown now starts at the end of the eating like vanilla), portal transit and entity dimension change are DIMN-07 (L3)"
  }
 }
