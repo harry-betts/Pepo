@@ -915,7 +915,7 @@ def mob29e_cow_loot_xp(S):
     S.watch(bot, None, "xp", mode="ever")
     S.watch(bot, c, "present", mode="seq")
     S.watch(bot, None, events=("take_item_entity",), event_ignore=("amount",),
-            event_known=("take_item_entity", "which drops exist (leather 0-1 + looting, beef count) and when each drifts into the pickup box follows the random drop draws and spawn velocities"))
+            event_known=("take_item_entity", "D1: which drops exist (leather 0-1 + looting, beef count) and when each drifts into the pickup box follows the random drop draws and spawn velocities"))
 
 
 def mob29e_cow_plain_loot(S):
