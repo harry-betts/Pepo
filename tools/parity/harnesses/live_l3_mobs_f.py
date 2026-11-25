@@ -170,7 +170,44 @@ def mob26e_golem_build_zoo(S):
     _golem_probe(S, "iron_golem", x, 0, Z, "ig14")
 
 
+def mob17f_guardian_target_rules(S):
+    """MOB-17f: the guardian target selector (`GuardianAttackSelector`: a player, squid or axolotl more than 3 blocks away). (a) a guardian
+    and a NoAI squid in a 2 x 2 pool never are more than 3 blocks apart: no target is ever chosen, (b) the same with an elder guardian and
+    an axolotl, (c) an elder guardian targets a NoAI squid 7 blocks away in a long pool (and the squid is hurt: `Health` sequence), (d) a
+    guardian and a NoAI glow squid (not a valid prey: no target). `@target` sequences and prey health sequences."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-30, -1, -8, 30, -1, 30, "stone")
+    w = watcher(S, 0.5, -6.5, "Gt")
+
+    def pool(x0, z0, x1, z1, depth=2):
+        S.fill(x0 - 1, -1, z0 - 1, x1 + 1, depth, z1 + 1, "glass")
+        S.fill(x0, 0, z0, x1, depth - 1, z1, "water")
+
+    pool(-20, 4, -19, 5)
+    g = S.summon("guardian", -19.5, 0.5, 4.5, P)
+    sq = S.summon("squid", -19.5, 0.5, 5.0, f"{P},NoAI:1b")
+    S.record(g, "@target", mode="seq")
+    S.record(sq, "Health", mode="changed")
+    pool(-8, 4, -7, 5)
+    eg = S.summon("elder_guardian", -7.5, 0.5, 4.5, P)
+    ax = S.summon("axolotl", -7.5, 0.5, 5.0, f"{P},NoAI:1b")
+    S.record(eg, "@target", mode="seq")
+    S.record(ax, "Health", mode="changed")
+    pool(4, 4, 4, 14, depth=3)
+    eg2 = S.summon("elder_guardian", 4.5, 1, 5.5, P)
+    sq2 = S.summon("squid", 4.5, 1, 12.5, f"{P},NoAI:1b")
+    S.record(eg2, "@target", mode="seq")
+    S.record(sq2, "Health", mode="changed")
+    pool(14, 4, 15, 5)
+    g3 = S.summon("guardian", 14.5, 0.5, 4.5, P)
+    gs = S.summon("glow_squid", 14.5, 0.5, 5.0, f"{P},NoAI:1b")
+    S.record(g3, "@target", mode="seq")
+    S.record(gs, "Health", mode="changed")
+
+
 SCENARIOS = [
+    ("mob17f_guardian_target_rules", mob17f_guardian_target_rules, 400),
     ("mob26e_golem_build_zoo", mob26e_golem_build_zoo, 40),
 ]
 
