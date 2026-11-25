@@ -119,7 +119,37 @@ def cmb04_riptide(S):
             event_known=[("attack.strong", D2), ("block.stone.step", D2)])   # sounds of the other bot's spin hit and steps
 
 
-SCENARIOS = [("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def effx01_death_triggers_statistical(S):
+    """EFFX-01: infested / oozing / weaving triggers (statistical). 50 NoAI pigs with Weaving are killed (cobwebs appear around each corpse: the
+    cobweb count of the region is stored with `execute store result ... run fill ... replace cobweb`, which also removes them), 50 with Oozing
+    (slimes spawn: their count), and 50 with Infested are hurt five times 12 ticks apart (each hurt has a 10 percent chance to spawn a silverfish:
+    the silverfish count). Counts are stored in probe markers; tolerance about 4 sigma of the difference of two draws."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-38, -1, -38, 38, -1, 38, "stone")
+    S.fill(-38, 0, -38, 38, 3, -37, "stone")
+    for gi, eff in enumerate(("weaving", "oozing", "infested")):
+        for i in range(50):
+            x = -34 + (i % 10) * 7.0
+            z = -30 + gi * 20 + (i // 10) * 4.0
+            h = S.summon("pig", x, 0, z, NOAI + ",Health:200f,attributes:[{id:\"minecraft:max_health\",base:200d}]", label=f"ef_{eff}_{i}_{S.idx}")
+            S.cmd(f"effect give {U(h)} {eff} 1000 0 true", tick=2)
+            if eff == "infested":
+                for t in range(5):
+                    S.cmd(f"damage {U(h)} 1 minecraft:generic", tick=4 + 12 * t)
+            else:
+                S.cmd(f"kill {U(h)}", tick=4)
+    pw, po, pi_ = probe(S, 0, x=-6.5, z=-36.5), probe(S, 1, x=-6.5, z=-36.5), probe(S, 2, x=-6.5, z=-36.5)
+    pre = "execute positioned {x0} {y0} {z0} run "
+    S.cmd(pre + "execute store result entity %s AbsorptionAmount float 1 run fill ~-38 ~ ~-38 ~38 ~3 ~-8 air replace cobweb" % U(pw), tick=30)
+    S.cmd(pre + "execute store result entity %s AbsorptionAmount float 1 if entity @e[type=slime,dx=76,dy=4,dz=70,x={x0},y={y0},z={z0}]" % U(po), tick=30)
+    S.cmd(pre + "execute store result entity %s AbsorptionAmount float 1 if entity @e[type=silverfish,x={x0},y={y0},z={z0},distance=..90]" % U(pi_), tick=68)
+    S.record(pw, "AbsorptionAmount", mode="final", tol=40.0, reason="cobweb counts of 50 random weaving bursts (about 3 per death, sigma ~ 8)")
+    S.record(po, "AbsorptionAmount", mode="final", tol=12.0, reason="slime counts of 50 oozing deaths (2..4 each)")
+    S.record(pi_, "AbsorptionAmount", mode="final", tol=12.0, reason="silverfish of 250 infested hurts at 10 percent")
+
+
+SCENARIOS = [("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
