@@ -348,6 +348,7 @@
   "MOB-26j": "verified 2026-11-25: trade xp, level-up timer, new level and offer count (mob26j_level_up, 2 clean runs)",
   "MOB-26d": "verified 2026-11-25: gossip spreading envelope (3 clean runs)",
   "MOB-26f": "verified 2026-11-25: forced panic (hurt, seen, no attacker), is_panicking, flee counts (3 clean runs) plus the flee smoke",
-  "MOB-26k": "verified 2026-11-25: food sharing receiver flag and ground pickup (3 clean runs)"
+  "MOB-26k": "verified 2026-11-25: food sharing receiver flag and ground pickup (3 clean runs)",
+  "CMD-08": "2026-11-25: server_ops (console op/deop/whitelist/ban/pardon/kick/list/save/stop/version), cmd08_player_management, cmd08_kick_ban_whitelist_targets, cmd08_idle_transfer_publish, cmd08_permission_levels (per-command permission defaults, op/deop transition); /jfr /perf /test per D5, /help layout D134"
  }
 }
