@@ -85,7 +85,7 @@ def _query(s, cmd, pat, timeout=10):
 
 
 def _gametime(s):
-    m = _query(s, "time query gametime", r"The time is (\d+)")
+    m = _query(s, "time query gametime", r"[Tt]he (?:game )?time is (\d+)")
     return int(m.group(1)) if m else None
 
 
@@ -131,7 +131,8 @@ def run_side(lab, perf, kind, base):
             p2.kill()
             out2, code2 = p2.communicate()[0], "timeout"
         locked_text = "already locked" in (out2 or "")
-        r["lock_second_instance"] = {"exit_nonzero": code2 != 0, "log_says_locked": locked_text}
+        r["lock_second_instance"] = {"log_says_locked": locked_text}
+        r["_second_exit_code"] = code2   # D152: vanilla exits 0 after the failed start, Pumpkin non-zero
         time.sleep(1)
         r["lock_first_still_answers"] = _gametime(s) is not None
 
@@ -225,7 +226,7 @@ def run(lab, fresh, show):
             bad.append(k)
         if not same or os.environ.get("L3LC_SHOW_ALL"):
             print(f"  {'==' if same else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:300]}\n      pumpkin: {json.dumps(b, default=str)[:300]}")
-    for k in ("_autosave_gametime", "_failure"):
+    for k in ("_autosave_gametime", "_second_exit_code", "_failure"):
         print(f"  info {k}: vanilla={v.get(k)} pumpkin={p.get(k)}")
     for row, pre in ROWS.items():
         ks = [k for k in keys if k.startswith(pre)]

@@ -2699,6 +2699,17 @@ impl World {
                 if autosave > 0 && level_time.world_age % autosave == 0 {
                     self.level.should_save.store(true, Relaxed);
                     self.level.level_channel.notify();
+                    // Vanilla's periodic save also rewrites `level.dat` (game time, weather, game rules).
+                    if self.dimension.minecraft_name == Dimension::OVERWORLD.minecraft_name
+                        && let Some(server) = self.server.upgrade()
+                    {
+                        let server_clone = server.clone();
+                        server.spawn_task(async move {
+                            if let Err(err) = server_clone.save_world_info() {
+                                error!("Failed to autosave level.dat: {err}");
+                            }
+                        });
+                    }
                 }
             }
             (level_time.is_night(), level_time.time_of_day)
