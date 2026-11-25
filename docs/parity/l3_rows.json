@@ -294,6 +294,10 @@
   "BIOM-02f": "2026-11-25: bees stay in the hive in rain, a nectar bee returns home, an unroofed villager ignores the rain (live_mobs_a)",
   "GAME-03": "2026-11-25: cmdx execution corpus (~1,700 instances) plus live_l3_cmd scenarios cmd01..cmd11 (random, time, weather, gamemode, xp, recipe, advancement, datapack, waypoint forms)",
   "DATA-01": "2026-11-25: server_ops 174 checks, every difference cites D3/D25/D26/D28/D130/D133",
-  "PROG-09": "2026-11-25: prog09_xp_and_food_sync (xp commands, level up sound, food sync) plus enchant/anvil/grindstone menu corpora, move13 orb pickup and mending, cmb xp bottle"
+  "PROG-09": "2026-11-25: prog09_xp_and_food_sync (xp commands, level up sound, food sync) plus enchant/anvil/grindstone menu corpora, move13 orb pickup and mending, cmb xp bottle",
+  "MOB-22e": "verified 2026-11-25",
+  "MOB-12b": "verified 2026-11-25",
+  "PERS-07": "verified 2026-11-25: session.lock, autosave interval, files after save-all, crash recovery (l3_lifecycle); D151 sync-chunk-writes",
+  "OPS-01": "verified 2026-11-25: lifecycle, shutdown, autosave cadence and SIGKILL recovery (l3_lifecycle, server_ops)"
  }
 }

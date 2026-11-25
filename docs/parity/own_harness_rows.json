@@ -256,5 +256,15 @@
  ],
  "CORE-02b": [
   "random_sources"
+ ],
+ "PERS-07": [
+  [
+   "l3_lifecycle"
+  ]
+ ],
+ "OPS-01": [
+  [
+   "l3_lifecycle"
+  ]
  ]
 }
