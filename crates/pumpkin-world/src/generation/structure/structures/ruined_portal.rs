@@ -566,7 +566,7 @@ impl RuinedPortalPiece {
                 // vanilla `StructureTemplate.placeInWorld`: every placed block with template NBT whose block entity is a
                 // `RandomizableContainer` gets `LootTableSeed = random.nextLong()` from the piece's shared random (the draw
                 // happens in placement order, before `spreadNetherrack`, so skipping it desynchronises the netherrack rolls)
-                if block_entity_nbt.is_some() && is_randomizable_container(final_block.name) {
+                if block_entity_nbt.is_some() && crate::generation::structure::template::is_randomizable_container(final_block.name) {
                     placed_nbt.put_long("LootTableSeed", random.next_i64());
                 } else if placed_nbt.get_string("LootTable").is_some()
                     && placed_nbt.get_long("LootTableSeed").is_none()
@@ -749,16 +749,6 @@ impl RuinedPortalPiece {
             }
         }
     }
-}
-
-/// Block entities that implement vanilla `RandomizableContainer` (`RandomizableContainerBlockEntity`: chests, barrels, hoppers,
-/// dispensers / droppers, shulker boxes).
-fn is_randomizable_container(name: &str) -> bool {
-    let name = name.strip_prefix("minecraft:").unwrap_or(name);
-    matches!(
-        name,
-        "chest" | "trapped_chest" | "barrel" | "hopper" | "dispenser" | "dropper"
-    ) || name.ends_with("shulker_box")
 }
 
 /// Vanilla `BoundingBox.getCenter()`: `min + (max - min + 1) / 2` per axis (not the floored midpoint).

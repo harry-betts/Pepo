@@ -888,6 +888,7 @@ impl StructurePieceBase for PoolElementStructurePiece {
                     Some(chunk_box),
                     false,
                     Some((seed, origin)),
+                    Some(&mut *random),
                 );
                 crate::generation::structure::template::place_template_entities(
                     chunk,
