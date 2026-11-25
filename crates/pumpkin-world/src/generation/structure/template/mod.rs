@@ -418,6 +418,11 @@ pub fn place_template_with_seed(
 
         let world_pos = Vector3::new(wx, wy, wz);
 
+        // vanilla processes the UNROTATED template state and applies `mirror().rotate()` to the processor result afterwards
+        // (`StructureTemplate.placeInWorld`), so a state a processor makes up (random stair facing, rule output) is rotated too
+        let unrotated = BlockStateResolver::resolve(placed_entry, Rotation::None, Mirror::None);
+        let mut proc_state = unrotated.unwrap_or(state);
+
         // Vanilla `StructureTemplate.placeInWorld` (`APPLY_WATERLOGGING`): a waterloggable block placed where the level has
         // a source water fluid state (water, waterlogged blocks, kelp, seagrass, bubble columns) is waterlogged at once; one
         // placed in flowing water waits for the second pass below (an adjacent source the template did not place).
@@ -426,6 +431,9 @@ pub fn place_template_with_seed(
                 2 => {
                     if let Some(waterlogged_state) = state.set_waterlogged(true) {
                         state = waterlogged_state;
+                    }
+                    if let Some(w) = proc_state.set_waterlogged(true) {
+                        proc_state = w;
                     }
                 }
                 1 => {
@@ -438,6 +446,7 @@ pub fn place_template_with_seed(
         }
 
         // Apply processors
+        let fed_state = proc_state;
         let mut should_place = true;
         let mut capped_idx = 0;
         for processor in processors {
@@ -448,7 +457,7 @@ pub fn place_template_with_seed(
             let Some(processed_state) = processor.process_with_context(
                 placer,
                 world_pos,
-                state,
+                proc_state,
                 &mut block_entity_nbt,
                 &mut context,
                 &mut capped_idx,
@@ -457,10 +466,18 @@ pub fn place_template_with_seed(
                 should_place = false;
                 break;
             };
-            state = processed_state;
+            proc_state = processed_state;
         }
         if !should_place {
             continue;
+        }
+        if unrotated.is_some() {
+            // an unchanged state keeps the resolver's rotated state, a processed one is rotated now
+            if proc_state.id != fed_state.id {
+                state = proc_state.mirror(Mirror::None).rotate(rotation);
+            }
+        } else {
+            state = proc_state;
         }
         // Vanilla `GravityProcessor` (the `terrain_matching` projection adds `WORLD_SURFACE_WG`, offset -1 after the pool
         // processors): the block moves to `height(x, z) + offset + local y`.

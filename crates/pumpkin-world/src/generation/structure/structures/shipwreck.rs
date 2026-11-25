@@ -363,21 +363,11 @@ impl StructurePieceBase for ShipwreckPiece {
                 continue;
             };
 
-            if chunk.get_block_state(&world_pos).to_block_id() == pumpkin_data::Block::WATER.id {
-                let mut modified_entry = palette_entry.clone();
-                if let Some(waterlogged) =
-                    modified_entry.properties.iter_mut().find_map(|p| match p {
-                        pumpkin_data::Property::Waterlogged(w) => Some(w),
-                        _ => None,
-                    })
-                {
-                    *waterlogged = true;
-                    if let Some(waterlogged_state) =
-                        BlockStateResolver::resolve(&modified_entry, self.rotation, Mirror::None)
-                    {
-                        state = waterlogged_state;
-                    }
-                }
+            // vanilla default `LiquidSettings.APPLY_WATERLOGGING`: a waterloggable block placed in source water is waterlogged
+            if crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos)) == 2
+                && let Some(waterlogged_state) = state.set_waterlogged(true)
+            {
+                state = waterlogged_state;
             }
 
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);

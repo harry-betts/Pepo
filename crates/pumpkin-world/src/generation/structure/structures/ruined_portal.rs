@@ -496,7 +496,9 @@ impl RuinedPortalPiece {
                 continue;
             }
 
-            let mut processed_state = Some(state);
+            // vanilla feeds the processors the UNROTATED template state and applies `mirror().rotate()` to the result
+            let unrotated = BlockStateResolver::resolve(&placed_entry, Rotation::None, Mirror::None);
+            let mut processed_state = Some(unrotated.unwrap_or(state));
             let mut capped_idx = 0;
             for processor in self.place_settings.get_processors() {
                 let Some(current_state) = processed_state else {
@@ -517,24 +519,23 @@ impl RuinedPortalPiece {
                 );
             }
 
-            let Some(final_state) = processed_state else {
+            let Some(mut final_state) = processed_state else {
                 continue;
             };
-
-            if BlockPlacer::get_block_state(&*chunk, &world_pos).to_block_id() == Block::WATER.id
-                && placed_entry
-                    .properties
-                    .contains(&pumpkin_data::Property::Waterlogged(true))
+            if let Some(u) = unrotated
+                && final_state.id != u.id
             {
-                if let Some(waterlogged_state) =
-                    BlockStateResolver::resolve(&placed_entry, rotation, mirror)
-                {
-                    state = waterlogged_state;
-                } else {
-                    state = final_state;
-                }
-            } else {
-                state = final_state;
+                final_state = final_state.mirror(mirror).rotate(rotation);
+            } else if unrotated.is_some() {
+                final_state = state;
+            }
+
+            // vanilla default `LiquidSettings.APPLY_WATERLOGGING`: a waterloggable block placed in source water is waterlogged
+            state = final_state;
+            if crate::generation::structure::template::water_kind(BlockPlacer::get_block_state(&*chunk, &world_pos)) == 2
+                && let Some(waterlogged_state) = state.set_waterlogged(true)
+            {
+                state = waterlogged_state;
             }
 
             BlockPlacer::set_block_state(chunk, &world_pos, state);
