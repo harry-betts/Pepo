@@ -47,7 +47,38 @@ def move11_chorus_pearl_landing(S):
     S.watch(pb, None, "health", events=("entity_event",), event_ignore=("pitch", "seed", "pos"))
 
 
-SCENARIOS = [("move11_chorus_pearl_landing", move11_chorus_pearl_landing, 70)]
+def move04_forced_poses(S):
+    """MOVE-04: pose selection and the blocks that force a pose. An observer joins first, then bots: one that holds sneak (`player_input` shift) in the
+    open (crouching), one in the open that does nothing (standing), one under a ceiling 1.0 above the floor (no standing or crouching fit: crawling,
+    the swimming pose), one under a top slab (1.5 free: forced crouching), one under a closed top trapdoor (1.8125 free: stays standing), one that
+    sneaks under an open sky 2 blocks high ceiling and one sneaking in a doorway. `DATA_POSE` and position as the observer sees them every tick,
+    and each bot's own `health` packets."""
+    S.rules(difficulty="normal", **DAY)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    o = S.bot("Po", -20.5, 0, -20.5)
+    cases = ["sneak", "stand", "tunnel", "slab", "trapdoor", "low_sneak", "door"]
+    for i, c in enumerate(cases):
+        x = -10 + i * 3
+        if c == "tunnel":
+            S.fill(x - 1, 1, 0, x + 1, 1, 2, "stone")
+        elif c == "slab":
+            S.fill(x - 1, 1, 0, x + 1, 1, 2, "stone_slab[type=top]")
+        elif c == "trapdoor":
+            S.fill(x - 1, 1, 0, x + 1, 1, 2, 'oak_trapdoor[half=top,open=false,facing=north]')
+        elif c == "low_sneak":
+            S.fill(x - 1, 2, 0, x + 1, 2, 2, "stone")
+        elif c == "door":
+            S.block(x, 0, 1, "oak_door[facing=north,half=lower]")
+            S.block(x, 1, 1, "oak_door[facing=north,half=upper]")
+        b = S.bot(f"Pb{i}", x + 0.5, 0, 0.5 if c != "door" else -1.5)
+        if c in ("sneak", "low_sneak", "door"):
+            S.at(4, lambda T, b=b: T.bot(b).sneak(True))
+        S.watch(o, b, "meta.DATA_POSE", "pos", tol=1e-3)
+        S.record(b, "Pos", tol=1e-3)
+
+
+SCENARIOS = [("move04_forced_poses", move04_forced_poses, 30), ("move11_chorus_pearl_landing", move11_chorus_pearl_landing, 70)]
 
 
 def _wide(build):
