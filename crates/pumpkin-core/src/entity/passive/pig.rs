@@ -154,6 +154,10 @@ impl Animal for PigEntity {
 }
 
 impl Mob for PigEntity {
+    fn mob_tick(&self, _caller: &dyn EntityBase) {
+        crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
+    }
+
     fn finalize_spawn(
         &self,
         world: &Arc<World>,
