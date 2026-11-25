@@ -283,5 +283,19 @@
   [
    "l2_srvc"
   ]
+ ],
+ "NET-03": [
+  [
+   "protocol_clientbound"
+  ],
+  [
+   "command_suggest"
+  ],
+  [
+   "l2_conn"
+  ],
+  [
+   "live_l3_conn"
+  ]
  ]
 }
