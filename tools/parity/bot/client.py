@@ -284,6 +284,10 @@ class Bot:
     def hotbar(self, slot):
         self.send("set_carried_item", W().i16(slot).bytes())
 
+    def move_vehicle(self, x, y, z, yaw=0.0, pitch=0.0, on_ground=True):
+        """ServerboundMoveVehiclePacket: the bot reports the position of the (client controlled) vehicle it rides, as the vanilla client does every tick."""
+        self.send("move_vehicle", W().f64(x).f64(y).f64(z).f32(yaw).f32(pitch).bool(on_ground).bytes())
+
     def _input(self, bit, on):
         self.input = (self.input | bit) if on else (self.input & ~bit)
         self.send("player_input", W().u8(self.input).bytes())

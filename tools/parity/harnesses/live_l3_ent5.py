@@ -301,7 +301,37 @@ def cmb15_kill_credit_message(S):
                 event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
 
 
-SCENARIOS = [("cmb15_kill_credit_message", cmb15_kill_credit_message, 145), ("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+def cmb06_riding_charge(S):
+    """CMB-06 (riding): a bot mounted on a saddled tame horse (`/ride ... mount`) holds an iron spear charge while it reports the horse's position every
+    tick (`move_vehicle`, 0.5 blocks per tick toward a 100 HP zombie 6 blocks ahead): the kinetic damage of a charge uses the mount's speed. A second bot
+    does the same on foot at the same speed. Zombie Health/HurtTime/Motion, the spears' durability (Inventory) and the horse's Pos every tick."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-16, -1, -8, 16, -1, 24, "stone")
+    BIG = P + ',NoAI:1b,Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
+    for i, mounted in enumerate((True, False)):
+        x = -5.0 + i * 10.0
+        b = S.bot(f"Rc{i}", x, 0, 0.5, yaw=0)
+        n = bn(S, b)
+        z = S.summon("zombie", x, 0, 8.5, BIG, label=f"rz{i}_{S.idx}")
+        S.cmd("item replace entity {bot:%s} weapon.mainhand with iron_spear" % n, tick=1)
+        X, Y, Z = S.abs(x, 0, 0.5)
+        if mounted:
+            h = S.summon("horse", x, 0, 0.5, 'PersistenceRequired:1b,Silent:1b,Tame:1b,NoAI:1b,Variant:0,equipment:{saddle:{id:"minecraft:saddle",count:1}}', label=f"rh_{S.idx}")
+            S.cmd("ride {bot:%s} mount %s" % (n, U(h)), tick=2)
+            S.record(h, "Pos", tol=1e-3)
+        S.at(5, lambda T, b=b: T.bot(b).use_item())
+        for k in range(1, 13):
+            if mounted:
+                S.at(5 + k, lambda T, b=b, k=k, X=X, Y=Y, Z=Z: T.bot(b).move_vehicle(X, Y, Z + 0.5 * k, 0.0, 0.0, True))
+            else:
+                S.at(5 + k, lambda T, b=b, k=k, X=X, Y=Y, Z=Z: T.bot(b).move(x=X, y=Y, z=Z + 0.5 * k, on_ground=True))
+        S.at(32, lambda T, b=b: T.bot(b).release_use())
+        S.record(z, "Health", "HurtTime", "Motion", tol=1e-6)
+        S.record(b, "Inventory", "foodLevel", tol=1e-6)
+
+
+SCENARIOS = [("cmb06_riding_charge", cmb06_riding_charge, 45), ("cmb15_kill_credit_message", cmb15_kill_credit_message, 145), ("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
              ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
 
 
