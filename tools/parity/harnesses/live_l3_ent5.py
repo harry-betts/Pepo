@@ -308,7 +308,7 @@ def cmb06_riding_charge(S):
     S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
     S.extent = (-32, -32, 32, 32)
     S.fill(-16, -1, -8, 16, -1, 24, "stone")
-    BIG = P + ',NoAI:1b,Health:100f,attributes:[{id:"minecraft:max_health",base:100d}]'
+    BIG = P + ',NoAI:1b,Health:100f,attributes:[{id:"minecraft:max_health",base:100d}],equipment:{head:{id:"minecraft:stone",count:1}}'   # a helmet: no random sun burn
     for i, mounted in enumerate((True, False)):
         x = -5.0 + i * 10.0
         b = S.bot(f"Rc{i}", x, 0, 0.5, yaw=0)
