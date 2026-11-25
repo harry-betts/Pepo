@@ -120,7 +120,7 @@ def mob26g_breed_farm(S):
 
 def mob26h_raid_response(S):
     """MOB-26h: raid response. A villager with a preset home (bed 12 blocks away) stands beside a NoAI pillager (a raider); a creative bot rings the bell
-    (`use_item_on`) at tick 5: the raider gets the Glowing effect (`active_effects`, `ever`), the villager records `hear_bell_time`, and after 200 ticks the number of
+    (`use_item_on`) at tick 5: the raider gets the Glowing effect (count of glowing raiders at tick 70, exact), the villager records `hear_bell_time`, and after 400 ticks the number of
     villagers within 3 blocks of the bed (they run home, tolerance 1: random walk speed) is stored; a control villager 40 blocks away (outside the 32 block
     bell range) keeps its schedule (it is not near the bed: count of villagers near the second bed 0)."""
     S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
@@ -142,11 +142,12 @@ def mob26h_raid_response(S):
     S.at(5, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=2, cursor=(0.5, 0.5, 0.0))))
     S.record(pil, "active_effects", mode="ever")
     S.record(v, "Brain.memories.minecraft:hear_bell_time", mode="ever")
-    _count(S, 200, 0, 1.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(12.5, 3.5))
-    _count(S, 200, 1, 0.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(-40.0, 3.5))
+    _count(S, 70, 0, 0.0, '@e[type=pillager,distance=..20,x={x0},y={y0},z={z0},nbt={active_effects:[{id:"minecraft:glowing"}]}]', at=(8.5, 3.5))
+    _count(S, 400, 1, 1.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(12.5, 3.5))
+    _count(S, 400, 2, 0.0, "@e[type=villager,distance=..4,x={x0},y={y0},z={z0}]", at=(-40.0, 3.5))
 
 
-SCENARIOS = [("mob26h_raid_response", mob26h_raid_response, 210), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+SCENARIOS = [("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
              ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
 
 
