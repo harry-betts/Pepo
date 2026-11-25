@@ -295,6 +295,8 @@ pub struct World {
     tick_spawns: std::sync::Mutex<Vec<(u64, i32)>>,
     active_chunk_tracker: std::sync::Mutex<ActiveChunkTracker>,
     pub forced_chunks: std::sync::Mutex<FxHashSet<Vector2<i32>>>,
+    /// Chunks that entities keep ticking with a temporary ticket (flying ender pearls, vanilla `TicketType.ENDER_PEARL`), with their holder count.
+    entity_ticket_chunks: std::sync::Mutex<FxHashMap<Vector2<i32>, u32>>,
     /// Block entities indexed by chunk, so ticking only visits the currently
     /// active chunks instead of scanning every loaded block entity each tick.
     pub block_entities: DashMap<Vector2<i32>, FxHashMap<BlockPos, Arc<dyn BlockEntity>>>,
@@ -511,6 +513,7 @@ impl World {
             tick_spawns: std::sync::Mutex::new(Vec::new()),
             active_chunk_tracker: std::sync::Mutex::new(ActiveChunkTracker::default()),
             forced_chunks: std::sync::Mutex::new(forced_chunks.clone()),
+            entity_ticket_chunks: std::sync::Mutex::new(FxHashMap::default()),
             server,
             block_entities: DashMap::new(),
             block_entity_order: DashMap::new(),
@@ -711,16 +714,54 @@ impl World {
         }
     }
 
+    /// Keeps the (2 * radius + 1)^2 chunks around `center` entity ticking until `remove_entity_ticket_area` (ender pearl tickets).
+    pub fn add_entity_ticket_area(&self, center: Vector2<i32>, radius: i32) {
+        let mut chunks = self
+            .entity_ticket_chunks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for dx in -radius..=radius {
+            for dz in -radius..=radius {
+                *chunks.entry(center.add_raw(dx, dz)).or_insert(0) += 1;
+            }
+        }
+    }
+
+    pub fn remove_entity_ticket_area(&self, center: Vector2<i32>, radius: i32) {
+        let mut chunks = self
+            .entity_ticket_chunks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for dx in -radius..=radius {
+            for dz in -radius..=radius {
+                let pos = center.add_raw(dx, dz);
+                if let Some(count) = chunks.get_mut(&pos) {
+                    *count -= 1;
+                    if *count == 0 {
+                        chunks.remove(&pos);
+                    }
+                }
+            }
+        }
+    }
+
     pub fn update_active_chunks(&self) {
         let sim_dist = self.server.upgrade().map_or(10, |s| {
             s.advanced_config.networking.java.simulation_distance.get()
         }) as i32;
         let players = self.players.load();
-        let forced_chunks = self
+        let mut forced_chunks = self
             .forced_chunks
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
+        forced_chunks.extend(
+            self.entity_ticket_chunks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .keys()
+                .copied(),
+        );
         let mut tracker = self
             .active_chunk_tracker
             .lock()
@@ -2845,7 +2886,28 @@ impl World {
         // Batch these cheap lookups and atomic increments to avoid waking Rayon
         // workers for tiny tasks every tick, while retaining parallelism for large sets.
         let loaded_chunks = self.level.loaded_chunks.clone();
-        let active_chunks_vec: Vec<_> = active_chunks.iter().copied().collect();
+        // vanilla `ServerChunkCache.tickChunks`: only chunks with a non-spectator player within 128 blocks of the chunk's middle
+        // (`anyPlayerCloseEnoughForSpawning`) gain inhabited time, a force-loaded chunk nobody is near does not
+        let near_players: Vec<(f64, f64)> = self
+            .players
+            .load()
+            .iter()
+            .filter(|player| !player.is_spectator())
+            .map(|player| {
+                let pos = player.get_entity().pos.load();
+                (pos.x, pos.z)
+            })
+            .collect();
+        let active_chunks_vec: Vec<_> = active_chunks
+            .iter()
+            .copied()
+            .filter(|pos| {
+                let (mx, mz) = (f64::from(pos.x * 16 + 8), f64::from(pos.y * 16 + 8));
+                near_players
+                    .iter()
+                    .any(|(x, z)| (x - mx) * (x - mx) + (z - mz) * (z - mz) < 16384.0)
+            })
+            .collect();
         active_chunks_vec
             .par_iter()
             .with_min_len(INHABITED_TIME_BATCH_SIZE)

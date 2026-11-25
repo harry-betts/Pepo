@@ -1,9 +1,14 @@
 use crate::entity::mob::spawn::{EntitySpawnReason, finalize_spawn};
 use crate::entity::projectile::owner::ProjectileOwner;
-use std::sync::atomic::AtomicBool;
+use pumpkin_util::math::vector2::Vector2;
+use pumpkin_world::chunk_system::ChunkLoading;
+use pumpkin_world::level::Level;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::entity::projectile::ProjectileHit;
 use crate::{
+    world::World,
     entity::{
         Entity, EntityBase, EntityType, mob::endermite::EndermiteEntity,
         projectile::ThrownItemEntity,
@@ -19,9 +24,42 @@ use pumpkin_util::math::vector3::Vector3;
 const GRAVITY: f64 = 0.03;
 const PARTICLE_COUNT: i32 = 32;
 const ENDERMITE_SPAWN_CHANCE: f32 = 0.05;
+/// Vanilla `TicketType.ENDER_PEARL` timeout (ticks); `ServerPlayer.registerAndUpdateEnderPearlTicket` returns `timeout - 1`.
+const PEARL_TICKET_TIMEOUT: i64 = 40;
+/// Vanilla `placeEnderPearlTicket`: `addTicketWithRadius(ENDER_PEARL, chunk, 2)`.
+const PEARL_TICKET_RADIUS: u8 = 2;
+
+/// A radius 2 chunk ticket of a flying pearl (vanilla `ENDER_PEARL` ticket, 40 ticks). Released with the pearl.
+struct PearlTicket {
+    world: Arc<World>,
+    level: Arc<Level>,
+    pos: Vector2<i32>,
+    level_value: i8,
+    placed_at: i64,
+}
+
+impl Drop for PearlTicket {
+    fn drop(&mut self) {
+        let mut loading = self
+            .level
+            .chunk_loading
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        loading.remove_ticket(self.pos, self.level_value);
+        loading.send_change();
+        drop(loading);
+        self.world
+            .remove_entity_ticket_area(self.pos, i32::from(PEARL_TICKET_RADIUS));
+    }
+}
 
 pub struct EnderPearlEntity {
     pub thrown: ThrownItemEntity,
+    /// Vanilla `ThrownEnderpearl.ticketTimer`.
+    ticket_timer: AtomicI64,
+    /// Ticks this pearl has run, the clock of the ticket timeouts.
+    ticks: AtomicI64,
+    tickets: Mutex<Vec<PearlTicket>>,
 }
 
 impl EnderPearlEntity {
@@ -36,13 +74,74 @@ impl EnderPearlEntity {
             gravity: GRAVITY,
         };
 
-        Self { thrown }
+        Self::with_thrown(thrown)
+    }
+
+    fn with_thrown(thrown: ThrownItemEntity) -> Self {
+        Self {
+            thrown,
+            ticket_timer: AtomicI64::new(0),
+            ticks: AtomicI64::new(0),
+            tickets: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// Vanilla `ThrownEnderpearl.tick` (end): a pearl owned by a player keeps the chunks around it loaded. A ticket is
+    /// (re)placed when the timer ran out or the pearl entered another chunk, so a pearl flying through unloaded
+    /// chunks, or whose owner went away, keeps flying (`ServerPlayer.registerAndUpdateEnderPearlTicket`).
+    fn update_chunk_tickets(&self, chunk_before: Vector2<i32>) {
+        let entity = self.get_entity();
+        let now = self.ticks.fetch_add(1, Ordering::Relaxed) + 1;
+        // expired tickets (vanilla purges them after the 40 tick timeout)
+        self.tickets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|t| now - t.placed_at < PEARL_TICKET_TIMEOUT);
+        if entity.is_removed() {
+            return;
+        }
+        let timer = self.ticket_timer.fetch_sub(1, Ordering::Relaxed) - 1;
+        let chunk_now = entity.chunk_pos.load();
+        if timer > 0 && chunk_now == chunk_before {
+            return;
+        }
+        if self
+            .get_owner_entity()
+            .is_none_or(|owner| owner.get_player().is_none())
+        {
+            return;
+        }
+        let world = entity.world.load_full();
+        let level = world.level.clone();
+        let level_value = ChunkLoading::get_level_from_simulation_distance(PEARL_TICKET_RADIUS);
+        {
+            let mut loading = level
+                .chunk_loading
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            loading.add_ticket(chunk_now, level_value);
+            loading.send_change();
+        }
+        // the ring of radius 2 around the pearl keeps ticking entities (vanilla ticket level 31 - 2)
+        world.add_entity_ticket_area(chunk_now, i32::from(PEARL_TICKET_RADIUS));
+        self.tickets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(PearlTicket {
+                world,
+                level,
+                pos: chunk_now,
+                level_value,
+                placed_at: now,
+            });
+        self.ticket_timer
+            .store(PEARL_TICKET_TIMEOUT - 1, Ordering::Relaxed);
     }
 
     pub fn new_shot(entity: Entity, shooter: &Entity) -> Self {
         let thrown = ThrownItemEntity::new(entity, shooter, GRAVITY);
         thrown.entity.set_velocity(Vector3::new(0.0, 0.1, 0.0));
-        Self { thrown }
+        Self::with_thrown(thrown)
     }
 }
 
@@ -56,7 +155,9 @@ impl EntityBase for EnderPearlEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        let chunk_before = self.get_entity().chunk_pos.load();
         self.thrown.process_tick(caller);
+        self.update_chunk_tickets(chunk_before);
     }
 
     fn get_entity(&self) -> &Entity {

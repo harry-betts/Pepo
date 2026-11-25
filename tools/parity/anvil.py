@@ -256,3 +256,84 @@ def canon(v):
     if isinstance(v, dict): return "{" + ",".join(f"{k}:{canon(x)}" for k, x in sorted(v.items())) + "}"
     if isinstance(v, list): return "[" + ",".join(canon(x) for x in v) + "]"
     return repr(v)
+
+
+# ------------------------------------------------------------------------------------------------ region writer / patcher
+def _decompress(comp, raw):
+    if comp == 2:
+        return zlib.decompress(raw)
+    if comp == 1:
+        return gzip.decompress(raw)
+    if comp == 3:
+        return raw
+    if comp == 4:
+        try:
+            import lz4.frame
+            return lz4.frame.decompress(raw)
+        except ImportError:
+            return _lz4_frame_decompress(raw)
+    raise ValueError(f"compression {comp}")
+
+
+def read_region_payloads(path):
+    """-> {(chunk_x, chunk_z): (timestamp, uncompressed NBT bytes)} of a region file (external .mcc chunks are not supported)."""
+    path = Path(path)
+    data = path.read_bytes()
+    parts = path.stem.split(".")
+    rx, rz = int(parts[1]), int(parts[2])
+    out = {}
+    for i in range(1024):
+        loc = struct.unpack_from(">I", data, i * 4)[0]
+        off, cnt = loc >> 8, loc & 0xFF
+        if off == 0 or cnt == 0:
+            continue
+        pos = off * 4096
+        length = struct.unpack_from(">I", data, pos)[0]
+        comp = data[pos + 4]
+        if comp & 128:
+            raise ValueError("external chunk (.mcc) not supported")
+        ts = struct.unpack_from(">I", data, 4096 + i * 4)[0]
+        out[(rx * 32 + (i % 32), rz * 32 + (i // 32))] = (ts, _decompress(comp, data[pos + 5:pos + 4 + length]))
+    return out
+
+
+def write_region(path, chunks):
+    """Write {(chunk_x, chunk_z): (timestamp, NBT bytes)} as a zlib-compressed anvil region file."""
+    path = Path(path)
+    parts = path.stem.split(".")
+    rx, rz = int(parts[1]), int(parts[2])
+    header = bytearray(8192)
+    body = bytearray()
+    for (cx, cz), (ts, payload) in sorted(chunks.items()):
+        i = (cx - rx * 32) + (cz - rz * 32) * 32
+        comp = zlib.compress(payload, 6)
+        rec = struct.pack(">IB", len(comp) + 1, 2) + comp
+        rec += b"\0" * (-len(rec) % 4096)
+        struct.pack_into(">I", header, i * 4, ((2 + len(body) // 4096) << 8) | (len(rec) // 4096))
+        struct.pack_into(">I", header, 4096 + i * 4, ts)
+        body += rec
+    path.write_bytes(bytes(header) + bytes(body))
+
+
+def patch_chunks(region_dir, edits):
+    """edits: {(chunk_x, chunk_z): fn(tagged_root)} applied (nbt.py tagged values: compounds are dicts name -> (tag, value)) to every
+    listed chunk found in the region files of `region_dir`; the files are rewritten (zlib). -> set of (cx, cz) patched."""
+    import nbt
+    done = set()
+    by_region = {}
+    for (cx, cz), fn in edits.items():
+        by_region.setdefault((cx >> 5, cz >> 5), {})[(cx, cz)] = fn
+    for (rx, rz), fns in by_region.items():
+        f = Path(region_dir) / f"r.{rx}.{rz}.mca"
+        if not f.exists():
+            continue
+        chunks = read_region_payloads(f)
+        for key, fn in fns.items():
+            if key in chunks:
+                ts, raw = chunks[key]
+                name, root = nbt.read_named(raw)
+                fn(root)
+                chunks[key] = (ts, nbt.write(root, name))
+                done.add(key)
+        write_region(f, chunks)
+    return done

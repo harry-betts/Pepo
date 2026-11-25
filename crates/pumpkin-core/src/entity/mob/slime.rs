@@ -94,7 +94,7 @@ impl SlimeEntity {
     pub fn set_size(&self, size: i32, update_health: bool) {
         let actual_size = size.clamp(1, 127);
         let entity = &self.entity.living_entity.entity;
-        entity.data.store(actual_size, Ordering::Relaxed);
+        // vanilla sends `data` 0 in the add_entity packet of a slime (the size travels in the entity metadata)
 
         // Update attributes
         {

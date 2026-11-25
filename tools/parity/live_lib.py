@@ -36,6 +36,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "bot"))
 import etrace_lib as et  # noqa: E402
+import importlib.util as _ilu  # noqa: E402
+
+
+def _tool(name):
+    """tools/parity/<name>.py by path (harnesses/anvil.py is a harness and shadows it when the harness directory comes first on sys.path)."""
+    spec = _ilu.spec_from_file_location("parity_" + name, Path(__file__).resolve().parent / f"{name}.py")
+    m = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+nbt = _tool("nbt")
+anvil = _tool("anvil")
 import vanilla_world  # noqa: E402
 from client import Bot  # noqa: E402
 from proto import W, hyphen, offline_uuid  # noqa: E402
@@ -139,6 +152,7 @@ class Scenario:
         self.extent = (-32, -32, 32, 32)      # force-loaded rectangle around the origin (blocks)
         self.drop_foreign_events = False      # True: events about entities unknown to this scenario ("?<id>": another scenario's mobs/bots that
                                               # Pumpkin broadcasts per chunk column, D46) are not compared
+        self.inhabited = None                 # chunk `InhabitedTime` preset (ticks) in every chunk of the extent; needs module.PRESET (see `_prepare_world`)
         self.near_any = False                 # True: every entity a bot sees gets a `<type>#<n>` label (bot teleported far from the origin / into another dimension)
 
     # coordinates are relative to the scenario origin (ox, Y0, oz)
@@ -316,8 +330,12 @@ def _level_data_version(level_dat):
 class VanillaDriver:
     side = "vanilla"
 
-    def __init__(self, root, packs=None, props=None):
+    def __init__(self, root, packs=None, props=None, files=None):
         packs = packs or {}
+        for rel, data in (files or {}).items():     # module.world_files(scens): world files written before the first boot (relative to the world folder)
+            f = Path(root) / "world" / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(data)
         for name, files in packs.items():           # module.DATAPACKS = {name: {relative path: text}}, same pack on both sides
             for rel, text in files.items():
                 f = Path(root) / "world" / "datapacks" / name / rel
@@ -438,29 +456,35 @@ class VanillaDriver:
 class PumpkinDriver:
     side = "pumpkin"
 
-    def __init__(self, root, vanilla_root, probe, packs=None, env=None):
+    def __init__(self, root, vanilla_root, probe, packs=None, env=None, reuse=False, files=None):
         root = Path(root)
         self.root = root
-        shutil.rmtree(root, ignore_errors=True)
-        root.mkdir(parents=True)
-        for name, files in (packs or {}).items():
-            for rel, text in files.items():
-                f = root / "datapacks" / name / rel
+        if not reuse:             # reuse=True: boot again on the world folder of an earlier driver (preset fixture, `_prepare_world`)
+            shutil.rmtree(root, ignore_errors=True)
+            root.mkdir(parents=True)
+            for name, files in (packs or {}).items():
+                for rel, text in files.items():
+                    f = root / "datapacks" / name / rel
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_text(text)
+            shutil.copy(vanilla_root / "world" / "level.dat", root / "level.dat")
+            shutil.copytree(vanilla_root / "world" / "data", root / "data")
+            for rel, data in (files or {}).items():
+                f = root / rel
                 f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text(text)
-        shutil.copy(vanilla_root / "world" / "level.dat", root / "level.dat")
-        shutil.copytree(vanilla_root / "world" / "data", root / "data")
+                f.write_bytes(data)
         # the vanilla world is copied AFTER its run: its saved scoreboard (teams, objectives), maps, boss bars, scheduled
         # events, command storage and raids are the END state of the vanilla run (net07: team `tv` already existed on
         # Pumpkin, so `team add tv` failed and sent nothing; map ids started after vanilla's). Keep only the seed data.
         dd = root / "data" / "minecraft"
-        for rel in ("scoreboard.dat", "custom_boss_events.dat", "scheduled_events.dat", "stopwatches.dat", "raids.dat",
-                    "raids_end.dat", "wandering_trader.dat", "random_sequences.dat"):
+        for rel in (() if reuse else ("scoreboard.dat", "custom_boss_events.dat", "scheduled_events.dat", "stopwatches.dat", "raids.dat",
+                    "raids_end.dat", "wandering_trader.dat", "random_sequences.dat")):
             (dd / rel).unlink(missing_ok=True)
-        shutil.rmtree(dd / "maps", ignore_errors=True)
-        shutil.rmtree(dd / "command_storage", ignore_errors=True)
-        for f in dd.glob("command_storage_*.dat"):
-            f.unlink()
+        if not reuse:
+            shutil.rmtree(dd / "maps", ignore_errors=True)
+            shutil.rmtree(dd / "command_storage", ignore_errors=True)
+            for f in dd.glob("command_storage_*.dat"):
+                f.unlink()
         self.port = _free_port()
         env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED), **(env or {}))   # module.PUMPKIN_ENV: extra settings read by the live probe
         self.err = open(root.parent / (root.name + ".stderr"), "w")
@@ -484,7 +508,10 @@ class PumpkinDriver:
         self.p.stdin.flush()
         out = []
         while True:
-            line = self.q.get(timeout=300)
+            try:
+                line = self.q.get(timeout=300)
+            except queue.Empty:
+                raise RuntimeError(f"pumpkin probe gave no answer to `{text}` in 300 s (alive={self.p.poll() is None}); last output: {out[-8:]}") from None
             if line.startswith("\x01DONE"):
                 return out
             out.append(line.rstrip("\n"))
@@ -582,7 +609,10 @@ class Run:
                     chunks.add((cx, cz))
         if d.side == "pumpkin":
             for cx, cz in sorted(chunks):
-                d.op(f"chunk {cx} {cz}")
+                try:
+                    d.op(f"chunk {cx} {cz}")
+                except queue.Empty:
+                    raise RuntimeError(f"pumpkin: no answer to `chunk {cx} {cz}` (the chunk does not load: a patched or unreadable region file?)") from None
         for s in self.scens:
             x0, z0, x1, z1 = s.extent
             d.cmd(f"forceload add {s.ox + x0} {s.oz + z0} {s.ox + x1} {s.oz + z1}")
@@ -1197,14 +1227,72 @@ def _load_cache(cache):
     return V
 
 
+# ------------------------------------------------------------------------------------------------ preset world fixture
+def scenario_chunks(s):
+    """Chunk coordinates of a scenario's force-loaded extent."""
+    x0, z0, x1, z1 = s.extent
+    return {(cx, cz) for cx in range((s.ox + x0) >> 4, ((s.ox + x1) >> 4) + 1) for cz in range((s.oz + z0) >> 4, ((s.oz + z1) >> 4) + 1)}
+
+
+def _patch_world(level_dat, region_dir, scens, preset):
+    """Patch `Data.Time` of level.dat (preset["time"]) and the `InhabitedTime` of the chunks of every scenario that sets `inhabited`."""
+    if "time" in preset:
+        name, root = nbt.read_gzip(level_dat)
+        nbt.put_long(nbt.find(root, "Data"), "Time", preset["time"])
+        nbt.write_gzip(level_dat, root, name)
+    edits = {}
+    for s in scens:
+        if s.inhabited is not None:
+            for c in scenario_chunks(s):
+                edits[c] = lambda root, v=s.inhabited: nbt.put_long(root, "InhabitedTime", v)
+    missing = set(edits) - anvil.patch_chunks(region_dir, edits) if edits else set()
+    if missing:
+        raise RuntimeError(f"preset world: {len(missing)} chunks were not saved by the first boot, e.g. {sorted(missing)[:3]}")
+
+
+def _prepare_vanilla(drv, scens, vroot, preset):
+    """First boot done (`drv`): load and save the scenario chunks, stop, patch the files. The caller boots the server again."""
+    for s in scens:
+        x0, z0, x1, z1 = s.extent
+        drv.cmd(f"forceload add {s.ox + x0} {s.oz + z0} {s.ox + x1} {s.oz + z1}")
+    for cx, cz in sorted(set().union(*(scenario_chunks(s) for s in scens))):
+        end = time.time() + 300
+        while time.time() < end:
+            drv.srv.cmd(f"execute if loaded {cx * 16} 64 {cz * 16}")
+            if "Test passed" in drv.srv.wait_for("Test ", 60):
+                break
+            time.sleep(0.02)
+    drv.srv.cmd("save-all flush")
+    drv.srv.wait_for("Saved the game", 300)
+    drv.close()
+    _patch_world(vroot / "world" / "level.dat", vroot / "world" / "dimensions" / "minecraft" / "overworld" / "region", scens, preset)
+
+
+def _prepare_pumpkin(root, vroot, probe, scens, preset, packs, env, files=None):
+    """Boot Pumpkin once on a copy of the (patched) vanilla level.dat, load and save the scenario chunks, stop, patch the files."""
+    d = PumpkinDriver(root, vroot, probe, packs, env, files=files)
+    try:
+        for c in sorted(set().union(*(scenario_chunks(s) for s in scens))):
+            d.op(f"chunk {c[0]} {c[1]}")
+        d.step(5)
+    finally:
+        d.close()
+    _patch_world(root / "level.dat", root / "dimensions" / "minecraft" / "overworld" / "region", scens, preset)
+
+
 def _run_group(lab, module, scens, fresh):
     """One vanilla server run (cached by scenario sources) and one Pumpkin run for scenarios sharing world rules."""
     key = lab.sha(lab.jar_id(), _source_key(module), json.dumps([(s.idx, s.name, s.ticks) for s in scens]))[:16]
+    wfiles = module.world_files(scens) if hasattr(module, "world_files") else None    # world files both servers get before their first boot (ENTITY-16 data fixing)
     vroot = lab.LOCAL / "worlds" / f"vanilla-live-{key}"
     cache = vroot / "live.json"
     if not cache.exists() or fresh:
         shutil.rmtree(vroot, ignore_errors=True)
-        drv = VanillaDriver(vroot, getattr(module, "DATAPACKS", None), getattr(module, "SERVER_PROPS", None))
+        preset = getattr(module, "PRESET", None)
+        drv = VanillaDriver(vroot, getattr(module, "DATAPACKS", None), getattr(module, "SERVER_PROPS", None), wfiles)
+        if preset is not None:       # boot, load + save the scenario chunks, stop, patch level.dat / chunk NBT, boot again on the same world
+            _prepare_vanilla(drv, scens, vroot, preset)
+            drv = VanillaDriver(vroot, getattr(module, "DATAPACKS", None), getattr(module, "SERVER_PROPS", None))
         try:
             r = Run(drv, scens)
             r.go()
@@ -1220,9 +1308,14 @@ def _run_group(lab, module, scens, fresh):
     V = _load_cache(cache)
     pcache = lab.LOCAL / "worlds" / f"pumpkin-live-{key}.json"
     if not (os.environ.get("LIVE_REUSE_PUMPKIN") and pcache.exists()):
-        pdrv = PumpkinDriver(lab.LOCAL / "worlds" / f"pumpkin-live-{key}", vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None), getattr(module, "PUMPKIN_ENV", None))
+        proot = lab.LOCAL / "worlds" / f"pumpkin-live-{key}"
+        if getattr(module, "PRESET", None) is not None:
+            _prepare_pumpkin(proot, vroot, lab.probe_binary(), scens, module.PRESET, getattr(module, "DATAPACKS", None), getattr(module, "PUMPKIN_ENV", None),
+                             wfiles)
+        pdrv = PumpkinDriver(proot, vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None), getattr(module, "PUMPKIN_ENV", None),
+                             reuse=getattr(module, "PRESET", None) is not None, files=wfiles)
         try:
-            r = Run(pdrv, scens, id_plan=V["ids"])
+            r = Run(pdrv, scens, id_plan={} if getattr(module, "NO_ID_PLAN", False) else V["ids"])   # NO_ID_PLAN: Pumpkin allocates its own entity ids (ENTITY-01)
             r.go()
             pk, eids = r.packets()
         finally:
@@ -1276,6 +1369,11 @@ def run_corpus(lab, module, fresh=False, show=8):
             nbad += bool(bad)
         for e in excluded:
             print(f"  excluded: {e}")
+        check = getattr(module, "check_traces", None)
+        if check:        # module.check_traces(group, V, P) -> failure strings: fixture / envelope checks the per-tick compare cannot express
+            for msg in check(group, V, P):
+                print(f"  CHECK FAILED: {msg}")
+                nbad += 1
     if os.environ.get("LIVE_DUMP"):
         Path(os.environ["LIVE_DUMP"]).write_text(json.dumps(dump, default=str))
         print(f"  traces written to {os.environ['LIVE_DUMP']}")
