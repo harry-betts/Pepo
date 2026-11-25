@@ -381,7 +381,6 @@ impl DynamicLightEngine {
     }
 
     fn propagate_sky_light_decrease(&self, level: &Arc<Level>, pos: &BlockPos, removed_light: u8) {
-        let from_state = level.get_block_state(pos).to_state();
         for dir in BlockDirection::all() {
             let neighbor_pos = pos.offset(dir.to_offset());
 
@@ -403,9 +402,8 @@ impl DynamicLightEngine {
 
             let neighbor_state = level.get_block_state(&neighbor_pos).to_state();
             let opacity = neighbor_state.opacity;
-            if face_occludes(from_state, neighbor_state, dir) {
-                continue;
-            }
+            // no face-occlusion skip here: the removed light may have reached this neighbour before the occluding block was
+            // placed, so it must be darkened and re-lit from its other neighbours
 
             // Calculate what we would have given this neighbor
             let expected = if removed_light == 15
