@@ -149,7 +149,35 @@ def effx01_death_triggers_statistical(S):
     S.record(pi_, "AbsorptionAmount", mode="final", tol=12.0, reason="silverfish of 250 infested hurts at 10 percent")
 
 
-SCENARIOS = [("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+FLOORS13 = ("stone", "ice", "packed_ice", "blue_ice", "soul_sand", "honey_block", "slime_block", "sand", "mud", "snow_block", "netherrack",
+            "magma_block", "cobweb")
+
+
+def move12a_item_floors(S):
+    """MOVE-12a: item drag and ground friction per floor type (13 floors). On each of stone, ice, packed ice, blue ice, soul sand, honey block,
+    slime block, sand, mud, snow block, netherrack and magma block a row of 20 blocks lies under an item (dropped from 0.3 above, Motion 0.4
+    along +x), and one lane has a 8 block cobweb corridor the item slides through (cobweb drift). A second item per lane is dropped from 3
+    blocks onto the floor with no horizontal motion (bounce on slime). Pos of both items every tick for 22 ticks (the resting phase of an item
+    depends on its entity id (B64), so only positions are compared)."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 40, 40)
+    S.fill(-6, -1, -6, 30, -1, 40, "stone")
+    obs = S.bot("Fl", -4.5, 0, -4.5, yaw=0)
+    del obs
+    for i, fl in enumerate(FLOORS13):
+        z = i * 2.0
+        zi = int(z)
+        if fl == "cobweb":
+            S.fill(-1, 0, zi, 20, 0, zi, "air")
+            S.fill(4, 0, zi, 12, 1, zi, "cobweb")
+        else:
+            S.fill(-1, -1, zi, 20, -1, zi, fl)
+        for k, (x, y, mx) in enumerate(((0.5, 0.3, 0.4), (16.5, 3.0, 0.0))):
+            h = S.summon("item", x, y, z + 0.5, 'Item:{id:"minecraft:stone",count:1},Motion:[%sd,0.0d,0.0d],PickupDelay:32767s' % mx, label=f"fl_{fl}_{k}_{S.idx}")
+            S.record(h, "Pos", tol=1e-9)
+
+
+SCENARIOS = [("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
