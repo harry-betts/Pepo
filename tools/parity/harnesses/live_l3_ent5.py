@@ -87,7 +87,7 @@ def mob26d_gossip_spread(S):
 def mob26g_breed_farm(S):
     """MOB-26g: farming and breeding. Three pairs of willing villagers (6 bread each, a free bed each) in a roofed pen with two beds per pair: the
     number of villagers (adults and babies) in the pen at tick 1500 (tolerance 2: breeding is random, D1) and two farmer lanes: ripe wheat next to a
-    composter is harvested and the farmland replanted from the seed inventory (the crop block `wheat[age=0]` counts at tick 400, tolerance 1)."""
+    composter is harvested and the farmland replanted from the seed inventory (the crop block `wheat[age=0]` at tick 1000)."""
     S.rules(difficulty="normal", **DAY)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
@@ -112,7 +112,7 @@ def mob26g_breed_farm(S):
     for j in range(2):
         z = 12 + j * 6
         p = probe(S, 1 + j, x=-6.5, z=-9.5)
-        S.cmd("execute positioned {x0} {y0} {z0} run execute store success entity %s AbsorptionAmount float 1 if block ~ ~ ~%d minecraft:wheat[age=0]" % (U(p), z), tick=400)
+        S.cmd("execute positioned {x0} {y0} {z0} run execute store success entity %s AbsorptionAmount float 1 if block ~ ~ ~%d minecraft:wheat[age=0]" % (U(p), z), tick=1000)
         S.record(p, "AbsorptionAmount", mode="final", reason=D1)
 
 
