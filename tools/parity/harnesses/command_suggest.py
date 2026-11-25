@@ -18,7 +18,8 @@ ORACLE = "CommandSuggestOracle"
 PROBE = "command_suggest"
 
 # Documented exclusion set (same unregistered commands as command_parse); see DEVIATIONS.md.
-EXCLUSION_NOTE = command_parse.EXCLUSION_NOTE
+EXCLUSION_NOTE = (command_parse.EXCLUSION_NOTE + "; D131: oracle-stub limits for `recipe give|take @s <partial>` (no isSpecial recipes in the stub), "
+                  "`execute if|unless predicate foo:bar ` (no data pack predicate registry) and D32 `gamerule <partial>` (max_minecart_speed feature flag)")
 
 
 UNAVAILABLE_NOTE = ("suggestion providers that read ServerLevel/registry access/advancements/functions/loot tables of a running server; "
@@ -39,8 +40,18 @@ def root_list(case):
     return " " not in line or re.search(r"(^| )run [^ ]*$", line) is not None
 
 
+# Narrow documented exclusions (DEVIATIONS D131, D132), counted in every run: the oracle stub's recipe manager lacks the 24 isSpecial recipes
+# and its predicate registry parse; `max_minecart_speed` is only a feature-flagged rule of the all-flags oracle (D32).
+# The live equivalents (`live_l1_extra3` `cmd03c_recipe_predicate_suggestions`, CMD-03c) compare these against a real vanilla server.
+
+
+def stub_limited(case):
+    import re
+    return re.fullmatch(r"(recipe (give|take) @s( \S*)?|execute (if|unless) predicate foo:bar |gamerule( \S*)?)", case.lstrip("/")) is not None
+
+
 def excluded(case):
-    return command_parse.excluded(case) or root_list(case) or case.startswith("test ")
+    return command_parse.excluded(case) or root_list(case) or case.startswith("test ") or stub_limited(case)
 
 
 BLOCK_PREFIXES = ["setblock ~ ~ ~ ", "execute if block ~ ~ ~ ", "fill ~ ~ ~ ~ ~ ~ ", "fill ~ ~ ~ ~ ~ ~ stone replace ",

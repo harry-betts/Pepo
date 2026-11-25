@@ -238,5 +238,20 @@
    "l2_pers",
    "PERS-02"
   ]
+ ],
+ "GAME-02a": [
+  "command_tree"
+ ],
+ "GAME-02c": [
+  "command_suggest"
+ ],
+ "CMD-09b": [
+  "command_suggest"
+ ],
+ "BIOM-02e": [
+  "random_tick_world"
+ ],
+ "BIOM-02g": [
+  "random_tick_world"
  ]
 }
