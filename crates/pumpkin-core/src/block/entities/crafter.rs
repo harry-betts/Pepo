@@ -31,6 +31,10 @@ impl BlockEntity for CrafterBlockEntity {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         sync_write_items_to_nbt(items.as_slice(), nbt);
+        // Vanilla saves `Items` as an empty list when the crafter holds nothing.
+        if nbt.get_list("Items").is_none() {
+            nbt.put_list("Items", Vec::new());
+        }
         nbt.put_int(
             "crafting_ticks_remaining",
             self.crafting_ticks_remaining.load(Ordering::Relaxed),
