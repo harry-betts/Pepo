@@ -645,7 +645,10 @@ def cmd08_permission_levels(S):
             event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
                          ("commands.deop.success", "D113: Pumpkin always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
                          ("commands.tick.step.success", "D58: the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick"),
-                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)")])
+                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)"),
+                         ('"content": "/', "D134: vanilla's /help sends one usage line per command"),
+                         ("---------------- ", "D134: Pumpkin's /help is one paginated component"),
+                         ("disguised_chat", "D135: NBT key order of the sender name component")])
     S.ticks_override = t + 4
 
 

@@ -597,7 +597,10 @@ impl<S: CommandSource> CommandDispatcher<S> {
             let start = i.saturating_sub(10);
 
             let command_snippet = &context.input[start..i];
-            error_text = error_text.add_text(command_snippet.to_owned());
+            // vanilla appends the snippet only when it is not empty (no empty text element)
+            if !command_snippet.is_empty() {
+                error_text = error_text.add_text(command_snippet.to_owned());
+            }
 
             if i < context.input.len() {
                 let errored_part = &context.input[i..];
