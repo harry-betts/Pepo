@@ -262,7 +262,10 @@ def entity17_follow_teleport(S):
     stray = S.summon("wolf", 0.5, 0, -3.5, "PersistenceRequired:1b,Silent:1b")
     S.at(5, lambda T: T.bot(bot).move(x=S.abs(10.5, 0, 0.5)[0], y=S.abs(0, 0, 0)[1], z=S.abs(0, 0, 0.5)[2]))
     S.at(40, lambda T: T.bot(bot).move(x=S.abs(40.5, 0, 0.5)[0], y=S.abs(0, 0, 0)[1], z=S.abs(0, 0, 0.5)[2]))
-    S.record(foll, "Pos", mode="final", tol=7.0, reason="D1: wolf follows the owner by pathing, random landing point of the teleport")
+    pr = probe(S, 0, x=-6.5, z=-8.5)
+    # the follower must be within 10 blocks of the owner's final spot (teleport beside it), the sitting one stays far
+    S.cmd("execute positioned {x0} {y0} {z0} positioned ~40.5 ~ ~0.5 run execute store result entity %s AbsorptionAmount float 1 if entity @e[type=wolf,distance=..10,nbt={Sitting:0b,Owner:[I;%s]}]" % (U(pr), _ints(bot)), tick=85)
+    S.record(pr, "AbsorptionAmount", mode="final")
     S.record(sit, "Pos", "Sitting", tol=1e-3)
     S.record(foll, "Sitting", "Owner", tol=1e-3)
 
@@ -292,7 +295,49 @@ def entity11_hit_effects(S):
         S.record(a, "Pos", tol=1e-5)
 
 
-SCENARIOS = [("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def mob26_schedule_envelope(S):
+    """MOB-26b/26j (statistical envelope): the villager schedule. Three farmers (VillagerData farmer level 1, Xp 1: profession locked) each with a
+    bed, a composter (job site) and a bell (meeting point) 6 to 10 blocks apart, memories home / job_site / meeting_point preset in `Brain.memories`.
+    The time is set to 6000 (work) at tick 1, to 10500 (meet) at tick 301 and to 14000 (rest) at tick 601, and at 290, 590 and 890 the
+    number of villagers within 5 blocks of the composter, within 6 blocks of the bell and in an occupied bed is stored in probe markers. The
+    exact walks are random strolls, so only these counts are compared (tolerance 1)."""
+    S.rules(difficulty="normal", time=1000, keep_inventory=True, respawn_radius=0)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-30, -1, -30, 30, -1, 30, "stone")
+    bot = S.bot("Vs", 28.5, 0, 28.5, gamemode="creative")
+    del bot
+    def pos(x, y, z):
+        X, Y, Z = S.abs(x, y, z)
+        return '{dimension:"minecraft:overworld",pos:[I;%d,%d,%d]}' % (X, Y, Z)
+    for i in range(3):
+        bx = -24 + i * 16
+        S.block(bx, 0, 0, "composter")
+        S.block(bx + 8, 0, 4, "red_bed[facing=south,part=foot]")
+        S.block(bx + 8, 0, 5, "red_bed[facing=south,part=head]")
+        S.block(bx + 4, 0, -6, "bell[attachment=floor,facing=north]")
+        mem = '"minecraft:job_site":{value:%s},"minecraft:home":{value:%s},"minecraft:meeting_point":{value:%s}' % (pos(bx, 0, 0), pos(bx + 8, 0, 4), pos(bx + 4, 0, -6))
+        S.summon("villager", bx + 2.5, 0, 2.5, 'PersistenceRequired:1b,Silent:1b,VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Xp:1,Brain:{memories:{%s}}' % mem,
+                 label=f"vs_{i}_{S.idx}")
+    S.cmd("time set 6000", tick=1)
+    S.cmd("time set 10500", tick=301)
+    S.cmd("time set 14000", tick=601)
+    k = 0
+    for t, kind in ((290, "job"), (590, "meet"), (890, "bed")):
+        for i in range(3):
+            bx = -24 + i * 16
+            pr = probe(S, k, x=-6.5, z=-20.5)
+            k += 1
+            if kind == "job":
+                expr = "positioned ~%d ~ ~ run execute store result entity %s AbsorptionAmount float 1 if entity @e[type=villager,distance=..5]" % (bx, U(pr))
+            elif kind == "meet":
+                expr = "positioned ~%d ~ ~-6 run execute store result entity %s AbsorptionAmount float 1 if entity @e[type=villager,distance=..6]" % (bx + 4, U(pr))
+            else:
+                expr = "positioned ~%d ~ ~4 run execute store result entity %s AbsorptionAmount float 1 if block ~8 ~ ~ minecraft:red_bed[occupied=true]" % (bx, U(pr))
+            S.cmd("execute positioned {x0} {y0} {z0} %s" % expr, tick=t)
+            S.record(pr, "AbsorptionAmount", mode="final", tol=1.0, reason="D1: the schedule is followed by random strolls inside the envelope")
+
+
+SCENARIOS = [("mob26_schedule_envelope", mob26_schedule_envelope, 900), ("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
