@@ -44,6 +44,17 @@ def register(add, ctx):
             nm = f"grav_{faller.split('[')[0]}_onto_{surf.split('[')[0]}" + ("_" + surf.split('[')[1].rstrip(']').replace('=', '').replace(',', '_') if '[' in surf else "")
             add(nm, build, 30)
 
+    # a falling pointed dripstone onto a small dripleaf that stands on valid support (clay): the plain `small_dripleaf` instance above sits on the
+    # test floor (stone), which a dripleaf cannot survive on, so its setup state already differs between the servers before anything falls
+    for sup in ("clay", "moss_block"):
+        def build_sd(ox, sup=sup):
+            y = Y
+            return [f"setblock {ox + 3} {y - 1} 3 {sup}", f"setblock {ox + 3} {y} 3 small_dripleaf[half=lower,facing=north]",
+                    f"setblock {ox + 3} {y + 1} 3 small_dripleaf[half=upper,facing=north]",
+                    f"setblock {ox + 3} {y + 4} 3 pointed_dripstone[vertical_direction=down,thickness=tip]"]
+        for t_ in (1, 3, 10, 30):
+            add(f"grav_pointed_dripstone_onto_small_dripleaf_on_{sup}", build_sd, t_)
+
     # falling into / through fluids with waterlogging and levels (fluid cell stays/replaced?)
     for faller in ("sand", "gravel", "white_concrete_powder", "anvil[facing=north]", "scaffolding[bottom=false]"):
         for fl in ("water[level=0]", "water[level=3]", "water[level=7]", "lava[level=0]", "lava[level=2]"):
