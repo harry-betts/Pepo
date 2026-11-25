@@ -56,9 +56,7 @@ use pumpkin_inventory::entity_equipment::EntityEquipment;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_protocol::codec::var_int::VarInt;
-use pumpkin_protocol::java::client::play::{
-    CSwingArm, CTakeItemEntity, CUpdateMobEffect,
-};
+use pumpkin_protocol::java::client::play::{CSwingArm, CTakeItemEntity, CUpdateMobEffect};
 use pumpkin_protocol::{
     codec::item_stack_seralizer::ItemStackSerializer,
     java::client::play::{CSetEquipment, MetadataSerializer},
@@ -614,7 +612,11 @@ impl LivingEntity {
         self.send_equipment_changes_inner(equipment, true);
     }
 
-    fn send_equipment_changes_inner(&self, equipment: &[(EquipmentSlot, ItemStack)], hand_swap: bool) {
+    fn send_equipment_changes_inner(
+        &self,
+        equipment: &[(EquipmentSlot, ItemStack)],
+        hand_swap: bool,
+    ) {
         if equipment.is_empty() {
             return;
         }
@@ -914,11 +916,11 @@ impl LivingEntity {
         }
         let id = "minecraft:enchantment.soul_speed/feet";
         let pos = self.entity.pos.load();
-        let below = self
-            .entity
-            .world
-            .load()
-            .get_block(&BlockPos::floored(pos.x, pos.y - 0.500_01, pos.z));
+        let below =
+            self.entity
+                .world
+                .load()
+                .get_block(&BlockPos::floored(pos.x, pos.y - 0.500_01, pos.z));
         let on_block = below == &Block::SOUL_SAND || below == &Block::SOUL_SOIL;
         let on_ground = self.entity.on_ground.load(Ordering::Relaxed);
         let active = self
@@ -1774,6 +1776,45 @@ impl LivingEntity {
         self.sync_effect_particles();
     }
 
+    /// The `ClientboundUpdateMobEffectPacket` of vanilla `ServerPlayer.onEffectUpdated` (only the affected player gets it).
+    fn send_effect_to_player(&self, effect: &Effect) {
+        let mut flag: i8 = 0;
+        if effect.ambient {
+            flag |= 1;
+        }
+        if effect.show_particles {
+            flag |= 2;
+        }
+        if effect.show_icon {
+            flag |= 4;
+        }
+        let je_packet = CUpdateMobEffect::new(
+            self.entity.entity_id.into(),
+            VarInt(i32::from(effect.effect_type.id)),
+            effect.amplifier.into(),
+            effect.duration.into(),
+            flag,
+        );
+        let be_packet = pumpkin_protocol::bedrock::client::CMobEffect {
+            target_runtime_id: VarULong(self.entity.entity_id as u64),
+            event_id: pumpkin_protocol::bedrock::client::CMobEffect::EVENT_ADD,
+            effect_id: VarInt(effect.effect_type.to_bedrock_id()),
+            effect_amplifier: VarInt(i32::from(effect.amplifier)),
+            show_particles: effect.show_particles,
+            effect_duration_ticks: VarInt(effect.duration),
+            tick: VarULong(0),
+            ambient: effect.ambient,
+        };
+        if let Some(player) = self
+            .entity
+            .world
+            .load()
+            .get_player_by_uuid(self.entity.entity_uuid)
+        {
+            player.try_enqueue_packet_editioned(&je_packet, &be_packet);
+        }
+    }
+
     fn sync_effect_particles(&self) {
         let effects = self
             .active_effects
@@ -1807,7 +1848,11 @@ impl LivingEntity {
 
     /// [`Self::remove_effect`]; `already_removed` is set when the effect left `active_effects` before this call (the
     /// expiry in `tick_effects`), the removal packet and the attribute cleanup are still due.
-    fn remove_effect_notify(&self, effect_type: &'static StatusEffect, already_removed: bool) -> bool {
+    fn remove_effect_notify(
+        &self,
+        effect_type: &'static StatusEffect,
+        already_removed: bool,
+    ) -> bool {
         // Remove the effect
         let succeeded = self
             .active_effects
@@ -2732,7 +2777,9 @@ impl LivingEntity {
                 "[PARITY_TRACE fall] dy={height_difference} ground={ground} in_water={} fall_distance={} touching={}",
                 self.entity.is_in_water(),
                 self.fall_distance.load(),
-                self.entity.touching_water.load(std::sync::atomic::Ordering::Relaxed)
+                self.entity
+                    .touching_water
+                    .load(std::sync::atomic::Ordering::Relaxed)
             );
         }
         if caller
@@ -3250,13 +3297,15 @@ impl LivingEntity {
                 let victim_team = dyn_self.get_team();
                 let visibility = victim_team
                     .as_ref()
-                    .map_or(NameTagVisibility::Always, |team| team.death_message_visibility);
+                    .map_or(NameTagVisibility::Always, |team| {
+                        team.death_message_visibility
+                    });
                 let victim_team_name = victim_team.map(|team| team.name);
                 // Vanilla's broadcast helpers also send the message to the console.
                 tracing::info!("{}", final_death_message.clone().to_pretty_console());
                 for player in server.get_all_players() {
-                    let same_team = victim_team_name.is_some()
-                        && player.get_team_name() == victim_team_name;
+                    let same_team =
+                        victim_team_name.is_some() && player.get_team_name() == victim_team_name;
                     let show = match visibility {
                         NameTagVisibility::Always => true,
                         NameTagVisibility::Never => false,
@@ -3356,7 +3405,6 @@ impl LivingEntity {
                         killer_player.trigger_advancement(crate::entity::player::advancement::trigger::AdvancementTrigger::SniperDuel);
                     }
                 }
-
             }
         }
     }
@@ -3420,6 +3468,19 @@ impl LivingEntity {
         // Call the central removal function for each expired effect
         for effect_type in outcome.removed {
             self.remove_effect_notify(effect_type, true);
+        }
+        // Vanilla `LivingEntity.tickEffects`: a running effect whose remaining duration is a multiple of 600 ticks is sent to its player
+        // again (`onEffectUpdated(effect, false, null)`), which keeps the client timer from drifting.
+        let resync: Vec<Effect> = self
+            .active_effects
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .values()
+            .filter(|effect| effect.duration > 0 && effect.duration % 600 == 0)
+            .cloned()
+            .collect();
+        for effect in &resync {
+            self.send_effect_to_player(effect);
         }
         // A hidden effect took over: refresh the attribute modifiers/clients with the resumed values.
         for effect_type in outcome.updated {
@@ -3839,7 +3900,10 @@ impl LivingEntity {
             nbt.put_int("invulnerable_time", invulnerable_time);
         }
         nbt.put("Health", NbtTag::Float(self.health.load()));
-        nbt.put_short("HurtTime", i16::try_from(self.hurt_time.load(Relaxed)).unwrap_or(0));
+        nbt.put_short(
+            "HurtTime",
+            i16::try_from(self.hurt_time.load(Relaxed)).unwrap_or(0),
+        );
         nbt.put_short("DeathTime", i16::from(self.death_time.load(Relaxed)));
         nbt.put("AbsorptionAmount", NbtTag::Float(self.absorption.load()));
         nbt.put_list("attributes", pack_attributes(self));
@@ -3952,7 +4016,10 @@ impl LivingEntity {
                 if let Some(mut effect) = Effect::create_from_nbt(&mut effect_nbt.clone()) {
                     effect.blend = true; // TODO: change, is taken from effect give command
                     if let Some(hidden) = effect_nbt.get_compound("hidden_effect")
-                        && let Some(chain) = read_hidden_effect_nbt(hidden, effect_nbt.get_string("id").map_or("", |x| x))
+                        && let Some(chain) = read_hidden_effect_nbt(
+                            hidden,
+                            effect_nbt.get_string("id").map_or("", |x| x),
+                        )
                     {
                         read_hidden.push((effect.effect_type, Box::new(chain)));
                     }
@@ -4591,21 +4658,23 @@ impl LivingEntity {
             player.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::EntityHurtPlayer {
                     amount: f64::from(amount),
-                    context: Some(crate::entity::player::advancement::predicate::DamageContext {
-                        damage_type: Some(damage_type),
-                        source_entity: cause.map(|e| {
-                            (
-                                e.get_entity().entity_type.resource_name,
-                                e.get_entity().entity_id,
-                            )
-                        }),
-                        direct_entity: source.map(|e| {
-                            (
-                                e.get_entity().entity_type.resource_name,
-                                e.get_entity().entity_id,
-                            )
-                        }),
-                    }),
+                    context: Some(
+                        crate::entity::player::advancement::predicate::DamageContext {
+                            damage_type: Some(damage_type),
+                            source_entity: cause.map(|e| {
+                                (
+                                    e.get_entity().entity_type.resource_name,
+                                    e.get_entity().entity_id,
+                                )
+                            }),
+                            direct_entity: source.map(|e| {
+                                (
+                                    e.get_entity().entity_type.resource_name,
+                                    e.get_entity().entity_id,
+                                )
+                            }),
+                        },
+                    ),
                 },
             );
         }
@@ -5022,10 +5091,12 @@ impl EntityBase for LivingEntity {
             if let Some(item) = item_in_use.as_ref() {
                 // `ServerPlayer.completeUsingItem` tells the player's own client first (entity event 9)
                 if let Some(player) = caller.get_player() {
-                    player.try_send_client_packet(&pumpkin_protocol::java::client::play::CEntityStatus::new(
-                        self.entity.entity_id,
-                        EntityStatus::UseItemComplete as i8,
-                    ));
+                    player.try_send_client_packet(
+                        &pumpkin_protocol::java::client::play::CEntityStatus::new(
+                            self.entity.entity_id,
+                            EntityStatus::UseItemComplete as i8,
+                        ),
+                    );
                 }
 
                 // Consume item
@@ -5041,7 +5112,8 @@ impl EntityBase for LivingEntity {
                         let world = self.entity.world.load();
                         let pos = self.entity.pos.load();
                         let mut rng = rand::rng();
-                        let eat_pitch = 0.4f32.mul_add(rng.random::<f32>() - rng.random::<f32>(), 1.0);
+                        let eat_pitch =
+                            0.4f32.mul_add(rng.random::<f32>() - rng.random::<f32>(), 1.0);
                         match item.get_data_component::<ConsumableImpl>() {
                             Some(consumable) => world.play_sound_event_fine(
                                 &consumable.sound_event,
@@ -5077,7 +5149,8 @@ impl EntityBase for LivingEntity {
                 // is `Player.playSound` (excludes the consumer itself, its client plays the sound; r3 effx06 trace).
                 // (a player's food already played it above).
                 if item.get_data_component::<ConsumableImpl>().is_some()
-                    && !(caller.get_player().is_some() && item.get_data_component::<FoodImpl>().is_some())
+                    && !(caller.get_player().is_some()
+                        && item.get_data_component::<FoodImpl>().is_some())
                 {
                     self.play_consume_sound(caller, item, false);
                 }
@@ -5231,7 +5304,6 @@ impl EntityBase for LivingEntity {
         }
 
         self.refresh_dirty_attributes(caller);
-
     }
 
     fn get_entity(&self) -> &Entity {
