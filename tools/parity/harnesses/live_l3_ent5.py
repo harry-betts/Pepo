@@ -331,7 +331,37 @@ def cmb06_riding_charge(S):
         S.record(b, "Inventory", "foodLevel", tol=1e-6)
 
 
-SCENARIOS = [("cmb06_riding_charge", cmb06_riding_charge, 45), ("cmb15_kill_credit_message", cmb15_kill_credit_message, 145), ("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+def mob_steering(S):
+    """MOB-20d / MOB-09d / MOB-10c / MOB-21e (B53): mounts steered through the rider's input. A saddled pig with a carrot on a stick in the bot's hand,
+    a saddled strider on lava with a warped fungus on a stick, a happy ghast with a harness and a saddled camel are each ridden by a bot (`/ride mount`)
+    that holds the forward key (`player_input`) from tick 6: the mount's Pos, Motion and rotation every tick (the walk is the attribute speed of the
+    mount driven by the rider's input). The camel's rider also holds jump for 12 ticks from tick 30 (the camel dash charge) and releases it. Random
+    draws of the mount AI are off (the mounts are controlled)."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-30, -1, -30, 30, -1, 30, "stone")
+    S.fill(0, -1, 10, 8, -1, 14, "lava")
+    specs = [
+        ("pig", -20.0, -8.0, 'Saddle:1b', "carrot_on_a_stick"),
+        ("strider", 2.5, 12.0, 'Saddle:1b', "warped_fungus_on_a_stick"),
+        ("happy_ghast", 14.0, -8.0, 'equipment:{body:{id:"minecraft:blue_harness",count:1}}', None),
+        ("camel", 24.0, -8.0, 'Saddle:1b,Tame:1b', None),
+    ]
+    for i, (ty, x, z, nbt, item) in enumerate(specs):
+        b = S.bot(f"St{i}", x - 3.0, 0, z - 3.0)
+        n = bn(S, b)
+        m = S.summon(ty, x, 3.0 if ty == "happy_ghast" else 0.0, z, f"PersistenceRequired:1b,Silent:1b,{nbt}", label=f"sm_{ty}_{S.idx}")
+        if item:
+            S.cmd("item replace entity {bot:%s} weapon.mainhand with %s" % (n, item), tick=1)
+        S.cmd("ride {bot:%s} mount %s" % (n, U(m)), tick=3)
+        S.at(6, lambda T, b=b: T.bot(b).forward_input(True))
+        if ty == "camel":
+            S.at(30, lambda T, b=b: (T.bot(b).jump_input(True), T.bot(b).riding_jump(True)))
+            S.at(42, lambda T, b=b: (T.bot(b).jump_input(False), T.bot(b).riding_jump(False, 100)))
+        S.record(m, "Pos", "Motion", "Rotation", tol=1e-4)
+
+
+SCENARIOS = [("mob_steering", mob_steering, 60), ("cmb06_riding_charge", cmb06_riding_charge, 45), ("cmb15_kill_credit_message", cmb15_kill_credit_message, 145), ("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
              ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
 
 

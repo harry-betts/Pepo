@@ -288,6 +288,10 @@ class Bot:
         """ServerboundMoveVehiclePacket: the bot reports the position of the (client controlled) vehicle it rides, as the vanilla client does every tick."""
         self.send("move_vehicle", W().f64(x).f64(y).f64(z).f32(yaw).f32(pitch).bool(on_ground).bytes())
 
+    def riding_jump(self, start=True, power=100):
+        """START/STOP_RIDING_JUMP player commands (the jump bar charge of a horse or camel; `power` 0-100 is sent with the stop)."""
+        self.send("player_command", W().varint(self.entity_id).varint(3 if start else 4).varint(0 if start else power).bytes())
+
     def _input(self, bit, on):
         self.input = (self.input | bit) if on else (self.input & ~bit)
         self.send("player_input", W().u8(self.input).bytes())
