@@ -253,5 +253,8 @@
  ],
  "BIOM-02g": [
   "random_tick_world"
+ ],
+ "CORE-02b": [
+  "random_sources"
  ]
 }
