@@ -302,6 +302,20 @@
   "MOB-26e": "verified 2026-11-25",
   "BLOCK-12q": "verified 2026-11-25",
   "BLOCK-12p": "verified 2026-11-25",
-  "OPS-02": "verified 2026-11-25: server_ops + l2_srvc phase B (op/deop, whitelist, ban/pardon, kick of a connected player, join refusals); D25/D26/D50 documented"
+  "OPS-02": "verified 2026-11-25: server_ops + l2_srvc phase B (op/deop, whitelist, ban/pardon, kick of a connected player, join refusals); D25/D26/D50 documented",
+  "ENTITY-02": "verified 2026-11-25: fluid columns/effects, steps/collision/push, item collisions, floors (move01, move02, d_entity_collision, floors)",
+  "ENTITY-12": "verified 2026-11-25: boats, rails/carts, passengers/leash, tracking plus live_l3_ent3 move09_cart_variants (cart variants, activator ejection, derail, slopes, mob pickup)",
+  "MOVE-09": "verified 2026-11-25: rail physics, cart variants (hopper/TNT/furnace/chest, command block D118), derail, ejection, pickup (live_l3_ent3 move09_cart_variants)",
+  "MOVE-15": "verified 2026-11-25: fluid columns, items/boats in water and lava (move15_items_boats_fluids), mobs crossing fluids (move15_mobs_fluids), climb scenarios; drowning is CMB-14",
+  "EFFX-05": "verified 2026-11-25: beacon levels/range/secondary/beam blockers plus conduit power, range and attack (effx05_conduit_*)",
+  "CMB-12": "verified 2026-11-25: free flight, water drag, wall hit, bot hit plus cmb12_hit_rules (owner immunity, pierce, spectral, block-before-entity, despawn, shield, damage)",
+  "CMB-14": "verified 2026-11-25: fall, drown, static environment plus cmb14_damage_type_matrix (all 51 damage types on five victim types: immunity rules)",
+  "CMB-10a": "verified 2026-11-25: cmb10a_fireball_flight",
+  "MOB-01j": "verified 2026-11-25: pickup rules and held equipment (mob01j_01k_pickup_and_giant)",
+  "MOB-01k": "verified 2026-11-25: giant fall and no AI (mob01j_01k_pickup_and_giant)",
+  "MOB-29a": "verified 2026-11-25: statistical equipment rates for zombie plus skeleton, wither skeleton, piglin, zombified piglin, vindicator, drowned (mob29_equipment_tables)",
+  "MOB-29b": "verified 2026-11-25: statistical enchanted-gear counts (mob29_equipment_tables)",
+  "ENTITY-19": "verified 2026-11-25: stands/displays/interaction scenarios",
+  "MOB-28c": "verified 2026-11-25: text/block/item displays (entity19_display_and_stands, mob28c_text_display)"
  }
 }
