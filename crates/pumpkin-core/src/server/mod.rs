@@ -168,6 +168,33 @@ pub struct Server {
     // world stuff which maybe should be put into a struct
     pub level_info: Arc<ArcSwap<LevelData>>,
     world_info_writer: Arc<dyn WorldInfoWriter>,
+    /// Holds the exclusive `session.lock` of the world folder for the life of the server (vanilla `DirectoryLock`).
+    _session_lock: std::fs::File,
+}
+
+/// Vanilla `DirectoryLock.create`: `<world>/session.lock` holds the UTF-8 snowman and is locked exclusively, so a second server on the
+/// same world refuses to start ("already locked (possibly by other Minecraft instance?)").
+fn acquire_session_lock(world_path: &std::path::Path) -> Result<std::fs::File, WorldInfoError> {
+    use std::io::Write;
+    std::fs::create_dir_all(world_path)?;
+    let path = world_path.join("session.lock");
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)?;
+    file.write_all("\u{2603}".as_bytes())?;
+    file.sync_all()?;
+    if file.try_lock().is_err() {
+        return Err(WorldInfoError::IoError(std::io::Error::new(
+            std::io::ErrorKind::WouldBlock,
+            format!(
+                "{}: already locked (possibly by other Minecraft instance?)",
+                path.display()
+            ),
+        )));
+    }
+    Ok(file)
 }
 
 impl Server {
@@ -191,6 +218,7 @@ impl Server {
         );
 
         let world_path = basic_config.get_world_path();
+        let session_lock = acquire_session_lock(&world_path)?;
 
         let block_registry = super::block::registry::default_registry();
 
@@ -375,6 +403,7 @@ impl Server {
             player_idle_timeout: AtomicI32::new(0),
             mojang_public_keys: ArcSwap::from_pointee(Vec::new()),
             world_info_writer: Arc::new(AnvilLevelInfo),
+            _session_lock: session_lock,
             level_info,
             management_hub,
             available_update: std::sync::OnceLock::new(),
