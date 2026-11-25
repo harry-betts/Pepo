@@ -298,6 +298,9 @@
   "MOB-22e": "verified 2026-11-25",
   "MOB-12b": "verified 2026-11-25",
   "PERS-07": "verified 2026-11-25: session.lock, autosave interval, files after save-all, crash recovery (l3_lifecycle); D151 sync-chunk-writes",
-  "OPS-01": "verified 2026-11-25: lifecycle, shutdown, autosave cadence and SIGKILL recovery (l3_lifecycle, server_ops)"
+  "OPS-01": "verified 2026-11-25: lifecycle, shutdown, autosave cadence and SIGKILL recovery (l3_lifecycle, server_ops)",
+  "MOB-26e": "verified 2026-11-25",
+  "BLOCK-12q": "verified 2026-11-25",
+  "BLOCK-12p": "verified 2026-11-25"
  }
 }

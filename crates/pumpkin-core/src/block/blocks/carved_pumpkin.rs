@@ -1,85 +1,268 @@
 use std::sync::Arc;
 
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::{
-    Block, BlockDirection, BlockId, BlockStateId, block_properties::WallTorchLikeProperties,
-    entity::EntityType, world::WorldEvent,
+    Block, BlockDirection, BlockId, BlockStateId,
+    block_properties::{ChestLikeProperties, WallTorchLikeProperties},
+    entity::EntityType,
+    sound::Sound,
+    world::WorldEvent,
 };
-use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
 use pumpkin_world::world::BlockFlags;
 
 use crate::{
     block::{BlockBehaviour, BlockMetadata, OnPlaceArgs, PlacedArgs, PlayerPlacedArgs},
     entity::{
         Entity, EntityBase,
-        passive::{iron_golem::IronGolemEntity, snow_golem::SnowGolemEntity},
+        passive::{
+            copper_golem::{CopperGolemEntity, WeatherState},
+            iron_golem::IronGolemEntity,
+            snow_golem::SnowGolemEntity,
+        },
     },
     world::World,
 };
 
-pub struct GolemPattern {
-    entity_type: &'static EntityType,
-    blocks: Vec<BlockPos>,
-    base: BlockPos,
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cell {
+    Any,
+    Pumpkin,
+    Air,
+    Snow,
+    Iron,
+    Copper,
 }
 
-// Mojang uses some BlockPattern magic, way too complex tbh
-#[must_use]
-pub fn find_golem_pattern(world: &Arc<World>, pos: &BlockPos) -> Option<GolemPattern> {
-    let down_pos = pos.down();
-    let upper = world.get_block(&down_pos);
-    let lower = world.get_block(&down_pos.down());
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Golem {
+    Snow,
+    Iron,
+    Copper,
+}
 
-    if upper == &Block::SNOW_BLOCK && lower == &Block::SNOW_BLOCK {
-        return Some(GolemPattern {
-            entity_type: &EntityType::SNOW_GOLEM,
-            blocks: vec![*pos, down_pos, down_pos.down()],
-            base: down_pos.down(),
-        });
-    }
+/// Vanilla `BlockPattern` of one golem: `cells` are rows of `width` cells, the first row is the head.
+struct PatternDef {
+    golem: Golem,
+    width: i32,
+    height: i32,
+    cells: &'static [Cell],
+    /// The pattern cell `(column, row)` the golem spawns on.
+    spawn: (i32, i32),
+}
 
-    if upper != &Block::IRON_BLOCK || lower != &Block::IRON_BLOCK {
-        return None;
-    }
+const SNOW_FULL: PatternDef = PatternDef {
+    golem: Golem::Snow,
+    width: 1,
+    height: 3,
+    cells: &[Cell::Pumpkin, Cell::Snow, Cell::Snow],
+    spawn: (0, 2),
+};
+const SNOW_BASE: PatternDef = PatternDef {
+    cells: &[Cell::Any, Cell::Snow, Cell::Snow],
+    ..SNOW_FULL
+};
+const IRON_FULL: PatternDef = PatternDef {
+    golem: Golem::Iron,
+    width: 3,
+    height: 3,
+    cells: &[
+        Cell::Air,
+        Cell::Pumpkin,
+        Cell::Air,
+        Cell::Iron,
+        Cell::Iron,
+        Cell::Iron,
+        Cell::Air,
+        Cell::Iron,
+        Cell::Air,
+    ],
+    spawn: (1, 2),
+};
+const IRON_BASE: PatternDef = PatternDef {
+    cells: &[
+        Cell::Air,
+        Cell::Any,
+        Cell::Air,
+        Cell::Iron,
+        Cell::Iron,
+        Cell::Iron,
+        Cell::Air,
+        Cell::Iron,
+        Cell::Air,
+    ],
+    ..IRON_FULL
+};
+const COPPER_FULL: PatternDef = PatternDef {
+    golem: Golem::Copper,
+    width: 1,
+    height: 2,
+    cells: &[Cell::Pumpkin, Cell::Copper],
+    spawn: (0, 0),
+};
+const COPPER_BASE: PatternDef = PatternDef {
+    cells: &[Cell::Any, Cell::Copper],
+    ..COPPER_FULL
+};
 
-    for dir in [BlockDirection::North, BlockDirection::West] {
-        let arm1 = down_pos.offset(dir.to_offset());
-        let arm2 = down_pos.offset(dir.opposite().to_offset());
-        let above_arm1 = arm1.up();
-        let above_arm2 = arm2.up();
-        let below_arm1 = arm1.down();
-        let below_arm2 = arm2.down();
+/// A matched pattern: every cell position in vanilla's clearing order (column by column, top to bottom).
+pub struct GolemPattern {
+    golem: Golem,
+    height: i32,
+    cells: Vec<BlockPos>,
+    spawn: (i32, i32),
+}
 
-        if world.get_block(&arm1) == &Block::IRON_BLOCK
-            && world.get_block(&arm2) == &Block::IRON_BLOCK
-            && world.get_block_state(&above_arm1).is_air()
-            && world.get_block_state(&above_arm2).is_air()
-            && world.get_block_state(&below_arm1).is_air()
-            && world.get_block_state(&below_arm2).is_air()
-        {
-            return Some(GolemPattern {
-                entity_type: &EntityType::IRON_GOLEM,
-                // Vanilla clears (and sends a destroy event for) every cell of the 3x3 pattern, the four `~` air cells included.
-                blocks: vec![
-                    *pos,
-                    down_pos,
-                    down_pos.down(),
-                    arm1,
-                    arm2,
-                    above_arm1,
-                    above_arm2,
-                    below_arm1,
-                    below_arm2,
-                ],
-                base: down_pos.down(),
-            });
+impl GolemPattern {
+    fn entity_name(&self) -> &'static str {
+        match self.golem {
+            Golem::Snow => "snow_golem",
+            Golem::Iron => "iron_golem",
+            Golem::Copper => "copper_golem",
         }
     }
 
+    fn spawn_pos(&self) -> BlockPos {
+        self.cells[(self.spawn.0 * self.height + self.spawn.1) as usize]
+    }
+}
+
+fn cell_matches(world: &Arc<World>, cell: Cell, pos: &BlockPos) -> bool {
+    match cell {
+        Cell::Any => true,
+        Cell::Air => world.get_block_state(pos).is_air(),
+        Cell::Pumpkin => {
+            let block = world.get_block(pos);
+            block == &Block::CARVED_PUMPKIN || block == &Block::JACK_O_LANTERN
+        }
+        Cell::Snow => world.get_block(pos) == &Block::SNOW_BLOCK,
+        Cell::Iron => world.get_block(pos) == &Block::IRON_BLOCK,
+        Cell::Copper => world
+            .get_block(pos)
+            .has_tag(&pumpkin_data::tag::Block::MINECRAFT_COPPER),
+    }
+}
+
+fn cross(a: Vector3<i32>, b: Vector3<i32>) -> Vector3<i32> {
+    Vector3::new(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
+}
+
+/// Vanilla `BlockPattern.find` for a pattern of depth 1: the pattern's top-left cell is searched in the box
+/// `pos .. pos + max(width, height) - 1` (x fastest), in every `forwards` / `up` direction combination of
+/// `Direction.values()`, so a golem can be built in any orientation (upside down or lying).
+fn find_pattern(world: &Arc<World>, pos: &BlockPos, def: &PatternDef) -> Option<GolemPattern> {
+    let max = def.width.max(def.height);
+    for dz in 0..max {
+        for dy in 0..max {
+            for dx in 0..max {
+                let origin = pos.offset(Vector3::new(dx, dy, dz));
+                for forwards in BlockDirection::all() {
+                    for up in BlockDirection::all() {
+                        if forwards == up || forwards == up.opposite() {
+                            continue;
+                        }
+                        let f = forwards.to_offset();
+                        let u = up.to_offset();
+                        let across = cross(f, u);
+                        let mut cells = Vec::with_capacity((def.width * def.height) as usize);
+                        let mut ok = true;
+                        'scan: for i in 0..def.width {
+                            for j in 0..def.height {
+                                let cell_pos = origin.offset(Vector3::new(
+                                    across.x * i - u.x * j,
+                                    across.y * i - u.y * j,
+                                    across.z * i - u.z * j,
+                                ));
+                                if !cell_matches(
+                                    world,
+                                    def.cells[(j * def.width + i) as usize],
+                                    &cell_pos,
+                                ) {
+                                    ok = false;
+                                    break 'scan;
+                                }
+                                cells.push(cell_pos);
+                            }
+                        }
+                        if ok {
+                            return Some(GolemPattern {
+                                golem: def.golem,
+                                height: def.height,
+                                cells,
+                                spawn: def.spawn,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
     None
 }
 
+/// Vanilla `CarvedPumpkinBlock.trySpawnGolem`: the snow, iron and copper golem patterns in this order.
+#[must_use]
+pub fn find_golem_pattern(world: &Arc<World>, pos: &BlockPos) -> Option<GolemPattern> {
+    [SNOW_FULL, IRON_FULL, COPPER_FULL]
+        .iter()
+        .find_map(|def| find_pattern(world, pos, def))
+}
+
+/// Vanilla `CarvedPumpkinBlock.canSpawnGolem` (dispenser): any golem body, the head cell is not checked.
+#[must_use]
+pub fn can_spawn_golem(world: &Arc<World>, pos: &BlockPos) -> bool {
+    [SNOW_BASE, IRON_BASE, COPPER_BASE]
+        .iter()
+        .any(|def| find_pattern(world, pos, def).is_some())
+}
+
+/// Vanilla `COPPER_TO_COPPER_CHEST_MAPPING`: the (waxed) copper block and its copper chest.
+fn copper_chest_for(block: &Block) -> Option<&'static Block> {
+    let name = block.name;
+    let (waxed, name) = name
+        .strip_prefix("waxed_")
+        .map_or((false, name), |rest| (true, rest));
+    let chest = if name == "copper_block" {
+        "copper_chest".to_string()
+    } else {
+        format!("{name}_chest")
+    };
+    Block::from_name(&if waxed {
+        format!("waxed_{chest}")
+    } else {
+        chest
+    })
+}
+
+/// Vanilla `getWeatherStateFromPattern`: the weathering age of the (waxed) copper block under the pumpkin.
+fn copper_weather_state(block: &Block) -> WeatherState {
+    let name = block.name;
+    let name = name.strip_prefix("waxed_").unwrap_or(name);
+    if name.starts_with("exposed") {
+        WeatherState::Exposed
+    } else if name.starts_with("weathered") {
+        WeatherState::Weathered
+    } else if name.starts_with("oxidized") {
+        WeatherState::Oxidized
+    } else {
+        WeatherState::Unaffected
+    }
+}
+
 fn spawn_golem(world: &Arc<World>, pattern: &GolemPattern) {
-    for &pos in &pattern.blocks {
+    // the copper block and the pumpkin's facing are read before the pattern is cleared
+    let copper = (pattern.golem == Golem::Copper).then(|| {
+        let facing =
+            WallTorchLikeProperties::from_state_id(world.get_block_state_id(&pattern.cells[0]))
+                .facing;
+        (pattern.cells[1], world.get_block(&pattern.cells[1]), facing)
+    });
+    // `clearPatternBlocks`: flags 2 and a destroy-block level event, cell by cell
+    for &pos in &pattern.cells {
         let state_id = world.get_block_state_id(&pos);
         world.set_block_state(
             &pos,
@@ -93,18 +276,50 @@ fn spawn_golem(world: &Arc<World>, pattern: &GolemPattern) {
         );
     }
 
-    let mut spawn_pos = pattern.base.to_centered_f64();
-    spawn_pos.y = f64::from(pattern.base.0.y) + 0.05;
-    let entity = Entity::new(world.clone(), spawn_pos, pattern.entity_type);
-    let golem: Arc<dyn EntityBase> = if pattern.entity_type == &EntityType::SNOW_GOLEM {
-        SnowGolemEntity::new(entity)
-    } else {
-        IronGolemEntity::new(entity)
+    let base = pattern.spawn_pos();
+    let mut spawn_pos = base.to_centered_f64();
+    spawn_pos.y = f64::from(base.0.y) + 0.05;
+    let entity_type = match pattern.golem {
+        Golem::Snow => &EntityType::SNOW_GOLEM,
+        Golem::Iron => &EntityType::IRON_GOLEM,
+        Golem::Copper => &EntityType::COPPER_GOLEM,
+    };
+    let entity = Entity::new(world.clone(), spawn_pos, entity_type);
+    let mut copper_golem = None;
+    let golem: Arc<dyn EntityBase> = match pattern.golem {
+        Golem::Snow => SnowGolemEntity::new(entity),
+        Golem::Iron => {
+            let golem = IronGolemEntity::new(entity);
+            golem.set_player_created(true);
+            golem
+        }
+        Golem::Copper => {
+            let golem = CopperGolemEntity::new(entity);
+            copper_golem = Some(golem.clone());
+            golem
+        }
     };
     world.spawn_entity(golem);
 
-    for &pos in &pattern.blocks {
+    // `updatePatternBlocks`
+    for &pos in &pattern.cells {
         world.update_neighbors(&pos, None);
+    }
+
+    // `replaceCopperBlockWithChest` (a single chest: joining a neighbouring copper chest into a double chest is not
+    // done), then `CopperGolem.spawn(weatherState)`
+    if let (Some((body, block, facing)), Some(golem)) = (copper, copper_golem) {
+        if let Some(chest) = copper_chest_for(block) {
+            let mut props = ChestLikeProperties::default(chest);
+            props.facing = facing;
+            world.set_block_state(
+                &body,
+                props.to_state_id(chest),
+                BlockFlags::NOTIFY_LISTENERS,
+            );
+        }
+        golem.set_weather_state(copper_weather_state(block));
+        golem.get_entity().play_sound(Sound::EntityCopperGolemSpawn);
     }
 }
 
@@ -136,7 +351,7 @@ impl BlockBehaviour for CarvedPumpkinBlock {
             spawn_golem(args.world, &pattern);
             // `player_placed` runs after this (the pattern is gone by then): remember the golem for its `summoned_entity` trigger
             if let Ok(mut last) = LAST_GOLEM.lock() {
-                *last = Some((*args.position, pattern.entity_type.resource_name));
+                *last = Some((*args.position, pattern.entity_name()));
             }
         }
     }
