@@ -317,6 +317,7 @@
   "MOB-29b": "verified 2026-11-25: statistical enchanted-gear counts (mob29_equipment_tables)",
   "ENTITY-19": "verified 2026-11-25: stands/displays/interaction scenarios",
   "MOB-28c": "verified 2026-11-25: text/block/item displays (entity19_display_and_stands, mob28c_text_display)",
-  "MOB-29e": "verified 2026-11-25: cow loot scenarios plus mob29e_loot_sums (10 mob types, 30+ item ids, looting III vs none, statistical sums)"
+  "MOB-29e": "verified 2026-11-25: cow loot scenarios plus mob29e_loot_sums (10 mob types, 30+ item ids, looting III vs none, statistical sums)",
+  "CMB-04": "verified 2026-11-25: throw/return/loyalty (trident_throw, cmb04_trident_states), impaling, ricochet, channeling, void return, break, pickup, riptide launch (cmb04_riptide, D2 for the client-driven movement)"
  }
 }

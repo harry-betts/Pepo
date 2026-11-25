@@ -91,7 +91,35 @@ cmb16_difficulty_normal = _cmb16("normal")
 cmb16_difficulty_hard = _cmb16("hard")
 
 
-SCENARIOS = [("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+def cmb04_riptide(S):
+    """CMB-04: riptide launch. A bot standing in water with a riptide II trident uses it and releases after 15 ticks: the trident loses one durability,
+    the riptide sound plays, the spin attack state (flag, SPIN_ATTACK pose) and the hit on a NoAI zombie 2 blocks ahead follow. The player's own
+    movement is client driven (D2: vanilla's server moves the bot, the headless bot sends no positions) so the bot's position, motion and the hit
+    on the zombie are compared under D2; the item (durability), sounds and the pose/flags the bot itself is sent are compared exactly. A second bot
+    on dry land with the same trident does nothing (no launch, no damage)."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-16, -16, 16, 16)
+    S.fill(-12, -1, -12, 12, -1, 12, "stone")
+    S.fill(-1, 0, -1, 1, 0, 1, "water")
+    a = S.bot("Rw", 0.5, 0, 0.5, yaw=0)
+    b = S.bot("Rd", 8.5, 0, 0.5, yaw=0)
+    z = S.summon("zombie", 0.5, 0, 2.5, NOAI + ",NoGravity:1b,Health:100f,Rotation:[180f,0f]", tick=1)
+    for bot in (a, b):
+        S.cmd("item replace entity {bot:%s} hotbar.0 with trident[enchantments={riptide:2}]" % bn(S, bot), tick=1)
+        S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
+        S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
+        S.at(20, lambda T, bot=bot: T.bot(bot).release_use())
+    D2 = "D2: client-authoritative movement: the vanilla server moves the bot itself and hits through the spin, Pumpkin's player movement is client driven"
+    S.record(a, "Pos", "Motion", tol=1e-3, known=D2)
+    S.record(z, "Health", "Pos", "Motion", tol=1e-3, known=D2)
+    S.record(a, "Inventory", "equipment", mode="final", known=D2)   # the spin hit costs the second point of durability on vanilla
+    S.record(b, "Pos", "Inventory", tol=1e-3)
+    S.watch(a, None, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "health", known=D2, events=("sound",), event_ignore=("pitch", "seed", "pos"))
+    S.watch(b, None, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "health", events=("sound",), event_ignore=("pitch", "seed", "pos"),
+            event_known=[("attack.strong", D2), ("block.stone.step", D2)])   # sounds of the other bot's spin hit and steps
+
+
+SCENARIOS = [("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):
