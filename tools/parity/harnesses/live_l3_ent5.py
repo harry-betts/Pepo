@@ -359,6 +359,7 @@ def mob_steering(S):
             S.at(30, lambda T, b=b: (T.bot(b).jump_input(True), T.bot(b).riding_jump(True)))
             S.at(42, lambda T, b=b: (T.bot(b).jump_input(False), T.bot(b).riding_jump(False, 100)))
         S.record(m, "Pos", "Motion", "Rotation", tol=1e-4)
+        S.record(b, "Pos", "Rotation", tol=1e-4, known="PROBE: rider position/rotation at the mount")
 
 
 SCENARIOS = [("mob_steering", mob_steering, 60), ("cmb06_riding_charge", cmb06_riding_charge, 45), ("cmb15_kill_credit_message", cmb15_kill_credit_message, 145), ("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
