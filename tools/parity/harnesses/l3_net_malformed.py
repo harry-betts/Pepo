@@ -182,6 +182,12 @@ def run_side(lab, perf, kind, base):
                 r["raw_" + name] = {"error": type(e).__name__}
             r["alive_after_raw_" + name] = alive(port)
             time.sleep(0.3)
+        # idle timeouts (vanilla: Netty read timeout 30 s in every state, plus 600 login ticks): a client that goes silent
+        for name, chunks in (("idle_after_handshake", [hs(port, 2)]), ("idle_in_status", [hs(port, 1)]),
+                             ("idle_after_login_hello", [hs(port, 2), pkt(0, mcs("IdleBot") + b"\x00" * 16)])):
+            closed, d = exchange(port, chunks, wait=40.0)
+            r["idle_" + name] = {"closed": closed, "answer": shape(d)}
+            r["alive_after_idle_" + name] = alive(port)
         for name, (pname, payload) in play_cases().items():
             try:
                 b = Bot("Mal" + str(abs(hash(name)) % 1000)).connect("127.0.0.1", port, timeout=60)
