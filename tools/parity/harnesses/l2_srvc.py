@@ -145,13 +145,13 @@ ROWS = {
     "SRVC-10": ("cmd_worldborder", "re_worldborder", "x_wb_"),
 }
 
-LOG_TEXT = ("console log wording of connection events differs (vanilla `X lost connection: <reason>` / `System chat: ` prefix on "
+LOG_TEXT = ("D31: console log wording of connection events differs (vanilla `X lost connection: <reason>` / `System chat: ` prefix on "
             "broadcast system messages / `handleDisconnection() called twice` noise; Pumpkin `Closing connection for <id>: <reason>`); "
             "the player-visible disconnect and chat texts are compared separately and identical (DEVIATIONS.md `Console log wording`)")
 L2_DOCUMENTED = {
-    "x_setworldspawn_high": "same as cmd_setworldspawn: console text of keys renamed by lang/deprecated.json (KNOWN_ISSUES #31 a)",
-    "x_msmp_accept_transfers": "Pumpkin defaults `accepts_transfers` to true, vanilla `accept-transfers=false` (DEVIATIONS.md `accept-transfers default`)",
-    "x_msmp_pause_when_empty": "the vanilla harness server runs with `pause-when-empty-seconds=-1` (test config so it keeps ticking); "
+    "x_setworldspawn_high": "D133: same as cmd_setworldspawn: console text of keys renamed by lang/deprecated.json (KNOWN_ISSUES #31 a)",
+    "x_msmp_accept_transfers": "D29: Pumpkin defaults `accepts_transfers` to true, vanilla `accept-transfers=false` (DEVIATIONS.md `accept-transfers default`)",
+    "x_msmp_pause_when_empty": "D30: the vanilla harness server runs with `pause-when-empty-seconds=-1` (test config so it keeps ticking); "
                                "vanilla's own default is 60, the value Pumpkin reports (DEVIATIONS.md `pause-when-empty`)",
     **{k: so.NAME_CASE for k in ("x_msmp_operators_add_l1", "x_msmp_operators_add_l4", "x_msmp_operators_list")},
     **{k: LOG_TEXT for k in ("b_join_line_zed", "b_leave_line_zed", "b_kick_feedback", "b_ban_feedback", "b_pardon_feedback")},
