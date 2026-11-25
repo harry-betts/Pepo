@@ -303,5 +303,13 @@
    "l2_pers",
    "PERS-02"
   ]
+ ],
+ "NET-02": [
+  [
+   "protocol_serverbound"
+  ],
+  [
+   "l3_net_malformed"
+  ]
  ]
 }

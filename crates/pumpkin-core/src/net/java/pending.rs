@@ -460,14 +460,17 @@ impl PendingConnection {
         let mut payload = &packet.payload[..];
         match packet.id {
             0 => {
-                self.handle_handshake(
-                    server,
-                    pumpkin_protocol::java::server::handshake::SHandShake::read(
-                        &mut payload,
-                        &CURRENT_MC_VERSION,
-                    )?,
-                )
-                .await;
+                let handshake = pumpkin_protocol::java::server::handshake::SHandShake::read(
+                    &mut payload,
+                    &CURRENT_MC_VERSION,
+                )?;
+                // Vanilla's codec rejects a host name over 255 characters and any packet with bytes left over.
+                if !payload.is_empty() || handshake.server_address.chars().count() > 255 {
+                    return Err(ReadingError::Message(
+                        "Handshake packet is malformed".to_string(),
+                    ));
+                }
+                self.handle_handshake(server, handshake).await;
                 Ok(None)
             }
             _ => Err(ReadingError::Message(format!(
@@ -488,6 +491,11 @@ impl PendingConnection {
 
         match packet.id {
             id if id == pumpkin_protocol::java::server::status::SStatusRequest::to_id(version) => {
+                if !payload.is_empty() {
+                    return Err(ReadingError::Message(
+                        "Status request has trailing bytes".to_string(),
+                    ));
+                }
                 self.handle_status_request(server).await;
                 Ok(None)
             }
@@ -521,13 +529,20 @@ impl PendingConnection {
 
         match packet.id {
             id if id == pumpkin_protocol::java::server::login::SLoginStart::to_id(version) => {
+                let start = pumpkin_protocol::java::server::login::SLoginStart::read(
+                    &mut payload,
+                    &version,
+                )?;
+                // Vanilla's codec rejects a login hello with bytes left over.
+                if !payload.is_empty() {
+                    return Err(ReadingError::Message(
+                        "Login start has trailing bytes".to_string(),
+                    ));
+                }
                 Ok(self
                     .handle_login_start(
                         server,
-                        pumpkin_protocol::java::server::login::SLoginStart::read(
-                            &mut payload,
-                            &version,
-                        )?,
+                        start,
                     )
                     .await)
             }
