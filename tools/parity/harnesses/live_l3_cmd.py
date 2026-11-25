@@ -635,7 +635,7 @@ def cmd08_permission_levels(S):
     for phase in range(3):
         for c in cmds:
             S.at(t, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
-            t += 1
+            t += 12 if phase == 0 else 1   # D136: Pumpkin's anti-spam counts commands of non-operators (20 per command, decay 1 per tick)
         t += 2
         if phase == 0:
             S.cmd("op {bot:Pl}", tick=t - 1)
@@ -809,7 +809,7 @@ SCENARIOS = [
     ("cmd08_player_management", cmd08_player_management, 40),
     ("cmd07_defaultgamemode_waypoint_datapack", cmd07_defaultgamemode_waypoint_datapack, 48),
     ("cmd08_kick_ban_whitelist_targets", cmd08_kick_ban_whitelist_targets, 34),
-    ("cmd08_permission_levels", cmd08_permission_levels, 100),
+    ("cmd08_permission_levels", cmd08_permission_levels, 400),
     ("cmd08_idle_transfer_publish", cmd08_idle_transfer_publish, 30),
     ("cmd10_place_templates", cmd10_place_templates, 50),
     ("cmd11_data_text_components", cmd11_data_text_components, 14),
