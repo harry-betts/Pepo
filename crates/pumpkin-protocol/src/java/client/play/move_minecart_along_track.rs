@@ -40,10 +40,16 @@ impl ClientPacket for CMoveMinecartAlongTrack<'_> {
             write.write_f64_be(step.movement.x)?;
             write.write_f64_be(step.movement.y)?;
             write.write_f64_be(step.movement.z)?;
-            write.write_f32_be(step.yaw)?;
-            write.write_f32_be(step.pitch)?;
+            // `ByteBufCodecs.ROTATION_BYTE` = `Mth.packDegrees`: one byte of 1/256 turn each.
+            write.write_u8(pack_degrees(step.yaw))?;
+            write.write_u8(pack_degrees(step.pitch))?;
             write.write_f32_be(step.weight)?;
         }
         Ok(())
     }
+}
+
+/// Vanilla `Mth.packDegrees`: `floor(degrees * 256 / 360) & 255`.
+fn pack_degrees(degrees: f32) -> u8 {
+    (degrees * 256.0 / 360.0).floor() as i32 as u8
 }
