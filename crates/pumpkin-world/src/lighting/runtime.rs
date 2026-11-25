@@ -19,6 +19,20 @@ pub struct DynamicLightEngine {
     pending: SegQueue<(BlockPos, bool)>,
 }
 
+
+/// Vanilla `LightEngine.getLightBlockInto`: a block that uses its shape for light occlusion (stairs, slabs, ...: occluding but not
+/// a full cube) blocks the step when the faces it shows to the other cell are full (`mergedFaceOccludes`, approximated with the
+/// full-face flags of both blocks).
+#[inline]
+fn face_occludes(from: &pumpkin_data::BlockState, to: &pumpkin_data::BlockState, dir: BlockDirection) -> bool {
+    let from_uses = from.can_occlude() && !from.is_solid_render();
+    let to_uses = to.can_occlude() && !to.is_solid_render();
+    if !from_uses && !to_uses {
+        return false;
+    }
+    (from_uses && from.is_side_solid(dir)) || (to_uses && to.is_side_solid(dir.opposite()))
+}
+
 impl DynamicLightEngine {
     #[must_use]
     pub const fn new(min_y: i32, max_y: i32) -> Self {
@@ -39,15 +53,17 @@ impl DynamicLightEngine {
     fn has_open_sky_above(&self, level: &Arc<Level>, pos: &BlockPos) -> bool {
         let max_y = self.max_y - 1;
         let mut current_pos = *pos;
+        let mut below = level.get_block_state(pos).to_state();
 
         // Scan upward until we hit sky or an opaque block
         while current_pos.0.y < max_y {
             current_pos.0.y += 1;
 
             let state = level.get_block_state(&current_pos).to_state();
-            if state.opacity > 0 {
+            if state.opacity > 0 || face_occludes(state, below, BlockDirection::Down) {
                 return false; // Hit an opaque or occluding block before reaching sky
             }
+            below = state;
         }
 
         true // Reached sky without hitting opaque blocks
@@ -315,6 +331,7 @@ impl DynamicLightEngine {
     }
 
     fn propagate_sky_light_increase(&self, level: &Arc<Level>, pos: &BlockPos, light_level: u8) {
+        let from_state = level.get_block_state(pos).to_state();
         for dir in BlockDirection::all() {
             let neighbor_pos = pos.offset(dir.to_offset());
 
@@ -335,6 +352,9 @@ impl DynamicLightEngine {
             let neighbor_light = self.get_sky_light_level(level, &neighbor_pos);
             let neighbor_state = level.get_block_state(&neighbor_pos).to_state();
             let opacity = neighbor_state.opacity;
+            if face_occludes(from_state, neighbor_state, dir) {
+                continue;
+            }
 
             // Calculate new light level for neighbor
             let new_light = if light_level == 15
@@ -344,8 +364,8 @@ impl DynamicLightEngine {
                 // Special case: Sky light at 15 propagates down as 15 through transparent blocks
                 15
             } else {
-                // Normal propagation: reduce by 1 for distance, then by opacity
-                light_level.saturating_sub(1).saturating_sub(opacity)
+                // vanilla `LightEngine.getOpacity`: a step costs max(1, lightBlock) (water / lava / leaves cost 1, not 2)
+                light_level.saturating_sub(opacity.max(1))
             };
 
             // Only propagate if new light is brighter than current light
@@ -361,6 +381,7 @@ impl DynamicLightEngine {
     }
 
     fn propagate_sky_light_decrease(&self, level: &Arc<Level>, pos: &BlockPos, removed_light: u8) {
+        let from_state = level.get_block_state(pos).to_state();
         for dir in BlockDirection::all() {
             let neighbor_pos = pos.offset(dir.to_offset());
 
@@ -382,6 +403,9 @@ impl DynamicLightEngine {
 
             let neighbor_state = level.get_block_state(&neighbor_pos).to_state();
             let opacity = neighbor_state.opacity;
+            if face_occludes(from_state, neighbor_state, dir) {
+                continue;
+            }
 
             // Calculate what we would have given this neighbor
             let expected = if removed_light == 15
@@ -390,7 +414,7 @@ impl DynamicLightEngine {
             {
                 15
             } else {
-                removed_light.saturating_sub(1).saturating_sub(opacity)
+                removed_light.saturating_sub(opacity.max(1))
             };
 
             if neighbor_light == expected || neighbor_light < removed_light {
@@ -436,7 +460,13 @@ impl DynamicLightEngine {
             0
         } else {
             // Check if there's open sky above
-            let has_sky = self.has_open_sky_above(level, &pos);
+            // a shape-occluding block with a full top face (top-half stair, top slab) does not take the sky straight down
+            let top_blocked = face_occludes(
+                pumpkin_data::Block::AIR.default_state,
+                block_state,
+                BlockDirection::Down,
+            );
+            let has_sky = !top_blocked && self.has_open_sky_above(level, &pos);
 
             if has_sky {
                 // Direct sunlight, reduced by opacity
@@ -453,6 +483,9 @@ impl DynamicLightEngine {
                     }
 
                     let neighbor_light = self.get_sky_light_level(level, &neighbor_pos);
+                    if face_occludes(level.get_block_state(&neighbor_pos).to_state(), block_state, dir.opposite()) {
+                        continue;
+                    }
                     // Calculate potential light from this neighbor
                     let potential = if neighbor_light == 15
                         && dir == BlockDirection::Up
@@ -461,15 +494,14 @@ impl DynamicLightEngine {
                         // Sky light at 15 from above stays 15 through transparent non-occluding blocks
                         15
                     } else {
-                        // Normal decay
-                        neighbor_light.saturating_sub(1)
+                        // a step costs max(1, lightBlock) (vanilla `LightEngine.getOpacity`)
+                        neighbor_light.saturating_sub(opacity.max(1))
                     };
 
                     best_light = best_light.max(potential);
                 }
 
-                // Apply opacity to the best incoming light
-                best_light.saturating_sub(opacity)
+                best_light
             }
         };
 

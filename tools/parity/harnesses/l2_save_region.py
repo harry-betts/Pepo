@@ -14,6 +14,7 @@ Compared (each a `  <name>: ok | N mismatch(es)` line):
 A schema difference lists the first paths on each side. Not compared here: block values (worldgen rows), entity files.
 Run: `python3 tools/parity/parity.py l2_save_region` (Pumpkin binary: `PUMPKIN_BIN`, default `target/parity/pumpkin`)."""
 import collections
+import json
 import shutil
 import os
 import sys
@@ -224,7 +225,7 @@ def flat_chunk_digest(ch):
     bes = []
     for be in ch.get("block_entities", []):
         # vanilla also writes `keepPacked:0b` on every block entity it saves from a loaded chunk, Pumpkin does not (B81)
-        bes.append(repr(sorted((k, repr(v)) for k, v in be.items() if k != "keepPacked")))
+        bes.append(json.dumps({k: v for k, v in be.items() if k != "keepPacked"}, sort_keys=True, default=repr))
     d["block_entities"] = sorted(bes)
     d["isLightOn"] = ch.get("isLightOn")
     return d
