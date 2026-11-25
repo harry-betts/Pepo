@@ -168,10 +168,10 @@ def register(add, ctx):
     for blk in wl:
         nm = blk.split("[")[0] + ("_" + blk.split("[")[1].split("=")[1].split(",")[0].rstrip("]") if "[" in blk else "")
         fl(f"fluidx_wlog_by_water_{nm}", (3, 30), lambda ox, blk=blk: [put(ox, 6, Y, 6, "water"), put(ox, 7, Y, 6, blk), put(ox, 5, Y, 6, blk)])
-        fl(f"fluidx_wlog_into_{nm}", (3, 12), lambda ox, blk=blk: [put(ox, 6, Y, 6, blk)] + [f"setblock {ox + 6} {Y} 6 {blk}", f"setblock {ox + 6} {Y + 1} 6 water"])
+        fl(f"fluidx_wlog_into_{nm}", (3, 5, 6, 7, 9, 10, 11, 12, 13, 15), lambda ox, blk=blk: [put(ox, 6, Y, 6, blk)] + [f"setblock {ox + 6} {Y} 6 {blk}", f"setblock {ox + 6} {Y + 1} 6 water"])
         if "waterlogged" not in blk and ("[" not in blk or "]" in blk):
             wb = blk[:-1] + ",waterlogged=true]" if "[" in blk else blk + "[waterlogged=true]"
-            fl(f"fluidx_wlog_leak_{nm}", (3, 30), lambda ox, wb=wb: [put(ox, 6, Y, 6, wb), put(ox, 4, Y, 6, wb), put(ox, 8, Y + 1, 6, wb)])
+            fl(f"fluidx_wlog_leak_{nm}", (3, 5, 6, 7, 9, 10, 11, 12, 13, 15, 20, 30), lambda ox, wb=wb: [put(ox, 6, Y, 6, wb), put(ox, 4, Y, 6, wb), put(ox, 8, Y + 1, 6, wb)])
     fl("fluidx_wlog_replace_water", (3, 10), lambda ox: [put(ox, 6, Y, 6, "water"), put(ox, 6, Y, 6, "oak_slab[type=bottom,waterlogged=true]"), put(ox, 6, Y, 6, "air")])
     fl("fluidx_wlog_slab_double", (3, 10), lambda ox: [put(ox, 6, Y, 6, "oak_slab[type=bottom,waterlogged=true]"), put(ox, 6, Y, 6, "oak_slab[type=double,waterlogged=false]")])
     fl("fluidx_wlog_support_break", (3, 5, 7, 10, 13, 20, 40), lambda ox: [put(ox, 6, Y, 6, "oak_sign[waterlogged=true]"), put(ox, 6, Y - 1, 6, "air"), put(ox, 6, Y - 2, 6, "stone")])
