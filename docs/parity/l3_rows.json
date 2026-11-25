@@ -333,6 +333,7 @@
   "WORLD-10": "2026-11-25 (worlds agent: portals, End travel and respawn scenarios of l2_dimn read against the catalog row, fresh l2_dimn 14/14, live_misc2 d_portal_light ok; markers cite D ids)",
   "WORLD-12": "2026-11-25 (worlds agent: forced chunk lifecycle + player ticket load/unload scenarios read against the catalog row, fresh l2_world; markers cite D44)",
   "ENTITY-11": "verified 2026-11-25: trajectories plus hit effects (tipped/flame/punch/power/spectral arrows, snowball), cmb12_hit_rules; 3 clean runs",
-  "ENTITY-17": "verified 2026-11-25: ownership/sitting plus follow and owner teleport envelope (probe: follower beside the owner, 2 clean runs)"
+  "ENTITY-17": "verified 2026-11-25: ownership/sitting plus follow and owner teleport envelope (probe: follower beside the owner, 2 clean runs)",
+  "DIMN-07": "2026-11-25 (worlds agent: portal / /tp transfer of players, mobs, items, arrows, passenger stacks and riding chains, villager trades, leash and leash knot, unloaded destination chunk, dimension packets read against the catalog row; fresh l2_dimn 16/16, markers cite D ids)"
  }
 }

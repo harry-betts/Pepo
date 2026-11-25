@@ -5348,6 +5348,41 @@ impl Entity {
         }
 
         self.send_leash_removed();
+        if let Some(holder) = old_holder.as_ref().and_then(Weak::upgrade) {
+            Self::discard_unused_knot(&world, &holder);
+        }
+    }
+
+    /// Vanilla `LeashFenceKnotEntity.notifyLeasheeRemoved`: a knot nothing is leashed to any more discards itself.
+    fn discard_unused_knot(world: &Arc<World>, holder: &Arc<dyn EntityBase>) {
+        let knot = holder.get_entity();
+        if knot.entity_type != &EntityType::LEASH_KNOT {
+            return;
+        }
+        let pos = knot.pos.load();
+        let search = BoundingBox::new_from_pos(
+            pos.x,
+            pos.y,
+            pos.z,
+            &EntityDimensions {
+                width: 32.0,
+                height: 32.0,
+                eye_height: 16.0,
+            },
+        );
+        let still_used = world.get_entities_at_box(&search).iter().any(|e| {
+            let ent = e.get_entity();
+            ent.entity_id != knot.entity_id
+                && ent
+                    .leashed_to
+                    .try_lock()
+                    .ok()
+                    .and_then(|g| g.as_ref().and_then(Weak::upgrade))
+                    .is_some_and(|h| h.get_entity().entity_id == knot.entity_id)
+        });
+        if !still_used {
+            knot.remove();
+        }
     }
 
     pub fn remove_leash(&self) {
