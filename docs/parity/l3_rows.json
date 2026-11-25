@@ -289,6 +289,8 @@
   "CMD-09b": "2026-11-25: command_suggest 24651 lines, 0 mismatches with the D131 documented exclusions",
   "BIOM-02e": "2026-11-25: random_tick_world farmland family in rain (moisture 0..7, watered, crop above) exact at 5/60/100 ticks",
   "BIOM-02g": "2026-11-25: random_tick_world campfire and soul campfire lit in rain exact at 5/60/100 ticks",
-  "CORE-02b": "2026-11-25: random_sources 2533 sequences, the single HotSpot Math.log ULP sequence is the documented D53 exclusion"
+  "CORE-02b": "2026-11-25: random_sources 2533 sequences, the single HotSpot Math.log ULP sequence is the documented D53 exclusion",
+  "GAME-04": "2026-11-25: cmd05_function_schedule (functions, #load tag, macros, return values, schedule ticks/replace/append/clear) plus the cmdx function corpus",
+  "BIOM-02f": "2026-11-25: bees stay in the hive in rain, a nectar bee returns home, an unroofed villager ignores the rain (live_mobs_a)"
  }
 }
