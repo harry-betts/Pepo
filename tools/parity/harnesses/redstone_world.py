@@ -957,6 +957,19 @@ def pumpkin_run(lab, vroot, instances, tag="", probe=None):
     shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))
     _install_cmdx_pack(instances, root / "datapacks")
     lines = full_script(instances)
+    # Opt-in game-time phase alignment (REDSTONE_PHASE_ALIGN=20): the vanilla world is at an arbitrary game time when the script starts
+    # (its first `game time is` line, different in every fresh world) while Pumpkin starts from the saved level.dat; timers keyed to
+    # absolute game time (daylight detector `% 20`, ...) would otherwise be phase shifted. Pumpkin ticks until its age has the same
+    # remainder as vanilla's start age, right before the first `tick` line (the commands before it run at the frozen start age).
+    pa = int(os.environ.get("REDSTONE_PHASE_ALIGN", "0"))
+    if pa > 0:
+        import re as _re
+        m = _re.search(r"game time is (\d+) tick", (vroot.parent / "console.log").read_text())
+        if m:
+            g0 = int(m.group(1))
+            ti = next((i for i, l in enumerate(lines) if l.startswith("tick ")), None)
+            if ti is not None:
+                lines.insert(ti, f"align {pa} {g0 % pa}")
     sp = lab.LOCAL / "corpus" / f"redstone_script{tag}.txt"
     sp.parent.mkdir(parents=True, exist_ok=True)
     sp.write_text("\n".join(lines) + "\n")
