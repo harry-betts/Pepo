@@ -10023,6 +10023,16 @@ impl InventoryPlayer for Player {
         self.world().random_float()
     }
 
+    fn pop_experience(&self, amount: i32) {
+        if amount > 0 {
+            crate::entity::experience_orb::ExperienceOrbEntity::spawn(
+                &self.world(),
+                self.living_entity.entity.pos.load(),
+                amount as u32,
+            );
+        }
+    }
+
     fn award_experience(&self, amount: i32) {
         debug!("Player::award_experience called with amount={amount}");
         if amount > 0 {

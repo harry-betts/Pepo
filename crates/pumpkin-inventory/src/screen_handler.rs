@@ -212,6 +212,12 @@ pub trait InventoryPlayer: Send + Sync {
     /// Awards experience points to the player (used for furnace smelting, etc.)
     fn award_experience(&self, amount: i32);
 
+    /// Vanilla `ExperienceOrb.award(level, player.position(), amount)`: the experience of a furnace take is spawned as
+    /// orbs at the player (picked up on later ticks), not added directly. Defaults to a direct award.
+    fn pop_experience(&self, amount: i32) {
+        self.award_experience(amount);
+    }
+
     /// One draw of the world random stream (vanilla `level.random.nextFloat()`), e.g. for fractional furnace XP.
     fn random_float(&self) -> f32 {
         rand::random::<f32>()
