@@ -14,6 +14,7 @@ Compared (each a `  <name>: ok | N mismatch(es)` line):
 A schema difference lists the first paths on each side. Not compared here: block values (worldgen rows), entity files.
 Run: `python3 tools/parity/parity.py l2_save_region` (Pumpkin binary: `PUMPKIN_BIN`, default `target/parity/pumpkin`)."""
 import collections
+import shutil
 import os
 import sys
 import time
@@ -153,9 +154,173 @@ def side(kind, workdir, algo='"ZLib"'):
     return anvil.read_dimension_chunks(rd)
 
 
+# ------------------------------------------------------------------------------------------------ flat world value comparison
+FLAT_RECT = (0, 0, 31, 31)         # blocks: chunks (0,0)..(1,1)
+FLAT_EDITS = [
+    "gamerule random_tick_speed 0",   # grass-to-dirt under the edits is a random tick: unseeded on both servers
+    "fill 2 -60 2 6 -58 6 minecraft:stone",
+    "setblock 3 -57 3 minecraft:oak_stairs[facing=east,half=top]",
+    "fill 8 -61 2 10 -61 4 minecraft:water",
+    "setblock 9 -60 3 minecraft:oak_slab[type=bottom,waterlogged=true]",
+    'setblock 12 -60 3 minecraft:chest[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}',
+    "setblock 14 -60 3 minecraft:redstone_lamp[lit=true]",
+    "setblock 15 -60 3 minecraft:torch",
+    "setblock 16 -60 3 minecraft:glowstone",
+    "fill 20 -60 20 24 -50 24 minecraft:obsidian",
+    "setblock 22 -49 22 minecraft:lava",
+    "setblock 28 -60 28 minecraft:oak_log[axis=x]",
+]
+# fields that are timestamps / counters / not persisted by Pumpkin (DEVIATIONS D45): masked in the value comparison
+FLAT_MASK = ("LastUpdate", "InhabitedTime", "PostProcessing", "structures", "entities", "Heightmaps")
+
+
+def _unpack(states, data, n):
+    if not states:
+        return []
+    if not data or len(states) == 1:
+        return [states[0]] * n
+    bits = max(4, (len(states) - 1).bit_length())
+    per = 64 // bits
+    out = []
+    for i in range(n):
+        word = data[i // per] & ((1 << 64) - 1)
+        out.append(states[(word >> ((i % per) * bits)) & ((1 << bits) - 1)])
+    return out
+
+
+def _state_key(st):
+    if isinstance(st, str):
+        return st
+    # 26.x palette entries: `{"": name}` for a state without properties (bare string element), else {id, properties}
+    name = st.get("") or st.get("id") or st.get("Name")
+    props = st.get("properties") or st.get("Properties") or {}
+    return str(name) + "[" + ",".join(f"{k}={props[k]}" for k in sorted(props)) + "]"
+
+
+def _section_blocks(sec, key, n):
+    b = sec.get(key) or {}
+    states = [(_state_key(x) if key == "block_states" else str(x)) for x in b.get("palette", [])]
+    return _unpack(states, b.get("data"), n)
+
+
+def _light(arr):
+    """Light arrays; vanilla omits an all-15 sky light layer (absent == uniform 15), Pumpkin writes it: both read as None."""
+    if arr is None:
+        return None
+    b = bytes(x & 0xFF for x in arr)
+    return None if b == b"\xff" * len(b) else b
+
+
+def flat_chunk_digest(ch):
+    """Normalised content of a chunk: blocks per section, biomes per section, light arrays, block entities, scalars."""
+    d = {k: ch.get(k) for k in ("DataVersion", "xPos", "yPos", "zPos", "Status")}
+    secs = {}
+    for sec in ch.get("sections", []):
+        y = int(sec.get("Y"))
+        secs[y] = (tuple(_section_blocks(sec, "block_states", 4096)), tuple(_section_blocks(sec, "biomes", 64)),
+                   _light(sec.get("SkyLight")),
+                   bytes(sec["BlockLight"]) if sec.get("BlockLight") is not None else None)
+    d["sections"] = secs
+    bes = []
+    for be in ch.get("block_entities", []):
+        # vanilla also writes `keepPacked:0b` on every block entity it saves from a loaded chunk, Pumpkin does not (B81)
+        bes.append(repr(sorted((k, repr(v)) for k, v in be.items() if k != "keepPacked")))
+    d["block_entities"] = sorted(bes)
+    d["isLightOn"] = ch.get("isLightOn")
+    return d
+
+
+def flat_side(kind, workdir, vworld=None):
+    import perf
+    import vanilla_world
+    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    wd = Path(workdir)
+    if kind == "vanilla":
+        shutil.rmtree(wd, ignore_errors=True)
+        props = {"pause-when-empty-seconds": "-1", "view-distance": "4", "simulation-distance": "4", "max-players": "5",
+                 "white-list": "false", "level-type": "minecraft:flat", "generate-structures": "false"}
+        srv = vanilla_world.Server(wd, e2e_import.SEED, jvm_args=e2e_import.jvm(), extra_props=props)
+        srv.port = int(next(l.split("=")[1] for l in (wd / "server.properties").read_text().splitlines() if l.startswith("server-port=")))
+        srv.wait_for("Done (", 300)
+    else:
+        src = wd.parent / "flat_src"
+        shutil.rmtree(src, ignore_errors=True)
+        src.mkdir(parents=True)
+        shutil.copy(vworld / "level.dat", src / "level.dat")
+        if (vworld / "data").exists():
+            shutil.copytree(vworld / "data", src / "data")
+        srv = e2e_import.launch_pumpkin(perf, lab, wd, anvil_chunks=True, world_src=src)
+        srv.ready(240)
+    try:
+        e2e_import.forceload(srv, [FLAT_RECT], 180)
+        for c in FLAT_EDITS:
+            srv.cmd(c)
+            time.sleep(0.2)
+        time.sleep(3)
+        srv.cmd("save-all flush")
+        time.sleep(8)
+        e2e_import.drain(srv)
+    finally:
+        try:
+            srv.stop()
+        except Exception:  # noqa: BLE001
+            pass
+    world = wd / "world"
+    rd = region_dir(world)
+    if rd is None:
+        return None, world
+    import anvil
+    return anvil.read_dimension_chunks(rd), world
+
+
+def run_flat(out, show):
+    """SAVE-01 values: the same edits on a flat world on both servers, saved, then every forced chunk compared field by field
+    (blocks and biomes per section, sky / block light arrays, block entities, scalars)."""
+    v, vworld = flat_side("vanilla", out / "flat_vanilla")
+    p, _ = flat_side("pumpkin", out / "flat_pumpkin", vworld)
+    want = {(0, 0), (0, 1), (1, 0), (1, 1)}
+    if not v or not p or not want <= set(v) or not want <= set(p):
+        print(f"  flat_chunks: 1 mismatch(es) vanilla {sorted(v or {})[:4]} pumpkin {sorted(p or {})[:4]}")
+        return 1
+    bad = collections.Counter()
+    shown = 0
+    for c in sorted(want):
+        a, b = flat_chunk_digest(v[c]), flat_chunk_digest(p[c])
+        for k in ("DataVersion", "xPos", "yPos", "zPos", "Status", "isLightOn", "block_entities"):
+            if a[k] != b[k]:
+                bad[k] += 1
+                if shown < show:
+                    shown += 1
+                    print(f"    {c} {k}: vanilla={str(a[k])[:200]} pumpkin={str(b[k])[:200]}")
+        for y in sorted(set(a["sections"]) | set(b["sections"])):
+            sa, sb = a["sections"].get(y), b["sections"].get(y)
+            if sa is None or sb is None:
+                bad["section_presence"] += 1
+                if shown < show:
+                    shown += 1
+                    print(f"    {c} section {y}: vanilla {'present' if sa else 'absent'} pumpkin {'present' if sb else 'absent'}")
+                continue
+            for i, name in enumerate(("blocks", "biomes", "sky_light", "block_light")):
+                if sa[i] != sb[i]:
+                    bad[name] += 1
+                    if shown < show:
+                        shown += 1
+                        if i < 2:
+                            diff = [(j, x, z) for j, (x, z) in enumerate(zip(sa[i], sb[i])) if x != z][:3]
+                            print(f"    {c} section {y} {name}: {len([1 for x, z in zip(sa[i], sb[i]) if x != z])} cells differ, first {diff}")
+                        else:
+                            print(f"    {c} section {y} {name}: differs ({'None' if sa[i] is None else len(sa[i])} / {'None' if sb[i] is None else len(sb[i])} bytes)")
+    for name in ("Status", "blocks", "biomes", "sky_light", "block_light", "block_entities", "section_presence"):
+        print(f"  flat_{name}: " + ("ok" if not bad[name] else f"{bad[name]} mismatch(es)") + " (4 chunks)")
+    return sum(1 for n in ("Status", "blocks", "biomes", "sky_light", "block_light", "block_entities", "section_presence") if bad[n])
+
+
 def run(lab_, fresh=False, show=8):
     out = lab.LOCAL / "l2_save_region"
     out.mkdir(parents=True, exist_ok=True)
+    if os.environ.get("L2SAVE_ONLY_FLAT"):
+        n = run_flat(out, show)
+        return {"cases": 7, "mismatches": n}
     v = side("vanilla", out / "vanilla")
     p = side("pumpkin", out / "pumpkin")
     if not v or not p:
@@ -222,4 +387,5 @@ def run(lab_, fresh=False, show=8):
         bad[f"compression_{name}"] = int((not okv) or diff)
         print(f"  compression_{name}: " + ("ok" if not bad[f"compression_{name}"] else f"1 mismatch(es) ({'no chunks' if not okv else str(diff) + ' forced chunks differ'})")
               + f" ({len(w or {})} chunks)")
-    return {"cases": 4 + variants, "mismatches": sum(1 for x in bad.values() if x)}
+    flat_bad = run_flat(out, show) if not os.environ.get("L2SAVE_NO_FLAT") else 0
+    return {"cases": 4 + variants + 7, "mismatches": sum(1 for x in bad.values() if x) + flat_bad}
