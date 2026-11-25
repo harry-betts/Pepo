@@ -359,7 +359,9 @@
   "BLOCK-08c": "verified 2026-11-25",
   "CMB-06": "verified 2026-11-25: spear matrix, lunge charge, moving charge, jab/charge timing and the mounted charge with the mount's reported speed (cmb06_riding_charge, 2 clean runs; B78 was sun burn of the target)",
   "MOVE-11": "verified 2026-11-26: /tp variants, pearl wall/ceiling/pit landing, chorus fruit destination envelope and cooldown timing (move11_chorus_pearl_landing, 2 clean runs; the use cooldown now starts at the end of the eating like vanilla), portal transit and entity dimension change are DIMN-07 (L3)",
+  "CMB-09": "verified 2026-11-26: snowball / egg (chicken chance D1) / eye of ender, splash and lingering potency by distance and area effect cloud, experience bottle, ender pearl teleport + fall damage + 400 landings without endermites + chunk loading of a flying pearl (owner present / away, live_l3_pearl; Pumpkin placed no pearl ticket before: radius 2 ticket with 40 tick timeout, entity ticking of the ticket chunks)",
   "MOVE-04": "verified 2026-11-26: standing/sneaking/crawling/swimming/gliding/sleeping/dying poses, forced-pose blocks (move04_forced_poses), the unobstructed spin attack exact (move04_spin_attack_free) and the spin hit variant with D2 (the spin ends at the hit in vanilla's server-side movement)",
-  "MOVE-05": "verified 2026-11-26: exhaustion per action (sprint, sprint-jump, swim, fall) with Jump Boost, fall into water and feather falling; depth strider and dolphin's grace only change the client-simulated speed (D2); B15 (water surface y) is the bot's own reported position (D2, cited in move14_player_fall)"
+  "MOVE-05": "verified 2026-11-26: exhaustion per action (sprint, sprint-jump, swim, fall) with Jump Boost, fall into water and feather falling; depth strider and dolphin's grace only change the client-simulated speed (D2); B15 (water surface y) is the bot's own reported position (D2, cited in move14_player_fall)",
+  "BLOCK-06h": "verified 2026-11-25"
  }
 }
