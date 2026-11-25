@@ -573,7 +573,8 @@ def cmd08_player_management(S):
              (f"run msg {b} hello", "result")]
     run_all(S, items, 3, P)
     S.watch(a, None, events=("entity_event", "system_chat", "disguised_chat"),
-            event_known=("commands.tick.step.success", "D58: vanilla's harness driver steps the game with console `tick step` commands whose feedback the opped bot receives; the Pumpkin probe steps internally"))
+            event_known=[("commands.tick.step.success", "D58: vanilla's harness driver steps the game with console `tick step` commands whose feedback the opped bot receives; the Pumpkin probe steps internally"),
+                         ('"entity": "cow@', "D1: natural animal spawns and their deaths in the shared flat world are random draws")])
 
 
 def cmd07_defaultgamemode_waypoint_datapack(S):
@@ -655,7 +656,7 @@ def cmd08_permission_levels(S):
 
 def cmd08_idle_transfer_publish(S):
     """CMD-08: `/setidletimeout` (query-free set forms: valid, zero, negative, repeated), `/publish` and `/transfer` with a target that matches
-    nobody (a bot would be sent away), `/debug` forms, `/perf`, `/jfr`: the stored result / success of each from the console."""
+    nobody (a bot would be sent away), `/debug` forms, `/perf stop` and `/jfr stop` without a running profile (D5: the profilers are not compared): the stored result / success of each from the console."""
     S.rules(**RULES)
     S.bot("It", 0.5, 0, 0.5)
     items = [("run setidletimeout 5", "result"), ("run setidletimeout 5", "result"), ("run setidletimeout 0", "result"),
@@ -663,8 +664,7 @@ def cmd08_idle_transfer_publish(S):
              ("run publish", "success"), ("run publish 25999", "success"), ("run publish 70000", "success"),
              ("run transfer localhost 25566 @a[name=nobody]", "result"), ("run transfer localhost @a[name=nobody]", "result"),
              ("run transfer localhost 0 @a[name=nobody]", "result"), ("run transfer localhost", "success"),
-             ("run debug start", "success"), ("run debug stop", "success"), ("run perf start", "success"), ("run perf stop", "success"),
-             ("run jfr start", "success"), ("run jfr stop", "success")]
+             ("run debug start", "success"), ("run debug stop", "success"), ("run perf stop", "success"), ("run jfr stop", "success")]
     run_all(S, items, 3, P)
 
 
