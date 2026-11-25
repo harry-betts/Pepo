@@ -184,6 +184,39 @@ impl MinecartEntity {
         }
     }
 
+    /// Vanilla `Minecart.activateMinecart` on a powered activator rail: eject the passengers and wobble. Vanilla calls it after
+    /// `moveAlongTrack` of the same tick (with the rail block found before the move).
+    fn activate_rideable(&self) {
+        // the guard must be released before `remove_passenger` locks the passenger list again
+        let p_ids: Vec<i32> = self
+            .vehicle
+            .entity
+            .passengers
+            .try_lock()
+            .map(|passengers| {
+                passengers
+                    .iter()
+                    .map(|p| p.get_entity().entity_id)
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !p_ids.is_empty() {
+            let world = self.vehicle.entity.world.load();
+            let vid = self.vehicle.entity.entity_id;
+            if let Some(v) = world.get_entity_by_id(vid) {
+                for pid in p_ids {
+                    v.get_entity().remove_passenger(pid);
+                }
+            }
+        }
+        if self.vehicle.get_hurt_time() == 0 {
+            self.vehicle.set_hurt_dir(-self.vehicle.get_hurt_dir());
+            self.vehicle.set_hurt_time(10);
+            self.vehicle.set_damage(50.0);
+            self.vehicle.send_wobble_metadata();
+        }
+    }
+
     /// Vanilla `OldMinecartBehavior.moveAlongTrack`.
     #[allow(clippy::too_many_lines)]
     fn move_along_track(
@@ -610,36 +643,11 @@ impl EntityBase for MinecartEntity {
                 minecart.set_enabled(!powered);
             }
 
-            if is_activator_rail && powered {
-                match &self.kind {
-                    MinecartKind::Tnt(minecart) => {
-                        minecart.prime(&self.vehicle.entity, 80);
-                    }
-                    MinecartKind::Rideable(_) => {
-                        if let Ok(passengers) = self.vehicle.entity.passengers.try_lock() {
-                            let p_ids: Vec<i32> = passengers
-                                .iter()
-                                .map(|p| p.get_entity().entity_id)
-                                .collect();
-                            if !p_ids.is_empty() {
-                                let world = self.vehicle.entity.world.load();
-                                let vid = self.vehicle.entity.entity_id;
-                                if let Some(v) = world.get_entity_by_id(vid) {
-                                    for pid in p_ids {
-                                        v.get_entity().remove_passenger_sync(pid);
-                                    }
-                                }
-                            }
-                        }
-                        if self.vehicle.get_hurt_time() == 0 {
-                            self.vehicle.set_hurt_dir(-self.vehicle.get_hurt_dir());
-                            self.vehicle.set_hurt_time(10);
-                            self.vehicle.set_damage(50.0);
-                            self.vehicle.send_wobble_metadata();
-                        }
-                    }
-                    _ => {}
-                }
+            if is_activator_rail
+                && powered
+                && let MinecartKind::Tnt(minecart) = &self.kind
+            {
+                minecart.prime(&self.vehicle.entity, 80);
             }
         } else if block.id == Block::DETECTOR_RAIL.id
             && let Some(server) = world.server.upgrade()
@@ -672,6 +680,12 @@ impl EntityBase for MinecartEntity {
         let pre_move = entity.velocity.load();
         if is_on_rails {
             self.move_along_track(caller, block_pos, block, state_id);
+            if is_activator_rail
+                && matches!(self.kind, MinecartKind::Rideable(_))
+                && PoweredRailLikeProperties::from_state_id(state_id).powered
+            {
+                self.activate_rideable();
+            }
         } else {
             self.come_off_track(caller);
         }

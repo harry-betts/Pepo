@@ -6103,6 +6103,23 @@ impl Entity {
                 }
             };
 
+            // vanilla `AbstractMinecart.getMotionDirection`: the dismount side is searched relative to the direction a quarter turn
+            // clockwise of the cart's facing (the cart's yaw points along the rail)
+            let is_minecart = [
+                EntityType::MINECART.id,
+                EntityType::CHEST_MINECART.id,
+                EntityType::COMMAND_BLOCK_MINECART.id,
+                EntityType::FURNACE_MINECART.id,
+                EntityType::HOPPER_MINECART.id,
+                EntityType::SPAWNER_MINECART.id,
+                EntityType::TNT_MINECART.id,
+            ]
+            .contains(&self.entity_type.id);
+            let forward_dir = if is_minecart {
+                get_clockwise(forward_dir)
+            } else {
+                forward_dir
+            };
             let right_dir = get_clockwise(forward_dir);
             let left_dir = get_opposite(right_dir);
             let back_dir = get_opposite(forward_dir);

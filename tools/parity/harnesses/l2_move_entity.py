@@ -779,9 +779,9 @@ def entity12_vehicle_tracking(S):
         S.at(t, lambda T: T.bot(bot).send("paddle_boat", bytes([1, 0])))
     for h in (b1, b2, cart):
         S.record(h, "Pos", "Motion", tol=1e-4)
-        S.watch(bot, h, "pos", "motion", "yaw", tol=1e-4, known="vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pumpkin's every-tick series is stable and the server-side Pos/Motion rows agree exactly")
+        S.watch(bot, h, "pos", "motion", "yaw", tol=1e-4, known="D58: vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pumpkin's every-tick series is stable and the server-side Pos/Motion rows agree exactly")
     S.watch(bot, None, events=("set_passengers", "set_entity_motion"),
-            event_known=("set_entity_motion", "vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pumpkin's every-tick series is stable and the server-side Pos/Motion rows agree exactly"))
+            event_known=("set_entity_motion", "D58: vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pumpkin's every-tick series is stable and the server-side Pos/Motion rows agree exactly"))
 
 
 # ================================================================================================ ENTITY-17
