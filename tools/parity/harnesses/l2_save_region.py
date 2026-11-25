@@ -111,7 +111,7 @@ def region_dir(world):
     return best
 
 
-def side(kind, workdir):
+def side(kind, workdir, algo='"ZLib"'):
     import perf
     perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
     orig = perf.Server._patch_config
@@ -121,7 +121,7 @@ def side(kind, workdir):
         orig(self, seed, vd, sd, gamemode)
         path = self.dir / "pumpkin.toml"
         text = path.read_text()
-        for sec, k, v in (("world.chunk", "type", '"anvil"'), ("world.chunk.compression", "algorithm", '"ZLib"'),
+        for sec, k, v in (("world.chunk", "type", '"anvil"'), ("world.chunk.compression", "algorithm", algo),
                           ("world.chunk.compression", "level", "6")):
             text = e2e_import.set_toml(text, sec, k, v)
         path.write_text(text)
@@ -201,4 +201,25 @@ def run(lab_, fresh=False, show=8):
         print(f"    {k}: {x} ({n} chunks)")
     for name in ("chunk_scalars", "chunk_schema", "section_schema"):
         print(f"  {name}: " + ("ok" if not bad[name] else f"{bad[name]} mismatch(es)") + f" ({len(common)} common chunks)")
-    return {"cases": 4, "mismatches": sum(1 for x in bad.values() if x)}
+    # compression variants (SAVE-01: region compression type byte 1 GZip / 2 ZLib / 4 LZ4): Pumpkin is run again with each other
+    # algorithm; every chunk must decode and the forced chunks must carry the same scalars and the same key/type schema as the
+    # ZLib run (vanilla's own `region-file-compression` choices are deflate/lz4/none, Pumpkin reads and writes the listed ones)
+    variants = 0
+    for name, algo in (("gzip", '"GZip"'), ("lz4", '"LZ4"')):
+        variants += 1
+        w = side("pumpkin", out / f"pumpkin_{name}", algo)
+        okv = bool(w) and FORCED <= set(w)
+        diff = 0
+        if okv:
+            for c in FORCED:
+                if any(w[c].get(k) != p[c].get(k) for k in ("DataVersion", "xPos", "yPos", "zPos")):
+                    diff += 1
+                    continue
+                fa = _norm(collapse(schema({k: x for k, x in p[c].items() if k != "sections"})))
+                fb = _norm(collapse(schema({k: x for k, x in w[c].items() if k != "sections"})))
+                if fa != fb:
+                    diff += 1
+        bad[f"compression_{name}"] = int((not okv) or diff)
+        print(f"  compression_{name}: " + ("ok" if not bad[f"compression_{name}"] else f"1 mismatch(es) ({'no chunks' if not okv else str(diff) + ' forced chunks differ'})")
+              + f" ({len(w or {})} chunks)")
+    return {"cases": 4 + variants, "mismatches": sum(1 for x in bad.values() if x)}
