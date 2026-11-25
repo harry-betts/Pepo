@@ -7506,8 +7506,25 @@ impl World {
         } else {
             delay
         };
-        self.level
-            .schedule_fluid_tick(fluid, block_pos, delay, priority);
+        self.level.schedule_fluid_tick(
+            Self::canonical_fluid(fluid),
+            block_pos,
+            delay,
+            priority,
+        );
+    }
+
+    /// Vanilla keys a scheduled fluid tick by the fluid type of the cell (`fluidState.getType()`), so a tick scheduled by a waterlogged
+    /// block and one scheduled by the water block itself are the same tick. Pumpkin runs a tick for every fluid of the same family, so
+    /// both spellings are folded into one entry (two entries ran a source twice in one tick).
+    fn canonical_fluid(fluid: &Fluid) -> &Fluid {
+        if fluid.matches_type(&Fluid::WATER) {
+            &Fluid::WATER
+        } else if fluid.matches_type(&Fluid::LAVA) {
+            &Fluid::LAVA
+        } else {
+            fluid
+        }
     }
 
     pub fn is_block_tick_scheduled(&self, block_pos: &BlockPos, block: &Block) -> bool {
@@ -7515,7 +7532,8 @@ impl World {
     }
 
     pub fn is_fluid_tick_scheduled(&self, block_pos: &BlockPos, fluid: &Fluid) -> bool {
-        self.level.is_fluid_tick_scheduled(block_pos, fluid)
+        self.level
+            .is_fluid_tick_scheduled(block_pos, Self::canonical_fluid(fluid))
     }
 
     /// Close container screens for all players who have a container open at the given block position.
