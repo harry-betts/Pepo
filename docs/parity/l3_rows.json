@@ -328,6 +328,7 @@
   "MOVE-07": "verified 2026-11-25: ladders, vines, scaffolding, twisting/weeping/cave vines, powder snow, honey slide (move07_climbables_more); sneaking on scaffolding is player movement (D2)",
   "ENTITY-04": "verified 2026-11-25: effects, attribute commands, plus entity04_attribute_matrix (three operations, armor/toughness/knockback/max health/scale/gravity)",
   "NET-02": "verified 2026-11-25: every serverbound type decoded from vanilla-generated samples (protocol_serverbound) plus the malformed/out-of-state matrix (l3_net_malformed, D153/D154)",
-  "DIMN-02": "2026-11-25 (worlds agent: scenarios read against the catalog description, fresh l2_dimn 14/14 and l2_world 0 mismatches; markers cite D ids)"
+  "DIMN-02": "2026-11-25 (worlds agent: scenarios read against the catalog description, fresh l2_dimn 14/14 and l2_world 0 mismatches; markers cite D ids)",
+  "PERS-02": "verified 2026-11-25: level.dat key set + 28 watched fields, world/ tree, data files, random sequences/scoreboard/storage/boss bars/border/rules/time/weather/forced chunks after restart, both cross-loading directions (l2_pers: 170 same, 30 documented)"
  }
 }
