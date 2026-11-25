@@ -42,7 +42,8 @@ def register(add, ctx):
                 c.append(f"setblock {ox + 3} {y + 4} 3 {faller}")
                 return c
             nm = f"grav_{faller.split('[')[0]}_onto_{surf.split('[')[0]}" + ("_" + surf.split('[')[1].rstrip(']').replace('=', '').replace(',', '_') if '[' in surf else "")
-            add(nm, build, 30)
+            for t_ in ((1, 3, 10, 20, 30) if surf.startswith('small_dripleaf') and faller.startswith('pointed') else (30,)):
+                add(nm, build, t_)
 
     # a falling pointed dripstone onto a small dripleaf that stands on valid support (clay): the plain `small_dripleaf` instance above sits on the
     # test floor (stone), which a dripleaf cannot survive on, so its setup state already differs between the servers before anything falls
