@@ -602,6 +602,53 @@ def cmd07_defaultgamemode_waypoint_datapack(S):
     S.record(wp, "AbsorptionAmount", mode="final")
 
 
+def cmd08_kick_ban_whitelist_targets(S):
+    """CMD-08: player-target forms from the console: `/kick` of a bot (and of nobody, with and without a reason), `/ban` of a bot with a
+    reason (the bot is disconnected), `/banlist players`, `/pardon`, `/whitelist add|remove|list|reload|off` of an offline name (repeated
+    forms fail) and `/list`: the stored result of each and the presence of the kicked bots. A second bot stays online."""
+    S.rules(**RULES)
+    S.bot("Ka", 0.5, 0, 0.5)
+    S.bot("Kb", 3.5, 0, 0.5)
+    S.bot("Kc", -3.5, 0, 0.5)
+    items = [("run kick {bot:Ka} bye now", "result"), ("run kick {bot:Ka}", "result"), ("run kick @a[name=nobody]", "result"),
+             ("run ban {bot:Kb} banned for test", "result"), ("run ban {bot:Kb}", "result"), ("run banlist players", "result"),
+             ("run pardon {bot:Kb}", "result"), ("run pardon {bot:Kb}", "result"),
+             ("run whitelist add ParityWlL3", "result"), ("run whitelist add ParityWlL3", "result"), ("run whitelist list", "result"),
+             ("run whitelist remove ParityWlL3", "result"), ("run whitelist remove ParityWlL3", "result"), ("run whitelist reload", "result"),
+             ("run whitelist off", "result"), ("run whitelist off", "result"), ("run list", "result"),
+             ("run execute if entity {bot:Ka}", "success"), ("run execute if entity {bot:Kb}", "success"), ("run execute if entity {bot:Kc}", "success")]
+    run_all(S, items, 3, P)
+
+
+def cmd08_permission_levels(S):
+    """CMD-08: per-command permission defaults. A bot without operator rights runs commands of every permission level through `chat_command`
+    (`/list`, `/me`, `/msg`, `/help` are open to everyone; `/kill`, `/gamemode`, `/give`, `/op`, `/ban`, `/kick`, `/whitelist`,
+    `/save-all`, `/setidletimeout`, `/seed`, `/tp` and `/function` need rights: the answer is the
+    unknown-command error). The same list is run once more after the console made the bot an operator and again after `/deop`. The
+    received `system_chat` / `disguised_chat` lines and the permission-level `entity_event` are compared per tick."""
+    S.rules(**RULES)
+    bot = S.bot("Pl", 0.5, 0, 0.5)
+    cmds = ["list", "me waves", "help", "seed", "kill @s", "gamemode creative", "give @s stick", "op @s", "pardon Nobody", "kick Nobody",
+            "whitelist list", "save-all", "setidletimeout 0", "tp @s ~ ~ ~", "function l3cmd:inc", "difficulty",
+            "weather clear", "tell Nobody hi"]
+    t = 3
+    for phase in range(3):
+        for c in cmds:
+            S.at(t, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
+            t += 1
+        t += 2
+        if phase == 0:
+            S.cmd("op {bot:Pl}", tick=t - 1)
+        elif phase == 1:
+            S.cmd("deop {bot:Pl}", tick=t - 1)
+    S.watch(bot, None, events=("system_chat", "disguised_chat", "entity_event"),
+            event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
+                         ("commands.deop.success", "D113: Pumpkin always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
+                         ("commands.tick.step.success", "D58: the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick"),
+                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)")])
+    S.ticks_override = t + 4
+
+
 def cmd08_idle_transfer_publish(S):
     """CMD-08: `/setidletimeout` (query-free set forms: valid, zero, negative, repeated), `/publish` and `/transfer` with a target that matches
     nobody (a bot would be sent away), `/debug` forms, `/perf`, `/jfr`: the stored result / success of each from the console."""
@@ -758,6 +805,8 @@ SCENARIOS = [
     ("cmd07_recipe_book_all", cmd07_recipe_book_all, 14),
     ("cmd08_player_management", cmd08_player_management, 40),
     ("cmd07_defaultgamemode_waypoint_datapack", cmd07_defaultgamemode_waypoint_datapack, 48),
+    ("cmd08_kick_ban_whitelist_targets", cmd08_kick_ban_whitelist_targets, 34),
+    ("cmd08_permission_levels", cmd08_permission_levels, 100),
     ("cmd08_idle_transfer_publish", cmd08_idle_transfer_publish, 30),
     ("cmd10_place_templates", cmd10_place_templates, 50),
     ("cmd11_data_text_components", cmd11_data_text_components, 14),
