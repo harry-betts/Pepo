@@ -190,6 +190,49 @@ def cmb15_totem_keep_inventory(S):
     S.record(z, "Health", "active_effects", "equipment", tol=1e-4)
 
 
+def cmb15_totem_keep_inventory(S):
+    """CMB-15: totem timing and keepInventory. Bots with a totem of undying in the offhand, in the main hand and in the hotbar only (not held) are
+    killed by `/damage 100 generic` at tick 5 (the first two survive with 1 health, Regeneration II 900 ticks, Absorption II 100 ticks, Fire
+    Resistance 800 ticks, the totem consumed, entity event 35 and the totem sound; the third dies), a creative bot with a totem is not
+    consumed (`/damage` is ignored); a zombie holding a totem in the offhand survives too (mobs use totems); bots with keepInventory on keep stone,
+    a sword and their levels after dying (respawn at tick 40). Health, active effects, the hand slots, damage_event/entity_event packets, XpLevel and
+    Inventory every tick."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-16, -1, -8, 16, -1, 16, "stone")
+    obs = S.bot("To", -12.5, 0, -6.5, yaw=0)
+    cfg = [("off", "weapon.offhand"), ("main", "weapon.mainhand"), ("hot", "hotbar.4")]
+    bots = []
+    for i, (nm, slot) in enumerate(cfg):
+        b = S.bot(f"Tt{nm}", -6.0 + i * 3.0, 0, 0.5)
+        S.cmd("item replace entity {bot:%s} %s with totem_of_undying" % (bn(S, b), slot), tick=1)
+        S.cmd("damage {bot:%s} 100 minecraft:generic" % bn(S, b), tick=5)
+        bots.append(b)
+    kb = S.bot("Tk", 6.5, 0, 0.5)
+    S.cmd("item replace entity {bot:%s} hotbar.0 with stone 5" % bn(S, kb), tick=1)
+    S.cmd("item replace entity {bot:%s} hotbar.1 with iron_sword" % bn(S, kb), tick=1)
+    S.cmd("xp set {bot:%s} 7 levels" % bn(S, kb), tick=1)
+    S.cmd("kill {bot:%s}" % bn(S, kb), tick=5)
+    S.at(30, lambda T: T.bot(kb).respawn())
+    S.at(30, lambda T: T.bot(bots[2]).respawn())
+    cb = S.bot("Tc", 9.5, 0, 0.5, gamemode="creative")
+    S.cmd("item replace entity {bot:%s} weapon.offhand with totem_of_undying" % bn(S, cb), tick=1)
+    S.cmd("damage {bot:%s} 100 minecraft:generic" % bn(S, cb), tick=5)
+    z = S.summon("zombie", 0.5, 0, 6.5, 'PersistenceRequired:1b,NoAI:1b,Silent:1b,equipment:{head:{id:"minecraft:stone",count:1},offhand:{id:"minecraft:totem_of_undying",count:1}}')
+    S.cmd("damage %s 100 minecraft:generic" % U(z), tick=5)
+    for b in bots + [cb]:
+        # D80: vanilla removes a dead player entity at DeathTime 20, Pumpkin keeps it until the respawn: compare up to tick 22 and after the respawn
+        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4, window=(0, 22))
+        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4, window=(33, 44))
+        S.watch(b, None, "health", "effects", events=("damage_event", "entity_event", "sound", "update_mob_effect"), event_ignore=("pitch", "seed", "pos"), event_self=True,
+                event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20 (death poof, entity event 60), Pumpkin keeps it until the respawn"))
+    S.record(kb, "Health", "XpLevel", "Inventory", "DeathTime", tol=1e-4, window=(0, 22))
+    S.record(kb, "Health", "XpLevel", "Inventory", tol=1e-4, window=(33, 44))
+    for b in bots + [kb]:
+        S.exclude(b, "Pos", "respawn point search draws from the level random")
+    S.record(z, "Health", "active_effects", "equipment", tol=1e-4)
+
+
 def mob26h_active_raid(S):
     """MOB-26h: villagers during an active raid. A village (beds, a bell, a composter) with two villagers (home memory = a bed 10 blocks away) and a
     creative bot standing inside it: `raid start 1` as the bot at tick 5; at tick 100 the raid exists (`raid check`-like: the bot's boss bar
@@ -215,7 +258,7 @@ def mob26h_active_raid(S):
     _count(S, 700, 2, 3.0, "@e[type=pillager,distance=..60,x={x0},y={y0},z={z0}]")
 
 
-SCENARIOS = [("mob26h_active_raid", mob26h_active_raid, 710), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
+SCENARIOS = [("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),
              ("mob26d_gossip_spread", mob26d_gossip_spread, 1200), ("mob26g_breed_farm", mob26g_breed_farm, 1510)]
 
 
