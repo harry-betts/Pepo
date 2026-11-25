@@ -342,6 +342,7 @@
   "BLKS-02i": "verified 2026-11-25",
   "DIMN-05": "2026-11-25 (worlds agent: dimension_type attribute probes (sky light, ambient light, height, scale, spawn light, fast lava) and anchor / bed rules are compared live, piglin-safe / compass / clock / cloud / fog fields are the dimension_type data compared exactly by registry_sync: fresh l2_dimn 16/16 and registry_sync 432 cases 0 mismatches)",
   "MENU-06i": "verified 2026-11-25",
-  "MOB-26i": "verified 2026-11-25: mob26i_cure_discounts compares the cured villager's VillagerData, Xp, Offers (special prices) and Gossips (curing player entries) over the conversion; live_mobs_more fresh 87/87"
+  "MOB-26i": "verified 2026-11-25: mob26i_cure_discounts compares the cured villager's VillagerData, Xp, Offers (special prices) and Gossips (curing player entries) over the conversion; live_mobs_more fresh 87/87",
+  "SRVC-01": "verified 2026-11-25: difficulty/gamemode/force-gamemode/pvp/allow-flight/spawn-protection/idle timeout and join rules (l2_srvc 302 checks), hardcore and max-world-size set on both servers (l3_srvc_props 10 checks); generate-structures and enable-command-block are not server.properties keys in 26.3 (D158)"
  }
 }

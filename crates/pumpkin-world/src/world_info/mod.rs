@@ -57,6 +57,9 @@ pub struct LevelData {
     pub difficulty: Difficulty,
     #[serde(default)]
     pub difficulty_locked: bool,
+    /// `difficulty_settings.hardcore` of `level.dat` (set when the world is created with `hardcore`).
+    #[serde(default)]
+    pub hardcore: bool,
     #[serde(default)]
     pub last_played: i64,
     #[serde(default = "default_level_name")]
@@ -569,6 +572,7 @@ impl LevelData {
             data_version: MAXIMUM_SUPPORTED_WORLD_DATA_VERSION,
             difficulty: DEFAULT_DIFFICULTY,
             difficulty_locked: false,
+            hardcore: false,
             last_played: -1,
             level_name: DEFAULT_LEVEL_NAME.to_string(),
             spawn_x: 0,

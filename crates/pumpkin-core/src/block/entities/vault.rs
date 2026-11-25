@@ -36,21 +36,30 @@ impl BlockEntity for VaultBlockEntity {
     }
 
     fn write_nbt(&self, nbt: &mut NbtCompound) {
-        if let Ok(cfg) = self.config.lock()
-            && let Some(cfg) = cfg.as_ref()
-        {
-            nbt.put_compound("config", cfg.clone());
-        }
-        if let Ok(data) = self.server_data.lock()
-            && let Some(data) = data.as_ref()
-        {
-            nbt.put_compound("server_data", data.clone());
-        }
-        if let Ok(shared) = self.shared_data.lock()
-            && let Some(shared) = shared.as_ref()
-        {
-            nbt.put_compound("shared_data", shared.clone());
-        }
+        // Vanilla always saves the three records: the config with its default key item, the server data with the next
+        // state update time (0 = due now) and the (client synced) shared data.
+        let config = self.config.lock().ok().and_then(|c| c.clone()).unwrap_or_else(|| {
+            let mut cfg = NbtCompound::new();
+            let mut key = NbtCompound::new();
+            key.put_string("id", "minecraft:trial_key".to_string());
+            key.put_int("count", 1);
+            cfg.put_compound("key_item", key);
+            cfg
+        });
+        nbt.put_compound("config", config);
+        let server_data = self.server_data.lock().ok().and_then(|d| d.clone()).unwrap_or_else(|| {
+            let mut data = NbtCompound::new();
+            data.put_long("state_updating_resumes_at", 0);
+            data
+        });
+        nbt.put_compound("server_data", server_data);
+        let shared = self
+            .shared_data
+            .lock()
+            .ok()
+            .and_then(|d| d.clone())
+            .unwrap_or_default();
+        nbt.put_compound("shared_data", shared);
     }
 
     fn chunk_data_nbt(&self) -> Option<NbtCompound> {

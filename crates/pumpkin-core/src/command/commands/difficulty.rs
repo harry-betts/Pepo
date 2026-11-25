@@ -60,7 +60,8 @@ impl CommandExecutor for DifficultySetExecutor {
 
         server.set_difficulty(difficulty, true);
 
-        let effective = server.get_difficulty();
+        // vanilla reports the requested difficulty; a hardcore world keeps (and reports on query) Hard
+        let effective = difficulty;
 
         context.source.send_feedback(
             TextComponent::translate_cross(

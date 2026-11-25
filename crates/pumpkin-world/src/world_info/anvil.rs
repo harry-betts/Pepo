@@ -253,6 +253,9 @@ fn level_data_from_nbt(data: &NbtCompound, seed: i64) -> LevelData {
                 _ => {}
             }
         }
+        if let Some(hardcore) = diff_comp.get_bool("hardcore") {
+            level_data.hardcore = hardcore;
+        }
         if let Some(difficulty_locked) = diff_comp.get_bool("locked") {
             level_data.difficulty_locked = difficulty_locked;
         }
@@ -321,7 +324,7 @@ fn level_data_to_nbt(info: &LevelData, data: &mut NbtCompound) {
         Difficulty::Hard => "hard",
     };
     diff_comp.put_string("difficulty", diff_name.to_string());
-    diff_comp.put_bool("hardcore", false);
+    diff_comp.put_bool("hardcore", info.hardcore);
     diff_comp.put_bool("locked", info.difficulty_locked);
     data.put_compound("difficulty_settings", diff_comp);
 
@@ -942,6 +945,7 @@ mod test {
             day_time: 1727,
             difficulty: Difficulty::Normal,
             difficulty_locked: false,
+            hardcore: false,
             game_rules: GameRuleRegistry {
                 block_explosion_drop_decay: true,
                 command_block_output: true,

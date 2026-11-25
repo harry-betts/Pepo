@@ -311,5 +311,13 @@
   [
    "l3_net_malformed"
   ]
+ ],
+ "SRVC-01": [
+  [
+   "l2_srvc"
+  ],
+  [
+   "l3_srvc_props"
+  ]
  ]
 }

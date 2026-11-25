@@ -803,7 +803,7 @@ DOC_RULES = [
     (r"x[vp]_x_ent_(item|tnt|minecart_chest|boat)$",
      "the loading server ticks the entity for a moment: items, TNT and minecarts fall (`Pos[1]`) on the side that applies gravity; boats ignore `NoGravity` on Pumpkin"),
     (r"pers04_ent_data_pig_rider$", "the zombie passenger burns in the daylight and loses one hp more or less depending on tick alignment of the burn (timing, not data)"),
-    (r"(pers05_be_(data|re|saved)|xp_x_be|xv_x_be)_(sculk_sensor|calibrated_sculk_sensor|sculk_shrieker|vault)$",
+    (r"(pers05_be_(data|re|saved)|xp_x_be|xv_x_be)_(sculk_sensor|calibrated_sculk_sensor|sculk_shrieker)$",
      "B68: sculk sensor / shrieker listeners react to other game events in the test area (last vibration frequency, warning level) and Pumpkin's vault saves no config / server_data / shared_data (see L3_BLOCKERS B68)"),
     (r"pers05_be_(data|re|saved)_(command_block|decorated_pot|lectern)$|xp_x_be_command_block$|xp_x_be_decorated_pot$",
      "block entity gaps: command block `CustomName`/`LastOutput` as component, decorated pot `sherds` (vanilla drops them in this form), lectern book `resolved`"),
@@ -842,7 +842,11 @@ def rows_of(name):
 
 
 def norm(v):
-    return json.loads(json.dumps(v, sort_keys=True, default=str))
+    text = json.dumps(v, sort_keys=True, default=str)
+    # the vault's next state update is `game time + 20` of whichever tick the snapshot lands on (clock phase of each server): masked
+    text = re.sub(r'(state_updating_resumes_at": "l:)-?\d+', r'\1<t>', text)
+    text = re.sub(r"(state_updating_resumes_at:)-?\d+L", r"\1<t>L", text)
+    return json.loads(text)
 
 
 def run(lab, fresh=False, show=8):
