@@ -4,7 +4,10 @@ use std::any::Any;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 
+use pumpkin_data::Block;
 use pumpkin_data::effect::StatusEffect;
+use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_world::chunk::ChunkHeightmapType;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::boundingbox::BoundingBox;
@@ -26,6 +29,23 @@ pub struct BeaconBlockEntity {
     pub custom_name: Mutex<Option<String>>,
     pub lock_key: Mutex<Option<String>>,
     pub last_check_y: AtomicI32,
+    /// `BeaconBlockEntity.checkingBeamSections` / `beamSections` as (colour, height).
+    pub checking_beam_sections: Mutex<Vec<(i32, i32)>>,
+    pub beam_sections: Mutex<Vec<(i32, i32)>>,
+}
+
+/// `BeaconBeamBlock.getColor` (the dye index; the beacon itself is white), `None` for every other block.
+fn beam_color(block: &Block) -> Option<i32> {
+    if block.id == Block::BEACON.id {
+        return Some(0);
+    }
+    const COLORS: [&str; 16] = [
+        "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
+        "green", "red", "black",
+    ];
+    let name = block.name;
+    let rest = name.strip_suffix("_stained_glass").or_else(|| name.strip_suffix("_stained_glass_pane"))?;
+    COLORS.iter().position(|c| *c == rest).map(|i| i as i32)
 }
 
 impl BeaconBlockEntity {
@@ -49,6 +69,8 @@ impl BeaconBlockEntity {
             custom_name: Mutex::new(None),
             lock_key: Mutex::new(None),
             last_check_y: AtomicI32::new(position.0.y - 1),
+            checking_beam_sections: Mutex::new(Vec::new()),
+            beam_sections: Mutex::new(Vec::new()),
         }
     }
 
@@ -280,6 +302,8 @@ impl BlockEntity for BeaconBlockEntity {
             custom_name: Mutex::new(custom_name),
             lock_key: Mutex::new(lock_key),
             last_check_y: AtomicI32::new(position.0.y - 1),
+            checking_beam_sections: Mutex::new(Vec::new()),
+            beam_sections: Mutex::new(Vec::new()),
         }
     }
 
@@ -318,20 +342,92 @@ impl BlockEntity for BeaconBlockEntity {
         }
     }
 
+    /// Vanilla `BeaconBlockEntity.tick`: the beam scan (10 blocks per tick, `lastCheckY`), the 80 tick effect pass (only with a
+    /// beam: `beamSections` not empty), the activation / deactivation sounds and the construct beacon trigger.
     fn tick(&self, world: &Arc<World>) {
-        // Check properties every 80 ticks matching Java
-        // vanilla `BeaconBlockEntity.tick`: `level.getGameTime() % 80L == 0L`
+        let p = self.position.0;
+        let (x, y, z) = (p.x, p.y, p.z);
+        let mut last_check_y = self.last_check_y.load(Ordering::Relaxed);
+        let mut checking = self
+            .checking_beam_sections
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut check_y;
+        if last_check_y < y {
+            checking.clear();
+            last_check_y = y - 1;
+            check_y = y;
+        } else {
+            check_y = last_check_y + 1;
+        }
+        // `Level.getHeight(WORLD_SURFACE, x, z)` is the first free block above the top block
+        let height = world.get_heightmap_height(ChunkHeightmapType::WorldSurface, x, z) + 1;
+        for _ in 0..10 {
+            if check_y > height {
+                break;
+            }
+            let state = world.get_block_state(&BlockPos::new(x, check_y, z));
+            let block = Block::from_state_id(state.id);
+            if let Some(color) = beam_color(block) {
+                if checking.len() <= 1 {
+                    checking.push((color, 1));
+                } else if let Some(last) = checking.last_mut() {
+                    if last.0 == color {
+                        last.1 += 1;
+                    } else {
+                        let averaged = (last.0 + color) / 2;
+                        checking.push((averaged, 1));
+                    }
+                }
+            } else if checking.is_empty() || (state.opacity >= 15 && block.id != Block::BEDROCK.id) {
+                checking.clear();
+                last_check_y = height;
+                break;
+            } else if let Some(last) = checking.last_mut() {
+                last.1 += 1;
+            }
+            check_y += 1;
+            last_check_y += 1;
+        }
+        let was_levels = self.levels.load(Ordering::Relaxed);
         if world.get_world_age() % 80 == 0 {
-            let previous = self.levels.load(Ordering::Relaxed);
-            let levels = self.update_base(world);
-            self.levels.store(levels, Ordering::Relaxed);
-            // vanilla `BeaconBlockEntity.tick`: the beacon switching on (no levels before, some now) triggers `construct_beacon` for the
-            // players in the box of the beacon block (x, y, z) to (x, y - 4, z) inflated by (10, 5, 10)
-            if previous <= 0 && levels > 0 {
-                let p = self.position.0;
+            let beam = !self
+                .beam_sections
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_empty();
+            if beam {
+                self.levels.store(self.update_base(world), Ordering::Relaxed);
+            }
+            let levels = self.levels.load(Ordering::Relaxed);
+            if levels > 0 && beam {
+                self.apply_effects(world, levels);
+                world.play_sound(
+                    Sound::BlockBeaconAmbient,
+                    SoundCategory::Blocks,
+                    &self.position.to_centered_f64(),
+                );
+            }
+        }
+        if last_check_y >= height {
+            last_check_y = world.dimension.min_y - 1;
+            let was_active = was_levels > 0;
+            *self
+                .beam_sections
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = checking.clone();
+            let levels = self.levels.load(Ordering::Relaxed);
+            let is_active = levels > 0;
+            if !was_active && is_active {
+                world.play_sound(
+                    Sound::BlockBeaconActivate,
+                    SoundCategory::Blocks,
+                    &self.position.to_centered_f64(),
+                );
+                // vanilla: the players in the box of the beacon block (x, y, z) to (x, y - 4, z) inflated by (10, 5, 10) get `construct_beacon`
                 let bounds = BoundingBox::new_array(
-                    [f64::from(p.x - 10), f64::from(p.y - 4 - 5), f64::from(p.z - 10)],
-                    [f64::from(p.x + 10), f64::from(p.y + 5), f64::from(p.z + 10)],
+                    [f64::from(x - 10), f64::from(y - 4 - 5), f64::from(z - 10)],
+                    [f64::from(x + 10), f64::from(y + 5), f64::from(z + 10)],
                 );
                 let players = world.players.load();
                 for player in players.iter() {
@@ -343,12 +439,15 @@ impl BlockEntity for BeaconBlockEntity {
                         );
                     }
                 }
-            }
-
-            if levels > 0 {
-                self.apply_effects(world, levels);
+            } else if was_active && !is_active {
+                world.play_sound(
+                    Sound::BlockBeaconDeactivate,
+                    SoundCategory::Blocks,
+                    &self.position.to_centered_f64(),
+                );
             }
         }
+        self.last_check_y.store(last_check_y, Ordering::Relaxed);
     }
 
     fn chunk_data_nbt(&self) -> Option<NbtCompound> {

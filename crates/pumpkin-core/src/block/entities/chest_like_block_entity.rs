@@ -147,6 +147,11 @@ macro_rules! impl_block_entity_for_chest {
             }
 
             fn apply_item_components(&self, stack: &ItemStack) {
+                if let Some(name) = stack
+                    .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
+                {
+                    self.meta.set_custom_name(Some(pumpkin_data::data_component_impl::DataComponentImpl::write_data(name)));
+                }
                 if let Some(loot) = stack
                     .get_data_component::<pumpkin_data::data_component_impl::ContainerLootImpl>()
                 {

@@ -19,6 +19,8 @@ use crate::world::World;
 #[derive(Clone, Copy)]
 pub enum SpawnStrategy {
     OnTopOfCollider,
+    /// `SpawnUtil.Strategy.ON_TOP_OF_COLLIDER_NO_LEAVES` (creaking heart).
+    OnTopOfColliderNoLeaves,
     LegacyIronGolem,
 }
 
@@ -27,6 +29,11 @@ impl SpawnStrategy {
         match self {
             Self::OnTopOfCollider => {
                 above_state.get_block_collision_shapes().next().is_none() && is_face_full_up(state)
+            }
+            Self::OnTopOfColliderNoLeaves => {
+                above_state.get_block_collision_shapes().next().is_none()
+                    && !Block::from_state_id(state.id).has_tag(&BlockTag::MINECRAFT_LEAVES)
+                    && is_face_full_up(state)
             }
             Self::LegacyIronGolem => {
                 let block = Block::from_state_id(state.id);
@@ -53,15 +60,43 @@ impl SpawnStrategy {
     }
 }
 
-fn is_face_full_up(state: &BlockState) -> bool {
-    state.is_full_cube()
-        || state.get_block_collision_shapes().any(|shape| {
-            shape.max.y >= 1.0
-                && shape.min.x <= 0.0
-                && shape.min.z <= 0.0
-                && shape.max.x >= 1.0
-                && shape.max.z >= 1.0
-        })
+/// `BlockState.entityCanStandOn(..)`: the collision shape's top face is full.
+pub(crate) fn is_face_full_up(state: &BlockState) -> bool {
+    if state.is_full_cube() {
+        return true;
+    }
+    // collision shapes are stored as several boxes: the face is full when the boxes that reach y = 1 cover the
+    // whole unit square together (azalea, scaffolding, ...)
+    let tops: Vec<_> = state
+        .get_block_collision_shapes()
+        .filter(|shape| shape.max.y >= 1.0)
+        .collect();
+    if tops.is_empty() {
+        return false;
+    }
+    let mut xs = vec![0.0_f64, 1.0];
+    let mut zs = vec![0.0_f64, 1.0];
+    for shape in &tops {
+        xs.extend([shape.min.x, shape.max.x]);
+        zs.extend([shape.min.z, shape.max.z]);
+    }
+    xs.retain(|v| (0.0..=1.0).contains(v));
+    zs.retain(|v| (0.0..=1.0).contains(v));
+    xs.sort_by(f64::total_cmp);
+    zs.sort_by(f64::total_cmp);
+    xs.windows(2).all(|x| {
+        x[1] - x[0] < 1.0e-7 || {
+            let cx = (x[0] + x[1]) * 0.5;
+            zs.windows(2).all(|z| {
+                z[1] - z[0] < 1.0e-7 || {
+                    let cz = (z[0] + z[1]) * 0.5;
+                    tops.iter().any(|s| {
+                        s.min.x <= cx && cx <= s.max.x && s.min.z <= cz && cz <= s.max.z
+                    })
+                }
+            })
+        }
+    })
 }
 
 #[expect(clippy::too_many_arguments)]

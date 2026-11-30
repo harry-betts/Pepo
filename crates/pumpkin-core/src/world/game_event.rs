@@ -1,4 +1,10 @@
-use pumpkin_data::game_event::GameEvent;
+use std::cell::Cell;
+
+use pumpkin_data::{
+    Block,
+    game_event::GameEvent,
+    tag::{self, Taggable},
+};
 use pumpkin_util::math::{
     boundingbox::BoundingBox,
     position::{BlockPos, chunk_section_from_pos},
@@ -11,6 +17,33 @@ use crate::entity::EntityBase;
 
 pub struct GameEventContext<'a> {
     pub source_entity: Option<&'a dyn EntityBase>,
+}
+
+thread_local! {
+    /// Vanilla `GameEvent.Context.affectedState` reduced to what listeners read: whether the state is in
+    /// `#dampens_vibrations` (wool, carpets). Listeners run synchronously inside `post_game_event`, so a scoped flag
+    /// replaces a field every one of the ~30 emit sites would have to fill in.
+    static AFFECTED_STATE_DAMPENS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether the event being dispatched carries an affected block state that dampens vibrations.
+#[must_use]
+pub fn affected_state_dampens_vibrations() -> bool {
+    AFFECTED_STATE_DAMPENS.with(Cell::get)
+}
+
+/// Vanilla `BlockState.is(BlockTags.DAMPENS_VIBRATIONS)`.
+#[must_use]
+pub fn block_dampens_vibrations(block: &Block) -> bool {
+    block.has_tag(&tag::Block::MINECRAFT_DAMPENS_VIBRATIONS)
+}
+
+struct AffectedStateScope(bool);
+
+impl Drop for AffectedStateScope {
+    fn drop(&mut self) {
+        AFFECTED_STATE_DAMPENS.with(|flag| flag.set(self.0));
+    }
 }
 
 pub trait GameEventListener {
@@ -54,6 +87,21 @@ pub fn notified_area(position: Vector3<f64>, radius: i32) -> BoundingBox {
 }
 
 impl World {
+    /// Vanilla `Level.gameEvent(event, pos, Context.of(entity, state))` (`Block.playerWillDestroy`, `BlockItem.place`,
+    /// `Projectile.onHit`): like `emit_game_event_with_context`, with the affected block that sculk listeners test
+    /// against `#dampens_vibrations`.
+    pub fn emit_game_event_affecting_block(
+        &self,
+        event_key: impl Into<String>,
+        position: Vector3<f64>,
+        context: &GameEventContext<'_>,
+        affected_block: &Block,
+    ) {
+        let _scope = AffectedStateScope(affected_state_dampens_vibrations());
+        AFFECTED_STATE_DAMPENS.with(|flag| flag.set(block_dampens_vibrations(affected_block)));
+        self.emit_game_event_with_context(event_key, position, context);
+    }
+
     pub(super) fn post_game_event(
         &self,
         event: GameEvent,

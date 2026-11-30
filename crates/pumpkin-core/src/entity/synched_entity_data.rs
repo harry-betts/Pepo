@@ -6,6 +6,7 @@ use bytes::BufMut;
 use pumpkin_data::meta_data_type::MetaDataType;
 use pumpkin_data::tracked_data::{TrackedData, TrackedId};
 use pumpkin_protocol::java::client::play::{Metadata, MetadataSerializer};
+use pumpkin_protocol::java::multiversion::UNKNOWN_ENTITY_TYPE;
 use pumpkin_protocol::ser::WritingError;
 use pumpkin_util::version::JavaMinecraftVersion;
 
@@ -16,6 +17,7 @@ pub trait ErasedSerializer: Send + Sync {
         r#type: MetaDataType,
         writer: &mut dyn std::io::Write,
         version: &JavaMinecraftVersion,
+        entity_type: u16,
     ) -> Result<(), WritingError>;
 
     fn write_canonical(&self, index: TrackedId, r#type: MetaDataType) -> Vec<u8>;
@@ -34,9 +36,10 @@ impl<T: MetadataSerializer + Clone + Send + Sync + 'static> ErasedSerializer
         r#type: MetaDataType,
         writer: &mut dyn std::io::Write,
         version: &JavaMinecraftVersion,
+        entity_type: u16,
     ) -> Result<(), WritingError> {
         let meta = Metadata::new_raw(index, r#type, &self.value);
-        meta.write(writer, version)
+        meta.write_for_entity(writer, version, entity_type)
     }
 
     fn write_canonical(&self, index: TrackedId, r#type: MetaDataType) -> Vec<u8> {
@@ -176,6 +179,16 @@ impl SynchedEntityData {
     /// Serializes the values that changed since the last [`Self::clear_dirty`], or
     /// `None` when nothing changed.
     pub fn pack_dirty_for_version(&self, version: &JavaMinecraftVersion) -> Option<Box<[u8]>> {
+        self.pack_dirty_for_entity(version, UNKNOWN_ENTITY_TYPE)
+    }
+
+    /// Like [`Self::pack_dirty_for_version`], with the indices of an older client's version for an entity of
+    /// type `entity_type` (`EntityType::id`).
+    pub fn pack_dirty_for_entity(
+        &self,
+        version: &JavaMinecraftVersion,
+        entity_type: u16,
+    ) -> Option<Box<[u8]>> {
         if !self.is_dirty.load(Ordering::Acquire) {
             return None;
         }
@@ -192,7 +205,13 @@ impl SynchedEntityData {
                 let before_len = buf.len();
                 if item
                     .serializer
-                    .write(item.tracked.id, item.tracked.r#type, &mut buf, version)
+                    .write(
+                        item.tracked.id,
+                        item.tracked.r#type,
+                        &mut buf,
+                        version,
+                        entity_type,
+                    )
                     .is_ok()
                     && buf.len() > before_len
                 {
@@ -227,6 +246,16 @@ impl SynchedEntityData {
         &self,
         version: &JavaMinecraftVersion,
     ) -> Option<Box<[u8]>> {
+        self.get_non_default_values_for_entity(version, UNKNOWN_ENTITY_TYPE)
+    }
+
+    /// Like [`Self::get_non_default_values_for_version`], with the indices of an older client's version for an
+    /// entity of type `entity_type` (`EntityType::id`).
+    pub fn get_non_default_values_for_entity(
+        &self,
+        version: &JavaMinecraftVersion,
+        entity_type: u16,
+    ) -> Option<Box<[u8]>> {
         let items = self
             .items
             .lock()
@@ -239,7 +268,13 @@ impl SynchedEntityData {
                 let before_len = buf.len();
                 if item
                     .serializer
-                    .write(item.tracked.id, item.tracked.r#type, &mut buf, version)
+                    .write(
+                        item.tracked.id,
+                        item.tracked.r#type,
+                        &mut buf,
+                        version,
+                        entity_type,
+                    )
                     .is_ok()
                     && buf.len() > before_len
                 {

@@ -20,6 +20,8 @@ struct Executor;
 impl CommandExecutor for Executor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let msg = context.get_argument::<String>(ARG_MESSAGE)?;
+        // Vanilla echoes the broadcast to the server log (`[Server] text`, `[Name] text`).
+        tracing::info!("[{}] {msg}", context.source.display_name.clone().get_text());
 
         context.server().broadcast_message(
             &TextComponent::text(msg.clone()),

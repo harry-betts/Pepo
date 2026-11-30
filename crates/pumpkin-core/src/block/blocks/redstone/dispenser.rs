@@ -108,6 +108,20 @@ pub struct DispenserBlock;
 
 type DispenserLikeProperties = pumpkin_data::block_properties::DispenserLikeProperties;
 
+/// Vanilla `DefaultDispenseItemBehavior.spawnItem(level, stack, speed, Direction.UP, position)`: an item entity at `position` lowered by
+/// 0.125 with the random dispenser velocity (`triangle(0.2, 0.0172275 * speed)` upwards).
+pub fn spawn_item_like_dispenser(world: &Arc<World>, stack: ItemStack, speed: f64, position: Vector3<f64>) {
+    let mut position = position;
+    position.y -= 0.125;
+    let entity = Entity::new(world.clone(), position, &EntityType::ITEM);
+    let velocity = Vector3::new(
+        triangle(&mut rng(), 0.0, 0.017_227_5 * speed),
+        triangle(&mut rng(), 0.2, 0.017_227_5 * speed),
+        triangle(&mut rng(), 0.0, 0.017_227_5 * speed),
+    );
+    world.spawn_entity(Arc::new(ItemEntity::new_with_velocity(entity, stack, velocity, 0)));
+}
+
 struct DispenseContext<'a> {
     world: &'a Arc<World>,
     position: &'a BlockPos,

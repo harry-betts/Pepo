@@ -159,6 +159,7 @@ fn find_random_spawn_pos(world: &Arc<World>, pos: BlockPos) -> Option<Vector3<f6
         let y = world.get_heightmap_height(ChunkHeightmapType::WorldSurface, x, z);
         let offset = BlockPos::new(x, y, z);
         if world.is_village(&offset)
+            && world.level_info.load().difficulty != pumpkin_util::Difficulty::Peaceful
             && MobEntity::check_monster_spawn_rules(
                 &EntityType::ZOMBIE,
                 world,

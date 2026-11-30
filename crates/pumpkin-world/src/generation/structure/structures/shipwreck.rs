@@ -210,6 +210,7 @@ impl ShipwreckPiece {
         position: Vector3<i32>,
         chunk: &mut ProtoChunk,
         chunk_box: &BlockBox,
+        random: &mut RandomGenerator,
     ) {
         let Some((_, loot_table)) = MARKERS_TO_LOOT.iter().find(|(k, _)| *k == marker_id) else {
             return;
@@ -226,9 +227,9 @@ impl ShipwreckPiece {
                 && nbt.get_int("z") == Some(chest_pos.z)
         }) {
             existing.put_string("LootTable", (*loot_table).to_string());
-            let mut rng =
-                LegacyRand::from_seed(hash_block_pos(chest_pos.x, chest_pos.y, chest_pos.z) as u64);
-            existing.put_long("LootTableSeed", rng.next_i64());
+            // vanilla `RandomizableContainer.setBlockEntityLootTable(level, random, pos.below(), table)`: the seed is the
+            // next `nextLong` of the piece's shared random (one draw per marker whose chest block entity exists)
+            existing.put_long("LootTableSeed", random.next_i64());
         } else {
             let mut chest_nbt = NbtCompound::new();
             chest_nbt.put_string("id", "minecraft:chest".to_string());
@@ -257,7 +258,6 @@ impl StructurePieceBase for ShipwreckPiece {
         &mut self.piece
     }
 
-    #[expect(clippy::too_many_lines)]
     fn place(
         &mut self,
         chunk: &mut ProtoChunk,
@@ -265,6 +265,60 @@ impl StructurePieceBase for ShipwreckPiece {
         random: &mut RandomGenerator,
         _seed: i64,
         chunk_box: &BlockBox,
+    ) {
+        let (placed, mut flowing, sources) = self.place_blocks(chunk, random, chunk_box);
+        Self::flowing_water_pass(&mut flowing, &sources, |pos, write| match write {
+            Some(state) => {
+                chunk.set_block_state(pos.x, pos.y, pos.z, state);
+                None
+            }
+            None => chunk_box.contains_pos(pos).then(|| chunk.get_block_state(pos)),
+        });
+        // Vanilla `StructureTemplate.updateShapeAtEdge` (shipwreck settings do not set `knownShape`).
+        crate::generation::structure::template::shape::update_shapes_after_placement(
+            chunk, &placed, chunk_box,
+        );
+        self.place_markers(chunk, random, chunk_box);
+    }
+
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        _block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        _seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        let (placed, mut flowing, sources) =
+            self.place_blocks(cache.get_center_chunk_mut(), random, chunk_box);
+        // vanilla reads the neighbours of the flowing-water second pass through the region, across chunk borders
+        Self::flowing_water_pass(&mut flowing, &sources, |pos, write| match write {
+            Some(state) => {
+                cache.set_block_state(pos, state);
+                None
+            }
+            None => Some(crate::generation::proto_chunk::GenerationCache::get_block_state(
+                &*cache, pos,
+            )),
+        });
+        // the shape pass reads and updates the neighbours across the chunk border, as vanilla's `WorldGenRegion` does
+        crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
+        self.place_markers(cache.get_center_chunk_mut(), random, chunk_box);
+        true
+    }
+}
+
+impl ShipwreckPiece {
+    #[expect(clippy::too_many_lines)]
+    fn place_blocks(
+        &mut self,
+        chunk: &mut ProtoChunk,
+        random: &mut RandomGenerator,
+        chunk_box: &BlockBox,
+    ) -> (
+        std::collections::HashSet<(i32, i32, i32)>,
+        Vec<Vector3<i32>>,
+        std::collections::HashSet<(i32, i32, i32)>,
     ) {
         if !self.height_adjusted && !self.is_too_big_to_fit_in_world_gen_region() {
             let heightmap_type = if self.is_beached {
@@ -308,6 +362,9 @@ impl StructurePieceBase for ShipwreckPiece {
         // Place non-marker blocks
         let box_limit = self.piece.bounding_box;
         let mut placed = std::collections::HashSet::new();
+        let mut flowing_liquids: Vec<Vector3<i32>> = Vec::new();
+        let mut source_positions: std::collections::HashSet<(i32, i32, i32)> =
+            std::collections::HashSet::new();
         // vanilla `StructurePlaceSettings.getRandomPalette`: every shipwreck template has eight palettes (one per wood
         // type), picked by `nextInt(n)` of a random seeded with `Mth.getSeed(templatePosition)`
         let palettes = self.template.palettes();
@@ -364,14 +421,26 @@ impl StructurePieceBase for ShipwreckPiece {
             };
 
             // vanilla default `LiquidSettings.APPLY_WATERLOGGING`: a waterloggable block placed in source water is waterlogged
-            if crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos)) == 2
-                && let Some(waterlogged_state) = state.set_waterlogged(true)
-            {
-                state = waterlogged_state;
+            // (a flowing source waits for the second pass below: an adjacent source the template did not place)
+            match crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos)) {
+                2 => {
+                    if let Some(waterlogged_state) = state.set_waterlogged(true) {
+                        state = waterlogged_state;
+                    }
+                }
+                1 => {
+                    if state.set_waterlogged(true).is_some() {
+                        flowing_liquids.push(world_pos);
+                    }
+                }
+                _ => {}
             }
 
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
             placed.insert((world_pos.x, world_pos.y, world_pos.z));
+            if crate::generation::structure::template::water_kind(state.id) == 2 {
+                source_positions.insert((world_pos.x, world_pos.y, world_pos.z));
+            }
 
             let final_block = pumpkin_data::Block::from_id(state.id.to_block_id());
             let block_entity_id =
@@ -397,7 +466,16 @@ impl StructurePieceBase for ShipwreckPiece {
                     }
                 }
 
-                if placed_nbt.get_string("LootTable").is_some()
+                // vanilla `StructureTemplate.placeInWorld`: a `RandomizableContainer` block entity placed from a template block
+                // with NBT gets `LootTableSeed = random.nextLong()` from the piece's shared random, in placement order
+                // (before the data markers draw theirs)
+                if block_nbt.is_some()
+                    && crate::generation::structure::template::is_randomizable_container(
+                        final_block.name,
+                    )
+                {
+                    placed_nbt.put_long("LootTableSeed", random.next_i64());
+                } else if placed_nbt.get_string("LootTable").is_some()
                     && placed_nbt.get_long("LootTableSeed").is_none()
                 {
                     let mut rng =
@@ -411,11 +489,51 @@ impl StructurePieceBase for ShipwreckPiece {
             }
         }
 
-        // Vanilla `StructureTemplate.updateShapeAtEdge` (shipwreck settings do not set `knownShape`).
-        crate::generation::structure::template::shape::update_shapes_after_placement(
-            chunk, &placed, chunk_box,
-        );
+        (placed, flowing_liquids, source_positions)
+    }
 
+    /// Vanilla flowing-water second pass of `APPLY_WATERLOGGING` (`StructureTemplate.placeInWorld`): a block placed in
+    /// flowing water is waterlogged once an adjacent (up, north, east, south, west) water source exists that the template
+    /// did not place. `io(pos, None)` reads the block at a position (`None` when it may not be read), `io(pos, Some(state))` sets one.
+    fn flowing_water_pass(
+        flowing_liquids: &mut Vec<Vector3<i32>>,
+        sources: &std::collections::HashSet<(i32, i32, i32)>,
+        mut io: impl FnMut(&Vector3<i32>, Option<&'static pumpkin_data::BlockState>) -> Option<pumpkin_data::BlockStateId>,
+    ) {
+        use crate::generation::structure::template::water_kind;
+        const DIRECTIONS: [(i32, i32, i32); 5] =
+            [(0, 1, 0), (0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)];
+        let mut changed = true;
+        while changed && !flowing_liquids.is_empty() {
+            changed = false;
+            flowing_liquids.retain(|pos| {
+                let has_source = DIRECTIONS.iter().any(|(dx, dy, dz)| {
+                    let adjacent = Vector3::new(pos.x + dx, pos.y + dy, pos.z + dz);
+                    !sources.contains(&(adjacent.x, adjacent.y, adjacent.z))
+                        && io(&adjacent, None).is_some_and(|s| water_kind(s) == 2)
+                });
+                if !has_source {
+                    return true;
+                }
+                let Some(current) = io(pos, None) else {
+                    return true;
+                };
+                if let Some(waterlogged) = current.to_state().set_waterlogged(true) {
+                    io(pos, Some(waterlogged));
+                    changed = true;
+                    return false;
+                }
+                true
+            });
+        }
+    }
+
+    fn place_markers(
+        &self,
+        chunk: &mut ProtoChunk,
+        random: &mut RandomGenerator,
+        chunk_box: &BlockBox,
+    ) {
         // Process data markers
         for block in &self.template.blocks {
             let palette_entry = &self.template.palette[block.state as usize];
@@ -432,7 +550,7 @@ impl StructurePieceBase for ShipwreckPiece {
                         PIVOT,
                     );
                     let world_pos = self.template_position + rel_pos;
-                    Self::handle_data_marker(metadata, world_pos, chunk, chunk_box);
+                    Self::handle_data_marker(metadata, world_pos, chunk, chunk_box, random);
                 }
             }
         }

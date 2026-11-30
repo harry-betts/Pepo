@@ -438,8 +438,9 @@ impl EntityBase for TridentEntity {
             && !self.has_hit.swap(true, Ordering::SeqCst)
         {
             let land_pos = h.land_event_position();
+            let land_block = h.land_event_block(&entity.world.load());
             caller.on_hit(h);
-            super::emit_projectile_land(caller, land_pos);
+            super::emit_projectile_land(caller, land_pos, land_block);
         }
 
         // Vanilla `AbstractArrow.tick` tail: inertia (0.99F both in water and air), then gravity unless stuck.

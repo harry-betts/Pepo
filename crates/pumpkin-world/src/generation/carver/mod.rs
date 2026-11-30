@@ -5,6 +5,7 @@ pub mod mask;
 use crate::ProtoChunk;
 use crate::biome::BiomeSupplier;
 use crate::generation::GlobalRandomConfig;
+use crate::generation::blender::{Blender, CarvingFilter};
 use crate::generation::generator::VanillaGenerator;
 use crate::generation::noise::aquifer_sampler::CarverAquiferSampler;
 use crate::generation::noise::perlin::DoublePerlinNoiseSampler;
@@ -308,7 +309,8 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
             &generator.base_router.surface_estimator,
             &surface_config,
             existing_height_cache,
-        );
+        )
+        .with_blender(chunk.blender.clone());
         let carver_aquifer = generator.settings.aquifers_enabled.then(|| {
             CarverAquiferSampler::new_for_carving(
                 chunk_x,
@@ -318,7 +320,17 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
                 generator.settings,
                 existing_aquifer,
             )
+            .with_blender(chunk.blender.clone())
         });
+        // Vanilla `Blender.getCarvingFilter()`: carver output only applies near old chunks when there are any.
+        let own_old_area = chunk
+            .blending_data
+            .as_ref()
+            .map(|data| (data.min_y(), data.section_count() * 16));
+        let carving_filter = chunk.blender.as_deref().map_or_else(
+            || Blender::empty().carving_filter(chunk_x, chunk_z, own_old_area),
+            |blender| blender.carving_filter(chunk_x, chunk_z, own_old_area),
+        );
 
         let mut context = CarvingContext {
             min_y: generator.dimension.min_y as i8,
@@ -341,11 +353,20 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
             ids: CarverBlockIds::new(),
         };
 
-        apply_carving_mask(&mut run, &mask);
+        apply_carving_mask_filtered(&mut run, &mask, carving_filter.as_ref());
     }
 }
 
+#[cfg(test)]
 fn apply_carving_mask(run: &mut CarveRun, mask: &mask::CarvingMask) {
+    apply_carving_mask_filtered(run, mask, None);
+}
+
+fn apply_carving_mask_filtered(
+    run: &mut CarveRun,
+    mask: &mask::CarvingMask,
+    filter: Option<&CarvingFilter>,
+) {
     let chunk_x = run.chunk.x;
     let chunk_z = run.chunk.z;
     let overworld = run.ctx.carver_aquifer.is_some();
@@ -358,6 +379,11 @@ fn apply_carving_mask(run: &mut CarveRun, mask: &mask::CarvingMask) {
         let world_x = (chunk_x << 4) + x as i32;
         let world_z = (chunk_z << 4) + z as i32;
         for world_y in (bottom_y..=top_y).rev() {
+            if let Some(filter) = filter
+                && !filter.test(x as i32, world_y, z as i32)
+            {
+                continue;
+            }
             let current_state_id = run
                 .chunk
                 .get_block_state(&Vector3::new(world_x, world_y, world_z));

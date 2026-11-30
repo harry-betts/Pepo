@@ -11,6 +11,7 @@ use pumpkin_inventory::double::DoubleInventory;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::Vector2;
 use pumpkin_util::math::vector3::Vector3;
+use rand::RngExt;
 
 use super::{Controls, Goal};
 use crate::block::container_meta::LockCode;
@@ -243,6 +244,8 @@ pub struct TransportItemsBetweenContainersGoal {
 
     /// World age before which the goal does not start (vanilla `TRANSPORT_ITEMS_COOLDOWN_TICKS`).
     cooldown_until: i64,
+    /// The golem has not been evaluated yet: its first evaluation draws the constructor's cooldown (`nextInt(60, 100)`).
+    initial_cooldown_pending: bool,
     /// Vanilla `VISITED_BLOCK_POSITIONS`, expiring as a whole.
     visited: Vec<BlockPos>,
     visited_expiry: i64,
@@ -269,6 +272,7 @@ impl TransportItemsBetweenContainersGoal {
             target: None,
             ticks_since_reaching_target: 0,
             cooldown_until: 0,
+            initial_cooldown_pending: true,
             visited: Vec::new(),
             visited_expiry: 0,
             unreachable: Vec::new(),
@@ -801,6 +805,20 @@ impl Goal for TransportItemsBetweenContainersGoal {
     /// Vanilla `checkExtraStartConditions` + the cooldown memory being absent.
     fn can_start(&mut self, mob: &dyn Mob) -> bool {
         let world = Self::world_of(mob);
+        if self.initial_cooldown_pending {
+            // vanilla `CopperGolem.<init>` sets TRANSPORT_ITEMS_COOLDOWN_TICKS to nextInt(60, 100): a new golem waits before its first trip
+            self.initial_cooldown_pending = false;
+            let saved = self
+                .golem
+                .upgrade()
+                .map_or(-1, |golem| golem.saved_transport_cooldown.load(std::sync::atomic::Ordering::Relaxed));
+            let wait = if saved >= 0 {
+                i64::from(saved)
+            } else {
+                mob.get_random().random_range(60..100)
+            };
+            self.cooldown_until = Self::now(&world) + wait;
+        }
         !self.cooldown_active(&world) && !mob.get_entity().is_leashed() && !mob.is_panicking()
     }
 

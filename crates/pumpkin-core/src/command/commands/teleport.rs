@@ -93,6 +93,24 @@ fn dismount_for_teleport(entity: &Arc<dyn EntityBase>) {
     }
 }
 
+/// Vanilla `TeleportCommand.performTeleport` (end): unless the entity is gliding its vertical velocity is zeroed and it counts as on the ground
+/// (a teleported mob that is not moving by itself, e.g. under `NoAI`, still stands on the ground afterwards).
+fn finish_teleport(entity: &Arc<dyn EntityBase>) {
+    if entity.get_player().is_some() {
+        return;
+    }
+    let living_gliding = entity
+        .get_living_entity()
+        .is_some_and(|living| living.entity.is_fall_flying());
+    if !living_gliding {
+        let base = entity.get_entity();
+        let mut velocity = base.velocity.load();
+        velocity.y = 0.0;
+        base.velocity.store(velocity);
+        base.on_ground.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 /// Vanilla `Entity.lookAt(anchor, target)`: `Mth.atan2` and the `57.2957763671875` degree factor.
 fn yaw_pitch_facing_position(
     looking_from: &Vector3<f64>,
@@ -139,6 +157,7 @@ impl CommandExecutor for SelfToPosExecutor {
         let world = context.source.world();
         dismount_for_teleport(&entity);
         entity.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
+        finish_teleport(&entity);
 
         context.source.send_feedback(
             TextComponent::translate_cross(
@@ -177,6 +196,7 @@ impl CommandExecutor for SelfToEntityExecutor {
 
         dismount_for_teleport(&entity);
         entity.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world);
+        finish_teleport(&entity);
 
         context.source.send_feedback(
             TextComponent::translate_cross(
@@ -213,6 +233,7 @@ impl CommandExecutor for EntitiesToEntityExecutor {
         for target in &targets {
             dismount_for_teleport(&target);
             target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
+            finish_teleport(&target);
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -252,6 +273,7 @@ impl CommandExecutor for EntitiesToPosExecutor {
             arm_relatives(target, relative_flags(&location, None));
             dismount_for_teleport(&target);
             target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
+            finish_teleport(&target);
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -299,6 +321,7 @@ impl CommandExecutor for EntitiesToPosWithRotationExecutor {
             arm_relatives(target, relative_flags(&location, Some(&rotation)));
             dismount_for_teleport(&target);
             target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
+            finish_teleport(&target);
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -350,6 +373,7 @@ impl CommandExecutor for EntitiesToPosFacingPosExecutor {
             arm_relatives(target, relative_flags(&location, None));
             dismount_for_teleport(&target);
             target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
+            finish_teleport(&target);
         }
 
         let (key, target_arg) = success_key_and_arg(
@@ -409,6 +433,7 @@ impl CommandExecutor for EntitiesToPosFacingEntityExecutor {
             arm_relatives(target, relative_flags(&location, None));
             dismount_for_teleport(&target);
             target.teleport(pos, Some(pumpkin_util::math::wrap_degrees(yaw)), Some(pitch), world.clone());
+            finish_teleport(&target);
         }
 
         let (key, target_arg) = success_key_and_arg(

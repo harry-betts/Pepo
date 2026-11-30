@@ -199,7 +199,20 @@ def normalise(name, v):
     return v
 
 
+class _PumpkinOps:
+    """`server_ops._PumpkinOps` with the settings passed through `perf.Server(extra_cfg=...)` (its own `_patch_config` wrapper predates that argument)."""
+
+    def __new__(cls, workdir, game_port, query_port, msmp_port):
+        import perf
+        want = {("networking.java", "motd"): json.dumps(so.MOTD), ("networking.java", "max_players"): str(so.MAX_PLAYERS),
+                ("networking.query", "enabled"): "true", ("networking.query", "address"): f'"127.0.0.1:{query_port}"',
+                ("networking.management", "enabled"): "true", ("networking.management", "address"): f'"127.0.0.1:{msmp_port}"',
+                ("networking.management", "secret"): f'"{so.SECRET}"', ("", "use_favicon"): "false", ("", "default_difficulty"): '"Normal"'}
+        return perf.Server("pumpkin", workdir, seed=SEED, port=game_port, extra_cfg=want)
+
+
 def install():
+    so._PumpkinOps = _PumpkinOps
     so.console_script, so.msmp_script, so.console, so.normalise = console_script, msmp_script, console, normalise
 
 
@@ -229,20 +242,9 @@ def start_b(perf, lab, kind, workdir):
     if kind == "vanilla":
         s = perf.Server("vanilla", workdir, seed=SEED, jvm=jvm, vd=4, sd=3, props=props, gamemode="creative")
     else:
-        orig = perf.Server._patch_config
-
-        def patch(self, seed, vd, sd, gamemode):
-            orig(self, seed, vd, sd, gamemode)
-            miss = _edit_toml(self.dir / "pumpkin.toml", {("", "spawn_protection"): "16", ("networking.java", "max_players"): "2",
-                                                          ("", "force_gamemode"): "true", ("", "default_difficulty"): '"Normal"',
-                                                          ("pvp", "enabled"): "false"}, optional=[("pvp", "enabled")])
-            if miss:
-                print(f"[l2_srvc] note: pumpkin.toml has no {sorted(miss)}; the pvp check is then not meaningful")
-        perf.Server._patch_config = patch
-        try:
-            s = perf.Server("pumpkin", workdir, seed=SEED, gamemode="creative", vd=4, sd=3)
-        finally:
-            perf.Server._patch_config = orig
+        want = {("", "spawn_protection"): "16", ("networking.java", "max_players"): "2", ("", "force_gamemode"): "true",
+                ("", "default_difficulty"): '"Normal"', ("pvp", "enabled"): "false"}
+        s = perf.Server("pumpkin", workdir, seed=SEED, gamemode="creative", vd=4, sd=3, extra_cfg=want)
     s.ready(300)
     return s
 

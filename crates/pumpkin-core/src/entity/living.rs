@@ -2227,7 +2227,19 @@ impl LivingEntity {
         let effective_ai = caller.is_effective_ai() && !client_controlled;
 
         if client_controlled {
-            self.entity.velocity.store(Vector3::default());
+            let simulated = caller.get_entity().is_alive()
+                && caller
+                    .get_controlling_passenger()
+                    .is_some_and(|rider| {
+                        rider.get_player().is_some_and(|player| {
+                            caller
+                                .get_mob()
+                                .is_some_and(|mob| mob.server_ridden_travel(caller, player))
+                        })
+                    });
+            if !simulated {
+                self.entity.velocity.store(Vector3::default());
+            }
         } else if effective_ai && !caller.get_mob().is_some_and(|mob| mob.travel(caller)) {
             // A mob with its own travel, e.g. the allay, replaces the default one
             self.travel(caller);
@@ -2316,7 +2328,7 @@ impl LivingEntity {
     }
 
     /// Vanilla `LivingEntity.travel`, without gliding yet. Returns the horizontal friction.
-    fn travel(&self, caller: &dyn EntityBase) -> f64 {
+    pub(crate) fn travel(&self, caller: &dyn EntityBase) -> f64 {
         let should_swim_in_fluids = caller.get_player().is_none_or(|player| !player.is_flying());
         let touching_water = self.entity.touching_water.load(SeqCst);
         // Strider is the only entity that has canWalkOnFluid = false
@@ -2430,6 +2442,38 @@ impl LivingEntity {
 
     pub(crate) fn travel_flying(&self, caller: &dyn EntityBase) {
         self.travel_flying_with_speed(caller, self.get_speed());
+    }
+
+    /// Vanilla `travelRidden` tail: `canSimulateMovement` (false for a NoAI mob) travels with the prepared input, otherwise the
+    /// motion is zeroed (the rider still turns the mount in `tickRidden`).
+    pub(crate) fn travel_ridden(&self, caller: &dyn EntityBase, travel: impl FnOnce()) {
+        if caller
+            .get_mob()
+            .is_some_and(|mob| mob.get_mob_entity().is_no_ai())
+        {
+            self.entity.velocity.store(Vector3::default());
+        } else {
+            travel();
+        }
+        let _ = caller;
+    }
+
+    /// Vanilla `LivingEntity.travelFlying(input, speed, speed, speed)` (happy ghast): the same acceleration in water, lava and air,
+    /// then the fluid's drag (0.8 water, 0.5 lava, 0.91 air).
+    pub(crate) fn travel_flying_uniform(&self, caller: &dyn EntityBase, speed: f32) {
+        let drag = if self.entity.is_in_water() {
+            f64::from(0.8f32)
+        } else if self.entity.touching_lava.load(Relaxed) {
+            0.5
+        } else {
+            f64::from(0.91f32)
+        };
+        self.entity
+            .update_velocity_from_input(self.movement_input.load(), f64::from(speed));
+        self.make_move(caller);
+        self.entity
+            .velocity
+            .store(self.entity.velocity.load() * drag);
     }
 
     /// Flies with `air_speed` out of fluids, slowing down in water and lava.
@@ -3049,6 +3093,18 @@ impl LivingEntity {
         {
             if let Some(mob) = dyn_self.get_mob() {
                 mob.on_die(cause.or(source));
+                // vanilla `Raider.die`: leave the raid at once; a player's kill makes a hero of the village
+                if let Some(raider) = mob.as_raider() {
+                    crate::world::raid::on_raider_died(
+                        &world,
+                        raider,
+                        self.entity.entity_uuid,
+                        cause
+                            .or(source)
+                            .and_then(EntityBase::get_player)
+                            .map(|player| player.gameprofile.id),
+                    );
+                }
             }
             self.movement_input.store(Vector3::default());
             self.jumping.store(false, Relaxed);
@@ -4735,8 +4791,9 @@ impl LivingEntity {
             }
         }
 
-        if dmg_to_health > 0.0 || absorbed_damage > 0.0 {
-            // vanilla `LivingEntity.actuallyHurt` tail: `gameEvent(ENTITY_DAMAGE)` with the victim as the source
+        if dmg_to_health > 0.0 {
+            // vanilla `LivingEntity.actuallyHurt` tail: `gameEvent(ENTITY_DAMAGE)` with the victim as the source, only when
+            // damage is left after absorption (`if (damage == 0.0F) return;` precedes it)
             caller
                 .get_entity()
                 .world
@@ -4920,7 +4977,13 @@ impl EntityBase for LivingEntity {
                 .on_entity_collision_fluid(&pumpkin_data::fluid::Fluid::LAVA, caller);
         }
 
-        self.tick_death_time();
+        // a mob with its own `tickDeath` (the creaking's teardown twitch) keeps the entity past the 20 tick death animation
+        if !caller
+            .get_mob()
+            .is_some_and(|mob| mob.overrides_death_tick())
+        {
+            self.tick_death_time();
+        }
         // `WaterAnimal.baseTick` air handling runs after `LivingEntity.baseTick` (`hurtTime--`, `tickDeath`): its drowning damage keeps
         // `hurtTime` 10 and the death animation starts counting on the next tick.
         if let Some(mob) = caller.get_mob()

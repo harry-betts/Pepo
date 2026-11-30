@@ -122,6 +122,85 @@ impl Animal for HappyGhastEntity {
 }
 
 impl Mob for HappyGhastEntity {
+    /// Vanilla `HappyGhast.travel`: `travelFlying` at `flyingSpeed * 5 / 3` in every medium.
+    fn travel(&self, caller: &dyn EntityBase) -> bool {
+        let living = &self.mob_entity.living_entity;
+        let speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::FLYING_SPEED) as f32 * 5.0 / 3.0;
+        living.travel_flying_uniform(caller, speed);
+        true
+    }
+
+    /// Vanilla `HappyGhast.getControllingPassenger`: the first passenger when it is a player, the ghast wears a harness
+    /// (body armour) and it is not on its still timeout; otherwise the mob rider rule.
+    fn mob_controlling_passenger(&self) -> Option<Arc<dyn EntityBase>> {
+        let first = self.mob_entity.first_passenger()?;
+        let wearing_harness = self
+            .mob_entity
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .equipment
+            .get(&pumpkin_data::data_component_impl::EquipmentSlot::BODY)
+            .is_some_and(|stack| !stack.is_empty());
+        if wearing_harness && !self.is_on_still_timeout() && first.get_player().is_some() {
+            return Some(first);
+        }
+        self.mob_rider_controller(first)
+    }
+
+    /// Vanilla `HappyGhast.getRiddenInput` / `tickRidden` / `getRiddenRotation`: the rider's strafe and forward input along
+    /// its pitch (backwards at half speed, jump lifts by 0.5), scaled by `3.9 * flyingSpeed`; the yaw turns 8 percent of the
+    /// way to the rider's yaw per tick and the pitch is half the rider's.
+    fn server_ridden_travel(&self, caller: &dyn EntityBase, rider: &Player) -> bool {
+        let entity = self.get_entity();
+        let living = &self.mob_entity.living_entity;
+        let rider_entity = rider.get_entity();
+        let input = rider.last_input.load(Ordering::Relaxed);
+        let left = input & pumpkin_protocol::java::server::play::SPlayerInput::LEFT != 0;
+        let right = input & pumpkin_protocol::java::server::play::SPlayerInput::RIGHT != 0;
+        let forward = input & pumpkin_protocol::java::server::play::SPlayerInput::FORWARD != 0;
+        let backward = input & pumpkin_protocol::java::server::play::SPlayerInput::BACKWARD != 0;
+        let jump = input & pumpkin_protocol::java::server::play::SPlayerInput::JUMP != 0;
+        let xxa = f32::from(i8::from(left) - i8::from(right));
+        let zza = f32::from(i8::from(forward) - i8::from(backward));
+        let rider_pitch = rider_entity.pitch.load();
+        let (mut forward_part, mut vertical) = (0.0f32, 0.0f32);
+        if zza != 0.0 {
+            let rad = rider_pitch * 0.017_453_292;
+            forward_part = pumpkin_util::math::cos(rad);
+            vertical = -pumpkin_util::math::sin(rad);
+            if zza < 0.0 {
+                forward_part *= -0.5;
+                vertical *= -0.5;
+            }
+        }
+        if jump {
+            vertical += 0.5;
+        }
+        let flying_speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::FLYING_SPEED);
+        let ridden = pumpkin_util::math::vector3::Vector3::new(
+            f64::from(xxa),
+            f64::from(vertical),
+            f64::from(forward_part),
+        ) * (3.9 * flying_speed);
+
+        let old_yaw = entity.yaw.load();
+        let wrapped = pumpkin_util::math::wrap_degrees(rider_entity.yaw.load() - old_yaw);
+        let yaw = old_yaw + wrapped * 0.08;
+        entity.yaw.store(yaw);
+        entity.pitch.store(rider_pitch * 0.5);
+        entity.body_yaw.store(yaw);
+        entity.head_yaw.store(yaw);
+
+        living.set_speed(living.get_speed());
+        living.movement_input.store(ridden);
+        living.travel_ridden(caller, || {
+            let _ = self.travel(caller);
+        });
+        true
+    }
+
     fn mob_support_quad_leash_as_holder(&self) -> bool {
         true
     }

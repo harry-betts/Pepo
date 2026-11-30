@@ -224,8 +224,8 @@ def flat_chunk_digest(ch):
     d["sections"] = secs
     bes = []
     for be in ch.get("block_entities", []):
-        # vanilla also writes `keepPacked:0b` on every block entity it saves from a loaded chunk, Pumpkin does not (B81)
-        bes.append(json.dumps({k: v for k, v in be.items() if k != "keepPacked"}, sort_keys=True, default=repr))
+        # vanilla writes `keepPacked:0b` on every block entity it saves from a loaded chunk; Pumpkin writes it too now (compared)
+        bes.append(json.dumps(be, sort_keys=True, default=repr))
     d["block_entities"] = sorted(bes)
     d["isLightOn"] = ch.get("isLightOn")
     return d
@@ -275,7 +275,7 @@ def flat_side(kind, workdir, vworld=None):
 
 
 def run_flat(out, show):
-    """SAVE-01 values: the same edits on a flat world on both servers, saved, then every forced chunk compared field by field
+    """Chunk values (flat-world compare): the same edits on a flat world on both servers, saved, then every forced chunk compared field by field
     (blocks and biomes per section, sky / block light arrays, block entities, scalars)."""
     v, vworld = flat_side("vanilla", out / "flat_vanilla")
     p, _ = flat_side("pumpkin", out / "flat_pumpkin", vworld)

@@ -23,6 +23,11 @@ impl BlockBehaviour for DirtPathBlock {
             Block::DIRT.default_state.id,
             BlockFlags::NOTIFY_ALL,
         );
+        // vanilla `PathBlock.turnToBase`: `gameEvent(null, BLOCK_CHANGE, pos)` after the block was replaced
+        args.world.emit_game_event(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            args.position.to_centered_f64(),
+        );
     }
 
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {

@@ -77,7 +77,7 @@ fn write_item_slot_display(
     Ok(())
 }
 
-fn write_item_stack_slot_display(
+pub(crate) fn write_item_stack_slot_display(
     write: &mut impl Write,
     item: &Item,
     count: u8,
@@ -110,7 +110,7 @@ fn write_any_fuel_slot_display(
     Ok(())
 }
 
-fn resolve_item_tag(tag: &str, version: JavaMinecraftVersion) -> Option<Vec<&'static Item>> {
+pub(crate) fn resolve_item_tag(tag: &str, version: JavaMinecraftVersion) -> Option<Vec<&'static Item>> {
     let tag = tag.strip_prefix('#').unwrap_or(tag);
     let full_tag = if tag.contains(':') {
         Cow::Borrowed(tag)
@@ -197,7 +197,7 @@ fn write_ingredient_slot_display(
 /// Vanilla wire format for `ByteBufCodecs.holderSet(Registries.ITEM)`:
 ///   VarInt(0)     -> named tag reference (followed by `ResourceLocation`)
 ///   VarInt(n + 1) -> direct list of n item IDs
-fn write_ingredient_holderset(
+pub(crate) fn write_ingredient_holderset(
     write: &mut impl Write,
     ingredient: &RecipeIngredientTypes,
     version: JavaMinecraftVersion,

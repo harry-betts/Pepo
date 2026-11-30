@@ -104,8 +104,8 @@ impl Goal for BreakDoorGoal {
 
     fn start(&mut self, mob: &dyn Mob) {
         self.door_interact_goal.start_interaction(mob);
+        // Vanilla keeps `lastBreakProgress` between runs of the goal (it is only -1 from construction).
         self.break_time = 0;
-        self.last_break_progress = -1;
     }
 
     fn stop(&mut self, mob: &dyn Mob) {
@@ -145,8 +145,6 @@ impl Goal for BreakDoorGoal {
         if self.break_time == self.get_door_break_time()
             && self.is_valid_difficulty(level_info.difficulty)
         {
-            let (_, block_state_id) =
-                world.get_block_and_state_id(&self.door_interact_goal.door_pos);
             let door_pos = self.door_interact_goal.door_pos;
             let mut event =
                 crate::plugin::api::events::entity::entity_break_door::EntityBreakDoorEvent::new(
@@ -165,6 +163,9 @@ impl Goal for BreakDoorGoal {
                 self.door_interact_goal.door_pos,
                 0,
             );
+            // Vanilla reads the state for the destroy event after `removeBlock`, so the data is the state that
+            // is there now (air, id 0), not the door.
+            let (_, block_state_id) = world.get_block_and_state_id(&door_pos);
             world.sync_world_event(
                 WorldEvent::ParticlesAndSoundDestroyBlock,
                 self.door_interact_goal.door_pos,

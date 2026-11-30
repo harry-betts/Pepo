@@ -5,8 +5,9 @@ use pumpkin_data::{item_stack::ItemStack, screen::WindowType};
 
 use crate::{
     player::player_inventory::PlayerInventory,
-    screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour},
+    screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty},
     slot::NormalSlot,
+    window_property::PropertyDelegate,
 };
 
 /// Creates a beacon container screen handler.
@@ -16,8 +17,9 @@ pub fn create_beacon_handler(
     sync_id: u8,
     player_inventory: &Arc<PlayerInventory>,
     inventory: Arc<dyn Inventory>,
+    data: Arc<dyn PropertyDelegate>,
 ) -> BeaconScreenHandler {
-    BeaconScreenHandler::new(sync_id, player_inventory, inventory)
+    BeaconScreenHandler::new(sync_id, player_inventory, inventory, data)
 }
 
 /// Screen handler specifically for Beacon blocks.
@@ -34,6 +36,7 @@ impl BeaconScreenHandler {
         sync_id: u8,
         player_inventory: &Arc<PlayerInventory>,
         inventory: Arc<dyn Inventory>,
+        data: Arc<dyn PropertyDelegate>,
     ) -> Self {
         let mut handler = Self {
             inventory,
@@ -41,6 +44,14 @@ impl BeaconScreenHandler {
         };
 
         handler.inventory.on_open();
+
+        // vanilla `BeaconMenu` data slots: levels, primary power, secondary power (`addDataSlots(containerData)`)
+        for index in 0..3 {
+            handler.add_property(ScreenProperty::new(data.clone(), index));
+        }
+
+        // vanilla `broadcastChanges` sends a changed data slot (the 80 tick level update, the chosen effects)
+        handler.add_listener(Arc::new(crate::screen_handler::PropertySyncListener));
 
         // Add the single payment slot for the beacon (slot 0)
         handler.add_slot(Arc::new(NormalSlot::new(handler.inventory.clone(), 0)));

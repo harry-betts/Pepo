@@ -223,7 +223,9 @@ def mob01d_door_breaking(S):
         zs.append(z)
         S.watch(b, None, S.blk(cx, 0, 3), S.blk(cx, 1, 3), mode="shift", shift=80, known=KI_RANDOM)
         S.watch(b, None, events=("level_event",), event_shift=80, known=KI_RANDOM)
-        S.record(z, "@target", mode="shift", shift=40)
+        # a target that is lost (unseen for 60 ticks) and found again by the next 1 in 10 target scan is a random AI outcome (D1): vanilla dropped it at
+        # tick 396 in one run and Pumpkin never did (B61)
+        S.record(z, "@target", mode="shift", shift=40, known=KI_RANDOM)
         S.record(z, "CanBreakDoors", mode="final")
 
 
@@ -615,8 +617,10 @@ def mob05c_enderman_take_block(S):
     a = S.summon("enderman", -7.5, 0, 3.5, P)
     b = S.summon("enderman", 0.5, 0, 3.5, P)
     c = S.summon("enderman", 8.5, 0, 3.5, f'{P},NoAI:1b,carriedBlockState:{{Name:"minecraft:dirt"}}')
-    S.record(a, "carriedBlockState", mode="final")
-    S.record(a, "carriedBlockState", mode="changed")
+    # the take roll is 1 in 20 per goal evaluation and the goal stops again at the next 1 in 20 roll: whether one enderman has picked a block up
+    # within 160 ticks is random on both servers (D1; `mob05c_enderman_take_many` in `live_l3_mobs_g` compares it statistically over 30 endermen)
+    S.record(a, "carriedBlockState", mode="final", known=KI_RANDOM)
+    S.record(a, "carriedBlockState", mode="changed", known=KI_RANDOM)
     S.record(b, "carriedBlockState")
     S.record(c, "Pos")
     # tick 0: the oracle's snapshot has no carriedBlockState (vanilla reads it with the summon NBT, so this is snapshot timing, unverified); compare from tick 1
@@ -625,7 +629,7 @@ def mob05c_enderman_take_block(S):
     S.record(c, "carriedBlockState", window=(1, 1), known="D58: KI live_l2_mobs_a: oracle snapshot timing of a NBT-summoned enderman at tick 1 (vanilla absent, equal from tick 2), unverified")
     S.record(c, "carriedBlockState", window=(2, 160))
     # seq: vanilla sends no value for the empty default, Pumpkin sends 0 with the spawn (lib folds that in `seq` mode)
-    S.watch(w, a, "meta.DATA_CARRY_STATE", mode="seq")
+    S.watch(w, a, "meta.DATA_CARRY_STATE", mode="seq", known=KI_RANDOM)
     S.watch(w, b, "meta.DATA_CARRY_STATE", mode="seq")
     S.watch(w, c, "meta.DATA_CARRY_STATE", mode="seq")
 
@@ -650,7 +654,8 @@ def mob05e_silverfish_infested_release(S):
     S.watch(w, None, S.blk(8, 0, 3), mode="final")
     for i in (1, 2, 3):
         # a released silverfish may hide again in an adjacent infested block (merge goal, random walk) and vanish for the bot
-        S.watch(w, f"silverfish#{i}", "present", mode="shift", shift=1, window=(0, 9))
+        # a released silverfish hides again 1 in 10 goal evaluations (`SilverfishMergeWithStoneGoal`, a neighbouring host block: the floor) on both servers: D1
+        S.watch(w, f"silverfish#{i}", "present", mode="shift", shift=1, window=(0, 9), known=KI_RANDOM)
         S.watch(w, f"silverfish#{i}", "present", mode="shift", shift=1, window=(10, 20), known=KI_RANDOM)
         S.watch(w, f"silverfish#{i}", "pos", tol=0.6, mode="shift", shift=1, known=KI_RANDOM)   # wander/jitter AI after release
     S.watch(w, "silverfish#4", "present", mode="ever")

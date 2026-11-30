@@ -172,10 +172,8 @@ pub fn blender_for(level: &Level, center: ChunkPos) -> Option<Arc<Blender>> {
                     Some(Some(_))
                 )
             });
-            let data = OldChunkBlendData { columns, mask };
-            if data.has_data() {
-                old_chunks.push((x, z, data));
-            }
+            // Vanilla keeps every old chunk (also one without active columns): `getCarvingFilter` needs them.
+            old_chunks.push((x, z, OldChunkBlendData { columns, mask }));
         }
     }
     if old_chunks.is_empty() {

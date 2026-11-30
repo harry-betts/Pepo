@@ -61,6 +61,10 @@ impl Mob for CodEntity {
     }
 
     fn mob_init_data_tracker(&self) {
+        // vanilla sends only the values that differ from the defaults defined in `defineSynchedData`
+        crate::entity::EntityBase::get_entity(self)
+            .synched_data
+            .define(pumpkin_data::tracked_data::abstract_fish::FROM_BUCKET, false);
         self.set_from_bucket(self.is_from_bucket());
     }
 }

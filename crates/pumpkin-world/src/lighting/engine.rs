@@ -953,9 +953,21 @@ impl LightEngine {
             return false;
         }
 
+        // vanilla also compares `useShapeForLightOcclusion`: a slab turning from bottom to top keeps its opacity but
+        // changes which face it shows to its neighbours
         old_state.opacity != new_state.opacity
             || old_state.luminance != new_state.luminance
             || old_state.can_occlude() != new_state.can_occlude()
+            || Self::uses_shape_for_light_occlusion(old_state)
+            || Self::uses_shape_for_light_occlusion(new_state)
+    }
+
+    /// Approximates vanilla `useShapeForLightOcclusion` (slabs, stairs, snow layers, farmland, ...): an occluding
+    /// block that is not a full opaque cube.
+    #[inline]
+    #[must_use]
+    pub const fn uses_shape_for_light_occlusion(state: &BlockState) -> bool {
+        state.can_occlude() && !state.is_solid_render()
     }
 
     /// Returns the minimum light dampening for this block state, matching vanilla `LightEngine.getOpacity`.

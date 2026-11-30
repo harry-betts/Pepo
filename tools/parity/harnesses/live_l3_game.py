@@ -255,8 +255,8 @@ def game11f_more_rule_effects(S):
     S.cmd(pos + "summon arrow ~24.5 ~0.4 ~-10 {Motion:[0.0d,0.0d,1.0d],NoGravity:1b,pickup:0b}", tick=22)
     # spawner (rule off, then on)
     S.block(-20, 0, -10, 'spawner{Delay:1s,SpawnData:{entity:{id:"minecraft:pig",Tags:["sp"],Silent:1b}},SpawnPotentials:[{weight:1,data:{entity:{id:"minecraft:pig",Tags:["sp"],Silent:1b}}}],MinSpawnDelay:20s,MaxSpawnDelay:20s,SpawnCount:4s,MaxNearbyEntities:20s,RequiredPlayerRange:60s,SpawnRange:4s}')
-    S.cmd("gamerule spawner_blocks_enabled false", tick=2)
-    S.cmd("gamerule spawner_blocks_enabled true", tick=60)
+    S.cmd("gamerule spawner_blocks_work false", tick=2)
+    S.cmd("gamerule spawner_blocks_work true", tick=60)
     # ender pearl and a dying bot
     c = S.bot("Gc", 6.5, 0, -10.5, yaw=0)
     S.cmd("gamerule ender_pearls_vanish_on_death false", tick=2)
@@ -310,6 +310,23 @@ def game11g_freeze_damage(S):
     S.watch(S.bot("Gf", 0.5, 0, 0.5, yaw=0), None, "health")
 
 
+def game11h_advancement_messages(S):
+    """GAME-11 / CMD-07 (`show_advancement_messages`, vanilla `PlayerAdvancements.award` announce gate): an announcing advancement
+    (`story/mine_stone`) is granted with the rule off (no chat line to anyone), revoked, then granted again with the rule on (the
+    `chat.type.advancement.task` line reaches both bots). The `/advancement` feedback to the operator is a separate line and is recorded
+    too. Compared: `system_chat` of both bots per tick."""
+    S.rules(**{**RULES, "time": 6000})
+    a = S.bot("Ga", 0.5, 0, 0.5)
+    b = S.bot("Gb", 2.5, 0, 0.5)
+    S.cmd("gamerule show_advancement_messages false", tick=2)
+    S.cmd("advancement grant {bot:Ga} only minecraft:story/mine_stone", tick=4)
+    S.cmd("advancement revoke {bot:Ga} only minecraft:story/mine_stone", tick=8)
+    S.cmd("gamerule show_advancement_messages true", tick=10)
+    S.cmd("advancement grant {bot:Ga} only minecraft:story/mine_stone", tick=12)
+    S.watch(a, None, events=("system_chat",))
+    S.watch(b, None, events=("system_chat",))
+
+
 def _ints_g(h):
     return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16))
                     for i in range(0, 32, 8))
@@ -317,7 +334,7 @@ def _ints_g(h):
 
 SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_LIST) + 9 + 4), ("game11e_rule_effects", game11e_rule_effects, 152),
              ("game11f_more_rule_effects", game11f_more_rule_effects, 112),
-             ("game11g_freeze_damage", game11g_freeze_damage, 260)]
+             ("game11g_freeze_damage", game11g_freeze_damage, 260), ("game11h_advancement_messages", game11h_advancement_messages, 24)]
 
 
 def run(lab, fresh=False, show=8):

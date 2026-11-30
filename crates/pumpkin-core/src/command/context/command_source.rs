@@ -470,7 +470,17 @@ impl CommandSource {
         let Some(server) = &self.server else {
             return;
         };
-        if server.level_info.load().game_rules.send_command_feedback {
+        let level_info = server.level_info.load();
+        let rules = &level_info.game_rules;
+        // Vanilla `CommandSourceStack.broadcastToAdmins`: the server console also gets the admin line unless the
+        // command came from the console itself (`log_admin_commands`, independent of `send_command_feedback`).
+        if rules.log_admin_commands && !matches!(self.output, CommandSender::Console) {
+            #[allow(clippy::print_stdout)]
+            {
+                println!("{}", text.clone().to_pretty_console());
+            }
+        }
+        if rules.send_command_feedback {
             let output_player = match &self.output {
                 CommandSender::Player(sender) => Some(sender),
                 _ => None,

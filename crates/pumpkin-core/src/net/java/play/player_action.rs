@@ -86,7 +86,7 @@ impl JavaClient {
                         );
                         if new_state.is_some() {
                             // vanilla `Block.playerWillDestroy`: `gameEvent(BLOCK_DESTROY)` (sculk sensors hear it)
-                            player.emit_block_destroy_event(&world, &position);
+                            player.emit_block_destroy_event(&world, &position, block);
                             server
                                 .block_registry
                                 .broken(&world, block, player, &position, server, state);
@@ -116,7 +116,7 @@ impl JavaClient {
                             };
                             let new_state = world.break_block(&position, Some(player), flags);
                             if new_state.is_some() {
-                                player.emit_block_destroy_event(&world, &position);
+                                player.emit_block_destroy_event(&world, &position, block);
                                 server.block_registry.broken(
                                     &world,
                                     block,

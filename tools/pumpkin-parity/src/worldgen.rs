@@ -30,6 +30,8 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
             allow_chat_reports: false,
             op_permission_level: PermissionLvl::Four,
             hardcore: std::env::var("PARITY_HARDCORE").is_ok_and(|v| v == "true"),
+            // live harness knob (`PUMPKIN_ENV`): the vanilla oracle has no `server-icon.png`, so no icon in `server_data`
+            use_favicon: std::env::var_os("PARITY_NO_FAVICON").is_none(),
             ..Default::default()
         };
         let mut adv = AdvancedConfiguration::default();

@@ -27,6 +27,7 @@ fn ban_profile(context: &CommandContext, profile: &GameProfile, reason: Option<S
     let server = context.source.server();
     let mut banned_players = server.data.banned_player_list.write().unwrap();
 
+    let reason_given = reason.is_some();
     let reason = reason.unwrap_or_else(|| "Banned by an operator.".to_string());
 
     if let Some(entry) = banned_players
@@ -51,13 +52,33 @@ fn ban_profile(context: &CommandContext, profile: &GameProfile, reason: Option<S
     banned_players.save();
     drop(banned_players);
 
+    server
+        .management_hub
+        .broadcast_player_banned(&crate::net::management::dto::UserBanDto {
+            player: crate::net::management::dto::PlayerDto::new(
+                Some(profile.id),
+                Some(profile.name.clone()),
+            ),
+            reason: Some(reason.clone()),
+            source: Some(context.source.name.clone()),
+            expires: None,
+        });
+
     context.source.send_feedback(
         TextComponent::translate_cross(
             translation::java::COMMANDS_BAN_SUCCESS,
             translation::bedrock::COMMANDS_BAN_SUCCESS,
             [
                 TextComponent::text(profile.name.clone()),
-                TextComponent::text(reason),
+                if reason_given {
+                    TextComponent::text(reason)
+                } else {
+                    TextComponent::translate_cross(
+                        translation::java::MULTIPLAYER_DISCONNECT_BANNED_REASON_DEFAULT,
+                        translation::java::MULTIPLAYER_DISCONNECT_BANNED_REASON_DEFAULT,
+                        [],
+                    )
+                },
             ],
         ),
         true,

@@ -20,7 +20,8 @@ pub struct EvokerFangsEntity {
 impl EvokerFangsEntity {
     #[must_use]
     pub fn new(entity: Entity, warmup_ticks: u32, yaw: f32, owner: Option<&Entity>) -> Self {
-        entity.set_rotation(yaw, 0.0);
+        // vanilla `EvokerFangs(level, x, y, z, yaw, ...)`: `setYRot(yaw * (180F / (float)Math.PI))`, the caller passes radians
+        entity.set_rotation(yaw * 57.295_776, 0.0);
         Self {
             entity,
             warmup_delay_ticks: AtomicI32::new(warmup_ticks as i32),
@@ -86,8 +87,9 @@ impl EntityBase for EvokerFangsEntity {
                             cand.as_ref(),
                             6.0,
                             damage_type,
-                            Some(entity.pos.load()),
-                            Some(entity),
+                            owner.as_ref().map(|_| entity.pos.load()),
+                            // vanilla `EvokerFangs.dealDamageTo`: no owner -> `magic()` (no direct entity), an owner -> `indirectMagic(fangs, owner)`
+                            owner.as_ref().map(|_| entity as &dyn EntityBase),
                             owner.as_deref(),
                         );
                     }

@@ -89,6 +89,8 @@ def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None, k
             event_known=event_known or [("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"),
                                         ('"entity": "rabbit@', "D58: a naturally spawned rabbit of the shared vanilla world hops (entity_event 1, `rabbit@N` is not a scenario entity)"),
                                         ('"event": 2001', D46),
+                                        ('"entity": "cow@', "D46: entity event of a cow of another scenario or the shared world (death poof 60): Pumpkin broadcasts to its larger view distance (performance/view distance deviation)"),
+                                        ('"entity": "villager@', "D46: entity event of a villager of another scenario or the shared world (happy 14): Pumpkin broadcasts to its larger view distance (performance/view distance deviation)"),
                                         ('"sound": "item.goat_horn', "D46: a goat horn sound of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the sound's own range (performance/view distance deviation)")])
     S.record(bot, "Inventory", mode="final")
 
@@ -334,7 +336,9 @@ def ench04_crossbow_bow_ammo(S):
     S.record(m, "Inventory", mode="final")
     S.record(inf, "Inventory", mode="final")
     p = probe(S, 0, x=-6.5, z=8.5)
-    store(S, p, 40, "if entity @e[type=arrow,distance=..60]", how="result", prefix="execute positioned {x0} {y0} {z0} run ")
+    # the probe value lives in Rotation[1]: a mob clamps AbsorptionAmount to max_absorption (0) on a periodic tick
+    S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s Rotation[1] float 1 if entity @e[type=arrow,distance=..60]" % U(p), tick=40)
+    S.record(p, "Rotation[1]", mode="final")
 
 
 def ench10_damage_protection(S):
@@ -436,6 +440,26 @@ def blks02g_sculk_damage_diag(S):
     S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~43 ~3 ~2 {NoGravity:1b,Motion:[0.0d,0.0d,0.0d],crit:0b}", tick=20)
     S.watch(bot, None, *[S.blk(4 + 20 * k, 0, 0) for k in range(3)], mode="tick", events=("block_update", "sound"),
             event_ignore=("pitch", "seed", "pos"), known="PROBE (round 27): sculk damage/shoot reaction timing")
+
+
+def blks02h_sculk_wool_dampening(S):
+    """BLKS-02f (round 27 wave 2, written without a run). `VibrationSystem.User.isValidVibration` ends with the event's affected
+    block state: BLOCK_PLACE / BLOCK_DESTROY of a block in `#dampens_vibrations` (wool, carpets) is not heard. One sensor, 4 blocks
+    east of the bot: white wool placed at tick 5 and broken (creative) at tick 15 must not wake it; stone placed at tick 30 and broken
+    at tick 85 must (the sensor is inactive again by then). The sensor's block state every tick, shift 1."""
+    S.rules(**RULES)
+    S.near_events = 14
+    bot = S.bot("Bw", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    S.block(4, 0, 0, "sculk_sensor")
+    give(S, bot, "hotbar.0", "white_wool 8")
+    give(S, bot, "hotbar.1", "stone 8")
+    plan(S, bot, [(5, "hot", 0), (5, "on", (1, -1, 2)), (15, "dig", (1, 0, 2), 1),
+                  (30, "hot", 1), (30, "on", (1, -1, 2)), (85, "dig", (1, 0, 2), 1)])
+    R = ("the bot's own placement and creative break arrive as `block_update` packets on Pumpkin; the vanilla headless bot reports none for "
+         "blocks it just acted on (see blks02f); the block state series of the cell itself is compared and agrees")
+    S.watch(bot, None, S.blk(4, 0, 0), S.blk(1, 0, 2), mode="shift", shift=1, events=("block_update", "level_event", "sound"),
+            event_shift=1, event_ignore=("pitch", "seed", "pos"),
+            event_known=[('block_update {"state": 1}', R), ('block_update {"state": 0}', R), ('block_update {"state": 2409}', R)])
 
 
 def blks06_cauldron_composter_campfire_lectern(S):
@@ -1034,6 +1058,7 @@ SCENARIOS = [
     ("ench10_post_attack_and_drops", ench10_post_attack_and_drops, 90),
     ("blks02f_sculk_sensor_events", blks02f_sculk_sensor_events, 260),
     ("blks02g_sculk_damage_diag", blks02g_sculk_damage_diag, 60),
+    ("blks02h_sculk_wool_dampening", blks02h_sculk_wool_dampening, 110),
     ("blks06_cauldron_composter_campfire_lectern", blks06_cauldron_composter_campfire_lectern, 45),
     ("blks07_sign_bed_pot", blks07_sign_bed_pot, 80),
     ("blks09_pointed_dripstone_fall", blks09_pointed_dripstone_fall, 45),

@@ -75,7 +75,11 @@ impl JavaClient {
             return;
         };
 
+        let state_before = world.get_block_state_id(&pos);
         apply_structure_block_settings(structure_block, &world, packet);
+        // a mode change queues a block change whose flush already carries the block entity packet (vanilla's changed
+        // position set sends one block entity packet per tick, however many times the position was marked)
+        let state_changed = world.get_block_state_id(&pos) != state_before;
 
         if structure_block.has_structure_name() {
             let structure_name = structure_block.get_structure_name();
@@ -132,8 +136,10 @@ impl JavaClient {
         }
 
         structure_block.mark_dirty();
-        world.update_block_entity(&block_entity);
-        let state_id = world.get_block_state_id(&pos);
-        world.register_block_change(pos, state_id);
+        // vanilla `sendBlockUpdated` sends one block entity packet: `update_block_entity` is that packet (queueing the
+        // block change as well sent a second copy when the queue flushed)
+        if !state_changed {
+            world.update_block_entity(&block_entity);
+        }
     }
 }

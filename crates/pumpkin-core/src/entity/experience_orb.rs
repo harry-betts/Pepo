@@ -45,6 +45,13 @@ impl ExperienceOrbEntity {
         }
     }
 
+    fn sync_value(&self) {
+        self.entity.set_synced_data(
+            pumpkin_data::tracked_data::experience_orb::DATA_VALUE,
+            pumpkin_protocol::codec::var_int::VarInt(self.amount.load(Ordering::Relaxed) as i32),
+        );
+    }
+
     pub fn spawn(world: &Arc<World>, position: Vector3<f64>, amount: u32) {
         Self::spawn_with_direction(world, position, Vector3::new(0.0, 0.0, 0.0), amount);
     }
@@ -311,7 +318,13 @@ impl EntityBase for ExperienceOrbEntity {
         }
         if let Some(value) = nbt.get_short("Value") {
             self.amount.store(value.max(0) as u32, Ordering::Relaxed);
+            self.sync_value();
         }
+    }
+
+    /// Vanilla `ExperienceOrb.DATA_VALUE` (`setValue`): the client draws the orb icon from the synced value.
+    fn init_data_tracker(&self) {
+        self.sync_value();
     }
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {

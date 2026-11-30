@@ -14,6 +14,8 @@ use crate::entity::{
 
 /// Movement and squish state shared by slimes, magma cubes and sulfur cubes.
 pub struct CubeMobData {
+    /// Vanilla's `Size` data (the add_entity packet carries 0 for cubes, so it lives here).
+    pub size: AtomicI32,
     pub jump_delay: AtomicI32,
     pub target_yaw: AtomicCell<f32>,
     pub is_aggressive: AtomicBool,
@@ -27,6 +29,7 @@ pub struct CubeMobData {
 impl Default for CubeMobData {
     fn default() -> Self {
         Self {
+            size: AtomicI32::new(1),
             jump_delay: AtomicI32::new(0),
             target_yaw: AtomicCell::new(0.0),
             is_aggressive: AtomicBool::new(false),
@@ -46,7 +49,7 @@ pub trait CubeMob: Mob {
     fn get_squish_sound(&self) -> Sound;
 
     fn get_size(&self) -> i32 {
-        self.get_entity().data.load(Ordering::Relaxed)
+        self.cube_data().size.load(Ordering::Relaxed)
     }
 
     fn is_tiny(&self) -> bool {

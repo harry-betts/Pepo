@@ -1411,6 +1411,20 @@ macro_rules! abstract_horse_mob_hooks {
             $crate::entity::passive::abstract_horse::AbstractHorse::tick_horse_counters(self);
         }
 
+        /// Vanilla `AbstractHorse.tickRidden` / `getRiddenRotation`: the mount takes the rider's yaw and half its pitch. The position stays
+        /// client authoritative (D2: the vehicle move packets), so the motion is zeroed.
+        fn server_ridden_travel(
+            &self,
+            _caller: &dyn $crate::entity::EntityBase,
+            _rider: &$crate::entity::player::Player,
+        ) -> bool {
+            $crate::entity::item_steerable::adopt_rider_rotation(
+                self.get_entity(),
+                self.mob_controlling_passenger(),
+            );
+            false
+        }
+
         fn mob_bedrock_spawn_metadata(
             &self,
         ) -> Option<pumpkin_protocol::bedrock::client::set_actor_data::SyncedActorDataList> {

@@ -239,6 +239,14 @@ impl Mob for NautilusEntity {
         self.saddled_controlling_passenger(None)
     }
 
+    fn travel(&self, caller: &dyn EntityBase) -> bool {
+        nautilus_travel(&self.mob_entity.living_entity, caller)
+    }
+
+    fn server_ridden_travel(&self, caller: &dyn EntityBase, rider: &Player) -> bool {
+        nautilus_ridden_travel(self.get_entity(), &self.mob_entity.living_entity, caller, rider)
+    }
+
     fn mob_get_swim_sound(&self) -> Option<Sound> {
         let is_baby = self
             .mob_entity
@@ -502,4 +510,66 @@ pub(super) fn nautilus_equip_sound(entity: &Entity, slot: &EquipmentSlot) -> Opt
     } else {
         Sound::ItemNautilusSaddleEquip
     })
+}
+
+/// Vanilla `AbstractNautilus.travelInWater`: `moveRelative(getSpeed(), input)`, `move`, then 0.9 drag, no gravity.
+/// Returns false outside water so the default travel runs.
+pub(super) fn nautilus_travel(
+    living: &crate::entity::living::LivingEntity,
+    caller: &dyn EntityBase,
+) -> bool {
+    if !living.entity.is_in_water() {
+        return false;
+    }
+    living
+        .entity
+        .update_velocity_from_input(living.movement_input.load(), f64::from(living.get_speed()));
+    living.make_move(caller);
+    living.entity.velocity.store(living.entity.velocity.load() * 0.9);
+    true
+}
+
+/// Vanilla `AbstractNautilus.getRiddenInput` / `getRiddenRotation` / `tickRidden` / `getRiddenSpeed` + `travelRidden`:
+/// strafe and forward input along the rider's pitch (backwards at half), the yaw turns half way to the rider's yaw per tick
+/// and the pitch is half the rider's; speed `0.0325 | 0.02 * movementSpeed` in water | out of it.
+pub(super) fn nautilus_ridden_travel(
+    entity: &Entity,
+    living: &crate::entity::living::LivingEntity,
+    caller: &dyn EntityBase,
+    rider: &Player,
+) -> bool {
+    use pumpkin_protocol::java::server::play::SPlayerInput as I;
+    let input = rider.last_input.load(Ordering::Relaxed);
+    let xxa = f32::from(i8::from(input & I::LEFT != 0) - i8::from(input & I::RIGHT != 0));
+    let zza = f32::from(i8::from(input & I::FORWARD != 0) - i8::from(input & I::BACKWARD != 0));
+    let rider_entity = rider.get_entity();
+    let rider_pitch = rider_entity.pitch.load();
+    let (mut forward, mut vertical) = (0.0f32, 0.0f32);
+    if zza != 0.0 {
+        let rad = rider_pitch * 0.017_453_292;
+        forward = pumpkin_util::math::cos(rad);
+        vertical = -pumpkin_util::math::sin(rad);
+        if zza < 0.0 {
+            forward *= -0.5;
+            vertical *= -0.5;
+        }
+    }
+    let ridden = Vector3::new(f64::from(xxa), f64::from(vertical), f64::from(forward));
+
+    let old_yaw = entity.yaw.load();
+    let yaw = old_yaw + pumpkin_util::math::wrap_degrees(rider_entity.yaw.load() - old_yaw) * 0.5;
+    entity.yaw.store(yaw);
+    entity.pitch.store(rider_pitch * 0.5);
+    entity.body_yaw.store(yaw);
+    entity.head_yaw.store(yaw);
+
+    let movement_speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED) as f32;
+    living.set_speed(if entity.is_in_water() { 0.0325f32 * movement_speed } else { 0.02f32 * movement_speed });
+    living.movement_input.store(ridden);
+    living.travel_ridden(caller, || {
+        if !nautilus_travel(living, caller) {
+            living.travel(caller);
+        }
+    });
+    true
 }

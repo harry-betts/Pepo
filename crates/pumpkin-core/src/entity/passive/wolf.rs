@@ -1,12 +1,16 @@
 use std::sync::{
     Arc, Weak,
-    atomic::{AtomicU8, Ordering},
+    atomic::{AtomicBool, AtomicU8, Ordering},
 };
+
+use crossbeam::atomic::AtomicCell;
 
 use pumpkin_data::BlockState;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::data_component_impl::EquipmentSlot;
-use pumpkin_data::entity::EntityType;
+use pumpkin_data::entity::{EntityStatus, EntityType};
+use pumpkin_data::sound::Sound;
+use pumpkin_protocol::bedrock::server::ActorEventID;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::tag::{self, Taggable};
@@ -63,6 +67,22 @@ const WOLF_HUNTS: &[Hunt] = &[
     Hunt::new(7, TargetMatch::SKELETON_LIKE, false),
 ];
 
+/// `WolfSoundSet.whineSound` of every sound variant (the generated sound variant table has no whine accessor).
+const fn wolf_whine_sound(variant: WolfSoundVariant, is_baby: bool) -> Sound {
+    if is_baby {
+        return Sound::EntityBabyWolfWhine;
+    }
+    match variant {
+        WolfSoundVariant::Angry => Sound::EntityWolfAngryWhine,
+        WolfSoundVariant::Big => Sound::EntityWolfBigWhine,
+        WolfSoundVariant::Classic => Sound::EntityWolfWhine,
+        WolfSoundVariant::Cute => Sound::EntityWolfCuteWhine,
+        WolfSoundVariant::Grumpy => Sound::EntityWolfGrumpyWhine,
+        WolfSoundVariant::Puglin => Sound::EntityWolfPuglinWhine,
+        WolfSoundVariant::Sad => Sound::EntityWolfSadWhine,
+    }
+}
+
 pub struct WolfEntity {
     pub mob_entity: MobEntity,
     pub variant: AtomicU8,
@@ -71,6 +91,11 @@ pub struct WolfEntity {
     pub tamable_data: TamableData,
     pub ageable_data: crate::entity::ageable::AgeableData,
     pub neutral_data: NeutralData,
+    /// Vanilla `Wolf.isWet` / `isShaking` / `shakeAnim` / `shakeAnimO`: the wet shake runs 40 ticks after leaving the water.
+    is_wet: AtomicBool,
+    is_shaking: AtomicBool,
+    shake_anim: AtomicCell<f32>,
+    shake_anim_o: AtomicCell<f32>,
 }
 
 impl WolfEntity {
@@ -84,6 +109,10 @@ impl WolfEntity {
             tamable_data: TamableData::default(),
             ageable_data: crate::entity::ageable::AgeableData::default(),
             neutral_data: NeutralData::default(),
+            is_wet: AtomicBool::new(false),
+            is_shaking: AtomicBool::new(false),
+            shake_anim: AtomicCell::new(0.0),
+            shake_anim_o: AtomicCell::new(0.0),
         };
         // vanilla `Wolf.<init>` -> `setTame(false)` -> `applyTamingSideEffects`: a wild wolf's max health instance is 8
         wolf.mob_entity
@@ -169,6 +198,59 @@ impl WolfEntity {
         self.set_mob_target(None, TargetReason::ForgotTarget);
     }
 
+    fn cancel_shake(&self) {
+        self.is_shaking.store(false, Ordering::Relaxed);
+        self.shake_anim.store(0.0);
+        self.shake_anim_o.store(0.0);
+    }
+
+    /// Vanilla `Wolf.aiStep` (shake start) followed by the shake part of `Wolf.tick`.
+    fn tick_wet_shake(&self) {
+        let entity = self.get_entity();
+        let world = entity.world.load();
+        if self.is_wet.load(Ordering::Relaxed)
+            && !self.is_shaking.load(Ordering::Relaxed)
+            && self.is_navigator_idle()
+            && entity.on_ground.load(Ordering::Relaxed)
+        {
+            self.is_shaking.store(true, Ordering::Relaxed);
+            self.shake_anim.store(0.0);
+            self.shake_anim_o.store(0.0);
+            world.send_entity_status(entity, EntityStatus::ShakeWetness, ActorEventID::None);
+        }
+        if !self.mob_entity.living_entity.is_alive() {
+            return;
+        }
+        if entity.is_in_water_or_rain() {
+            self.is_wet.store(true, Ordering::Relaxed);
+            if self.is_shaking.load(Ordering::Relaxed) {
+                world.send_entity_status(
+                    entity,
+                    EntityStatus::CancelShakeWetness,
+                    ActorEventID::None,
+                );
+                self.cancel_shake();
+            }
+        } else if self.is_shaking.load(Ordering::Relaxed) {
+            if self.shake_anim.load() == 0.0 {
+                let mut rng = rand::rng();
+                let pitch = (rng.random::<f32>() - rng.random::<f32>()) * 0.2 + 1.0;
+                self.play_entity_sound(Sound::EntityWolfShake, 0.4, pitch);
+                world.emit_game_event(
+                    pumpkin_data::game_event::GameEvent::EntityAction.name(),
+                    entity.pos.load(),
+                );
+            }
+            let anim = self.shake_anim.load();
+            self.shake_anim_o.store(anim);
+            self.shake_anim.store(anim + 0.05);
+            if self.shake_anim_o.load() >= 2.0 {
+                self.is_wet.store(false, Ordering::Relaxed);
+                self.cancel_shake();
+            }
+        }
+    }
+
     pub fn get_tame_flags(&self) -> u8 {
         let mut flags = 0u8;
         if self.is_in_sitting_pose() {
@@ -211,11 +293,38 @@ impl NeutralMob for WolfEntity {
     fn get_neutral_data(&self) -> &NeutralData {
         &self.neutral_data
     }
+
+    fn anger_end_time_tracked(&self) -> Option<pumpkin_data::tracked_data::TrackedData> {
+        Some(pumpkin_data::tracked_data::wolf::DATA_ANGER_END_TIME)
+    }
 }
 
 impl Mob for WolfEntity {
     fn on_damage(&self, _damage_type: DamageType, _source: Option<&dyn EntityBase>) {
         self.order_to_sit(false);
+    }
+
+    fn post_tick(&self) {
+        self.tick_wet_shake();
+    }
+
+    /// Vanilla `Wolf.getAmbientSound`: growl when angry, else a third of the time whine (a tame wolf under 20 health) or pant, else the
+    /// plain ambient sound of its sound variant.
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        let is_baby = self.is_baby();
+        let variant = WolfSoundVariant::from_id(self.sound_variant.load(Ordering::Relaxed))
+            .unwrap_or_default();
+        Some(if self.is_angry() {
+            variant.growl_sound(is_baby)
+        } else if rand::rng().random_range(0..3) == 0 {
+            if self.is_tame() && self.mob_entity.living_entity.health.load() < 20.0 {
+                wolf_whine_sound(variant, is_baby)
+            } else {
+                variant.pant_sound(is_baby)
+            }
+        } else {
+            variant.ambient_sound(is_baby)
+        })
     }
 
     fn can_shear_equipment(&self, player: &Player) -> bool {
@@ -415,6 +524,7 @@ impl Mob for WolfEntity {
             pumpkin_data::tracked_data::wolf::OWNER_UUID,
             self.get_owner(),
         );
+        self.init_anger_end_time_data();
     }
 
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {

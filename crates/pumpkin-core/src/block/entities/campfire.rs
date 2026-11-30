@@ -153,6 +153,11 @@ impl BlockEntity for CampfireBlockEntity {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = ItemStack::EMPTY.clone();
             completed = true;
+            // vanilla `cookTick`: `BLOCK_CHANGE` for every finished slot
+            world.emit_game_event(
+                pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                self.position.to_centered_f64(),
+            );
         }
 
         if completed {

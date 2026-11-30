@@ -420,6 +420,9 @@ pub fn game_rules_to_nbt(rules: &GameRuleRegistry, data_version: i32) -> NbtComp
     for rule in GameRule::all() {
         let key = format!("minecraft:{rule}");
         match rules.get(rule) {
+            // vanilla saves only the rules of enabled feature flags: `max_minecart_speed` belongs to the experimental
+            // `minecart_improvements` feature, so it is left out while it still has its default (a changed value is kept)
+            GameRuleValue::Int(i) if *rule == GameRule::MaxMinecartSpeed && *i == 8 => {}
             GameRuleValue::Bool(b) => inner.put(&key, NbtTag::Byte(i8::from(*b))),
             GameRuleValue::Int(i) => inner.put(&key, NbtTag::Int(*i as i32)),
         }

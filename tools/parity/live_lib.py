@@ -56,6 +56,7 @@ from proto import W, hyphen, offline_uuid  # noqa: E402
 Y0 = 200
 SEED = 12345
 SPACING = 128          # blocks between scenario origins (x); far beyond follow/tracking ranges
+PHASE_ALIGN = 0        # harness switch (`L.PHASE_ALIGN = 80`): both servers step until the game time is a multiple of this before tick 0
 WARMUP = 70            # steps after the bots joined (vanilla spawn invulnerability is 60 player ticks)
 
 
@@ -664,6 +665,17 @@ class Run:
                         d.step(1)
                     time.sleep(0.02)
         d.step(WARMUP)
+        if PHASE_ALIGN:
+            # block entities keyed to absolute game time (beacon `% 80`, conduit `% 40`, vault `% 20`) would otherwise be phase shifted
+            # between the servers: the vanilla world is at an arbitrary game time here, Pumpkin continues the saved one
+            if d.side == "pumpkin":
+                import re as _re
+                gt = int(_re.search(r"(\d+)", " ".join(d.feedback("time query gametime"))).group(1))
+            else:
+                gt = d._gametime()
+            pad = (-gt) % PHASE_ALIGN
+            if pad:
+                d.step(pad)
         # The world setup is applied again on BOTH servers once every bot holds its chunks. Pumpkin can unload a
         # forced chunk while the bots are still joining and regenerate it without the scenario's blocks (scenarios
         # lost their floors), and the pre-join ticks (scheduled ticks of the setup) must not run before the bot sees
@@ -996,13 +1008,17 @@ def compare_series(series_v, series_p, f, ticks, where):
     if sa and sb and (sb[0][1] == {} and sa[0][1] != {} or f.path.startswith('block.') and sb[0][1] != sa[0][1]) and len(sb) > 1 and sb[1][1] == sa[0][1] and sb[1][0] - sa[0][0] <= 1:
         sb = sb[1:]
     for i in range(max(len(sa), len(sb))):
+        # "shift_trail": as "shift", but one more change at the very end of one trace is tolerated (a periodic change whose phase
+        # is set by a random draw, e.g. the dragon's crystal heal, may fit once more into the window on one server)
+        if f.mode == "shift_trail" and abs(len(sa) - len(sb)) <= 1 and i == min(len(sa), len(sb)):
+            break
         if i >= len(sa) or i >= len(sb):
             extra = sa[i] if i < len(sa) else sb[i]
             return [f"{where} change #{i} only on {'vanilla' if i < len(sa) else 'pumpkin'} (tick {extra[0]}: {str(extra[1])[:200]})"]
         (ta, va), (tb, vb) = sa[i], sb[i]
         if set(va) != set(vb) or not all(close(va[k], vb[k], f.tol) for k in va):
             return [f"{where} change #{i}: vanilla tick {ta} {str(va)[:200]} / pumpkin tick {tb} {str(vb)[:200]}"]
-        if f.mode == "shift" and abs(ta - tb) > f.shift:
+        if f.mode in ("shift", "shift_trail") and abs(ta - tb) > f.shift:
             return [f"{where} change #{i} at vanilla tick {ta} / pumpkin tick {tb} (> {f.shift} ticks apart): {str(va)[:200]}"]
     return []
 
@@ -1241,9 +1257,12 @@ def scenario_chunks(s):
 
 def _patch_world(level_dat, region_dir, scens, preset):
     """Patch `Data.Time` of level.dat (preset["time"]) and the `InhabitedTime` of the chunks of every scenario that sets `inhabited`."""
-    if "time" in preset:
+    if "time" in preset or preset.get("level_ints"):
         name, root = nbt.read_gzip(level_dat)
-        nbt.put_long(nbt.find(root, "Data"), "Time", preset["time"])
+        if "time" in preset:
+            nbt.put_long(nbt.find(root, "Data"), "Time", preset["time"])
+        for key, val in (preset.get("level_ints") or {}).items():     # int tags of level.dat `Data` (e.g. WanderingTraderSpawnDelay)
+            nbt.find(root, "Data")[1][key] = (3, int(val))
         nbt.write_gzip(level_dat, root, name)
     edits = {}
     for s in scens:

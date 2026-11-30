@@ -700,7 +700,9 @@ impl ChunkData {
         root_compound.put_list("fluid_ticks", fluid_ticks_list);
 
         let mut block_entities_list = Vec::new();
-        for entity_comp in block_entities_nbt {
+        for mut entity_comp in block_entities_nbt {
+            // vanilla writes `keepPacked:0b` on every block entity it saves from a loaded chunk
+            entity_comp.put_bool("keepPacked", false);
             block_entities_list.push(NbtTag::Compound(entity_comp));
         }
         root_compound.put_list("block_entities", block_entities_list);

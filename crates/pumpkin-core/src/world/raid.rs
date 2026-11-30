@@ -1,19 +1,23 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use uuid::Uuid;
 
 use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::poi_type::PoiType;
 use pumpkin_data::potion::Effect;
-use pumpkin_data::sound::Sound;
+use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::tag::{PointOfInterestType, Taggable};
 use pumpkin_util::difficulty::Difficulty;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::text::TextComponent;
+use pumpkin_world::poi::{Occupancy, SectionPos};
 
 use crate::entity::EntityBase;
-use crate::entity::mob::raider::create_ominous_banner;
+use crate::entity::mob::raider::{Raider, create_ominous_banner};
 use crate::entity::r#type::from_type;
 use crate::world::World;
 use crate::world::bossbar::{Bossbar, BossbarColor, BossbarDivisions};
@@ -94,6 +98,9 @@ pub struct Raid {
     pub celebration_ticks: u32,
     pub total_health: f32,
     pub bossbar: Bossbar,
+    /// The progress and title the bar's viewers last got (vanilla `ServerBossEvent` only sends a changed value).
+    sent_health: f32,
+    sent_title: TextComponent,
     pub group_to_leader_map: HashMap<i32, Uuid>,
     pub group_raider_map: HashMap<i32, HashSet<Uuid>>,
     pub heroes_of_the_village: HashSet<Uuid>,
@@ -123,13 +130,15 @@ impl Raid {
             active: true,
             started: false,
             ticks_active: 0,
-            raid_omen_level: 1,
+            raid_omen_level: 0,
             groups_spawned: 0,
             num_groups,
             raid_cooldown_ticks: 300,
             post_raid_ticks: 0,
             celebration_ticks: 0,
             total_health: 0.0,
+            sent_health: bossbar.health,
+            sent_title: bossbar.title.clone(),
             bossbar,
             group_to_leader_map: HashMap::new(),
             group_raider_map: HashMap::new(),
@@ -259,8 +268,10 @@ impl Raid {
         self.players_in_raid.clear();
     }
 
-    pub fn absorb_raid_omen(&mut self) -> bool {
-        self.raid_omen_level = (self.raid_omen_level + 1).clamp(1, Self::MAX_RAID_OMEN_LEVEL);
+    /// Vanilla `Raid.absorbRaidOmen`: the level grows by the player's Raid Omen amplifier plus one.
+    pub fn absorb_raid_omen(&mut self, amplifier: i32) -> bool {
+        self.raid_omen_level =
+            (self.raid_omen_level + amplifier + 1).clamp(0, Self::MAX_RAID_OMEN_LEVEL);
         true
     }
 
@@ -343,12 +354,15 @@ impl Raid {
                 {
                     if !leader_set && raider.can_be_leader() {
                         raider.set_patrol_leader(true);
+                        // vanilla `Raid.setLeader`: the banner on the head always drops (chance 2.0)
                         let banner = create_ominous_banner();
-                        let living = &mob.get_mob_entity().living_entity;
+                        let mob_entity = mob.get_mob_entity();
+                        let living = &mob_entity.living_entity;
                         if let Ok(mut equipment) = living.entity_equipment.try_lock() {
                             equipment.put(&EquipmentSlot::HEAD, banner.clone());
                         }
                         living.send_equipment_changes(&[(EquipmentSlot::HEAD, banner)]);
+                        mob_entity.set_guaranteed_drop(&EquipmentSlot::HEAD);
                         self.group_to_leader_map.insert(group_number, uuid);
                         leader_set = true;
                     }
@@ -384,7 +398,11 @@ impl Raid {
                             raider.apply_raid_buffs(group_number, false);
                         }
                         self.join_raid(group_number, rider_uuid, &rider_base);
-                        world.spawn_entity_non_save(rider_base);
+                        world.spawn_entity_non_save(rider_base.clone());
+                        // vanilla `Raider.startRiding(ravager)`: the rider sits on the ravager
+                        entity_base
+                            .get_entity()
+                            .add_passenger(entity_base.clone(), rider_base);
                     }
                 }
             }
@@ -395,68 +413,172 @@ impl Raid {
         self.update_bossbar(world);
     }
 
+    /// Vanilla `Raid.joinRaid` / `addWaveMob`: the raider enters the wave set, counts into the total health and
+    /// remembers the raid (`Raider.setCurrentRaid`).
     pub fn join_raid(&mut self, wave: i32, uuid: Uuid, entity_base: &Arc<dyn EntityBase>) {
-        self.group_raider_map.entry(wave).or_default().insert(uuid);
-
-        if let Some(living) = entity_base.get_living_entity() {
+        let set = self.group_raider_map.entry(wave).or_default();
+        if set.insert(uuid)
+            && let Some(living) = entity_base.get_living_entity()
+        {
             self.total_health += living.health.load();
+        }
+
+        if let Some(mob) = entity_base.get_mob()
+            && let Some(raider) = mob.as_raider()
+        {
+            let data = raider.get_raider_data();
+            data.raid_id.store(Some(self.id));
+            data.ticks_outside_raid.store(0, Ordering::Relaxed);
         }
     }
 
+    /// Vanilla `Raid.removeFromRaid`: `health` is the amount to take off the total (vanilla passes it only when the
+    /// raider is removed while alive).
+    pub fn remove_from_raid(
+        &mut self,
+        world: &World,
+        uuid: Uuid,
+        wave: i32,
+        health: Option<f32>,
+    ) -> bool {
+        let removed = self
+            .group_raider_map
+            .get_mut(&wave)
+            .is_some_and(|set| set.remove(&uuid));
+        if removed {
+            if let Some(health) = health {
+                self.total_health -= health;
+            }
+            self.update_bossbar(world);
+        }
+        removed
+    }
+
+    /// Vanilla `Raid.removeLeader`.
+    pub fn remove_leader(&mut self, wave: i32) {
+        self.group_to_leader_map.remove(&wave);
+    }
+
+    /// Vanilla `Raid.getValidSpawnPos`.
     #[must_use]
-    pub fn find_random_spawn_pos(&self, max_tries: usize) -> Option<BlockPos> {
-        let seconds_remaining = self.raid_cooldown_ticks / 20;
-        let how_far = 0.22 * (seconds_remaining as f32) - 0.24;
-        let start_angle = rand::random::<f32>() * std::f32::consts::PI * 2.0;
+    pub fn get_valid_spawn_pos(&self, world: &Arc<World>) -> Option<BlockPos> {
+        self.find_random_spawn_pos(world, 8)
+    }
 
-        for i in 0..max_tries {
-            let angle = start_angle + std::f32::consts::PI * (i as f32) / 8.0;
-            let spawn_x = self.center.0.x
-                + ((angle.cos() * 32.0 * how_far) as i32)
-                + (rand::random::<i32>().rem_euclid(3)) * (how_far as i32);
-            let spawn_z = self.center.0.z
-                + ((angle.sin() * 32.0 * how_far) as i32)
-                + (rand::random::<i32>().rem_euclid(3)) * (how_far as i32);
-            let spawn_y = self.center.0.y;
-
-            if (spawn_y - self.center.0.y).abs() <= 96 {
-                let spawn_pos = BlockPos(Vector3::new(spawn_x, spawn_y, spawn_z));
-                return Some(spawn_pos);
+    /// Vanilla `Raid.findRandomSpawnPos`: the ring around the raid centre shrinks with the remaining wait
+    /// (`seconds * 0.22 - 0.24` times 32 blocks), the points are `tries` angles at `pi / 8` steps, on the world surface,
+    /// within 96 blocks of the centre's height, outside the village while more than 7 seconds remain.
+    #[must_use]
+    pub fn find_random_spawn_pos(&self, world: &Arc<World>, tries: i32) -> Option<BlockPos> {
+        let seconds = self.raid_cooldown_ticks / 20;
+        let ring = seconds as f32 * 0.22 - 0.24;
+        let start_angle = rand::random::<f32>() * 6.283_185_5_f32;
+        for i in 0..tries {
+            let angle = start_angle + 3.141_592_7_f32 * i as f32 / 8.0;
+            let x = self.center.0.x
+                + (pumpkin_util::math::cos(angle) * 32.0 * ring).floor() as i32
+                + rand::random_range(0..3) * ring.floor() as i32;
+            let z = self.center.0.z
+                + (pumpkin_util::math::sin(angle) * 32.0 * ring).floor() as i32
+                + rand::random_range(0..3) * ring.floor() as i32;
+            let y = world.get_heightmap_height(
+                pumpkin_world::chunk::ChunkHeightmapType::WorldSurface,
+                x,
+                z,
+            );
+            if (y - self.center.0.y).abs() > 96 {
+                continue;
+            }
+            let pos = BlockPos(Vector3::new(x, y, z));
+            if world.is_village(&pos) && seconds > 7 {
+                continue;
+            }
+            if !world.has_chunks_at(x - 10, z - 10, x + 10, z + 10) {
+                continue;
+            }
+            if crate::world::natural_spawner::is_spawn_position_ok(world, &pos, &EntityType::RAVAGER)
+                || (world.get_block_state(&pos.down()).id.to_block() == &pumpkin_data::Block::SNOW
+                    && world.get_block_state(&pos).is_air())
+            {
+                return Some(pos);
             }
         }
         None
     }
 
-    pub fn play_sound(&self, world: &World, pos: BlockPos) {
-        let sound_pos = pos.to_centered_f64();
-        world.play_sound_fine(
-            Sound::EventRaidHorn,
-            pumpkin_data::sound::SoundCategory::Neutral,
-            &sound_pos,
-            64.0,
-            1.0,
-        );
+    /// Vanilla `Raid.moveRaidCenterToNearbyVillageSection`: the nearest village section centre within two sections.
+    fn move_center_to_nearby_village_section(&mut self, world: &World) {
+        let section = SectionPos::of(&self.center);
+        let center_f64 = self.center.to_f64();
+        let mut best: Option<(f64, BlockPos)> = None;
+        for dx in -2..=2 {
+            for dy in -2..=2 {
+                for dz in -2..=2 {
+                    let s = SectionPos::new(section.x + dx, section.y + dy, section.z + dz);
+                    let c = BlockPos::new((s.x << 4) + 8, (s.y << 4) + 8, (s.z << 4) + 8);
+                    if !world.is_village(&c) {
+                        continue;
+                    }
+                    let d = c.to_f64().squared_distance_to_vec(&center_f64);
+                    if best.is_none_or(|(best_d, _)| d < best_d) {
+                        best = Some((d, c));
+                    }
+                }
+            }
+        }
+        if let Some((_, c)) = best {
+            self.center = c;
+        }
     }
 
+    /// Vanilla `Raid.playSound`: every player within 64 blocks (or in the raid bar) hears the horn 13 blocks away,
+    /// in the direction of the wave spawn point.
+    pub fn play_sound(&self, world: &World, pos: BlockPos) {
+        let target = pos.to_centered_f64();
+        let seed = rand::random::<i64>();
+        let players = world.players.load();
+        for player in players.iter() {
+            let p = player.living_entity.entity.pos.load();
+            let dx = target.x - p.x;
+            let dz = target.z - p.z;
+            let d = (dx * dx + dz * dz).sqrt();
+            if d > 64.0 && !self.players_in_raid.contains(&player.gameprofile.id) {
+                continue;
+            }
+            let at = Vector3::new(p.x + 13.0 / d * dx, p.y, p.z + 13.0 / d * dz);
+            player.play_sound(
+                Sound::EventRaidHorn as u16,
+                SoundCategory::Neutral,
+                &at,
+                64.0,
+                1.0,
+                seed,
+            );
+        }
+    }
+
+    /// Vanilla `Raid.updatePlayers`: the bar shows for every living player whose nearest raid is this one.
     pub fn update_players(&mut self, world: &World) {
         let center_f64 = self.center.to_f64();
         let players = world.players.load();
-        let nearby_players: HashSet<Uuid> = players
-            .iter()
-            .filter(|player| {
-                let pos = player.get_entity().pos.load();
-                pos.squared_distance_to_vec(&center_f64) <= Self::VALID_RAID_RADIUS_SQR
-            })
-            .map(|player| player.gameprofile.id)
-            .collect();
 
         for player in players.iter() {
             let id = player.gameprofile.id;
+            let is_in = player.living_entity.is_alive()
+                && player
+                    .living_entity
+                    .entity
+                    .block_pos
+                    .load()
+                    .to_f64()
+                    .squared_distance_to_vec(&center_f64)
+                    < Self::VALID_RAID_RADIUS_SQR;
             let was_in = self.players_in_raid.contains(&id);
-            let is_in = nearby_players.contains(&id);
 
             if !was_in && is_in {
                 player.send_bossbar(&self.bossbar);
+                self.sent_health = self.bossbar.health;
+                self.sent_title = self.bossbar.title.clone();
                 self.players_in_raid.insert(id);
             } else if was_in && !is_in {
                 player.remove_bossbar(self.bossbar.uuid);
@@ -465,40 +587,67 @@ impl Raid {
         }
     }
 
-    pub fn update_living_raiders(&mut self, world: &World) {
+    /// Vanilla `Raid.updateRaiders`: raiders that are gone, dead, 112 blocks from the centre or have idled outside a
+    /// village for 30 checks leave the raid.
+    pub fn update_living_raiders(&mut self, world: &Arc<World>) {
         let center_f64 = self.center.to_f64();
-        let entities = world.entities.load();
+        let mut to_remove: Vec<(i32, Uuid, Option<f32>)> = Vec::new();
 
-        for raiders in self.group_raider_map.values_mut() {
-            let mut wave_dead = Vec::new();
-            for &raider_uuid in raiders.iter() {
-                let entity = entities
-                    .iter()
-                    .find(|e| e.get_entity().entity_uuid == raider_uuid);
-
-                match entity {
-                    Some(e) => {
-                        let is_dead = e
-                            .get_living_entity()
-                            .is_none_or(|living| living.health.load() <= 0.0);
-                        let pos = e.get_entity().pos.load();
-                        let dist_sq = pos.squared_distance_to_vec(&center_f64);
-                        if is_dead || dist_sq >= Self::RAID_REMOVAL_THRESHOLD_SQR {
-                            wave_dead.push(raider_uuid);
-                        }
-                    }
-                    None => {
-                        wave_dead.push(raider_uuid);
-                    }
+        for (&wave, raiders) in &self.group_raider_map {
+            for &uuid in raiders {
+                let Some(entity) = world.get_entity_by_uuid(uuid) else {
+                    to_remove.push((wave, uuid, None));
+                    continue;
+                };
+                let base = entity.get_entity();
+                let living = entity.get_living_entity();
+                let health = living.map(|l| l.health.load());
+                let block_pos = base.block_pos.load();
+                let dist_sq = block_pos.to_f64().squared_distance_to_vec(&center_f64);
+                if base.is_removed()
+                    || health.is_some_and(|h| h <= 0.0)
+                    || dist_sq >= Self::RAID_REMOVAL_THRESHOLD_SQR
+                {
+                    to_remove.push((wave, uuid, health));
+                    continue;
+                }
+                if base.tick_count.load(Ordering::Relaxed) <= 600 {
+                    continue;
+                }
+                let Some(mob) = entity.get_mob() else {
+                    continue;
+                };
+                let Some(raider) = mob.as_raider() else {
+                    continue;
+                };
+                let data = raider.get_raider_data();
+                if !world.is_village(&block_pos)
+                    && living.is_some_and(|l| l.no_action_time.load(Ordering::Relaxed) > 2400)
+                {
+                    data.ticks_outside_raid.fetch_add(1, Ordering::Relaxed);
+                }
+                if data.ticks_outside_raid.load(Ordering::Relaxed) >= 30 {
+                    to_remove.push((wave, uuid, health));
                 }
             }
+        }
 
-            for uuid in wave_dead {
-                raiders.remove(&uuid);
+        for (wave, uuid, health) in to_remove {
+            if self.remove_from_raid(world, uuid, wave, health) {
+                if let Some(entity) = world.get_entity_by_uuid(uuid)
+                    && let Some(mob) = entity.get_mob()
+                    && let Some(raider) = mob.as_raider()
+                {
+                    raider.get_raider_data().raid_id.store(None);
+                }
+                if self.group_to_leader_map.get(&wave) == Some(&uuid) {
+                    self.remove_leader(wave);
+                }
             }
         }
     }
 
+    /// Vanilla `Raid.updateBossbar`: progress is the living raiders' health over the total.
     pub fn update_bossbar(&mut self, world: &World) {
         let living_health = self.get_health_of_living_raiders(world);
         let progress = if self.total_health > 0.0 {
@@ -507,14 +656,33 @@ impl Raid {
             0.0
         };
         self.bossbar.health = progress;
+        self.push_bossbar_state(world);
+    }
 
+    /// Sends the bar's current progress and title to the players in the raid.
+    fn push_bossbar_state(&mut self, world: &World) {
+        let health_changed = self.bossbar.health != self.sent_health;
+        let title_changed = self.bossbar.title != self.sent_title;
+        if !health_changed && !title_changed {
+            return;
+        }
         let players = world.players.load();
         for player in players.iter() {
             if self.players_in_raid.contains(&player.gameprofile.id) {
-                player.update_bossbar_health(&self.bossbar.uuid, self.bossbar.health);
-                player.update_bossbar_title(&self.bossbar.uuid, self.bossbar.title.clone());
+                if health_changed {
+                    player.update_bossbar_health(&self.bossbar.uuid, self.bossbar.health);
+                }
+                if title_changed {
+                    player.update_bossbar_title(&self.bossbar.uuid, self.bossbar.title.clone());
+                }
             }
         }
+        self.sent_health = self.bossbar.health;
+        self.sent_title = self.bossbar.title.clone();
+    }
+
+    fn raid_title() -> TextComponent {
+        TextComponent::translate("event.minecraft.raid", [])
     }
 
     #[must_use]
@@ -539,9 +707,35 @@ impl Raid {
         }
 
         if self.status == RaidStatus::Ongoing {
+            let was_active = self.active;
+            self.active = world.has_chunks_at(
+                self.center.0.x,
+                self.center.0.z,
+                self.center.0.x,
+                self.center.0.z,
+            );
             if world.level_info.load().difficulty == Difficulty::Peaceful {
                 self.stop(world);
                 return;
+            }
+            if was_active && !self.active {
+                // the bar is hidden while the raid centre is not loaded
+                self.remove_all_players(world);
+            }
+            if !self.active {
+                return;
+            }
+
+            if !world.is_village(&self.center) {
+                self.move_center_to_nearby_village_section(world);
+            }
+            if !world.is_village(&self.center) {
+                if self.groups_spawned > 0 {
+                    self.status = RaidStatus::Loss;
+                } else {
+                    self.stop(world);
+                    return;
+                }
             }
 
             self.ticks_active += 1;
@@ -552,14 +746,16 @@ impl Raid {
 
             let raiders_alive = self.get_total_raiders_alive();
             if raiders_alive == 0 && self.has_more_waves() {
-                if self.raid_cooldown_ticks <= 0 {
-                    if self.groups_spawned > 0 {
-                        self.raid_cooldown_ticks = 300;
-                        self.bossbar.title = TextComponent::translate("event.minecraft.raid", []);
+                if self.raid_cooldown_ticks > 0 {
+                    let mut renew =
+                        self.wave_spawn_pos.is_none() && self.raid_cooldown_ticks % 5 == 0;
+                    if let Some(pos) = self.wave_spawn_pos
+                        && !world.has_chunks_at(pos.0.x, pos.0.z, pos.0.x, pos.0.z)
+                    {
+                        renew = true;
                     }
-                } else {
-                    if self.wave_spawn_pos.is_none() && self.raid_cooldown_ticks % 5 == 0 {
-                        self.wave_spawn_pos = self.find_random_spawn_pos(8);
+                    if renew {
+                        self.wave_spawn_pos = self.get_valid_spawn_pos(world);
                     }
 
                     if self.raid_cooldown_ticks == 300 || self.raid_cooldown_ticks % 20 == 0 {
@@ -567,8 +763,16 @@ impl Raid {
                     }
 
                     self.raid_cooldown_ticks -= 1;
+                    // vanilla `bar.setProgress` every tick of the pre-raid wait
                     self.bossbar.health =
                         ((300 - self.raid_cooldown_ticks) as f32 / 300.0).clamp(0.0, 1.0);
+                    self.push_bossbar_state(world);
+                } else if self.raid_cooldown_ticks == 0 && self.groups_spawned > 0 {
+                    // vanilla restarts the wait between waves and ends the tick
+                    self.raid_cooldown_ticks = 300;
+                    self.bossbar.title = Self::raid_title();
+                    self.push_bossbar_state(world);
+                    return;
                 }
             }
 
@@ -576,26 +780,44 @@ impl Raid {
                 self.update_players(world);
                 self.update_living_raiders(world);
                 let alive = self.get_total_raiders_alive();
-                if alive > 0 && alive <= 2 {
-                    self.bossbar.title = TextComponent::translate(
+                self.bossbar.title = if alive > 0 && alive <= 2 {
+                    Self::raid_title().add_text(" - ").add_child(TextComponent::translate(
                         "event.minecraft.raid.raiders_remaining",
                         [TextComponent::text(alive.to_string())],
-                    );
+                    ))
                 } else {
-                    self.bossbar.title = TextComponent::translate("event.minecraft.raid", []);
+                    Self::raid_title()
+                };
+                // vanilla recomputes the progress from the raiders' health on every hit and death; here it is also
+                // refreshed once a second while raiders live (the pre-raid wait keeps its own progress)
+                if alive > 0 {
+                    self.update_bossbar(world);
+                } else {
+                    self.push_bossbar_state(world);
                 }
-                self.update_bossbar(world);
             }
 
+            // vanilla: at most six failed attempts to find a spawn point end the raid
+            let mut sound_played = false;
+            let mut failures = 0;
             while self.should_spawn_group() {
                 let spawn_pos = self
                     .wave_spawn_pos
-                    .or_else(|| self.find_random_spawn_pos(20))
-                    .unwrap_or(self.center);
-
-                self.started = true;
-                self.spawn_group(world, spawn_pos);
-                self.play_sound(world, spawn_pos);
+                    .or_else(|| self.find_random_spawn_pos(world, 20));
+                if let Some(spawn_pos) = spawn_pos {
+                    self.started = true;
+                    self.spawn_group(world, spawn_pos);
+                    if !sound_played {
+                        self.play_sound(world, spawn_pos);
+                        sound_played = true;
+                    }
+                } else {
+                    failures += 1;
+                }
+                if failures > 5 {
+                    self.stop(world);
+                    break;
+                }
             }
 
             let raiders_alive = self.get_total_raiders_alive();
@@ -615,7 +837,9 @@ impl Raid {
                     };
                     let players = world.players.load();
                     for player in players.iter() {
-                        if self.heroes_of_the_village.contains(&player.gameprofile.id) {
+                        if self.heroes_of_the_village.contains(&player.gameprofile.id)
+                            && !player.is_spectator()
+                        {
                             player.add_effect(effect.clone());
                             player.increment_stat(
                                 pumpkin_data::statistic::StatisticCategory::Custom,
@@ -646,10 +870,37 @@ impl Raid {
                     self.bossbar.title =
                         TextComponent::translate("event.minecraft.raid.defeat.full", []);
                 }
-                self.update_bossbar(world);
+                self.push_bossbar_state(world);
             }
         }
     }
+}
+
+/// Vanilla `Raider.die` (raid part): the raider leaves its raid at once, a captain's wave loses its leader and a
+/// player kill makes the killer a hero of the village.
+pub fn on_raider_died(world: &World, raider: &dyn Raider, uuid: Uuid, killer: Option<Uuid>) {
+    let data = raider.get_raider_data();
+    let Some(raid_id) = data.raid_id.load() else {
+        return;
+    };
+    let wave = raider.get_wave();
+    let was_leader = raider.is_patrol_leader();
+    {
+        let mut raids = world
+            .raids
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(raid) = raids.get_mut(raid_id) {
+            if was_leader {
+                raid.remove_leader(wave);
+            }
+            if let Some(killer) = killer {
+                raid.add_hero_of_the_village(killer);
+            }
+            raid.remove_from_raid(world, uuid, wave, None);
+        }
+    }
+    data.raid_id.store(None);
 }
 
 #[derive(Default)]
@@ -704,41 +955,120 @@ impl Raids {
         closest
     }
 
+    /// Vanilla `Raids.createOrExtendRaid` centre: the average of the occupied village points of interest within 64
+    /// blocks, else the given position.
+    fn raid_center(world: &World, pos: BlockPos) -> BlockPos {
+        let records = world
+            .portal_poi
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_records_in_range(
+                &|poi_type: PoiType| poi_type.has_tag(&PointOfInterestType::MINECRAFT_VILLAGE),
+                pos,
+                64,
+                Occupancy::IsOccupied,
+            );
+        if records.is_empty() {
+            return pos;
+        }
+        let (mut x, mut y, mut z) = (0.0_f64, 0.0_f64, 0.0_f64);
+        for record in &records {
+            x += f64::from(record.pos.0.x);
+            y += f64::from(record.pos.0.y);
+            z += f64::from(record.pos.0.z);
+        }
+        let n = records.len() as f64;
+        BlockPos(Vector3::new(
+            (x * (1.0 / n)).floor() as i32,
+            (y * (1.0 / n)).floor() as i32,
+            (z * (1.0 / n)).floor() as i32,
+        ))
+    }
+
+    /// Vanilla `Raids.createOrExtendRaid`. `omen_amplifier` is the player's Raid Omen amplifier (`None` for the
+    /// `/raid` command, whose caller has no Raid Omen and sets the level itself).
     pub fn create_or_extend_raid(
         &mut self,
         raid_position: BlockPos,
         world: &Arc<World>,
+        omen_amplifier: Option<i32>,
     ) -> Option<i32> {
-        let raid_center_pos = raid_position;
+        if !world.level_info.load().game_rules.raids {
+            return None;
+        }
+        let center = Self::raid_center(world, raid_position);
 
-        let existing_id = self.raid_map.iter().find_map(|(&id, r)| {
-            let dist = r
-                .center
-                .to_f64()
-                .squared_distance_to_vec(&raid_center_pos.to_f64());
-            (r.is_active() && dist <= Raid::VALID_RAID_RADIUS_SQR).then_some(id)
-        });
-
-        if let Some(id) = existing_id {
-            if let Some(raid) = self.raid_map.get_mut(&id) {
-                raid.absorb_raid_omen();
-            }
-            Some(id)
+        let existing = self
+            .get_nearby_raid(&center, Raid::VALID_RAID_RADIUS_SQR)
+            .map(|raid| raid.id);
+        let id = if let Some(id) = existing {
+            id
         } else {
             self.next_id += 1;
             let id = self.next_id;
-            let mut raid = Raid::new(id, raid_center_pos, world.level_info.load().difficulty);
-            raid.absorb_raid_omen();
-            self.raid_map.insert(id, raid);
-            Some(id)
+            self.raid_map
+                .insert(id, Raid::new(id, center, world.level_info.load().difficulty));
+            id
+        };
+
+        if let Some(raid) = self.raid_map.get_mut(&id)
+            && let Some(amplifier) = omen_amplifier
+            && (!raid.is_started() || raid.get_raid_omen_level() < Raid::MAX_RAID_OMEN_LEVEL)
+        {
+            raid.absorb_raid_omen(amplifier);
+        }
+        Some(id)
+    }
+
+    /// Vanilla `Raider.aiStep` joining (every 20 ticks): a raider that may join and stands in an active raid joins its
+    /// current wave. A raider recruited by `PathfindToRaidGoal` (raid id set, not yet in a wave) is entered too.
+    fn join_stray_raiders(&mut self, world: &Arc<World>) {
+        let entities = world.entities.load();
+        for entity in entities.iter() {
+            let Some(mob) = entity.get_mob() else {
+                continue;
+            };
+            let Some(raider) = mob.as_raider() else {
+                continue;
+            };
+            if !raider.can_join_raid() {
+                continue;
+            }
+            let living = &mob.get_mob_entity().living_entity;
+            if !living.is_alive() || living.no_action_time.load(Ordering::Relaxed) > 2400 {
+                continue;
+            }
+            let uuid = entity.get_entity().entity_uuid;
+            let pos = entity.get_entity().block_pos.load();
+            let raid = match raider.get_raider_data().raid_id.load() {
+                Some(raid_id) => self.raid_map.get_mut(&raid_id).filter(|raid| {
+                    !raid.group_raider_map.values().any(|set| set.contains(&uuid))
+                }),
+                None => self.get_raid_at_mut(&pos),
+            };
+            if let Some(raid) = raid {
+                let wave = raid.groups_spawned;
+                raider.set_wave(wave);
+                raider.set_can_join_raid(true);
+                raid.join_raid(wave, uuid, entity);
+                raid.update_bossbar(world);
+            }
         }
     }
 
     pub fn tick(&mut self, world: &Arc<World>) {
         self.tick_counter += 1;
 
+        let raids_enabled = world.level_info.load().game_rules.raids;
         let mut stopped_ids = Vec::new();
         for (&id, raid) in &mut self.raid_map {
+            if !raids_enabled {
+                raid.stop(world);
+            }
+            if raid.is_stopped() {
+                stopped_ids.push(id);
+                continue;
+            }
             raid.tick(world);
             if raid.is_stopped() {
                 stopped_ids.push(id);
@@ -749,6 +1079,10 @@ impl Raids {
             if let Some(mut raid) = self.raid_map.remove(&id) {
                 raid.remove_all_players(world);
             }
+        }
+
+        if self.tick_counter.is_multiple_of(20) && !self.raid_map.is_empty() {
+            self.join_stray_raiders(world);
         }
     }
 }

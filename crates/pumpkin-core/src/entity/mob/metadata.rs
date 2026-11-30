@@ -6,6 +6,7 @@ use pumpkin_protocol::bedrock::client::set_actor_data::{
     MetadataValue, SyncedActorDataList, entity_data_flag, entity_data_key,
 };
 use pumpkin_protocol::java::client::play::{CSetEntityMetadata, Metadata};
+use pumpkin_protocol::java::multiversion::UNKNOWN_ENTITY_TYPE;
 use pumpkin_util::version::JavaMinecraftVersion;
 
 use crate::entity::Entity;
@@ -36,25 +37,27 @@ impl JavaMetadataEntry {
         }
     }
 
-    pub fn write(&self, writer: &mut Vec<u8>, version: &JavaMinecraftVersion) {
+    /// Writes the entry for an entity of type `entity_type` (`EntityType::id`), see
+    /// [`Metadata::write_for_entity`].
+    pub fn write(&self, writer: &mut Vec<u8>, version: &JavaMinecraftVersion, entity_type: u16) {
         match self {
             Self::Bool(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write(writer, version);
+                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::Byte(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write(writer, version);
+                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::VarInt(tracked, val) => {
-                let _ = Metadata::new(*tracked, VarInt(*val)).write(writer, version);
+                let _ = Metadata::new(*tracked, VarInt(*val)).write_for_entity(writer, version, entity_type);
             }
             Self::Int(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write(writer, version);
+                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::Float(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write(writer, version);
+                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::VillagerData(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write(writer, version);
+                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
         }
     }
@@ -432,12 +435,23 @@ impl MobMetadata {
     /// Serializes all Java metadata entries for the target Java version, ending with 255.
     #[must_use]
     pub fn to_java_spawn_metadata(&self, version: JavaMinecraftVersion) -> Option<Box<[u8]>> {
+        self.to_java_spawn_metadata_for(version, UNKNOWN_ENTITY_TYPE)
+    }
+
+    /// Like [`Self::to_java_spawn_metadata`], with the indices an older client's version uses on an entity of
+    /// type `entity_type` (`EntityType::id`).
+    #[must_use]
+    pub fn to_java_spawn_metadata_for(
+        &self,
+        version: JavaMinecraftVersion,
+        entity_type: u16,
+    ) -> Option<Box<[u8]>> {
         if version < JavaMinecraftVersion::V_1_9 || self.java_entries.is_empty() {
             return None;
         }
         let mut buf = Vec::new();
         for entry in &self.java_entries {
-            entry.write(&mut buf, &version);
+            entry.write(&mut buf, &version, entity_type);
         }
         buf.push(255);
         Some(buf.into_boxed_slice())
@@ -449,6 +463,7 @@ impl MobMetadata {
     pub fn to_java_spawn_metadata_skipping(
         &self,
         version: JavaMinecraftVersion,
+        entity_type: u16,
         skip: impl Fn(&TrackedData) -> bool,
     ) -> Option<Box<[u8]>> {
         if version < JavaMinecraftVersion::V_1_9 {
@@ -460,7 +475,7 @@ impl MobMetadata {
             if skip(&entry.tracked()) {
                 continue;
             }
-            entry.write(&mut buf, &version);
+            entry.write(&mut buf, &version, entity_type);
             any = true;
         }
         if !any {

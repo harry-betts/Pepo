@@ -63,6 +63,15 @@ fn ban_ip(context: &CommandContext, target: &str, reason: Option<String>) -> Com
     banned_ips.save();
     drop(banned_ips);
 
+    server
+        .management_hub
+        .broadcast_ip_banned(&crate::net::management::dto::IpBanDto {
+            ip: Some(target_ip.to_string()),
+            reason: Some(reason.clone()),
+            source: Some(context.source.name.clone()),
+            expires: None,
+        });
+
     context.source.send_feedback(
         TextComponent::translate_cross(
             translation::java::COMMANDS_BANIP_SUCCESS,

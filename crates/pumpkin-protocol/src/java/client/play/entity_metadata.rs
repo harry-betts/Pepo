@@ -116,17 +116,37 @@ impl<T> Metadata<T> {
 
     pub fn write<W: std::io::Write>(
         &self,
-        mut writer: W,
+        writer: W,
         version: &JavaMinecraftVersion,
     ) -> Result<(), WritingError>
     where
         T: MetadataSerializer,
     {
-        let resolved_index = self.index.get(version);
+        self.write_for_entity(writer, version, crate::java::multiversion::UNKNOWN_ENTITY_TYPE)
+    }
 
-        if resolved_index == 255 {
+    /// Writes the entry for an entity of the given type (`EntityType::id`). For an older natively supported
+    /// version the index becomes the one that version uses on that type, and an entry the version has no field
+    /// for is left out. For the current version, or an unknown type, this is [`Self::write`].
+    pub fn write_for_entity<W: std::io::Write>(
+        &self,
+        mut writer: W,
+        version: &JavaMinecraftVersion,
+        entity_type: u16,
+    ) -> Result<(), WritingError>
+    where
+        T: MetadataSerializer,
+    {
+        let current_index = self.index.get(version);
+
+        if current_index == 255 {
             return Ok(());
         }
+        let Some(resolved_index) =
+            crate::java::multiversion::entity_data_index(*version, entity_type, current_index)
+        else {
+            return Ok(());
+        };
 
         let remapped_type_id = crate::java::multiversion::registry(
             *version,
@@ -590,6 +610,51 @@ mod tests {
 
         assert_eq!(particle_id, VarInt(29));
         assert_eq!(data, [0x12, 0x34, 0x56, 0x78]);
+    }
+
+    #[test]
+    fn entity_data_index_follows_the_clients_version() {
+        use crate::java::multiversion::{UNKNOWN_ENTITY_TYPE, entity_data_index};
+        use pumpkin_data::entity::EntityType;
+
+        // The slime size moved from 16 (26.1) to 18 (26.2 and later).
+        let slime = EntityType::SLIME.id;
+        assert_eq!(entity_data_index(JavaMinecraftVersion::V_26_3, slime, 18), Some(18));
+        assert_eq!(entity_data_index(JavaMinecraftVersion::V_26_1, slime, 18), Some(16));
+        // The client has no baby slime fields.
+        assert_eq!(entity_data_index(JavaMinecraftVersion::V_26_1, slime, 16), None);
+        // 1.21.11 has no `age_locked`, so everything after it moves down by one.
+        let pig = EntityType::PIG.id;
+        assert_eq!(entity_data_index(JavaMinecraftVersion::V_1_21_11, pig, 16), Some(16));
+        assert_eq!(entity_data_index(JavaMinecraftVersion::V_1_21_11, pig, 17), None);
+        assert_eq!(entity_data_index(JavaMinecraftVersion::V_1_21_11, pig, 18), Some(17));
+        // Shared entity flags and unknown types are untouched.
+        assert_eq!(entity_data_index(JavaMinecraftVersion::V_1_21_11, pig, 0), Some(0));
+        assert_eq!(
+            entity_data_index(JavaMinecraftVersion::V_1_21_11, UNKNOWN_ENTITY_TYPE, 18),
+            Some(18)
+        );
+    }
+
+    #[test]
+    fn missing_entity_types_show_a_stand_in() {
+        use crate::java::multiversion::entity_type_for_spawn;
+        use pumpkin_data::entity::EntityType;
+
+        let sulfur_cube = i32::from(EntityType::SULFUR_CUBE.id);
+        assert_eq!(entity_type_for_spawn(JavaMinecraftVersion::V_26_3, sulfur_cube), sulfur_cube);
+        assert_eq!(
+            entity_type_for_spawn(JavaMinecraftVersion::V_26_1, sulfur_cube),
+            crate::java::multiversion::registry(
+                JavaMinecraftVersion::V_26_1,
+                "entity_type",
+                i32::from(EntityType::SLIME.id)
+            )
+        );
+        assert!(
+            entity_type_for_spawn(JavaMinecraftVersion::V_26_1, i32::from(EntityType::CUSHION.id))
+                < 0
+        );
     }
 
     #[test]

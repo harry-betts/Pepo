@@ -53,7 +53,7 @@ impl CommandExecutor for StartExecutor {
                 } else {
                     1
                 };
-                let raid_id = raids.create_or_extend_raid(pos, &world);
+                let raid_id = raids.create_or_extend_raid(pos, &world, None);
                 if let Some(id) = raid_id
                     && let Some(raid) = raids.get_mut(id)
                 {

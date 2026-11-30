@@ -342,7 +342,7 @@ def mob08e_piglin_hunts_hoglin_ensemble(S):
 
 
 # goat, sniffer, copper golem (`is_panicking`), armadillo (`danger_detected_recently`), frog and camel (random cooldown draws) are excluded: B59
-BRAINS = ["villager", "piglin", "piglin_brute", "hoglin", "zoglin", "allay", "axolotl", "warden", "breeze", "happy_ghast", "wandering_trader"]
+BRAINS = ["villager", "piglin", "piglin_brute", "hoglin", "zoglin", "allay", "axolotl", "warden", "breeze", "happy_ghast", "wandering_trader", "goat", "sniffer", "copper_golem", "armadillo"]
 
 
 def mob30_brain_memory_zoo(S):
@@ -365,7 +365,14 @@ def mob30_brain_memory_zoo(S):
         y = 1.0 if t in ("allay", "breeze", "happy_ghast") else 0
         m = S.summon(t, cx + 0.5, y, cz + 0.5, f"{P},Silent:1b", label=f"bm_{t}_{S.idx}")
         S.cmd(f"damage {dash(m)} 1 minecraft:player_attack by {{bot:Bm}}", tick=5)
-        S.record(m, "Brain.memories", mode="final")
+        if t == "armadillo":
+            # `gaze_cooldown_ticks` is a random draw (D1): compare the danger memory by path
+            S.record(m, "Brain.memories.minecraft:danger_detected_recently.value", mode="final")
+        elif t == "goat":
+            # `long_jump_cooling_down` is a random draw (D1): compare the panic memory by path
+            S.record(m, "Brain.memories.minecraft:is_panicking.value", mode="final")
+        else:
+            S.record(m, "Brain.memories", mode="final")
 
 
 GOLEM_TARGETS = ["zombie", "husk", "drowned", "zombie_villager", "skeleton", "stray", "bogged", "wither_skeleton", "spider", "cave_spider", "creeper",
@@ -605,6 +612,147 @@ def mob11e_wither_blocks(S):
     S.record(wi, "Invul", "Health")
 
 
+def mob24a_poppy_ensemble(S, cols=8, rows=5, spacing=14, ticks=1700, tag="pe", zs=10):
+    """MOB-24a / B60: 40 village iron golems, each in its own walled 5x5 pen with a baby villager (NoAI) 2 blocks away, daylight, clear weather,
+    1700 ticks. `OfferFlowerGoal` (1 in 8000 per goal evaluation, every second tick) shows as entity event 11 (start) / 34 (stop); the
+    offer is a random draw (D1: event counts only, known), but the number of golems alive over time is compared every 10 ticks exactly:
+    nothing in this scenario may kill a golem (B60: some golems died at tick ~991 on both servers)."""
+    S.rules(difficulty="peaceful", time=DAY)
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-60, -1, -4, 60, -1, 60, "stone")
+    S.cmd("weather clear", tick=0)
+    w = watcher(S, 0.5, -2.5, "Pe")
+    n = 0
+    for gz in range(rows):
+        for gx in range(cols):
+            cx = -56 + spacing * gx
+            cz = 4 + zs * gz
+            S.fill(cx - 3, 0, cz - 3, cx + 3, 3, cz + 3, "stone")
+            S.fill(cx - 2, 0, cz - 2, cx + 2, 3, cz + 2, "air")
+            S.summon("iron_golem", cx + 0.5, 0, cz + 0.5, f"{P},{FACE}", label=f"{tag}_g{n}_{S.idx}")
+            S.summon("villager", cx + 0.5, 0, cz + 2.5, f"{P},Age:-24000,NoAI:1b,Silent:1b", label=f"{tag}_v{n}_{S.idx}")
+            n += 1
+    pr = S.summon("zombie", -14.5, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"{tag}_cnt_{S.idx}")
+    X0, Y0, Z0 = S.abs(-60, -5, -4)
+    for t in range(10, ticks, 10):
+        S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type=iron_golem,x={X0},y={Y0},z={Z0},dx=121,dy=60,dz=121]", tick=t)
+    S.record(pr, "AbsorptionAmount", window=(11, ticks))
+    S.watch(w, None, events=("entity_event",), event_known=[("", D1)])
+
+
+def mob24a_poppy_rate(S):
+    """MOB-24a / B60 statistics: 105 golems (15 x 7 pens of 7x7, 2400 ticks = 252000 golem ticks, expected offers at the vanilla draw
+    `nextInt(8000)` on every second tick: 16): the number of start events (entity event 11) per server, both counts are random (D1) and listed
+    as NOTE lines (`vanilla n / pumpkin m`); the golems alive stay equal."""
+    mob24a_poppy_ensemble(S, cols=15, rows=7, spacing=8, ticks=2400, tag="pr", zs=8)
+
+
+def mob24d_copper_sorting_trace(S):
+    """MOB-24d (item sorting, full trace): a copper golem between two copper chests (the sources: apples + a bread, and an empty one) and three
+    plain chests (apple / bread / empty), 700 ticks: the golem's `mainhand` item and position every tick (changed, 1 block), the number of
+    apples and breads in each chest every 10 ticks (the golem takes one item from a copper chest and carries it to the chest that already holds
+    that item, else to an empty destination chest), sounds the watcher hears (D1 for the random stroll between trips). Vanilla's copper golem has no
+    button pressing in 26.3 (`CopperGolemAi` has no such behavior)."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -7.5, "Cq")
+    S.block(-3, 0, 3, 'copper_chest[facing=south]{Items:[{Slot:0b,id:"minecraft:apple",count:3},{Slot:1b,id:"minecraft:bread",count:2}]}')
+    S.block(-1, 0, 3, 'copper_chest[facing=south]')
+    S.block(2, 0, 3, 'chest[facing=south]{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}')
+    S.block(4, 0, 3, 'chest[facing=south]{Items:[{Slot:0b,id:"minecraft:bread",count:1}]}')
+    S.block(6, 0, 3, 'chest[facing=south]')
+    # the constructor's first-trip cooldown (60..100 ticks, random: D1) is not saved: a `Brain` tag in the NBT replaces the constructor's brain,
+    # so with `Brain:{memories:{}}` the golem starts its first trip at once on both servers
+    g = S.summon("copper_golem", 0.5, 0, 6.5, f"{P},Brain:{{memories:{{}}}}")
+    S.record(g, "equipment.mainhand.id", mode="ever")
+    S.record(g, "Pos", mode="changed", tol=1.0)
+    pr = S.summon("zombie", -14.5, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"cq_cnt_{S.idx}")
+    # diagnostic: does `data get block` find a block entity in each chest (the empty ones were placed without NBT)
+    for j, x in enumerate((-3, -1, 6)):
+        dz = S.summon("zombie", -16.5 + j, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"cq_be{j}_{S.idx}")
+        X, Y, Z = S.abs(x, 0, 3)
+        S.cmd(f"execute store success entity {dash(dz)} AbsorptionAmount float 1 run data get block {X} {Y} {Z} id", tick=5)
+        S.record(dz, "AbsorptionAmount", window=(6, 6))
+    k = 0
+    for x in (-3, -1, 2, 4, 6):
+        X, Y, Z = S.abs(x, 0, 3)
+        for item in ("apple", "bread"):
+            q = pr if k == 0 else S.summon("zombie", -14.5 + k * 0.5, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"cq_cnt{k}_{S.idx}")
+            k += 1
+            for t in range(10, 700, 10):
+                S.cmd(f"execute store result entity {dash(q)} AbsorptionAmount float 1 if items block {X} {Y} {Z} container.* minecraft:{item}", tick=t)
+            S.record(q, "AbsorptionAmount", window=(11, 700))
+    S.watch(w, None, events=("sound",), **SND)
+
+
+def _copper_pair(S, near_full, golem_x=0.5):
+    """Two copper chests (x -1 near, x -4 far) and a plain chest holding apples at x 3; the golem (`Brain` tag: no first-trip cooldown) at
+    x `golem_x`: which source chest it visits first (sounds, chest contents each 5 ticks, holding)."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -7.5, "Cp")
+    item = '{Items:[{Slot:0b,id:"minecraft:apple",count:3}]}'
+    S.block(-1, 0, 3, "copper_chest[facing=south]" + (item if near_full else ""))
+    S.block(-4, 0, 3, "copper_chest[facing=south]" + ("" if near_full else item))
+    S.block(3, 0, 3, 'chest[facing=south]{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}')
+    g = S.summon("copper_golem", golem_x, 0, 6.5, f"{P},Brain:{{memories:{{}}}}")
+    S.record(g, "equipment.mainhand.id", mode="ever")
+    S.record(g, "Pos", mode="changed", tol=1.0)
+    for j, x in enumerate((-1, -4, 3)):
+        q = S.summon("zombie", -14.5 + j * 0.5, 0, -3.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"cp_cnt{j}_{S.idx}")
+        X, Y, Z = S.abs(x, 0, 3)
+        for t in range(5, 200, 5):
+            S.cmd(f"execute store result entity {dash(q)} AbsorptionAmount float 1 if items block {X} {Y} {Z} container.* minecraft:apple", tick=t)
+        S.record(q, "AbsorptionAmount", window=(6, 200))
+    S.watch(w, None, events=("sound",), **SND)
+
+
+def mob24d_copper_nearest_empty(S):
+    """MOB-24d: the nearest copper chest is empty, the far one holds apples: vanilla visits the nearest (no item) first."""
+    _copper_pair(S, near_full=False)
+
+
+def mob24d_copper_nearest_full(S):
+    """MOB-24d: the nearest copper chest holds apples, the far one is empty: the nearest is visited and emptied first."""
+    _copper_pair(S, near_full=True)
+
+
+def mob26b_villager_home_door(S, door="oak_door", name="Vd", trace=False):
+    """MOB-26b/30c, B49: a villager outside a closed walled room whose `Brain.memories.minecraft:home` (loaded from NBT) is the bed
+    inside; at night it walks home through the door: the door block state (open / closed, every tick), the `sleeping_pos` (ever) and
+    the final position are compared. The walk itself is the villager's own schedule (rest activity), nothing random is involved."""
+    S.rules(difficulty="normal", time=NIGHT)
+    floor(S)
+    w = watcher(S, 0.5, -9.5, name)
+    S.fill(-3, 0, 2, 3, 3, 9, "stone")
+    S.fill(-2, 0, 3, 2, 3, 8, "air")
+    S.block(0, 0, 2, f"{door}[facing=south,half=lower,hinge=left,open=false]")
+    S.block(0, 1, 2, f"{door}[facing=south,half=upper,hinge=left,open=false]")
+    S.block(1, 0, 7, "white_bed[facing=north,part=head]")
+    S.block(1, 0, 8, "white_bed[facing=north,part=foot]")
+    X, Y, Z = S.abs(1, 0, 7)
+    home = 'Brain:{memories:{"minecraft:home":{value:{dimension:"minecraft:overworld",pos:[I;%d,%d,%d]}}}}' % (X, Y, Z)
+    v = S.summon("villager", 0.5, 0, -2.5, f"{P},{home}", label=f"vd_{door}_{S.idx}")
+    S.record(v, "sleeping_pos", mode="ever")
+    S.record(v, "Pos", mode="final", tol=1.5)
+    for y in (0, 1):
+        S.watch(w, None, S.blk(0, y, 2))
+    if trace:
+        S.watch(w, v, "pos", "motion", tol=1e-4, window=(1, 130))
+
+
+def mob26b_villager_door_trace(S):
+    """MOB-26b/30c, B49 probe: `mob26b_villager_home_door` (oak) with the watcher's view of the villager every tick (`pos`, `motion`): where the
+    1-2 tick lag of the oak door comes from (path start, speed, node advance)."""
+    mob26b_villager_home_door(S, "oak_door", "Vt", trace=True)
+
+
+def mob26b_villager_home_iron_door(S):
+    """MOB-26b/30c, B49: as `mob26b_villager_home_door` with an iron door: a villager cannot open it (no walk through, the door stays
+    closed on both servers)."""
+    mob26b_villager_home_door(S, "iron_door", "Vi")
+
+
 SCENARIOS = [
     ("mob23_hive_release_day", mob23_hive_release_day, 240),
     ("mob_sun_burn_zoo", mob_sun_burn_zoo, 335),
@@ -623,6 +771,14 @@ SCENARIOS = [
     ("mob23_hive_night", mob23_hive_night, 120),
     ("mob24e_copper_golem_states", mob24e_copper_golem_states, 30),
     ("mob26a_26c_profession_and_bed_zoo", mob26a_26c_profession_and_bed_zoo, 300),
+    ("mob24a_poppy_ensemble", mob24a_poppy_ensemble, 1710),
+    ("mob24a_poppy_rate", mob24a_poppy_rate, 2410),
+    ("mob24d_copper_sorting_trace", mob24d_copper_sorting_trace, 710),
+    ("mob24d_copper_nearest_empty", mob24d_copper_nearest_empty, 205),
+    ("mob24d_copper_nearest_full", mob24d_copper_nearest_full, 205),
+    ("mob26b_villager_home_door", mob26b_villager_home_door, 400),
+    ("mob26b_villager_home_iron_door", mob26b_villager_home_iron_door, 400),
+    ("mob26b_villager_door_trace", mob26b_villager_door_trace, 140),
     ("mob11g_wither_build", mob11g_wither_build, 40),
     ("mob11e_wither_blocks", mob11e_wither_blocks, 60),
 ]

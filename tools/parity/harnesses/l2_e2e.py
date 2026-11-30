@@ -28,9 +28,15 @@ Rig notes: both servers run with allow-flight (the bot never simulates ground ph
 and max-players 200 (the login payload carries it), respawn_radius 0 and a fixed world spawn (the first-join position is
 otherwise drawn from the world random), stray item entities from the vanilla terrain the platform fill clears are removed
 before each measured drop, and natural regeneration / sunlight burning are off where a health value is compared.
-Not covered (needs a richer bot): villager trading, bow/shield, elytra flight, dialogs.
+L3 scenarios (second set, labels `<row>b`, `SCENARIOS_L3`): duplicate login / kick / creative and operator relog (E2E-01b), concurrent
+placement, shared chest, sword PvP, friendly fire, spectator teleport (E2E-02b), crops / cane / cactus / wart under saturated random ticks,
+night spawning, a furnace and hopper running while the player is away (E2E-03b), furnace menu run, bed spawn, respawn without bed,
+keep_inventory (E2EX-01b), wall / door / observer clock / repeater line / dispenser (E2EX-02b), bow, shield, villager trade (E2EX-03b),
+elytra flight and landing (E2EX-04b), operator commands sent by a client, whisper, sidebar packets, ender chest (E2EX-05b), dialog, custom click,
+`tick step` function tag, schedule, macro (E2EX-07b). Fortress / bastion visits are not covered (D189).
+Env: L2E2E_SET=l2|l3 (default both), L2E2E_ONLY=<row,...> (e.g. E2EX-03b).
 
-Run: python3 tools/parity/parity.py l2_e2e        (about 12-15 minutes: two sequential server runs)
+Run: python3 tools/parity/parity.py l2_e2e        (about 12-15 minutes for the L2 set, 15-20 more for the L3 set: two sequential server runs)
 Env: PUMPKIN_BIN (default target/parity/pumpkin), PARITY_XMX, L2E2E_ONLY=<row,...>, L2E2E_SERVERS=vanilla|pumpkin (raw
 values only).
 Result: .local/parity/l2_e2e/last.json
@@ -47,7 +53,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[0] / "bot"))
 import e2e_smoke as es  # noqa: E402
 import server_ops as so  # noqa: E402
-from proto import W  # noqa: E402
+from proto import W, offline_uuid  # noqa: E402
 
 NAME = "l2_e2e"
 AREA = "L2 end-to-end: exact state/packet comparison of bot sessions (join, multiplayer, dimensions, survival, redstone, combat, datapack)"
@@ -59,17 +65,15 @@ NOISE = {"keep_alive", "ping", "set_time", "move_entity_pos", "move_entity_pos_r
 
 # (row, check) -> reason. Only differences understood and recorded in KNOWN_ISSUES.md / DEVIATIONS.md belong here.
 DOCUMENTED = {
-    ("E2E-02", "ann_add_entity_for_ben"): "docs/parity/round/perf22.md: vanilla 26.3 does not send the first joiner's add_entity to the second joiner in this rig, Pumpkin does",
     ("E2E-01", "join_packet_order"): "D34: join packet order (l2_e2e): Pumpkin sends player_info_update/ticking_state/ticking_step early and set_health before player_position",
-    ("E2E-01", "login_payload_after_entity_id"): "D35: enforcesSecureChat in login (l2_e2e): Pumpkin always sends true so the client does not show the unsigned-chat popup; the rest of the payload is identical",
-    ("E2EX-04", "arrival_pos"): "B19: KNOWN_ISSUES.md 'portals (BLOCK-13 / DIMN-01)': entity transfer / destination search (PortalForcer) is not compared and differs",
+    ("E2E-01", "login_payload_after_entity_id"): "D35, D188: enforcesSecureChat in login (Pumpkin always sends true) and the order of the dimension names (vanilla set order end/nether, Pumpkin nether/end); the rest of the payload is identical",
     ("E2EX-07", "datapack_list"): "D15: command suggestions (CMD-09 / GAME-02): Pumpkin's own `pumpkin-unit-test` pack is enabled by default",
-    ("E2E-02", "chat_console_lines"): "D31: console log wording (l2_srvc): Pumpkin logs chat as `<chat> Ann: text`, vanilla as `[Not Secure] <Ann> text`",
+    ("E2E-02", "chat_console_lines"): "D184: console wording of chat lines (l2_e2e): Pumpkin logs chat as `<chat> Ann: text`, vanilla as `[Not Secure] <Ann> text`",
     ("E2E-02", "whisper_feedback"): "D38: console feedback of msg/say (l2_e2e): Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
     ("E2E-02", "say_feedback"): "D38: console feedback of msg/say (l2_e2e): Pumpkin does not echo `/msg` and `/say` feedback to the console; players receive the messages",
     ("E2EX-01", "death_packet_names"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
     ("E2EX-01", "respawn_packets"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
-    ("E2EX-05", "tp_to_player_feedback"): "D31: console log wording (l2_srvc): vanilla appends its own movement-validation log line `Player X standing on air - force-sending blocks below`; the command feedback is identical",
+    ("E2EX-05", "tp_to_player_feedback"): "D40: vanilla movement log noise (l2_e2e): vanilla appends its own movement-validation log line `Player X standing on air - force-sending blocks below`; the command feedback is identical",
     ("E2EX-07", "advancement_revoke"): "D36: advancement command and data pack advancements (l2_e2e): /advancement only addresses the built-in advancements",
 }
 
@@ -85,6 +89,7 @@ def _sort_names(m):
 
 def norm(text):
     text = UUID.sub("<uuid>", text)
+    text = text.replace("-0.0f", "0.0f")  # a respawn yaw of -0.0 vs 0.0 is not observable by a client
     text = re.sub(r"(Added|Removed) (\d+) players?( to| from) team (\w+)(: .*)?", _sort_names, text)
     return text.strip()
 
@@ -799,16 +804,699 @@ def e2ex_07(c):
     return out
 
 
+# ------------------------------------------------------------------------------------------------ L3 scenarios
+# Second set of scenarios (labels `<row>b`): the parts of the rows that the first set could not reach ("Not covered": villager trading,
+# bow/shield, elytra, dialogs) plus the multiplayer / long-run / lifecycle parts. Same rules as above: one dict of checks per scenario,
+# `a == b` on both servers or a mismatch; a scenario that raises is a failure on its server. Select with L2E2E_SET=l3 or L2E2E_ONLY=E2E-01b,...
+def _closed_text(b, wait=4.0):
+    """Disconnect reason the bot was given (its reader stops with `closed` = repr of the ConnectionError); normalised."""
+    end = time.time() + wait
+    while not b.closed and time.time() < end:
+        time.sleep(0.1)
+    return norm(str(b.closed))
+
+
+def _chat_command(b, cmd):
+    """Unsigned command packet like the vanilla client sends for a command without signable arguments."""
+    b.send("chat_command", W().string(cmd).bytes())
+
+
+def _system_chat(b, start=0):
+    """Decoded system chat contents the bot received since `start`."""
+    return [(e[2] or {}).get("content") for e in b.log[start:] if e[1] == "system_chat"]
+
+
+def _show_dialog_decoder(b, ctx):
+    d = {"holder": b.varint(), "dialog": b.nbt()}
+    left = b.rest()
+    if left:
+        d["_left"] = left.hex()
+    return d
+
+
+def _register_dialog_decoder():
+    import decode as _d
+    _d.DECODERS["show_dialog"] = _show_dialog_decoder
+
+
+def e2e_01b(c):
+    """E2E-01 (client lifecycle): a second login with the same name replaces the first, the old client's disconnect reason, `/kick` reason
+    text, a creative player's login state and abilities packet after a relog, an operator's permission level event."""
+    out = {}
+    c.s.drain()
+    a1 = connect_raw(c, "Dup")
+    time.sleep(2)
+    a2 = connect_raw(c, "Dup")
+    time.sleep(3)
+    out["dup_old_closed"] = _closed_text(a1)
+    out["dup_new_alive"] = not a2.closed
+    out["dup_online"] = count(c, "@a[name=Dup]")
+    out["dup_lines"] = sorted(l for l in grab(c, 0.6) if "Dup" in l and ("joined the game" in l or "left the game" in l))
+    c.drop_bot(a1)
+    c.cmd("gamemode creative Dup")
+    time.sleep(0.5)
+    c.cmd("kick Dup l2_kick_reason")
+    out["kick_closed"] = _closed_text(a2)
+    c.drop_bot(a2)
+    time.sleep(1.5)
+    out["offline_after_kick"] = c.test("unless entity @a[name=Dup]")
+    a3 = connect_raw(c, "Dup")
+    time.sleep(2.5)
+    out["relog_gamemode"] = data_entity(c, "Dup", "playerGameType")
+    ab = data_entity(c, "Dup", "abilities")
+    m = re.search(r"\{(.*)\}", ab or "")
+    # compound key order is a hash-map detail on both servers: compare the sorted entries
+    out["relog_abilities"] = ", ".join(sorted(m.group(1).split(", "))) if m else ab
+    out["relog_abilities_packet"] = first_payload(a3, "player_abilities")
+    out["relog_login_rest_len"] = next(((e[2] or {}).get("rest_len") for e in a3.log if e[1] == "login"), None)
+    c.cmd("op Dup")
+    time.sleep(0.6)
+    c.drop_bot(a3)
+    time.sleep(1.0)
+    a4 = connect_raw(c, "Dup")
+    time.sleep(2.0)
+    out["op_entity_events"] = sorted(str(e[3])[-2:] for e in a4.log if e[1] == "entity_event")  # entity id differs per server, the event byte is the permission level
+    c.cmd("deop Dup")
+    c.cmd("gamemode survival Dup")
+    c.drop_bot(a4)
+    return out
+
+
+def e2e_02b(c):
+    """E2E-02 (two to three players interacting): a block placed where the other player already placed one, a chest two players have open
+    (slot sync to the second viewer), sword PvP with the exact health sequence and the other player's hurt packets, friendly fire off inside
+    a team, a spectator teleporting to a player with `teleport_to_entity`."""
+    out = {}
+    c.cmd("time set 18000")
+    c.cmd("gamerule natural_health_regeneration false")
+    a = c.bot("Ann2", 0.5, 0.5)
+    b = c.bot("Ben2", 3.5, 0.5)
+    s = c.bot("Spy2", 8.5, 8.5)
+    for n in ("Ann2", "Ben2"):
+        c.cmd(f"gamemode survival {n}")
+        es.clear_inv(c, n)
+    c.cmd("gamemode spectator Spy2")
+    c.cmd("kill @e[type=!player]")
+    clear_items(c)
+    time.sleep(1.0)
+    # (1) the second placement at an occupied position is refused and Ben is corrected
+    es.give(c, "Ann2", "oak_planks", 4)
+    es.give(c, "Ben2", "stone", 4)
+    a.hotbar(0)
+    b.hotbar(0)
+    n0 = len(b.log)
+    a.use_item_on(2, Y - 1, 2, face=1)
+    time.sleep(0.8)
+    b.use_item_on(2, Y - 1, 2, face=1)
+    time.sleep(1.0)
+    out["conflict_block"] = state_is(c, 2, Y, 2, "oak_planks")
+    out["conflict_ben_inventory"] = data_entity(c, "Ben2", "Inventory")
+    out["conflict_ben_saw"] = dedupe(block_changes(b, (2, Y, 2), n0))
+    # (2) shared chest: both open it, Ann shift-clicks the diamond out
+    c.cmd(f"setblock 2 {Y} 0 chest{{Items:[{{Slot:0b,id:\"minecraft:diamond\",count:5}}]}}")
+    time.sleep(0.5)
+    for who in (a, b):
+        who.look_at(2.5, Y + 0.5, 0.5)
+        who.use_item_on(2, Y, 0, face=1)
+        time.sleep(0.8)
+    out["both_opened_chest"] = bool(a.open_container_id()) and bool(b.open_container_id())
+    n1 = len(b.log)
+    a.container_click(0, 0, 1)
+    time.sleep(1.0)
+    out["chest_after_take"] = q(c, f"data get block 2 {Y} 0 Items")
+    out["ann_inventory_after_take"] = data_entity(c, "Ann2", "Inventory")
+    out["ben_view_packets"] = sorted(e[1] for e in b.log[n1:] if e[1] in ("container_set_slot", "container_set_content"))
+    for who in (a, b):
+        who.close_container()
+    time.sleep(0.5)
+    # (3) sword PvP: three hits, full cooldown between them
+    c.cmd("item replace entity Ann2 hotbar.0 with iron_sword")
+    a.hotbar(0)
+    c.cmd("tp Ben2 0.5 100 2.5")
+    time.sleep(2.0)
+    ben_eid = next((e for e, p in a.entities.items() if abs(p[0] - 0.5) < 1.5 and abs(p[2] - 2.5) < 1.5), None)
+    out["pvp_ben_visible"] = ben_eid is not None
+    hp, n2 = [], len(b.log)
+    for _ in range(3):
+        if ben_eid is None:
+            break
+        time.sleep(1.1)
+        a.look_at_entity(ben_eid)
+        a.attack(ben_eid)
+        time.sleep(0.7)
+        hp.append(data_entity(c, "Ben2", "Health"))
+    out["pvp_health_sequence"] = hp
+    out["pvp_ben_packets"] = names_seen(b, n2, ("hurt_animation", "damage_event", "set_health", "entity_event", "set_entity_motion"))
+    out["pvp_ben_hurt_count"] = len(packets(b, ("hurt_animation", "damage_event"), n2))
+    # (4) friendly fire off: the same swings do nothing inside a team
+    c.cmd("team add l2ff")
+    c.cmd("team modify l2ff friendlyFire false")
+    c.cmd("team join l2ff Ann2 Ben2")
+    c.cmd("effect give Ben2 instant_health 1 10")
+    time.sleep(0.8)
+    h0 = data_entity(c, "Ben2", "Health")
+    for _ in range(2):
+        time.sleep(1.1)
+        if ben_eid is not None:
+            a.look_at_entity(ben_eid)
+            a.attack(ben_eid)
+    time.sleep(0.7)
+    out["friendly_fire_health_unchanged"] = h0 == data_entity(c, "Ben2", "Health")
+    out["friendly_fire_team"] = q(c, "team list l2ff")
+    c.cmd("team remove l2ff")
+    # (5) a spectator teleports to a player through the spectator menu packet
+    s.send("teleport_to_entity", W().uuid(offline_uuid("Ann2")).bytes())
+    time.sleep(1.2)
+    out["spectator_pos_equals_target"] = data_entity(c, "Spy2", "Pos") == data_entity(c, "Ann2", "Pos")
+    out["spectator_mode"] = data_entity(c, "Spy2", "playerGameType")
+    c.cmd("gamerule natural_health_regeneration true")
+    c.cmd("time set 6000")
+    for who in (a, b, s):
+        c.drop_bot(who)
+    return out
+
+
+def e2e_03b(c):
+    """E2E-03 (long-running world): crops, cane, cactus and nether wart under saturated random ticks reach their final state in the same
+    number of ticks on both servers, hostile mobs spawn on a dark night around a player (types are all overworld mobs), a furnace and a
+    hopper line keep running in forced chunks while the player is in another dimension."""
+    out = {}
+    b = c.bot("Lena", 0.5, 0.5)
+    c.cmd("gamemode creative Lena")
+    c.cmd("kill @e[type=!player]")
+    fy = Y
+    c.cmd(f"fill 4 {fy - 1} 14 20 {fy + 4} 22 air")
+    c.cmd(f"fill 4 {fy - 1} 14 20 {fy - 1} 22 dirt")
+    c.cmd(f"fill 5 {fy - 1} 15 7 {fy - 1} 17 farmland[moisture=7]")
+    c.cmd(f"setblock 8 {fy - 1} 16 water")
+    c.cmd(f"setblock 5 {fy} 15 wheat[age=0]")
+    c.cmd(f"setblock 6 {fy} 15 carrots[age=0]")
+    c.cmd(f"setblock 7 {fy} 15 potatoes[age=0]")
+    c.cmd(f"setblock 5 {fy} 16 beetroots[age=0]")
+    c.cmd(f"setblock 12 {fy - 1} 15 water")
+    c.cmd(f"setblock 13 {fy - 1} 15 sand")
+    c.cmd(f"setblock 13 {fy} 15 sugar_cane")
+    c.cmd(f"setblock 17 {fy - 1} 15 sand")
+    c.cmd(f"setblock 17 {fy} 15 cactus")
+    c.cmd(f"setblock 17 {fy - 1} 20 soul_sand")
+    c.cmd(f"setblock 17 {fy} 20 nether_wart[age=0]")
+    c.cmd("gamerule random_tick_speed 4096")
+    sprint_wait(c, 800)
+    c.cmd("gamerule random_tick_speed 3")
+    out["wheat"] = state_is(c, 5, fy, 15, "wheat[age=7]")
+    out["carrots"] = state_is(c, 6, fy, 15, "carrots[age=7]")
+    out["potatoes"] = state_is(c, 7, fy, 15, "potatoes[age=7]")
+    out["beetroots"] = state_is(c, 5, fy, 16, "beetroots[age=3]")
+    out["cane_height_3"] = c.test(f"if block 13 {fy + 2} 15 sugar_cane unless block 13 {fy + 3} 15 sugar_cane")
+    out["cactus_height_3"] = c.test(f"if block 17 {fy + 2} 15 cactus unless block 17 {fy + 3} 15 cactus")
+    out["nether_wart"] = state_is(c, 17, fy, 20, "nether_wart[age=3]")
+    out["farmland_still_wet"] = state_is(c, 5, fy - 1, 15, "farmland[moisture=7]")
+    # monsters on a dark night near a player
+    c.cmd("gamemode survival Lena")
+    c.cmd("kill @e[type=!player]")
+    c.cmd("gamerule spawn_mobs true")
+    c.cmd("time set 18000")
+    c.cmd("difficulty normal")
+    c.cmd("effect give Lena resistance 999 4 true")
+    sprint_wait(c, 2400)
+    c.cmd("effect clear Lena")
+    lines = qs(c, "execute as @e[type=!player,type=!item,type=!experience_orb] run data get entity @s id")
+    types = sorted(set(re.findall(r"minecraft:(\w+)", " ".join(lines))))
+    allowed = {"zombie", "skeleton", "spider", "creeper", "enderman", "witch", "slime", "zombie_villager", "cow", "sheep", "pig", "chicken",
+               "bat", "cave_spider", "drowned", "husk", "stray", "bogged", "horse", "donkey", "rabbit", "wolf", "fox", "cat", "squid", "parched"}
+    out["mobs_spawned_in_run"] = bool(types)
+    out["unexpected_mob_types"] = sorted(set(types) - allowed)
+    c.cmd("gamerule spawn_mobs false")
+    c.cmd("kill @e[type=!player]")
+    c.cmd("time set 6000")
+    # the player is away in the Nether while a furnace and a hopper line run in the overworld (forced chunks)
+    c.cmd("forceload add 60 60 70 70")
+    time.sleep(1.5)
+    c.cmd(f"fill 60 {fy - 1} 60 70 {fy + 3} 70 air")
+    c.cmd(f"fill 60 {fy - 1} 60 70 {fy - 1} 70 stone")
+    c.cmd(f"setblock 62 {fy} 62 furnace")
+    c.cmd(f"item replace block 62 {fy} 62 container.0 with raw_copper 6")
+    c.cmd(f"item replace block 62 {fy} 62 container.1 with coal 2")
+    c.cmd(f"setblock 66 {fy} 62 chest")
+    c.cmd(f"setblock 66 {fy + 1} 62 hopper[facing=down]")
+    c.cmd(f"item replace block 66 {fy + 1} 62 container.0 with gold_ingot 5")
+    c.cmd("gamemode creative Lena")
+    c.cmd("execute in minecraft:the_nether run tp Lena 0.5 100 0.5")
+    time.sleep(3.5)
+    sprint_wait(c, 1500)
+    out["away_dimension"] = data_entity(c, "Lena", "Dimension")
+    out["away_furnace_items"] = q(c, f"data get block 62 {fy} 62 Items")
+    out["away_furnace_recipes_used"] = q(c, f"data get block 62 {fy} 62 RecipesUsed")
+    out["away_chest_items"] = q(c, f"data get block 66 {fy} 62 Items")
+    c.cmd("execute in minecraft:overworld run tp Lena 0.5 100 0.5")
+    time.sleep(3.0)
+    c.cmd("forceload remove 60 60 70 70")
+    c.drop_bot(b)
+    return out
+
+
+def e2ex_01b(c):
+    """E2EX-01 (survival start, second part): a furnace run with the bot's real menu clicks, the bed respawn point set by a bot click in
+    daylight, the same player respawning after the bed was removed (world spawn plus the `no respawn block` game event), and a
+    `keep_inventory` death with the respawned player's state."""
+    out = {}
+    b = c.bot("Sam", 0.5, 0.5)
+    c.cmd("gamemode survival Sam")
+    es.clear_inv(c, "Sam")
+    clear_items(c)
+    c.cmd(f"setblock 3 {Y} 1 furnace[facing=south]")
+    es.give(c, "Sam", "raw_iron", 3)
+    es.give(c, "Sam", "coal", 2)
+    time.sleep(0.5)
+    b.look_at(3.5, Y + 0.5, 1.5)
+    b.use_item_on(3, Y, 1, face=1)
+    time.sleep(1.0)
+    out["furnace_menu_opened"] = bool(b.open_container_id())
+    if b.open_container_id():
+        # furnace menu: 0 input, 1 fuel, 2 result, 3..29 inventory, 30..38 hotbar
+        for slot, button in ((30, 0), (0, 0), (31, 0), (1, 0)):
+            b.container_click(slot, button, 0)
+            time.sleep(0.3)
+        time.sleep(0.5)
+        sprint_wait(c, 700)
+        b.container_click(2, 0, 1)
+        time.sleep(0.8)
+        b.close_container()
+    time.sleep(0.5)
+    out["furnace_items_after"] = q(c, f"data get block 3 {Y} 1 Items")
+    out["furnace_recipes_used"] = q(c, f"data get block 3 {Y} 1 RecipesUsed")
+    out["inventory_after_smelt"] = data_entity(c, "Sam", "Inventory")
+    m = re.search(r"(-?\d+)$", data_entity(c, "Sam", "XpTotal"))
+    out["xp_total_bucket"] = "2..3" if m and 2 <= int(m.group(1)) <= 3 else (m.group(1) if m else "none")   # floor(3 * 0.7) + a random 0.1 chance of one more
+    # bed spawn point by a click in daylight
+    es.clear_inv(c, "Sam")
+    c.cmd("time set 6000")
+    c.cmd(f"setblock 10 {Y} 12 white_bed[facing=south,part=foot]")
+    c.cmd(f"setblock 10 {Y} 13 white_bed[facing=south,part=head]")
+    c.cmd(f"tp Sam 10.5 {Y} 10.5")
+    time.sleep(1.2)
+    n0 = len(b.log)
+    b.look_at(10.5, Y + 0.5, 12.5)
+    b.use_item_on(10, Y, 12, face=1)
+    time.sleep(1.2)
+    out["bed_day_messages"] = _system_chat(b, n0)
+    out["bed_spawn_data"] = [data_entity(c, "Sam", k) for k in ("SpawnX", "SpawnY", "SpawnZ", "respawn")]
+    # the bed disappears; the next death respawns at the world spawn with the `no respawn block` event
+    c.cmd(f"fill 10 {Y} 12 10 {Y} 13 air")
+    c.cmd("gamerule keep_inventory false")
+    es.give(c, "Sam", "cobblestone", 3)
+    clear_items(c)
+    c.cmd("kill Sam")
+    time.sleep(0.8)
+    n1 = len(b.log)
+    b.respawn()
+    time.sleep(2.2)
+    out["respawn_no_bed_game_events"] = sorted(e[3] for e in packets(b, ("game_event",), n1))
+    out["respawn_no_bed_pos"] = data_entity(c, "Sam", "Pos")
+    out["respawn_no_bed_state"] = player_state(c, "Sam", ("Health", "foodLevel", "XpLevel", "Inventory"))
+    # keep_inventory death
+    c.cmd("gamerule keep_inventory true")
+    es.give(c, "Sam", "diamond", 2)
+    c.cmd("xp set Sam 3 levels")
+    clear_items(c)
+    c.cmd("kill Sam")
+    time.sleep(0.8)
+    out["keep_inventory_items_on_ground"] = count(c, "@e[type=item]")
+    b.respawn()
+    time.sleep(2.2)
+    out["keep_inventory_state"] = player_state(c, "Sam", ("Inventory", "XpLevel", "Health"))
+    c.cmd("gamerule keep_inventory false")
+    c.drop_bot(b)
+    return out
+
+
+def e2ex_02b(c):
+    """E2EX-02 (building and redstone, second part): a two-layer wall and a door opened and closed by bot clicks (state ids the bot saw), a
+    two-observer clock (first state changes of both observers), a repeater delay line lit by a lever, and a dispenser fired by a button
+    with the dispensed item entity."""
+    out = {}
+    b = c.bot("Fay", 0.5, 0.5)
+    c.cmd("gamemode survival Fay")
+    es.clear_inv(c, "Fay")
+    clear_items(c)
+    c.cmd(f"fill -10 {Y} -10 24 {Y + 6} 24 air")
+    for item, n in (("oak_planks", 12), ("oak_door", 1)):
+        es.give(c, "Fay", item, n)
+    time.sleep(0.5)
+    c.cmd(f"tp Fay 4.5 {Y} 4.5")
+    time.sleep(0.8)
+    b.hotbar(0)
+    n0 = len(b.log)
+    for x in range(2, 7):
+        b.look_at(x + 0.5, Y + 0.5, 6.5)
+        b.use_item_on(x, Y - 1, 6, face=1)
+        time.sleep(0.25)
+        b.use_item_on(x, Y, 6, face=1)
+        time.sleep(0.25)
+    time.sleep(0.5)
+    out["wall_final_state_ids"] = [(block_changes(b, (x, Y + dy, 6), n0) or [None])[-1] for x in range(2, 7) for dy in range(2)]
+    out["inventory_after_wall"] = data_entity(c, "Fay", "Inventory")
+    # door (hotbar slot 1): placed on the floor, opened and closed by clicks
+    b.hotbar(1)
+    n1 = len(b.log)
+    b.look_at(5.5, Y + 0.5, 3.5)
+    b.use_item_on(5, Y - 1, 3, face=1)
+    time.sleep(0.8)
+    b.use_item_on(5, Y, 3, face=1)
+    time.sleep(0.6)
+    b.use_item_on(5, Y, 3, face=1)
+    time.sleep(0.6)
+    out["door_state_ids_lower"] = dedupe(block_changes(b, (5, Y, 3), n1))
+    out["door_state_ids_upper"] = dedupe(block_changes(b, (5, Y + 1, 3), n1))
+    out["door_block_events"] = block_events(b, (5, Y, 3), n1)
+    # observers facing each other: the second placement starts the clock
+    c.cmd(f"setblock 14 {Y} 14 observer[facing=east]")
+    time.sleep(0.4)
+    n2 = len(b.log)
+    c.cmd(f"setblock 15 {Y} 14 observer[facing=west]")
+    time.sleep(1.5)
+    out["observer_a_first_states"] = block_changes(b, (14, Y, 14), n2)[:8]
+    out["observer_b_first_states"] = block_changes(b, (15, Y, 14), n2)[:8]
+    c.cmd(f"fill 14 {Y} 14 15 {Y} 14 air")
+    # repeater delay line: lever -> 3 repeaters (4 redstone ticks each) -> lamp
+    c.cmd(f"fill 18 {Y - 1} 18 26 {Y - 1} 18 stone")
+    for x in (19, 20, 21):
+        c.cmd(f"setblock {x} {Y} 18 repeater[facing=west,delay=4]")
+    c.cmd(f"setblock 22 {Y} 18 lever[face=floor,facing=east,powered=false]")
+    c.cmd(f"setblock 18 {Y} 18 redstone_lamp")
+    time.sleep(0.8)
+    n3 = len(b.log)
+    c.cmd(f"setblock 22 {Y} 18 lever[face=floor,facing=east,powered=true]")
+    time.sleep(2.5)
+    out["lamp_state_ids"] = dedupe(block_changes(b, (18, Y, 18), n3))
+    out["repeaters_powered"] = [state_is(c, x, Y, 18, "repeater[facing=west,delay=4,powered=true,locked=false]") for x in (19, 20, 21)]
+    # dispenser fired by a button: one stone item drops (items popped by the earlier block edits of this scenario are not the subject)
+    clear_items(c)
+    c.cmd(f"setblock 20 {Y} 22 dispenser[facing=up]{{Items:[{{Slot:0b,id:\"minecraft:stone\",count:2}}]}}")
+    c.cmd(f"setblock 20 {Y} 21 stone_button[face=wall,facing=north,powered=false]")
+    time.sleep(0.5)
+    c.cmd(f"setblock 20 {Y} 21 stone_button[face=wall,facing=north,powered=true]")
+    time.sleep(1.5)
+    out["dispenser_items"] = q(c, f"data get block 20 {Y} 22 Items")
+    out["dispensed_item_entity"] = qs(c, "execute as @e[type=item] run data get entity @s Item")
+    c.drop_bot(b)
+    return out
+
+
+def e2ex_03b(c):
+    """E2EX-03 (combat and trade, second part): a bow drawn and released by the bot (arrow added, zombie hit, arrow and bow damage), a shield
+    raised against a mob attack (health and shield durability), and a villager trade through the merchant menu (offers packet, results,
+    uses, xp, inventory)."""
+    out = {}
+    c.cmd("time set 18000")
+    c.cmd("gamerule natural_health_regeneration false")
+    b = c.bot("Rex", 0.5, 0.5)
+    c.cmd("gamemode survival Rex")
+    es.clear_inv(c, "Rex")
+    c.cmd("kill @e[type=!player]")
+    clear_items(c)
+    # --- bow: full draw, zombie 10 blocks south
+    es.give(c, "Rex", "bow", 1)
+    es.give(c, "Rex", "arrow", 8)
+    b.hotbar(0)
+    ids0 = set(b.entities)
+    c.cmd(f"summon zombie 0.5 {Y} 10.5 {{NoAI:1b,PersistenceRequired:1b,Silent:1b,Health:40f}}")
+    time.sleep(1.5)
+    zid = next((e for e in b.entities if e not in ids0), None)
+    out["bow_target_visible"] = zid is not None
+    if zid is not None:
+        b.look_at_entity(zid)
+        n0 = len(b.log)
+        b.use_item()
+        time.sleep(1.4)
+        b.release_use()
+        time.sleep(1.6)
+        out["bow_entity_added"] = sum(1 for e in b.log[n0:] if e[1] == "add_entity") >= 1
+        out["bow_zombie_hurt"] = c.test("unless entity @e[type=zombie,nbt={Health:40f}]")
+        out["bow_inventory"] = data_entity(c, "Rex", "Inventory")
+    c.cmd("kill @e[type=!player]")
+    clear_items(c)
+    # --- shield: raised for 16 ticks, then a 6 point melee damage from the zombie in front
+    c.cmd("clear Rex")
+    c.cmd("item replace entity Rex weapon.offhand with shield")
+    time.sleep(0.5)
+    b.look(0, 0)
+    c.cmd(f"summon zombie 0.5 {Y} 2.5 {{NoAI:1b,PersistenceRequired:1b,Silent:1b}}")
+    time.sleep(1.0)
+    c.cmd("effect give Rex instant_health 1 10")
+    time.sleep(0.6)
+    b.use_item(hand=1)
+    time.sleep(0.8)
+    out["shield_damage_feedback"] = q(c, "damage Rex 6 minecraft:mob_attack by @e[type=zombie,limit=1]")
+    out["shield_health"] = data_entity(c, "Rex", "Health")
+    out["shield_offhand"] = data_entity(c, "Rex", "equipment.offhand")
+    b.release_use()
+    time.sleep(1.0)
+    out["no_shield_damage_feedback"] = q(c, "damage Rex 6 minecraft:mob_attack by @e[type=zombie,limit=1]")
+    out["no_shield_health"] = data_entity(c, "Rex", "Health")
+    c.cmd("kill @e[type=!player]")
+    c.cmd("effect give Rex instant_health 1 10")
+    # --- trade: farmer with two offers (the second one exhausted)
+    c.cmd("clear Rex")
+    es.give(c, "Rex", "emerald", 6)
+    b.hotbar(0)
+    ids1 = set(b.entities)
+    c.cmd(f"summon villager 0.5 {Y} 2.5 {{NoAI:1b,PersistenceRequired:1b,Silent:1b,VillagerData:{{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"}},Xp:0,"
+          f"Offers:{{Recipes:[{{buy:{{id:\"minecraft:emerald\",count:1}},sell:{{id:\"minecraft:bread\",count:2}},maxUses:3,uses:0,xp:3,priceMultiplier:0.05f,demand:0,specialPrice:0}},"
+          f"{{buy:{{id:\"minecraft:emerald\",count:2}},sell:{{id:\"minecraft:iron_sword\",count:1}},maxUses:1,uses:1,xp:5,priceMultiplier:0.05f,demand:0,specialPrice:0}}]}}}}")
+    time.sleep(1.5)
+    vid = next((e for e in b.entities if e not in ids1), None)
+    out["trade_villager_visible"] = vid is not None
+    if vid is not None:
+        n1 = len(b.log)
+        b.look_at_entity(vid)
+        b.interact(vid)
+        time.sleep(1.0)
+        out["trade_menu_opened"] = bool(b.open_container_id())
+        out["trade_offers_packet"] = [e[3] for e in packets(b, ("merchant_offers",), n1)]
+        for idx in (0, 0, 1):
+            b.send("select_trade", W().varint(idx).bytes())
+            time.sleep(0.4)
+            b.container_click(2, 0, 1)
+            time.sleep(0.5)
+        b.close_container()
+        time.sleep(0.8)
+        out["trade_inventory"] = data_entity(c, "Rex", "Inventory")
+        out["trade_villager"] = [data_entity(c, "@e[type=villager,limit=1]", k) for k in ("Xp", "Offers", "VillagerData")]
+    c.cmd("kill @e[type=!player]")
+    c.cmd("gamerule natural_health_regeneration true")
+    c.cmd("time set 6000")
+    c.drop_bot(b)
+    return out
+
+
+def e2ex_04b(c):
+    """E2EX-04 (dimension trip, second part): elytra flight started with the `start_fall_flying` command (state seen by another player, the
+    server's FallFlying flag, elytra durability), a flight that ends on landing (flag cleared), and a creative visit to the Nether and
+    back (the worn elytra survives the trip). The fortress / bastion visit stays out (D189)."""
+    out = {}
+    pilot = c.bot("Pil", 0.5, 0.5)
+    watch = c.bot("Obs", 6.5, 0.5)
+    c.cmd("gamemode survival Pil")
+    es.clear_inv(c, "Pil")
+    c.cmd("item replace entity Pil armor.chest with elytra")
+    c.cmd(f"tp Pil 0.5 {Y + 90} 0.5")
+    c.cmd(f"tp Obs 6.5 {Y + 90} 0.5")
+    time.sleep(1.5)
+    n0 = len(watch.log)
+    pilot.move(x=0.5, y=Y + 90.0, z=0.5, on_ground=False)
+    time.sleep(0.2)
+    pilot.send("player_command", W().varint(pilot.entity_id).varint(6).varint(0).bytes())
+    time.sleep(0.3)
+    for i in range(1, 30):
+        pilot.move(x=0.5, y=Y + 90.0 - 0.15 * i, z=0.5 + 0.5 * i, on_ground=False)
+        time.sleep(0.07)
+    time.sleep(0.4)
+    out["fall_flying_flag"] = data_entity(c, "Pil", "FallFlying")
+    out["observer_names"] = names_seen(watch, n0, ("set_entity_data", "entity_event", "update_attributes"))
+    m = re.search(r"(-?\d+)$", data_entity(c, "Pil", 'equipment.chest.components."minecraft:damage"'))
+    out["elytra_damage_bucket"] = "worn" if m and int(m.group(1)) >= 1 else "none"        # one point per 20 flight ticks, timing jitter
+    # landing: the client reports on_ground after hitting the floor
+    c.cmd(f"tp Pil 0.5 {Y} 20.5")
+    time.sleep(1.0)
+    pilot.move(x=0.5, y=float(Y), z=20.5, on_ground=True)
+    time.sleep(0.8)
+    out["fall_flying_flag_after_landing"] = data_entity(c, "Pil", "FallFlying")
+    out["pos_after_landing"] = data_entity(c, "Pil", "Pos")
+    out["elytra_still_worn"] = data_entity(c, "Pil", "equipment.chest.id")
+    c.cmd("gamemode creative Pil")
+    c.cmd("execute in minecraft:the_nether run tp Pil 100.5 100 100.5")
+    time.sleep(3.5)
+    out["nether_dimension"] = data_entity(c, "Pil", "Dimension")
+    out["nether_pos"] = data_entity(c, "Pil", "Pos")
+    c.cmd("execute in minecraft:overworld run tp Pil 0.5 100 0.5")
+    time.sleep(3.0)
+    out["back_dimension"] = data_entity(c, "Pil", "Dimension")
+    out["elytra_after_trip"] = data_entity(c, "Pil", "equipment.chest")
+    c.drop_bot(pilot)
+    c.drop_bot(watch)
+    return out
+
+
+def e2ex_05b(c):
+    """E2EX-05 (multiplayer, second part): operator commands sent by the client (`chat_command`): the same command as a non-operator
+    (feedback text) and after `/op`, a whisper sent by a client and what both players received, the sidebar scoreboard and team packets a
+    watching player receives, and the ender chest across a relog."""
+    out = {}
+    a = c.bot("Oli", 0.5, 0.5)
+    b = c.bot("Pam", 3.5, 0.5)
+    for n in ("Oli", "Pam"):
+        c.cmd(f"gamemode survival {n}")
+    c.cmd("deop Oli")
+    time.sleep(0.5)
+    n0 = len(a.log)
+    _chat_command(a, "gamemode creative")
+    time.sleep(1.0)
+    out["nonop_gamemode_after"] = data_entity(c, "Oli", "playerGameType")
+    out["nonop_feedback"] = _system_chat(a, n0)
+    c.cmd("op Oli")
+    time.sleep(0.6)
+    n1 = len(a.log)
+    _chat_command(a, "gamemode creative")
+    time.sleep(1.0)
+    out["op_gamemode_after"] = data_entity(c, "Oli", "playerGameType")
+    out["op_feedback"] = _system_chat(a, n1)
+    _chat_command(a, "gamemode survival")
+    time.sleep(0.6)
+    # whisper by a client command
+    n2, n2a = len(b.log), len(a.log)
+    _chat_command(a, "msg Pam l2_client_whisper")
+    time.sleep(1.0)
+    needle = "l2_client_whisper".encode().hex()
+    chat_names = ("player_chat", "disguised_chat", "system_chat")
+    out["whisper_target_packets"] = sorted(e[1] for e in b.log[n2:] if e[1] in chat_names and isinstance(e[3], str) and needle in e[3])
+    out["whisper_sender_packets"] = sorted(e[1] for e in a.log[n2a:] if e[1] in chat_names and isinstance(e[3], str) and needle in e[3])
+    # scoreboard sidebar + team packets for the other player
+    n3 = len(b.log)
+    c.cmd("scoreboard objectives add l2side dummy {\"text\":\"Side\"}")
+    c.cmd("scoreboard objectives setdisplay sidebar l2side")
+    c.cmd("scoreboard players set Oli l2side 4")
+    c.cmd("scoreboard players set Pam l2side 9")
+    c.cmd("team add l2team")
+    c.cmd("team modify l2team color gold")
+    c.cmd("team join l2team Oli")
+    time.sleep(1.2)
+    out["side_packets"] = names_seen(b, n3, ("set_objective", "set_display_objective", "set_score", "set_player_team", "reset_score"))
+    out["side_packet_counts"] = {n: len(packets(b, (n,), n3)) for n in ("set_objective", "set_display_objective", "set_score", "set_player_team")}
+    out["side_payloads"] = sorted(e[3] for e in packets(b, ("set_objective", "set_display_objective", "set_player_team"), n3))
+    c.cmd("scoreboard objectives setdisplay sidebar")
+    c.cmd("scoreboard objectives remove l2side")
+    c.cmd("team remove l2team")
+    # ender chest across a relog
+    es.clear_inv(c, "Pam")
+    c.cmd("item replace entity Pam enderchest.0 with diamond 4")
+    c.cmd("save-all flush")
+    time.sleep(1.5)
+    c.drop_bot(b)
+    b = connect_raw(c, "Pam")
+    time.sleep(1.5)
+    out["enderchest_after_relog"] = data_entity(c, "Pam", "EnderItems")
+    c.cmd("deop Oli")
+    c.drop_bot(a)
+    c.drop_bot(b)
+    return out
+
+
+def e2ex_07b(c):
+    """E2EX-07 (datapack and command-heavy session, second part): a dialog shown to a player (the decoded packet), a `custom_click_action`
+    answer from the client and a command run from a dialog button as the client sends it, a tick function tag driven by `tick step` (exact
+    tick count and per-player score), `schedule`, macros and an `execute store` chain."""
+    _register_dialog_decoder()
+    out = {}
+    pack = c.s.dir / "world" / "datapacks" / "l2e2eb"
+    base = pack / "data" / "l2"
+    tick_tag = pack / "data" / "minecraft" / "tags" / "function"
+    for d in (base / "function", tick_tag):
+        d.mkdir(parents=True, exist_ok=True)
+    (pack / "pack.mcmeta").write_text(json.dumps({"pack": {"description": "l2b", "min_format": 121, "max_format": 121}}))
+    (base / "function" / "tick.mcfunction").write_text(
+        "scoreboard players add #t l2m 1\n"
+        "execute as @a at @s if block ~ ~-1 ~ gold_block run scoreboard players add @s l2m 1\n"
+        "execute if score #t l2m matches 10 run schedule function l2:later 5t\n")
+    (base / "function" / "later.mcfunction").write_text("scoreboard players set #later l2m 1\n")
+    (base / "function" / "macro.mcfunction").write_text("$scoreboard players set #macro l2m $(n)\n")
+    (base / "function" / "chain.mcfunction").write_text(
+        "execute store result score #len l2m run data get storage l2:b list\n"
+        "execute if score #len l2m matches 3 run function l2:macro with storage l2:b args\n"
+        "execute unless score #len l2m matches 3 run scoreboard players set #macro l2m -1\n")
+    (tick_tag / "tick.json").write_text(json.dumps({"values": ["l2:tick"]}))
+    b = c.bot("Dan", 0.5, 0.5)
+    c.cmd("gamemode survival Dan")
+    c.cmd("scoreboard objectives add l2m dummy")
+    c.cmd("reload")
+    time.sleep(4)
+    c.cmd("datapack enable \"file/l2e2eb\"")
+    time.sleep(3.5)
+    c.cmd("tick freeze")
+    time.sleep(0.5)
+    c.cmd("scoreboard players set #t l2m 0")
+    c.cmd("scoreboard players set #later l2m 0")
+    c.cmd("scoreboard players set Dan l2m 0")
+    c.cmd(f"setblock 0 {Y - 1} 0 gold_block")
+    c.cmd(f"tp Dan 0.5 {Y} 0.5")
+    time.sleep(0.8)
+    c.cmd("tick step 40")
+    time.sleep(4.5)
+    out["tick_count_after_step"] = q(c, "scoreboard players get #t l2m")
+    out["player_standing_score"] = q(c, "scoreboard players get Dan l2m")
+    out["scheduled_ran"] = q(c, "scoreboard players get #later l2m")
+    c.cmd("tick unfreeze")
+    time.sleep(0.5)
+    c.cmd("data modify storage l2:b list set value [1,2,3]")
+    c.cmd("data modify storage l2:b args set value {n:77}")
+    c.cmd("function l2:chain")
+    time.sleep(0.5)
+    out["macro_chain"] = q(c, "scoreboard players get #macro l2m")
+    out["len_score"] = q(c, "scoreboard players get #len l2m")
+    # dialogs: a confirmation whose yes button runs a command; the client's answer is the command packet
+    c.cmd("op Dan")
+    time.sleep(0.5)
+    n0 = len(b.log)
+    c.cmd('dialog show Dan {type:"minecraft:confirmation",title:"Sure?",yes:{label:"Yes",action:{type:"minecraft:run_command",command:"scoreboard players set #dlg l2m 5"}},no:{label:"No"}}')
+    time.sleep(1.2)
+    shows = [(e[2] or {}) for e in b.log[n0:] if e[1] == "show_dialog"]
+    out["dialog_show_count"] = len(shows)
+    out["dialog_show_decoded"] = shows
+    _chat_command(b, "scoreboard players set #dlg l2m 5")
+    time.sleep(0.8)
+    out["dialog_command_result"] = q(c, "scoreboard players get #dlg l2m")
+    b.send("custom_click_action", W().string("l2:answer").varint(3).bool(True).raw(b"\x0a\x00").bytes())
+    time.sleep(1.0)
+    out["custom_click_still_online"] = c.test("if entity @a[name=Dan]") and not b.closed
+    c.cmd("dialog clear Dan")
+    time.sleep(0.6)
+    out["dialog_clear_packets"] = len(packets(b, ("clear_dialog",), n0))
+    c.cmd("deop Dan")
+    c.cmd("datapack disable \"file/l2e2eb\"")
+    time.sleep(1.5)
+    c.drop_bot(b)
+    return out
+
+
+SCENARIOS_L3 = [("E2E-01b", e2e_01b), ("E2E-02b", e2e_02b), ("E2E-03b", e2e_03b), ("E2EX-01b", e2ex_01b), ("E2EX-02b", e2ex_02b),
+                ("E2EX-03b", e2ex_03b), ("E2EX-04b", e2ex_04b), ("E2EX-05b", e2ex_05b), ("E2EX-07b", e2ex_07b)]
+
+
 SCENARIOS = [("E2E-01", e2e_01), ("E2E-02", e2e_02), ("E2E-03", e2e_03), ("E2EX-01", e2ex_01), ("E2EX-02", e2ex_02),
              ("E2EX-03", e2ex_03), ("E2EX-04", e2ex_04), ("E2EX-05", e2ex_05), ("E2EX-07", e2ex_07)]
 
 
 # ------------------------------------------------------------------------------------------------ driver
+def _selected():
+    sel = os.environ.get("L2E2E_SET", "").lower()
+    return (SCENARIOS if sel != "l3" else []) + (SCENARIOS_L3 if sel != "l2" else [])
+
+
 def run_kind(perf, lab, kind, only):
     res, errs = {}, []
     c = L2Ctx(perf, lab, kind)
     try:
-        for row, fn in SCENARIOS:
+        for row, fn in _selected():
             if only and row not in only:
                 continue
             t0 = time.time()
@@ -859,7 +1547,7 @@ def run(lab, fresh, show):
     v, p = results["vanilla"], results["pumpkin"]
     cases = mism = doc = weak = 0
     per_row = {}
-    for row, _ in SCENARIOS:
+    for row, _ in _selected():
         if only and row not in only:
             continue
         if row not in v or row not in p:

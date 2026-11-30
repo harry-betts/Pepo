@@ -14,10 +14,11 @@ impl JavaClient {
             return;
         };
 
-        let Some((last_word_start, _)) = cmd.char_indices().rfind(|(_, c)| c.is_whitespace())
-        else {
-            return;
-        };
+        // No whitespace yet: the first word is being typed (vanilla completes the root commands, also for an empty line).
+        let last_word_start = cmd
+            .char_indices()
+            .rfind(|(_, c)| c.is_whitespace())
+            .map_or(-1_isize, |(i, _)| i as isize);
 
         let mut suggestions = server
             .command_dispatcher
@@ -28,8 +29,8 @@ impl JavaClient {
 
         let response = CCommandSuggestions::new(
             packet.id,
-            ((last_word_start + 1 + offset) as i32).into(),
-            ((cmd.len() - last_word_start - 1) as i32).into(),
+            ((last_word_start + 1 + offset as isize) as i32).into(),
+            ((cmd.len() as isize - last_word_start - 1) as i32).into(),
             suggestions.into(),
         );
 

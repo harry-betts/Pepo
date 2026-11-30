@@ -59,6 +59,10 @@ static STRUCTURE_INVALID: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_PLACE_STRUCTURE_INVALID,
     "commands.place.structure.invalid",
 );
+static NOT_LOADED_ERROR: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::ARGUMENT_POS_UNLOADED,
+    translation::java::ARGUMENT_POS_UNLOADED,
+);
 static FEATURE_INVALID: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_PLACE_FEATURE_INVALID,
     "commands.place.feature.invalid",
@@ -491,6 +495,26 @@ impl CommandExecutor for PlaceStructureExecutor {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let piece_count = collector.pieces.len();
+
+                // vanilla `PlaceCommand.checkLoaded`: every chunk of the start's bounding box must be loaded
+                // (stru12 `lp40`: the far monument chunk is not, vanilla fails with `argument.pos.unloaded`)
+                if let Some((first, rest)) = collector.pieces.split_first() {
+                    let mut bb = first.bounding_box();
+                    for piece in rest {
+                        bb.encompass(&piece.bounding_box());
+                    }
+                    let world = context.world();
+                    for cx in (bb.min.x >> 4)..=(bb.max.x >> 4) {
+                        for cz in (bb.min.z >> 4)..=(bb.max.z >> 4) {
+                            if !world
+                                .level
+                                .is_chunk_loaded(&pumpkin_util::math::vector2::Vector2::new(cx, cz))
+                            {
+                                return Err(NOT_LOADED_ERROR.create_without_context());
+                            }
+                        }
+                    }
+                }
 
                 let mut placer = WorldBlockPlacer::new(context.world());
 

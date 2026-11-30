@@ -2,17 +2,30 @@ use std::sync::Arc;
 
 use pumpkin_data::block_properties::DecoratedPotLikeProperties;
 use pumpkin_data::fluid::Fluid;
+use pumpkin_data::game_event::GameEvent;
+use pumpkin_data::particle::Particle;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::{BlockState, BlockStateId};
 use pumpkin_macros::pumpkin_block;
+use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::tick::TickPriority;
 
 use crate::block::entities::decorated_pot::DecoratedPotBlockEntity;
+use crate::world::game_event::GameEventContext;
 use crate::block::registry::BlockActionResult;
 use crate::block::{
     BlockBehaviour, BrokenArgs, GetComparatorOutputArgs, GetStateForNeighborUpdateArgs,
-    NormalUseArgs, OnPlaceArgs, PathComputationType, PlacedArgs, UseWithItemArgs,
+    NormalUseArgs, OnPlaceArgs, OnSyncedBlockEventArgs, PathComputationType, PlacedArgs, UseWithItemArgs,
 };
+
+/// Vanilla `DecoratedPotBlockEntity.wobble` sends block event 1 whose data is the wobble style ordinal.
+const WOBBLE_EVENT: u8 = 1;
+
+#[repr(u8)]
+enum WobbleStyle {
+    Positive = 0,
+    Negative = 1,
+}
 
 #[pumpkin_block("minecraft:decorated_pot")]
 pub struct DecoratedPotBlock;
@@ -47,51 +60,105 @@ impl BlockBehaviour for DecoratedPotBlock {
     }
 
     fn use_with_item(&self, args: UseWithItemArgs<'_>) -> BlockActionResult {
+        // vanilla `useItemOn`: an empty hand, a different item or a full pot is `TRY_WITH_EMPTY_HAND`
         if args.item_stack.item_count == 0 {
-            return self.normal_use(NormalUseArgs {
-                server: args.server,
-                world: args.world,
-                block: args.block,
-                position: args.position,
-                player: args.player,
-                hit: args.hit,
-            });
+            return BlockActionResult::PassToDefaultBlockAction;
+        }
+        let Some(block_entity) = args.world.get_block_entity(args.position) else {
+            return BlockActionResult::Pass;
+        };
+        let Some(pot_entity) = block_entity
+            .as_any()
+            .downcast_ref::<DecoratedPotBlockEntity>()
+        else {
+            return BlockActionResult::Pass;
+        };
+
+        let accepts = pot_entity.get_item().is_none_or(|existing| {
+            existing.are_items_and_components_equal(args.item_stack)
+                && existing.item_count < existing.get_max_stack_size()
+        });
+        if !accepts {
+            return BlockActionResult::PassToDefaultBlockAction;
         }
 
-        if let Some(block_entity) = args.world.get_block_entity(args.position)
-            && let Some(pot_entity) = block_entity
-                .as_any()
-                .downcast_ref::<DecoratedPotBlockEntity>()
-        {
-            if pot_entity.try_insert_item(args.item_stack, 1) {
-                args.world.play_sound(
-                    Sound::BlockDecoratedPotInsert,
-                    SoundCategory::Blocks,
-                    &args.position.to_f64(),
-                );
-                // Vanilla `BlockEntity.setChanged` notifies comparators.
-                args.world
-                    .update_neighbour_for_output_signal(args.position, args.block);
-            } else {
-                args.world.play_sound(
-                    Sound::BlockDecoratedPotInsertFail,
-                    SoundCategory::Blocks,
-                    &args.position.to_f64(),
-                );
-            }
-            return BlockActionResult::Success;
+        // vanilla `consumeAndReturn(1, player)`: creative players keep the stack
+        let before = args.item_stack.clone();
+        pot_entity.try_insert_item(args.item_stack, 1);
+        if args.player.gamemode.load() == pumpkin_util::GameMode::Creative {
+            *args.item_stack = before;
         }
+        let fill = pot_entity.get_item().map_or(0.0, |item| {
+            f32::from(item.item_count) / f32::from(item.get_max_stack_size())
+        });
 
-        BlockActionResult::Pass
+        // vanilla order: wobble (block event), sound, dust plume particles, `setChanged`, `BLOCK_CHANGE`
+        args.world
+            .add_synced_block_event(*args.position, WOBBLE_EVENT, WobbleStyle::Positive as u8);
+        args.world.play_sound_raw(
+            Sound::BlockDecoratedPotInsert as u16,
+            SoundCategory::Blocks,
+            &args.position.to_centered_f64(),
+            1.0,
+            0.7 + 0.5 * fill,
+        );
+        let pos = args.position.0;
+        args.world.spawn_particles(
+            Particle::DustPlume,
+            Vector3::new(
+                f64::from(pos.x) + 0.5,
+                f64::from(pos.y) + 1.2,
+                f64::from(pos.z) + 0.5,
+            ),
+            7,
+            Vector3::new(0.0, 0.0, 0.0),
+            0.0,
+        );
+        args.world.update_block_entity(&block_entity);
+        // Vanilla `BlockEntity.setChanged` notifies comparators.
+        args.world
+            .update_neighbour_for_output_signal(args.position, args.block);
+        args.world.emit_game_event_with_context(
+            GameEvent::BlockChange.name(),
+            args.position.to_centered_f64(),
+            &GameEventContext {
+                source_entity: Some(args.player.as_ref()),
+            },
+        );
+        BlockActionResult::Success
     }
 
     fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
-        args.world.play_sound(
-            Sound::BlockDecoratedPotInsertFail,
+        if args
+            .world
+            .get_block_entity(args.position)
+            .is_none_or(|be| be.as_any().downcast_ref::<DecoratedPotBlockEntity>().is_none())
+        {
+            return BlockActionResult::Pass;
+        }
+        // vanilla `useWithoutItem`: the failure sound, a negative wobble and `BLOCK_CHANGE` with the player
+        args.world.play_sound_raw(
+            Sound::BlockDecoratedPotInsertFail as u16,
             SoundCategory::Blocks,
-            &args.position.to_f64(),
+            &args.position.to_centered_f64(),
+            1.0,
+            1.0,
+        );
+        args.world
+            .add_synced_block_event(*args.position, WOBBLE_EVENT, WobbleStyle::Negative as u8);
+        args.world.emit_game_event_with_context(
+            GameEvent::BlockChange.name(),
+            args.position.to_centered_f64(),
+            &GameEventContext {
+                source_entity: Some(args.player.as_ref()),
+            },
         );
         BlockActionResult::Success
+    }
+
+    fn on_synced_block_event(&self, args: OnSyncedBlockEventArgs<'_>) -> bool {
+        // vanilla `DecoratedPotBlockEntity.triggerEvent`: the wobble is animated by the client
+        args.r#type == WOBBLE_EVENT && args.data <= WobbleStyle::Negative as u8
     }
 
     fn broken(&self, args: BrokenArgs<'_>) {

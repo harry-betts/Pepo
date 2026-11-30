@@ -16,7 +16,7 @@ FEATURES=${@:-$DEFAULT}
 : > $Q/fb_summary.txt
 for f in $FEATURES; do
   PARITY_ONLY_FEATURES=$f PUMPKIN_PARITY_ONLY_FEATURES=$f WORLDGEN_FEATURES_DETAIL=${WORLDGEN_FEATURES_DETAIL:-3} \
-    timeout 3600 systemd-run --user --scope -q -p MemoryMax=12G python3 tools/parity/parity.py --show 20 worldgen_features > $Q/fb_$f.out 2>&1
+    timeout 3600 python3 tools/parity/parity.py --show 20 worldgen_features > $Q/fb_$f.out 2>&1
   echo "exit $?" >> $Q/fb_$f.out
   echo "$f $(grep -E 'centres differ|block diffs|mismatch|differ' $Q/fb_$f.out | tail -1)" >> $Q/fb_summary.txt
 done

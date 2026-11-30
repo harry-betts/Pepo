@@ -1095,9 +1095,12 @@ impl Scoreboard {
                 slots.put_string(name, objective.clone());
             }
         }
-        data.put_compound("DisplaySlots", slots);
+        // vanilla `ScoreboardSaveData.Packed` omits empty display slots and an empty team list
+        if !slots.child_tags.is_empty() {
+            data.put_compound("DisplaySlots", slots);
+        }
 
-        let teams = self
+        let teams: Vec<NbtTag> = self
             .teams
             .values()
             .map(|team| {
@@ -1146,7 +1149,9 @@ impl Scoreboard {
                 NbtTag::Compound(c)
             })
             .collect();
-        data.put_list("Teams", teams);
+        if !teams.is_empty() {
+            data.put_list("Teams", teams);
+        }
         data
     }
 

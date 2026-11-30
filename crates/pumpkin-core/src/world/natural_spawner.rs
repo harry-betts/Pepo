@@ -1234,7 +1234,7 @@ pub fn mob_check_spawn_obstruction(entity: &Arc<dyn EntityBase>, world: &Arc<Wor
         // IronGolem.checkSpawnObstruction: stand on a sturdy block with two clear blocks above, no entity inside
         let pos = base.block_pos.load();
         let below = world.get_block_state(&pos.down());
-        if !below.is_solid() {
+        if !crate::entity::spawn_util::is_face_full_up(below) {
             return false;
         }
         for i in 1..3 {
@@ -1243,12 +1243,10 @@ pub fn mob_check_spawn_obstruction(entity: &Arc<dyn EntityBase>, world: &Arc<Wor
                 return false;
             }
         }
+        // the feet block is tested with an empty fluid state: water at the feet does not matter
         let here = world.get_block_state(&pos);
-        let here_ok = !here.is_full_cube()
-            && !is_signal_source(Block::from_state_id(here.id))
-            && !Block::from_state_id(here.id).has_tag(&MINECRAFT_PREVENT_MOB_SPAWNING_INSIDE)
-            && !is_block_dangerous(&EntityType::IRON_GOLEM, here);
-        return here_ok && unobstructed();
+        return is_valid_empty_spawn_block_ignoring_fluid(here, &EntityType::IRON_GOLEM)
+            && unobstructed();
     }
     if t.id == EntityType::OCELOT.id {
         let below = world.get_block(&base.block_pos.load().down());
@@ -1360,16 +1358,26 @@ pub fn is_valid_empty_spawn_block(
     state: &'static BlockState,
     entity_type: &'static EntityType,
 ) -> bool {
-    // NaturalSpawner.isValidEmptySpawnBlock: full collision shape, signal source, any fluid (also waterlogged),
-    // prevent_mob_spawning_inside, then EntityType.isBlockDangerous
+    // NaturalSpawner.isValidEmptySpawnBlock with the block's own fluid state: any fluid (also waterlogged) fails
+    if World::get_fluid_from_state_id(state.id).id != pumpkin_data::fluid::Fluid::EMPTY.id {
+        return false;
+    }
+    is_valid_empty_spawn_block_ignoring_fluid(state, entity_type)
+}
+
+/// `NaturalSpawner.isValidEmptySpawnBlock(level, pos, state, Fluids.EMPTY.defaultFluidState(), type)`: the fluid
+/// argument is empty (`IronGolem.checkSpawnObstruction` does this for the feet block).
+#[must_use]
+pub fn is_valid_empty_spawn_block_ignoring_fluid(
+    state: &'static BlockState,
+    entity_type: &'static EntityType,
+) -> bool {
+    // full collision shape, signal source, prevent_mob_spawning_inside, then EntityType.isBlockDangerous
     if state.is_full_cube() {
         return false;
     }
     let block = Block::from_state_id(state.id);
     if is_signal_source(block) {
-        return false;
-    }
-    if World::get_fluid_from_state_id(state.id).id != pumpkin_data::fluid::Fluid::EMPTY.id {
         return false;
     }
     if block.has_tag(&MINECRAFT_PREVENT_MOB_SPAWNING_INSIDE) {

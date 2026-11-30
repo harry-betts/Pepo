@@ -1,5 +1,7 @@
 use crate::entity::projectile::owner::ProjectileOwner;
-use std::sync::atomic::{AtomicBool, Ordering};
+use pumpkin_data::tag::Taggable;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use pumpkin_data::{damage::DamageType, effect::StatusEffect, potion::Effect, tracked_data};
 use pumpkin_nbt::compound::NbtCompound;
@@ -11,14 +13,41 @@ use crate::{
         projectile::{ProjectileHit, ThrownItemEntity},
     },
     server::Server,
-    world::ExplosionInteraction,
+    world::{ExplosionInteraction, explosion::ExplosionDamageCalculator},
 };
+
+/// Vanilla `WitherSkull.getBlockExplosionResistance`: a dangerous (blue) skull caps the resistance of a block the wither may destroy at 0.8.
+struct DangerousSkullBlast;
+
+impl ExplosionDamageCalculator for DangerousSkullBlast {
+    fn get_block_explosion_resistance(
+        &self,
+        _explosion: &crate::world::explosion::Explosion,
+        _world: &crate::world::World,
+        _pos: &pumpkin_util::math::position::BlockPos,
+        block: &pumpkin_data::Block,
+        fluid: &pumpkin_data::fluid::FluidState,
+    ) -> Option<f32> {
+        if block.default_state.is_air() && fluid.is_empty {
+            return None;
+        }
+        let resistance = fluid.blast_resistance.max(block.blast_resistance);
+        Some(if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_WITHER_IMMUNE) {
+            resistance
+        } else {
+            resistance.min(0.8)
+        })
+    }
+}
+
+const INITIAL_ACCELERATION_POWER: f64 = 0.1;
 
 const GRAVITY: f64 = 0.0;
 
 pub struct WitherSkullEntity {
     pub thrown: ThrownItemEntity,
     pub dangerous: AtomicBool,
+    pub acceleration_power: AtomicU64,
 }
 
 impl WitherSkullEntity {
@@ -35,6 +64,7 @@ impl WitherSkullEntity {
         Self {
             thrown,
             dangerous: AtomicBool::new(false),
+            acceleration_power: AtomicU64::new(INITIAL_ACCELERATION_POWER.to_bits()),
         }
     }
 
@@ -46,7 +76,8 @@ impl WitherSkullEntity {
         direction: Vector3<f64>,
     ) -> Self {
         let thrown = ThrownItemEntity::new(entity, shooter, GRAVITY);
-        let speed = 0.95;
+        // vanilla `AbstractHurtingProjectile(type, owner, direction)`: the first motion is the direction scaled by the acceleration power
+        let speed = INITIAL_ACCELERATION_POWER;
         let vel = direction.normalize().multiply(speed, speed, speed);
         thrown.entity.velocity.store(vel);
 
@@ -59,6 +90,7 @@ impl WitherSkullEntity {
         Self {
             thrown,
             dangerous: AtomicBool::new(dangerous),
+            acceleration_power: AtomicU64::new(INITIAL_ACCELERATION_POWER.to_bits()),
         }
     }
 
@@ -82,12 +114,18 @@ impl EntityBase for WitherSkullEntity {
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_bool("dangerous", self.is_dangerous());
-        nbt.put_double("acceleration_power", crate::entity::projectile::fireball::INITIAL_ACCELERATION_POWER);
+        nbt.put_double("acceleration_power", f64::from_bits(self.acceleration_power.load(Ordering::Relaxed)));
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         if let Some(dangerous) = nbt.get_bool("dangerous") {
             self.dangerous.store(dangerous, Ordering::Relaxed);
+        }
+        if let Some(accel) = nbt
+            .get_double("acceleration_power")
+            .or_else(|| nbt.get_double("power"))
+        {
+            self.acceleration_power.store(accel.to_bits(), Ordering::Relaxed);
         }
     }
 
@@ -100,7 +138,14 @@ impl EntityBase for WitherSkullEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
-        self.thrown.process_tick(caller);
+        // vanilla `AbstractHurtingProjectile.tick`: `(motion + normalize(motion) * power) * inertia`, `WitherSkull.getInertia` is 0.73 for a
+        // dangerous skull and 0.95 otherwise (0.8 in water)
+        let inertia = if self.is_dangerous() { 0.73 } else { 0.95 };
+        self.thrown.process_hurting_tick(
+            caller,
+            f64::from_bits(self.acceleration_power.load(Ordering::Relaxed)),
+            inertia,
+        );
     }
 
     fn get_entity(&self) -> &Entity {
@@ -121,9 +166,27 @@ impl EntityBase for WitherSkullEntity {
         if let ProjectileHit::Entity { ref entity, .. } = hit {
             let difficulty = world.level_info.load().difficulty;
 
-            let _ = entity.damage(entity.as_ref(), 8.0, DamageType::WITHER_SKULL);
+            // vanilla `WitherSkull.onHitEntity`: with a living owner the hit is `witherSkull` damage 8 (a successful hit heals the owner by 5),
+            // without one it is plain `magic` damage 5; the wither effect comes only after a successful hit
+            let owner = self.get_owner_entity();
+            let hurt = if let Some(owner) = owner.as_ref().filter(|o| o.get_living_entity().is_some()) {
+                let hurt = entity.damage_with_context(
+                    entity.as_ref(),
+                    8.0,
+                    DamageType::WITHER_SKULL,
+                    None,
+                    Some(self),
+                    Some(owner.as_ref()),
+                );
+                if hurt && let Some(owner_living) = owner.get_living_entity() {
+                    owner_living.heal(5.0);
+                }
+                hurt
+            } else {
+                entity.damage_with_context(entity.as_ref(), 5.0, DamageType::MAGIC, None, None, None)
+            };
 
-            if let Some(living) = entity.get_living_entity() {
+            if hurt && let Some(living) = entity.get_living_entity() {
                 let duration = match difficulty {
                     Difficulty::Hard => 800,   // 40 seconds
                     Difficulty::Normal => 200, // 10 seconds
@@ -150,6 +213,16 @@ impl EntityBase for WitherSkullEntity {
         }
 
         let hit_pos = hit.hit_pos();
-        world.explode(hit_pos, 1.0, ExplosionInteraction::Mob);
+        if self.is_dangerous() {
+            world.explode_full(
+                hit_pos,
+                1.0,
+                false,
+                ExplosionInteraction::Mob,
+                Some(Arc::new(DangerousSkullBlast)),
+            );
+        } else {
+            world.explode(hit_pos, 1.0, ExplosionInteraction::Mob);
+        }
     }
 }

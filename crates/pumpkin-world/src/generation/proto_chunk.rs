@@ -186,6 +186,8 @@ pub struct ProtoChunk {
     /// Old-terrain blender for the stage about to run (set by the chunk system right before the `Biomes` /
     /// `Noise` stages when old chunks with `blending_data` are nearby; never saved).
     pub blender: Option<Arc<Blender>>,
+    /// Set once the `Noise` stage found no old chunk nearby, so `Surface` / `Carvers` skip the blender lookup.
+    pub no_old_neighbours: bool,
     pub pending_block_entities: Vec<NbtCompound>,
     pending_structure_entities: Vec<NbtCompound>,
     pub fluid_ticks: Vec<ScheduledTick<&'static Fluid>>,
@@ -338,6 +340,7 @@ impl ProtoChunk {
             },
             blending_data: None,
             blender: None,
+            no_old_neighbours: false,
             pending_block_entities: Vec::new(),
             pending_structure_entities: Vec::new(),
             fluid_ticks: Vec::new(),
@@ -1011,7 +1014,8 @@ impl ProtoChunk {
             &generator.base_router.surface_estimator,
             &surface_config,
             std::mem::take(&mut self.surface_height_cache),
-        );
+        )
+        .with_blender(self.blender.clone());
         self.populate_noise(
             generator,
             &mut noise_sampler,
@@ -1040,7 +1044,8 @@ impl ProtoChunk {
             &generator.base_router.surface_estimator,
             &surface_config,
             std::mem::take(&mut self.surface_height_cache),
-        );
+        )
+        .with_blender(self.blender.clone());
 
         self.build_surface(
             generator,

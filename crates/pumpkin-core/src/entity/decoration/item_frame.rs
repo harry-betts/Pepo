@@ -244,6 +244,17 @@ impl ItemFrameEntity {
             && !super::overlaps_hanging(&self.entity)
     }
 
+    /// Vanilla `Entity.gameEvent(BLOCK_CHANGE, actor)`: at the frame's own position with the actor as the source.
+    fn block_change_event(&self, actor: Option<&dyn EntityBase>) {
+        self.entity.world.load().emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            self.entity.pos.load(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: actor,
+            },
+        );
+    }
+
     pub fn drop_item(&self, caused_by: Option<&dyn EntityBase>, with_frame: bool) {
         if self.is_fixed() {
             return;
@@ -467,11 +478,13 @@ impl EntityBase for ItemFrameEntity {
             let new_rot = self.get_rotation() + 1;
             self.set_rotation(new_rot, true);
             self.entity.play_sound(self.get_rotate_item_sound());
+            self.block_change_event(Some(player.as_ref()));
             true
         } else if has_held_item && !self.entity.removed.load(Ordering::Relaxed) {
             let mut new_stack = item_stack.clone();
             new_stack.item_count = 1;
             self.set_item(new_stack, true);
+            self.block_change_event(Some(player.as_ref()));
 
             if !player.is_creative() {
                 item_stack.decrement(1);
@@ -505,6 +518,7 @@ impl EntityBase for ItemFrameEntity {
                 return false;
             }
             self.drop_item(source, true);
+            self.block_change_event(source);
             self.entity.remove();
             return true;
         }
@@ -515,10 +529,12 @@ impl EntityBase for ItemFrameEntity {
 
         if !is_explosion && has_item {
             self.drop_item(source, false);
+            self.block_change_event(source);
             self.entity.play_sound(self.get_remove_item_sound());
         } else {
             self.drop_item(source, true);
             self.entity.play_sound(self.get_break_sound());
+            self.block_change_event(source);
             self.entity.remove();
         }
         true

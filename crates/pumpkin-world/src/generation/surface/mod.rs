@@ -13,10 +13,7 @@ use pumpkin_util::{
 
 use terrain::SurfaceTerrainBuilder;
 
-use crate::{
-    ProtoChunk,
-    generation::{positions::chunk_pos, section_coords},
-};
+use crate::ProtoChunk;
 
 use super::{
     noise::perlin::DoublePerlinNoiseSampler,
@@ -46,12 +43,12 @@ pub struct MaterialRuleContext<'a> {
         Option<&'a crate::chunk_system::generation_cache::SurfaceBiomeNeighborhood>,
     pub run_depth: i32,
     pub secondary_depth: f32,
-    packed_chunk_pos: i64,
-    estimated_surface_heights: [i32; 4],
     last_unique_horizontal_pos_value: i64,
     last_est_heiht_unique_horizontal_pos_value: i64,
     unique_horizontal_pos_value: i64,
     surface_min_y: i32,
+    packed_chunk_pos: i64,
+    estimated_surface_heights: [i32; 4],
     pub surface_noise: &'a DoublePerlinNoiseSampler,
     pub secondary_noise: &'a DoublePerlinNoiseSampler,
     pub stone_depth_below: i32,
@@ -146,9 +143,9 @@ impl<'a> MaterialRuleContext<'a> {
         Self {
             min_y,
             height,
-            estimated_surface_heights: [0, 0, 0, 0],
             surface_min_y: 0,
-            packed_chunk_pos: i64::MAX,
+            packed_chunk_pos: i64::MIN,
+            estimated_surface_heights: [0; 4],
             unique_horizontal_pos_value: HORIZONTAL_POS - 1, // Because pre increment
             last_unique_horizontal_pos_value: HORIZONTAL_POS - 1,
             last_est_heiht_unique_horizontal_pos_value: HORIZONTAL_POS - 1,
@@ -416,37 +413,31 @@ pub fn estimate_surface_height(
     context: &mut MaterialRuleContext,
     surface_height_estimate_sampler: &mut SurfaceHeightEstimateSampler,
 ) -> i32 {
+    // Measured against the 26.3 oracle (`worldgen_features` terrain status, 3 seed areas): the surface rule's
+    // `above_preliminary_surface` threshold is the floor of the bilinear interpolation of the four chunk-corner
+    // estimates (quart aligned, one estimate per corner), not the exact per-column `preliminary_surface_level`
+    // (that variant gave 12..743 differing blocks per area, the interpolation 0..1).
     if context.last_est_heiht_unique_horizontal_pos_value != context.unique_horizontal_pos_value {
         context.last_est_heiht_unique_horizontal_pos_value = context.unique_horizontal_pos_value;
-        let x = section_coords::block_to_section(context.block_pos_x);
-        let z = section_coords::block_to_section(context.block_pos_z);
-        let packed = chunk_pos::packed(x as u64, z as u64) as i64;
+        let x0 = context.block_pos_x & !15;
+        let z0 = context.block_pos_z & !15;
+        let packed = (i64::from(x0) << 32) ^ i64::from(z0 as u32);
         if context.packed_chunk_pos != packed {
             context.packed_chunk_pos = packed;
-            context.estimated_surface_heights[0] = surface_height_estimate_sampler.estimate_height(
-                section_coords::section_to_block(x),
-                section_coords::section_to_block(z),
-            );
-            context.estimated_surface_heights[1] = surface_height_estimate_sampler.estimate_height(
-                section_coords::section_to_block(x + 1),
-                section_coords::section_to_block(z),
-            );
-            context.estimated_surface_heights[2] = surface_height_estimate_sampler.estimate_height(
-                section_coords::section_to_block(x),
-                section_coords::section_to_block(z + 1),
-            );
-            context.estimated_surface_heights[3] = surface_height_estimate_sampler.estimate_height(
-                section_coords::section_to_block(x + 1),
-                section_coords::section_to_block(z + 1),
-            );
+            context.estimated_surface_heights = [
+                surface_height_estimate_sampler.estimate_height(x0, z0),
+                surface_height_estimate_sampler.estimate_height(x0 + 16, z0),
+                surface_height_estimate_sampler.estimate_height(x0, z0 + 16),
+                surface_height_estimate_sampler.estimate_height(x0 + 16, z0 + 16),
+            ];
         }
         let surface = lerp2(
-            ((context.block_pos_x & 15) as f32 / 16.0) as f64,
-            ((context.block_pos_z & 15) as f32 / 16.0) as f64,
-            context.estimated_surface_heights[0] as f64,
-            context.estimated_surface_heights[1] as f64,
-            context.estimated_surface_heights[2] as f64,
-            context.estimated_surface_heights[3] as f64,
+            f64::from(((context.block_pos_x & 15) as f32) / 16.0),
+            f64::from(((context.block_pos_z & 15) as f32) / 16.0),
+            f64::from(context.estimated_surface_heights[0]),
+            f64::from(context.estimated_surface_heights[1]),
+            f64::from(context.estimated_surface_heights[2]),
+            f64::from(context.estimated_surface_heights[3]),
         )
         .floor() as i32;
         context.surface_min_y = surface.saturating_add(context.run_depth) - 8;

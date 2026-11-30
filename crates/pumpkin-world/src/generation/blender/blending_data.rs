@@ -455,6 +455,15 @@ impl OldChunkBlendData {
         self.mask != 0 || self.columns.has_saved_heights()
     }
 
+    /// `getAreaWithOldGeneration()`: block min Y and block height of the old-generation area.
+    #[must_use]
+    pub fn area(&self) -> (i32, i32) {
+        (
+            self.columns.min_section * 16,
+            self.columns.section_count * 16,
+        )
+    }
+
     const fn active(&self, index: usize) -> bool {
         self.mask & (1 << index) != 0
     }

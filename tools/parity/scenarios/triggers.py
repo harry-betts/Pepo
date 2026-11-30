@@ -269,7 +269,7 @@ def register(add_real, ctx):
                     elif ev == "redstone_block":
                         c += ["tick 2", f"setblock {ox + 8} {Y} 3 redstone_block"]
                     elif ev == "zombie_hurt":
-                        c += [ent("zombie", ox + 8.5, 3.5, 0.0, ",NoAI:1b"), "tick 2", f"kill @e[type=zombie,x={ox + 8},y={Y},z=3,distance=..3]"]
+                        c += [ent("zombie", ox + 8.5, 3.5, 0.0, ',NoAI:1b,equipment:{head:{id:"minecraft:stone",count:1}}'), "tick 2", f"kill @e[type=zombie,x={ox + 8},y={Y},z=3,distance=..3]"]
                     elif ev == "tnt":
                         c.append(ent("tnt", ox + 8.5, 3.5, 0.0, ",fuse:200s"))
                     else:

@@ -136,6 +136,12 @@ def extract(version):
             serializers[int(parts[1])] = parts[2].lower()
     assert sorted(serializers) == list(range(len(serializers)))
     registries["entity_data_serializer"] = [serializers[i] for i in range(len(serializers))]
+    # Synched entity data per entity type (read with javap): [declaring class.field, id, serializer] along the class chain.
+    import entity_data  # noqa: PLC0415
+
+    entity_rows = entity_data.entity_data(
+        wire.classpath(version), registries["entity_data_serializer"], set(registries["entity_type"])
+    )
     doc = {
         "version": version,
         "protocol": protocol_of(jar),
@@ -143,6 +149,7 @@ def extract(version):
         "blocks": blocks_of(rep / "blocks.json"),
         "registries": registries,
         "data_registries": data_registries,
+        "entity_data": entity_rows,
     }
     OUT.mkdir(parents=True, exist_ok=True)
     target = OUT / f"{version}.json.gz"

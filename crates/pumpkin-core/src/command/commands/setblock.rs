@@ -48,7 +48,13 @@ impl CommandExecutor for SetBlockExecutor {
         // Vanilla `BlockInput.place`: the state first goes through the neighbours' shape updates (so a wire /
         // fence / pane / stairs set by command connects like a placed one); an air result keeps the input.
         let block_state_id = {
-            let updated = world.update_from_neighbor_shapes(input_state_id, &pos);
+            // `strict` = flags 816 includes UPDATE_KNOWN_SHAPE (16): vanilla `BlockInput.place` then skips
+            // `updateFromNeighbourShapes` entirely (no connection updates, no scheduled ticks of the placed state)
+            let updated = if matches!(mode, Mode::Strict) {
+                input_state_id
+            } else {
+                world.update_from_neighbor_shapes(input_state_id, &pos)
+            };
             let base = if pumpkin_data::block_properties::is_air(updated) {
                 input_state_id
             } else {
@@ -125,9 +131,13 @@ impl CommandExecutor for SetBlockExecutor {
                         .is_some()
                     {
                         // vanilla `Level.destroyBlock`: BLOCK_DESTROY at the block centre, no source entity
-                        world.emit_game_event(
+                        world.emit_game_event_affecting_block(
                             pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
                             pos.to_centered_f64(),
+                            &crate::world::game_event::GameEventContext {
+                                source_entity: None,
+                            },
+                            old_block,
                         );
                     }
                 }
@@ -148,6 +158,7 @@ impl CommandExecutor for SetBlockExecutor {
                 // `updateNeighboursOnBlockSet`; a lone door / bed / tall plant half does not create its partner
                 // (that is `setPlacedBy` of the item), which Pumpkin's `placed` callback does
                 let new_block = Block::from_state_id(block_state_id);
+                let old_state_id = world.get_block_state_id(&pos);
                 world.set_block_state(
                     &pos,
                     block_state_id,
@@ -160,7 +171,7 @@ impl CommandExecutor for SetBlockExecutor {
                             BlockFlags::empty()
                         },
                 );
-                world.update_neighbors_at(&pos, new_block, None);
+                world.update_neighbours_on_block_set(&pos, old_state_id);
                 true
             }
             Mode::Keep => {
@@ -183,6 +194,10 @@ impl CommandExecutor for SetBlockExecutor {
                     BlockFlags::NOTIFY_LISTENERS
                         | BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
                         | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK
+                        // vanilla `SetBlockCommand` strict = `UPDATE_SKIP_ALL_SIDEEFFECTS` (816): includes
+                        // UPDATE_KNOWN_SHAPE (no neighbour shape updates) and SUPPRESS_DROPS
+                        | BlockFlags::UPDATE_KNOWN_SHAPE
+                        | BlockFlags::SKIP_DROPS
                         | BlockFlags::FORCE_STATE,
                 );
                 true

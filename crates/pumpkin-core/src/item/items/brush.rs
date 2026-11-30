@@ -202,7 +202,8 @@ impl ItemBehaviour for BrushItem {
                 &world, &pos, player, face,
             )
         {
-            player.damage_held_item(1);
+            // `hurtAndBreak` inside `onUseTick`: the slot reaches the client at the next tick's broadcast
+            player.damage_held_item_in_entity_tick(1);
         }
     }
 

@@ -7,6 +7,7 @@ use super::memory::{MemoryModuleId, types};
 use super::{BrainTick, VisibilityContext};
 
 pub mod adult;
+pub mod breeze_attack_entity;
 pub mod dummy;
 pub mod frog_attackables;
 pub mod golem;
@@ -43,6 +44,7 @@ pub enum SensorType {
     FoodTemptations,
     FrogTemptations,
     FrogAttackables,
+    BreezeAttackEntity,
     IsInWater,
     NearestAdult,
     NearestBed,
@@ -64,6 +66,7 @@ impl SensorType {
             Self::FoodTemptations => "minecraft:food_temptations",
             Self::FrogTemptations => "minecraft:frog_temptations",
             Self::FrogAttackables => "minecraft:frog_attackables",
+            Self::BreezeAttackEntity => "minecraft:breeze_attack_entity_sensor",
             Self::IsInWater => "minecraft:is_in_water",
             Self::NearestAdult => "minecraft:nearest_adult",
             Self::NearestBed => "minecraft:nearest_bed",
@@ -85,6 +88,7 @@ impl SensorType {
             | Self::FoodTemptations
             | Self::FrogTemptations
             | Self::FrogAttackables
+            | Self::BreezeAttackEntity
             | Self::IsInWater
             | Self::NearestAdult
             | Self::NearestBed
@@ -105,6 +109,7 @@ impl SensorType {
             Self::FoodTemptations => Box::new(tempting::TemptingSensor::for_animal()),
             Self::FrogTemptations => Box::new(tempting::TemptingSensor::for_frog()),
             Self::FrogAttackables => Box::new(frog_attackables::FrogAttackablesSensor),
+            Self::BreezeAttackEntity => Box::new(breeze_attack_entity::BreezeAttackEntitySensor),
             Self::IsInWater => Box::new(is_in_water::IsInWaterSensor),
             Self::NearestAdult => Box::new(adult::AdultSensor),
             Self::NearestBed => Box::<nearest_bed::NearestBedSensor>::default(),

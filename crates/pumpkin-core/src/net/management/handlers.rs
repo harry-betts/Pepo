@@ -182,7 +182,9 @@ async fn execute_method(
                         whitelist_guard
                             .whitelist
                             .push(WhitelistEntry::new(uuid, name));
-                        server.management_hub.broadcast_player_added_to_allowlist(p);
+                        server.management_hub.broadcast_player_added_to_allowlist(
+                            &PlayerDto::new(Some(uuid), p.name.clone()),
+                        );
                     }
                 }
                 whitelist_guard.save();
@@ -202,10 +204,13 @@ async fn execute_method(
                         p.id.is_some_and(|id| e.uuid == id)
                             || p.name.as_ref().is_some_and(|name| &e.name == name)
                     }) {
-                        whitelist_guard.whitelist.remove(pos);
+                        let removed = whitelist_guard.whitelist.remove(pos);
                         server
                             .management_hub
-                            .broadcast_player_removed_from_allowlist(p);
+                            .broadcast_player_removed_from_allowlist(&PlayerDto::new(
+                                Some(removed.uuid),
+                                Some(removed.name),
+                            ));
                     }
                 }
                 whitelist_guard.save();
@@ -308,7 +313,18 @@ async fn execute_method(
                     );
                     ban_guard.banned_players.retain(|b| b.uuid != uuid);
                     ban_guard.banned_players.push(entry);
-                    server.management_hub.broadcast_player_banned(ban);
+                    server
+                        .management_hub
+                        .broadcast_player_banned(&UserBanDto {
+                            player: PlayerDto::new(Some(uuid), ban.player.name.clone()),
+                            reason: ban.reason.clone(),
+                            source: Some(
+                                ban.source
+                                    .clone()
+                                    .unwrap_or_else(|| "Management server".to_string()),
+                            ),
+                            expires: ban.expires.clone(),
+                        });
 
                     for player in server.get_all_players() {
                         if player.gameprofile.id == uuid {
@@ -339,8 +355,13 @@ async fn execute_method(
                         p.id.is_some_and(|id| b.uuid == id)
                             || p.name.as_ref().is_some_and(|name| &b.name == name)
                     }) {
-                        ban_guard.banned_players.remove(pos);
-                        server.management_hub.broadcast_player_unbanned(p);
+                        let removed = ban_guard.banned_players.remove(pos);
+                        server
+                            .management_hub
+                            .broadcast_player_unbanned(&PlayerDto::new(
+                                Some(removed.uuid),
+                                Some(removed.name),
+                            ));
                     }
                 }
                 ban_guard.save();
@@ -483,7 +504,11 @@ async fn execute_method(
                         let dto = IpBanDto {
                             ip: Some(ip.to_string()),
                             reason: ban.reason.clone(),
-                            source: ban.source.clone(),
+                            source: Some(
+                                ban.source
+                                    .clone()
+                                    .unwrap_or_else(|| "Management server".to_string()),
+                            ),
                             expires: ban.expires.clone(),
                         };
                         server.management_hub.broadcast_ip_banned(&dto);
@@ -667,7 +692,11 @@ async fn execute_method(
                     let bypass = op.bypasses_player_limit.unwrap_or(false);
                     op_guard.ops.retain(|o| o.uuid != uuid);
                     op_guard.ops.push(Op::new(uuid, name, level, bypass));
-                    server.management_hub.broadcast_player_oped(op);
+                    server.management_hub.broadcast_player_oped(&OperatorDto {
+                        player: PlayerDto::new(Some(uuid), op.player.name.clone()),
+                        permission_level: Some(level as u8),
+                        bypasses_player_limit: Some(bypass),
+                    });
 
                     for player in server.get_all_players() {
                         if player.gameprofile.id == uuid {
@@ -814,9 +843,8 @@ async fn execute_method(
         }
         "minecraft:server/save" => {
             let _flush: bool = parse_param(params, "flush")?;
-            server.management_hub.broadcast_server_saving();
+            // `save_all` announces saving / saved itself
             let _ = server.save_all().await;
-            server.management_hub.broadcast_server_saved();
             Ok(json!(true))
         }
         "minecraft:server/stop" => {

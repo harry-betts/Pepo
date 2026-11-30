@@ -433,6 +433,12 @@ impl Mob for TurtleEntity {
         if self.is_baby() {
             entity.set_synced_data(pumpkin_data::tracked_data::turtle::DATA_BABY_ID, true);
         }
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::turtle::HAS_EGG, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::turtle::LAYING_EGG, false);
         entity.set_synced_data(pumpkin_data::tracked_data::turtle::HAS_EGG, self.has_egg());
         entity.set_synced_data(
             pumpkin_data::tracked_data::turtle::LAYING_EGG,

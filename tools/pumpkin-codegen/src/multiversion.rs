@@ -28,6 +28,10 @@ pub struct VersionData {
     pub blocks: Vec<BlockRow>,
     pub registries: BTreeMap<String, Vec<String>>,
     pub data_registries: BTreeMap<String, Vec<String>>,
+    /// Entity type -> synched data fields of its class chain: (`Class.FIELD`, id, serializer name), in id order.
+    /// Written by `tools/multiversion/extract.py`; absent in files made before the metadata remap.
+    #[serde(default)]
+    pub entity_data: BTreeMap<String, Vec<(String, u8, String)>>,
 }
 
 /// Packet tables in the order of the generated `PacketTable` enum.
@@ -53,6 +57,14 @@ const PACKET_RENAMES: [(&str, &str, &str, &str); 2] = [
 /// (registry, current name, older name). `color` -> `team_color` happened after 26.2.
 const REGISTRY_RENAMES: [(&str, &str, &str); 1] =
     [("command_argument_type", "team_color", "color")];
+
+/// Entity types an older version may lack, and the type of that version shown instead: (current name,
+/// stand-in name). Both the spawn packet and the synched data indices follow the stand-in.
+const ENTITY_FALLBACKS: [(&str, &str); 3] = [
+    ("poplar_boat", "oak_boat"),
+    ("poplar_chest_boat", "oak_chest_boat"),
+    ("sulfur_cube", "slime"),
+];
 
 /// Registries whose ids appear on the wire and are remapped for older clients.
 const WIRE_REGISTRIES: [&str; 23] = [
@@ -310,6 +322,72 @@ fn item_table(current: &VersionData, old: &VersionData, block_map: &HashMap<Stri
         .collect()
 }
 
+/// Per current entity type id: current synched data index -> this version's index (255 = the client has no such
+/// field). Fields are matched by name along the class chain (classes get renamed and moved between versions, the
+/// field names stay) and must keep their serializer; equal names are paired in order. A type the version lacks
+/// follows its [`ENTITY_FALLBACKS`] stand-in. Empty when nothing changes for that type or no data is known.
+fn entity_data_table(current: &VersionData, old: &VersionData) -> Vec<Vec<u8>> {
+    current.registries["entity_type"]
+        .iter()
+        .map(|ty| {
+            let Some(cur) = current.entity_data.get(ty) else {
+                return Vec::new();
+            };
+            let old_type = if old.entity_data.contains_key(ty) {
+                Some(ty.as_str())
+            } else {
+                ENTITY_FALLBACKS
+                    .iter()
+                    .find(|(name, _)| *name == ty.as_str())
+                    .map(|(_, stand_in)| *stand_in)
+                    .filter(|stand_in| old.entity_data.contains_key(*stand_in))
+            };
+            let Some(old_fields) = old_type.and_then(|t| old.entity_data.get(t)) else {
+                return Vec::new();
+            };
+            let field = |f: &str| f.rsplit('.').next().unwrap_or(f).to_string();
+            let mut by_name: HashMap<String, Vec<(u8, &str)>> = HashMap::new();
+            for (f, id, ser) in old_fields {
+                by_name.entry(field(f)).or_default().push((*id, ser.as_str()));
+            }
+            let len = cur.iter().map(|(_, id, _)| usize::from(*id) + 1).max().unwrap_or(0);
+            let mut table = vec![255u8; len];
+            let mut identity = true;
+            for (f, id, ser) in cur {
+                let mapped = by_name
+                    .get_mut(&field(f))
+                    .and_then(|c| (!c.is_empty()).then(|| c.remove(0)))
+                    .filter(|(_, old_ser)| *old_ser == ser.as_str())
+                    .map_or(255, |(old_id, _)| old_id);
+                identity &= mapped == *id;
+                table[usize::from(*id)] = mapped;
+            }
+            if identity { Vec::new() } else { table }
+        })
+        .collect()
+}
+
+/// (current entity type id, this version's type id shown instead) for the current types the version lacks.
+fn entity_fallbacks(current: &VersionData, old: &VersionData) -> Vec<(u16, i32)> {
+    let cur = &current.registries["entity_type"];
+    let old_ids: HashMap<&str, usize> = old.registries["entity_type"]
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.as_str(), i))
+        .collect();
+    ENTITY_FALLBACKS
+        .iter()
+        .filter_map(|(name, stand_in)| {
+            if old_ids.contains_key(*name) {
+                return None;
+            }
+            let id = cur.iter().position(|n| n.as_str() == *name)?;
+            let old_id = *old_ids.get(*stand_in)?;
+            Some((id as u16, old_id as i32))
+        })
+        .collect()
+}
+
 fn i32_slice(v: &[i32]) -> TokenStream {
     quote! { &[#(#v),*] }
 }
@@ -410,6 +488,13 @@ pub(crate) fn build() -> TokenStream {
         let biome_count = old.data_registries.get("worldgen/biome").map_or(1, Vec::len);
         let biome_bits = bits_for(biome_count);
 
+        let entity_data = entity_data_table(current, old)
+            .into_iter()
+            .map(|t| quote! { &[#(#t),*] });
+        let entity_fallbacks = entity_fallbacks(current, old)
+            .into_iter()
+            .map(|(cur_id, old_id)| quote! { (#cur_id, #old_id) });
+
         let builtin_names = old.registries.keys().map(|n| LitStr::new(n, Span::call_site()));
         version_defs.push(quote! {
             pub static #static_ident: VersionTables = VersionTables {
@@ -426,6 +511,8 @@ pub(crate) fn build() -> TokenStream {
                 data_registries: &[#(#data_lists),*],
                 data_remaps: &[#(#data_remaps),*],
                 builtin_registries: &[#(#builtin_names),*],
+                entity_data: &[#(#entity_data),*],
+                entity_fallbacks: &[#(#entity_fallbacks),*],
             };
         });
         match_arms.push(quote! { #ident => Some(&#static_ident), });
@@ -468,6 +555,11 @@ pub(crate) fn build() -> TokenStream {
             pub data_remaps: &'static [(&'static str, &'static [i32])],
             /// Names of this version's built-in registries.
             pub builtin_registries: &'static [&'static str],
+            /// Per current entity type id: current synched data index -> this version's index (255 = the client
+            /// has no such field on that type). An empty row means the indices are the same.
+            pub entity_data: &'static [&'static [u8]],
+            /// (current entity type id, this version's type id shown instead) for the types it lacks.
+            pub entity_fallbacks: &'static [(u16, i32)],
         }
 
         impl VersionTables {
@@ -500,6 +592,32 @@ pub(crate) fn build() -> TokenStream {
                     }
                     Err(_) => -1,
                 }
+            }
+
+            /// This version's synched data index for a current index of an entity type, `None` when the client
+            /// has no such field on that type. Unchanged for an unknown type (`u16::MAX`).
+            #[must_use]
+            #[inline]
+            pub fn entity_data_index(&self, entity_type: u16, index: u8) -> Option<u8> {
+                let table = self.entity_data.get(usize::from(entity_type)).copied().unwrap_or(&[]);
+                if table.is_empty() {
+                    return Some(index);
+                }
+                table.get(usize::from(index)).copied().filter(|&i| i != 255)
+            }
+
+            /// This version's entity type id for a current one: the type itself, else the stand-in it shows
+            /// instead (a slime for a sulfur cube), else -1 (the entity is not sent).
+            #[must_use]
+            pub fn entity_type_id(&self, id: i32) -> i32 {
+                let mapped = self.registry_id("entity_type", id);
+                if mapped >= 0 {
+                    return mapped;
+                }
+                self.entity_fallbacks
+                    .iter()
+                    .find(|(current, _)| i32::from(*current) == id)
+                    .map_or(-1, |(_, old)| *old)
             }
 
             /// Whether this version has a built-in registry of that name.

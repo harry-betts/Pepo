@@ -83,8 +83,18 @@ public class SpawnRulesOracle {
     static void waitLight() throws Exception {
         ThreadedLevelLightEngine le = (ThreadedLevelLightEngine) level.getLightEngine();
         for (int i = 0; i < 2; i++) {
-            srv.submit(() -> { le.tryScheduleUpdate(); return null; }).join();
-            for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) le.waitForPendingTasks(cx, cz).join();
+            srv.submit(() -> { le.tryScheduleUpdate(); return null; }).get(60, java.util.concurrent.TimeUnit.SECONDS);
+            for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) {
+                // the frozen server never ticks, so nothing schedules the light executor for the queued marker task:
+                // keep scheduling it until the marker future completes (a plain join() hung forever here)
+                java.util.concurrent.CompletableFuture<?> f = le.waitForPendingTasks(cx, cz);
+                long end = System.currentTimeMillis() + 60000;
+                while (!f.isDone()) {
+                    if (System.currentTimeMillis() > end) throw new IllegalStateException("light engine wait timed out at chunk " + cx + "," + cz);
+                    srv.submit(() -> { le.tryScheduleUpdate(); return null; }).get(60, java.util.concurrent.TimeUnit.SECONDS);
+                    try { f.get(20, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.TimeoutException e) { }
+                }
+            }
         }
     }
 
@@ -349,6 +359,18 @@ public class SpawnRulesOracle {
 
     public static void main(String[] a) throws Exception {
         List<String> script = Files.readAllLines(Path.of(a[0]));
+        final long limitMs = Long.parseLong(System.getenv().getOrDefault("PARITY_ORACLE_TIMEOUT_S", "3000")) * 1000L;
+        Thread dog = new Thread(() -> {
+            try { Thread.sleep(limitMs); } catch (InterruptedException e) { return; }
+            System.err.println("SpawnRulesOracle watchdog: hard timeout, thread dump follows");
+            Thread.getAllStackTraces().forEach((t, st) -> {
+                System.err.println("\"" + t.getName() + "\"");
+                for (StackTraceElement e : st) System.err.println("\tat " + e);
+            });
+            Runtime.getRuntime().halt(3);
+        }, "oracle-watchdog");
+        dog.setDaemon(true);
+        dog.start();
         Thread launcher = new Thread(() -> {
             try {
                 net.minecraft.server.Main.main(new String[] {"--nogui"});

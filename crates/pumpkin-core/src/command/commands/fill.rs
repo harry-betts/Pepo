@@ -332,6 +332,10 @@ fn fill_blocks(
 
     // Vanilla runs onPlace for every placed block unless strict sets UPDATE_SKIP_ON_PLACE.
     if !strict {
+        let neighbour_updates = changed_positions
+            .iter()
+            .map(|&(pos, old_id, _)| (pos, old_id))
+            .collect::<Vec<_>>();
         for (pos, old_id, new_id) in changed_positions {
             let new_block = Block::from_state_id(new_id);
             if Block::from_state_id(old_id) != new_block
@@ -372,6 +376,10 @@ fn fill_blocks(
                     BlockFlags::NOTIFY_LISTENERS,
                 );
             }
+        }
+        // vanilla `FillCommand`: once every position is placed, `updateNeighboursOnBlockSet` runs for each changed one
+        for (pos, old_id) in neighbour_updates {
+            world.update_neighbours_on_block_set(&pos, old_id);
         }
     }
     // block changes are sent at the end of the tick (batched per section), not per command

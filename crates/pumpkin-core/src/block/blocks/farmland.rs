@@ -4,7 +4,10 @@ use crate::block::{
     BlockBehaviour, CanPlaceAtArgs, GetStateForNeighborUpdateArgs, OnLandedUponArgs, OnPlaceArgs,
     OnScheduledTickArgs, PathComputationType, RandomTickArgs,
 };
+use crate::entity::EntityBase;
 use crate::world::World;
+use crate::world::game_event::GameEventContext;
+use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::block_properties::FarmlandLikeProperties;
 use pumpkin_data::tag;
 use pumpkin_data::tag::Taggable;
@@ -26,11 +29,7 @@ impl BlockBehaviour for FarmlandBlock {
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
         // TODO: push up entities
         if !can_place_at(args.world.as_ref(), args.position) {
-            args.world.set_block_state(
-                args.position,
-                Block::DIRT.default_state.id,
-                BlockFlags::NOTIFY_ALL,
-            );
+            turn_to_dirt(args.world, args.position, None);
         }
     }
 
@@ -76,11 +75,7 @@ impl BlockBehaviour for FarmlandBlock {
                 );
                 let dim = entity.entity_dimension.load();
                 if can_trample && dim.width * dim.width * dim.height > 0.512 {
-                    args.world.set_block_state(
-                        &pos,
-                        Block::DIRT.default_state.id,
-                        BlockFlags::NOTIFY_ALL,
-                    );
+                    turn_to_dirt(args.world, &pos, Some(args.entity));
                 }
             }
             living.handle_fall_damage(args.entity, args.fall_distance, 1.0);
@@ -122,11 +117,7 @@ impl BlockBehaviour for FarmlandBlock {
                 .has_tag(&tag::Block::MINECRAFT_MAINTAINS_FARMLAND)
             {
                 //TODO push entities up
-                args.world.set_block_state(
-                    args.position,
-                    Block::DIRT.default_state.id,
-                    BlockFlags::NOTIFY_ALL,
-                );
+                turn_to_dirt(args.world, args.position, None);
             }
         } else {
             let mut new_moisture = (props.moisture as i32 - 1).clamp(0, 7);
@@ -155,6 +146,19 @@ impl BlockBehaviour for FarmlandBlock {
     fn is_pathfindable(&self, _state: &BlockState, _computation_type: PathComputationType) -> bool {
         false
     }
+}
+
+/// Vanilla `FarmlandBlock.turnToDirt`: the dirt block, then `gameEvent(entity, BLOCK_CHANGE, pos)` (sculk sensors hear a
+/// trampled or dried out field).
+fn turn_to_dirt(world: &Arc<World>, pos: &BlockPos, entity: Option<&dyn EntityBase>) {
+    world.set_block_state(pos, Block::DIRT.default_state.id, BlockFlags::NOTIFY_ALL);
+    world.emit_game_event_with_context(
+        GameEvent::BlockChange.name(),
+        pos.to_centered_f64(),
+        &GameEventContext {
+            source_entity: entity,
+        },
+    );
 }
 
 fn can_place_at(world: &dyn BlockAccessor, block_pos: &BlockPos) -> bool {

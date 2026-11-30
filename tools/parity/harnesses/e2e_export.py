@@ -10,7 +10,11 @@ Checks (counted as cases; a mismatch is a failed expectation):
                  error counts as a mismatch).
   (c) no rewrite after `save-all flush` + `stop`, the block states of the loaded full chunks in vanilla's region files equal the
                  Pumpkin region files they came from (vanilla must not regenerate or alter them; one case per chunk).
-Not covered (open in E2EX-06): N hours of simulation compared on both servers, entities/block entities after the move.
+  (d) entities and block entities (L3, `E2E_EXPORT_EXT=0` skips (d) and (e)): before the save the Pumpkin server builds a fixture (chests, barrel,
+      trapped chest, brewing stand, decorated pot, banner, villager with offers, cat, iron golem, cow, sheep, wolf, horse, armor stand, item
+      frame, all NoAI); after the export both servers read the same blocks/entities back through `data get` (`e2e_import.run_extended`).
+  (e) simulation (L3): both servers then simulate the world for `E2E_IMPORT_SIM_TICKS` ticks (default 72000 = one game hour), and entity counts,
+      stable block entities, the clock and the saved region files are compared (tolerances: `e2e_import._is_sim_diff`, `_is_dynamic_diff`).
 
 Run: python3 tools/parity/parity.py e2e_export      Env: PUMPKIN_BIN, PARITY_XMX, E2E_EXPORT_KEEP=1 (keep scratch dirs).
 Scratch: .local/parity/worlds/export-pump, export-van; result .local/parity/e2e_export/last.json
@@ -36,6 +40,32 @@ RECT = [(-R * 16, -R * 16, R * 16 + 15, R * 16 + 15)]
 BAD_VANILLA = re.compile(r"corrupt|Failed to (?:read|load|save)|Couldn't (?:read|load)|Exception|\bERROR\b|Unable to read|Could not (?:read|load)", re.I)
 
 
+EXT = os.environ.get("E2E_EXPORT_EXT", "1") != "0"
+FIXTURE = [
+    "fill 0 199 0 14 199 14 stone",
+    'setblock 1 200 1 chest{Items:[{Slot:0b,id:"minecraft:diamond",count:3},{Slot:5b,id:"minecraft:bread",count:7}]}',
+    'setblock 3 200 1 barrel{Items:[{Slot:1b,id:"minecraft:apple",count:2}]}',
+    'setblock 5 200 1 trapped_chest{Items:[{Slot:2b,id:"minecraft:iron_ingot",count:9}]}',
+    'setblock 7 200 1 brewing_stand{BrewTime:0s,Fuel:0b,Items:[{Slot:3b,id:"minecraft:nether_wart",count:1}]}',
+    "setblock 9 200 1 decorated_pot",
+    "setblock 11 200 1 white_banner[rotation=4]",
+    "setblock 13 200 1 hopper",
+]
+_NB = "NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b"
+FIXTURE_ENTITIES = [
+    "summon villager 1.5 200 5.5 {" + _NB + ',VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Xp:7,'
+    'Offers:{Recipes:[{buy:{id:"minecraft:wheat",count:20},sell:{id:"minecraft:emerald",count:1},maxUses:16,uses:2,xp:2,priceMultiplier:0.05f,demand:0,specialPrice:0}]}}',
+    "summon cat 3.5 200 5.5 {" + _NB + ',variant:"minecraft:tabby",CollarColor:3b}',
+    "summon iron_golem 5.5 200 5.5 {" + _NB + ",PlayerCreated:1b}",
+    "summon cow 7.5 200 5.5 {" + _NB + ",Age:-12000}",
+    "summon sheep 9.5 200 5.5 {" + _NB + ",Color:5b}",
+    "summon wolf 11.5 200 5.5 {" + _NB + ",CollarColor:1b}",
+    "summon horse 13.5 200 5.5 {" + _NB + ",Tame:1b,Variant:257}",
+    "summon armor_stand 2.5 200 9.5 {" + _NB + ',Tags:["l2x"],ShowArms:1b}',
+    'summon item_frame 4.5 200 9.5 {Facing:1b,Item:{id:"minecraft:apple",count:1}}',
+]
+
+
 def run(lab, fresh=False, show=8):
     import perf
     perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
@@ -57,6 +87,11 @@ def run(lab, fresh=False, show=8):
     try:
         ps.ready(timeout=240)
         report["pumpkin_forceload"] = ei.forceload(ps, RECT, 300)
+        if EXT:
+            for c in FIXTURE + FIXTURE_ENTITIES:
+                ps.cmd(c)
+                time.sleep(0.15)
+            time.sleep(2)
         time.sleep(3)
         ei.drain(ps)
         ps.cmd("save-all")
@@ -124,6 +159,11 @@ def run(lab, fresh=False, show=8):
     for d in detail[:show]:
         print(f"    {d[:700]}".replace("Pumpkin region", "vanilla region"))
     report["region_diffs"] = detail
+    if EXT:
+        c2, m2, rep = ei.run_extended(perf, lab, anvil, world, RECT, chunks, cand, wroot, show)
+        cases += c2
+        mism += m2
+        report["ext_report"] = rep
     report["time_s"] = int(time.time() - t0)
     (out / "last.json").write_text(json.dumps(report, indent=1, default=str))
     if not os.environ.get("E2E_EXPORT_KEEP"):

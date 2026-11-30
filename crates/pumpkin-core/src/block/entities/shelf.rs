@@ -128,6 +128,21 @@ impl ShelfBlockEntity {
     }
 }
 
+impl ShelfBlockEntity {
+    /// Vanilla `ShelfBlockEntity.swapItemNoUpdate`: replaces the slot and hands back what was in it. The caller
+    /// finishes with the block entity update and the game event (`setChanged(Holder)`).
+    pub fn swap_item_no_update(&self, slot: usize, stack: ItemStack) -> ItemStack {
+        let mut items = self
+            .items
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let old = std::mem::replace(&mut items[slot], stack);
+        self.dirty.store(true, Ordering::Relaxed);
+        self.comparator_dirty.store(true, Ordering::Relaxed);
+        old
+    }
+}
+
 impl Inventory for ShelfBlockEntity {
     fn size(&self) -> usize {
         Self::INVENTORY_SIZE

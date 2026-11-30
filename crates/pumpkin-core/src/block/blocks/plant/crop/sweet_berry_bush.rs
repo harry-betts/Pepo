@@ -98,6 +98,14 @@ impl BlockBehaviour for SweetBerryBushBlock {
                     props.to_state_id(&Block::SWEET_BERRY_BUSH),
                     BlockFlags::NOTIFY_LISTENERS,
                 );
+                // vanilla `useWithoutItem`: `BLOCK_CHANGE` with the player as the source
+                args.world.emit_game_event_with_context(
+                    pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                    args.position.to_centered_f64(),
+                    &crate::world::game_event::GameEventContext {
+                        source_entity: Some(args.player.as_ref()),
+                    },
+                );
                 BlockActionResult::SuccessServer
             }
             _ => BlockActionResult::Pass,
@@ -167,6 +175,16 @@ impl BlockBehaviour for SweetBerryBushBlock {
         if <Self as CropBlockBase>::get_age(self, state, block) < 3 && args.world.random_int(5) == 0
         {
             <Self as CropBlockBase>::random_tick(self, args.world, args.position);
+            // vanilla `randomTick`: `BLOCK_CHANGE` after a growth step
+            let (new_block, new_state) = args.world.get_block_and_state_id(args.position);
+            if <Self as CropBlockBase>::get_age(self, new_state, new_block)
+                > <Self as CropBlockBase>::get_age(self, state, block)
+            {
+                args.world.emit_game_event(
+                    pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                    args.position.to_centered_f64(),
+                );
+            }
         }
     }
 }

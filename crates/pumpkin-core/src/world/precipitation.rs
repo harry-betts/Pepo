@@ -54,7 +54,12 @@ impl World {
         }
         let block = self.get_block(pos);
         // a still-or-flowing water *block* (not waterlogged), surrounded check: not all four sides water
-        if block != &Block::WATER || !self.is_water_at(pos) {
+        // vanilla `fluidState.is(Fluids.WATER)` is the still fluid type only: flowing water never freezes
+        let (fluid, fluid_state) = self.get_fluid_and_fluid_state(pos);
+        if block != &Block::WATER
+            || !fluid.matches_type(&Fluid::WATER)
+            || !fluid_state.is_source
+        {
             return false;
         }
         !(self.is_water_at(&pos.west())
@@ -139,6 +144,7 @@ impl World {
                     Precipitation::None => return,
                 };
                 self.set_block_state(pos, new, BlockFlags::NOTIFY_ALL);
+                self.emit_cauldron_block_change(pos);
             }
         } else if block == &Block::WATER_CAULDRON || block == &Block::POWDER_SNOW_CAULDRON {
             let own = if block == &Block::WATER_CAULDRON {
@@ -157,8 +163,18 @@ impl World {
                     .from_properties(&[pumpkin_data::Property::Level(level + 1)])
                     .to_state_id(block);
                 self.set_block_state(pos, new_state, BlockFlags::NOTIFY_ALL);
+                self.emit_cauldron_block_change(pos);
             }
         }
+    }
+
+    /// Vanilla `(Layered)CauldronBlock.handlePrecipitation` / `receiveStalactiteDrip`: after the new state,
+    /// `gameEvent(BLOCK_CHANGE, pos, Context.of(newState))` (no source entity).
+    pub(crate) fn emit_cauldron_block_change(&self, pos: &BlockPos) {
+        self.emit_game_event(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            pos.to_centered_f64(),
+        );
     }
 
     /// `CauldronBlock.shouldHandlePrecipitation`: rain fills with 5%, snow with 10% (one world-stream float).

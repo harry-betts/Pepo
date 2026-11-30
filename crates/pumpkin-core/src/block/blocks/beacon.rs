@@ -24,7 +24,14 @@ impl ScreenHandlerFactory for BeaconScreenFactory {
         player_inventory: &Arc<PlayerInventory>,
         _player: &dyn InventoryPlayer,
     ) -> Option<SharedScreenHandler> {
-        let concrete_handler = create_beacon_handler(sync_id, player_inventory, self.0.clone());
+        let concrete_handler = create_beacon_handler(
+            sync_id,
+            player_inventory,
+            self.0.clone(),
+            Arc::new(crate::net::java::play::set_beacon::BeaconMenuData(
+                self.0.clone(),
+            )),
+        );
         let concrete_arc = Arc::new(Mutex::new(concrete_handler));
 
         Some(concrete_arc as SharedScreenHandler)

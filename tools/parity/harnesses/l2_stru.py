@@ -119,9 +119,13 @@ def run(lab_, fresh=False, show=8):
                     a, b = vch[k][1], pch[k][1]
                     ha.append(_sha(a))
                     hb.append(_sha(b))
-                    for x, y in zip(a, b):
+                    for i, (x, y) in enumerate(zip(a, b)):
                         if x != y:
                             diffs += 1
+                            if os.environ.get("L2_STRU_POS"):          # triage aid: world position of every differing block
+                                iy, rem = divmod(i, 256)
+                                iz, ix = divmod(rem, 16)
+                                print(f"        at ({k[0] * 16 + ix},{-64 + iy},{k[1] * 16 + iz}) vanilla={x} pumpkin={y}")
                             nx, ny = x.split('[')[0], y.split('[')[0]
                             pairs[(x, y) if nx == ny else (nx, ny)] += 1      # same block, other properties: show the states
             if diffs:

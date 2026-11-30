@@ -883,12 +883,13 @@ impl BlockRegistry {
             );
         }
         // Vanilla `BlockItem.place`: `gameEvent(player, BLOCK_PLACE, pos)`.
-        world.emit_game_event_with_context(
+        world.emit_game_event_affecting_block(
             pumpkin_data::game_event::GameEvent::BlockPlace.name(),
             final_block_pos.to_centered_f64(),
             &crate::world::game_event::GameEventContext {
                 source_entity: Some(player.as_ref()),
             },
+            placed_block,
         );
 
         world.play_bedrock_level_sound(

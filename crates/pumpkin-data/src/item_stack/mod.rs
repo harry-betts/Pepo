@@ -281,6 +281,16 @@ impl ItemStack {
     }
 
     pub fn remove_data_component(&mut self, to_remove_id: DataComponent) {
+        // Vanilla `PatchedDataComponentMap.remove` records a removal only when the prototype has the component.
+        if !self
+            .item
+            .components
+            .iter()
+            .any(|(id, _)| *id == to_remove_id)
+        {
+            self.patch.retain(|(patch_id, _)| *patch_id != to_remove_id);
+            return;
+        }
         if let Some((_, c)) = self.patch.iter_mut().find(|(id, _)| *id == to_remove_id) {
             *c = None;
         } else {

@@ -330,8 +330,10 @@ impl ChargeCursor {
         if self.charge == 0 {
             // On discharge only sculk veins remove faces; every other
             // block type is a no-op.
-            if current_id == BlockId::SCULK_VEIN {
-                VeinRules::on_discharged(level, self.pos);
+            if current_id == BlockId::SCULK_VEIN
+                && let Some(stale) = current_state
+            {
+                VeinRules::on_discharged_with_state(level, self.pos, stale);
             }
             return;
         }
@@ -345,13 +347,17 @@ impl ChargeCursor {
             random,
             config.is_world_generation,
         ) {
-            if current_id == BlockId::SCULK_VEIN {
-                VeinRules::on_discharged(level, self.pos);
+            if current_id == BlockId::SCULK_VEIN
+                && let Some(stale) = current_state
+            {
+                VeinRules::on_discharged_with_state(level, self.pos, stale);
             }
             self.pos = new_pos;
         } else if config.is_world_generation {
-            if current_id == BlockId::SCULK_VEIN {
-                VeinRules::on_discharged(level, self.pos);
+            if current_id == BlockId::SCULK_VEIN
+                && let Some(stale) = current_state
+            {
+                VeinRules::on_discharged_with_state(level, self.pos, stale);
             }
             self.charge = 0;
             return;

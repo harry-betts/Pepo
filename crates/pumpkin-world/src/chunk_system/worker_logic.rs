@@ -285,11 +285,26 @@ pub fn run_generation(
     };
     // Run generation with panic catching
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        // Old-terrain blending (vanilla `Blender.of`): only the Biomes and Noise stages consume it.
-        if matches!(stage, StagedChunkEnum::Biomes | StagedChunkEnum::Noise) {
+        // Old-terrain blending (vanilla `Blender.of`): consumed by the Biomes and Noise stages, and (through the
+        // shared noise chunk) by the surface and carver steps of the same chunk. Surface / Carvers only read
+        // the old-chunk probes the Noise stage already cached.
+        if matches!(
+            stage,
+            StagedChunkEnum::Biomes
+                | StagedChunkEnum::Noise
+                | StagedChunkEnum::Surface
+                | StagedChunkEnum::Carvers
+        ) {
             let mid = ((cache.size * cache.size) >> 1) as usize;
             if let Some(Chunk::Proto(proto)) = cache.chunks.get_mut(mid) {
-                proto.blender = super::blending::blender_for(level, pos);
+                let late = matches!(stage, StagedChunkEnum::Surface | StagedChunkEnum::Carvers);
+                // Zero cost for the common case: the Noise stage already found no old chunk nearby.
+                if !(late && proto.no_old_neighbours) {
+                    proto.blender = super::blending::blender_for(level, pos);
+                    if stage == StagedChunkEnum::Noise {
+                        proto.no_old_neighbours = proto.blender.is_none();
+                    }
+                }
             }
         }
         cache.advance(

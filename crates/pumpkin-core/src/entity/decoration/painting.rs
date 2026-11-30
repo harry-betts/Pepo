@@ -234,7 +234,8 @@ impl PaintingEntity {
         let world = entity.world.load();
         world.play_sound(
             Sound::EntityPaintingBreak,
-            SoundCategory::Blocks,
+            // `Entity.playSound` uses the entity's sound source (neutral)
+            SoundCategory::Neutral,
             &entity.pos.load(),
         );
 

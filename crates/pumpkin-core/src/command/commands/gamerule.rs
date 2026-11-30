@@ -66,6 +66,13 @@ impl CommandExecutor for SetIntExecutor {
         }
 
         context.server().level_info.store(Arc::new(new_info));
+        context.server().management_hub.broadcast_gamerule_changed(
+            &crate::net::management::dto::TypedGameRule {
+                key: format!("minecraft:{}", self.0),
+                type_name: "integer".to_string(),
+                value: serde_json::json!(arg_value),
+            },
+        );
 
         let value_component = TextComponent::text(arg_value.to_string());
         context.source.send_feedback(
@@ -100,6 +107,21 @@ impl CommandExecutor for SetBoolExecutor {
         }
 
         context.server().level_info.store(Arc::new(new_info));
+        context.server().management_hub.broadcast_gamerule_changed(
+            &crate::net::management::dto::TypedGameRule {
+                key: format!("minecraft:{}", self.0),
+                type_name: "boolean".to_string(),
+                value: serde_json::json!(arg_value),
+            },
+        );
+
+        // Vanilla `MinecraftServer.onGameRuleChanged` for `locator_bar`: on, every player of the level is added to the
+        // waypoint manager again; off, all connections are broken (untrack packets).
+        if self.0 == GameRule::LocatorBar {
+            for world in context.server().worlds.load().iter() {
+                world.on_locator_bar_changed(arg_value);
+            }
+        }
 
         if self.0 == GameRule::SpectatorsGenerateChunks {
             let server = context.server();

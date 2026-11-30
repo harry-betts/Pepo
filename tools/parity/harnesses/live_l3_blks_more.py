@@ -447,7 +447,7 @@ def blks06_hives(S):
     # confirmed (a use at tick 3 after a 6 block move was refused there, the bot was still at its spawn)
     plan = [(7, 0, -6), (10, 0, 0), (13, 1, -3), (16, 1, 3), (19, 1, 6), (22, 0, 6)]
     for t, slot, x in plan:
-        stand(S, bot, t - 2, x + 0.5, 1.0)
+        stand(S, bot, t - 2, x + 0.5, -1.0)  # 4 blocks away: the honeycomb must not reach the pickup range
         S.at(t - 1, lambda T, slot=slot: T.bot(bot).hotbar(slot))
         use_on(S, bot, t, x, 0, 3, 3)
     # honeycomb: the total number of items (the stacks merge and scatter at random, D1), not the number of item entities

@@ -37,6 +37,11 @@ impl JukeboxBlock {
             new_state.to_state_id(block),
             BlockFlags::NOTIFY_ALL,
         );
+        // vanilla `notifyItemChangedInJukebox`: `BLOCK_CHANGE` with the new state whenever the record changes
+        world.emit_game_event(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            position.to_centered_f64(),
+        );
     }
 
     /// Drops the record from the jukebox - matches vanilla's `JukeboxBlockEntity.dropRecord()`
@@ -155,7 +160,14 @@ impl BlockBehaviour for JukeboxBlock {
             1,
         );
 
-        // TODO: world.emitGameEvent(GameEvent.BLOCK_CHANGE, pos, ...)
+        // vanilla `JukeboxPlayable.tryInsertIntoJukebox`: a second `BLOCK_CHANGE` with the player as the source
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            args.position.to_centered_f64(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(args.player.as_ref()),
+            },
+        );
 
         BlockActionResult::Success
     }

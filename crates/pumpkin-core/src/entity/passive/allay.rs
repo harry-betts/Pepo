@@ -650,6 +650,13 @@ impl Mob for AllayEntity {
 
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
+        // vanilla `defineSynchedData`: not dancing, can duplicate (only values that differ from these are sent)
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::allay::DATA_DANCING, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::allay::DATA_CAN_DUPLICATE, true);
         entity.set_synced_data(
             pumpkin_data::tracked_data::allay::DATA_DANCING,
             self.is_dancing(),

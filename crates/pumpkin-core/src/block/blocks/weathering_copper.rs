@@ -900,7 +900,12 @@ impl CopperGolemStatueBlock {
         }
     }
 
-    fn update_pose(world: &Arc<World>, block: &Block, pos: &BlockPos) {
+    fn update_pose(
+        world: &Arc<World>,
+        block: &Block,
+        pos: &BlockPos,
+        player: &dyn crate::entity::EntityBase,
+    ) {
         let state_id = world.get_block_state_id(pos);
         let mut props = CopperGolemStatueLikeProperties::from_state_id(state_id);
         props.copper_golem_pose = Self::next_pose(props.copper_golem_pose);
@@ -909,6 +914,14 @@ impl CopperGolemStatueBlock {
             Sound::EntityCopperGolemBecomeStatue,
             SoundCategory::Blocks,
             &pos.to_f64(),
+        );
+        // vanilla `updatePose`: `BLOCK_CHANGE` with the player as the source
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            pos.to_centered_f64(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(player),
+            },
         );
         world.update_neighbour_for_output_signal(pos, block);
     }
@@ -1013,7 +1026,7 @@ impl BlockBehaviour for CopperGolemStatueBlock {
     }
 
     fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
-        Self::update_pose(args.world, args.block, args.position);
+        Self::update_pose(args.world, args.block, args.position, args.player.as_ref());
         BlockActionResult::Success
     }
 

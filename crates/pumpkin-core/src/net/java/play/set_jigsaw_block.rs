@@ -43,7 +43,12 @@ impl JavaClient {
                 .joint
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                JigsawJointType::from_str(jigsaw.joint);
+                // vanilla `ServerboundSetJigsawBlockPacket`: `JointType.byName(..).orElse(ALIGNED)`
+                if jigsaw.joint == "rollable" {
+                    JigsawJointType::Rollable
+                } else {
+                    JigsawJointType::Aligned
+                };
             jigsaw_block
                 .selection_priority
                 .store(jigsaw.selection_priority.0, Ordering::SeqCst);

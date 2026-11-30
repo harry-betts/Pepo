@@ -1395,6 +1395,10 @@ impl NeutralMob for BeeEntity {
         true
     }
 
+    fn anger_end_time_tracked(&self) -> Option<pumpkin_data::tracked_data::TrackedData> {
+        Some(pumpkin_data::tracked_data::bee::DATA_ANGER_END_TIME)
+    }
+
     fn get_neutral_data(&self) -> &NeutralData {
         &self.neutral_data
     }
@@ -1590,6 +1594,7 @@ impl Mob for BeeEntity {
             pumpkin_data::tracked_data::bee::DATA_FLAGS_ID,
             self.flags.load(Ordering::Relaxed) as i8,
         );
+        self.init_anger_end_time_data();
     }
 
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {

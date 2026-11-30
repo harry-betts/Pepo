@@ -21,6 +21,7 @@ fn create_copy_on_click_text(content: String) -> TextComponent {
         translation::bedrock::COMMANDS_SEED_SUCCESS,
         [TextComponent::wrap_in_square_brackets(
             TextComponent::text(content.clone())
+                .insertion(content.clone())
                 .hover_event(HoverEvent::show_text(TextComponent::translate_cross(
                     translation::java::CHAT_COPY_CLICK,
                     translation::java::CHAT_COPY_CLICK,

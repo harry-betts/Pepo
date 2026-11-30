@@ -61,8 +61,22 @@ impl JavaClient {
                 // Remove 1 item from payment slot
                 beacon_entity.remove_stack_specific(0, 1);
                 beacon_entity.mark_dirty();
-
-                screen_handler.sync_state();
+                // vanilla `BeaconBlockEntity` data slot 1 setter: `block.beacon.power_select` while a beam is active
+                if !beacon_entity
+                    .beam_sections
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .is_empty()
+                {
+                    let world = player.world();
+                    world.play_sound(
+                        pumpkin_data::sound::Sound::BlockBeaconPowerSelect,
+                        pumpkin_data::sound::SoundCategory::Blocks,
+                        &beacon_entity.position.to_centered_f64(),
+                    );
+                }
+                // vanilla sends nothing here: the menu's per tick `broadcastChanges` carries the changed data slot and
+                // the emptied payment slot
 
                 info!(
                     "Player {} updated beacon effects: primary {:?}, secondary {:?}",
@@ -86,5 +100,28 @@ impl JavaClient {
                 &[],
             ));
         }
+    }
+}
+
+/// The `ContainerData` of the vanilla `BeaconMenu` (levels, primary power, secondary power), read from the beacon block
+/// entity that backs the menu's payment slot.
+pub struct BeaconMenuData(pub Arc<dyn Inventory>);
+
+impl pumpkin_inventory::PropertyDelegate for BeaconMenuData {
+    fn get_property(&self, index: i32) -> i32 {
+        self.0
+            .as_any()
+            .downcast_ref::<BeaconBlockEntity>()
+            .map_or(0, |beacon| beacon.get_data(index as usize))
+    }
+
+    fn set_property(&self, index: i32, value: i32) {
+        if let Some(beacon) = self.0.as_any().downcast_ref::<BeaconBlockEntity>() {
+            beacon.set_data(index as usize, value);
+        }
+    }
+
+    fn get_properties_size(&self) -> i32 {
+        3
     }
 }

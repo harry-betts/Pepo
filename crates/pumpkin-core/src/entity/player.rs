@@ -1653,6 +1653,16 @@ impl Player {
             return;
         };
         let victim_entity = victim.get_entity();
+        let victim_type = victim_entity.entity_type.id;
+        if victim_type == EntityType::ITEM_FRAME.id
+            || victim_type == EntityType::GLOW_ITEM_FRAME.id
+            || victim_type == EntityType::PAINTING.id
+        {
+            // vanilla `Player.attack`: `HangingEntity.skipAttackInteraction` only `hurt(playerAttack(player), 0)`: no attack sound, no
+            // cooldown reset, no durability
+            victim.damage_with_context(victim.as_ref(), 0.0, DamageType::PLAYER_ATTACK, None, Some(self), Some(self));
+            return;
+        }
         let attacker_entity = &self.living_entity.entity;
         let config = &server.advanced_config.pvp;
 
@@ -2134,6 +2144,18 @@ impl Player {
         }
     }
 
+    /// Broadcasts only the equipment behind a hand slot change; the owner's menu is resynced afterwards by
+    /// `sendAllDataToRemote` at the end of the use (no `set_player_inventory` / `container_set_slot`).
+    pub fn sync_hand_equipment_only(&self, slot_index: usize, stack: ItemStack) {
+        if slot_index == self.inventory.get_selected_slot() as usize {
+            self.living_entity
+                .send_equipment_changes(&[(EquipmentSlot::MAIN_HAND, stack)]);
+        } else if slot_index == PlayerInventory::OFF_HAND_SLOT {
+            self.living_entity
+                .send_equipment_changes(&[(EquipmentSlot::OFF_HAND, stack)]);
+        }
+    }
+
     /// Damages a stack through the player's item events; the caller handles inventory and break updates.
     pub fn damage_item_stack(&self, stack: &mut ItemStack, amount: i32) -> DamageResult {
         if matches!(
@@ -2212,6 +2234,16 @@ impl Player {
     /// Applies `amount` durability damage to the item in `slot`.
     /// Broadcasts an [`EntityStatus`] break event and syncs the slot if the item is destroyed.
     pub fn damage_item_in_slot(&self, slot: &EquipmentSlot, amount: i32) -> bool {
+        self.damage_item_in_slot_sync(slot, amount, true)
+    }
+
+    /// `damage_item_in_slot` for durability lost inside the entity tick (`Item.onUseTick`, e.g. the brush): vanilla's
+    /// `containerMenu.broadcastChanges` runs at the start of the next tick, so the slot packet is not sent now.
+    pub fn damage_held_item_in_entity_tick(&self, amount: i32) -> bool {
+        self.damage_item_in_slot_sync(&EquipmentSlot::MAIN_HAND, amount, false)
+    }
+
+    fn damage_item_in_slot_sync(&self, slot: &EquipmentSlot, amount: i32, sync_now: bool) -> bool {
         let Some(slot_index) = self.inventory.equipment_slot_index(slot) else {
             return false;
         };
@@ -2244,11 +2276,13 @@ impl Player {
                 );
             }
 
-            self.try_send_slot_set_packet(&CSetPlayerInventory::new(
-                (slot_index as i32).into(),
-                &ItemStackSerializer::from(updated_stack.clone()),
-            ));
-            self.sync_inventory_to_client();
+            if sync_now {
+                self.try_send_slot_set_packet(&CSetPlayerInventory::new(
+                    (slot_index as i32).into(),
+                    &ItemStackSerializer::from(updated_stack.clone()),
+                ));
+                self.sync_inventory_to_client();
+            }
 
             self.living_entity
                 .send_equipment_changes(&[(slot.clone(), updated_stack)]);
@@ -2286,13 +2320,18 @@ impl Player {
             return;
         }
 
-        if state.hardness <= 0.0 {
+        // vanilla `Item.mineBlock`: a tool loses durability only for a block with a non zero destroy speed, but `ShearsItem.mineBlock`
+        // overrides that: shears pay for every block except fire (grass, ferns and vines included)
+        let held = self.inventory().held_item();
+        if held.item.id == pumpkin_data::item::Item::SHEARS.id {
+            if Block::from_state_id(state.id).has_tag(&tag::Block::MINECRAFT_FIRE) {
+                return;
+            }
+        } else if state.hardness <= 0.0 {
             return;
         }
 
-        let damage = self
-            .inventory()
-            .held_item()
+        let damage = held
             .get_data_component::<ToolImpl>()
             .map_or(0, |tool| tool.damage_per_block as i32);
 
@@ -6039,9 +6078,12 @@ impl Player {
             return;
         }
 
-        if let Some(bad_omen) = self.get_effect(&StatusEffect::BAD_OMEN)
-            && !self.has_effect(&StatusEffect::RAID_OMEN)
-        {
+        if let Some(bad_omen) = self.get_effect(&StatusEffect::BAD_OMEN) {
+            // Vanilla quirk: `BadOmenMobEffect` adds the Raid Omen while `tickEffects` iterates the live effect map, so the
+            // `iterator.remove()` of the Bad Omen throws (caught) and it survives one more tick; on that second tick it adds the
+            // Raid Omen again, which restarts its 600 tick duration (it was already ticked once), and only then is removed.
+            // So the first conversion keeps Bad Omen, the second one refreshes the Raid Omen and removes it.
+            let second_pass = self.has_effect(&StatusEffect::RAID_OMEN);
             let world = self.world();
             if !world.dimension.can_start_raid {
                 return;
@@ -6062,11 +6104,15 @@ impl Player {
             if let Some(pos) = village_pos {
                 if let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id) {
                     let bad_omen_amplifier = bad_omen.amplifier;
-                    p.living_entity.remove_effect(&StatusEffect::BAD_OMEN);
+                    if second_pass {
+                        p.living_entity.remove_effect(&StatusEffect::BAD_OMEN);
+                    }
                     p.set_raid_omen_position(pos);
                     let effect = Effect {
                         effect_type: &StatusEffect::RAID_OMEN,
-                        duration: 600,
+                        // vanilla ticks the Raid Omen down (599) BEFORE the Bad Omen re-adds it at 600 in the same tick;
+                        // this runs before `tick_effects`, so the second pass adds 601 to end the tick at 600
+                        duration: if second_pass { 601 } else { 600 },
                         amplifier: bad_omen_amplifier,
                         ambient: false,
                         show_particles: true,
@@ -6075,7 +6121,9 @@ impl Player {
                     };
                     p.add_effect(effect);
                 }
-                world.play_sound(Sound::BlockBellResonate, SoundCategory::Neutral, &pos_f64);
+                if !second_pass {
+                    world.play_sound(Sound::BlockBellResonate, SoundCategory::Neutral, &pos_f64);
+                }
             }
         }
     }
@@ -6565,13 +6613,20 @@ impl Player {
     }
 
     /// Vanilla `Block.playerWillDestroy`: `gameEvent(player, BLOCK_DESTROY, pos)`.
-    pub(crate) fn emit_block_destroy_event(&self, world: &World, position: &BlockPos) {
-        world.emit_game_event_with_context(
+    /// `block` is the destroyed block (vanilla `Context.of(player, state)`: wool and carpets dampen the vibration).
+    pub(crate) fn emit_block_destroy_event(
+        &self,
+        world: &World,
+        position: &BlockPos,
+        block: &pumpkin_data::Block,
+    ) {
+        world.emit_game_event_affecting_block(
             pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
             position.to_centered_f64(),
             &crate::world::game_event::GameEventContext {
                 source_entity: Some(self),
             },
+            block,
         );
     }
 
@@ -6603,7 +6658,7 @@ impl Player {
                     | pumpkin_world::world::BlockFlags::SKIP_DROPS,
             );
             if new_state.is_some() {
-                self.emit_block_destroy_event(&world, position);
+                self.emit_block_destroy_event(&world, position, block);
                 if let Some(server) = &server {
                     server
                         .block_registry
@@ -6649,7 +6704,7 @@ impl Player {
 
         let new_state = world.break_block(position, Some(self), flags);
         if new_state.is_some() {
-            self.emit_block_destroy_event(&world, position);
+            self.emit_block_destroy_event(&world, position, block);
             if let Some(server) = &server {
                 server
                     .block_registry
@@ -7192,8 +7247,9 @@ impl Player {
             .values()
             .cloned()
             .collect();
+        // Vanilla `PlayerList.placeNewPlayer` sends the effects with `blend = false`.
         for effect in &effects {
-            self.send_effect(effect);
+            self.send_effect_with_blend(effect, false);
         }
     }
 
@@ -7202,6 +7258,10 @@ impl Player {
      * It won't be tracked on the server.
      */
     pub fn send_effect(&self, effect: &Effect) {
+        self.send_effect_with_blend(effect, effect.blend);
+    }
+
+    fn send_effect_with_blend(&self, effect: &Effect, blend: bool) {
         let mut flag: i8 = 0;
 
         if effect.ambient {
@@ -7213,7 +7273,7 @@ impl Player {
         if effect.show_icon {
             flag |= 4;
         }
-        if effect.blend {
+        if blend {
             flag |= 8;
         }
 

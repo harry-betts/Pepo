@@ -225,7 +225,7 @@ impl Mob for CreeperEntity {
                 .entity
                 .set_synced_data(pumpkin_data::tracked_data::creeper::CHARGED, powered);
         }
-        if let Some(fuse) = nbt.get_short("Fuse") {
+        if let Some(fuse) = nbt.get_numeric_short("Fuse") {
             self.fuse_time.store(i32::from(fuse), Ordering::Relaxed);
         }
         if let Some(radius) = nbt.get_byte("ExplosionRadius") {

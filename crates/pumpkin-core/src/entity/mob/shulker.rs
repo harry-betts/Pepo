@@ -226,6 +226,10 @@ impl ShulkerEntity {
     }
 
     pub fn teleport_somewhere(&self) -> bool {
+        // vanilla `Shulker.teleportSomewhere`: only for a living mob with AI (`!isNoAi() && isAlive()`)
+        if self.mob_entity.is_no_ai() || !self.mob_entity.living_entity.entity.is_alive() {
+            return false;
+        }
         let entity = &self.mob_entity.living_entity.entity;
         let base_pos = entity.block_pos.load();
         let world = entity.world.load();

@@ -12,6 +12,7 @@ use pumpkin_util::random::RandomImpl;
 
 use super::SculkLevel;
 use super::is_sculk_replaceable;
+use pumpkin_data::tag::Block::MINECRAFT_FIRE;
 
 /// The three multiface spread positions.
 #[derive(Debug, Clone, Copy)]
@@ -190,6 +191,14 @@ impl VeinRules {
         let Some(state) = level.sculk_get(pos) else {
             return;
         };
+        Self::on_discharged_with_state(level, pos, state);
+    }
+
+    /// `SculkVeinBlock.onDischarged(level, state, pos, random)`: the faces are removed from the PASSED state, which
+    /// the cursor update captured before `attemptUseCharge` ran, and that state is written back unconditionally.
+    /// Faces that `attemptPlaceSculk` (its `spreadAll` around the new sculk block) added to this very position in the
+    /// meantime are therefore lost, exactly as in vanilla.
+    pub fn on_discharged_with_state(level: &mut dyn SculkLevel, pos: BlockPos, state: BlockStateId) {
         if state.to_block_id() != BlockId::SCULK_VEIN {
             return;
         }
@@ -332,8 +341,8 @@ impl VeinRules {
                 return false;
             }
         }
-        // Fire check.
-        if existing_id == Block::FIRE.id {
+        // Fire check: the whole `minecraft:fire` block tag (fire and soul fire).
+        if existing_id.has_tag(MINECRAFT_FIRE) {
             return false;
         }
         // Vanilla `fluidState.is(Fluids.WATER)`: only the source type passes, a flowing water block or any other
@@ -392,7 +401,9 @@ impl VeinRules {
     /// support block must be sturdy.
     fn can_attach_to(level: &dyn SculkLevel, pos: BlockPos, face: BlockDirection) -> bool {
         let support_pos = pos.offset(face.to_offset());
-        level.sculk_is_face_sturdy(support_pos, face.opposite())
+        // `MultifaceBlock.canAttachTo`: the block SUPPORT shape OR the COLLISION shape has a full face. A full-cube
+        // collision (leaves: empty support shape) therefore also carries a vein.
+        level.sculk_is_face_sturdy(support_pos, face.opposite()) || level.sculk_is_full_cube(support_pos)
     }
 
     /// Checks whether the given state holds water fluid.

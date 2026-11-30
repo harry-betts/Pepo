@@ -259,7 +259,14 @@ impl JavaClient {
         let keep_alive_time = server.advanced_config.networking.java.keep_alive_time;
         let mut keep_alive_interval =
             tokio::time::interval(std::time::Duration::from_secs(keep_alive_time.max(1)));
-        let timeout_duration =
+        // Vanilla `ServerCommonPacketListenerImpl.keepConnectionAlive`: every `keep_alive_time` (15 s) either send the next
+        // keep alive or, when the previous one is still unanswered, disconnect with `disconnect.timeout`. So an unanswered
+        // keep alive times out at the next interval tick (30 s after the first one was sent), not one interval later.
+        // The interval fires `keep_alive_time` after the send timestamp minus a few microseconds, hence the slack.
+        let timeout_duration = std::time::Duration::from_secs(keep_alive_time.max(1))
+            .saturating_sub(std::time::Duration::from_millis(250));
+        // Pumpkin-only guard (vanilla has none): no packet at all for two intervals.
+        let silence_duration =
             std::time::Duration::from_secs(keep_alive_time.saturating_mul(2).max(1));
 
         // Skip the immediate first tick so we don't send a keep-alive the exact millisecond they join
@@ -277,7 +284,7 @@ impl JavaClient {
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
                         pending.iter().any(|(_, send_time)| send_time.elapsed() > timeout_duration)
                     } || (self.wait_for_keep_alive.load(Ordering::Relaxed) && self.last_keep_alive_time.load().elapsed() > timeout_duration)
-                      || (self.last_packet_time.load().elapsed() > timeout_duration);
+                      || (self.last_packet_time.load().elapsed() > silence_duration);
 
                     if has_timed_out {
                         self.kick(pumpkin_macros::translate_cross!(translation::java::DISCONNECT_TIMEOUT, translation::bedrock::DISCONNECT_TIMEOUT)).await;

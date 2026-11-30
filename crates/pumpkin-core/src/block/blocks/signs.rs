@@ -663,6 +663,14 @@ impl BlockBehaviour for SignBlock {
                         crate::entity::player::advancement::trigger::AdvancementTrigger::GlowedSign,
                     );
                 }
+                // vanilla `SignBlock.useItemOn`: `BLOCK_CHANGE` with the player and the sign state
+                args.world.emit_game_event_with_context(
+                    pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                    args.position.to_centered_f64(),
+                    &crate::world::game_event::GameEventContext {
+                        source_entity: Some(args.player.as_ref()),
+                    },
+                );
                 if !args.player.has_infinite_materials() {
                     args.item_stack.decrement(1);
                 }

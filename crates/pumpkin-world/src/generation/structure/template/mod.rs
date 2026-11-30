@@ -308,12 +308,20 @@ fn select_capped_blocks(
 }
 
 /// Block entities that implement vanilla `RandomizableContainer` (`RandomizableContainerBlockEntity`: chests, barrels, hoppers,
-/// dispensers / droppers, shulker boxes).
+/// dispensers / droppers, crafters, shulker boxes; also `DecoratedPotBlockEntity`, javap 26.3). Each one placed from a template
+/// block with NBT draws one `nextLong` from the piece's shared random (`StructureTemplate.placeInWorld`).
 pub(crate) fn is_randomizable_container(name: &str) -> bool {
     let name = name.strip_prefix("minecraft:").unwrap_or(name);
     matches!(
         name,
-        "chest" | "trapped_chest" | "barrel" | "hopper" | "dispenser" | "dropper"
+        "chest"
+            | "trapped_chest"
+            | "barrel"
+            | "hopper"
+            | "dispenser"
+            | "dropper"
+            | "crafter"
+            | "decorated_pot"
     ) || name.ends_with("shulker_box")
 }
 

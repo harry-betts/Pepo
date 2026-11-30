@@ -113,19 +113,15 @@ impl BlockEntity for ShulkerBoxBlockEntity {
             .items
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let contents: Vec<(u8, ItemStack)> = items
-            .iter()
-            .enumerate()
-            .filter(|(_, item)| !item.is_empty())
-            .map(|(slot, item)| (slot as u8, item.clone()))
-            .collect();
-
-        if !contents.is_empty() {
-            stack.set_data_component(ContainerImpl { items: contents });
-        }
+        // `BaseContainerBlockEntity.collectImplicitComponents`: the custom name and the contents
+        self.meta.collect_components(stack, items.as_slice());
     }
 
     fn apply_item_components(&self, stack: &ItemStack) {
+        if let Some(name) = stack.get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>() {
+            self.meta
+                .set_custom_name(Some(pumpkin_data::data_component_impl::DataComponentImpl::write_data(name)));
+        }
         let Some(container) = stack.get_data_component::<ContainerImpl>() else {
             return;
         };

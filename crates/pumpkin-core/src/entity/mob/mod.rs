@@ -56,6 +56,7 @@ use uuid::Uuid;
 pub mod bat;
 pub mod blaze;
 pub mod breeze;
+pub mod breeze_ai;
 pub mod cave_spider;
 pub mod conversion;
 pub mod creaking;
@@ -159,6 +160,8 @@ pub struct MobEntity {
     pub persistence_required: AtomicBool,
     /// Set while an `EscapeDangerGoal` runs; goal based goat, sniffer and copper golem save it as the brain memory `is_panicking`.
     pub panicking: AtomicBool,
+    /// `tick_count` when the last `EscapeDangerGoal` started (-1: never): vanilla's brain panic behavior keeps `is_panicking` for 100+ ticks.
+    pub panic_since: std::sync::atomic::AtomicI64,
     pub death_loot_table: std::sync::Mutex<Option<String>>,
     pub death_loot_table_seed: AtomicI64,
     pub ambient_sound_time: AtomicI32,
@@ -314,6 +317,7 @@ impl MobEntity {
             breeder: AtomicCell::new(None),
             persistence_required: AtomicBool::new(initially_persistent),
             panicking: AtomicBool::new(false),
+            panic_since: std::sync::atomic::AtomicI64::new(-1),
             death_loot_table: std::sync::Mutex::new(None),
             death_loot_table_seed: AtomicI64::new(0),
             ambient_sound_time: AtomicI32::new(0),
@@ -774,7 +778,24 @@ impl MobEntity {
     pub fn tick_brain(&self, mob: &dyn Mob) {
         let world = self.living_entity.entity.world.load_full();
         let time = world.get_world_age();
-        self.with_brain(mob, |brain| brain.tick(&world, mob, time));
+        // vanilla shares one `Path` object between the navigation and the `PATH` memory, so a node the navigation advanced this tick
+        // is already visible to behaviors that run before `MoveToTargetSink` copies it (InteractWithDoor opens a door one tick earlier)
+        let navigation_path = self
+            .navigator
+            .try_lock()
+            .ok()
+            .and_then(|navigator| navigator.get_path().cloned());
+        self.with_brain(mob, |brain| {
+            if let Some(path) = navigation_path
+                && brain.get(crate::entity::ai::brain::memory::types::PATH).is_some_and(|remembered| {
+                    remembered.same_route(&path)
+                        && remembered.get_next_node_index() != path.get_next_node_index()
+                })
+            {
+                brain.set(crate::entity::ai::brain::memory::types::PATH, path);
+            }
+            brain.tick(&world, mob, time);
+        });
         if self.brain_refresh_requested.swap(false, Ordering::AcqRel) {
             self.refresh_brain(mob);
         }
@@ -782,7 +803,10 @@ impl MobEntity {
 
     pub fn write_mob_nbt(&self, mob: &dyn Mob, nbt: &mut NbtCompound) {
         let mut brain_nbt = self.with_brain(mob, |brain| brain.pack().into_nbt());
-        if self.panicking.load(Relaxed) {
+        let since = self.panic_since.load(Relaxed);
+        let recent = since >= 0
+            && i64::from(self.living_entity.entity.tick_count.load(Relaxed)) - since < 100;
+        if self.panicking.load(Relaxed) || recent {
             let key = self.living_entity.entity.entity_type;
             if key == &EntityType::GOAT || key == &EntityType::SNIFFER || key == &EntityType::COPPER_GOLEM {
                 let mut memories = brain_nbt.get_compound("memories").cloned().unwrap_or_default();
@@ -791,6 +815,15 @@ impl MobEntity {
                 memories.put_compound("minecraft:is_panicking", value);
                 brain_nbt.put_compound("memories", memories);
             }
+        }
+        let danger = mob.danger_memory_ticks();
+        if danger > 0 {
+            let mut memories = brain_nbt.get_compound("memories").cloned().unwrap_or_default();
+            let mut value = NbtCompound::new();
+            value.put_bool("value", true);
+            value.put_long("ttl", i64::from(danger));
+            memories.put_compound("minecraft:danger_detected_recently", value);
+            brain_nbt.put_compound("memories", memories);
         }
         nbt.put_compound("Brain", brain_nbt);
         // vanilla `Mob.addAdditionalSaveData`: the virtual `canPickUpLoot()` (a sulfur cube or allay overrides it)
@@ -968,10 +1001,11 @@ impl MobEntity {
         is_thundering: bool,
         reason: spawn::EntitySpawnReason,
     ) -> bool {
-        // vanilla evaluates the darkness test (which draws random numbers) before the difficulty test
+        // vanilla's `checkMonsterSpawnRules` has no difficulty test (the peaceful gate is the generic one in
+        // `SpawnPlacements.checkSpawnRules`, which lets peaceful-allowed types such as the zombie horse through)
         let dark_enough = reason.ignores_light_requirements()
             || Self::is_dark_enough_to_spawn(world, pos, is_thundering);
-        if !dark_enough || world.level_info.load().difficulty == Difficulty::Peaceful {
+        if !dark_enough {
             return false;
         }
 
@@ -984,10 +1018,6 @@ impl MobEntity {
         pos: &BlockPos,
         reason: spawn::EntitySpawnReason,
     ) -> bool {
-        if world.level_info.load().difficulty == Difficulty::Peaceful {
-            return false;
-        }
-
         Self::check_mob_spawn_rules(entity_type, world, pos, reason)
     }
 
@@ -1766,8 +1796,10 @@ pub trait Mob: EntityBase + Send + Sync {
         // Slots the entity's `SynchedEntityData` tracks are sent by the pairing packet (non-default values only,
         // like vanilla `packNonDefaultValues`); sending them here too would add default values vanilla omits.
         let data = &self.get_mob_entity().living_entity.entity.synched_data;
-        self.mob_metadata()
-            .and_then(|m| m.to_java_spawn_metadata_skipping(version, |tracked| data.contains(tracked)))
+        let entity_type = self.get_mob_entity().living_entity.entity.entity_type.id;
+        self.mob_metadata().and_then(|m| {
+            m.to_java_spawn_metadata_skipping(version, entity_type, |tracked| data.contains(tracked))
+        })
     }
 
     /// Metadata which must accompany this mob whenever it is spawned for a Bedrock client.
@@ -1890,8 +1922,7 @@ pub trait Mob: EntityBase + Send + Sync {
 
     fn check_spawn_obstruction(&self, world: &World) -> bool {
         let bounding_box = self.get_entity().bounding_box.load();
-        !world.contains_any_liquid(bounding_box)
-            && world.get_entities_at_box(&bounding_box).is_empty()
+        !world.contains_any_liquid(bounding_box) && world.is_unobstructed(self.get_entity())
     }
 
     /// Per-mob tick hook called each tick before AI runs. Override for mob-specific logic.
@@ -1952,6 +1983,11 @@ pub trait Mob: EntityBase + Send + Sync {
         false
     }
 
+    /// Vanilla `Entity.getTypeName` override (villager: the profession name); `None` keeps the entity type name.
+    fn mob_type_name(&self) -> Option<pumpkin_util::text::TextComponent> {
+        None
+    }
+
     fn mob_next_step(&self) -> f32 {
         self.get_entity().default_next_step()
     }
@@ -2008,6 +2044,13 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 
     fn travel(&self, _caller: &dyn EntityBase) -> bool {
+        false
+    }
+
+    /// Vanilla `LivingEntity.travelRidden` for a mount whose player rider steers it through the server-side
+    /// input (item-steered pig and strider, happy ghast): the server ticks the mount's rotation and travels it.
+    /// Returns false for mounts whose movement is client authoritative (horse family, D2): their velocity is zeroed.
+    fn server_ridden_travel(&self, _caller: &dyn EntityBase, _rider: &crate::entity::player::Player) -> bool {
         false
     }
 
@@ -2177,6 +2220,11 @@ pub trait Mob: EntityBase + Send + Sync {
 
     /// Vanilla `LivingEntity.blockedByItem` on the attacker: its melee hit was blocked by `blocker`'s shield.
     fn blocked_by_shield(&self, _blocker: &dyn EntityBase) {}
+
+    /// True while the mob replaces vanilla `LivingEntity.tickDeath` (it removes itself, see the creaking's teardown).
+    fn overrides_death_tick(&self) -> bool {
+        false
+    }
 
     /// Runs before the normal damage path; `Some` ends the damage with that result.
     fn mob_hurt_server(
@@ -2641,6 +2689,11 @@ pub trait Mob: EntityBase + Send + Sync {
 
     fn mob_write_nbt(&self, _nbt: &mut NbtCompound) {}
 
+    /// Remaining ticks of a goal-based `danger_detected_recently` memory (vanilla brain memory, saved with its ttl); 0 = absent.
+    fn danger_memory_ticks(&self) -> i32 {
+        0
+    }
+
     fn mob_read_nbt(&self, _nbt: &NbtCompound) {}
 
     fn mob_remove_nbt(&self, _removed: &[Box<str>]) {}
@@ -3009,6 +3062,16 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 }
 impl<T: Mob + Send + 'static> EntityBase for T {
+    fn get_name(&self) -> pumpkin_util::text::TextComponent {
+        if let Some(custom) = self.get_entity().custom_name.load().as_ref().clone() {
+            return custom;
+        }
+        self.mob_type_name().unwrap_or_else(|| {
+            let key = format!("entity.minecraft.{}", self.get_entity().entity_type.resource_name);
+            pumpkin_util::text::TextComponent::translate_cross(key.clone(), key, [])
+        })
+    }
+
     fn get_slot_inventory(&self) -> Option<(usize, Arc<dyn pumpkin_inventory::Inventory>)> {
         self.as_abstract_horse().map(|horse| {
             let inventory: Arc<dyn pumpkin_inventory::Inventory> = horse.inventory();
@@ -3182,6 +3245,10 @@ impl<T: Mob + Send + 'static> EntityBase for T {
         source: Option<&dyn EntityBase>,
         cause: Option<&dyn EntityBase>,
     ) -> bool {
+        // Vanilla `Animal.hurtServer` clears the love mode before the damage is applied.
+        if self.as_animal().is_some() {
+            self.get_mob_entity().reset_love_ticks();
+        }
         if let Some(hurt) = self.mob_hurt_server(amount, damage_type, position, source, cause) {
             return hurt;
         }

@@ -582,6 +582,29 @@ def dimn06_spawnpoint_dimension_and_fallback(S):
         S.watch(h, None, events=("respawn", "player_position", "set_default_spawn_position", "game_event"))
 
 
+def cmd07_rule_allow_entering_nether(S):
+    """CMD-07 (`allow_entering_nether_using_portals`, vanilla `ServerLevel.isAllowedToEnterPortal` read by `Entity.teleportToPortalDestination`).
+    A survival bot stands in an active overworld portal with the rule off from tick 2: the 80 tick wait runs out (tick ~90), the
+    destination is computed (a portal is created in the flat Nether arena) but the bot must stay in the overworld. The rule is switched
+    on at tick 100 and the bot must arrive in the Nether once the portal cooldown allows the next attempt. Per tick: `Dimension`,
+    `PortalCooldown`, `Pos`, `Rotation`, travel packets, the arrival blocks as a bit mask."""
+    S.rules(**{**RULES, "time": 18104})
+    S.near_any = True
+    bot = S.bot("Pg", 0.5, 0, 0.5)
+    nx, nz = nether_xz(S, 0.5)
+    nether_arena(S, nx, nz)
+    S.fill(-1, 0, 4, 2, 4, 4, "obsidian")
+    S.fill(0, 1, 4, 1, 3, 4, "nether_portal[axis=x]")
+    S.cmd("gamerule allow_entering_nether_using_portals false", tick=2)
+    S.cmd("gamerule allow_entering_nether_using_portals true", tick=100)
+    S.at(10, lambda T: T.bot(bot).move(*S.abs(0.5, 1.0, 4.5)))
+    S.every(11, 139, lambda T: T.bot(bot).move(dx=0.0))
+    record_traveller(S, bot)
+    S.watch(bot, None, S.blk(0, 1, 4), mode="shift", shift=1, events=TRAVEL)
+    mask_init(S)
+    mask_probe(S, probe(S, 0), 150, arrival_checks(me(S, bot)))
+
+
 SCENARIOS = [
     ("dimn01_portal_to_nether", dimn01_portal_to_nether, 135),
     ("dimn01_portal_nether_to_overworld_linked", dimn01_portal_nether_to_overworld_linked, 135),
@@ -600,6 +623,7 @@ SCENARIOS = [
     ("dimn05_dimension_attribute_probes", dimn05_dimension_attribute_probes, 45),
     ("dimn06_bed_spawn_set_and_lost", dimn06_bed_spawn_set_and_lost, 26),
     ("dimn06_spawnpoint_dimension_and_fallback", dimn06_spawnpoint_dimension_and_fallback, 26),
+    ("cmd07_rule_allow_entering_nether", cmd07_rule_allow_entering_nether, 155),
 ]
 
 

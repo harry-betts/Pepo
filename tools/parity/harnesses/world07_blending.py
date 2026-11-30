@@ -21,7 +21,7 @@ Procedure (all with the real vanilla 26.3 server and the real `pumpkin` binary, 
          control iff vanilla blend is below vanilla control, and |pumpkin_blend - vanilla_blend| <= BLEND_STEP_TOL (1.5) 2 cases
        - per chunk x 6..8 (the blended band) x z 0..11 (36 chunks): Pumpkin-vs-vanilla differing block states in the
          blend runs and in the control runs; mismatch when the blend diff exceeds the control diff by more than
-         BLEND_EXCESS_TOL (64) blocks (Pumpkin worldgen without blending already differs from vanilla in places).
+         BLEND_EXCESS_TOL (128, see the constant) blocks (Pumpkin worldgen without blending already differs from vanilla in places).
 Terrain height = topmost block that is not air / liquid / leaves / log / plant-like (a proxy for the WG heightmaps, which
 full chunks do not save).
 
@@ -53,7 +53,12 @@ AREA_CHUNKS = 12                  # chunks 0..11 on x and z
 OLD_MAX_X = 5                     # chunks x 0..5 are 'old'; x >= 6 are generated afresh
 BAND_X = (6, 7, 8)
 STEP_TOL = float(os.environ.get("BLEND_STEP_TOL", "1.5"))
-EXCESS_TOL = int(os.environ.get("BLEND_EXCESS_TOL", "64"))
+# 128 = two lush-cave clay pools. Measured (BLEND_REPEAT=1, two vanilla runs of the same blend world): vanilla differs from
+# itself by 2083 raw / 130 shape blocks in the band (worst chunk 29), the control by 39 / 0: blending makes the decoration
+# overlap order of the new chunks non-deterministic. One pool feature that exists on one side only is ~70-80 water/air
+# shape blocks (chunks (6,5)/(6,7): moss/clay/deepslate pool floor + water vs air, no terrain, aquifer or carver difference).
+EXCESS_TOL = int(os.environ.get("BLEND_EXCESS_TOL", "128"))
+DETAIL_CHUNKS = int(os.environ.get("BLEND_DETAIL_CHUNKS", "6"))   # worst chunks that get a per-block-kind / y / x breakdown
 MIN_SECTION, MAX_SECTION = -4, 20          # what vanilla BlendingData.pack() writes for the overworld
 
 
@@ -351,8 +356,38 @@ def mean_step(steps):
     return (sum(v) / len(v)) if v else float("nan"), len(v)
 
 
-def count_diff(anvil, a_chunks, b_chunks, c):
-    """differing block states of chunk c; None when missing on one side"""
+EMPTY_KEYS = ("lichen", "dripleaf", "azalea", "blossom", "roots", "carpet", "_vein", "web", "_bud", "cluster", "candle",
+              "sapling", "rail", "dripstone_cluster", "sculk_vein", "glow_berries", "cave_vines")
+WATERISH_KEYS = ("bubble_column", "kelp", "seagrass")
+_SHAPE_CACHE = {}
+
+
+def shape_class(st):
+    """terrain shape class of a block state: S solid, W water (incl. water plants), L lava, E empty (air, plants, vines).
+    Ore / stone-variant / lush-cave decoration swaps (granite <-> andesite, moss <-> deepslate, clay pools ...) stay in
+    one class: they come from features whose cross-chunk overlap order is not deterministic even in vanilla, while the
+    solid / fluid / empty layout is what the density, aquifer and carver code decide."""
+    c = _SHAPE_CACHE.get(st)
+    if c is not None:
+        return c
+    base = st.split("[", 1)[0].replace("minecraft:", "")
+    if base in ("air", "cave_air", "void_air"):
+        c = "E"
+    elif base == "lava":
+        c = "L"
+    elif base == "water" or any(k in base for k in WATERISH_KEYS):
+        c = "W"
+    elif any(k in base for k in EMPTY_KEYS):
+        c = "E"
+    else:
+        c = "S" if is_terrain("minecraft:" + base) else "E"
+    _SHAPE_CACHE[st] = c
+    return c
+
+
+def count_diff(anvil, a_chunks, b_chunks, c, shape=False):
+    """differing block states of chunk c (shape=True: differing terrain shape classes, see shape_class);
+    None when missing on one side"""
     if c not in a_chunks or c not in b_chunks:
         return None
     a, b = E.blocks_of(anvil, a_chunks[c]), E.blocks_of(anvil, b_chunks[c])
@@ -361,8 +396,44 @@ def count_diff(anvil, a_chunks, b_chunks, c):
         sa = a.get(y) or ["minecraft:air"] * 4096
         sb = b.get(y) or ["minecraft:air"] * 4096
         if sa != sb:
-            n += sum(1 for i in range(4096) if sa[i] != sb[i])
+            if shape:
+                n += sum(1 for i in range(4096) if sa[i] != sb[i] and shape_class(sa[i]) != shape_class(sb[i]))
+            else:
+                n += sum(1 for i in range(4096) if sa[i] != sb[i])
     return n
+
+
+def diff_detail(anvil, a_chunks, b_chunks, c):
+    """what differs in chunk c (a = vanilla, b = Pumpkin): Counter of (vanilla block, pumpkin block) without properties,
+    Counter of y (16-block bands) and Counter of x (chunk local, 4-block bands); None when missing on one side"""
+    from collections import Counter
+    if c not in a_chunks or c not in b_chunks:
+        return None
+    a, b = E.blocks_of(anvil, a_chunks[c]), E.blocks_of(anvil, b_chunks[c])
+    kinds, ybands, xbands = Counter(), Counter(), Counter()
+    for sy in set(a) | set(b):
+        sa = a.get(sy) or ["minecraft:air"] * 4096
+        sb = b.get(sy) or ["minecraft:air"] * 4096
+        if sa == sb:
+            continue
+        for i in range(4096):
+            if sa[i] != sb[i]:
+                kinds[(sa[i].split("[", 1)[0].replace("minecraft:", ""), sb[i].split("[", 1)[0].replace("minecraft:", ""))] += 1
+                ybands[sy * 16] += 1
+                xbands[((i % 16) // 4) * 4] += 1
+    return kinds, ybands, xbands
+
+
+def print_detail(anvil, chunks, c, tag, top=6):
+    d = diff_detail(anvil, chunks["vanilla-" + tag], chunks["pumpkin-" + tag], c)
+    if d is None:
+        return None
+    kinds, ybands, xbands = d
+    print(f"      {tag:7s} vanilla->pumpkin " + ", ".join(f"{k[0]}->{k[1]} {n}" for k, n in kinds.most_common(top)))
+    print(f"      {tag:7s} by y band " + " ".join(f"{y}:{n}" for y, n in sorted(ybands.items())) +
+          " | by local x band " + " ".join(f"{x}:{n}" for x, n in sorted(xbands.items())))
+    return {"kinds": [(list(k), n) for k, n in kinds.most_common(12)], "y": dict(sorted(ybands.items())),
+            "x": dict(sorted(xbands.items()))}
 
 
 def total_diff(anvil, a_chunks, b_chunks, chunks_list):
@@ -424,6 +495,12 @@ def run(lab, fresh=False, show=8):
             name = f"{kind}-{tag}"
             regions[name], d = run_server(lab, perf, anvil, kind, name, copies[tag], wroot)
             diags.append(d)
+    if os.environ.get("BLEND_REPEAT"):
+        # diagnostic: a second vanilla run per world, to quantify vanilla's own run-to-run variation (D3)
+        for tag in ("blend", "control"):
+            name = f"vanilla2-{tag}"
+            regions[name], d = run_server(lab, perf, anvil, "vanilla", name, copies[tag], wroot)
+            diags.append(d)
     report["runs"] = diags
     chunks = {}
     for name, rd in regions.items():
@@ -484,24 +561,45 @@ def run(lab, fresh=False, show=8):
             c = (x, z)
             nb = count_diff(anvil, chunks["vanilla-blend"], chunks["pumpkin-blend"], c)
             nc = count_diff(anvil, chunks["vanilla-control"], chunks["pumpkin-control"], c)
+            sb = count_diff(anvil, chunks["vanilla-blend"], chunks["pumpkin-blend"], c, shape=True)
+            sc = count_diff(anvil, chunks["vanilla-control"], chunks["pumpkin-control"], c, shape=True)
             cases += 1
             if nb is None or nc is None:
                 mism += 1
                 rows.append({"chunk": c, "blend": nb, "control": nc, "verdict": "MISSING"})
                 continue
-            bad = nb - nc > EXCESS_TOL
+            # verdict on the terrain shape (solid / water / lava / empty); the raw block diff is order-noisy
+            bad = sb - sc > EXCESS_TOL
             mism += 1 if bad else 0
-            rows.append({"chunk": c, "blend": nb, "control": nc, "excess": nb - nc, "verdict": "MISMATCH" if bad else "ok"})
+            rows.append({"chunk": c, "blend": nb, "control": nc, "shape_blend": sb, "shape_control": sc,
+                         "excess": sb - sc, "verdict": "MISMATCH" if bad else "ok"})
     report["band"] = rows
     for x in BAND_X:
         rs = [r for r in rows if r["chunk"][0] == x and r.get("blend") is not None and r.get("control") is not None]
         print(f"[world07] band chunk x={x}: pumpkin-vs-vanilla differing blocks, blend runs {sum(r['blend'] for r in rs)} / "
               f"control runs {sum(r['control'] for r in rs)} over {len(rs)} chunks")
     badrows = [r for r in rows if r["verdict"] != "ok"]
-    print(f"[world07] per-chunk: {len(rows)} chunks, {len(badrows)} with blend diff > control diff + {EXCESS_TOL} (or missing)")
+    print(f"[world07] per-chunk: {len(rows)} chunks, {len(badrows)} with blend shape diff > control shape diff + "
+          f"{EXCESS_TOL} (or missing); raw block diffs: blend {sum(r['blend'] for r in rows if r.get('blend') is not None)} "
+          f"control {sum(r['control'] for r in rows if r.get('control') is not None)}")
     for r in badrows[:show]:
-        print(f"    chunk {r['chunk']}: blend {r['blend']} control {r['control']} {r['verdict']}")
+        print(f"    chunk {r['chunk']}: shape blend {r.get('shape_blend')} control {r.get('shape_control')} "
+              f"(raw blend {r['blend']} control {r['control']}) {r['verdict']}")
+    # what the excess consists of (block kinds, height bands, distance from the seam): the hint to the divergence
+    for r in sorted(badrows, key=lambda r: -(r.get("excess") or 0))[:DETAIL_CHUNKS]:
+        c = tuple(r["chunk"])
+        print(f"    detail chunk {c}:")
+        r["detail"] = {tag: print_detail(anvil, chunks, c, tag) for tag in ("blend", "control")}
 
+    if os.environ.get("BLEND_REPEAT"):
+        for tag in ("blend", "control"):
+            a, b = chunks["vanilla-" + tag], chunks["vanilla2-" + tag]
+            sh = {(x, z): count_diff(anvil, a, b, (x, z), shape=True) for x in BAND_X for z in range(AREA_CHUNKS)}
+            raw = {(x, z): count_diff(anvil, a, b, (x, z)) for x in BAND_X for z in range(AREA_CHUNKS)}
+            worst = sorted(sh.items(), key=lambda kv: -(kv[1] or 0))[:6]
+            print(f"[world07] vanilla run-to-run {tag}: raw diff total {sum(v or 0 for v in raw.values())}, "
+                  f"shape diff total {sum(v or 0 for v in sh.values())}, worst chunks (shape) {worst}")
+            report[f"vanilla_repeat_{tag}"] = {"shape": {str(k): v for k, v in sh.items()}, "raw": {str(k): v for k, v in raw.items()}}
     report["time_s"] = int(time.time() - t0)
     (out / "last.json").write_text(json.dumps(report, indent=1, default=str))
     if not os.environ.get("BLEND_KEEP"):

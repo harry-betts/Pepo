@@ -10,6 +10,7 @@ Unverified guesses are listed in each docstring."""
 import json
 import os
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -317,6 +318,84 @@ def itms11g_dispenser_elytra(S):
     S.watch(bot, None, "slot.6", mode="final", events=("sound",), event_ignore=("pitch", "seed"), event_shift=1)
     S.watch(bot, "item#1", "present", mode="ever")
 
+# ------------------------------------------------------------------------------------------------ MOB-14e / MOB-14f statistics (B105)
+SPREAD_SITES = [(-20, -15), (0, -15), (20, -15), (-20, 15), (0, 15), (20, 15)]
+SPREAD_ZOMBIES = 3
+SPREAD_TICKS = 160
+_SPREAD_PROBES = {}
+
+
+def mob14ef_sculk_spread_statistics(S):
+    """MOB-14e / MOB-14f (B105, statistical, D1 / D182). Six independent sites (20 blocks apart on a stone floor): a sculk catalyst with three helmeted
+    NoAI zombies around it, all killed at tick 6, so each catalyst blooms three times (3 x 5 charge) and its cursors random-walk for 160 ticks
+    (`SculkSpreader.updateCursors`, a step every 2 ticks, level random). The cursor walk is a random draw on both servers (vanilla itself varies
+    between runs), so the number of `sculk` and of `sculk_vein` blocks within 8 blocks of every catalyst is stored into a probe zombie's
+    `AbsorptionAmount` per site (`/fill .. replace` count) and `check_traces` compares the SUMS over the six sites with a tolerance
+    (`SPREAD_TOL`, default +-40 percent of the vanilla sum) and checks the structure: at least one sculk block per site on both servers, a sculk
+    charge never spreads further than the catalyst range. D1: random outcomes accepted."""
+    S.rules(difficulty="normal", time=NIGHT, spawn_mobs=False, spawn_monsters=False)
+    S.extent = (-48, -40, 48, 40)
+    S.bot("Ss", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    S.fill(-40, -1, -30, 40, -1, 30, "stone")
+    probes = []
+    for i, (sx, sz) in enumerate(SPREAD_SITES):
+        S.block(sx, 0, sz, "sculk_catalyst")
+        zs = []
+        for k in range(SPREAD_ZOMBIES):
+            z = S.summon("zombie", sx + 1.5 + (k % 2) * 0.0, 0, sz + 0.5 + k - 1, f"{NOAI},equipment:{{head:{{id:\"minecraft:stone\",count:1}}}}", tick=0)
+            zs.append(z)
+        for z in zs:
+            S.cmd(f"kill {_dash(z)}", tick=6)
+        pc = S.summon("zombie", sx + 0.5, 0, sz - 2.5, f"{NOAI},Health:100f", tick=0)
+        pv = S.summon("zombie", sx + 0.5, 0, sz - 3.5, f"{NOAI},Health:100f", tick=0)
+        a, b = S.abs(sx - 8, -2, sz - 8), S.abs(sx + 8, 3, sz + 8)
+        for probe, kind in ((pc, "sculk"), (pv, "sculk_vein")):
+            S.cmd("execute store result entity %s AbsorptionAmount float 1 run fill %d %d %d %d %d %d minecraft:air replace minecraft:%s"
+                  % ((_dash(probe),) + a + b + (kind,)), tick=SPREAD_TICKS - 2)
+            S.record(probe, "AbsorptionAmount", mode="final", tol=1e9, known="D1/D182: sculk cursor walk draws from the level random, only the SUM over the sites is compared (check_traces)")
+        probes.append((pc, pv))
+    _SPREAD_PROBES["mob14ef_sculk_spread_statistics"] = probes
+
+
+def _final_value(trace, ticks, label):
+    for t in range(ticks, -1, -1):
+        row = trace.get(t, {})
+        if (label, "AbsorptionAmount") in row:
+            v = row[(label, "AbsorptionAmount")]
+            if isinstance(v, str) and v.startswith("f:"):          # recorded floats are `f:<8 hex digits>` (big-endian IEEE single)
+                return struct.unpack(">f", bytes.fromhex(v[2:10]))[0]
+            return float(v)
+    return None
+
+
+def check_traces(group, V, P_):
+    out = []
+    for s in group:
+        probes = _SPREAD_PROBES.get(s.name)
+        if not probes:
+            continue
+        tol = float(os.environ.get("SPREAD_TOL", "0.4"))
+        sums = {}
+        for side, SD in (("vanilla", V), ("pumpkin", P_)):
+            per = []
+            for pc, pv in probes:
+                per.append((_final_value(SD["trace"], s.ticks, pc.label), _final_value(SD["trace"], s.ticks, pv.label)))
+            sums[side] = per
+            print(f"    {side} per-site (sculk, sculk_vein) within 8 blocks of each catalyst: {per}")
+        for idx, kind in ((0, "sculk"), (1, "sculk_vein")):
+            tv = sum(x[idx] or 0 for x in sums["vanilla"])
+            tp = sum(x[idx] or 0 for x in sums["pumpkin"])
+            print(f"    {kind} sums over {len(probes)} sites: vanilla {tv:.0f}, pumpkin {tp:.0f} (ratio {tp / tv if tv else float('nan'):.2f})")
+            if tv < 6:
+                out.append(f"{s.name}: vanilla produced only {tv} {kind} blocks over the sites (fixture failed?)")
+            elif abs(tp - tv) > tol * tv:
+                out.append(f"{s.name}: {kind} sums differ by more than {tol * 100:.0f} percent: vanilla {tv:.0f}, pumpkin {tp:.0f}")
+        for side in ("vanilla", "pumpkin"):
+            empty = [i for i, x in enumerate(sums[side]) if not x[0]]
+            if empty:
+                out.append(f"{s.name}: {side} sites {empty} grew no sculk at all")
+    return out
+
 
 SCENARIOS = [
     ("mob17d_monument_guardians", mob17d_monument_guardians, 3200),
@@ -327,6 +406,7 @@ SCENARIOS = [
     ("itms11g_dispenser_elytra", itms11g_dispenser_elytra, 25),
     ("mob14e_sculk_catalyst_kill", mob14e_sculk_catalyst_kill, 130),
     ("mob14f_sculk_veins", mob14f_sculk_veins, 30),
+    ("mob14ef_sculk_spread_statistics", mob14ef_sculk_spread_statistics, SPREAD_TICKS),
 ]
 
 

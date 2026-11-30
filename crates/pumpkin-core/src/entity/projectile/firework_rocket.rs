@@ -195,7 +195,31 @@ impl FireworkRocketEntity {
             if dist_sq > 25.0 {
                 continue;
             }
-            let dist = dist_sq.sqrt();
+            // Vanilla `dealExplosionDamage`: the target is only hurt when one of two rays (the target's feet and its
+            // half height, `getY(0.5 * i)`) from the rocket reaches it without touching a collider.
+            let mut visible = false;
+            for i in 0..2 {
+                let to = Vector3::new(
+                    target_pos.x,
+                    target_entity.get_y(0.5 * f64::from(i)),
+                    target_pos.z,
+                );
+                let clip = world.clip(&pumpkin_world::clip::ClipContext::new(
+                    rocket_pos,
+                    to,
+                    pumpkin_world::clip::ClipBlock::Collider,
+                    pumpkin_world::clip::ClipFluid::None,
+                ));
+                if clip.is_miss {
+                    visible = true;
+                    break;
+                }
+            }
+            if !visible {
+                continue;
+            }
+            // `Entity.distanceTo` is a float
+            let dist = f64::from(dist_sq.sqrt() as f32);
             let damage = damage_amount * ((5.0 - dist) / 5.0).max(0.0).sqrt() as f32;
             if damage > 0.0 {
                 let _ = target.damage_with_context(

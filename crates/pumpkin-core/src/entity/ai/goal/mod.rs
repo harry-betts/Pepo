@@ -69,6 +69,7 @@ pub mod trade_with_player;
 pub mod transport_items_between_containers;
 pub mod try_find_water;
 pub mod use_item;
+pub mod silverfish_merge;
 pub mod wander_around;
 pub mod water_avoiding_random_flying;
 pub mod zombie_attack;

@@ -665,44 +665,70 @@ fn process_block_age(
     state
 }
 
+/// Vanilla `BlackstoneReplaceProcessor`: the replacement map is exactly the one of the class (no infested variants);
+/// stairs keep `facing` and `half`, slabs keep `type`, every other property (shape, waterlogged, wall sides) is the
+/// replacement's default.
 fn process_blackstone_replace(state: &'static BlockState) -> &'static BlockState {
+    use pumpkin_data::Property;
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Keep {
+        Nothing,
+        Stairs,
+        Slab,
+    }
     let block_id = state.id.to_block_id();
-    match block_id {
-        BlockId::COBBLESTONE | BlockId::MOSSY_COBBLESTONE | BlockId::INFESTED_COBBLESTONE => {
-            Block::BLACKSTONE.default_state
+    let (target, keep): (&'static Block, Keep) = match block_id {
+        BlockId::COBBLESTONE | BlockId::MOSSY_COBBLESTONE => (&Block::BLACKSTONE, Keep::Nothing),
+        BlockId::STONE => (&Block::POLISHED_BLACKSTONE, Keep::Nothing),
+        BlockId::STONE_BRICKS | BlockId::MOSSY_STONE_BRICKS => {
+            (&Block::POLISHED_BLACKSTONE_BRICKS, Keep::Nothing)
         }
-        BlockId::STONE | BlockId::INFESTED_STONE => Block::POLISHED_BLACKSTONE.default_state,
-        BlockId::STONE_BRICKS
-        | BlockId::MOSSY_STONE_BRICKS
-        | BlockId::INFESTED_STONE_BRICKS
-        | BlockId::INFESTED_MOSSY_STONE_BRICKS => Block::POLISHED_BLACKSTONE_BRICKS.default_state,
-        BlockId::CRACKED_STONE_BRICKS | BlockId::INFESTED_CRACKED_STONE_BRICKS => {
-            Block::CRACKED_POLISHED_BLACKSTONE_BRICKS.default_state
+        BlockId::COBBLESTONE_STAIRS | BlockId::MOSSY_COBBLESTONE_STAIRS => {
+            (&Block::BLACKSTONE_STAIRS, Keep::Stairs)
         }
-        BlockId::CHISELED_STONE_BRICKS | BlockId::INFESTED_CHISELED_STONE_BRICKS => {
-            Block::CHISELED_POLISHED_BLACKSTONE.default_state
-        }
+        BlockId::STONE_STAIRS => (&Block::POLISHED_BLACKSTONE_STAIRS, Keep::Stairs),
         BlockId::STONE_BRICK_STAIRS | BlockId::MOSSY_STONE_BRICK_STAIRS => {
-            replace_preserving_properties(state, &Block::POLISHED_BLACKSTONE_BRICK_STAIRS)
+            (&Block::POLISHED_BLACKSTONE_BRICK_STAIRS, Keep::Stairs)
         }
-        BlockId::COBBLESTONE_STAIRS | BlockId::MOSSY_COBBLESTONE_STAIRS | BlockId::STONE_STAIRS => {
-            replace_preserving_properties(state, &Block::BLACKSTONE_STAIRS)
+        BlockId::COBBLESTONE_SLAB | BlockId::MOSSY_COBBLESTONE_SLAB => {
+            (&Block::BLACKSTONE_SLAB, Keep::Slab)
+        }
+        BlockId::SMOOTH_STONE_SLAB | BlockId::STONE_SLAB => {
+            (&Block::POLISHED_BLACKSTONE_SLAB, Keep::Slab)
         }
         BlockId::STONE_BRICK_SLAB | BlockId::MOSSY_STONE_BRICK_SLAB => {
-            replace_preserving_properties(state, &Block::POLISHED_BLACKSTONE_BRICK_SLAB)
-        }
-        BlockId::COBBLESTONE_SLAB | BlockId::MOSSY_COBBLESTONE_SLAB | BlockId::STONE_SLAB => {
-            replace_preserving_properties(state, &Block::BLACKSTONE_SLAB)
+            (&Block::POLISHED_BLACKSTONE_BRICK_SLAB, Keep::Slab)
         }
         BlockId::STONE_BRICK_WALL | BlockId::MOSSY_STONE_BRICK_WALL => {
-            replace_preserving_properties(state, &Block::POLISHED_BLACKSTONE_BRICK_WALL)
+            (&Block::POLISHED_BLACKSTONE_BRICK_WALL, Keep::Nothing)
         }
         BlockId::COBBLESTONE_WALL | BlockId::MOSSY_COBBLESTONE_WALL => {
-            replace_preserving_properties(state, &Block::BLACKSTONE_WALL)
+            (&Block::BLACKSTONE_WALL, Keep::Nothing)
         }
-        BlockId::IRON_BARS => replace_preserving_properties(state, &Block::IRON_CHAIN),
-        _ => state,
+        BlockId::CHISELED_STONE_BRICKS => (&Block::CHISELED_POLISHED_BLACKSTONE, Keep::Nothing),
+        BlockId::CRACKED_STONE_BRICKS => {
+            (&Block::CRACKED_POLISHED_BLACKSTONE_BRICKS, Keep::Nothing)
+        }
+        BlockId::IRON_BARS => (&Block::IRON_CHAIN, Keep::Nothing),
+        _ => return state,
+    };
+    if keep == Keep::Nothing {
+        return target.default_state;
     }
+    let old_block = Block::from_id(block_id);
+    let kept: Vec<Property> = old_block
+        .properties(state.id)
+        .map(|p| p.to_props())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|p| match keep {
+            Keep::Stairs => matches!(p, Property::Facing(_) | Property::Half(_)),
+            Keep::Slab => matches!(p, Property::SlabType(_)),
+            Keep::Nothing => false,
+        })
+        .collect();
+    BlockState::from_id(target.from_properties(&kept).to_state_id(target))
 }
 
 #[derive(Deserialize, Debug)]

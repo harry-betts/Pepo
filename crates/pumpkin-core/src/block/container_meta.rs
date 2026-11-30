@@ -176,7 +176,7 @@ pub struct ContainerMeta {
     loot_table: Mutex<Option<String>>,
     loot_table_seed: AtomicI64,
     /// Raw `CustomName` tag (vanilla `BaseContainerBlockEntity.name`), kept so it survives save/load.
-    custom_name: Option<NbtTag>,
+    custom_name: Mutex<Option<NbtTag>>,
 }
 
 impl Default for ContainerMeta {
@@ -185,7 +185,7 @@ impl Default for ContainerMeta {
             lock: LockCode::NO_LOCK,
             loot_table: Mutex::new(None),
             loot_table_seed: AtomicI64::new(0),
-            custom_name: None,
+            custom_name: Mutex::new(None),
         }
     }
 }
@@ -202,7 +202,7 @@ impl ContainerMeta {
                 lock: LockCode::from_nbt(nbt),
                 loot_table: Mutex::new(table),
                 loot_table_seed: AtomicI64::new(nbt.get_long("LootTableSeed").unwrap_or(0)),
-                custom_name: nbt.get("CustomName").cloned(),
+                custom_name: Mutex::new(nbt.get("CustomName").cloned()),
             },
             pending,
         )
@@ -212,8 +212,8 @@ impl ContainerMeta {
     /// Returns `true` when the loot table was written (the items are then not saved).
     pub fn write_nbt(&self, nbt: &mut NbtCompound) -> bool {
         self.lock.write_nbt(nbt);
-        if let Some(name) = &self.custom_name {
-            nbt.put("CustomName", name.clone());
+        if let Some(name) = self.custom_name() {
+            nbt.put("CustomName", name);
         }
         let table = self
             .loot_table
@@ -233,8 +233,19 @@ impl ContainerMeta {
 
     /// The raw `CustomName` tag (vanilla `BaseContainerBlockEntity.name`).
     #[must_use]
-    pub const fn custom_name(&self) -> Option<&NbtTag> {
-        self.custom_name.as_ref()
+    pub fn custom_name(&self) -> Option<NbtTag> {
+        self.custom_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// `applyImplicitComponents`: `setCustomName(components.get(CUSTOM_NAME))`, the name tag of the placed item's component.
+    pub fn set_custom_name(&self, name: Option<NbtTag>) {
+        *self
+            .custom_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = name;
     }
 
     /// The pending loot table and its seed without taking it.
@@ -251,7 +262,7 @@ impl ContainerMeta {
     /// without one, the contents) of the block entity.
     pub fn collect_components(&self, stack: &mut pumpkin_data::item_stack::ItemStack, items: &[pumpkin_data::item_stack::ItemStack]) {
         if let Some(name) = self.custom_name()
-            && let Some(component) = pumpkin_data::data_component_impl::CustomNameImpl::read_data(name)
+            && let Some(component) = pumpkin_data::data_component_impl::CustomNameImpl::read_data(&name)
         {
             stack.set_data_component(component);
         }

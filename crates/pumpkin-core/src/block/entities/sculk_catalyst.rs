@@ -14,7 +14,7 @@ use pumpkin_world::{tick::TickPriority, world::BlockFlags};
 use rand::RngExt;
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicU32, Ordering},
+    atomic::Ordering,
 };
 
 /// Vanilla `SculkCatalystBlockEntity.CatalystListener.PULSE_TICKS`.
@@ -26,7 +26,9 @@ pub struct SculkCatalystBlockEntity {
     pub spreader: Mutex<SculkSpreader>,
     /// Blooms triggered by `ENTITY_DIE` events since the last tick; the world effects (block state, scheduled
     /// tick, sound) run in the block entity tick of the same server tick, right after the entity phase.
-    pending_blooms: AtomicU32,
+    /// The world age of each pending bloom (an event outside the tick, e.g. a command, is bloomed one tick later: its pulse is shorter by the
+    /// ticks that passed, so the bloom ends at the vanilla tick).
+    pending_blooms: Mutex<Vec<i64>>,
 }
 
 impl BlockEntity for SculkCatalystBlockEntity {
@@ -64,8 +66,16 @@ impl BlockEntity for SculkCatalystBlockEntity {
     }
 
     fn tick(&self, world: &Arc<World>) {
-        for _ in 0..self.pending_blooms.swap(0, Ordering::AcqRel) {
-            self.bloom(world);
+        let pending = std::mem::take(
+            &mut *self
+                .pending_blooms
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        let now = world.get_world_age();
+        for event_age in pending {
+            let delay = (i64::from(PULSE_TICKS) - (now - event_age)).clamp(1, i64::from(PULSE_TICKS)) as u8;
+            self.bloom(world, delay);
         }
         self.spreader
             .lock()
@@ -134,7 +144,10 @@ impl GameEventListener for SculkCatalystBlockEntity {
         }
         // vanilla `skipDropExperience`
         living.experience_consumed.store(true, Ordering::Relaxed);
-        self.pending_blooms.fetch_add(1, Ordering::AcqRel);
+        self.pending_blooms
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(world.get_world_age());
         true
     }
 }
@@ -146,12 +159,12 @@ impl SculkCatalystBlockEntity {
         Self {
             position,
             spreader: Mutex::new(SculkSpreader::new()),
-            pending_blooms: AtomicU32::new(0),
+            pending_blooms: Mutex::new(Vec::new()),
         }
     }
 
     /// Vanilla `CatalystListener.bloom`.
-    fn bloom(&self, world: &Arc<World>) {
+    fn bloom(&self, world: &Arc<World>, pulse_ticks: u8) {
         let state_id = world.get_block_state_id(&self.position);
         if state_id.to_block_id() != pumpkin_data::BlockId::SCULK_CATALYST {
             return;
@@ -166,7 +179,7 @@ impl SculkCatalystBlockEntity {
         world.schedule_block_tick(
             &Block::SCULK_CATALYST,
             self.position,
-            PULSE_TICKS,
+            pulse_ticks,
             TickPriority::Normal,
         );
         let pitch = 0.6 + rand::rng().random::<f32>() * 0.4;

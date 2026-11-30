@@ -2,10 +2,14 @@ use pumpkin_data::noise_router::WrapperType;
 use pumpkin_util::math::vector3::Vector3;
 use rustc_hash::FxHashMap;
 
-use crate::generation::{biome_coords, positions::chunk_pos};
+use std::sync::Arc;
+
+use crate::generation::{biome_coords, blender::Blender, positions::chunk_pos};
 
 use super::{
-    chunk_density_function::{Cache, ChunkSpecificNoiseFunctionComponent},
+    chunk_density_function::{
+        BlendComponent, BlendComponentKind, Cache, ChunkSpecificNoiseFunctionComponent,
+    },
     chunk_noise_router::ChunkNoiseFunctionComponent,
     density_function::{NoiseFunctionComponentRange, PassThrough},
     proto_noise_router::{
@@ -39,6 +43,9 @@ pub struct SurfaceHeightEstimateSampler<'a> {
 
     base: &'a ProtoSurfaceEstimator,
     component_stack: Option<Box<[ChunkNoiseFunctionComponent<'a>]>>,
+    /// Old-terrain blender of the chunk (vanilla's noise chunk feeds the same blended `blend_alpha` /
+    /// `blend_offset` to `preliminary_surface_level`); `None` keeps the unblended estimate.
+    blender: Option<Arc<Blender>>,
 
     // TODO: Can this be a flat map? I think the aquifer sampler samples outside of the chunk
     cache: FxHashMap<u64, i32>,
@@ -59,12 +66,20 @@ impl<'a> SurfaceHeightEstimateSampler<'a> {
         estimate
     }
 
+    /// Per-column estimate at the exact block position (26.3 `MaterialRuleContext.getMinSurfaceLevel` samples
+    /// `preliminary_surface_level` at `(blockX, 0, blockZ)`, no quart alignment). Not cached: the surface pass
+    /// asks once per column.
+    pub fn estimate_height_exact(&mut self, block_x: i32, block_z: i32) -> i32 {
+        self.calculate_height_estimate(block_x, block_z)
+    }
+
     fn calculate_height_estimate(&mut self, aligned_x: i32, aligned_z: i32) -> i32 {
         let pos = Vector3::new(aligned_x, 0, aligned_z);
         let base = self.base;
+        let blender = self.blender.clone();
         let component_stack = self
             .component_stack
-            .get_or_insert_with(|| Self::build_component_stack(base));
+            .get_or_insert_with(|| Self::build_component_stack(base, blender.as_ref()));
 
         // If the top-most component is FindTopSurface, we want to perform a precise search
         // rather than the coarse cell-stepping search it does internally.
@@ -117,6 +132,7 @@ impl<'a> SurfaceHeightEstimateSampler<'a> {
         Self {
             base,
             component_stack: None,
+            blender: None,
 
             maximum_y: build_options.maximum_y,
             minimum_y: build_options.minimum_y,
@@ -126,8 +142,17 @@ impl<'a> SurfaceHeightEstimateSampler<'a> {
         }
     }
 
+    /// Backs `blend_alpha` / `blend_offset` / `blend_density` with the chunk's old-terrain blender. Must be called
+    /// before the first estimate (the component stack is built lazily).
+    #[must_use]
+    pub fn with_blender(mut self, blender: Option<Arc<Blender>>) -> Self {
+        self.blender = blender.filter(|b| !b.is_empty());
+        self
+    }
+
     fn build_component_stack(
         base: &'a ProtoSurfaceEstimator,
+        blender: Option<&Arc<Blender>>,
     ) -> Box<[ChunkNoiseFunctionComponent<'a>]> {
         let mut component_stack =
             Vec::<ChunkNoiseFunctionComponent>::with_capacity(base.full_component_stack.len());
@@ -137,10 +162,32 @@ impl<'a> SurfaceHeightEstimateSampler<'a> {
                     ChunkNoiseFunctionComponent::Dependent(dependent)
                 }
                 ProtoNoiseFunctionComponent::Independent(independent) => {
-                    ChunkNoiseFunctionComponent::Independent(independent)
+                    if let (Some(blender), Some(kind)) = (blender, independent.blend_kind()) {
+                        ChunkNoiseFunctionComponent::Chunk(
+                            ChunkSpecificNoiseFunctionComponent::Blend(BlendComponent::new(
+                                BlendComponent::from_blend_kind(kind),
+                                blender.clone(),
+                                independent.min(),
+                                independent.max(),
+                            )),
+                        )
+                    } else {
+                        ChunkNoiseFunctionComponent::Independent(independent)
+                    }
                 }
                 ProtoNoiseFunctionComponent::PassThrough(pass_through) => {
-                    ChunkNoiseFunctionComponent::PassThrough(pass_through.clone())
+                    if let (Some(blender), true) = (blender, pass_through.is_blend_density()) {
+                        ChunkNoiseFunctionComponent::Chunk(
+                            ChunkSpecificNoiseFunctionComponent::Blend(BlendComponent::new(
+                                BlendComponentKind::Density(pass_through.input_index()),
+                                blender.clone(),
+                                pass_through.min(),
+                                pass_through.max(),
+                            )),
+                        )
+                    } else {
+                        ChunkNoiseFunctionComponent::PassThrough(pass_through.clone())
+                    }
                 }
                 ProtoNoiseFunctionComponent::Beardifier(_) => {
                     ChunkNoiseFunctionComponent::Independent(&BEARDIFIER_ZERO_CONSTANT)
