@@ -837,7 +837,7 @@ pub trait EntityBase: Send + Sync + std::any::Any {
                         pumpkin_data::tracked_data::entity::DATA_SHARED_FLAGS_ID,
                         shared_flags,
                     )
-                    .write(&mut buf, &version);
+                    .write_for_entity(&mut buf, &version, entity.entity_type.id);
                     buf.put_u8(255);
                     buf.into_boxed_slice()
                 })
@@ -2706,30 +2706,33 @@ impl Entity {
             }
         }
 
+        // Vanilla `collideWithShapes`: Y is resolved first, then each horizontal axis (Z first when |x| < |z|)
+        // with the box shifted by what was already resolved.
         let mut horizontal_collision = false;
-
-        for axis in Axis::horizontal() {
-            if movement.get_axis(axis) == 0.0 {
+        let mut moved = bounding_box.shift(Vector3::new(0.0, adjusted_movement.y, 0.0));
+        let z_first = movement.x.abs() < movement.z.abs();
+        let horizontal_axes = if z_first {
+            [Axis::Z, Axis::X]
+        } else {
+            [Axis::X, Axis::Z]
+        };
+        for axis in horizontal_axes {
+            let wanted = movement.get_axis(axis);
+            if wanted == 0.0 {
                 continue;
             }
-
-            let mut max_time = 1.0;
-
+            let mut amount = wanted;
             for inert_box in &collisions {
-                if let Some(collision_time) = bounding_box.calculate_collision_time(
-                    inert_box,
-                    adjusted_movement,
-                    axis,
-                    max_time,
-                ) {
-                    max_time = collision_time;
-                }
+                amount = Self::collide_axis(&moved, inert_box, axis, amount);
             }
-
-            if max_time != 1.0 {
-                let changed_component = adjusted_movement.get_axis(axis) * max_time;
-                adjusted_movement.set_axis(axis, changed_component);
+            adjusted_movement.set_axis(axis, amount);
+            if amount != wanted {
                 horizontal_collision = true;
+            }
+            if amount != 0.0 {
+                let mut shift = Vector3::new(0.0, 0.0, 0.0);
+                shift.set_axis(axis, amount);
+                moved = moved.shift(shift);
             }
         }
 
@@ -3919,6 +3922,18 @@ impl Entity {
 
                         if let Some(transition) = transition {
                             let dest_world = transition.new_world.clone();
+                            // Vanilla `ServerLevel.isAllowedToEnterPortal` (the `allow_entering_nether_using_portals` rule,
+                            // read on the source level, applies to destination Nether only); checked after the destination
+                            // was computed, like `Entity.teleportToPortalDestination`.
+                            if dest_world.dimension == Dimension::THE_NETHER
+                                && !world_clone
+                                    .level_info
+                                    .load()
+                                    .game_rules
+                                    .allow_entering_nether_using_portals
+                            {
+                                return;
+                            }
                             let yaw_val = transition.yaw;
                             let pitch = transition.pitch;
                             let teleport_pos = transition.position;
@@ -4758,7 +4773,7 @@ impl Entity {
         for (version, recipients) in recipients_by_version {
             let mut buf = Vec::new();
             for m in meta {
-                let _ = m.write(&mut buf, &version);
+                let _ = m.write_for_entity(&mut buf, &version, self.entity_type.id);
             }
             if buf.is_empty() {
                 continue;
@@ -4810,7 +4825,10 @@ impl Entity {
             World::collect_java_recipients_by_version(java_recipients.into_iter());
 
         for (version, recipients) in recipients_by_version {
-            if let Some(buf) = self.synched_data.pack_dirty_for_version(&version) {
+            if let Some(buf) = self
+                .synched_data
+                .pack_dirty_for_entity(&version, self.entity_type.id)
+            {
                 let packet = CSetEntityMetadata::new(self.entity_id.into(), buf);
                 if let Ok(packet_data) = JavaClient::serialize_packet_for_version(&packet, version)
                 {
@@ -4846,7 +4864,7 @@ impl Entity {
         for (version, recipients) in recipients_by_version {
             if let Some(buf) = self
                 .synched_data
-                .get_non_default_values_for_version(&version)
+                .get_non_default_values_for_entity(&version, self.entity_type.id)
             {
                 let packet = CSetEntityMetadata::new(self.entity_id.into(), buf);
                 if let Ok(packet_data) = JavaClient::serialize_packet_for_version(&packet, version)
