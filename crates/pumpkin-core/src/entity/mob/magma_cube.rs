@@ -57,6 +57,35 @@ impl CustomSound for MagmaCubeEntity {
 }
 
 impl Mob for MagmaCubeEntity {
+    fn finalize_spawn(
+        &self,
+        world: &Arc<crate::world::World>,
+        _reason: crate::entity::mob::spawn::EntitySpawnReason,
+        group_data: Option<crate::entity::mob::spawn::SpawnGroupData>,
+    ) -> Option<crate::entity::mob::spawn::SpawnGroupData> {
+        self.slime.randomize_size();
+        // `set_size` applies slime attribute values; restore the magma cube ones.
+        let size = self.slime.get_size();
+        {
+            let mut attributes = self
+                .slime
+                .get_mob_entity()
+                .living_entity
+                .attributes
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
+                damage.base_value = f64::from(size + 2);
+                damage.dirty.store(true, Ordering::Relaxed);
+            }
+            if let Some(armor) = attributes.get_mut(&Attributes::ARMOR.id) {
+                armor.base_value = f64::from(size * 3);
+                armor.dirty.store(true, Ordering::Relaxed);
+            }
+        }
+        self.default_finalize_spawn(world, group_data)
+    }
+
     fn xp_reward(&self) -> u32 {
         self.slime.xp_reward()
     }

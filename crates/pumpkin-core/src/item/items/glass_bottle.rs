@@ -168,7 +168,7 @@ impl ItemBehaviour for GlassBottleItem {
                     SoundCategory::Neutral,
                     &hit_pos.to_f64(),
                 );
-                world.emit_game_event(GameEvent::FluidPickup.name(), hit_pos.to_f64());
+                world.emit_game_event(GameEvent::FluidPickup.name(), hit_pos.to_centered_f64());
                 Self::turn_bottle_into_item(player, hand, held, water_bottle());
             }
         }
@@ -202,7 +202,7 @@ impl ItemBehaviour for GlassBottleItem {
                 Block::CAULDRON.default_state.id
             };
             world.set_block_state(&location, new_cauldron, BlockFlags::NOTIFY_ALL);
-            world.emit_game_event(GameEvent::BlockChange.name(), location.to_f64());
+            world.emit_game_event(GameEvent::BlockChange.name(), location.to_centered_f64());
             player.increment_stat(
                 StatisticCategory::Custom,
                 CustomStatistic::UseCauldron as i32,
@@ -215,7 +215,7 @@ impl ItemBehaviour for GlassBottleItem {
             SoundCategory::Neutral,
             &location.to_f64(),
         );
-        world.emit_game_event(GameEvent::FluidPickup.name(), location.to_f64());
+        world.emit_game_event(GameEvent::FluidPickup.name(), location.to_centered_f64());
         player.increment_stat(StatisticCategory::Used, i32::from(Item::GLASS_BOTTLE.id), 1);
 
         let mut water_bottle = water_bottle();

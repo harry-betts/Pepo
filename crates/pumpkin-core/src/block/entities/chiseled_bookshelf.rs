@@ -156,25 +156,30 @@ impl ChiseledBookshelfBlockEntity {
                 .store(slot as i8, Ordering::Relaxed);
             self.mark_dirty();
 
-            let occupied = !self
-                .items
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)[slot]
-                .is_empty();
-            match slot {
-                0 => properties.slot_0_occupied = occupied,
-                1 => properties.slot_1_occupied = occupied,
-                2 => properties.slot_2_occupied = occupied,
-                3 => properties.slot_3_occupied = occupied,
-                4 => properties.slot_4_occupied = occupied,
-                5 => properties.slot_5_occupied = occupied,
-                _ => {}
-            }
+            // vanilla `updateState`: every occupied property is derived from the items, then `setBlockAndUpdate` and
+            // `BLOCK_CHANGE` with the new state
+            let occupied = {
+                let items = self
+                    .items
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                std::array::from_fn::<bool, 6, _>(|i| !items[i].is_empty())
+            };
+            properties.slot_0_occupied = occupied[0];
+            properties.slot_1_occupied = occupied[1];
+            properties.slot_2_occupied = occupied[2];
+            properties.slot_3_occupied = occupied[3];
+            properties.slot_4_occupied = occupied[4];
+            properties.slot_5_occupied = occupied[5];
 
             world.set_block_state(
                 &self.position,
                 properties.to_state_id(&Block::CHISELED_BOOKSHELF),
-                BlockFlags::NOTIFY_LISTENERS,
+                BlockFlags::NOTIFY_ALL,
+            );
+            world.emit_game_event(
+                pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                self.position.to_centered_f64(),
             );
             if let Some(be) = world.get_block_entity(&self.position) {
                 world.update_block_entity(&be);

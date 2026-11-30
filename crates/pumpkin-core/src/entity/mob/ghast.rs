@@ -277,7 +277,7 @@ impl Goal for GhastShootFireballGoal {
         let target_pos = target.get_entity().pos.load();
         let dist_sq = ghast_pos.squared_distance_to_vec(&target_pos);
 
-        if dist_sq < 4096.0 {
+        if dist_sq < 4096.0 && entity.has_line_of_sight(target.get_entity()) {
             let world = entity.world.load();
             self.charge_time += 1;
 
@@ -311,7 +311,7 @@ impl Goal for GhastShootFireballGoal {
                     ghast_pos.z + view_z * 4.0,
                 );
 
-                let target_y = target_pos.y + target.get_entity().get_eye_height() * 0.5;
+                let target_y = target_pos.y + f64::from(target.get_entity().height()) * 0.5;
                 let dir_x = target_pos.x - spawn_pos.x;
                 let dir_y = target_y - spawn_pos.y;
                 let dir_z = target_pos.z - spawn_pos.z;

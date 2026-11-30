@@ -352,8 +352,9 @@ impl ThrownItemEntity {
 
             // Just trigger hit effects and remove
             let land_pos = h.land_event_position();
+            let land_block = h.land_event_block(&world);
             caller.on_hit(h);
-            emit_projectile_land(caller, land_pos);
+            emit_projectile_land(caller, land_pos, land_block);
             entity.remove();
         }
     }
@@ -492,6 +493,16 @@ impl ProjectileHit {
         }
     }
 
+    /// Vanilla `Context.of(projectile, level.getBlockState(pos))` of a block hit (`None` for an entity hit): the block
+    /// that sculk listeners test against `#dampens_vibrations`.
+    #[must_use]
+    pub fn land_event_block(&self, world: &crate::world::World) -> Option<&'static pumpkin_data::Block> {
+        match self {
+            Self::Block { pos, .. } => Some(world.get_block(pos)),
+            Self::Entity { .. } => None,
+        }
+    }
+
     /// Returns the exact impact coordinates regardless of what was hit.
     #[must_use]
     pub const fn hit_pos(&self) -> Vector3<f64> {
@@ -518,13 +529,20 @@ impl ProjectileHit {
     }
 }
 
-/// Emits `PROJECTILE_LAND` (vanilla `Projectile.onHit`) for `caller` at `position`.
-pub fn emit_projectile_land(caller: &dyn EntityBase, position: Vector3<f64>) {
-    caller.get_entity().world.load().emit_game_event_with_context(
-        pumpkin_data::game_event::GameEvent::ProjectileLand.name(),
-        position,
-        &crate::world::game_event::GameEventContext {
-            source_entity: Some(caller),
-        },
-    );
+/// Emits `PROJECTILE_LAND` (vanilla `Projectile.onHit`) for `caller` at `position`; `affected` is the block that was
+/// hit (see `ProjectileHit::land_event_block`).
+pub fn emit_projectile_land(
+    caller: &dyn EntityBase,
+    position: Vector3<f64>,
+    affected: Option<&pumpkin_data::Block>,
+) {
+    let world = caller.get_entity().world.load();
+    let context = crate::world::game_event::GameEventContext {
+        source_entity: Some(caller),
+    };
+    let key = pumpkin_data::game_event::GameEvent::ProjectileLand.name();
+    match affected {
+        Some(block) => world.emit_game_event_affecting_block(key, position, &context, block),
+        None => world.emit_game_event_with_context(key, position, &context),
+    }
 }

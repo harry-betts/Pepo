@@ -104,7 +104,7 @@ def main():
 
 def _enter_budget():
     """Re-exec inside the shared pumpkin.slice (MemoryMax=20G for all builds + live runs together), so overlapping
-    agents cannot OOM the desktop. Keeps any per-run MemoryMax by adding a 12G scope cap of its own."""
+    agents cannot OOM the desktop."""
     import os
     import shutil
     import subprocess
@@ -118,7 +118,7 @@ def _enter_budget():
     except OSError:
         return
     os.execvp("systemd-run", ["systemd-run", "--user", "--scope", "-q", "--collect", "--slice=pumpkin.slice",
-                              "-p", "MemoryMax=12G", sys.executable, *sys.argv])
+                              sys.executable, *sys.argv])
 
 
 if __name__ == "__main__":

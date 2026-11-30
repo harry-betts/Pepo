@@ -121,11 +121,27 @@ pub trait NeutralMob: Mob {
         self.get_neutral_data().anger_end_time.load(Relaxed)
     }
 
+    /// The tracked `DATA_ANGER_END_TIME` of mobs that sync it (vanilla wolf and bee), `None` for the others.
+    fn anger_end_time_tracked(&self) -> Option<pumpkin_data::tracked_data::TrackedData> {
+        None
+    }
+
     fn set_anger_end_time(&self, end_time: i64) {
         self.get_neutral_data()
             .anger_end_time
             .store(end_time, Relaxed);
-        // TODO: sync DATA_ANGER_END_TIME so the client shows the angry pose.
+        if let Some(tracked) = self.anger_end_time_tracked() {
+            self.get_entity().set_synced_data(tracked, end_time);
+        }
+    }
+
+    /// Registers `DATA_ANGER_END_TIME` (default -1, only sent once changed) and publishes the current value.
+    fn init_anger_end_time_data(&self) {
+        if let Some(tracked) = self.anger_end_time_tracked() {
+            let entity = self.get_entity();
+            entity.synched_data.define(tracked, NO_ANGER_END_TIME);
+            entity.set_synced_data(tracked, self.get_anger_end_time());
+        }
     }
 
     fn set_time_to_remain_angry(&self, ticks: i32) {

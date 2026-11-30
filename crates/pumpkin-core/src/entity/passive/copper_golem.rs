@@ -17,6 +17,7 @@ use pumpkin_util::math::position::BlockPos;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
+        escape_danger::EscapeDangerGoal,
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
         transport_items_between_containers::TransportItemsBetweenContainersGoal,
         wander_around::WanderAroundGoal,
@@ -133,6 +134,8 @@ pub struct CopperGolemEntity {
     pub weather_state: AtomicI32,
     pub state: AtomicI32,
     pub next_weathering_tick: AtomicI64,
+    /// 0 when the NBT carried a `Brain` tag (-1: none): the ticks before the first trip, else a draw of 60..100.
+    pub saved_transport_cooldown: AtomicI32,
 }
 
 impl CopperGolemEntity {
@@ -143,6 +146,7 @@ impl CopperGolemEntity {
             weather_state: AtomicI32::new(WeatherState::Unaffected.id()),
             state: AtomicI32::new(CopperGolemState::Idle.id()),
             next_weathering_tick: AtomicI64::new(-1),
+            saved_transport_cooldown: AtomicI32::new(-1),
         };
         let mob_arc = Arc::new(golem);
         let mob_weak: Weak<dyn Mob> = {
@@ -154,6 +158,8 @@ impl CopperGolemEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            // Vanilla `CopperGolemAi` core activity: `AnimalPanic` 1.5.
+            goal_selector.add_goal(0, EscapeDangerGoal::new(1.5));
             // Vanilla `CopperGolemAi` idle activity: item transport first, strolling only while it is cooling down.
             goal_selector.add_goal(
                 1,
@@ -322,6 +328,11 @@ impl Mob for CopperGolemEntity {
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
+        if nbt.get_compound("Brain").is_some() {
+            // vanilla `TRANSPORT_ITEMS_COOLDOWN_TICKS` has no codec: loading a `Brain` replaces the brain the constructor gave a 60..100 tick
+            // cooldown, so a saved golem (or a summon with a `Brain` tag) starts its first trip at once
+            self.saved_transport_cooldown.store(0, Ordering::Relaxed);
+        }
         if let Some(next) = nbt.get_long("next_weather_age") {
             self.next_weathering_tick.store(next, Ordering::Relaxed);
         }

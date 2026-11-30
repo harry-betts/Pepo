@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use pumpkin_data::block_properties::TurtleEggLikeProperties;
 use pumpkin_data::entity::{EntityPose, EntityType};
+use pumpkin_data::game_event::GameEvent;
+use pumpkin_data::world::WorldEvent;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{Block, BlockStateId, tag};
@@ -74,7 +76,18 @@ impl TurtleEggBlock {
         } else {
             let mut new_props = props;
             new_props.eggs -= 1;
-            world.set_block_state(pos, new_props.to_state_id(block), BlockFlags::NOTIFY_ALL);
+            // vanilla `decreaseEggs`: `setBlock(.., 2)`, then `BLOCK_DESTROY` and the destroy level event of the old state
+            world.set_block_state(
+                pos,
+                new_props.to_state_id(block),
+                BlockFlags::NOTIFY_LISTENERS,
+            );
+            world.emit_game_event(GameEvent::BlockDestroy.name(), pos.to_centered_f64());
+            world.sync_world_event(
+                WorldEvent::ParticlesAndSoundDestroyBlock,
+                *pos,
+                i32::from(state_id.as_u16()),
+            );
         }
     }
 
@@ -185,6 +198,9 @@ impl BlockBehaviour for TurtleEggBlock {
                 0.7,
                 pitch,
             );
+            // vanilla: `BLOCK_CHANGE` after the cracking step
+            args.world
+                .emit_game_event(GameEvent::BlockChange.name(), args.position.to_centered_f64());
         } else {
             args.world
                 .break_block(args.position, None, BlockFlags::SKIP_DROPS);
@@ -198,6 +214,9 @@ impl BlockBehaviour for TurtleEggBlock {
                 0.7,
                 pitch,
             );
+            // vanilla: `BLOCK_DESTROY` after the removal
+            args.world
+                .emit_game_event(GameEvent::BlockDestroy.name(), args.position.to_centered_f64());
 
             if args.world.level_info.load().game_rules.spawn_mobs {
                 for i in 0..props.eggs {

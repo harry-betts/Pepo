@@ -15,10 +15,15 @@ use pumpkin_data::screen::WindowType;
 use pumpkin_data::statistic::StatisticCategory;
 use pumpkin_protocol::java::server::play::SlotActionType;
 
+/// Vanilla `CartographyTableMenu` map slot / quick move test: `stack.has(DataComponents.MAP_ID)`.
 #[must_use]
 pub fn is_map_item(stack: &ItemStack) -> bool {
-    stack.get_data_component::<MapIdImpl>().is_some() || stack.item.id == Item::FILLED_MAP.id
+    stack.get_data_component::<MapIdImpl>().is_some()
 }
+
+/// Looks up the saved data of a map stack (vanilla `MapItem.getSavedData`): `(scale, locked)`, or `None` when the map has
+/// no saved data.
+pub type MapStateLookup = Arc<dyn Fn(&ItemStack) -> Option<(i8, bool)> + Send + Sync>;
 
 #[must_use]
 pub const fn is_additional_item(stack: &ItemStack) -> bool {
@@ -31,6 +36,7 @@ pub struct CartographyTableScreenHandler {
     behaviour: ScreenHandlerBehaviour,
     pub input_inventory: Arc<SimpleInventory>,
     pub output_inventory: Arc<SimpleInventory>,
+    map_lookup: Option<MapStateLookup>,
 }
 
 impl CartographyTableScreenHandler {
@@ -51,6 +57,7 @@ impl CartographyTableScreenHandler {
             behaviour,
             input_inventory: input_inventory.clone(),
             output_inventory: output_inventory.clone(),
+            map_lookup: None,
         };
 
         handler.add_slot(Arc::new(CartographyMapSlot::new(
@@ -73,6 +80,14 @@ impl CartographyTableScreenHandler {
         handler
     }
 
+    /// Gives the handler the world's map data (vanilla reads it through `MapItem.getSavedData(stack, level)`): without it
+    /// every map counts as an unlocked scale 0 map.
+    #[must_use]
+    pub fn with_map_lookup(mut self, lookup: MapStateLookup) -> Self {
+        self.map_lookup = Some(lookup);
+        self
+    }
+
     pub fn slots_changed(&mut self) {
         let map_stack = self.input_inventory.get_stack(0);
         let additional_stack = self.input_inventory.get_stack(1);
@@ -87,32 +102,50 @@ impl CartographyTableScreenHandler {
         }
     }
 
+    /// Vanilla `CartographyTableMenu.setupResultSlot`: a map without saved data leaves the result as it is; paper extends
+    /// an unlocked filled map below scale 4, a glass pane locks an unlocked map, an empty map copies it twice; anything
+    /// else clears the result.
     pub fn setup_result_slot(&mut self) {
-        let mut map_stack = self.input_inventory.get_stack(0);
+        let map_stack = self.input_inventory.get_stack(0);
         let additional_stack = self.input_inventory.get_stack(1);
 
-        if !map_stack.is_empty() && !additional_stack.is_empty() && is_map_item(&map_stack) {
-            let result = if additional_stack.item.id == Item::PAPER.id {
-                map_stack.item_count = 1;
-                map_stack.set_data_component(MapPostProcessingImpl::SCALE);
-                map_stack
-            } else if additional_stack.item.id == Item::GLASS_PANE.id {
-                map_stack.item_count = 1;
-                map_stack.set_data_component(MapPostProcessingImpl::LOCK);
-                map_stack
-            } else if additional_stack.item.id == Item::MAP.id {
-                map_stack.item_count = 2;
-                map_stack
-            } else {
-                ItemStack::EMPTY.clone()
-            };
+        if map_stack.is_empty() || additional_stack.is_empty() || !is_map_item(&map_stack) {
+            self.output_inventory.set_stack(0, ItemStack::EMPTY.clone());
+            return;
+        }
 
-            let current_result = self.output_inventory.get_stack(0);
-            if !current_result.are_items_and_components_equal(&result) {
-                self.output_inventory.set_stack(0, result);
-            }
+        let (scale, locked) = match &self.map_lookup {
+            Some(lookup) => match lookup(&map_stack) {
+                Some(state) => state,
+                None => return,
+            },
+            None => (0, false),
+        };
+
+        let mut result = map_stack;
+        let result = if additional_stack.item.id == Item::PAPER.id
+            && result.item.id == Item::FILLED_MAP.id
+            && !locked
+            && scale < 4
+        {
+            result.item_count = 1;
+            result.set_data_component(MapPostProcessingImpl::SCALE);
+            result
+        } else if additional_stack.item.id == Item::GLASS_PANE.id && !locked {
+            result.item_count = 1;
+            result.set_data_component(MapPostProcessingImpl::LOCK);
+            result
+        } else if additional_stack.item.id == Item::MAP.id {
+            result.item_count = 2;
+            result
         } else {
             self.output_inventory.set_stack(0, ItemStack::EMPTY.clone());
+            return;
+        };
+
+        let current_result = self.output_inventory.get_stack(0);
+        if !current_result.are_items_and_components_equal(&result) {
+            self.output_inventory.set_stack(0, result);
         }
     }
 }

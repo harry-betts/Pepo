@@ -102,6 +102,10 @@ impl BlockBehaviour for DriedGhastBlock {
                     props.to_state_id(args.block),
                     BlockFlags::NOTIFY_LISTENERS,
                 );
+                args.world.emit_game_event(
+                    pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                    args.position.to_centered_f64(),
+                );
             } else {
                 args.world
                     .break_block(args.position, None, BlockFlags::SKIP_DROPS);
@@ -134,6 +138,11 @@ impl BlockBehaviour for DriedGhastBlock {
                 args.position,
                 props.to_state_id(args.block),
                 BlockFlags::NOTIFY_LISTENERS,
+            );
+            // vanilla `tick`: `BLOCK_CHANGE` after the hydration change
+            args.world.emit_game_event(
+                pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                args.position.to_centered_f64(),
             );
         }
     }

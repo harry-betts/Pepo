@@ -13,7 +13,7 @@ use rand::RngExt;
 
 use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::ai::pathfinder::NavigatorGoal;
-use crate::entity::ai::util::default_random_pos;
+use crate::entity::ai::util::land_random_pos;
 use crate::entity::mob::spawn::SpawnGroupData;
 use crate::entity::{
     Entity, EntityBase,
@@ -291,6 +291,8 @@ pub fn throw_target(attacker: &Entity, target: &dyn EntityBase) {
 /// walks away from it instead of attacking.
 pub struct HoglinRepelGoal {
     scan_cooldown: i32,
+    /// Vanilla `Sensor.randomlyDelayStart`: the first scan comes after `nextInt(scanRate)` ticks.
+    started: bool,
     repellent: Option<BlockPos>,
     target: Option<Vector3<f64>>,
     /// Vanilla `PACIFIED` memory: tick until which the hoglin may not hold a target.
@@ -300,13 +302,15 @@ pub struct HoglinRepelGoal {
 impl HoglinRepelGoal {
     const HORIZONTAL: i32 = 8;
     const VERTICAL: i32 = 4;
-    const SCAN_INTERVAL: i32 = 10;
+    /// `HoglinSpecificSensor` uses the default sensor scan rate (20 ticks).
+    const SCAN_INTERVAL: i32 = 20;
     const PACIFY_TIME: i32 = 200;
 
     #[must_use]
     pub const fn new() -> Self {
         Self {
             scan_cooldown: 0,
+            started: false,
             repellent: None,
             target: None,
             pacified_until: i32::MIN,
@@ -326,7 +330,8 @@ impl HoglinRepelGoal {
                     if !block.has_tag(&tag::Block::MINECRAFT_HOGLIN_REPELLENTS) {
                         continue;
                     }
-                    let dist = dx * dx + dy * dy + dz * dz;
+                    // `findBlocksInBoxByManhattanDistance`: nearest by Manhattan distance first.
+                    let dist = dx.abs() + dy.abs() + dz.abs();
                     if best.is_none_or(|(d, _)| dist < d) {
                         best = Some((dist, pos));
                     }
@@ -348,15 +353,20 @@ impl HoglinRepelGoal {
     /// targeting hoglin is pacified for 200 ticks and drops its target; while pacified it finds none. Runs every tick,
     /// also while the retreat is under way (the memory acts in the brain whatever activity runs).
     fn refresh(&mut self, mob: &dyn Mob) {
-        self.scan_cooldown -= 1;
-        if self.scan_cooldown <= 0 {
-            self.scan_cooldown = Self::SCAN_INTERVAL;
+        let now = mob.get_entity().tick_count.load(std::sync::atomic::Ordering::Relaxed);
+        if !self.started {
+            self.started = true;
+            self.scan_cooldown = now + mob.get_random().random_range(0..Self::SCAN_INTERVAL);
+        }
+        // Time based (the goal selector only asks every other tick while the goal is not running).
+        if now >= self.scan_cooldown {
+            self.scan_cooldown = now + Self::SCAN_INTERVAL;
             self.repellent = Self::scan(mob);
         }
-        let now = mob.get_entity().tick_count.load(std::sync::atomic::Ordering::Relaxed);
         let mob_entity = mob.get_mob_entity();
-        if self.repellent.is_some() && now >= self.pacified_until && mob_entity.get_target().is_some()
-        {
+        // `BecomePassiveIfMemoryPresent`: needs only the repellent memory and no PACIFIED memory (an attack
+        // target is not required), it sets PACIFIED for 200 ticks and erases the target.
+        if self.repellent.is_some() && now >= self.pacified_until {
             self.pacified_until = now + Self::PACIFY_TIME;
         }
         if now < self.pacified_until {
@@ -371,8 +381,19 @@ impl Goal for HoglinRepelGoal {
         let Some(repellent) = self.repellent else {
             return false;
         };
-        let away = repellent.to_f64();
-        self.target = default_random_pos::get_pos_away(mob, 8, 4, away);
+        // `SetWalkTargetAwayFrom.pos(NEAREST_REPELLENT, 1.0, 8, true)`: only within 8 blocks of the block centre,
+        // then up to 10 `LandRandomPos.getPosAway(16, 7)` attempts.
+        let away = Vector3::new(
+            f64::from(repellent.0.x) + 0.5,
+            f64::from(repellent.0.y) + 0.5,
+            f64::from(repellent.0.z) + 0.5,
+        );
+        let pos = mob.get_entity().pos.load();
+        let (dx, dy, dz) = (pos.x - away.x, pos.y - away.y, pos.z - away.z);
+        if dx * dx + dy * dy + dz * dz >= 64.0 {
+            return false;
+        }
+        self.target = (0..10).find_map(|_| land_random_pos::get_pos_away(mob, 16, 7, away));
         self.target.is_some()
     }
 

@@ -63,7 +63,7 @@ impl ItemBehaviour for ShovelItem {
             }
 
             world.set_block_state(&location, result.new_state_id, BlockFlags::NOTIFY_ALL);
-            world.emit_game_event(GameEvent::BlockChange.name(), location.to_f64());
+            world.emit_game_event(GameEvent::BlockChange.name(), location.to_centered_f64());
             damage = result.entry.item_damage_per_use;
             changed = true;
         } else if block == &Block::CAMPFIRE || block == &Block::SOUL_CAMPFIRE {
@@ -78,7 +78,7 @@ impl ItemBehaviour for ShovelItem {
                     campfire_props.to_state_id(block),
                     BlockFlags::NOTIFY_ALL,
                 );
-                world.emit_game_event(GameEvent::BlockChange.name(), location.to_f64());
+                world.emit_game_event(GameEvent::BlockChange.name(), location.to_centered_f64());
                 changed = true;
             }
         }

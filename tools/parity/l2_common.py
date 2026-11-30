@@ -107,6 +107,17 @@ def canon_nbt(payload):
     return bytes(out)
 
 
+def canon_update_recipes(payload):
+    b = Buf(payload)
+    sets = {}
+    for _ in range(b.varint()):
+        key = b.take(b.varint()).decode()
+        sets[key] = sorted(b.varint() for _ in range(b.varint()))
+    rest = b.rest()
+    return {"sets": {k: {"n": len(v), "sha1": hashlib.sha1(json.dumps(v).encode()).hexdigest()[:12]} for k, v in sorted(sets.items())},
+            "stonecutter": {"len": len(rest), "sha1": hashlib.sha1(rest).hexdigest()[:16]}}
+
+
 def canon_tags(p):
     """`update_tags` payload (registry -> [(tag id, [ids])]) as an order independent digest plus the tag counts: vanilla
     writes tags in hash-map order, Pumpkin in table order."""
@@ -246,6 +257,36 @@ class RawBot(ConnBot):
                 self._syn("raw:" + name, canon_tags(payload[skip[1]:]))
             elif isinstance(skip, tuple) and skip[0] == "biomes":   # chunks_biomes: unused palette entries dropped
                 self._syn("raw:" + name, {"hex": canon_biomes(payload[skip[1]:]).hex()})
+            elif isinstance(skip, tuple) and skip[0] == "recipes":   # update_recipes: property sets as {key: sorted item ids} (vanilla's map and set order vary per run) + the ordered stonecutter bytes
+                self._syn("raw:" + name, canon_update_recipes(payload))
+            elif isinstance(skip, tuple) and skip[0] == "attrs":     # update_attributes without the entity id, attributes sorted by id (vanilla: map order)
+                b = Buf(payload)
+                b.varint()
+                items = []
+                for _ in range(b.varint()):
+                    aid, base = b.varint(), b.f64()
+                    mods = sorted((b.string(), b.f64(), b.u8()) for _ in range(b.varint()))
+                    items.append((aid, base, mods))
+                self._syn("raw:" + name, {"attributes": sorted(items)})
+            elif isinstance(skip, tuple) and skip[0] == "effect":    # update_mob_effect without the entity id and the (tick dependent) duration
+                b = Buf(payload)
+                b.varint()
+                eid, amp = b.varint(), b.varint()
+                b.varint()
+                self._syn("raw:" + name, {"effect": eid, "amplifier": amp, "flags": b.u8()})
+            elif isinstance(skip, tuple) and skip[0] == "auto":   # ("auto", skip): the bytes when short (<= 400), else the digest
+                body = payload[skip[1]:]
+                mode = skip[2] if len(skip) > 2 else ""
+                if mode in ("v", "cv"):     # strip the leading VarInt (an entity id, or the container id) and for "cv" the next one (the state id)
+                    b = Buf(body)
+                    b.varint()
+                    lead = body[:b.i] if mode == "cv" else b""
+                    if mode == "cv":
+                        b.varint()
+                    body = lead + b.rest()
+                elif mode == "i":           # strip the leading int (the entity id of `login`)
+                    body = body[4:]
+                self._syn("raw:" + name, {"hex": body.hex()} if len(body) <= 400 else {"len": len(payload), "sha1": hashlib.sha1(body).hexdigest()[:16]})
             elif isinstance(skip, tuple):       # ("sha", skip): digest instead of the bytes (large packets)
                 self._syn("raw:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload[skip[1]:]).hexdigest()[:16]})
             else:

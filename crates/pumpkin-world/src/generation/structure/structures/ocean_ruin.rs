@@ -486,11 +486,68 @@ impl OceanRuinPiece {
     }
 
     #[allow(clippy::too_many_lines)]
+    /// Vanilla `OceanRuinPiece.getHeight`: per column of the box between `pos` and `corner`, walk down real blocks from
+    /// `pos.y - 1` through air, water and ice (not below `min_y + 1`); the lowest stop decides the piece's new y.
+    fn walk_height(
+        pos: Vector3<i32>,
+        corner: Vector3<i32>,
+        cache: &dyn crate::generation::proto_chunk::GenerationCache,
+    ) -> i32 {
+        use crate::generation::{structure::template::water_kind};
+        let mut new_y = pos.y;
+        let mut min_y = 512;
+        let top_y = new_y - 1;
+        let mut area = 0;
+        let min_world_y = i32::from(cache.bottom_y());
+        for x in pos.x.min(corner.x)..=pos.x.max(corner.x) {
+            for z in pos.z.min(corner.z)..=pos.z.max(corner.z) {
+                let mut y = pos.y - 1;
+                loop {
+                    let state = crate::generation::proto_chunk::GenerationCache::get_block_state(
+                        cache,
+                        &Vector3::new(x, y, z),
+                    );
+                    let passable = state.to_state().is_air()
+                        || water_kind(state) != 0
+                        || state.to_block_id().has_tag(pumpkin_data::tag::Block::MINECRAFT_ICE);
+                    if passable && y > min_world_y + 1 {
+                        y -= 1;
+                    } else {
+                        break;
+                    }
+                }
+                min_y = min_y.min(y);
+                if y < top_y - 2 {
+                    area += 1;
+                }
+            }
+        }
+        let width = (pos.x - corner.x).abs();
+        if top_y - min_y > 2 && area > width - 2 {
+            new_y = min_y + 1;
+        }
+        new_y
+    }
+
+    #[allow(clippy::too_many_lines)]
     fn place_blocks(
         &mut self,
         chunk: &mut ProtoChunk,
         seed: i64,
         chunk_box: &BlockBox,
+        random: &mut RandomGenerator,
+    ) -> std::collections::HashSet<(i32, i32, i32)> {
+        self.place_blocks_with(chunk, seed, chunk_box, random, None)
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn place_blocks_with(
+        &mut self,
+        chunk: &mut ProtoChunk,
+        seed: i64,
+        chunk_box: &BlockBox,
+        random: &mut RandomGenerator,
+        region_walk: Option<&dyn Fn(Vector3<i32>, Vector3<i32>) -> i32>,
     ) -> std::collections::HashSet<(i32, i32, i32)> {
         let height = chunk.get_top_y(
             &HeightMap::OceanFloorWg,
@@ -506,7 +563,10 @@ impl OceanRuinPiece {
             Vector3::new(0, 0, 0),
         ) + pos;
 
-        pos.y = Self::calculate_height(pos, corner, chunk);
+        pos.y = match region_walk {
+            Some(walk) => walk(pos, corner),
+            None => Self::calculate_height(pos, corner, chunk),
+        };
         self.template_position = pos;
         let place_settings = StructurePlaceSettings::new()
             .set_rotation(self.rotation)
@@ -575,13 +635,9 @@ impl OceanRuinPiece {
                                 "minecraft:chests/underwater_ruin_small"
                             };
                             chest_nbt.put_string("LootTable", loot_table.to_string());
-                            let mut rng = LegacyRand::from_seed(hash_block_pos(
-                                world_pos.x,
-                                world_pos.y,
-                                world_pos.z,
-                            )
-                                as u64);
-                            chest_nbt.put_long("LootTableSeed", rng.next_i64());
+                            // vanilla `OceanRuinPiece.handleDataMarker`: `chest.setLootTable(key, random.nextLong())` with the
+                            // piece's shared structure random
+                            chest_nbt.put_long("LootTableSeed", random.next_i64());
                             chunk.add_block_entity(chest_nbt);
                         } else if metadata == "drowned" {
                             let mut entity_nbt = NbtCompound::new();
@@ -799,11 +855,11 @@ impl StructurePieceBase for OceanRuinPiece {
         &mut self,
         chunk: &mut ProtoChunk,
         _block_registry: &dyn WorldPortalExt,
-        _random: &mut RandomGenerator,
+        random: &mut RandomGenerator,
         seed: i64,
         chunk_box: &BlockBox,
     ) {
-        let placed = self.place_blocks(chunk, seed, chunk_box);
+        let placed = self.place_blocks(chunk, seed, chunk_box, random);
         // Vanilla `StructureTemplate.placeInWorld` shape pass (`knownShape` is false for the ocean ruins).
         crate::generation::structure::template::shape::update_shapes_after_placement(
             chunk, &placed, chunk_box,
@@ -814,11 +870,27 @@ impl StructurePieceBase for OceanRuinPiece {
         &mut self,
         cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
         _block_registry: &dyn WorldPortalExt,
-        _random: &mut RandomGenerator,
+        random: &mut RandomGenerator,
         seed: i64,
         chunk_box: &BlockBox,
     ) -> bool {
-        let placed = self.place_blocks(cache.get_center_chunk_mut(), seed, chunk_box);
+        // the height walk reads real blocks, also of the neighbouring chunks: resolve it against the region first
+        let height = {
+            let c = cache.get_center_chunk();
+            let h = c.get_top_y(&HeightMap::OceanFloorWg, self.template_position.x, self.template_position.z);
+            let pos = Vector3::new(self.template_position.x, h, self.template_position.z);
+            let size = self.template.size;
+            let corner = StructureTemplate::transform_block_pos(
+                Vector3::new(size.x - 1, 0, size.z - 1),
+                Mirror::None,
+                self.rotation,
+                Vector3::new(0, 0, 0),
+            ) + pos;
+            Self::walk_height(pos, corner, &*cache)
+        };
+        let walk = move |_pos: Vector3<i32>, _corner: Vector3<i32>| height;
+        let placed =
+            self.place_blocks_with(cache.get_center_chunk_mut(), seed, chunk_box, random, Some(&walk));
         crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
         true
     }

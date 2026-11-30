@@ -26,6 +26,11 @@ use crate::entity::{
     passive::animal::Animal,
     player::Player,
 };
+use crate::entity::ai::control::{
+    smooth_swimming_look_control::SmoothSwimmingLookControl,
+    smooth_swimming_move_control::SmoothSwimmingMoveControl,
+};
+use crate::entity::ai::pathfinder::{Navigator, node::PathType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(i32)]
@@ -101,11 +106,46 @@ pub struct AxolotlEntity {
     pub playing_dead: AtomicBool,
     pub from_bucket: AtomicBool,
     pub play_dead_ticks: AtomicI32,
+    /// Vanilla `HAS_HUNTING_COOLDOWN` (2400 ticks, set when a fight ends): no hunting of `#axolotl_hunt_targets` while it runs.
+    hunting_cooldown: AtomicI32,
+    was_fighting: AtomicBool,
 }
+
+/// Vanilla `AxolotlAttackablesSensor`: a prey is only picked when no hunting cooldown runs and it is in water.
+fn can_hunt(mob: &dyn Mob) -> bool {
+    mob.cast_any()
+        .downcast_ref::<AxolotlEntity>()
+        .is_none_or(|axolotl| axolotl.hunting_cooldown.load(Ordering::Relaxed) == 0)
+}
+
+fn prey_in_water(target: &dyn Mob) -> bool {
+    target.get_entity().is_in_water()
+}
+
+/// 8 blocks (`AxolotlAttackablesSensor.isClose`) of the 16 block follow range.
+const PREY_RANGE_SCALE: f64 = 0.5;
 
 impl AxolotlEntity {
     pub fn new(entity: Entity) -> Arc<Self> {
-        let mob_entity = MobEntity::new(entity);
+        let mut mob_entity = MobEntity::new(entity);
+        // vanilla `Axolotl.<init>` / `createNavigation`: an amphibious path navigation (water costs 0), a smooth swimming move control
+        // (turn 85 / 10, water speed 0.1, land speed 0.5, no gravity) and a smooth swimming look control (20 degrees)
+        let mut navigator = Navigator::amphibious(false);
+        navigator.set_pathfinding_malus(PathType::Water, 0.0);
+        *mob_entity
+            .navigator
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = navigator;
+        *mob_entity
+            .move_control
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Box::new(SmoothSwimmingMoveControl::new(85, 10, 0.1, 0.5, false));
+        *mob_entity
+            .look_control
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Box::new(SmoothSwimmingLookControl::new(20));
         // vanilla default is LUCY; the random common variant is drawn by `finalizeSpawn` (not for buckets)
         let variant = AxolotlVariant::Lucy;
         let axolotl = Self {
@@ -115,6 +155,8 @@ impl AxolotlEntity {
             playing_dead: AtomicBool::new(false),
             from_bucket: AtomicBool::new(false),
             play_dead_ticks: AtomicI32::new(0),
+            hunting_cooldown: AtomicI32::new(0),
+            was_fighting: AtomicBool::new(false),
         };
         let mob_arc = Arc::new(axolotl);
         let mob_weak: Weak<dyn Mob> = {
@@ -167,30 +209,23 @@ impl AxolotlEntity {
                     false,
                 ),
             );
-            target_selector.add_goal(
-                3,
-                ActiveTargetGoal::with_default(&mob_arc.mob_entity, &EntityType::SQUID, false),
-            );
-            target_selector.add_goal(
-                3,
-                ActiveTargetGoal::with_default(&mob_arc.mob_entity, &EntityType::GLOW_SQUID, false),
-            );
-            target_selector.add_goal(
-                3,
-                ActiveTargetGoal::with_default(&mob_arc.mob_entity, &EntityType::COD, false),
-            );
-            target_selector.add_goal(
-                3,
-                ActiveTargetGoal::with_default(&mob_arc.mob_entity, &EntityType::SALMON, false),
-            );
-            target_selector.add_goal(
-                3,
-                ActiveTargetGoal::with_default(
-                    &mob_arc.mob_entity,
-                    &EntityType::TROPICAL_FISH,
-                    false,
-                ),
-            );
+            for prey in [
+                &EntityType::SQUID,
+                &EntityType::GLOW_SQUID,
+                &EntityType::COD,
+                &EntityType::SALMON,
+                &EntityType::TROPICAL_FISH,
+                &EntityType::PUFFERFISH,
+                &EntityType::TADPOLE,
+            ] {
+                target_selector.add_goal(
+                    3,
+                    ActiveTargetGoal::with_default(&mob_arc.mob_entity, prey, false)
+                        .gated_by(can_hunt)
+                        .only_mobs(prey_in_water)
+                        .scale_range(PREY_RANGE_SCALE),
+                );
+            }
         };
 
         mob_arc
@@ -253,6 +288,24 @@ impl Animal for AxolotlEntity {
 
 impl Mob for AxolotlEntity {
     /// Vanilla `Axolotl.getMaxAirSupply`: 6000 ticks.
+    fn mob_is_pushed_by_fluids(&self) -> bool {
+        false
+    }
+
+    /// Vanilla `Axolotl.travelInWater`: move by the input at the movement speed, then keep 90 % of the velocity.
+    fn travel_in_water(&self, caller: &dyn EntityBase, _gravity: f64, _falling: bool) {
+        let living = &self.mob_entity.living_entity;
+        living.entity.update_velocity_from_input(
+            living.movement_input.load(),
+            f64::from(living.get_speed()),
+        );
+        living.make_move(caller);
+        living
+            .entity
+            .velocity
+            .store(living.entity.velocity.load() * 0.9);
+    }
+
     fn mob_max_air_supply(&self) -> i32 {
         6000
     }
@@ -322,6 +375,13 @@ impl Mob for AxolotlEntity {
     }
 
     fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
+        // vanilla `AxolotlAi.updateActivity`: a fight that ended starts the hunting cooldown
+        let fighting = self.mob_entity.get_target().is_some();
+        if self.was_fighting.swap(fighting, Ordering::Relaxed) && !fighting {
+            self.hunting_cooldown.store(2400, Ordering::Relaxed);
+        } else if self.hunting_cooldown.load(Ordering::Relaxed) > 0 {
+            self.hunting_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
         let play_dead_ticks = self.play_dead_ticks.load(Ordering::Relaxed);
         if play_dead_ticks > 0 {
             let remaining = play_dead_ticks - 1;
@@ -338,6 +398,16 @@ impl Mob for AxolotlEntity {
         if is_baby {
             entity.set_synced_data(pumpkin_data::tracked_data::axolotl::DATA_BABY_ID, true);
         }
+        // vanilla defaults (lucy, not playing dead, not from a bucket) are only sent once they change
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::axolotl::DATA_VARIANT, VarInt(0));
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::axolotl::DATA_PLAYING_DEAD, false);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::axolotl::FROM_BUCKET, false);
         entity.set_synced_data(
             pumpkin_data::tracked_data::axolotl::DATA_VARIANT,
             VarInt(self.get_variant().id()),

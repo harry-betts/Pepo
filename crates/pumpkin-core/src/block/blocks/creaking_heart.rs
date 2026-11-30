@@ -5,19 +5,23 @@ use pumpkin_data::block_properties::{
     Axis, CreakingHeartLikeProperties, CreakingHeartState, PaleOakWoodLikeProperties,
 };
 use pumpkin_data::environment_attribute::EnvironmentAttribute;
-use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_macros::pumpkin_block;
+use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::BlockFlags;
 
 use crate::block::entities::creaking_heart::CreakingHeartBlockEntity;
-use crate::block::{BlockBehaviour, BrokenArgs, OnNeighborUpdateArgs, OnPlaceArgs, PlacedArgs};
+use crate::entity::experience_orb::ExperienceOrbEntity;
+use crate::block::{
+    BlockBehaviour, BrokenArgs, GetComparatorOutputArgs, GetStateForNeighborUpdateArgs, OnPlaceArgs,
+    OnScheduledTickArgs, PlacedArgs,
+};
 
 #[pumpkin_block("minecraft:creaking_heart")]
 pub struct CreakingHeartBlock;
 
 impl CreakingHeartBlock {
-    fn active_state(
+    pub(crate) fn active_state(
         world: &crate::world::World,
         pos: &pumpkin_util::math::position::BlockPos,
     ) -> CreakingHeartState {
@@ -37,7 +41,7 @@ impl CreakingHeartBlock {
             && PaleOakWoodLikeProperties::from_state_id(state_id).axis == axis
     }
 
-    fn check_active_logs(
+    pub(crate) fn check_active_logs(
         world: &dyn pumpkin_world::world::BlockAccessor,
         pos: &pumpkin_util::math::position::BlockPos,
         axis: Axis,
@@ -55,7 +59,26 @@ impl CreakingHeartBlock {
     }
 }
 
+impl CreakingHeartBlock {
+    /// Vanilla `CreakingHeartBlock.updateState`: an uprooted heart with both logs wakes up (`awake` where
+    /// `creaking_active`, else `dormant`); every other state is kept (the block entity does the rest).
+    fn update_state(
+        world: &crate::world::World,
+        pos: &pumpkin_util::math::position::BlockPos,
+        props: &mut CreakingHeartLikeProperties,
+    ) -> bool {
+        if props.creaking_heart_state == CreakingHeartState::Uprooted
+            && Self::check_active_logs(world, pos, props.axis)
+        {
+            props.creaking_heart_state = Self::active_state(world, pos);
+            return true;
+        }
+        false
+    }
+}
+
 impl BlockBehaviour for CreakingHeartBlock {
+    /// Vanilla `getStateForPlacement`: the clicked axis, then `updateState`.
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         let mut props = CreakingHeartLikeProperties::from_state_id(args.block.default_state.id);
         props.axis = match args.direction {
@@ -64,70 +87,67 @@ impl BlockBehaviour for CreakingHeartBlock {
             pumpkin_data::BlockDirection::Up | pumpkin_data::BlockDirection::Down => Axis::Y,
         };
         props.creaking_heart_state = CreakingHeartState::Uprooted;
+        Self::update_state(args.world, args.position, &mut props);
         props.to_state_id(args.block)
     }
 
     fn placed(&self, args: PlacedArgs<'_>) {
-        {
-            let entity = CreakingHeartBlockEntity::new(*args.position);
-            args.world.add_block_entity(Arc::new(entity));
+        args.world
+            .add_block_entity(Arc::new(CreakingHeartBlockEntity::new(*args.position)));
+    }
 
-            let state_id = args.world.get_block_state_id(args.position);
-            let mut props = CreakingHeartLikeProperties::from_state_id(state_id);
+    /// Vanilla `updateShape`: every neighbour change schedules a tick one tick later.
+    fn get_state_for_neighbor_update(
+        &self,
+        args: GetStateForNeighborUpdateArgs<'_>,
+    ) -> BlockStateId {
+        args.world
+            .schedule_block_tick(args.block, *args.position, 1, TickPriority::Normal);
+        args.state_id
+    }
 
-            if Self::check_active_logs(args.world.as_ref(), args.position, props.axis) {
-                props.creaking_heart_state = Self::active_state(args.world, args.position);
-                args.world.set_block_state(
-                    args.position,
-                    props.to_state_id(args.block),
-                    BlockFlags::NOTIFY_ALL,
-                );
-
-                args.world.play_sound(
-                    Sound::BlockCreakingHeartSpawn,
-                    SoundCategory::Blocks,
-                    &args.position.to_f64(),
-                );
-            }
+    fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
+        let state_id = args.world.get_block_state_id(args.position);
+        if state_id.to_block_id() != args.block.id {
+            return;
+        }
+        let mut props = CreakingHeartLikeProperties::from_state_id(state_id);
+        if Self::update_state(args.world, args.position, &mut props) {
+            args.world.set_block_state(
+                args.position,
+                props.to_state_id(args.block),
+                BlockFlags::NOTIFY_ALL,
+            );
         }
     }
 
-    fn on_neighbor_update(&self, args: OnNeighborUpdateArgs<'_>) {
-        {
-            let state_id = args.world.get_block_state_id(args.position);
-            let mut props = CreakingHeartLikeProperties::from_state_id(state_id);
-
-            let active_logs =
-                Self::check_active_logs(args.world.as_ref(), args.position, props.axis);
-            let new_state = if active_logs {
-                if props.creaking_heart_state == CreakingHeartState::Uprooted {
-                    args.world.play_sound(
-                        Sound::BlockCreakingHeartSpawn,
-                        SoundCategory::Blocks,
-                        &args.position.to_f64(),
-                    );
-                }
-                Self::active_state(args.world, args.position)
-            } else {
-                CreakingHeartState::Uprooted
-            };
-
-            if props.creaking_heart_state != new_state {
-                props.creaking_heart_state = new_state;
-                args.world.set_block_state(
-                    args.position,
-                    props.to_state_id(args.block),
-                    BlockFlags::NOTIFY_ALL,
-                );
-            }
-        }
-    }
-
+    /// Vanilla `tryAwardExperience`: a natural heart mined by a player in survival or adventure drops 20 to 24 xp.
     fn broken(&self, args: BrokenArgs<'_>) {
-        args.world.play_sound(
-            Sound::BlockCreakingHeartBreak,
-            SoundCategory::Blocks,
-            &args.position.to_f64(),
-        );
+        let props = CreakingHeartLikeProperties::from_state_id(args.state.id);
+        if props.natural
+            && !matches!(
+                args.player.gamemode.load(),
+                pumpkin_util::GameMode::Creative | pumpkin_util::GameMode::Spectator
+            )
+            && args.world.level_info.load().game_rules.block_drops
+        {
+            ExperienceOrbEntity::spawn(
+                args.world,
+                args.position.to_centered_f64(),
+                rand::random_range(20..=24),
+            );
+        }
+    }
+
+    /// Vanilla `getAnalogOutputSignal`: the block entity's distance signal.
+    fn get_comparator_output(&self, args: GetComparatorOutputArgs<'_>) -> Option<u8> {
+        if CreakingHeartLikeProperties::from_state_id(args.state.id).creaking_heart_state
+            == CreakingHeartState::Uprooted
+        {
+            return Some(0);
+        }
+        let be = args.world.get_block_entity(args.position)?;
+        let heart = be.as_any().downcast_ref::<CreakingHeartBlockEntity>()?;
+        Some(heart.output_signal())
     }
 }

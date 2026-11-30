@@ -866,6 +866,33 @@ def net09_waypoint_lifecycle_exact(S):
         S.watch(h, None, events=("waypoint",), event_shift=0)
 
 
+def cmd07_rule_locator_bar(S):
+    """CMD-07 (`locator_bar`, vanilla `ServerWaypointManager` / `ServerPlayer` `locator_bar` attribute gate): two bots 12 blocks apart; the rule is
+    off from tick 2 (no `waypoint` packet at all while bot B walks to 8 blocks and sneaks), switched on at tick 40 (the entries track, update
+    and, when B moves again, untrack as in NET-09) and off again at tick 60 (untrack of the tracked entries). Every `waypoint` packet of each bot
+    is compared at its tick."""
+    S.rules(max_entity_cramming=24, random_tick_speed=3, **RULES)
+    a = S.bot("Wa", -6.5, 0, 0.5)
+    b = S.bot("Wb", 5.5, 0, 0.5)
+
+    def walk(sign):
+        def f(T):
+            c = T.bot(b)
+            x, y, z = c.pos
+            c.move(x=x + sign * 0.25, y=y, z=z, on_ground=True)
+        return f
+    S.cmd("gamerule locator_bar false", tick=7)
+    S.every(10, 25, walk(-1))
+    S.at(30, lambda T: T.bot(b).sneak(True))
+    S.at(36, lambda T: T.bot(b).sneak(False))
+    S.cmd("gamerule locator_bar true", tick=40)
+    S.every(44, 52, walk(1))
+    S.cmd("gamerule locator_bar false", tick=60)
+    S.record(b, "Pos", tol=1e-3)
+    for h in (a, b):
+        S.watch(h, None, events=("waypoint",), event_shift=0)
+
+
 SCENARIOS = [
     ("player01_net01_login_rejoin_state", player01_net01_login_rejoin_state, 42),
     ("player02_look_sneak_tp_sync", player02_look_sneak_tp_sync, 50),
@@ -888,6 +915,7 @@ SCENARIOS = [
     ("net06_kick_keepalive_duplicate", net06_kick_keepalive_duplicate, 30),
     ("net07_player_list_chat_sync", net07_player_list_chat_sync, 40),
     ("net09_waypoint_lifecycle_exact", net09_waypoint_lifecycle_exact, 80),
+    ("cmd07_rule_locator_bar", cmd07_rule_locator_bar, 75),
 ]
 
 

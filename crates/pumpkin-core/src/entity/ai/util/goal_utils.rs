@@ -1,3 +1,4 @@
+use pumpkin_data::entity::EntityType;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
@@ -70,6 +71,21 @@ pub fn is_solid(world: &World, pos: &BlockPos) -> bool {
 
 const ALERT_RANGE_Y: f64 = 10.0;
 
+/// Vanilla alerts with `getEntitiesOfClass(mob.getClass(), ..)`, which also matches subclasses: a zombie's call reaches
+/// husks, drowned, zombie villagers and zombified piglins (the goal's ignore list removes the piglins), a husk's reaches husks only.
+fn is_instance_of_mob_class(base: &'static EntityType, other: &'static EntityType) -> bool {
+    if base == other {
+        return true;
+    }
+    if base == &EntityType::ZOMBIE {
+        return other == &EntityType::HUSK
+            || other == &EntityType::DROWNED
+            || other == &EntityType::ZOMBIE_VILLAGER
+            || other == &EntityType::ZOMBIFIED_PIGLIN;
+    }
+    base == &EntityType::SPIDER && other == &EntityType::CAVE_SPIDER
+}
+
 /// Nearby mobs of the same type that are free to take over `mob`'s grievance.
 /// Anchored on a unit cube at the mob's feet, so a wide hitbox does not widen the call.
 pub fn nearby_same_type(mob: &dyn Mob) -> Vec<std::sync::Arc<dyn crate::entity::EntityBase>> {
@@ -94,7 +110,7 @@ pub fn nearby_same_type(mob: &dyn Mob) -> Vec<std::sync::Arc<dyn crate::entity::
         .filter(|other| {
             let other_entity = other.get_entity();
             other_entity.entity_id != entity.entity_id
-                && other_entity.entity_type == entity.entity_type
+                && is_instance_of_mob_class(entity.entity_type, other_entity.entity_type)
                 && EntityPredicate::ExceptSpectator.test(other_entity)
         })
         .collect()

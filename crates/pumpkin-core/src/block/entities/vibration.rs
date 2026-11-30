@@ -18,7 +18,10 @@ use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
 use uuid::Uuid;
 
 use crate::entity::EntityBase;
-use crate::world::{World, game_event::GameEventContext};
+use crate::world::{
+    World,
+    game_event::{GameEventContext, affected_state_dampens_vibrations},
+};
 
 const PARTICLE_SEND_DISTANCE: f64 = 32.0;
 
@@ -163,6 +166,7 @@ impl VibrationSystem {
 
     /// Vanilla `VibrationSystem.Listener.handleGameEvent` for a block listener at `block` (its centre is the
     /// destination). `listens_to` is the user's game-event tag, `can_receive` the user's `canReceiveVibration`.
+    #[allow(clippy::too_many_arguments)]
     pub fn handle_game_event(
         &self,
         world: &World,
@@ -171,9 +175,12 @@ impl VibrationSystem {
         context: &GameEventContext<'_>,
         source_position: Vector3<f64>,
         listens_to: &[&str],
+        can_trigger_avoid_vibration: bool,
         can_receive: impl FnOnce() -> bool,
     ) -> bool {
-        if self.lock().current.is_some() || !is_valid_vibration(event, context, listens_to) {
+        if self.lock().current.is_some()
+            || !is_valid_vibration(event, context, listens_to, can_trigger_avoid_vibration)
+        {
             return false;
         }
         let destination = block.to_centered_f64();
@@ -186,7 +193,14 @@ impl VibrationSystem {
         if data
             .candidate
             .as_ref()
-            .is_none_or(|(previous, tick)| *tick == time && distance < previous.distance)
+            .is_none_or(|(previous, tick)| {
+                // vanilla `VibrationSelector.shouldReplaceVibration`: same tick only; closer wins, a tie goes to the
+                // higher frequency
+                *tick == time
+                    && (distance < previous.distance
+                        || (distance == previous.distance
+                            && event.vibration_frequency() > previous.event.vibration_frequency()))
+            })
         {
             data.candidate = Some((
                 VibrationInfo {
@@ -251,20 +265,39 @@ impl VibrationSystem {
     }
 }
 
-/// Vanilla `VibrationSystem.User.isValidVibration` (without the affected-state check).
-fn is_valid_vibration(event: GameEvent, context: &GameEventContext<'_>, listens_to: &[&str]) -> bool {
+/// Vanilla `VibrationSystem.User.isValidVibration`: the listenable tag, then the source entity (spectator, sneaking
+/// ignored events with the `avoid_vibration` trigger, dampening items), then the affected block state
+/// (`dampens_vibrations`, see `World::emit_game_event_affecting_block`).
+fn is_valid_vibration(
+    event: GameEvent,
+    context: &GameEventContext<'_>,
+    listens_to: &[&str],
+    can_trigger_avoid_vibration: bool,
+) -> bool {
     if !listens_to.contains(&event.name()) {
         return false;
     }
-    let Some(source) = context.source_entity else {
-        return true;
-    };
-    let ignored_while_sneaking = tag::GameEvent::MINECRAFT_IGNORE_VIBRATIONS_SNEAKING
-        .0
-        .contains(&event.name());
-    !source.is_spectator()
-        && (!source.is_stepping_carefully() || !ignored_while_sneaking)
-        && !source.dampens_vibrations()
+    if let Some(source) = context.source_entity {
+        if source.is_spectator() {
+            return false;
+        }
+        if source.is_stepping_carefully()
+            && tag::GameEvent::MINECRAFT_IGNORE_VIBRATIONS_SNEAKING
+                .0
+                .contains(&event.name())
+        {
+            if can_trigger_avoid_vibration && let Some(player) = source.get_player() {
+                player.trigger_advancement(
+                    crate::entity::player::advancement::trigger::AdvancementTrigger::AvoidVibration,
+                );
+            }
+            return false;
+        }
+        if source.dampens_vibrations() {
+            return false;
+        }
+    }
+    !affected_state_dampens_vibrations()
 }
 
 fn is_occluded(world: &World, origin: Vector3<f64>, destination: Vector3<f64>) -> bool {

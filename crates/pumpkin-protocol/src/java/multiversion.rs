@@ -37,6 +37,31 @@ pub fn item_to_current(version: JavaMinecraftVersion, id: u16) -> u16 {
     }
 }
 
+/// Entity type id meaning "unknown": synched data indices are written as they are.
+pub const UNKNOWN_ENTITY_TYPE: u16 = u16::MAX;
+
+/// Current synched data index of an entity type -> the client's index. `None` when the client has no such
+/// field on that type (the entry is left out). The identity for the current version and unknown types.
+#[must_use]
+#[inline]
+pub fn entity_data_index(version: JavaMinecraftVersion, entity_type: u16, index: u8) -> Option<u8> {
+    match tables(version) {
+        Some(t) => t.entity_data_index(entity_type, index),
+        None => Some(index),
+    }
+}
+
+/// Current entity type id -> the id the client spawns: the type itself, a stand-in for a type the client's
+/// version lacks (a slime for a sulfur cube), or -1 when the entity cannot be shown.
+#[must_use]
+#[inline]
+pub fn entity_type_for_spawn(version: JavaMinecraftVersion, id: i32) -> i32 {
+    match tables(version) {
+        Some(t) => t.entity_type_id(id),
+        None => id,
+    }
+}
+
 /// Current id -> the client's id in a built-in registry (`"sound_event"`, `"entity_type"`, ...).
 /// -1 when the client has no such entry.
 #[must_use]

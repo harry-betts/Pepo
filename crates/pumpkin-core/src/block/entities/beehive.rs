@@ -286,6 +286,14 @@ impl BeehiveBlockEntity {
             world.set_block_state(pos, props.to_state_id(block), BlockFlags::NOTIFY_ALL);
         }
         world.play_sound(Sound::BlockBeehiveExit, SoundCategory::Blocks, &pos.to_f64());
+        // vanilla `releaseOccupant`: `BLOCK_CHANGE` with the released bee as the source, before it is added
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            pos.to_centered_f64(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(&*entity),
+            },
+        );
         world.spawn_entity(entity)
     }
 
@@ -372,6 +380,14 @@ impl BeehiveBlockEntity {
             }
         }
         world.play_sound(Sound::BlockBeehiveEnter, SoundCategory::Blocks, &self.position.to_f64());
+        // vanilla `addOccupant`: `BLOCK_CHANGE` with the bee as the source before it is discarded
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::BlockChange.name(),
+            self.position.to_centered_f64(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(bee),
+            },
+        );
         bee.get_entity().remove();
     }
 

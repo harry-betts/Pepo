@@ -65,6 +65,8 @@ pub struct CarverAquiferSampler<'a> {
     base_router: &'a ProtoNoiseRouter,
     router: Option<ChunkNoiseRouter<'a>>,
     height_estimator: Option<SurfaceHeightEstimateSampler<'a>>,
+    /// Old-terrain blender of the chunk, for the blended `depth` / `erosion` of the aquifer router.
+    blender: Option<std::sync::Arc<crate::generation::blender::Blender>>,
 }
 
 impl<'a> CarverAquiferSampler<'a> {
@@ -106,6 +108,7 @@ impl<'a> CarverAquiferSampler<'a> {
                 &base_router.surface_estimator,
                 &surface_config,
             )),
+            blender: None,
         }
     }
 
@@ -145,7 +148,18 @@ impl<'a> CarverAquiferSampler<'a> {
             base_router: &base_router.noise,
             router: None,
             height_estimator: None,
+            blender: None,
         }
+    }
+
+    /// Backs the aquifer router's `blend_alpha` / `blend_offset` with the chunk's old-terrain blender.
+    #[must_use]
+    pub fn with_blender(
+        mut self,
+        blender: Option<std::sync::Arc<crate::generation::blender::Blender>>,
+    ) -> Self {
+        self.blender = blender.filter(|b| !b.is_empty());
+        self
     }
 
     pub fn compute(&mut self, pos: &Vector3<i32>, density: f32) -> CarverAquiferResult {
@@ -157,7 +171,12 @@ impl<'a> CarverAquiferSampler<'a> {
         };
         let router = self
             .router
-            .get_or_insert_with(|| ChunkNoiseRouter::generate_aquifer(self.base_router));
+            .get_or_insert_with(|| {
+                ChunkNoiseRouter::generate_aquifer_with_blender(
+                    self.base_router,
+                    self.blender.clone(),
+                )
+            });
         let (state, should_schedule_fluid_update) =
             self.aquifer
                 .apply_internal(router, pos, height_estimator, density);
@@ -176,7 +195,12 @@ impl<'a> CarverAquiferSampler<'a> {
     ) -> CarverAquiferResult {
         let router = self
             .router
-            .get_or_insert_with(|| ChunkNoiseRouter::generate_aquifer(self.base_router));
+            .get_or_insert_with(|| {
+                ChunkNoiseRouter::generate_aquifer_with_blender(
+                    self.base_router,
+                    self.blender.clone(),
+                )
+            });
         let (state, should_schedule_fluid_update) =
             self.aquifer
                 .apply_internal(router, pos, height_estimator, density);

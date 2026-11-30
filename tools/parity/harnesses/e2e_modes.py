@@ -39,7 +39,7 @@ sys.path.insert(0, str(PARITY / "bot"))
 sys.path.insert(0, str(PARITY))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from client import Bot  # noqa: E402
-from proto import PROTOCOL, W, Buf  # noqa: E402
+from proto import PROTOCOL, SB, CB_NAME, W, Buf, Framer, offline_uuid  # noqa: E402
 
 NAME = "e2e_modes"
 AREA = "server modes: compression thresholds, enable-status (vanilla vs Pumpkin, one bot session each)"
@@ -57,12 +57,21 @@ VARIANTS = [
     ("compress_256", {"threshold": 256}),
     ("status_off", {"threshold": 256, "enable_status": False}),
 ]
+# L3: login-phase variants (no play session): what the server answers to a login start (`hello_probe`). `online_hello` = online-mode=true
+# (vanilla) / `online_mode = true` + `encryption = true` (Pumpkin): the encryption request must carry the same fields; `encryption_offline` =
+# offline mode, Pumpkin with its default `encryption = true` (vanilla sends no encryption request offline).
+HELLO_VARIANTS = [
+    ("online_hello", {"threshold": 256, "online": True}),
+    ("encryption_offline", {"threshold": 256, "pumpkin_encryption": True}),
+]
+# Only variants that need a Mojang session or a proxy stay unrun. The 26.3 client sees nothing of the proxy modes (D187); online mode
+# is covered up to the encryption request by `online_hello`.
 SKIPPED = [
-    ("online_mode_true", "needs Mojang session authentication (and encryption); not testable offline"),
-    ("bungeecord_forwarding", "needs a BungeeCord proxy in front of the server"),
-    ("velocity_forwarding", "needs a Velocity proxy and secret in front of the server"),
-    ("haproxy_protocol", "needs a PROXY-protocol speaking load balancer"),
-    ("prevent_proxy_connections", "only effective with online mode (Mojang hasJoined)"),
+    ("online_mode_authentication", "the Mojang session server round trip (`hasJoined`) needs a real account; the login up to the encryption request is `online_hello` (D186)"),
+    ("bungeecord_forwarding", "D187: vanilla 26.3 has no BungeeCord forwarding, there is nothing to compare; the 26.3 client sees no difference"),
+    ("velocity_forwarding", "D187: vanilla 26.3 has no Velocity forwarding, there is nothing to compare; the 26.3 client sees no difference"),
+    ("haproxy_protocol", "D187: vanilla 26.3 has no PROXY-protocol decoder, there is nothing to compare; the 26.3 client sees no difference"),
+    ("prevent_proxy_connections", "D187: vanilla's `prevent-proxy-connections` is the `hasJoined` call with the client address: only reachable with a real Mojang account"),
 ]
 
 
@@ -145,12 +154,17 @@ def start(perf, lab, e2e_import, kind, var):
         props = {"network-compression-threshold": str(thr), "enforce-secure-profile": "false", "spawn-protection": "0"}
         # always written: the world dir is reused, so a previous status_off run would leave `false` behind
         props["enable-status"] = "true" if var.get("enable_status", True) else "false"
+        props["online-mode"] = "true" if var.get("online") else "false"
         jvm = [f"-Xmx{os.environ.get('PARITY_XMX', '1536m')}", "-XX:+UseG1GC"]
         s = perf.Server("vanilla", base, seed=SEED, jvm=jvm, vd=4, sd=3, props=props)
     else:
         edits = [("networking.java.compression", "enabled", "false" if thr < 0 else "true")]
         if thr >= 0:
             edits.append(("networking.java.compression", "threshold", str(thr)))
+        if var.get("online"):
+            edits += [("networking.java", "online_mode", "true"), ("networking.java", "encryption", "true")]
+        elif var.get("pumpkin_encryption"):
+            edits.append(("networking.java", "encryption", "true"))
         s = e2e_import.launch_pumpkin(perf, lab, base, edits=edits, vd=4, sd=3)
     s.ready(timeout=240)
     return s
@@ -215,6 +229,46 @@ def session(s):
     time.sleep(1.5)
     obs["disconnect_clean"] = test(s, f"unless entity @a[name={USER}]")
     return obs
+
+
+def hello_probe(port, name="HelloProbe"):
+    """Handshake (login intent) + login start on a raw socket; reads the server's first login packets until the encryption request
+    (`hello`), `login_finished` or a disconnect. -> {packets_before_hello, hello_sent, server_id, public_key_len, verify_token_len,
+    should_authenticate, first_final}; a socket error is reported as `error`."""
+    out = {"hello_sent": False}
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+            sock.settimeout(10)
+            f = Framer(sock)
+            f.write(0, W().varint(PROTOCOL).string("127.0.0.1").u16(port).varint(2).bytes())
+            f.write(SB["login"]["hello"], W().string(name).uuid(offline_uuid(name)).bytes())
+            seen = []
+            for _ in range(6):
+                pid, payload = f.read()
+                pname = CB_NAME["login"].get(pid, f"#{pid}")
+                if pname == "login_compression":
+                    f.threshold = Buf(payload).varint()
+                    seen.append(pname)
+                    continue
+                if pname == "hello":
+                    r = Buf(payload)
+                    out.update(hello_sent=True, server_id=r.string(), public_key_len=len(r.take(r.varint())),
+                               verify_token_len=len(r.take(r.varint())), should_authenticate=r.bool())
+                out["first_final"] = pname
+                break
+            out["packets_before_hello"] = seen
+    except Exception as e:  # noqa: BLE001 - reported, compared as a value
+        out["error"] = f"{type(e).__name__}: {str(e)[:120]}"
+    return out
+
+
+def run_hello(perf, lab, e2e_import, kind, var):
+    s = start(perf, lab, e2e_import, kind, var)
+    try:
+        time.sleep(0.5)
+        return hello_probe(s.port)
+    finally:
+        s.stop()
 
 
 def run_variant(perf, lab, e2e_import, kind, var):

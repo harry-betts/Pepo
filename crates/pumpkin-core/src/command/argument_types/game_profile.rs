@@ -98,8 +98,11 @@ impl GameProfileResult {
                         _ => Err(Self::unknown_player_syntax_error()),
                     }
                 } else {
-                    let uuid = offline_uuid(name);
-                    let profile = Self::profile_from_uuid_name(uuid, name.clone());
+                    // Vanilla `CachedUserNameToIdResolver.get` looks an unknown name up lower-cased
+                    // and creates the offline profile (name and UUID) from that lower-cased name.
+                    let lower = name.to_lowercase();
+                    let uuid = offline_uuid(&lower);
+                    let profile = Self::profile_from_uuid_name(uuid, lower);
                     server
                         .data
                         .user_cache

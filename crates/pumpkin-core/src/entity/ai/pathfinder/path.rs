@@ -155,6 +155,11 @@ impl Path {
                 .all(|(a, b)| a == b)
     }
 
+    /// True when both paths walk the same route (a copy of one path: vanilla shares the object, so progress is shared too).
+    pub(crate) fn same_route(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.route, &other.route)
+    }
+
     /// Compares route identity and progress without scanning the nodes.
     pub(crate) fn same_snapshot(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.route, &other.route) && self.next_node_index == other.next_node_index

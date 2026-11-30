@@ -2997,10 +2997,27 @@ impl DataComponentCodec<Self> for PotDecorationsImpl {
 
 impl DataComponentCodec<Self> for ContainerImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_var_int(&VarInt::from(self.items.len() as i32))?;
-        for (_slot, stack) in &self.items {
-            seq.write_bool(true)?;
-            serialize_item_stack_template(stack, seq)?;
+        // vanilla `ItemContainerContents.fromItems`: the dense slot list up to the last non empty slot, empty slots included
+        // (an empty stack is written as an absent optional)
+        let mut dense: Vec<Option<&pumpkin_data::item_stack::ItemStack>> = Vec::new();
+        for (slot, stack) in &self.items {
+            if stack.is_empty() {
+                continue;
+            }
+            let slot = usize::from(*slot);
+            if dense.len() <= slot {
+                dense.resize(slot + 1, None);
+            }
+            dense[slot] = Some(stack);
+        }
+        seq.write_var_int(&VarInt::from(dense.len() as i32))?;
+        for stack in dense {
+            if let Some(stack) = stack {
+                seq.write_bool(true)?;
+                serialize_item_stack_template(stack, seq)?;
+            } else {
+                seq.write_bool(false)?;
+            }
         }
         Ok(())
     }

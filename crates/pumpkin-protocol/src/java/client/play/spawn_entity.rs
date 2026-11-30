@@ -190,7 +190,7 @@ impl ClientPacket for CSpawnEntity {
 
         if v1_14 {
             let entity_type =
-                crate::java::multiversion::registry(*version, "entity_type", self.r#type.0);
+                crate::java::multiversion::entity_type_for_spawn(*version, self.r#type.0);
             if entity_type < 0 {
                 return Err(WritingError::UnsupportedVersion(*version));
             }

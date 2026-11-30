@@ -359,6 +359,47 @@ def entity05_hurt_chase(S):
         S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
 
+def _mob_hurt_chase(S, ty, x, z, ax, az, y=0.0):
+    """One zombie/husk hurt once at tick 3 by a NoAI skeleton at (ax, az) (`/damage ... mob_attack by <skeleton>`): vanilla `HurtByTargetGoal` sets
+    the skeleton as target in that tick and the zombie paths to it. No survival player is in range (the only bot is a spectator 30 blocks away),
+    so no random target scan decides. Each case is its own scenario: `HurtByTargetGoal.setAlertOthers(Zombie)` hands the target to every zombie within
+    the follow range, so cases in one arena would steer each other. The attacker must not be invulnerable: vanilla `LivingEntity.canBeSeenAsEnemy`
+    is false for it, `HurtByTargetGoal` would never target it and the zombie would only take random strolls."""
+    S.rules(difficulty="normal", **NIGHT)
+    S.extent = (-32, -32, 32, 32)
+    S.fill(-20, -1, -12, 20, -1, 24, "stone")
+    S.bot("Hs", 0.5, 0, -10.5, yaw=0, gamemode="spectator")
+    S.fill(3, 0, 8, 3, 3, 14, "stone")      # wall for the around-chase
+    S.fill(-8, 0, 12, -4, 3, 12, "stone")   # wall with a gap
+    S.block(-6, 0, 12, "air"); S.block(-6, 1, 12, "air")
+    S.fill(8, 0, 6, 12, 0, 12, "stone")     # step block area
+    base = 'PersistenceRequired:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}'
+    sk = S.summon("skeleton", ax, 0, az, 'PersistenceRequired:1b,NoAI:1b,Silent:1b,equipment:{head:{id:"minecraft:iron_helmet",count:1}}', label=f"hm_sk_{S.idx}")
+    h = S.summon(ty, x, y, z, base, label=f"hm_{ty}_{S.idx}")
+    S.cmd(f"damage {U(h)} 0.1 minecraft:mob_attack by {U(sk)}", tick=3)
+    S.record(h, "Pos", "Health", "@target", tol=1e-4)
+
+
+def entity05_mob_hurt_chase_straight(S):
+    """ENTITY-05/08: zombie hurt by a skeleton 4 blocks away, straight chase (see `_mob_hurt_chase`)."""
+    _mob_hurt_chase(S, "zombie", 0.5, 6.5, 0.5, 2.5)
+
+
+def entity05_mob_hurt_chase_wall(S):
+    """ENTITY-05/08: the skeleton is 10 blocks away behind a 1x7 wall (the zombie paths around it)."""
+    _mob_hurt_chase(S, "zombie", 3.5, 16.5, 3.5, 6.5)
+
+
+def entity05_mob_hurt_chase_gap(S):
+    """ENTITY-05/08: a husk, the skeleton is behind a wall with a 1 wide gap."""
+    _mob_hurt_chase(S, "husk", -6.5, 18.5, -6.5, 8.5)
+
+
+def entity05_mob_hurt_chase_step(S):
+    """ENTITY-05/08: the zombie falls from y 1 and must climb a 1 block step to reach the skeleton."""
+    _mob_hurt_chase(S, "zombie", 10.5, 14.5, 10.5, 4.5, y=1.0)
+
+
 def mob26j_level_up(S):
     """MOB-26j: villager level-up XP. A farmer (AI on, Xp 8 of the 10 needed for level 2, trade xp 3) is traded with twice by a bot (emerald -> bread):
     the first trade takes the villager's Xp to 11, which starts the level-up timer (`updateMerchantTimer` 40 ticks); after it the villager is level 2
@@ -387,7 +428,7 @@ def mob26j_level_up(S):
         bots.append(bot); vs.append(v)
 
 
-SCENARIOS = [("mob26j_level_up", mob26j_level_up, 120), ("entity05_hurt_chase", entity05_hurt_chase, 50), ("mob26_schedule_envelope", mob26_schedule_envelope, 900), ("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
+SCENARIOS = [("mob26j_level_up", mob26j_level_up, 120), ("entity05_hurt_chase", entity05_hurt_chase, 50), ("entity05_mob_hurt_chase_straight", entity05_mob_hurt_chase_straight, 60), ("entity05_mob_hurt_chase_wall", entity05_mob_hurt_chase_wall, 60), ("entity05_mob_hurt_chase_gap", entity05_mob_hurt_chase_gap, 60), ("entity05_mob_hurt_chase_step", entity05_mob_hurt_chase_step, 60), ("mob26_schedule_envelope", mob26_schedule_envelope, 900), ("entity17_follow_teleport", entity17_follow_teleport, 90), ("entity11_hit_effects", entity11_hit_effects, 30), ("entity04_attribute_matrix", entity04_attribute_matrix, 40), ("move07_climbables_more", move07_climbables_more, 60), ("move12a_item_floors", move12a_item_floors, 22), ("effx01_death_triggers_statistical", effx01_death_triggers_statistical, 70), ("cmb04_riptide", cmb04_riptide, 60), ("mob29e_loot_sums", mob29e_loot_sums, 20)] + [(f"cmb16_difficulty_{d}", globals()[f"cmb16_difficulty_{d}"], 4 + 12 * 50 + 12) for d in ("easy", "normal", "hard")]
 
 
 def _wide(build):

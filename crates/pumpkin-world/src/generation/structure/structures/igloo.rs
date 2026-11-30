@@ -190,6 +190,10 @@ impl IglooPiece {
             &mut context_rng,
         );
 
+        // positions the template placed, for the vanilla shape pass (`knownShape == false`, stairs / iron bars)
+        let mut placed: std::collections::HashSet<(i32, i32, i32)> =
+            std::collections::HashSet::new();
+
         for block in &self.template.blocks {
             let palette_entry = &self.template.palette[block.state as usize];
 
@@ -259,6 +263,7 @@ impl IglooPiece {
             };
 
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, final_state);
+            placed.insert((world_pos.x, world_pos.y, world_pos.z));
 
             let final_block = Block::from_id(final_state.id.to_block_id());
             let block_entity_id =
@@ -284,7 +289,16 @@ impl IglooPiece {
                     }
                 }
 
-                if placed_nbt.get_string("LootTable").is_some()
+                // vanilla `StructureTemplate.placeInWorld`: a `RandomizableContainer` block entity placed from a template
+                // block with NBT (the igloo cellar chest) gets `LootTableSeed = random.nextLong()` from the shared random
+                // before the data marker draws its own
+                if block_entity_nbt.is_some()
+                    && crate::generation::structure::template::is_randomizable_container(
+                        final_block.name,
+                    )
+                {
+                    placed_nbt.put_long("LootTableSeed", random.next_i64());
+                } else if placed_nbt.get_string("LootTable").is_some()
                     && placed_nbt.get_long("LootTableSeed").is_none()
                 {
                     let mut rng =
@@ -297,6 +311,11 @@ impl IglooPiece {
                 chunk.add_block_entity(placed_nbt);
             }
         }
+
+        // vanilla `StructureTemplate.placeInWorld` ends with the shape pass unless `knownShape` is set (igloo: not set)
+        crate::generation::structure::template::shape::update_shapes_after_placement(
+            chunk, &placed, chunk_box,
+        );
 
         crate::generation::structure::template::place_template_entities(
             chunk,

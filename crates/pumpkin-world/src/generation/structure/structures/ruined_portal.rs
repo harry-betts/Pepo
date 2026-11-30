@@ -459,7 +459,10 @@ impl RuinedPortalPiece {
         cache: &mut dyn GenerationCache,
         chunk_box: &BlockBox,
         random: &mut RandomGenerator,
-    ) {
+    ) -> std::collections::HashSet<(i32, i32, i32)> {
+        // positions the template placed, for the vanilla shape pass (`knownShape == false`: stairs, walls, iron bars)
+        let mut placed: std::collections::HashSet<(i32, i32, i32)> =
+            std::collections::HashSet::new();
         let mut chunk = RegionPlacer(cache);
         let chunk = &mut chunk;
         let rotation = self.place_settings.get_rotation();
@@ -481,7 +484,21 @@ impl RuinedPortalPiece {
             let palette_entry = &self.template.palette[block.state as usize];
 
             let mut block_entity_nbt = block.nbt.clone();
-            let placed_entry = palette_entry.clone();
+            // the portal templates carry jigsaw blocks (`final_state: minecraft:netherrack`); vanilla replaces them by the
+            // final state before the processors run and before the block entities are collected. Leaving the jigsaw block
+            // made `addNetherrackDripColumnsBelowPortal` skip the column (it looks for netherrack) and desynchronised the
+            // whole decoration random
+            let placed_entry = if palette_entry.name == "minecraft:jigsaw" {
+                let final_state = block_entity_nbt
+                    .as_ref()
+                    .and_then(|nbt| nbt.get_string("final_state"))
+                    .unwrap_or("minecraft:air")
+                    .to_string();
+                block_entity_nbt = None;
+                PaletteEntry::from_string(&final_state)
+            } else {
+                palette_entry.clone()
+            };
 
             let Some(mut state) = BlockStateResolver::resolve(&placed_entry, rotation, mirror)
             else {
@@ -539,6 +556,7 @@ impl RuinedPortalPiece {
             }
 
             BlockPlacer::set_block_state(chunk, &world_pos, state);
+            placed.insert((world_pos.x, world_pos.y, world_pos.z));
 
             let final_block = Block::from_id(state.id.to_block_id());
             let block_entity_id =
@@ -582,6 +600,7 @@ impl RuinedPortalPiece {
                 BlockPlacer::add_block_entity(chunk, placed_nbt);
             }
         }
+        placed
     }
 
     fn spread_netherrack(&self, random: &mut RandomGenerator, cache: &mut dyn GenerationCache) {
@@ -821,7 +840,10 @@ impl StructurePieceBase for RuinedPortalPiece {
             let mut enlarged_box = *chunk_box;
             enlarged_box.encompass(&bounding_box);
 
-            self.place_blocks(cache, &enlarged_box, random);
+            let placed = self.place_blocks(cache, &enlarged_box, random);
+            // vanilla `StructureTemplate.placeInWorld` ends with the shape pass (the portal does not set `knownShape`),
+            // before `spreadNetherrack` of `postProcess`
+            crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
             self.spread_netherrack(random, cache);
             self.add_netherrack_drip_columns_below_portal(random, cache);
 

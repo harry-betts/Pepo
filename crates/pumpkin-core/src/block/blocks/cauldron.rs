@@ -257,6 +257,8 @@ impl BlockBehaviour for CauldronBlock {
                             BlockFlags::NOTIFY_ALL,
                         );
                     }
+                    // vanilla `LayeredCauldronBlock.lowerFillLevel`: `BLOCK_CHANGE` with the new state
+                    args.world.emit_cauldron_block_change(args.position);
                     args.world.play_sound(
                         Sound::ItemBottleFill,
                         SoundCategory::Blocks,
@@ -294,6 +296,8 @@ impl BlockBehaviour for CauldronBlock {
                             BlockFlags::NOTIFY_ALL,
                         );
                     }
+                    // vanilla `LayeredCauldronBlock.lowerFillLevel`: `BLOCK_CHANGE` with the new state
+                    args.world.emit_cauldron_block_change(args.position);
                     args.item_stack.item = &Item::SHULKER_BOX;
                     args.player.increment_stat(
                         pumpkin_data::statistic::StatisticCategory::Custom,
@@ -325,6 +329,8 @@ impl BlockBehaviour for CauldronBlock {
                             BlockFlags::NOTIFY_ALL,
                         );
                     }
+                    // vanilla `LayeredCauldronBlock.lowerFillLevel`: `BLOCK_CHANGE` with the new state
+                    args.world.emit_cauldron_block_change(args.position);
                     // vanilla `CauldronInteraction.BANNER`: one copy of the banner loses its LAST layer (`removeLast`) and
                     // replaces / joins the stack (`ItemUtils.createFilledResult(.., false)`, also in creative mode)
                     let mut washed = args.item_stack.clone();
@@ -375,6 +381,8 @@ impl BlockBehaviour for CauldronBlock {
                             BlockFlags::NOTIFY_ALL,
                         );
                     }
+                    // vanilla `LayeredCauldronBlock.lowerFillLevel`: `BLOCK_CHANGE` with the new state
+                    args.world.emit_cauldron_block_change(args.position);
                     args.item_stack.remove_data_component(
                         pumpkin_data::data_component::DataComponent::DyedColor,
                     );

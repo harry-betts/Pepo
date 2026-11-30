@@ -203,6 +203,10 @@ impl BlockEntity for MobSpawnerBlockEntity {
     }
 
     fn tick(&self, world: &Arc<World>) {
+        // vanilla `BaseSpawner.serverTick`: nothing happens while the `spawner_blocks_work` game rule is off
+        if !world.level_info.load().game_rules.spawner_blocks_work {
+            return;
+        }
         if let Some(entity_type) = &self.entity_type.load() {
             let center = self.position.to_centered_f64();
             let max_player_dist_sq = (self.required_player_range as f64).powi(2);

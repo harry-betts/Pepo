@@ -107,6 +107,24 @@ impl Animal for StriderEntity {
 }
 
 impl Mob for StriderEntity {
+    /// Vanilla `Strider.tickRidden` / `getRiddenInput` / `getRiddenSpeed`: the rider's yaw and half its pitch, input (0, 0, 1)
+    /// at `movementSpeed * (0.35 suffocating | 0.55) * boostFactor`.
+    fn server_ridden_travel(&self, caller: &dyn EntityBase, _rider: &Player) -> bool {
+        crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
+        self.steering.tick_boost();
+        let living = &self.mob_entity.living_entity;
+        let factor = if self.is_suffocating() { 0.35f32 } else { 0.55f32 };
+        let speed = (living.get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED)
+            * f64::from(factor)
+            * f64::from(self.steering.boost_factor())) as f32;
+        living.set_speed(speed);
+        living.movement_input.store(pumpkin_util::math::vector3::Vector3::new(0.0, 0.0, 1.0));
+        living.travel_ridden(caller, || {
+            living.travel(caller);
+        });
+        true
+    }
+
     fn mob_tick(&self, _caller: &dyn EntityBase) {
         crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
     }
@@ -208,7 +226,15 @@ impl Mob for StriderEntity {
 
 impl ItemSteerable for StriderEntity {
     fn boost(&self) -> bool {
-        self.steering.boost()
+        let boosted = self.steering.boost();
+        if boosted {
+            // vanilla `ItemBasedSteering.boost` stores the drawn total in the synched `DATA_BOOST_TIME`
+            self.get_entity().set_synced_data(
+                pumpkin_data::tracked_data::strider::DATA_BOOST_TIME,
+                self.steering.boost_time_total.load(std::sync::atomic::Ordering::Relaxed),
+            );
+        }
+        boosted
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

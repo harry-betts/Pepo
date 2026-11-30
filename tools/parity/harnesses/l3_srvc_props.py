@@ -1,4 +1,4 @@
-"""L3 evidence for configuration keys with non-default values (SRVC-01): `max-world-size` and `hardcore` on vanilla 26.3 and the real `pumpkin`
+"""L3 evidence for configuration keys with non-default values (SRVC-01, SRVC-02 `region-file-compression`): `max-world-size` and `hardcore` on vanilla 26.3 and the real `pumpkin`
 binary (offline mode, same seed, no player), same console script.
 
   max-world-size=1000 (vanilla only; vanilla's `/worldborder` limits are the fixed 5.9999968E7 / 2.9999984E7, so both servers accept
@@ -78,6 +78,57 @@ def run_side(lab, perf, kind, base):
     return r
 
 
+def region_compression(lab, perf, kind, base):
+    """`region-file-compression=lz4` (vanilla) / anvil chunk storage with `algorithm = "LZ4"` (Pumpkin): the compression byte of the first chunk
+    stored in a region file after `save-all flush`, plus the same for deflate (vanilla default / Pumpkin ZLib)."""
+    out = {}
+    for name, vname, palgo in (("lz4", "lz4", '"LZ4"'), ("deflate", "deflate", '"ZLib"')):
+        if kind == "vanilla":
+            s = perf.Server("vanilla", base / f"w_{name}", seed=SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=2, sd=2,
+                            props={"region-file-compression": vname})
+        else:
+            orig = perf.Server._patch_config
+
+            def patch(self, seed, vd, sd, gamemode, orig=orig, palgo=palgo):
+                orig(self, seed, vd, sd, gamemode)
+                path = self.dir / "pumpkin.toml"
+                text = path.read_text()
+                text = re.sub(r'(?m)^type = .*$', 'type = "anvil"', text)
+                text = re.sub(r'(?m)^algorithm = .*$', f'algorithm = {palgo}', text) if "algorithm" in text else text.replace("[world.chunk.compression]", f"[world.chunk.compression]\nalgorithm = {palgo}", 1)
+                if "[world.chunk.compression]" not in text:
+                    text += f"\n[world.chunk.compression]\nalgorithm = {palgo}\nlevel = 4\n"
+                path.write_text(text)
+            perf.Server._patch_config = patch
+            try:
+                s = perf.Server("pumpkin", base / f"w_{name}", seed=SEED, vd=2, sd=2)
+            finally:
+                perf.Server._patch_config = orig
+        try:
+            s.ready(300)
+            time.sleep(2)
+            s.cmd("save-all flush")
+            time.sleep(4)
+            byte = "<no region file>"
+            for mca in sorted((s.dir / "world").rglob("r.*.mca")):
+                data = mca.read_bytes()
+                for i in range(1024):
+                    entry = int.from_bytes(data[i * 4:i * 4 + 4], "big")
+                    if entry:
+                        byte = data[(entry >> 8) * 4096 + 4]
+                        break
+                if byte != "<no region file>":
+                    break
+            out[f"region_compression_{name}"] = byte
+        except BaseException as e:  # noqa: BLE001
+            out[f"region_compression_{name}"] = f"<{type(e).__name__}: {e}>"
+        finally:
+            try:
+                s.stop()
+            except Exception:  # noqa: BLE001
+                pass
+    return out
+
+
 def run(lab, fresh, show):
     import perf
     perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
@@ -89,8 +140,10 @@ def run(lab, fresh, show):
         v = json.loads(cache.read_text())
     else:
         v = run_side(lab, perf, "vanilla", out / "vanilla")
+        v.update(region_compression(lab, perf, "vanilla", out / "vanilla_rc"))
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
     p = run_side(lab, perf, "pumpkin", out / "pumpkin")
+    p.update(region_compression(lab, perf, "pumpkin", out / "pumpkin_rc"))
     (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     bad = []

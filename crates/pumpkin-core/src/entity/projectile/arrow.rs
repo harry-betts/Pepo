@@ -889,8 +889,9 @@ impl EntityBase for ArrowEntity {
                         return;
                     }
                     let land_pos = h.land_event_position();
+                    let land_block = h.land_event_block(&entity.world.load());
                     caller.on_hit(h);
-                    super::emit_projectile_land(caller, land_pos);
+                    super::emit_projectile_land(caller, land_pos, land_block);
                 }
                 ProjectileHit::Entity { .. } => {
                     let pierce = self.pierce_level.load(Ordering::Relaxed);
@@ -898,8 +899,9 @@ impl EntityBase for ArrowEntity {
                         return;
                     }
                     let land_pos = h.land_event_position();
+                    let land_block = h.land_event_block(&entity.world.load());
                     caller.on_hit(h);
-                    super::emit_projectile_land(caller, land_pos);
+                    super::emit_projectile_land(caller, land_pos, land_block);
                     if entity.removed.load(Ordering::Relaxed) {
                         break;
                     }

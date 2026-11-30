@@ -1444,6 +1444,15 @@ impl AgeableMob for VillagerEntity {
 }
 
 impl Mob for VillagerEntity {
+    /// Vanilla `Villager.getTypeName`: the profession name.
+    fn mob_type_name(&self) -> Option<TextComponent> {
+        let profession = self
+            .villager_data
+            .try_lock()
+            .map_or(VillagerProfession::None, |data| data.profession_enum());
+        Some(TextComponent::translate(profession.translation_key(), []))
+    }
+
     fn finalize_spawn_in_biome(&self, biome: &'static pumpkin_data::chunk::Biome) {
         self.finalize_villager_type_in_biome(biome);
     }

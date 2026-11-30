@@ -1,6 +1,6 @@
 //! Server-wide saved data files that vanilla keeps next to `level.dat`: the scoreboard
 //! (`data/minecraft/scoreboard.dat`), custom boss bars (`data/minecraft/custom_boss_events.dat`),
-//! command storage (`data/<namespace>/command_storage.dat`) and each dimension's world border
+//! command storage (`data/<namespace>/command_storage.dat`), filled maps (`data/minecraft/maps/<id>.dat`, `last_id.dat`) and each dimension's world border
 //! (`dimensions/<ns>/<path>/data/minecraft/world_border.dat`).
 
 use std::path::Path;
@@ -20,7 +20,19 @@ const SCOREBOARD_FILE: &str = "scoreboard.dat";
 const BOSS_EVENTS_FILE: &str = "custom_boss_events.dat";
 const COMMAND_STORAGE_FILE: &str = "command_storage.dat";
 const WORLD_BORDER_FILE: &str = "world_border.dat";
+const MAPS_DIR: &str = "maps";
+const MAP_LAST_ID_FILE: &str = "last_id.dat";
 const DEFAULT_NAMESPACE: &str = "minecraft";
+
+fn dimension_by_name(name: &str) -> Option<pumpkin_data::dimension::Dimension> {
+    use pumpkin_data::dimension::Dimension;
+    match name {
+        "minecraft:overworld" => Some(Dimension::OVERWORLD),
+        "minecraft:the_nether" => Some(Dimension::THE_NETHER),
+        "minecraft:the_end" => Some(Dimension::THE_END),
+        _ => None,
+    }
+}
 
 /// The `data` compound of a `SavedData` file (`{DataVersion, data: {...}}`).
 fn read_saved_data(path: &Path) -> Option<NbtCompound> {
@@ -260,6 +272,95 @@ impl Server {
                 border_from_nbt(world, &data);
             }
         }
+        self.load_maps(world_path);
+    }
+
+    /// Vanilla `MapIndex` (`last_id.dat`) and `MapItemSavedData` (`maps/<id>.dat`).
+    fn load_maps(&self, world_path: &Path) {
+        use crate::world::map::MapData;
+        use std::sync::atomic::Ordering;
+        let root = minecraft_data(world_path);
+        if let Some(data) = read_saved_data(&root.join(MAPS_DIR).join(MAP_LAST_ID_FILE))
+            && let Some(last) = data.get_int("map")
+        {
+            self.map_id.fetch_max(last.saturating_add(1), Ordering::SeqCst);
+        }
+        let Ok(entries) = std::fs::read_dir(root.join(MAPS_DIR)) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(id) = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .and_then(|s| s.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            let Some(data) = read_saved_data(&path) else {
+                continue;
+            };
+            let Some(dimension) = data.get_string("dimension").and_then(dimension_by_name) else {
+                continue;
+            };
+            let (Some(x), Some(z)) = (data.get_int("xCenter"), data.get_int("zCenter")) else {
+                continue;
+            };
+            let mut map = MapData::new(dimension, x, z, data.get_byte("scale").unwrap_or(0));
+            map.locked = data.get_bool("locked").unwrap_or(false);
+            if let Some(colors) = data.get_byte_array("colors")
+                && colors.len() == map.colors.len()
+            {
+                for (dst, src) in map.colors.iter_mut().zip(colors) {
+                    *dst = *src as u8;
+                }
+            }
+            self.map_manager
+                .maps
+                .insert(id, std::sync::Arc::new(std::sync::Mutex::new(map)));
+            self.map_id.fetch_max(id.saturating_add(1), Ordering::SeqCst);
+        }
+    }
+
+    fn save_maps(&self, world_path: &Path, data_version: i32) {
+        use std::sync::atomic::Ordering;
+        let root = minecraft_data(world_path);
+        let next = self.map_id.load(Ordering::SeqCst);
+        if next > 0 {
+            let mut data = NbtCompound::new();
+            data.put_int("map", next - 1);
+            write_saved_data(
+                &root.join(MAPS_DIR).join(MAP_LAST_ID_FILE),
+                data_version,
+                data,
+            );
+        }
+        for entry in &self.map_manager.maps {
+            let map = entry
+                .value()
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut data = NbtCompound::new();
+            data.put(
+                "colors",
+                NbtTag::ByteArray(map.colors.iter().map(|c| *c as i8).collect()),
+            );
+            data.put_string("dimension", map.dimension.minecraft_name.to_string());
+            data.put_int("xCenter", map.center_x);
+            data.put_int("zCenter", map.center_z);
+            if map.scale != 0 {
+                data.put_byte("scale", map.scale);
+            }
+            if map.locked {
+                data.put_bool("locked", true);
+            }
+            drop(map);
+            write_saved_data(
+                &root.join(MAPS_DIR).join(format!("{}.dat", entry.key())),
+                data_version,
+                data,
+            );
+        }
     }
 
     /// Writes the scoreboard, custom boss bars, command storage and world borders.
@@ -330,5 +431,6 @@ impl Server {
                 .join(WORLD_BORDER_FILE);
             write_saved_data(&path, data_version, border_to_nbt(world));
         }
+        self.save_maps(world_path, data_version);
     }
 }

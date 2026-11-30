@@ -92,6 +92,19 @@ fn json_message_to_nbt(message: &str) -> NbtTag {
     )
 }
 
+/// The item component form of a sign line: the plain text of a literal component, the JSON text of anything else.
+fn component_message_text(message: &str) -> String {
+    if let Ok(component) = serde_json::from_str::<TextComponent>(message) {
+        let nbt = component.to_nbt_compound_for_version(&CURRENT_MC_VERSION);
+        if nbt.child_tags.len() == 1
+            && let Some(text) = nbt.get_string("text")
+        {
+            return text.to_string();
+        }
+    }
+    message.to_string()
+}
+
 /// The update tag form of a sign side: vanilla's component codec writes a literal without style or siblings as a plain
 /// string tag (the saved form keeps compounds, see `json_message_to_nbt`).
 pub(crate) fn wire_sign_text(text: &SignText) -> NbtTag {
@@ -490,8 +503,9 @@ pub(crate) fn collect_sign_item_components(
     use pumpkin_data::data_component_impl::{SignTextBackImpl, SignTextFrontImpl, WaxedImpl};
     use std::borrow::Cow;
 
+    // vanilla's component codec writes a literal without style as a plain string (`a`, not the JSON text `"a"`)
     let to_cow_lines = |lines: [Box<str>; 4]| -> [Cow<'static, str>; 4] {
-        lines.map(|line| Cow::Owned(line.into_string()))
+        lines.map(|line| Cow::Owned(component_message_text(&line)))
     };
 
     let front_msgs = front_text.get_messages(false);

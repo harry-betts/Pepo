@@ -29,6 +29,19 @@ impl PendingConnection {
             .await;
             return;
         }
+        if self.connection_state.load() == ConnectionState::Status
+            && !server.advanced_config.networking.java.enable_status
+        {
+            // Vanilla `repliesToStatus() == false`: the connection is closed with
+            // `multiplayer.status.request_handled` (nothing is sent in the handshake/status state).
+            self.kick(TextComponent::translate_cross(
+                translation::java::MULTIPLAYER_STATUS_REQUEST_HANDLED,
+                translation::java::MULTIPLAYER_STATUS_REQUEST_HANDLED,
+                [],
+            ))
+            .await;
+            return;
+        }
         if self.connection_state.load() != ConnectionState::Status {
             let protocol = version;
             // A plugin translating this version (see `register_java_versions`) admits it.
@@ -39,17 +52,25 @@ impl PendingConnection {
             {
                 return;
             }
-            if protocol < LOWEST_SUPPORTED_MC_VERSION.protocol_version() as u32 {
+            // Vanilla `ServerHandshakePacketListenerImpl.beginLogin`: a protocol below 754 (the first
+            // snapshot protocol of the post-1.16.5 numbering) gets `outdated_client`, every other
+            // mismatching protocol gets `incompatible` (the English texts are identical).
+            if protocol < LOWEST_SUPPORTED_MC_VERSION.protocol_version() as u32
+                || protocol > CURRENT_MC_VERSION.protocol_version() as u32
+            {
+                let key = if protocol < 754 {
+                    translation::java::MULTIPLAYER_DISCONNECT_OUTDATED_CLIENT
+                } else {
+                    translation::java::MULTIPLAYER_DISCONNECT_INCOMPATIBLE
+                };
+                let bedrock = if protocol > CURRENT_MC_VERSION.protocol_version() as u32 {
+                    translation::bedrock::DISCONNECTIONSCREEN_OUTDATEDSERVER
+                } else {
+                    translation::bedrock::DISCONNECTIONSCREEN_OUTDATEDCLIENT
+                };
                 self.kick(TextComponent::translate_cross(
-                    translation::java::MULTIPLAYER_DISCONNECT_OUTDATED_CLIENT,
-                    translation::bedrock::DISCONNECTIONSCREEN_OUTDATEDCLIENT,
-                    [TextComponent::text(CURRENT_MC_VERSION.to_string())],
-                ))
-                .await;
-            } else if protocol > CURRENT_MC_VERSION.protocol_version() as u32 {
-                self.kick(TextComponent::translate_cross(
-                    translation::java::MULTIPLAYER_DISCONNECT_OUTDATED_SERVER,
-                    translation::bedrock::DISCONNECTIONSCREEN_OUTDATEDSERVER,
+                    key,
+                    bedrock,
                     [TextComponent::text(CURRENT_MC_VERSION.to_string())],
                 ))
                 .await;

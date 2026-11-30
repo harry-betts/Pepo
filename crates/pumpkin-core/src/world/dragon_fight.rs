@@ -79,6 +79,8 @@ pub struct DragonFight {
     // ── Boss bar ──────────────────────────────────────────────────────────────
     bossbar_uuid: Uuid,
     bossbar_players: Vec<Uuid>,
+    /// Last progress sent to the players (vanilla `ServerBossEvent.setProgress` only broadcasts a changed value; starts at 1.0).
+    bossbar_progress: f32,
 }
 
 impl Default for DragonFight {
@@ -150,6 +152,7 @@ impl DragonFight {
             arena_ticketed: false,
             bossbar_uuid: Uuid::new_v4(),
             bossbar_players: Vec::new(),
+            bossbar_progress: 1.0,
         }
     }
 
@@ -544,7 +547,10 @@ impl DragonFight {
         } else {
             0.0
         };
-        self.update_bossbar_health(world, fraction);
+        if fraction.to_bits() != self.bossbar_progress.to_bits() {
+            self.bossbar_progress = fraction;
+            self.update_bossbar_health(world, fraction);
+        }
 
         if let Some(name) = custom_name {
             self.update_bossbar_title(world, name);
@@ -570,7 +576,11 @@ impl DragonFight {
             return;
         }
 
-        self.update_bossbar_health(world, 0.0);
+        // vanilla `ServerBossEvent.setProgress` sends nothing when the progress is unchanged (the dying dragon's bar is already empty)
+        if self.bossbar_progress.to_bits() != 0.0f32.to_bits() {
+            self.bossbar_progress = 0.0;
+            self.update_bossbar_health(world, 0.0);
+        }
         self.remove_all_bossbar(world);
 
         // Activate the exit portal.
@@ -1135,7 +1145,7 @@ impl DragonFight {
                 "entity.minecraft.ender_dragon",
                 Vec::<TextComponent>::new(),
             ),
-            health: 1.0,
+            health: self.bossbar_progress,
             color: BossbarColor::Pink,
             division: BossbarDivisions::NoDivision,
             flags: BossbarFlags::DRAGON_BAR | BossbarFlags::CREATE_FOG | BossbarFlags::DARKEN_SKY,

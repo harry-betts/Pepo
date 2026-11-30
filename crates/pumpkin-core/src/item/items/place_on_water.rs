@@ -97,7 +97,7 @@ impl ItemBehaviour for PlaceOnWaterBlockItem {
             placed_block.default_state.id,
             BlockFlags::NOTIFY_ALL,
         );
-        world.play_sound(sound, SoundCategory::Blocks, &above_pos.to_f64());
+        world.play_sound_expect(player, sound, SoundCategory::Blocks, &above_pos.to_f64());
         world.emit_game_event(GameEvent::BlockPlace.name(), above_pos.to_f64());
 
         let mut stack = player.inventory.get_stack_in_hand(hand);

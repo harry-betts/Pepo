@@ -81,7 +81,9 @@ impl DynamicLightEngine {
     ) {
         let sky = old_state.opacity != new_state.opacity
             || old_state.can_occlude() != new_state.can_occlude()
-            || old_state.is_solid_render() != new_state.is_solid_render();
+            || old_state.is_solid_render() != new_state.is_solid_render()
+            || crate::lighting::LightEngine::uses_shape_for_light_occlusion(old_state)
+            || crate::lighting::LightEngine::uses_shape_for_light_occlusion(new_state);
         self.pending.push((pos, sky));
     }
 
@@ -162,6 +164,18 @@ impl DynamicLightEngine {
     }
 
     fn propagate_block_light_increase(&self, ctx: &mut ChunkCache, pos: &BlockPos, light_level: u8) {
+        // An entry can be stale: it was queued with the light the cell had at that moment (a neighbour re-check in
+        // `check_neighbors_light_updates`), and a decrease that ran before it (all decreases drain first) may have darkened
+        // the cell since. Re-lighting from the queued value would resurrect light of a removed source (residual light
+        // after several adjacent sources are removed in one flush), so never spread more than the cell holds now.
+        let Some(stored) = ctx.block_light(pos) else {
+            return;
+        };
+        let light_level = light_level.min(stored);
+        if light_level <= 1 {
+            return;
+        }
+        let mut from_state: Option<&'static pumpkin_data::BlockState> = None;
         for dir in BlockDirection::all() {
             let neighbor_pos = pos.offset(dir.to_offset());
 
@@ -174,7 +188,15 @@ impl DynamicLightEngine {
                 if light_level <= neighbor_light + 1 {
                     continue;
                 }
-                let opacity = ctx.opacity(&neighbor_pos).max(1);
+                let neighbor_state = ctx.state(&neighbor_pos);
+                // vanilla `LightEngine.getLightBlockInto`: slabs / stairs / snow layers stop the step through a full face
+                // (read the source cell lazily: most steps are rejected above without touching block states)
+                let source_state: &'static pumpkin_data::BlockState =
+                    *from_state.get_or_insert_with(|| ctx.state(pos));
+                if face_occludes(source_state, neighbor_state, dir) {
+                    continue;
+                }
+                let opacity = neighbor_state.opacity.max(1);
                 let new_light = light_level.saturating_sub(opacity);
 
                 // Only propagate if new light is brighter than current light
@@ -331,6 +353,11 @@ impl DynamicLightEngine {
     }
 
     fn propagate_sky_light_increase(&self, level: &Arc<Level>, pos: &BlockPos, light_level: u8) {
+        // Same stale-entry guard as the block light increase: spread at most what the cell holds now.
+        let light_level = light_level.min(self.get_sky_light_level(level, pos));
+        if light_level <= 1 {
+            return;
+        }
         let from_state = level.get_block_state(pos).to_state();
         for dir in BlockDirection::all() {
             let neighbor_pos = pos.offset(dir.to_offset());
@@ -761,10 +788,6 @@ impl<'a> ChunkCache<'a> {
         });
         id.unwrap_or(pumpkin_data::Block::VOID_AIR.default_state.id)
             .to_state()
-    }
-
-    fn opacity(&mut self, pos: &BlockPos) -> u8 {
-        self.state(pos).opacity
     }
 
     fn opacity_luminance(&mut self, pos: &BlockPos) -> (u8, u8) {

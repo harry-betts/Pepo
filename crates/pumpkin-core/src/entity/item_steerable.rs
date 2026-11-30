@@ -17,7 +17,7 @@ pub struct ItemBasedSteering {
 
 impl ItemBasedSteering {
     pub const MIN_BOOST_TIME: i32 = 140;
-    pub const MAX_BOOST_TIME: i32 = 700;
+    pub const MAX_BOOST_TIME: i32 = 980; // vanilla `random.nextInt(841) + 140`
 
     #[must_use]
     pub fn boost(&self) -> bool {
@@ -36,9 +36,10 @@ impl ItemBasedSteering {
 
     pub fn tick_boost(&self) {
         if self.boosting.load(Ordering::Relaxed) {
-            let current = self.boost_time.fetch_add(1, Ordering::Relaxed) + 1;
+            // vanilla `boosting && boostTime++ > boostTimeTotal()`
+            let previous = self.boost_time.fetch_add(1, Ordering::Relaxed);
             let total = self.boost_time_total.load(Ordering::Relaxed);
-            if current >= total {
+            if previous > total {
                 self.boosting.store(false, Ordering::Relaxed);
             }
         }

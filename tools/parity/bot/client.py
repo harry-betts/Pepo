@@ -211,14 +211,14 @@ class Bot:
         x, y, z = self.pos
         self.send("move_player_pos_rot", W().f64(x).f64(y).f64(z).f32(self.yaw).f32(self.pitch).u8(1 if self.on_ground else 0).bytes())
 
-    def move(self, x=None, y=None, z=None, yaw=None, pitch=None, on_ground=True, dx=0.0, dy=0.0, dz=0.0):
+    def move(self, x=None, y=None, z=None, yaw=None, pitch=None, on_ground=True, dx=0.0, dy=0.0, dz=0.0, collide=False):
         """Set the client position (absolute, or relative via dx/dy/dz) and optionally rotation; sends move_player_pos(_rot)."""
         px, py, pz = self.pos
         self.pos = (x if x is not None else px + dx, y if y is not None else py + dy, z if z is not None else pz + dz)
         self.on_ground = on_ground
         if yaw is None and pitch is None:
             x, y, z = self.pos
-            self.send("move_player_pos", W().f64(x).f64(y).f64(z).u8(1 if on_ground else 0).bytes())
+            self.send("move_player_pos", W().f64(x).f64(y).f64(z).u8((1 if on_ground else 0) | (2 if collide else 0)).bytes())
         else:
             self.yaw = self.yaw if yaw is None else yaw
             self.pitch = self.pitch if pitch is None else pitch

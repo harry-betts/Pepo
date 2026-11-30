@@ -23,7 +23,8 @@ impl HugeRedMushroomFeature {
         let tree_height = super::huge_brown_mushroom::mushroom_tree_height(random);
 
         let min_y = i32::from(min_y);
-        let max_y = min_y + i32::from(height);
+        // `WorldGenLevel.getMaxY()` is the last block row (inclusive)
+        let max_y = min_y + i32::from(height) - 1;
         if pos.0.y < min_y + 1 || pos.0.y + tree_height + 1 > max_y {
             return false;
         }
@@ -33,20 +34,13 @@ impl HugeRedMushroomFeature {
             return false;
         }
 
+        // vanilla `AbstractHugeMushroomFeature.isValidPosition` asks `getTreeRadiusForHeight(-1, -1, foliageRadius, dy)`: with a
+        // tree height of -1 the red mushroom's radius is 0 on every layer, so only the stem column must be free
         for dy in 0..=tree_height {
-            let radius = if (dy < tree_height && dy >= tree_height - 3) || dy == tree_height {
-                Self::FOLIAGE_RADIUS
-            } else {
-                0
-            };
-            for dx in -radius..=radius {
-                for dz in -radius..=radius {
-                    let check_pos = BlockPos::new(pos.0.x + dx, pos.0.y + dy, pos.0.z + dz);
-                    let (block, state) = chunk.get_block_and_state(&check_pos);
-                    if !state.is_air() && !block.has_tag(&tag::Block::MINECRAFT_LEAVES) {
-                        return false;
-                    }
-                }
+            let check_pos = BlockPos::new(pos.0.x, pos.0.y + dy, pos.0.z);
+            let (block, state) = chunk.get_block_and_state(&check_pos);
+            if !state.is_air() && !block.has_tag(&tag::Block::MINECRAFT_LEAVES) {
+                return false;
             }
         }
 

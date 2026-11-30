@@ -130,11 +130,11 @@ pub fn find_nearest_structure_start(
         &[(structure_set, target_structures)],
         max_search_radius,
         generator,
-        false,
     )
 }
 
-/// Searches every placement at each radius before advancing to the next ring.
+/// Searches every placement at each radius before advancing to the next ring. Each placement yields the first
+/// generating chunk of the ring in vanilla scan order; the nearest of those placement hits wins.
 #[must_use]
 pub fn find_nearest_structure_start_in_sets(
     origin: BlockPos,
@@ -142,7 +142,7 @@ pub fn find_nearest_structure_start_in_sets(
     max_search_radius: i32,
     generator: &WorldGenerator,
 ) -> Option<(BlockPos, pumpkin_data::structures::StructureKeys)> {
-    search_structure_starts(origin, searches, max_search_radius, generator, true)
+    search_structure_starts(origin, searches, max_search_radius, generator)
 }
 
 #[expect(clippy::too_many_lines)]
@@ -151,7 +151,6 @@ fn search_structure_starts(
     searches: &[(&StructureSet, &[pumpkin_data::structures::StructureKeys])],
     max_search_radius: i32,
     generator: &WorldGenerator,
-    first_in_each_placement: bool,
 ) -> Option<(BlockPos, pumpkin_data::structures::StructureKeys)> {
     use crate::{
         biome::{BiomeSupplier, MultiNoiseBiomeSupplier},
@@ -351,9 +350,10 @@ fn search_structure_starts(
                         {
                             nearest_random = Some((found, key));
                         }
-                        if first_in_each_placement {
-                            continue 'placement;
-                        }
+                        // Vanilla `ChunkGenerator.getNearestGeneratedStructure` (random spread) returns the FIRST
+                        // generating chunk of the ring in scan order (x offset outer, z offset inner), not the
+                        // nearest one: only the placements are compared by distance afterwards.
+                        continue 'placement;
                     }
                 }
             }

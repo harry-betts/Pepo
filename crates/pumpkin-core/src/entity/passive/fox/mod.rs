@@ -316,6 +316,15 @@ impl FoxEntity {
             [None, _] => [Some(uuid), None],
         };
         self.trusted.store(trusted);
+        self.sync_trusted();
+    }
+
+    /// Vanilla `DATA_TRUSTED_ID_0` / `DATA_TRUSTED_ID_1` (the client never sees more than the two).
+    fn sync_trusted(&self) {
+        let entity = self.get_entity();
+        let [first, second] = self.trusted.load();
+        entity.set_synced_data(pumpkin_data::tracked_data::fox::TRUSTED_ID_0, first);
+        entity.set_synced_data(pumpkin_data::tracked_data::fox::TRUSTED_ID_1, second);
     }
 
     #[must_use]
@@ -574,6 +583,13 @@ impl Mob for FoxEntity {
         if is_baby {
             entity.set_synced_data(pumpkin_data::tracked_data::fox::BABY_ID, true);
         }
+        // vanilla defaults (red fox, no flags) are only sent once they change
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::fox::TYPE_ID, VarInt(0));
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::fox::FLAGS_ID, 0u8);
         entity.set_synced_data(
             pumpkin_data::tracked_data::fox::TYPE_ID,
             VarInt(self.get_variant().id()),
@@ -582,6 +598,13 @@ impl Mob for FoxEntity {
             pumpkin_data::tracked_data::fox::FLAGS_ID,
             self.flags.load(Ordering::Relaxed),
         );
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::fox::TRUSTED_ID_0, None::<Uuid>);
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::fox::TRUSTED_ID_1, None::<Uuid>);
+        self.sync_trusted();
     }
 
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {

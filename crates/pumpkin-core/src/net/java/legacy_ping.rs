@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use pumpkin_data::packet::CURRENT_MC_VERSION;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use crate::server::Server;
@@ -24,6 +24,16 @@ pub async fn handle_legacy_ping(stream: &mut TcpStream, server: &Server) -> bool
     };
     if n == 0 || first[0] != LEGACY_PING_ID {
         return false;
+    }
+    if !server.advanced_config.networking.java.enable_status {
+        // Vanilla gates the legacy ping with `enable-status=false` too: no reply, the connection just idles (the client times out).
+        // Hold it open until the peer closes or a bounded wait passes; the connection is done either way.
+        let mut sink = [0u8; 256];
+        let _ = tokio::time::timeout(Duration::from_secs(30), async {
+            while matches!(stream.read(&mut sink).await, Ok(n) if n > 0) {}
+        })
+        .await;
+        return true;
     }
     // Vanilla decides on the bytes that already arrived with the first read.
     let mut peeked = n;

@@ -159,7 +159,11 @@ def mob12b_12c_dragon_crystal_and_death(S):
     da = S.summon("ender_dragon", -30.5, 20, 20.5, f'{P},Health:100f,Tags:["da"]')
     S.summon("end_crystal", -30.5, 20, 30.5, f"{P},ShowBottom:0b")
     db = S.summon("ender_dragon", 30.5, 20, 20.5, f'{P},Tags:["db"]')
-    S.record(da, "Health", "DragonPhase")
+    # `checkCrystals` heals +1 at every tickCount % 10 == 0 while linked, the link is found by a 1-in-10 random search per tick (D1), so
+    # the first heal lands on a multiple of 10 that depends on that draw (vanilla and Pumpkin differ by up to one period, 10 ticks);
+    # the heal values and the 10 tick period afterwards are compared exactly (shift 10)
+    S.record(da, "Health", mode="shift_trail", shift=10)
+    S.record(da, "DragonPhase")
     S.record(da, "Pos", tol=0.05, known=KI_RANDOM)
     S.cmd("kill @e[type=ender_dragon,tag=db,x={x0},y={y0},z={z0},distance=..80]", tick=5)
     S.record(db, "DragonDeathTime", "Health", mode="shift", shift=1)
@@ -167,6 +171,24 @@ def mob12b_12c_dragon_crystal_and_death(S):
     S.watch(w, db, "present", mode="shift", shift=1)
     S.watch(w, "experience_orb#1", "present", mode="ever")
     S.watch(w, None, events=("boss_event",), event_shift=1)
+
+
+def mob12c_dragon_player_hit_dying(S):
+    """MOB-12a/12c. Dragon phase DYING (`DragonDeathPhase`) without a fight (overworld, no crystal): at tick 10 a bot's
+    `player_attack` of 1000 damage hits the hovering dragon (`EnderDragon.reallyHurt`: health 1, phase DYING), the dragon steers to
+    the podium (heightmap at the fight origin), its health drops to 0 at distance < 10 (or > 150, or on a collision) and the 200
+    tick `tickDeath` starts (the death sound level event 1028, experience orbs from tick 150, removal at 200). Compared every
+    tick: Health, DragonPhase, DragonDeathTime, the position (tolerance 0.05), presence, level_event / boss_event packets."""
+    S.rules(difficulty="normal", time=NIGHT)
+    S.extent = (-64, -64, 64, 64)
+    w = watcher(S, 0.5, -7.5, "Dh")
+    dc = S.summon("ender_dragon", 0.5, 20, 20.5, f'{P},Tags:["dc"]')
+    S.cmd("damage @e[type=ender_dragon,tag=dc,x={x0},y={y0},z={z0},distance=..80] 1000 minecraft:player_attack by {bot:Dh}", tick=10)
+    S.record(dc, "Health", "DragonPhase", "DragonDeathTime")
+    S.record(dc, "Pos", tol=0.05, known=KI_RANDOM)       # the hovering dragon's position wobbles with a random draw already before the hit
+    S.watch(w, dc, "present", "meta.DATA_PHASE", mode="shift", shift=1)
+    S.watch(w, "experience_orb#1", "present", mode="ever")
+    S.watch(w, None, events=("boss_event", "level_event"), event_shift=1)
 
 
 # ================================================================================================ MOB-13 shulker
@@ -259,7 +281,8 @@ def mob16a_16d_phantom_spawn(S):
     added (`ever`) 20..34 blocks above the bot (`spawn_in_20_34`, `ever`), and the bot's `health` is not compared (the bot has
     infinite resistance IV). The spawner timing (1200..2400 ticks) and the 1-in-N skip are random draws."""
     bot = _phantom_bot(S, "Pi")
-    S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever")
+    S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever",
+            known="D1: PhantomSpawner's attempt delay (1200..2400 ticks) and skip rolls come from the level random: in a 3000 tick window one server can make one attempt fewer; the counts are compared in `live_l3_mobs_j` `mob16a_phantom_counts_*`")
 
 
 def mob16b_phantom_swoop_bite(S):
@@ -579,7 +602,9 @@ def mob22a_22d_wolf_anger_cat_sit(S):
     S.record(ct, "Sitting")
     S.watch(b2, ct, "meta.DATA_FLAGS_ID", "meta.DATA_FLAGS")
     # a tame cat's ambient sound is `nextInt(4) == 0 ? purreow : ambient` after the random ambient-sound timer
-    S.watch(b2, None, events=("sound", "entity_event"), event_known=("entity.cat.purreow", KI_RANDOM), **SND)
+    S.watch(b2, None, events=("sound", "entity_event"),
+            event_known=[("entity.cat.purreow", KI_RANDOM),
+                         ("rabbit@", "D1: a rabbit that spawned naturally near the scenario (vanilla's level random, `jump` entity events) is seen by the bot")], **SND)
 
 
 def mob22b_22c_wolf_armor_variants_collar(S):
@@ -812,11 +837,92 @@ def mob25g_25h_panda_polar_bear(S):
     S.watch(b2, None, "health", mode="ever", known=KI_RANDOM)
 
 
+def mob25g_panda_pickup_sit(S):
+    """MOB-25g. Panda hand/eat behaviour: a normal-gene adult panda 0.5 block from a dropped bamboo picks it up
+    (`equipment.mainhand` appears, the item is taken: `take_item_entity`), then sits (the sit flag is random in
+    vanilla for the eat roll only: it sits as soon as the goal starts). A second panda is hit by a survival bot:
+    a player hit is not `panic_environmental_causes`, so it must not flee (Pos not compared, `@target` stays none)."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    b = S.bot("Pe", -6.5, 0, 0.5, yaw=0)
+    tough(S, [b])
+    pd = S.summon("panda", -6.5, 0, 3.5, f'{P},MainGene:"normal",HiddenGene:"normal"')
+    S.summon("item", -6.5, 0, 3.9, 'Item:{id:"minecraft:bamboo",count:1},PickupDelay:0s,Motion:[0.0d,0.0d,0.0d]', tick=2)
+    S.record(pd, "equipment", "MainGene")
+    S.watch(b, pd, "equipment.mainhand", mode="tick", shift=3, known=KI_RANDOM,
+            events=("take_item_entity",), event_shift=3)
+    p2 = S.summon("panda", -3.5, 0, 0.5, f'{P},MainGene:"normal",HiddenGene:"normal"')
+    hit(S, b, p2, 5)
+    S.record(p2, "@target", mode="shift", shift=30)
+    S.watch(b, None, "health", mode="ever")
+
+
+PF = "meta.DATA_ID_FLAGS"
+
+
+def mob25g_panda_lie_roll(S):
+    """MOB-25g. PandaRollGoal: an adult playful panda (`MainGene`+`HiddenGene` playful) at the edge of the floor facing
+    south (a ledge ahead: the goal starts without a random draw) rolls: flags (sit/roll bits), position and the roll sound
+    events are compared per tick. PandaLieOnBackGoal: six lazy pandas (1/200 per goal check, random): the on-back flag
+    appears for at least one of them (`ever`), and the roll panda's start is exact."""
+    S.rules(difficulty="peaceful", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -3.5, "Lr")
+    rl = S.summon("panda", 20.5, 0, 20.5, f'{P},MainGene:"playful",HiddenGene:"playful",Rotation:[0f,0f]')
+    S.watch(w, rl, "pos", mode="tick", shift=2, tol=1e-6)
+    S.record(rl, "attributes", window=(1, 9999))
+    for i in range(6):
+        lz = S.summon("panda", -20.5 + 3 * i, 0, 4.5, f'{P},MainGene:"lazy",HiddenGene:"lazy"')
+        S.watch(w, lz, PF, mode="ever", known=KI_RANDOM)
+    S.record(lz, "attributes", window=(1, 9999))
+
+
+def mob25g_panda_breed_bamboo(S):
+    """MOB-25g. PandaBreedGoal: two aggressive pandas in love next to a bamboo plant breed (baby `panda#3` present
+    `ever`, experience orb, InLove reset); the baby's genes come from the parents (both genes aggressive on both parents:
+    97 % each with the 1/32 mutation, so `final`), its attributes are compared. A weak pair in love with no bamboo in
+    7x7x3 is unhappy instead: the UNHAPPY_COUNTER meta (32 counting down) is compared and no baby appears."""
+    S.rules(difficulty="peaceful", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -3.5, "Br")
+    S.fill(-2, -1, 0, -2, -1, 0, "dirt")
+    S.block(-2, 0, 0, "bamboo[age=1,leaves=none,stage=0]")
+    a = S.summon("panda", -0.5, 0, 3.5, f'{P},InLove:600,MainGene:"aggressive",HiddenGene:"aggressive"')
+    S.summon("panda", 1.5, 0, 3.5, f'{P},InLove:600,MainGene:"aggressive",HiddenGene:"aggressive"')
+    S.record(a, "InLove")
+    S.watch(w, "panda#3", "present", mode="ever")
+    S.watch(w, "experience_orb#1", "present", mode="ever")
+    u1 = S.summon("panda", 20.5, 0, 3.5, f'{P},InLove:600,MainGene:"weak",HiddenGene:"weak"')
+    S.summon("panda", 22.5, 0, 3.5, f'{P},InLove:600,MainGene:"weak",HiddenGene:"weak"')
+    S.watch(w, u1, "meta.UNHAPPY_COUNTER", mode="tick", shift=2, known=KI_RANDOM)
+    S.record(u1, "attributes", window=(1, 9999))
+    S.record(u1, "InLove")
+
+
+def mob25g_panda_genes_nbt(S):
+    """MOB-25g. Panda genes NBT: `MainGene`/`HiddenGene` load and save for every gene combination (exact per tick, the
+    variant shown by the metadata, the attributes of weak (max health 10) and lazy (speed 0.07) pandas), and a `/data
+    merge` at tick 3 reloads the genes (attributes follow in vanilla's `readAdditionalSaveData`)."""
+    S.rules(difficulty="peaceful", time=DAY)
+    floor(S)
+    w = watcher(S, 0.5, -3.5, "Gn")
+    combos = [("lazy", "lazy"), ("lazy", "normal"), ("weak", "weak"), ("brown", "brown"), ("worried", "worried"),
+              ("playful", "lazy"), ("aggressive", "normal"), ("normal", "weak")]
+    for i, (m, h) in enumerate(combos):
+        pd = S.summon("panda", -14.5 + 4 * i, 0, 6.5, f'{NOAI},MainGene:"{m}",HiddenGene:"{h}"')
+        S.record(pd, "MainGene", "HiddenGene")
+        S.record(pd, "attributes", window=(1, 9999))
+        if i == 0:
+            u = "-".join([pd.uuid[:8], pd.uuid[8:12], pd.uuid[12:16], pd.uuid[16:20], pd.uuid[20:]])
+            S.cmd('data merge entity %s {MainGene:"weak",HiddenGene:"weak"}' % u, tick=3)
+
+
 SCENARIOS = [
     ("mob11b_11c_wither_invul_and_armor", mob11b_11c_wither_invul_and_armor, 60),
     ("mob11d_wither_skulls", mob11d_wither_skulls, 200),
     ("mob11f_11g_wither_death_bar_star", mob11f_11g_wither_death_bar_star, 60),
     ("mob12b_12c_dragon_crystal_and_death", mob12b_12c_dragon_crystal_and_death, 260),
+    ("mob12c_dragon_player_hit_dying", mob12c_dragon_player_hit_dying, 260),
     ("mob13a_13d_shulker_armor_and_state", mob13a_13d_shulker_armor_and_state, 40),
     ("mob13c_shulker_bullet", mob13c_shulker_bullet, 200),
     ("mob14b_warden_anger_hit", mob14b_warden_anger_hit, 300),
@@ -849,6 +955,10 @@ SCENARIOS = [
     ("mob25e_goat_horns", mob25e_goat_horns, 200),
     ("mob25f_killer_rabbit", mob25f_killer_rabbit, 200),
     ("mob25g_25h_panda_polar_bear", mob25g_25h_panda_polar_bear, 200),
+    ("mob25g_panda_pickup_sit", mob25g_panda_pickup_sit, 80),
+    ("mob25g_panda_lie_roll", mob25g_panda_lie_roll, 700),
+    ("mob25g_panda_breed_bamboo", mob25g_panda_breed_bamboo, 400),
+    ("mob25g_panda_genes_nbt", mob25g_panda_genes_nbt, 12),
 ]
 
 

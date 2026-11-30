@@ -303,6 +303,7 @@ impl SulfurCubeEntity {
         let actual_size = size.clamp(1, 127);
         let entity = &self.mob_entity.living_entity.entity;
         // vanilla sends `data` 0 in the add_entity packet of a slime (the size travels in the entity metadata)
+        self.cube.size.store(actual_size, Ordering::Relaxed);
 
         {
             let mut attributes = self

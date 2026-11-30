@@ -12,7 +12,14 @@ Checks (each counted as cases; a mismatch is a difference between the two server
   (c) no regen   after `save-all` + `stop`, the block states of the loaded full chunks in Pumpkin's region files equal the
                  vanilla region files they were loaded from (one case per chunk; Pumpkin must not regenerate them).
 
-Run: python3 tools/parity/parity.py e2e_import      (about 3-4 minutes; the vanilla world is cached, --fresh regenerates)
+  (d) entities  (L3, `E2E_IMPORT_EXT=0` skips (d) and (e)) ~14 block entities and ~16 entities (villagers, cats, golems, ... with UUID) sampled from
+                 the vanilla region / entity files are read back with `data get block|entity` on BOTH servers (separate boots on copies of the
+                 world): the answers must be equal, plus the number of loaded entities of the ten most frequent types.
+  (e) simulation (L3) both servers simulate the imported world for `E2E_IMPORT_SIM_TICKS` ticks (default 72000 = one game hour; `random_tick_speed 0`,
+                 no weather change, no mob spawning) with `tick sprint`; afterwards stable block entities, entity counts (+-10 percent), the clock
+                 and the saved region files (Pumpkin vs vanilla, tolerances in `_is_dynamic_diff` / `_is_sim_diff`, D190) are compared.
+
+Run: python3 tools/parity/parity.py e2e_import      (about 3-4 minutes for (a)..(c), 15-40 more for (d)/(e); the vanilla world is cached, --fresh regenerates)
 Env: PUMPKIN_BIN (default target/parity/pumpkin), PARITY_XMX, E2E_IMPORT_SEED, E2E_IMPORT_KEEP=1 (keep scratch dirs).
 Scratch: .local/parity/worlds/import-{gen,van2,pump}; result .local/parity/e2e_import/last.json
 """
@@ -336,8 +343,8 @@ def _is_dynamic_diff(x, y):
     return bx in GRASS_DIRT and by in GRASS_DIRT
 
 
-def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=False):
-    """-> (cases, mismatches, detail list); one case per candidate chunk."""
+def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=False, extra=None):
+    """-> (cases, mismatches, detail list); one case per candidate chunk. `extra(a, b)` = more tolerated (world simulation) pairs."""
     ref = anvil.read_dimension_chunks(ref_dir)
     tolerated = [0]
     try:
@@ -363,6 +370,9 @@ def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=F
                         if dynamic_ok and _is_dynamic_diff(sa[i], sb[i]):
                             tolerated[0] += 1
                             continue
+                        if extra is not None and extra(sa[i], sb[i]):
+                            tolerated[0] += 1
+                            continue
                         n += 1
                         if len(examples) < 6:      # section y, index = (y*16 + z)*16 + x
                             examples.append(f"({c[0] * 16 + (i & 15)},{y * 16 + (i >> 8)},{c[1] * 16 + ((i >> 4) & 15)}) {sa[i]} / {sb[i]}")
@@ -373,6 +383,266 @@ def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=F
         bad.append(f"NOTE {tolerated[0]} block states differ by world simulation only (fluid flow, plant growth, grass/dirt): tolerated")
         return len(cand), len([b for b in bad if not b.startswith("NOTE ")]), bad
     return len(cand), len(bad), bad
+
+
+# ------------------------------------------------------------------------------------------------ E2EX-06 whole scope (L3)
+# (d) entities and block entities of the imported world read back through commands on BOTH servers, (e) the same world simulated
+# for SIM_TICKS ticks on both servers, then entity counts, stable block entities, the day time and the saved region files compared.
+# Switched off with E2E_IMPORT_EXT=0 (then only (a)..(c) run, which is the L2 evidence).
+EXT = os.environ.get("E2E_IMPORT_EXT", "1") != "0"
+SIM_TICKS = int(os.environ.get("E2E_IMPORT_SIM_TICKS", "72000"))     # 72000 = one game hour; 864000 = twelve hours
+N_BE, N_ENT, N_TYPES = 14, 16, 10
+ENT_KEYS = {
+    "minecraft:villager": ("VillagerData", "Xp", "Offers", "Health", "Age", "Tags"),
+    "minecraft:iron_golem": ("PlayerCreated", "Health", "Tags"),
+    "minecraft:cat": ("variant", "CollarColor", "Health", "Age"),
+    "*": ("Health", "Age", "Tags", "CustomName", "PersistenceRequired"),
+}
+STABLE_BE = ("minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", "minecraft:lectern", "minecraft:sign",
+             "minecraft:hanging_sign", "minecraft:banner", "minecraft:brewing_stand", "minecraft:decorated_pot")
+UUID_RX = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+# villagers farm, sleep and compost while the world runs; weather / cold biomes freeze and snow (not random-tick driven): D190
+SIM_BLOCKS = ("minecraft:wheat", "minecraft:carrots", "minecraft:potatoes", "minecraft:beetroots", "minecraft:farmland",
+              "minecraft:composter", "minecraft:snow", "minecraft:ice", "minecraft:powder_snow", "minecraft:hay_block")
+
+
+def _is_sim_diff(x, y):
+    bx, by = x.split("[")[0], y.split("[")[0]
+    if bx == by and bx.endswith("_bed"):
+        return True          # `occupied` flag of a bed a villager slept in
+    if bx == by and bx in ("minecraft:bee_nest", "minecraft:beehive"):
+        return True          # `honey_level`: bees entering / leaving at slightly different ticks after the load (D190)
+    if any(n.endswith(("_amethyst_bud", "amethyst_cluster")) for n in (bx, by)):
+        return True          # random-tick growth during the first ticks after the load, before `random_tick_speed 0` (D190)
+    return bx in SIM_BLOCKS or by in SIM_BLOCKS
+
+
+def _console(s, cmd, settle=0.5):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import server_ops as so
+    return UUID_RX.sub("<uuid>", " | ".join(so.console(s, cmd, settle))).strip()
+
+
+def _age_close(key, a, b):
+    """`Age` counts ticks: the entity ticked a different number of times between the world load and this probe on the two servers
+    (start-up jitter, D190); equal within 200 ticks is the same answer."""
+    if key.startswith("be minecraft:beehive") and a and b:
+        # `ticks_in_hive` counts ticks since the load: same start-up jitter as `Age`
+        n = lambda t: re.sub(r"ticks_in_hive: \d+", "ticks_in_hive: N", t)  # noqa: E731
+        return n(a) == n(b)
+    if not key.endswith(" Age") or not a or not b:
+        return False
+    ma, mb = re.search(r"(-?\d+)\s*$", a), re.search(r"(-?\d+)\s*$", b)
+    return bool(ma and mb and abs(int(ma.group(1)) - int(mb.group(1))) <= 200)
+
+
+def _num(s, cmd):
+    m = re.search(r"(-?\d+)", _console(s, cmd))
+    return int(m.group(1)) if m else None
+
+
+def entities_dir(world):
+    for p in (Path(world) / "dimensions" / "minecraft" / "overworld" / "entities", Path(world) / "entities"):
+        if p.exists():
+            return p
+    return None
+
+
+def pick_ext_samples(anvil, world, chunks, cand, rects):
+    """-> (block entities [(id,x,y,z)], entities [(id, uuid ints)], entity types [id], file counts {id: n}) from the vanilla files."""
+    rng = random.Random(0xE2E7)
+    candset = set(cand)
+    by_id = {}
+    for c in cand:
+        for be in chunks[c].get("block_entities", []) or []:
+            by_id.setdefault(be.get("id"), []).append((be.get("id"), int(be["x"]), int(be["y"]), int(be["z"])))
+    bes = []
+    while len(bes) < N_BE and any(by_id.values()):
+        for i in sorted(by_id):
+            if by_id[i] and len(bes) < N_BE:
+                bes.append(by_id[i].pop(rng.randrange(len(by_id[i]))))
+    ents_by, counts = {}, {}
+    ed = entities_dir(world)
+    if ed is not None:
+        for c, ch in sorted(anvil.read_dimension_chunks(ed).items()):
+            if c not in candset:
+                continue
+            for e in ch.get("Entities", []) or []:
+                i = e.get("id")
+                if i in ("minecraft:item", "minecraft:experience_orb", "minecraft:arrow") or "UUID" not in e:
+                    continue
+                counts[i] = counts.get(i, 0) + 1
+                ents_by.setdefault(i, []).append((i, tuple(int(v) for v in e["UUID"])))
+    ents = []
+    while len(ents) < N_ENT and any(ents_by.values()):
+        for i in sorted(ents_by):
+            if ents_by[i] and len(ents) < N_ENT:
+                ents.append(ents_by[i].pop(rng.randrange(len(ents_by[i]))))
+    types = [t for t, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:N_TYPES]]
+    return bes, ents, types, counts
+
+
+_EXT_RECTS = []
+
+
+def ext_probe(s, bes, ents, types, stable_only=False):
+    out = {}
+    for id_, x, y, z in bes:
+        if stable_only and id_ not in STABLE_BE:
+            continue
+        out[f"be {id_} {x} {y} {z}"] = _console(s, f"data get block {x} {y} {z}")
+    if not stable_only:
+        for id_, uu in ents:
+            sel = f"@e[type={id_},nbt={{UUID:[I;{','.join(str(v) for v in uu)}]}},limit=1]"
+            for k in ENT_KEYS.get(id_, ENT_KEYS["*"]):
+                out[f"ent {id_} {','.join(str(v) for v in uu)} {k}"] = _console(s, f"data get entity {sel} {k}")
+    for t in types:
+        # only entities inside the forced rectangles (the files cover those chunks; vanilla also loads entities of border chunks)
+        total = 0
+        for (x1, z1, x2, z2) in _EXT_RECTS:
+            s.cmd(f"execute store result score #n l2n if entity @e[type={t},x={x1},y=-64,z={z1},dx={x2 - x1},dy=400,dz={z2 - z1}]")
+            time.sleep(0.2)
+            m = re.search(r"(-?\d+)", _console(s, "scoreboard players get #n l2n"))
+            total += int(m.group(1)) if m else 0
+        out[f"count {t}"] = f"#n has {total}"
+    return out
+
+
+def sprint(s, ticks, timeout=3600):
+    """`tick sprint` and wait until `tick query` no longer reports a sprint (the same wait as l2_e2e.sprint_wait)."""
+    s.cmd(f"tick sprint {ticks}")
+    time.sleep(1.5)
+    end = time.time() + timeout
+    while time.time() < end:
+        time.sleep(2.0)
+        drain(s)
+        s.cmd("tick query")
+        time.sleep(1.0)
+        txt = "".join(list(s.q.queue)).lower()
+        if "sprinting" not in txt and "running" in txt:
+            return True
+    return False
+
+
+def ext_session(perf, lab, kind, root, world, rects, bes, ents, types):
+    """One server of `kind` on a copy of the vanilla world: probes before, `SIM_TICKS` of simulation, probes after, save, stop."""
+    _EXT_RECTS[:] = rects
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    if kind == "vanilla":
+        shutil.copytree(world, root / "world", ignore=shutil.ignore_patterns("session.lock"))
+        s = vanilla(lab, root)
+    else:
+        s = launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=world)
+        s.ready(timeout=240)
+    out = {}
+    try:
+        out["forceload"] = forceload(s, rects, 300)
+        for c in ("gamerule random_tick_speed 0", "gamerule advance_weather false", "gamerule spawn_mobs false",
+                  "scoreboard objectives add l2n dummy"):
+            s.cmd(c)
+        time.sleep(1.0)
+        out["before"] = ext_probe(s, bes, ents, types)
+        out["daytime0"] = _num(s, "time query minecraft:day")
+        out["gametime0"] = _num(s, "time query gametime")
+        out["sprint_done"] = sprint(s, SIM_TICKS)
+        out["daytime1"] = _num(s, "time query minecraft:day")
+        out["gametime1"] = _num(s, "time query gametime")
+        out["after"] = ext_probe(s, bes, ents, types, stable_only=True)
+        drain(s)
+        s.cmd("save-all flush" if kind == "vanilla" else "save-all")
+        wait_line(s, r"Saved the game|Saved the world" if kind == "vanilla" else r"[Ss]av", 600)
+        time.sleep(3)
+    finally:
+        s.stop()
+    out["bad_log"] = [ANSI.sub("", l).strip() for l in s.log if BAD_LOG.search(ANSI.sub("", l))][:20] if kind == "pumpkin" else []
+    return out
+
+
+def run_extended(perf, lab, anvil, world, rects, chunks, cand, wroot, show):
+    """-> (cases, mismatches, report). One case per probe answer / entity count / region chunk, plus clock and load checks."""
+    bes, ents, types, counts = pick_ext_samples(anvil, world, chunks, cand, rects)
+    report = {"be_samples": len(bes), "entity_samples": len(ents), "entity_types": types, "file_entity_counts": counts,
+              "sim_ticks": SIM_TICKS}
+    cases = mism = 0
+    print(f"[e2e_import] (d) samples from the vanilla files: {len(bes)} block entities, {len(ents)} entities, types {types}")
+    if len(bes) < 5 or len(ents) < 5:
+        print("[e2e_import] (d) MISMATCH: too few block entities / entities in the sampled area to be evidence (scenario flaw)")
+        return 1, 1, report
+    res = {}
+    for kind in ("vanilla", "pumpkin"):
+        t0 = time.time()
+        try:
+            res[kind] = ext_session(perf, lab, kind, wroot / f"import-ext-{kind}", world, rects, bes, ents, types)
+        except Exception as e:  # noqa: BLE001
+            res[kind] = {"_failure": f"{type(e).__name__}: {str(e)[:300]}"}
+        print(f"[e2e_import] ext {kind} done in {time.time() - t0:.0f}s", flush=True)
+    v, p = res["vanilla"], res["pumpkin"]
+    report["ext"] = {k: {kk: vv for kk, vv in r.items()} for k, r in res.items()}
+    if "_failure" in v or "_failure" in p:
+        print(f"[e2e_import] (d) FAILURE vanilla={v.get('_failure')} pumpkin={p.get('_failure')}")
+        return 1, 1, report
+    rows = []
+    same = diff = 0
+    for k in sorted(v["before"]):
+        cases += 1
+        if v["before"][k] == p["before"].get(k, "<absent>") or _age_close(k, v["before"][k], p["before"].get(k)):
+            same += 1
+        else:
+            diff += 1
+            mism += 1
+            rows.append(f"DIFF {k}\n      vanilla: {v['before'][k][:300]}\n      pumpkin: {str(p['before'].get(k))[:300]}")
+    print(f"[e2e_import] (d) block entities / entities / entity counts read back on both servers: {same} same, {diff} DIFF")
+    for r in rows[:show]:
+        print(f"    {r}")
+    for flag, who, r in (("forceload", "vanilla", v), ("forceload", "pumpkin", p), ("sprint_done", "vanilla", v), ("sprint_done", "pumpkin", p)):
+        cases += 1
+        if not r.get(flag):
+            mism += 1
+            print(f"[e2e_import] (e) MISMATCH: {who} {flag} is {r.get(flag)}")
+    cases += 1
+    if p["bad_log"]:
+        mism += 1
+        print(f"[e2e_import] (e) MISMATCH: {len(p['bad_log'])} ERROR/panic lines in Pumpkin during the simulation: {p['bad_log'][:3]}")
+    # clocks: the simulated time passes equally (a few ticks of start-up jitter)
+    for key in ("daytime", "gametime"):
+        cases += 1
+        dv = None if v.get(key + "1") is None else v[key + "1"] - v[key + "0"]
+        dp = None if p.get(key + "1") is None else p[key + "1"] - p[key + "0"]
+        ok = dv is not None and dp is not None and abs(dv - dp) <= 40
+        print(f"[e2e_import] (e) {key} advance: vanilla {dv} pumpkin {dp}: {'ok' if ok else 'MISMATCH'}")
+        mism += 0 if ok else 1
+    same = diff = 0
+    rows = []
+    for k in sorted(v["after"]):
+        cases += 1
+        a, b = v["after"][k], p["after"].get(k, "<absent>")
+        if k.startswith("count "):
+            na, nb = re.search(r"(-?\d+)", a or ""), re.search(r"(-?\d+)", b or "")
+            ok = bool(na and nb) and abs(int(na.group(1)) - int(nb.group(1))) <= max(2, int(0.1 * int(na.group(1))))
+        else:
+            ok = a == b
+        if ok:
+            same += 1
+        else:
+            diff += 1
+            mism += 1
+            rows.append(f"DIFF {k}\n      vanilla: {a[:300]}\n      pumpkin: {str(b)[:300]}")
+    print(f"[e2e_import] (e) after {SIM_TICKS} ticks: stable block entities and entity counts (+-10%): {same} same, {diff} DIFF")
+    for r in rows[:show]:
+        print(f"    {r}")
+    n, bad, detail = compare_regions(anvil, region_dir(wroot / "import-ext-vanilla" / "world"), region_dir(wroot / "import-ext-pumpkin" / "world"),
+                                     cand, dynamic_ok=True, extra=_is_sim_diff)
+    cases += n
+    mism += bad
+    print(f"[e2e_import] (e) region files after {SIM_TICKS} simulated ticks, Pumpkin vs vanilla: {n} chunks, {bad} differ beyond simulation noise")
+    for d in detail[:show]:
+        print(f"    {d[:700]}")
+    report["sim_region_diffs"] = detail
+    if not os.environ.get("E2E_IMPORT_KEEP"):
+        for kind in ("vanilla", "pumpkin"):
+            shutil.rmtree(wroot / f"import-ext-{kind}", ignore_errors=True)
+    return cases, mism, report
 
 
 # ------------------------------------------------------------------------------------------------ harness entry
@@ -480,6 +750,12 @@ def run(lab, fresh=False, show=8):
     for d in detail[:show]:
         print(f"    {d[:260]}")
     report["region_diffs"] = detail
+
+    if EXT:
+        c2, m2, rep = run_extended(perf, lab, anvil, world, rects, chunks, cand, wroot, show)
+        cases += c2
+        mism += m2
+        report["ext_report"] = rep
 
     report["time_s"] = int(time.time() - t0)
     (out / "last.json").write_text(json.dumps(report, indent=1, default=str))

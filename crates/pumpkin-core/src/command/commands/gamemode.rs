@@ -58,11 +58,15 @@ impl CommandExecutor for GamemodeExecutor {
                     .as_player()
                     .is_some_and(|p| Arc::ptr_eq(&p, target));
                 if is_self {
-                    target.send_system_message(&TextComponent::translate_cross(
-                        translation::java::COMMANDS_GAMEMODE_SUCCESS_SELF,
-                        translation::bedrock::COMMANDS_GAMEMODE_SUCCESS_SELF,
-                        [gamemode_comp],
-                    ));
+                    // Vanilla `sendSuccess`: the self message honours `send_command_feedback`.
+                    context.source.send_feedback(
+                        TextComponent::translate_cross(
+                            translation::java::COMMANDS_GAMEMODE_SUCCESS_SELF,
+                            translation::bedrock::COMMANDS_GAMEMODE_SUCCESS_SELF,
+                            [gamemode_comp],
+                        ),
+                        true,
+                    );
                 } else {
                     if server.level_info.load().game_rules.send_command_feedback {
                         target.send_system_message(&TextComponent::translate_cross(

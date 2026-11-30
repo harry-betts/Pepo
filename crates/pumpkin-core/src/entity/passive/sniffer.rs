@@ -21,6 +21,7 @@ use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
     ai::goal::{
+        escape_danger::EscapeDangerGoal,
         Controls, Goal,
         breed::BreedGoal, follow_parent::FollowParentGoal, look_around::RandomLookAroundGoal,
         look_at_entity::LookAtEntityGoal, swim::SwimGoal, tempt::TemptGoal,
@@ -102,6 +103,8 @@ impl SnifferEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            // Vanilla `SnifferAi` panic (`AnimalPanic`, speed 2.0).
+            goal_selector.add_goal(0, EscapeDangerGoal::new(2.0));
             // Vanilla `SnifferAi` sniff / search / dig / rise / happy chain.
             goal_selector.add_goal(1, Box::new(SnifferDigGoal::default()));
             goal_selector.add_goal(1, BreedGoal::new(1.0));
@@ -450,6 +453,9 @@ enum DigPhase {
     Digging,
     Rising,
     Happy,
+    /// Vanilla stops every `SnifferAi` behavior with a transition to `IDLING`, so one idle tick separates two behaviors that run one after the other.
+    Gap,
+    Scenting,
 }
 
 /// Port of the vanilla `SnifferAi` sniff -> search -> dig -> rise -> happy behaviour chain
@@ -461,6 +467,10 @@ pub struct SnifferDigGoal {
     duration: i32,
     target: Option<BlockPos>,
     cooldown_until: i64,
+    after_gap: DigPhase,
+    after_gap_duration: i32,
+    /// World age of the tick the goal last stopped: a vanilla behavior that ends leaves one `IDLING` tick before the next one starts.
+    stopped_at: i64,
 }
 
 fn sniffer_of(mob: &dyn Mob) -> Option<&SnifferEntity> {
@@ -502,6 +512,8 @@ impl SnifferDigGoal {
             DigPhase::Digging => SnifferState::Digging,
             DigPhase::Rising => SnifferState::Rising,
             DigPhase::Happy => SnifferState::FeelingHappy,
+            DigPhase::Gap => SnifferState::Idling,
+            DigPhase::Scenting => SnifferState::Scenting,
         });
     }
 }
@@ -512,9 +524,8 @@ impl Goal for SnifferDigGoal {
             return false;
         };
         sniffer.get_state() == SnifferState::Idling
-            && !sniffer.is_baby()
             && sniffer.can_sniff()
-            && world_age(mob) >= self.cooldown_until
+            && world_age(mob) > self.stopped_at
             && mob.get_random().random_range(0..40) == 0
     }
 
@@ -528,7 +539,7 @@ impl Goal for SnifferDigGoal {
         match self.phase {
             DigPhase::Sniffing | DigPhase::Searching => sniffer.can_sniff(),
             DigPhase::Digging => sniffer.can_dig() && !sniffer.is_in_love(),
-            DigPhase::Rising | DigPhase::Happy => true,
+            DigPhase::Rising | DigPhase::Happy | DigPhase::Gap | DigPhase::Scenting => true,
         }
     }
 
@@ -538,12 +549,19 @@ impl Goal for SnifferDigGoal {
         };
         self.target = None;
         let duration = mob.get_random().random_range(40..=80);
-        self.enter(sniffer, DigPhase::Sniffing, duration);
+        // vanilla `RunOne` of the idle activity: `Scenting` (always possible) or `Sniffing` (adults, no `SNIFF_COOLDOWN`)
+        let may_sniff = !sniffer.is_baby() && world_age(mob) >= self.cooldown_until;
+        if may_sniff && mob.get_random().random_bool(0.5) {
+            self.enter(sniffer, DigPhase::Sniffing, duration);
+        } else {
+            self.enter(sniffer, DigPhase::Scenting, duration);
+        }
     }
 
     fn stop(&mut self, mob: &dyn Mob) {
         mob.get_mob_entity().steered().navigator().stop();
         self.target = None;
+        self.stopped_at = world_age(mob);
         if let Some(sniffer) = sniffer_of(mob)
             && sniffer.get_state() != SnifferState::Idling
         {
@@ -573,7 +591,9 @@ impl Goal for SnifferDigGoal {
                         .steered()
                         .navigator()
                         .set_progress(NavigatorGoal::new(pos, dest, SPEED_WHEN_SNIFFING));
-                    self.enter(sniffer, DigPhase::Searching, SEARCHING_MAX_TICKS);
+                    self.after_gap = DigPhase::Searching;
+                    self.after_gap_duration = SEARCHING_MAX_TICKS;
+                    self.enter(sniffer, DigPhase::Gap, 1);
                 } else {
                     // Nothing to dig nearby: back to idling (the goal ends).
                     self.duration = -1;
@@ -599,13 +619,20 @@ impl Goal for SnifferDigGoal {
             DigPhase::Rising => {
                 if self.ticks >= self.duration {
                     sniffer.on_digging_complete(true);
-                    let duration = mob.get_random().random_range(40..=100);
-                    self.enter(sniffer, DigPhase::Happy, duration);
+                    self.after_gap = DigPhase::Happy;
+                    self.after_gap_duration = mob.get_random().random_range(40..=100);
+                    self.enter(sniffer, DigPhase::Gap, 1);
                 }
             }
-            DigPhase::Happy => {
+            DigPhase::Happy | DigPhase::Scenting => {
                 if self.ticks >= self.duration {
                     self.duration = -1;
+                }
+            }
+            DigPhase::Gap => {
+                if self.ticks >= self.duration {
+                    let (next, duration) = (self.after_gap, self.after_gap_duration);
+                    self.enter(sniffer, next, duration);
                 }
             }
         }

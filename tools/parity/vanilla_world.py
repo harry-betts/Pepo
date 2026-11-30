@@ -106,6 +106,13 @@ class Server:
                 return line
         raise TimeoutError(f"timeout waiting for {needle!r}:\n" + "".join(self.log[-30:]))
 
+    def drain(self):
+        try:
+            while True:
+                self.q.get_nowait()
+        except queue.Empty:
+            pass
+
     def cmd(self, text):
         self.p.stdin.write(text + "\n")
         self.p.stdin.flush()

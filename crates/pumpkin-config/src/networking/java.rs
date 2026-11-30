@@ -28,6 +28,10 @@ pub struct JavaConfig {
         alias = "keep-alive-interval"
     )]
     pub keep_alive_time: u64,
+    /// Whether the server answers server list pings (vanilla `enable-status`). When `false` a status
+    /// handshake is closed without a reply.
+    #[serde(alias = "enable-status")]
+    pub enable_status: bool,
     /// Java Edition packet compression settings.
     pub compression: CompressionConfig,
     /// Message of the Day; the server's description displayed on the status screen.
@@ -54,6 +58,7 @@ impl Default for JavaConfig {
             view_distance,
             simulation_distance,
             keep_alive_time: 15,
+            enable_status: true,
             compression: CompressionConfig::default(),
             motd: "A blazingly fast Pumpkin server!".to_string(),
             authentication: AuthenticationConfig::default(),

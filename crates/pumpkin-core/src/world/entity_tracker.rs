@@ -725,7 +725,7 @@ impl TrackedEntity {
                 .entity
                 .get_entity()
                 .synched_data
-                .get_non_default_values_for_version(&version)
+                .get_non_default_values_for_entity(&version, self.entity.get_entity().entity_type.id)
             {
                 let packet = CSetEntityMetadata::new(self.entity_id.into(), non_default);
                 if let Ok(packet_data) = JavaClient::serialize_packet_for_version(&packet, version)

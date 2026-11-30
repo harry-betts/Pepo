@@ -6,7 +6,7 @@
 # and live runs together), so no mix of agents can OOM the desktop; an over-budget build is killed alone.
 if ! grep -q 'pumpkin.slice' /proc/self/cgroup && command -v systemd-run >/dev/null \
    && systemctl --user cat pumpkin.slice >/dev/null 2>&1; then
-  exec systemd-run --user --scope -q --collect --slice=pumpkin.slice "$0" "$@"
+  exec systemd-run --user --scope -q --collect --slice=pumpkin.slice --unit="cargo-locked-$$-$RANDOM" "$0" "$@"
 fi
 exec 9>/tmp/parity-build.lock
 flock 9

@@ -36,6 +36,9 @@ OLD = {
     "horse": P + ',Tame:1b,Variant:259,ArmorItem:{id:"minecraft:iron_horse_armor",Count:1b},SaddleItem:{id:"minecraft:saddle",Count:1b}',
 }
 TYPES = list(OLD)
+KNOWN = "D171: Pumpkin has no DataFixer chain, an entity saved by an older version keeps its old key forms (a documented deviation; the current-format round trip is exact in live_l3_zoo / live_l3_unload)"
+# keys the fixers of 3465 -> 26.3 rewrite (and the values that follow from them: Health from the fixed max_health attribute, Fire of a zombie that now wears a helmet, load-tick phase of Age / LastGossipDecay)
+FIXED_KEYS = {"CustomName", "Fire", "Health", "active_effects", "attributes", "drop_chances", "equipment", "LastGossipDecay", "Offers", "Age", "Item", "HurtTime"}
 # keys that only an entity with the old-format content has (the zoo keys are those of a fresh entity)
 EXTRA_KEYS = {
     "zombie": ["equipment", "CustomName", "active_effects", "Tags", "drop_chances", "CanBreakDoors", "attributes", "Health"],
@@ -64,7 +67,8 @@ def entity16_datafix_1_20(S):
         S.n += 1
         h = L.Handle(f"{t}_{S.idx}", "".join(f"{i & 0xffffffff:08x}" for i in ints), "entity", t)
         keys = sorted({k for k in (Z.KEYS.get(t) or []) if k != "UUID"} | set(EXTRA_KEYS.get(t, [])))
-        S.record(h, *keys, mode="final")
+        for k in keys:
+            S.record(h, k, mode="final", known=KNOWN if k in FIXED_KEYS else "")
         S.old_entities.append((t, ints))
 
 

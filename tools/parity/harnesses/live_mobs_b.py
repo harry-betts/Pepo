@@ -112,8 +112,10 @@ def mob17f_guardian_hunts_squid_axolotl(S):
     sq = S.summon("squid", -8.5, 1, 2.5, f"{P},NoAI:1b")
     g2 = S.summon("guardian", 8.5, 1, 8.5, P)
     ax = S.summon("axolotl", 8.5, 1, 2.5, f"{P},NoAI:1b")
-    S.record(g1, "@target", mode="seq")
-    S.record(g2, "@target", mode="seq")
+    # the guardian's target search runs on a random interval (`NearestAttackableTargetGoal` randomInterval 10): when a target is re-acquired after
+    # the attack varies between runs of the same server; the rules (who is a target) are exact in `live_l3_mobs_f.mob17f_guardian_target_rules`
+    S.record(g1, "@target", mode="seq", known="D1: random target search interval (Entity.random not reproduced)")
+    S.record(g2, "@target", mode="seq", known="D1: random target search interval (Entity.random not reproduced)")
     S.record(sq, "Health", mode="changed")
     S.record(ax, "Health", mode="changed")
     del w
@@ -140,7 +142,7 @@ def mob19d_frog_eats_slime(S):
     sl = S.summon("slime", -12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
     S.summon("frog", 12.5, 0, 2.5, P)
     mc = S.summon("magma_cube", 12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
-    S.watch(w, sl, "present", mode="seq")
+    S.watch(w, sl, "present", mode="seq", known="D1: random frog walk/jump before the tongue attack (Entity.random not reproduced; the eating itself and the froglight drops are exact in `live_l3_mobs_h.mob19d_frog_froglights`)")
     S.watch(w, mc, "present", mode="seq", known="D1: KI live_mobs: the frog's tongue attack waits for a random walk/jump onto the target, which of the two servers eats the magma cube first varies between runs (this run: Pumpkin at tick 86, vanilla later)")
 
 

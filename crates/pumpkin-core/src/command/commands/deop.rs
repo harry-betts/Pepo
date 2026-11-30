@@ -31,8 +31,18 @@ impl CommandExecutor for DeopExecutor {
         let mut succeeded_deops: i32 = 0;
         for profile in &targets {
             if let Some(op_index) = config.ops.iter().position(|o| o.uuid == profile.id) {
-                config.ops.remove(op_index);
+                let removed = config.ops.remove(op_index);
                 succeeded_deops += 1;
+                server
+                    .management_hub
+                    .broadcast_player_deoped(&crate::net::management::dto::OperatorDto {
+                        player: crate::net::management::dto::PlayerDto::new(
+                            Some(profile.id),
+                            Some(profile.name.clone()),
+                        ),
+                        permission_level: Some(removed.level as u8),
+                        bypasses_player_limit: Some(removed.bypasses_player_limit),
+                    });
 
                 if let Some(player) = server.get_player_by_uuid(profile.id)
                     && let Some(server_arc) = player.world().server.upgrade()

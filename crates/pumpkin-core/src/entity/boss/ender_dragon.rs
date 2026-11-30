@@ -212,6 +212,8 @@ pub struct EnderDragonEntity {
 
     pub in_wall: Mutex<bool>,
     pub dragon_death_time: Mutex<i32>,
+    /// Set when a hit would have killed the dragon outside a sitting phase (vanilla `EnderDragon.hurt`: health 1 and `DYING`).
+    pub pending_dying: std::sync::atomic::AtomicBool,
     pub sitting_damage_received: Mutex<f32>,
 
     pub nodes_initialized: Mutex<bool>,
@@ -269,6 +271,7 @@ impl EnderDragonEntity {
             o_flap_time: Mutex::new(0.0),
             in_wall: Mutex::new(false),
             dragon_death_time: Mutex::new(0),
+            pending_dying: std::sync::atomic::AtomicBool::new(false),
             sitting_damage_received: Mutex::new(0.0),
             nodes_initialized: Mutex::new(false),
             fight_origin: Mutex::new(BlockPos::new(0, 128, 0)),
@@ -822,7 +825,10 @@ impl EnderDragonEntity {
         };
 
         self.tick_growl();
-        self.tick_crystal_healing();
+        // vanilla `EnderDragon.aiStep`: `checkCrystals` and the phase tick are skipped while the dragon is dead or dying (health <= 0)
+        if self.mob_entity.living_entity.health.load() > 0.0 {
+            self.tick_crystal_healing();
+        }
 
         {
             let world = self.mob_entity.living_entity.entity.world.load();
@@ -877,6 +883,14 @@ impl EnderDragonEntity {
         self.tick_parts();
     }
 
+    fn is_dying(&self) -> bool {
+        *self
+            .phase
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            == EnderDragonPhase::Dying
+    }
+
     pub fn hurt(&self, damage: f32) {
         let phase_type: EnderDragonPhase = *self
             .phase
@@ -898,6 +912,12 @@ impl Mob for EnderDragonEntity {
 
     fn mob_tick(&self, _caller: &dyn EntityBase) {
         self.ai_step();
+    }
+
+    /// Vanilla `EnderDragon.tickDeath` replaces `LivingEntity.tickDeath`: the 200 tick animation (`dying::tick_death`) removes the dragon, not
+    /// the generic 20 tick death time.
+    fn overrides_death_tick(&self) -> bool {
+        true
     }
 
     fn mob_write_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
@@ -948,9 +968,33 @@ impl Mob for EnderDragonEntity {
             }
             return;
         }
-        if living.health.load() <= 0.0 {
+        // vanilla `EnderDragon.hurt`: a killing hit outside the sitting phases leaves one health point and starts `DYING`
+        if self
+            .pending_dying
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        {
+            self.set_phase(EnderDragonPhase::Dying);
+        } else if living.health.load() <= 0.0 && !self.is_dying() {
             self.set_phase(EnderDragonPhase::Dying);
         }
+    }
+
+    fn modify_incoming_damage(&self, amount: f32, _damage_type: DamageType) -> f32 {
+        let phase = *self
+            .phase
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // vanilla `EnderDragon.hurt`: no damage once dying
+        if phase == EnderDragonPhase::Dying {
+            return 0.0;
+        }
+        let health = self.mob_entity.living_entity.health.load();
+        if amount >= health && !phase.is_sitting() {
+            self.pending_dying
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+            return (health - 1.0).max(0.0);
+        }
+        amount
     }
 
     fn get_mob_gravity(&self) -> f64 {

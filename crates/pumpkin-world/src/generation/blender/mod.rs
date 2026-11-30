@@ -4,7 +4,7 @@ use crate::biome::BiomeSupplier;
 use crate::generation::biome_coords;
 use crate::generation::noise::perlin::DoublePerlinNoiseSampler;
 use crate::generation::noise::router::multi_noise_sampler::MultiNoiseSampler;
-use blending_data::{NO_VALUE, OldChunkBlendData};
+use blending_data::{Direction8, NO_VALUE, OldChunkBlendData};
 use pumpkin_data::chunk::Biome;
 use pumpkin_data::noise_parameter::DoublePerlinNoiseParameters;
 use pumpkin_util::math::vector3::Vector3;
@@ -126,9 +126,10 @@ impl Blender {
                 biome_coords::from_chunk(chunk_x),
                 biome_coords::from_chunk(chunk_z),
                 |test_cell_x, test_cell_z, height| {
-                    let dx = f64::from(cell_x - test_cell_x);
-                    let dz = f64::from(cell_z - test_cell_z);
-                    let distance = dx.hypot(dz);
+                    // `Mth.length(float, float)`: float square sum, double sqrt, rounded to float.
+                    let dx = (cell_x - test_cell_x) as f32;
+                    let dz = (cell_z - test_cell_z) as f32;
+                    let distance = f64::from(f64::from(dx * dx + dz * dz).sqrt() as f32);
                     if distance > f64::from(HEIGHT_BLENDING_RANGE_CELLS) {
                         return;
                     }
@@ -227,6 +228,46 @@ impl Blender {
         }
     }
 
+    /// `Blender.getCarvingFilter()` (`createAroundOldChunksCarvingMaskFilter`): `None` when neither the chunk
+    /// itself (`own_area` = block min Y and block height of its own old-generation area) nor one of its eight
+    /// neighbours is an old chunk.
+    #[must_use]
+    pub fn carving_filter(
+        &self,
+        center_x: i32,
+        center_z: i32,
+        own_area: Option<(i32, i32)>,
+    ) -> Option<CarvingFilter> {
+        let mut cubes = Vec::new();
+        let mut push = |offset_x: i32, offset_z: i32, min_y: i32, height: i32| {
+            let half_height = f64::from(height) / 2.0;
+            cubes.push(CarvingCube {
+                offset_x: f64::from(offset_x),
+                offset_z: f64::from(offset_z),
+                center_y: f64::from(min_y) + half_height,
+                half_height,
+            });
+        };
+        if let Some((min_y, height)) = own_area {
+            push(0, 0, min_y, height);
+        }
+        for direction in Direction8::ALL {
+            let key = pack_chunk(center_x + direction.step_x(), center_z + direction.step_z());
+            if let Some(data) = self.height_and_biome_blending_data.get(&key) {
+                let (min_y, height) = data.area();
+                push(direction.step_x() * 16, direction.step_z() * 16, min_y, height);
+            }
+        }
+        if cubes.is_empty() {
+            None
+        } else {
+            Some(CarvingFilter {
+                cubes,
+                shift_noise: new_shift_noise(),
+            })
+        }
+    }
+
     fn get_blending_data_value<F>(&self, cell_x: i32, cell_y: i32, cell_z: i32, getter: F) -> f32
     where
         F: Fn(&OldChunkBlendData, i32, i32, i32) -> f32,
@@ -309,7 +350,7 @@ impl Blender {
                 |test_cell_x, test_cell_z, biome| {
                     let dx = (quart_x - test_cell_x) as f32;
                     let dz = (quart_z - test_cell_z) as f32;
-                    let distance = dx.hypot(dz);
+                    let distance = f64::from(dx * dx + dz * dz).sqrt() as f32;
                     if distance > HEIGHT_BLENDING_RANGE_CELLS as f32 {
                         return;
                     }
@@ -328,6 +369,45 @@ impl Blender {
         let alpha =
             ((closest_distance + shift) / (HEIGHT_BLENDING_RANGE_CELLS + 1) as f32).clamp(0.0, 1.0);
         if alpha > 0.5 { None } else { closest_biome }
+    }
+}
+
+/// One old-generation area (a chunk-sized column of the blending data's height) relative to the carved chunk.
+struct CarvingCube {
+    offset_x: f64,
+    offset_z: f64,
+    center_y: f64,
+    half_height: f64,
+}
+
+/// `Blender.createAroundOldChunksCarvingMaskFilter`: vanilla only applies carver output within a jittered distance
+/// of 4 blocks of an old chunk (the chunk's own area counts as distance 0). Coordinates are chunk local x/z and
+/// absolute y.
+pub struct CarvingFilter {
+    cubes: Vec<CarvingCube>,
+    shift_noise: DoublePerlinNoiseSampler,
+}
+
+impl CarvingFilter {
+    /// `Filter.test(x, y, z)` with `x`/`z` in `0..16`.
+    #[must_use]
+    pub fn test(&self, x: i32, y: i32, z: i32) -> bool {
+        let (xd, yd, zd) = (f64::from(x), f64::from(y), f64::from(z));
+        let jitter = |a: f64, b: f64, c: f64| f64::from(self.shift_noise.sample(a, b, c) * 4.0);
+        let sx = xd + 0.5 + jitter(xd, yd, zd);
+        let sy = yd + 0.5 + jitter(yd, zd, xd);
+        let sz = zd + 0.5 + jitter(zd, xd, yd);
+        let mut distance = f64::INFINITY;
+        for cube in &self.cubes {
+            let dx = ((sx - 8.0 - cube.offset_x).abs() - 8.0).max(0.0);
+            let dy = ((sy - cube.center_y).abs() - cube.half_height).max(0.0);
+            let dz = ((sz - 8.0 - cube.offset_z).abs() - 8.0).max(0.0);
+            let d = (dx * dx + dy * dy + dz * dz).sqrt();
+            if d < distance {
+                distance = d;
+            }
+        }
+        distance < 4.0
     }
 }
 

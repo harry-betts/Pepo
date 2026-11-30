@@ -181,6 +181,8 @@ impl Goal for EscapeDangerGoal {
         }
         self.running = true;
         mob.get_mob_entity().panicking.store(true, Relaxed);
+        let tick = mob.get_mob_entity().living_entity.entity.tick_count.load(Relaxed);
+        mob.get_mob_entity().panic_since.store(i64::from(tick), Relaxed);
     }
 
     fn stop(&mut self, mob: &dyn Mob) {

@@ -74,11 +74,11 @@ impl ItemBehaviour for MapItem {
         let gamemode = player.gamemode.load();
         if hand_stack.item_count == 1 && gamemode != GameMode::Creative {
             inventory.set_stack_in_hand(hand, filled_map.clone());
-            player.sync_hand_slot(slot_index, filled_map);
+            player.sync_hand_equipment_only(slot_index, filled_map);
         } else {
             hand_stack.decrement_unless_creative(gamemode, 1);
             inventory.set_stack_in_hand(hand, hand_stack.clone());
-            player.sync_hand_slot(slot_index, hand_stack);
+            player.sync_hand_equipment_only(slot_index, hand_stack);
             let mut stack_to_give = filled_map;
             let was_added = inventory.insert_stack_anywhere(&mut stack_to_give);
             if !was_added && !stack_to_give.is_empty() {

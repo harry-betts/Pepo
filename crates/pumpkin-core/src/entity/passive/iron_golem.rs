@@ -9,7 +9,7 @@ use pumpkin_data::entity::{EntityStatus, EntityType};
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::Sound;
-use pumpkin_data::{BlockDirection, BlockState};
+use pumpkin_data::BlockState;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::bedrock::server::ActorEventID;
 use pumpkin_util::math::position::BlockPos;
@@ -38,7 +38,10 @@ use crate::entity::{
     player::Player,
 };
 use crate::plugin::api::events::entity::entity_target::TargetReason;
-use crate::world::{World, natural_spawner::is_valid_empty_spawn_block};
+use crate::world::{
+    World,
+    natural_spawner::{is_valid_empty_spawn_block, is_valid_empty_spawn_block_ignoring_fluid},
+};
 
 use super::water_animal;
 
@@ -307,16 +310,15 @@ impl Mob for IronGolemEntity {
 
     fn check_spawn_obstruction(&self, world: &World) -> bool {
         let pos = self.get_entity().block_pos.load();
-        if !world
-            .get_block_state(&pos.down())
-            .is_side_solid(BlockDirection::Up)
-        {
+        if !crate::entity::spawn_util::is_face_full_up(world.get_block_state(&pos.down())) {
             return false;
         }
         let entity_type = &EntityType::IRON_GOLEM;
-        [pos, pos.up(), pos.up().up()]
+        // the two blocks above are tested with their fluid state, the feet block with an empty one
+        [pos.up(), pos.up().up()]
             .iter()
             .all(|pos| is_valid_empty_spawn_block(world.get_block_state(pos), entity_type))
+            && is_valid_empty_spawn_block_ignoring_fluid(world.get_block_state(&pos), entity_type)
             && water_animal::check_spawn_obstruction(self, world)
     }
 

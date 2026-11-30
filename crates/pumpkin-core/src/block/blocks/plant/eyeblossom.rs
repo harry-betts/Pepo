@@ -124,6 +124,11 @@ pub fn try_changing_state(world: &Arc<World>, current_block: &Block, pos: &Block
     };
 
     world.set_block_state(pos, new_block.default_state.id, BlockFlags::NOTIFY_ALL);
+    // vanilla `tryChangingState`: `BLOCK_CHANGE` with the old state
+    world.emit_game_event(
+        pumpkin_data::game_event::GameEvent::BlockChange.name(),
+        pos.to_centered_f64(),
+    );
 
     world.spawn_particle(
         pos.to_centered_f64(),

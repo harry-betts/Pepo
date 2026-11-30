@@ -103,8 +103,9 @@ def jvm_live_heap_mb(pid):
 class Server(vanilla_world.Server):
     """Common interface (cmd / wait_for / stop / q / p) for both servers. kind = 'vanilla' | 'pumpkin'."""
 
-    def __init__(self, kind, workdir, seed=SEED, jvm=None, vd=2, sd=2, props=None, port=None, gamemode="survival"):
+    def __init__(self, kind, workdir, seed=SEED, jvm=None, vd=2, sd=2, props=None, port=None, gamemode="survival", extra_cfg=None):
         self.kind = kind
+        self.extra_cfg = dict(extra_cfg or {})
         self.q = queue.Queue()
         self.log = []
         self.dir = Path(workdir)
@@ -123,17 +124,18 @@ class Server(vanilla_world.Server):
         subprocess.run([str(PUMPKIN_BIN)], cwd=self.dir, input="stop\n", capture_output=True, text=True, timeout=120)
         # The first boot already created a world with a random seed; drop it so the patched seed is used.
         shutil.rmtree(self.dir / "world", ignore_errors=True)
-        self._patch_config(seed, vd, sd, gamemode)
+        self._patch_config(seed, vd, sd, gamemode, *((self.extra_cfg,) if self.extra_cfg else ()))  # old 4-arg monkeypatch wrappers stay valid when unused
         self.p = subprocess.Popen([str(PUMPKIN_BIN)], cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=self._pump, daemon=True).start()
 
-    def _patch_config(self, seed, vd, sd, gamemode):
+    def _patch_config(self, seed, vd, sd, gamemode, extra=None):
         """Edit pumpkin.toml (written by the first boot): (section, key) -> raw TOML value."""
         want = {("", "seed"): f'"{seed}"', ("", "spawn_protection"): "0", ("", "default_gamemode"): f'"{gamemode.capitalize()}"',
                 ("networking.java", "address"): f'"127.0.0.1:{self.port}"', ("networking.java", "online_mode"): "false", ("networking.java", "encryption"): "false",
                 ("networking.java", "view_distance"): str(vd), ("networking.java", "simulation_distance"): str(sd),
                 ("networking.java", "max_players"): "200", ("networking.bedrock", "enabled"): "false", ("telemetry", "enabled"): "false", ("update_checker", "enabled"): "false"}
+        want.update(extra or {})
         path = self.dir / "pumpkin.toml"
         out, sec, seen = [], "", set()
         for line in path.read_text().splitlines():

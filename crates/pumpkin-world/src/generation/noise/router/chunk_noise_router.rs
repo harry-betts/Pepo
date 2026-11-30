@@ -377,6 +377,31 @@ impl<'a> ChunkNoiseRouter<'a> {
         Self::generate_slice(base, max_index, None)
     }
 
+    /// Like [`Self::generate_aquifer`], but `blend_alpha` / `blend_offset` (inside `depth` / `erosion`) are backed by
+    /// the chunk's old-terrain blender, as vanilla's noise chunk aquifer is.
+    pub fn generate_aquifer_with_blender(
+        base: &'a ProtoNoiseRouter,
+        blender: Option<std::sync::Arc<crate::generation::blender::Blender>>,
+    ) -> Self {
+        let options = ChunkNoiseFunctionBuilderOptions::new(Vec::new(), Vec::new(), None)
+            .with_blender(blender);
+        if options.blender.is_none() {
+            return Self::generate_aquifer(base);
+        }
+        let max_index = [
+            base.barrier_noise,
+            base.fluid_level_floodedness_noise,
+            base.fluid_level_spread_noise,
+            base.lava_noise,
+            base.erosion,
+            base.depth,
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or(0);
+        Self::generate_slice(base, max_index, Some(&options))
+    }
+
     fn generate_slice(
         base: &'a ProtoNoiseRouter,
         max_index: usize,

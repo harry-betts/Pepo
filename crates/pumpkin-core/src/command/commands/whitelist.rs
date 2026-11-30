@@ -209,6 +209,14 @@ impl CommandExecutor for AddExecutor {
             whitelist
                 .whitelist
                 .push(WhitelistEntry::new(profile.id, profile.name.clone()));
+            context
+                .source
+                .server()
+                .management_hub
+                .broadcast_player_added_to_allowlist(&crate::net::management::dto::PlayerDto::new(
+                    Some(profile.id),
+                    Some(profile.name.clone()),
+                ));
             context.source.send_feedback(
                 pumpkin_macros::translate_cross!(
                     translation::java::COMMANDS_WHITELIST_ADD_SUCCESS,
@@ -265,6 +273,12 @@ impl CommandExecutor for RemoveExecutor {
 
             if let Some(i) = i {
                 whitelist.whitelist.remove(i);
+                server
+                    .management_hub
+                    .broadcast_player_removed_from_allowlist(&crate::net::management::dto::PlayerDto::new(
+                        Some(player.id),
+                        Some(player.name.clone()),
+                    ));
                 context.source.send_feedback(
                     pumpkin_macros::translate_cross!(
                         translation::java::COMMANDS_WHITELIST_REMOVE_SUCCESS,

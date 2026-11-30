@@ -1025,6 +1025,8 @@ impl Server {
         self.tasks.wait().await;
         debug!("Done awaiting tasks for server");
 
+        // vanilla `MinecraftServer.stopServer` saves the world after announcing the stop (saving / saved notifications)
+        self.management_hub.broadcast_server_saving();
         info!("Starting worlds");
         for world in self.worlds.load().iter() {
             world.shutdown().await;
@@ -1041,6 +1043,7 @@ impl Server {
         }
         self.save_random_sequences(&world_path, level_data.data_version);
         self.save_saved_data(&world_path, level_data.data_version);
+        self.management_hub.broadcast_server_saved();
         info!("Completed worlds");
     }
 

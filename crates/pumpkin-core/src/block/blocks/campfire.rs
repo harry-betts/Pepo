@@ -89,6 +89,14 @@ impl BlockBehaviour for CampfireBlock {
                 1,
             );
             args.world.update_block_entity(&block_entity);
+            // vanilla `CampfireBlockEntity.placeFood`: `BLOCK_CHANGE` with the player as the source
+            args.world.emit_game_event_with_context(
+                pumpkin_data::game_event::GameEvent::BlockChange.name(),
+                args.position.to_centered_f64(),
+                &crate::world::game_event::GameEventContext {
+                    source_entity: Some(args.player.as_ref()),
+                },
+            );
             return BlockActionResult::Success;
         }
 

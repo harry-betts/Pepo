@@ -975,15 +975,19 @@ fn is_valid_vibration(event: GameEvent, context: &GameEventContext<'_>) -> bool 
     {
         return false;
     }
-    let Some(source) = context.source_entity else {
-        return true;
-    };
-    let ignored_while_sneaking = tag::GameEvent::MINECRAFT_IGNORE_VIBRATIONS_SNEAKING
-        .0
-        .contains(&event.name());
-    !source.is_spectator()
-        && (!source.is_stepping_carefully() || !ignored_while_sneaking)
-        && !source.dampens_vibrations()
+    if let Some(source) = context.source_entity {
+        let ignored_while_sneaking = tag::GameEvent::MINECRAFT_IGNORE_VIBRATIONS_SNEAKING
+            .0
+            .contains(&event.name());
+        if source.is_spectator()
+            || (source.is_stepping_carefully() && ignored_while_sneaking)
+            || source.dampens_vibrations()
+        {
+            return false;
+        }
+    }
+    // vanilla `User.isValidVibration` ends with the affected state: wool / carpet placed or broken is not heard
+    !crate::world::game_event::affected_state_dampens_vibrations()
 }
 
 fn is_occluded(world: &World, origin: Vector3<f64>, destination: Vector3<f64>) -> bool {

@@ -59,6 +59,10 @@ pub struct BlendComponent {
     blender: Arc<Blender>,
     min_value: f32,
     max_value: f32,
+    /// Last `blend_alpha` / `blend_offset` result with its quart column: both only depend on the quart column
+    /// (vanilla's `OutputBuffer`), while the volumes are filled y-innermost, so this saves the old-chunk scan for
+    /// all but the first block of each quart column.
+    column_memo: Option<(i32, i32, f32)>,
 }
 
 impl BlendComponent {
@@ -74,7 +78,27 @@ impl BlendComponent {
             blender,
             min_value,
             max_value,
+            column_memo: None,
         }
+    }
+
+    fn column_value(&mut self, block_x: i32, block_z: i32, alpha: bool) -> f32 {
+        let quart_x = block_x >> 2;
+        let quart_z = block_z >> 2;
+        if let Some((x, z, value)) = self.column_memo
+            && x == quart_x
+            && z == quart_z
+        {
+            return value;
+        }
+        let output = self.blender.blend_offset_and_factor(block_x, block_z);
+        let value = if alpha {
+            output.alpha as f32
+        } else {
+            output.blending_offset as f32
+        };
+        self.column_memo = Some((quart_x, quart_z, value));
+        value
     }
 
     #[must_use]
@@ -105,10 +129,8 @@ impl MutableChunkNoiseFunctionComponentImpl for BlendComponent {
         pos: &Vector3<i32>,
     ) -> f32 {
         match self.kind {
-            BlendComponentKind::Alpha => self.blender.blend_offset_and_factor(pos.x, pos.z).alpha as f32,
-            BlendComponentKind::Offset => {
-                self.blender.blend_offset_and_factor(pos.x, pos.z).blending_offset as f32
-            }
+            BlendComponentKind::Alpha => self.column_value(pos.x, pos.z, true),
+            BlendComponentKind::Offset => self.column_value(pos.x, pos.z, false),
             BlendComponentKind::Density(input_index) => {
                 let value = ChunkNoiseFunctionComponent::sample_from_stack(
                     &mut component_stack[..=input_index],

@@ -8,7 +8,7 @@ impl MobEffect for RaidOmenMobEffect {
         duration == 1
     }
 
-    fn apply_effect_tick(&self, living: &LivingEntity, _amplifier: u8) {
+    fn apply_effect_tick(&self, living: &LivingEntity, amplifier: u8) {
         let world = living.entity.world.load();
         if !world.dimension.can_start_raid {
             return;
@@ -26,12 +26,19 @@ impl MobEffect for RaidOmenMobEffect {
                 .raids
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            raids.create_or_extend_raid(raid_pos, &world);
-            player.increment_stat(
-                pumpkin_data::statistic::StatisticCategory::Custom,
-                pumpkin_data::statistic::CustomStatistic::RaidTrigger as i32,
-                1,
-            );
+            // vanilla `Raid.absorbRaidOmen`: the level grows by the Raid Omen amplifier plus one, and the trigger
+            // statistic is only awarded while no wave has spawned yet
+            let raid_id = raids.create_or_extend_raid(raid_pos, &world, Some(i32::from(amplifier)));
+            let first_wave_spawned = raid_id
+                .and_then(|id| raids.get(id))
+                .is_some_and(|raid| raid.groups_spawned > 0);
+            if raid_id.is_some() && !first_wave_spawned {
+                player.increment_stat(
+                    pumpkin_data::statistic::StatisticCategory::Custom,
+                    pumpkin_data::statistic::CustomStatistic::RaidTrigger as i32,
+                    1,
+                );
+            }
             player.clear_raid_omen_position();
         }
     }

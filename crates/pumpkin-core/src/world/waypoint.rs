@@ -327,6 +327,19 @@ impl WaypointTracker {
         }
     }
 
+    /// Vanilla `ServerWaypointManager.breakAllConnections` (the `locator_bar` rule switched off): every connection is
+    /// disconnected, which tells its receiver to untrack the source.
+    pub fn break_all(&mut self, players: &[Arc<Player>]) {
+        for (rid, map) in std::mem::take(&mut self.conns) {
+            let Some(receiver) = players.iter().find(|p| p.gameprofile.id == rid) else {
+                continue;
+            };
+            for sid in map.into_keys() {
+                send(receiver, WaypointOperation::Untrack, sid, WaypointTarget::Empty);
+            }
+        }
+    }
+
     /// Vanilla `addPlayer` for a joining receiver: connections to every transmitting player already present.
     pub fn add_receiver(&mut self, receiver: &Player, players: &[Arc<Player>]) {
         for source in players {

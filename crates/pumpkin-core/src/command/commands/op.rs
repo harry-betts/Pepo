@@ -53,6 +53,17 @@ impl CommandExecutor for OpCommandExecutor {
                 player.set_permission_lvl(server, new_level, &command_dispatcher);
             }
 
+            server
+                .management_hub
+                .broadcast_player_oped(&crate::net::management::dto::OperatorDto {
+                    player: crate::net::management::dto::PlayerDto::new(
+                        Some(profile.id),
+                        Some(profile.name.clone()),
+                    ),
+                    permission_level: Some(new_level as u8),
+                    bypasses_player_limit: Some(false),
+                });
+
             context.source.send_feedback(
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_OP_SUCCESS,

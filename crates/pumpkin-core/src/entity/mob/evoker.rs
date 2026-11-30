@@ -6,6 +6,7 @@ use uuid::Uuid;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::sound::Sound;
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 
 use crate::entity::ai::behavior::fleeing::{self, Flee};
@@ -322,26 +323,17 @@ impl Goal for EvokerAttackSpellGoal {
             let angle_towards_target = (dz.atan2(dx)) as f32;
 
             let min_y = evoker_pos.y.min(target_pos.y);
+            let max_y = evoker_pos.y.max(target_pos.y) + 1.0;
             let dist_sq = evoker_pos.squared_distance_to_vec(&target_pos);
-            let world = evoker_ent.world.load();
+            let world = evoker_ent.world.load_full();
 
-            if dist_sq < 81.0 {
-                // Close range: concentric rings around Evoker
+            // vanilla `EvokerAttackSpellGoal.performSpellCasting`: closer than 3 blocks two rings, else a line of 16 fangs
+            if dist_sq < 9.0 {
                 for i in 0..5 {
                     let angle = angle_towards_target + (i as f32) * std::f32::consts::PI * 0.4;
                     let spawn_x = evoker_pos.x + (angle.cos() as f64) * 1.5;
                     let spawn_z = evoker_pos.z + (angle.sin() as f64) * 1.5;
-                    let pos = Vector3::new(spawn_x, min_y, spawn_z);
-
-                    let entity = Entity::from_uuid(
-                        Uuid::new_v4(),
-                        world.clone(),
-                        pos,
-                        &EntityType::EVOKER_FANGS,
-                    );
-                    let fangs =
-                        Arc::new(EvokerFangsEntity::new(entity, 0, angle, Some(evoker_ent)));
-                    world.spawn_entity(fangs);
+                    create_spell_entity(evoker_ent, &world, spawn_x, spawn_z, min_y, max_y, angle, 0);
                 }
 
                 for i in 0..8 {
@@ -350,43 +342,75 @@ impl Goal for EvokerAttackSpellGoal {
                         + 1.256_637_1;
                     let spawn_x = evoker_pos.x + (angle.cos() as f64) * 2.5;
                     let spawn_z = evoker_pos.z + (angle.sin() as f64) * 2.5;
-                    let pos = Vector3::new(spawn_x, min_y, spawn_z);
-
-                    let entity = Entity::from_uuid(
-                        Uuid::new_v4(),
-                        world.clone(),
-                        pos,
-                        &EntityType::EVOKER_FANGS,
-                    );
-                    let fangs =
-                        Arc::new(EvokerFangsEntity::new(entity, 3, angle, Some(evoker_ent)));
-                    world.spawn_entity(fangs);
+                    create_spell_entity(evoker_ent, &world, spawn_x, spawn_z, min_y, max_y, angle, 3);
                 }
             } else {
-                // Long range: line of fangs towards target
                 for i in 0..16 {
                     let reach = 1.25 * ((i + 1) as f64);
                     let spawn_x = evoker_pos.x + (angle_towards_target.cos() as f64) * reach;
                     let spawn_z = evoker_pos.z + (angle_towards_target.sin() as f64) * reach;
-                    let pos = Vector3::new(spawn_x, min_y, spawn_z);
-
-                    let entity = Entity::from_uuid(
-                        Uuid::new_v4(),
-                        world.clone(),
-                        pos,
-                        &EntityType::EVOKER_FANGS,
-                    );
-                    let fangs = Arc::new(EvokerFangsEntity::new(
-                        entity,
-                        i as u32,
+                    create_spell_entity(
+                        evoker_ent,
+                        &world,
+                        spawn_x,
+                        spawn_z,
+                        min_y,
+                        max_y,
                         angle_towards_target,
-                        Some(evoker_ent),
-                    ));
-                    world.spawn_entity(fangs);
+                        i as u32,
+                    );
                 }
             }
         }
     }
+}
+
+/// Vanilla `EvokerAttackSpellGoal.createSpellEntity`: searches from `max_y` down to one block under `min_y` for a block with a sturdy top
+/// face; fangs are only placed on such ground (on top of it, plus the height of the collision shape of a non-empty block in the cell).
+#[allow(clippy::too_many_arguments)]
+fn create_spell_entity(
+    evoker: &Entity,
+    world: &Arc<crate::world::World>,
+    x: f64,
+    z: f64,
+    min_y: f64,
+    max_y: f64,
+    angle: f32,
+    warmup: u32,
+) {
+    let mut pos = BlockPos::new(x.floor() as i32, max_y.floor() as i32, z.floor() as i32);
+    let mut found = false;
+    let mut offset = 0.0;
+    loop {
+        let below = pos.down();
+        let below_state = world.get_block_state(&below);
+        if below_state.is_side_solid(pumpkin_data::BlockDirection::Up) {
+            let state = world.get_block_state(&pos);
+            if !state.is_air() {
+                offset = state
+                    .get_block_collision_shapes()
+                    .map(|shape| shape.max.y)
+                    .reduce(f64::max)
+                    .unwrap_or(0.0);
+            }
+            found = true;
+            break;
+        }
+        pos = below;
+        if pos.0.y < min_y.floor() as i32 - 1 {
+            break;
+        }
+    }
+    if !found {
+        return;
+    }
+    let entity = Entity::from_uuid(
+        Uuid::new_v4(),
+        world.clone(),
+        Vector3::new(x, f64::from(pos.0.y) + offset, z),
+        &EntityType::EVOKER_FANGS,
+    );
+    world.spawn_entity(Arc::new(EvokerFangsEntity::new(entity, warmup, angle, Some(evoker))));
 }
 
 pub struct EvokerSummonSpellGoal {

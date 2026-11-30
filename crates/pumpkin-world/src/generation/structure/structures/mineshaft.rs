@@ -336,11 +336,18 @@ fn is_in_invalid_location(piece_bb: &BlockBox, chunk: &ProtoChunk, chunk_box: &B
     let mid_x = i32::midpoint(x0, x1);
     let mid_y = i32::midpoint(y0, y1);
     let mid_z = i32::midpoint(z0, z1);
-    if chunk
-        .get_biome(mid_x >> 2, mid_y >> 2, mid_z >> 2)
-        .registry_id
-        == "minecraft:deep_dark"
-    {
+    // vanilla `LevelAccessor.getBiome(pos)` on the generation region is the fuzzy `BiomeManager.getBiome` lookup (the
+    // `mineshaft_blocking` tag holds `deep_dark` only), not the stored quart under the position; a fuzzed quart that lies in
+    // a neighbouring chunk is not readable here and keeps the raw quart
+    let fuzzy = chunk.get_terrain_gen_biome_pos(mid_x, mid_y, mid_z);
+    let in_chunk = (fuzzy.x >> 2) == chunk.x && (fuzzy.z >> 2) == chunk.z;
+    let biome = if in_chunk {
+        chunk.get_biome(fuzzy.x, fuzzy.y, fuzzy.z)
+    } else {
+        chunk.get_biome(mid_x >> 2, mid_y >> 2, mid_z >> 2)
+    };
+    // (`registry_id` has no namespace: the former comparison with `"minecraft:deep_dark"` never matched)
+    if biome.id == pumpkin_data::chunk::Biome::DEEP_DARK.id {
         return true;
     }
 

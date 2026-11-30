@@ -77,7 +77,8 @@ impl SlimeEntity {
             hunting::apply(target_selector, &mob_arc.entity, SLIME_HUNTS);
         };
 
-        mob_arc.randomize_size();
+        // vanilla's constructor leaves the size at 1; `finalizeSpawn` randomizes it
+        mob_arc.set_size(1, true);
 
         mob_arc
     }
@@ -95,6 +96,7 @@ impl SlimeEntity {
         let actual_size = size.clamp(1, 127);
         let entity = &self.entity.living_entity.entity;
         // vanilla sends `data` 0 in the add_entity packet of a slime (the size travels in the entity metadata)
+        self.cube.size.store(actual_size, Ordering::Relaxed);
 
         // Update attributes
         {
@@ -259,6 +261,16 @@ impl CustomSound for SlimeEntity {
 }
 
 impl Mob for SlimeEntity {
+    fn finalize_spawn(
+        &self,
+        world: &Arc<World>,
+        _reason: crate::entity::mob::spawn::EntitySpawnReason,
+        group_data: Option<crate::entity::mob::spawn::SpawnGroupData>,
+    ) -> Option<crate::entity::mob::spawn::SpawnGroupData> {
+        self.randomize_size();
+        self.default_finalize_spawn(world, group_data)
+    }
+
     fn xp_reward(&self) -> u32 {
         u32::try_from(self.get_size()).unwrap_or(0)
     }

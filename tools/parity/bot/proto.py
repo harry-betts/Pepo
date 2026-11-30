@@ -305,6 +305,15 @@ class W:
             self.b.append((v & 0x7F) | 0x80)
             v >>= 7
 
+    def varlong(self, v):
+        v &= 0xFFFFFFFFFFFFFFFF
+        while True:
+            if v & ~0x7F == 0:
+                self.b.append(v)
+                return self
+            self.b.append((v & 0x7F) | 0x80)
+            v >>= 7
+
     def string(self, s):
         e = s.encode("utf-8")
         self.varint(len(e))

@@ -329,6 +329,10 @@ impl Mob for ArmadilloEntity {
         Some(self)
     }
 
+    fn danger_memory_ticks(&self) -> i32 {
+        self.danger_detected_recently_ticks.load(Ordering::Relaxed)
+    }
+
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_string("state", self.get_state().name().to_string());
         nbt.put_int("scute_time", self.scute_time.load(Ordering::Relaxed));

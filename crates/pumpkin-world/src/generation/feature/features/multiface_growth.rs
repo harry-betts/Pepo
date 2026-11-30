@@ -216,9 +216,16 @@ impl MultifaceGrowthFeature {
     ) -> bool {
         let existing = GenerationCache::get_block_state(chunk, &pos.0);
         let id = existing.to_block_id();
-        let replaceable = existing.to_state().is_air()
-            || id == self.place_block
-            || existing == Block::WATER.default_state.id;
+        let is_water_source = existing == Block::WATER.default_state.id;
+        let mut replaceable = existing.to_state().is_air() || id == self.place_block || is_water_source;
+        if self.place_block == Block::SCULK_VEIN.id {
+            // `SculkVeinSpreaderConfig.stateCanBeReplaced`: any fluid other than source water rejects, and every
+            // `BlockState.canBeReplaced()` block (grass, snow layer, ...) is accepted on top of the default rule.
+            if existing.to_state().is_liquid() && !is_water_source {
+                return false;
+            }
+            replaceable |= existing.to_state().replaceable();
+        }
         if !replaceable {
             return false;
         }

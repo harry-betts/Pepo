@@ -46,6 +46,7 @@ pub mod stopwatches;
 pub mod time;
 pub mod waypoint;
 pub mod village_siege;
+pub mod patrol_spawner;
 pub mod wandering_trader_spawner;
 pub mod world_random;
 
@@ -278,6 +279,7 @@ pub struct World {
     poi_chunk_receiver: std::sync::Mutex<Receiver<(ChunkPos, Weak<ChunkData>)>>,
     /// Villager job sites and their current owners.
     pub wandering_trader_spawner: wandering_trader_spawner::WanderingTraderSpawner,
+    pub patrol_spawner: patrol_spawner::PatrolSpawner,
     pub phantom_spawner: phantom_spawner::PhantomSpawner,
     pub cat_spawner: cat_spawner::CatSpawner,
     pub village_siege: village_siege::VillageSiege,
@@ -501,6 +503,7 @@ impl World {
             portal_poi: std::sync::Mutex::new(portal_poi),
             poi_chunk_receiver: std::sync::Mutex::new(poi_chunk_receiver),
             wandering_trader_spawner: wandering_trader_spawner::WanderingTraderSpawner::default(),
+            patrol_spawner: patrol_spawner::PatrolSpawner::default(),
             phantom_spawner: phantom_spawner::PhantomSpawner::default(),
             cat_spawner: cat_spawner::CatSpawner::default(),
             village_siege: village_siege::VillageSiege::default(),
@@ -1812,6 +1815,32 @@ impl World {
         self.broadcast_particle_near(&packet, position);
     }
 
+    /// Sends one particle packet with the caller's already encoded extra data (`ServerLevel.sendParticles` with a
+    /// `ParticleOptions` such as the creaking heart's `trail`); `force` sets `overrideLimiter` and `alwaysShow`.
+    #[expect(clippy::too_many_arguments)]
+    pub fn spawn_particle_with_data(
+        &self,
+        force: bool,
+        position: Vector3<f64>,
+        offset: Vector3<f32>,
+        max_speed: f32,
+        particle_count: i32,
+        particle: Particle,
+        data: &[u8],
+    ) {
+        let packet = CParticle::new(
+            force,
+            force,
+            position,
+            offset,
+            max_speed,
+            particle_count,
+            VarInt(particle as i32),
+            data,
+        );
+        self.broadcast_particle_near(&packet, position);
+    }
+
     /// Spawns `minecraft:item` particles textured like `stack`.
     pub fn spawn_item_particle(
         &self,
@@ -2875,6 +2904,7 @@ impl World {
 
         if spawn_mobs && self.dimension == Dimension::OVERWORLD {
             self.phantom_spawner.tick(self, spawn_enemies);
+            self.patrol_spawner.tick(self, spawn_enemies);
             self.cat_spawner.tick(self);
             self.village_siege.tick(self, spawn_enemies);
             self.wandering_trader_spawner.tick(self);
@@ -3097,15 +3127,17 @@ impl World {
 
     pub fn contains_any_liquid(&self, bounding_box: BoundingBox) -> bool {
         let min_x = bounding_box.min.x.floor() as i32;
-        let max_x = bounding_box.max.x.ceil() as i32;
+        let max_x = bounding_box.max.x.floor() as i32;
         let min_y = bounding_box.min.y.floor() as i32;
-        let max_y = bounding_box.max.y.ceil() as i32;
+        let max_y = bounding_box.max.y.floor() as i32;
         let min_z = bounding_box.min.z.floor() as i32;
-        let max_z = bounding_box.max.z.ceil() as i32;
+        let max_z = bounding_box.max.z.floor() as i32;
 
-        for x in min_x..max_x {
-            for y in min_y..max_y {
-                for z in min_z..max_z {
+        // LevelReader.containsAnyLiquid scans BlockPos.containing(min)..=BlockPos.containing(max), both inclusive
+        // (a 1.0 wide box on a block edge, like the shulker's, reaches the next block).
+        for x in min_x..=max_x {
+            for y in min_y..=max_y {
+                for z in min_z..=max_z {
                     let pos = BlockPos::new(x, y, z);
                     if self.get_fluid_and_fluid_state(&pos).0.id != Fluid::EMPTY.id {
                         return true;
@@ -3424,14 +3456,24 @@ impl World {
     }
 
     pub fn is_space_empty(&self, bounding_box: BoundingBox) -> bool {
+        // vanilla `BlockCollisions` also visits the ring of blocks around the box, so a tall shape (fence,
+        // wall, gate: 1.5 high) in the block below the box still collides
         let min = bounding_box.min_block_pos();
         let max = bounding_box.max_block_pos();
+        let min = BlockPos::new(min.0.x - 1, min.0.y - 1, min.0.z - 1);
+        let max = BlockPos::new(max.0.x + 1, max.0.y + 1, max.0.z + 1);
 
         for pos in BlockPos::iterate(min, max) {
             let state = self.get_block_state(&pos);
-            let collided = Self::check_collision(&bounding_box, pos, state, false, |_| ());
-
-            if collided {
+            if state.is_air() {
+                continue;
+            }
+            // vanilla `BlockCollisions` does not look at a legacy "solid" flag: any block with a collision shape counts
+            // (`snow[layers=8]` is not `is_solid` but its 14/16 high shape still blocks)
+            if state
+                .get_block_collision_shapes_at(&pos)
+                .any(|shape| shape.at_pos(pos).intersects(&bounding_box))
+            {
                 return false;
             }
         }
@@ -4545,11 +4587,17 @@ impl World {
             player.get_inventory().get_selected_slot() as i8,
         ));
         if client.version.load() >= JavaMinecraftVersion::V_1_21_2 {
-            // Vanilla `update_recipes`: empty property sets and no stonecutter recipes.
+            // Vanilla `update_recipes`: the recipe property sets (smithing, furnaces, brewing) and the stonecutter recipes the
+            // client menus use. Clients below 26.1 keep the empty packet (their set layout is not verified).
+            let version = client.version.load();
+            let data = if version >= JavaMinecraftVersion::V_26_1 {
+                pumpkin_protocol::java::client::play::write_update_recipes(version)
+                    .unwrap_or_else(|_| vec![0, 0])
+            } else {
+                vec![0, 0]
+            };
             client
-                .send_packet(&pumpkin_protocol::java::client::play::CUpdateRecipes::new(&[
-                    0, 0,
-                ]))
+                .send_packet(&pumpkin_protocol::java::client::play::CUpdateRecipes::new(&data))
                 .await;
         }
         player.send_permission_lvl_update();
@@ -4559,9 +4607,11 @@ impl World {
             use pumpkin_protocol::java::client::play::{AttributeModifier, CUpdateAttributes, Property};
             let living = &player.living_entity;
             let props: Vec<Property> = [
+                Attributes::ARMOR_TOUGHNESS,
+                Attributes::MOVEMENT_SPEED,
                 Attributes::ENTITY_INTERACTION_RANGE,
                 Attributes::BLOCK_INTERACTION_RANGE,
-                Attributes::MOVEMENT_SPEED,
+                Attributes::ARMOR,
             ]
             .iter()
             .map(|a| {
@@ -4570,6 +4620,8 @@ impl World {
                     .read()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .get(&a.id)
+                    // armor modifiers follow in the equipment sync below (vanilla sends none in this packet)
+                    .filter(|_| !matches!(a.id, 1 | 2))
                     .map(|inst| {
                         inst.modifiers
                             .iter()
@@ -4637,6 +4689,10 @@ impl World {
             let packet = pumpkin_protocol::java::client::play::CUpdateTagsPlay::new(&tags);
             client.send_packet(&packet).await;
         }
+
+        // Sends initial scoreboard state (vanilla `PlayerList.placeNewPlayer`: `updateEntireScoreboard` right after the recipe book,
+        // before the teleport).
+        player.send_scoreboard();
 
         let (position, yaw, pitch) = if player.has_played_before.load(Ordering::Relaxed) {
             let position = player.position();
@@ -4889,9 +4945,6 @@ impl World {
         }
         player.send_client_information();
 
-        // Sends initial scoreboard state
-        player.send_scoreboard();
-
         let player_bossbars = server
             .bossbars
             .lock()
@@ -4937,6 +4990,25 @@ impl World {
 
         server.plugin_manager.fire(server, &mut event).await;
 
+        {
+            // Vanilla logs `Name[/ip:port] logged in with entity id N at (x, y, z)` (`log-ips` = `scrub_ips` off).
+            let addr = player.client.address().to_string();
+            let addr = if base_config.scrub_ips {
+                addr.chars().map(|c| if c == '.' || c == ':' { c } else { 'x' }).collect()
+            } else {
+                addr
+            };
+            let pos = player.position();
+            info!(
+                "{}[/{}] logged in with entity id {} at ({}, {}, {})",
+                player.gameprofile.name,
+                addr,
+                player.entity_id(),
+                pos.x,
+                pos.y,
+                pos.z
+            );
+        }
         if !event.cancelled {
             self.broadcast_system_message_except(&event.join_message, player.gameprofile.id);
             // TODO: Switch to structured logging, e.g. info!(player = %name, "connected")
@@ -6890,6 +6962,28 @@ impl World {
         }
     }
 
+    /// Vanilla `ServerLevel.updateNeighboursOnBlockSet`: after a command wrote a block with flag 2 only, a replaced block
+    /// runs its removal side effects (`affectNeighborsAfterRemoval`), then the neighbours of the position are updated.
+    pub(crate) fn update_neighbours_on_block_set(
+        self: &Arc<Self>,
+        position: &BlockPos,
+        old_state_id: BlockStateId,
+    ) {
+        let (current_block, current_state_id) = {
+            let id = self.get_block_state_id(position);
+            (Block::from_state_id(id), id)
+        };
+        let old_block = Block::from_state_id(old_state_id);
+        if old_block != current_block {
+            self.block_registry
+                .on_state_replaced(self, old_block, position, old_state_id, false);
+        }
+        self.update_neighbors_at(position, current_block, None);
+        if current_state_id.has_analog_output_signal() {
+            self.update_neighbour_for_output_signal(position, current_block);
+        }
+    }
+
     fn on_block_state_set(
         self: &Arc<Self>,
         position: &BlockPos,
@@ -7113,6 +7207,20 @@ impl World {
         }
         if event.cancelled {
             return None;
+        }
+
+        // vanilla `CreakingHeartBlock.playerWillDestroy`: the heart's creaking dies with the player as the source
+        if cause.is_some()
+            && broken_block.id == Block::CREAKING_HEART.id
+            && let Some(heart) = self.get_block_entity(position)
+            && let Some(heart) = heart
+                .as_any()
+                .downcast_ref::<crate::block::entities::creaking_heart::CreakingHeartBlockEntity>()
+        {
+            heart.remove_protector(
+                self,
+                crate::block::entities::creaking_heart::ProtectorRemoval::Killed,
+            );
         }
 
         if event.drop {
@@ -7537,6 +7645,13 @@ impl World {
         }
     }
 
+    /// `true` while the players' inbound packets are handled: vanilla does that before the level tick, here it runs after it, so
+    /// game-time based deadlines set by a packet (a block entity's `gameTime + n`) are one tick late unless they subtract one.
+    #[must_use]
+    pub fn in_packet_phase(&self) -> bool {
+        self.packet_phase.load(Ordering::Acquire)
+    }
+
     pub fn schedule_block_tick(
         &self,
         block: &Block,
@@ -7829,6 +7944,23 @@ impl World {
     }
     /* End ItemScatterer.java */
 
+    /// Vanilla `MinecraftServer.onGameRuleChanged` for `locator_bar`: on, every player of the level is added to the
+    /// waypoint manager again; off, all connections are broken (untrack packets to the receivers).
+    pub fn on_locator_bar_changed(&self, enabled: bool) {
+        let players = self.players.load();
+        let mut tracker = self
+            .waypoints
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if enabled {
+            for player in players.iter() {
+                tracker.add_receiver(player, &players);
+            }
+        } else {
+            tracker.break_all(&players);
+        }
+    }
+
     pub fn sync_world_event(&self, world_event: WorldEvent, position: BlockPos, data: i32) {
         let chunk_pos = position.chunk_position();
         self.broadcast_to_chunk(
@@ -7838,6 +7970,11 @@ impl World {
     }
 
     pub fn sync_global_world_event(&self, world_event: WorldEvent, position: BlockPos, data: i32) {
+        // Vanilla `ServerLevel.globalLevelEvent`: with `global_sound_events` off the event is a normal level event.
+        if !self.level_info.load().game_rules.global_sound_events {
+            self.sync_world_event(world_event, position, data);
+            return;
+        }
         self.broadcast_packet_all(&CWorldEvent::new(world_event as i32, position, data, true));
     }
 
@@ -8459,6 +8596,7 @@ impl World {
             "minecraft:test_instance_block",
             "minecraft:end_gateway",
             "minecraft:trial_spawner",
+            "minecraft:vault",
         ];
         if WITH_UPDATE_PACKET.contains(&block_entity.resource_location()) {
             block_entity.chunk_data_nbt()
