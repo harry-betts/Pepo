@@ -3340,11 +3340,30 @@ impl LivingEntity {
                     final_death_message = event.death_message;
                 }
 
+                // vanilla `LivingEntity.die` -> `awardKillScore(victim, source)` of the kill credit: `entity_killed_player` with the
+                // damage source (killer and killing blow); no killer, no trigger
+                let kill_context = cause.or(source).map(|_| {
+                    crate::entity::player::advancement::predicate::DamageContext {
+                        damage_type: Some(damage_type),
+                        source_entity: cause.or(source).map(|e| {
+                            (
+                                e.get_entity().entity_type.resource_name,
+                                e.get_entity().entity_id,
+                            )
+                        }),
+                        direct_entity: source.map(|e| {
+                            (
+                                e.get_entity().entity_type.resource_name,
+                                e.get_entity().entity_id,
+                            )
+                        }),
+                    }
+                });
                 // vanilla `ServerPlayer.die`: with `show_death_messages` off the combat kill packet carries an empty message
                 if show_death_messages {
-                    player.handle_killed(&final_death_message);
+                    player.handle_killed(&final_death_message, kill_context);
                 } else {
-                    player.handle_killed(&TextComponent::empty());
+                    player.handle_killed(&TextComponent::empty(), kill_context);
                 }
             }
 

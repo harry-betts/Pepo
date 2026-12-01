@@ -435,6 +435,7 @@ impl EntityBase for TridentEntity {
         // Handle hit (a returning trident has no physics: it moves without hits)
         if !no_physics
             && let Some(h) = hit
+            && !matches!(&h, ProjectileHit::Entity { entity: target, .. } if super::deflect_off_entity(caller, target.as_ref()))
             && !self.has_hit.swap(true, Ordering::SeqCst)
         {
             let land_pos = h.land_event_position();

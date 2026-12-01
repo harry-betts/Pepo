@@ -48,7 +48,10 @@ pub enum AdvancementTrigger {
         amount: f64,
         context: Option<predicate::DamageContext>,
     },
-    PlayerKilled,
+    /// Vanilla `Entity.awardKillScore` of the kill credit: `entity_killed_player`, the killer and the killing blow.
+    PlayerKilled {
+        context: Option<predicate::DamageContext>,
+    },
     BredAnimal {
         parent_type: String,
     },
@@ -572,8 +575,25 @@ impl Player {
                 });
             }
 
-            AdvancementTrigger::PlayerKilled => {
-                self.trigger_criterion_event("minecraft:entity_killed_player", |_cond| true);
+            AdvancementTrigger::PlayerKilled { context } => {
+                self.trigger_criterion_event("minecraft:entity_killed_player", |cond| match cond {
+                    CriterionConditions::EntityKilledPlayer {
+                        entity,
+                        killing_blow,
+                    } => {
+                        let killer_ok = entity.as_ref().is_none_or(|m| {
+                            context
+                                .as_ref()
+                                .and_then(|c| c.source_entity)
+                                .is_some_and(|(t, _)| {
+                                    m.matches(pumpkin_data::tag::RegistryKey::EntityType, t)
+                                })
+                        });
+                        killer_ok && killing_blow.matches_in(context.as_ref(), false, false, None)
+                    }
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
             }
 
             AdvancementTrigger::BredAnimal { parent_type } => {

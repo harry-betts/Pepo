@@ -281,6 +281,32 @@ def run_side(lab, perf, kind, base):
 DOCUMENTED = {}
 
 
+# Evidence groups for tools/parity/raise_l3.py: it reads the docstring head of every function for the catalog rows and the `  <name>: ok` lines `run` prints.
+def net01_handshake_login_transfer_matrix():
+    """NET-01: handshake intents (status, login, transfer), unsupported protocol numbers, user name rules, the login and configuration packet sequence per compression
+    configuration, and a server that is still alive afterwards (every `login_*` and `alive_after` key of every configuration)."""
+
+
+def net04_compression_lifecycle_matrix():
+    """NET-04: compression negotiation: the threshold packet and the per-frame compressed flag of the login and configuration packets for thresholds 256, 64, 0 and off
+    (every key of the `t256_transfer_off`, `t64_transfer_on`, `t0` and `t_off` configurations)."""
+
+
+def net06_keepalive_encryption_request():
+    """NET-06: the keep-alive cadence of an answering client, the timeout disconnect of a silent one, and the encryption request of an online-mode server
+    (`keepalive_*` and `online_*` keys)."""
+
+
+def _group_lines(keys, bad, failed=False):
+    groups = {"net01_handshake_login_transfer_matrix": lambda k: ".login_" in k or k.endswith(".alive_after"),
+              "net04_compression_lifecycle_matrix": lambda k: not k.startswith("online."),
+              "net06_keepalive_encryption_request": lambda k: ".keepalive_" in k or k.startswith("online.")}
+    for name, sel in groups.items():
+        ks = [k for k in keys if sel(k)]
+        b = [k for k in ks if k in bad]
+        print(f"  {name}: " + (f"ok ({len(ks)} checks)" if ks and not b and not failed else f"{len(b) + int(failed)} mismatches ({len(ks)} checks)"))
+
+
 def run(lab, fresh, show):
     import perf
     perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
@@ -307,5 +333,6 @@ def run(lab, fresh, show):
     for k in fails:
         bad.append(k)
         print(f"  failure {k}: vanilla={v.get(k)} pumpkin={p.get(k)}")
+    _group_lines(keys, set(bad), bool(fails))
     print(f"[live_l3_net2] {len(keys)} checks, {len(doc)} documented, {len(bad)} mismatches" + (f": {', '.join(bad)}" if bad else ""))
     return {"cases": len(keys), "mismatches": len(bad)}

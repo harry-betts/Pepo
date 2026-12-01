@@ -321,33 +321,70 @@ const fn is_falling_block(block: &Block) -> bool {
     )
 }
 
-fn is_in_invalid_location(piece_bb: &BlockBox, chunk: &ProtoChunk, chunk_box: &BlockBox) -> bool {
+thread_local! {
+    /// Set by [`place_with_region_biome`]: whether the biome the generation region reads at the piece's middle is
+    /// `mineshaft_blocking` (the fuzzed quart may lie in a neighbouring chunk, which the single chunk cannot read).
+    static REGION_BLOCKING_BIOME: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Clamped box of vanilla `MineShaftPiece.isInInvalidLocation` and its middle block.
+fn invalid_location_box(piece_bb: &BlockBox, chunk_box: &BlockBox) -> Option<(i32, i32, i32, i32, i32, i32)> {
     let x0 = (piece_bb.min.x - 1).max(chunk_box.min.x);
     let y0 = (piece_bb.min.y - 1).max(chunk_box.min.y);
     let z0 = (piece_bb.min.z - 1).max(chunk_box.min.z);
     let x1 = (piece_bb.max.x + 1).min(chunk_box.max.x);
     let y1 = (piece_bb.max.y + 1).min(chunk_box.max.y);
     let z1 = (piece_bb.max.z + 1).min(chunk_box.max.z);
+    (x0 <= x1 && y0 <= y1 && z0 <= z1).then_some((x0, y0, z0, x1, y1, z1))
+}
 
-    if x0 > x1 || y0 > y1 || z0 > z1 {
-        return false;
+/// `place_in_region` of every mineshaft piece: the vanilla biome test reads the region's fuzzy biome, which may be in a
+/// neighbouring chunk; the region cache resolves it, then the piece is placed in the centre chunk as usual.
+fn place_with_region_biome<P: StructurePieceBase>(
+    piece: &mut P,
+    cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+    block_registry: &dyn WorldPortalExt,
+    random: &mut RandomGenerator,
+    seed: i64,
+    chunk_box: &BlockBox,
+) -> bool {
+    if let Some((x0, y0, z0, x1, y1, z1)) =
+        invalid_location_box(&piece.get_structure_piece().bounding_box, chunk_box)
+    {
+        let biome = cache.get_biome_for_terrain_gen(
+            i32::midpoint(x0, x1),
+            i32::midpoint(y0, y1),
+            i32::midpoint(z0, z1),
+        );
+        let blocking = biome.id == pumpkin_data::chunk::Biome::DEEP_DARK.id;
+        REGION_BLOCKING_BIOME.with(|c| c.set(Some(blocking)));
     }
+    piece.place(cache.get_center_chunk_mut(), block_registry, random, seed, chunk_box);
+    REGION_BLOCKING_BIOME.with(|c| c.set(None));
+    true
+}
 
+fn is_in_invalid_location(piece_bb: &BlockBox, chunk: &ProtoChunk, chunk_box: &BlockBox) -> bool {
+    let Some((x0, y0, z0, x1, y1, z1)) = invalid_location_box(piece_bb, chunk_box) else {
+        return false;
+    };
     let mid_x = i32::midpoint(x0, x1);
     let mid_y = i32::midpoint(y0, y1);
     let mid_z = i32::midpoint(z0, z1);
     // vanilla `LevelAccessor.getBiome(pos)` on the generation region is the fuzzy `BiomeManager.getBiome` lookup (the
     // `mineshaft_blocking` tag holds `deep_dark` only), not the stored quart under the position; a fuzzed quart that lies in
-    // a neighbouring chunk is not readable here and keeps the raw quart
-    let fuzzy = chunk.get_terrain_gen_biome_pos(mid_x, mid_y, mid_z);
-    let in_chunk = (fuzzy.x >> 2) == chunk.x && (fuzzy.z >> 2) == chunk.z;
-    let biome = if in_chunk {
-        chunk.get_biome(fuzzy.x, fuzzy.y, fuzzy.z)
-    } else {
-        chunk.get_biome(mid_x >> 2, mid_y >> 2, mid_z >> 2)
-    };
-    // (`registry_id` has no namespace: the former comparison with `"minecraft:deep_dark"` never matched)
-    if biome.id == pumpkin_data::chunk::Biome::DEEP_DARK.id {
+    // a neighbouring chunk is resolved by the region path (`place_with_region_biome`), else it keeps the raw quart
+    let blocking = REGION_BLOCKING_BIOME.with(std::cell::Cell::get).unwrap_or_else(|| {
+        let fuzzy = chunk.get_terrain_gen_biome_pos(mid_x, mid_y, mid_z);
+        let in_chunk = (fuzzy.x >> 2) == chunk.x && (fuzzy.z >> 2) == chunk.z;
+        let biome = if in_chunk {
+            chunk.get_biome(fuzzy.x, fuzzy.y, fuzzy.z)
+        } else {
+            chunk.get_biome(mid_x >> 2, mid_y >> 2, mid_z >> 2)
+        };
+        biome.id == pumpkin_data::chunk::Biome::DEEP_DARK.id
+    });
+    if blocking {
         return true;
     }
 
@@ -596,6 +633,17 @@ impl MineShaftRoom {
 }
 
 impl StructurePieceBase for MineShaftRoom {
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        place_with_region_biome(self, cache, block_registry, random, seed, chunk_box)
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -1324,6 +1372,17 @@ impl MineShaftCorridor {
 }
 
 impl StructurePieceBase for MineShaftCorridor {
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        place_with_region_biome(self, cache, block_registry, random, seed, chunk_box)
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -1760,6 +1819,17 @@ impl MineShaftCrossing {
 }
 
 impl StructurePieceBase for MineShaftCrossing {
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        place_with_region_biome(self, cache, block_registry, random, seed, chunk_box)
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -1998,6 +2068,17 @@ impl MineShaftStairs {
 }
 
 impl StructurePieceBase for MineShaftStairs {
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
+        block_registry: &dyn WorldPortalExt,
+        random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        place_with_region_biome(self, cache, block_registry, random, seed, chunk_box)
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

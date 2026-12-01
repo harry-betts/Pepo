@@ -335,6 +335,11 @@ impl ThrownItemEntity {
 
         // Handle hit or continue
         if let Some(h) = hit {
+            if let ProjectileHit::Entity { entity: target, .. } = &h
+                && deflect_off_entity(caller, target.as_ref())
+            {
+                return;
+            }
             // Ensure hit is only processed once per projectile
             if self.has_hit.swap(true, Ordering::SeqCst) {
                 return;
@@ -408,6 +413,38 @@ impl ThrownItemEntity {
     const fn get_gravity(&self) -> f64 {
         self.gravity
     }
+}
+
+/// Vanilla `Projectile.hitTargetOrDeflectSelf` for an entity hit: `Entity.deflection` is `REVERSE` for the `deflects_projectiles` types
+/// (the breeze), and `Breeze.deflection` lets its own and ordinary wind charges through. A deflected projectile has no `onHit`.
+pub fn deflect_off_entity(projectile: &dyn EntityBase, target: &dyn EntityBase) -> bool {
+    use pumpkin_data::sound::{Sound, SoundCategory};
+    use pumpkin_data::tag::{self, Taggable};
+
+    let target_entity = target.get_entity();
+    if !target_entity
+        .entity_type
+        .has_tag(&tag::EntityType::MINECRAFT_DEFLECTS_PROJECTILES)
+    {
+        return false;
+    }
+    let projectile_type = projectile.get_entity().entity_type;
+    if *target_entity.entity_type == EntityType::BREEZE
+        && (*projectile_type == EntityType::WIND_CHARGE
+            || *projectile_type == EntityType::BREEZE_WIND_CHARGE)
+    {
+        return false;
+    }
+    if *target_entity.entity_type == EntityType::BREEZE {
+        let entity = projectile.get_entity();
+        entity.world.load().play_sound(
+            Sound::EntityBreezeDeflect,
+            SoundCategory::Hostile,
+            &entity.pos.load(),
+        );
+    }
+    crate::entity::projectile_deflection::ProjectileDeflectionType::Simple.deflect(projectile, Some(target));
+    true
 }
 
 /// Ray intersection algorithm for AABBs, returning a t value

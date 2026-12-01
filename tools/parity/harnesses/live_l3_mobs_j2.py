@@ -38,8 +38,27 @@ def mob27a_trader_spawn_timing(S):
     S.watch(bot, "wandering_trader#1", "present", mode="ever", known="D58: the spawner's 1200 tick counter starts at each server's boot")
 
 
+def cmd07_rule_spawn_wandering_traders(S):
+    """CMD-07 (`spawn_wandering_traders`, vanilla `WanderingTraderSpawner.tick` rule gate): the same preset as `mob27a_trader_spawn_timing`
+    (delay counter 1, chance 100 percent: the first 1200 tick check would spawn a trader and two trader llamas) with the rule off for the whole
+    run: no trader and no trader llama exists at tick 1500, the probes hold the counts."""
+    S.rules(difficulty="normal", time=DAY, spawn_mobs=True, spawn_monsters=False, spawn_wandering_traders=False)
+    S.extent = (-32, -32, 32, 32)
+    S.near_any = True
+    floor(S)
+    bot = S.bot("Wt", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    p0 = S.summon("husk", -6.5, 0, -6.5, P + ",NoAI:1b,Silent:1b,Invulnerable:1b", label=f"tp0_{S.idx}")
+    p1 = S.summon("husk", -5.5, 0, -6.5, P + ",NoAI:1b,Silent:1b,Invulnerable:1b", label=f"tp1_{S.idx}")
+    _count(S, p0, "@e[type=minecraft:wandering_trader]", 1500)
+    _count(S, p1, "@e[type=minecraft:trader_llama]", 1500)
+    S.record(p0, "AbsorptionAmount", mode="final")
+    S.record(p1, "AbsorptionAmount", mode="final")
+    S.watch(bot, None, "health", mode="final")
+
+
 SCENARIOS = [
     ("mob27a_trader_spawn_timing", mob27a_trader_spawn_timing, 1510),
+    ("cmd07_rule_spawn_wandering_traders", cmd07_rule_spawn_wandering_traders, 1510),
 ]
 
 

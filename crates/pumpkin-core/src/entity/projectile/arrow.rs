@@ -893,7 +893,11 @@ impl EntityBase for ArrowEntity {
                     caller.on_hit(h);
                     super::emit_projectile_land(caller, land_pos, land_block);
                 }
-                ProjectileHit::Entity { .. } => {
+                ProjectileHit::Entity { entity: ref target, .. } => {
+                    // vanilla `hitTargetOrDeflectSelf`: a deflected arrow has no `onHit` and flies on
+                    if super::deflect_off_entity(caller, target.as_ref()) {
+                        continue;
+                    }
                     let pierce = self.pierce_level.load(Ordering::Relaxed);
                     if pierce == 0 && self.has_hit.swap(true, Ordering::SeqCst) {
                         return;

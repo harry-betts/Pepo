@@ -3659,6 +3659,7 @@ impl Player {
         self.trigger_advancement(
             crate::entity::player::advancement::trigger::AdvancementTrigger::Tick,
         );
+        self.track_entered_or_exited_lava_on_vehicle();
         // Vanilla PlayerList.tick: tab list latency column is refreshed every 600 ticks from the keep-alive ping.
         if self.tick_counter.load(Ordering::Relaxed) % 600 == 599 {
             self.set_tab_list_latency(i32::try_from(self.ping.load(Ordering::Relaxed)).unwrap_or(i32::MAX));
@@ -3711,6 +3712,37 @@ impl Player {
     /// after the level ticked its entities, so damage dealt to the player by an entity this tick lands before the
     /// player's `HurtTime` decrement. Called by `World::tick` after the entity tick.
     /// Vanilla `LivingEntity.aiStep` auto spin attack: count down, hit living entities in the way, stop on a hit.
+    /// Vanilla `ServerPlayer.trackEnteredOrExitedLavaOnVehicle`, run every tick: the first tick the vehicle is in lava
+    /// stores the player's position, every later tick in lava fires `ride_entity_in_lava` with the distance travelled, and
+    /// leaving the lava (or the vehicle) forgets the position.
+    fn track_entered_or_exited_lava_on_vehicle(&self) {
+        let entity = self.get_entity();
+        let in_lava = entity
+            .get_vehicle()
+            .is_some_and(|v| v.get_entity().touching_lava.load(Ordering::Relaxed));
+        if in_lava {
+            let pos = entity.pos.load();
+            match self.entered_lava_pos.load() {
+                None => self.entered_lava_pos.store(Some(pos)),
+                Some(start) => {
+                    let distance_horizontal = (pos.x - start.x).hypot(pos.z - start.z);
+                    let vehicle_type = entity.get_vehicle().map(|v| {
+                        format!("minecraft:{}", v.get_entity().entity_type.resource_name)
+                    });
+                    self.trigger_advancement(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::RideEntityInLava {
+                            distance_horizontal,
+                            dimension: self.world().dimension.minecraft_name.to_string(),
+                            vehicle_type,
+                        },
+                    );
+                }
+            }
+        } else if self.entered_lava_pos.load().is_some() {
+            self.entered_lava_pos.store(None);
+        }
+    }
+
     fn tick_auto_spin_attack(&self) {
         let ticks = self.living_entity.auto_spin_ticks.load(Ordering::Relaxed);
         if ticks > 0 {
@@ -6395,16 +6427,24 @@ impl Player {
         );
     }
 
-    pub fn handle_killed(&self, death_msg: &TextComponent) {
+    pub fn handle_killed(
+        &self,
+        death_msg: &TextComponent,
+        kill_context: Option<crate::entity::player::advancement::predicate::DamageContext>,
+    ) {
         // Vanilla `LivingEntity.die`: a sleeping entity gets up first (`stopSleeping`: stand-up teleport, bed freed,
         // sleeping player list refreshed).
         if self.is_sleeping() {
             self.wake_up();
         }
         self.release_shoulders();
-        self.trigger_advancement(
-            crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilled,
-        );
+        if kill_context.is_some() {
+            self.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilled {
+                    context: kill_context,
+                },
+            );
+        }
         crate::entity::mob::neutral::tell_neutral_mobs_player_died(self, &self.world());
         // Vanilla `ServerPlayer` records the containing (floored) block
         // position on death for the recovery compass.
@@ -9420,6 +9460,12 @@ pub struct ChatSession {
     pub messages_sent: i32,
     pub messages_received: i32,
     pub signature_cache: Vec<Box<[u8]>>,
+    /// The session key parsed once (vanilla `ProfilePublicKey.createSignatureValidator`); `None` for a default (key-less) session.
+    pub verifying_key: Option<rsa::pkcs1v15::VerifyingKey<sha2::Sha256>>,
+    /// Vanilla `SignedMessageChain.nextLink == null`: an earlier message failed, every further one answers `chat.disabled.chain_broken`.
+    pub chain_broken: bool,
+    /// Vanilla `SignedMessageChain.lastTimeStamp` (epoch milliseconds of the newest accepted message).
+    pub last_timestamp: i64,
 }
 
 impl Default for ChatSession {
@@ -9444,12 +9490,21 @@ impl ChatSession {
             messages_sent: 0,
             messages_received: 0,
             signature_cache: Vec::new(),
+            verifying_key: None,
+            chain_broken: false,
+            last_timestamp: 0,
         }
     }
 }
 
 #[derive(Clone, Default)]
 pub struct LastSeen(Vec<Box<[u8]>>);
+
+impl From<Vec<Box<[u8]>>> for LastSeen {
+    fn from(signatures: Vec<Box<[u8]>>) -> Self {
+        Self(signatures)
+    }
+}
 
 impl From<LastSeen> for Vec<Box<[u8]>> {
     fn from(seen: LastSeen) -> Self {

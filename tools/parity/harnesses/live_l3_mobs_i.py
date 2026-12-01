@@ -346,6 +346,16 @@ def check_traces(group, V, P_):
                             early += 1
                 counts[side] = (early, late)
             print(f"    monument guardians seen (before tick 300 / after): vanilla {counts['vanilla']}, pumpkin {counts['pumpkin']}")
+            for side, SD in (("vanilla", V), ("pumpkin", P_)):      # triage aid: where and when each guardian appeared
+                seen, rows = set(), []
+                for _bot, log in SD["packets"].items():
+                    if not _bot.startswith("Mr"):
+                        continue
+                    for t, n, d, _ in log:
+                        if n == "add_entity" and d and d["type"] in ("guardian", "elder_guardian") and d["entity"] not in seen:
+                            seen.add(d["entity"])
+                            rows.append((t, d["type"][:1], tuple(round(c) for c in d["pos"])))
+                print(f"    {side} guardian adds (tick, type, pos): {sorted(rows)}")
             ev, lv = counts["vanilla"]
             ep, lp = counts["pumpkin"]
             if lv < 5:

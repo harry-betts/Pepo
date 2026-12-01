@@ -1421,7 +1421,11 @@ pub enum CriterionConditions {
     },
     UsedTotem(ItemPredicate),
     EntityHurtPlayer(DamagePredicate),
-    EntityKilledPlayer,
+    /// `entity_killed_player`: the killer's entity type and the killing blow (a damage source predicate).
+    EntityKilledPlayer {
+        entity: Option<TagOrIdMatcher>,
+        killing_blow: DamagePredicate,
+    },
     PlayerHurtEntity(DamagePredicate),
     BredAnimals(BredAnimalsPredicate),
     UsedEnderEye,
@@ -1784,7 +1788,10 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 }),
             },
             AC::SleptInBed => Self::SleptInBed,
-            AC::EntityKilledPlayer => Self::EntityKilledPlayer,
+            AC::EntityKilledPlayer => Self::EntityKilledPlayer {
+                entity: None,
+                killing_blow: DamagePredicate::default(),
+            },
             AC::UsedEnderEye => Self::UsedEnderEye,
             AC::CuredZombieVillager => Self::CuredZombieVillager,
             AC::VillagerTrade { player_min_y } => Self::VillagerTrade {
@@ -2148,7 +2155,12 @@ impl CriterionConditions {
             "minecraft:entity_hurt_player" => {
                 Self::EntityHurtPlayer(DamagePredicate::from_value(&val))
             }
-            "minecraft:entity_killed_player" => Self::EntityKilledPlayer,
+            "minecraft:entity_killed_player" => Self::EntityKilledPlayer {
+                entity: parse_entity_pred(&val).entity_type,
+                killing_blow: val
+                    .get("killing_blow")
+                    .map_or_else(DamagePredicate::default, DamagePredicate::from_value),
+            },
             "minecraft:player_hurt_entity" => {
                 Self::PlayerHurtEntity(DamagePredicate::from_value(&val))
             }

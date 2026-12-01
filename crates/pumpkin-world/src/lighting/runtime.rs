@@ -19,18 +19,16 @@ pub struct DynamicLightEngine {
     pending: SegQueue<(BlockPos, bool)>,
 }
 
-
 /// Vanilla `LightEngine.getLightBlockInto`: a block that uses its shape for light occlusion (stairs, slabs, ...: occluding but not
-/// a full cube) blocks the step when the faces it shows to the other cell are full (`mergedFaceOccludes`, approximated with the
-/// full-face flags of both blocks).
+/// a full cube) blocks the step when the faces both blocks show to each other cover the cell face (`mergedFaceOccludes`,
+/// see `face_shape`).
 #[inline]
-fn face_occludes(from: &pumpkin_data::BlockState, to: &pumpkin_data::BlockState, dir: BlockDirection) -> bool {
-    let from_uses = from.can_occlude() && !from.is_solid_render();
-    let to_uses = to.can_occlude() && !to.is_solid_render();
-    if !from_uses && !to_uses {
-        return false;
-    }
-    (from_uses && from.is_side_solid(dir)) || (to_uses && to.is_side_solid(dir.opposite()))
+fn face_occludes(
+    from: &pumpkin_data::BlockState,
+    to: &pumpkin_data::BlockState,
+    dir: BlockDirection,
+) -> bool {
+    crate::lighting::face_shape::merged_face_occludes(from, to, dir)
 }
 
 impl DynamicLightEngine {
@@ -163,7 +161,12 @@ impl DynamicLightEngine {
         updates
     }
 
-    fn propagate_block_light_increase(&self, ctx: &mut ChunkCache, pos: &BlockPos, light_level: u8) {
+    fn propagate_block_light_increase(
+        &self,
+        ctx: &mut ChunkCache,
+        pos: &BlockPos,
+        light_level: u8,
+    ) {
         // An entry can be stale: it was queued with the light the cell had at that moment (a neighbour re-check in
         // `check_neighbors_light_updates`), and a decrease that ran before it (all decreases drain first) may have darkened
         // the cell since. Re-lighting from the queued value would resurrect light of a removed source (residual light
@@ -384,10 +387,7 @@ impl DynamicLightEngine {
             }
 
             // Calculate new light level for neighbor
-            let new_light = if light_level == 15
-                && dir == BlockDirection::Down
-                && opacity == 0
-            {
+            let new_light = if light_level == 15 && dir == BlockDirection::Down && opacity == 0 {
                 // Special case: Sky light at 15 propagates down as 15 through transparent blocks
                 15
             } else {
@@ -433,10 +433,7 @@ impl DynamicLightEngine {
             // placed, so it must be darkened and re-lit from its other neighbours
 
             // Calculate what we would have given this neighbor
-            let expected = if removed_light == 15
-                && dir == BlockDirection::Down
-                && opacity == 0
-            {
+            let expected = if removed_light == 15 && dir == BlockDirection::Down && opacity == 0 {
                 15
             } else {
                 removed_light.saturating_sub(opacity.max(1))
@@ -508,20 +505,22 @@ impl DynamicLightEngine {
                     }
 
                     let neighbor_light = self.get_sky_light_level(level, &neighbor_pos);
-                    if face_occludes(level.get_block_state(&neighbor_pos).to_state(), block_state, dir.opposite()) {
+                    if face_occludes(
+                        level.get_block_state(&neighbor_pos).to_state(),
+                        block_state,
+                        dir.opposite(),
+                    ) {
                         continue;
                     }
                     // Calculate potential light from this neighbor
-                    let potential = if neighbor_light == 15
-                        && dir == BlockDirection::Up
-                        && opacity == 0
-                    {
-                        // Sky light at 15 from above stays 15 through transparent non-occluding blocks
-                        15
-                    } else {
-                        // a step costs max(1, lightBlock) (vanilla `LightEngine.getOpacity`)
-                        neighbor_light.saturating_sub(opacity.max(1))
-                    };
+                    let potential =
+                        if neighbor_light == 15 && dir == BlockDirection::Up && opacity == 0 {
+                            // Sky light at 15 from above stays 15 through transparent non-occluding blocks
+                            15
+                        } else {
+                            // a step costs max(1, lightBlock) (vanilla `LightEngine.getOpacity`)
+                            neighbor_light.saturating_sub(opacity.max(1))
+                        };
 
                     best_light = best_light.max(potential);
                 }
@@ -731,7 +730,11 @@ impl<'a> ChunkCache<'a> {
     }
 
     fn chunk(&mut self, cx: i32, cz: i32) -> Option<&crate::level::SyncChunk> {
-        let idx = match self.chunks.iter().position(|(x, z, _)| *x == cx && *z == cz) {
+        let idx = match self
+            .chunks
+            .iter()
+            .position(|(x, z, _)| *x == cx && *z == cz)
+        {
             Some(i) => i,
             None => {
                 let c = self
@@ -770,7 +773,12 @@ impl<'a> ChunkCache<'a> {
             let Some(section) = engine.block_light.get_mut(rel_y / 16) else {
                 return;
             };
-            section.set((pos.0.x & 15) as usize, rel_y % 16, (pos.0.z & 15) as usize, light);
+            section.set(
+                (pos.0.x & 15) as usize,
+                rel_y % 16,
+                (pos.0.z & 15) as usize,
+                light,
+            );
         }
         if !chunk.is_dirty() {
             chunk.mark_dirty(true);

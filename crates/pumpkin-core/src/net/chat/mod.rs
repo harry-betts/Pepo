@@ -361,13 +361,11 @@ impl OutgoingChatMessage {
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .messages_received;
 
-                    let sender_last_seen = {
-                        let cache = player
-                            .signature_cache
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        cache.last_seen.indexed_for(player)
-                    };
+                    // the sender's acknowledged signatures, as ids of this recipient's cache where it holds them (`PlayerChatMessage.signedBody.lastSeen.pack`)
+                    let sender_last_seen = crate::entity::player::LastSeen::from(
+                        filtered_message.signed_body.last_seen.clone(),
+                    )
+                    .indexed_for(player);
 
                     let je_packet = CPlayerChatMessage::new(
                         VarInt(messages_received),

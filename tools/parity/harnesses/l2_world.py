@@ -279,6 +279,92 @@ def world13_light_propagation_and_updates(S):
     mask_probe(S, probe(S, 5), 36, [lv(0, 8, 0, 0), lv(0, 0, 0, 0), lv(1, 0, 0, 0)], known=LIGHT_KNOWN)
 
 
+# Tunnels of the partial-face light scenario: (z, block A at x=0, block B at x=1)
+PARTIAL_FACE_TUNNELS = [
+    (-4, "oak_slab[type=bottom]", "oak_slab[type=top]"),
+    (-2, "oak_slab[type=bottom]", "oak_slab[type=bottom]"),
+    (0, "oak_stairs[facing=east,half=bottom]", "oak_stairs[facing=east,half=top]"),
+    (2, "oak_stairs[facing=west,half=bottom]", "oak_stairs[facing=west,half=top]"),
+    (4, "oak_slab[type=top]", "oak_slab[type=bottom]"),
+]
+
+
+def world13_partial_face_light(S):
+    """WORLD-13 (D183). Light through TWO partial faces: five 1x1 tunnels in solid stone, a torch at the west end of each, a
+    block A at x=0 and a block B at x=1 whose faces to each other are a lower and an upper half (bottom slab + top slab,
+    bottom + top stairs facing east / west, top + bottom slab) or two equal halves (bottom + bottom slab). Vanilla's
+    `Shapes.mergedFaceOccludes` blocks the step between complementary halves (light stops at A), not between equal halves.
+    For every tunnel the levels at x=-1, 0, 1, 2 and 4 are read (each as 'level n' for the value a blocked and an open
+    tunnel would give: both servers must pick the same one), probed at tick 12; then B of the slab tunnels is flipped
+    (bottom <-> top, a block update that keeps opacity and changes only the shape) and the tunnels are read again at 20."""
+    S.rules(**{**RULES, "time": 6000})
+    S.bot("Wf", 0.5, 0, 5.5, gamemode="creative")
+    S.fill(-7, 0, -7, 7, 9, 7, "stone")
+    S.fill(-7, 0, 5, 7, 1, 6, "air")      # air pocket for the bot and the probes (z 5..6)
+    mask_init(S)
+
+    def lv(x, z, n):
+        return (at(S, x, 2, z), 'if predicate {type:"minecraft:location_check",predicate:{light:{light:{min:%d,max:%d}}}}' % (n, n))
+
+    def checks(z):
+        # torch at x=-6 (14): level 14 - (x + 6) while the tunnel is open, 0 behind a blocking pair (x = 1, 2, 4)
+        out = [lv(-1, z, 9), lv(0, z, 8), lv(-1, z, 8), lv(-1, z, 10), lv(0, z, 7), lv(0, z, 9)]
+        for x in (1, 2, 4):
+            out += [lv(x, z, 14 - (x + 6)), lv(x, z, 0)]
+        return out
+
+    for z, a, b in PARTIAL_FACE_TUNNELS:
+        S.fill(-6, 2, z, 6, 2, z, "air")
+        S.block(0, 2, z, a)
+        S.block(1, 2, z, b)
+        S.cmd("setblock %d %d %d minecraft:torch" % S.abs(-6, 2, z), tick=3)
+    for i, (z, _, _) in enumerate(PARTIAL_FACE_TUNNELS):
+        mask_probe(S, probe(S, i), 14, checks(z))
+    flips = {-4: "oak_slab[type=bottom]", 4: "oak_slab[type=top]"}
+    for z, b in flips.items():
+        S.cmd("setblock %d %d %d minecraft:%s" % (*S.abs(1, 2, z), b), tick=18)
+    for i, z in enumerate(flips):
+        mask_probe(S, probe(S, 5 + i), 26, checks(z))
+
+
+DATA07_BIOMES = ["desert", "swamp", "warm_ocean", "snowy_plains", "jungle", "mangrove_swamp", "deep_dark", "lush_caves",
+                 "deep_ocean", "windswept_hills", "nether_wastes", "the_end", "badlands", "savanna", "frozen_river",
+                 "cherry_grove"]
+DATA07_TAGS = ["is_ocean", "is_deep_ocean", "is_river", "is_forest", "is_jungle", "is_badlands", "is_savanna", "is_hill",
+               "is_mountain", "is_overworld", "is_nether", "is_end", "has_closer_water_fog", "plays_underwater_music",
+               "produces_corals_from_bonemeal", "increased_fire_burnout", "allows_surface_slime_spawns",
+               "spawns_cold_variant_frogs", "spawns_warm_variant_frogs", "spawns_snow_foxes", "spawns_gold_rabbits",
+               "without_zombie_sieges", "without_patrol_spawns", "water_on_map_outlines", "required_ocean_monument_surrounding",
+               "snow_golem_melts"]
+
+
+def data07_biome_tags_and_snow_golems(S):
+    """DATA-07. Biome runtime data of the running game after `/fillbiome`: for each of 16 biomes (hot, wet, cold, cave,
+    ocean, nether, end) 26 biome-tag memberships are read with `execute if biome` (one bit per tag, 24 bits per probe), and
+    the `snow_golem_melts` environment attribute is observed through snow golems standing in each biome (NoAI golems take
+    fire damage only where the attribute is set): final Health at tick 40 of one golem per biome."""
+    S.rules(**{**RULES, "time": 6000})
+    S.extent = (-10, -10, 74, 10)
+    S.bot("Db7", 0.5, 0, 0.5, gamemode="creative")
+    mask_init(S)
+    S.fill(-7, -1, -7, 70, -1, 7, "stone")
+    X0, Y, Z0 = S.abs(0, 0, 0)
+    for i, b in enumerate(DATA07_BIOMES):
+        x = 4 * i
+        S.cmd(f"fillbiome {X0 + x} {Y} {Z0 - 2} {X0 + x + 3} {Y + 3} {Z0 + 2} minecraft:{b}", tick=2)
+    checks = []
+    for i, b in enumerate(DATA07_BIOMES):
+        for tag in DATA07_TAGS:
+            checks.append((at(S, 4 * i + 1, 0, 0), f"if biome ~ ~ ~ #minecraft:{tag}"))
+    n = 0
+    for k in range(0, len(checks), 24):
+        mask_probe(S, probe(S, n), 6, checks[k:k + 24])
+        n += 1
+    for i, b in enumerate(DATA07_BIOMES):
+        g = S.summon("snow_golem", 4 * i + 1.5, 0, 1.5, NOAI, tick=3, label=f"sg{i}_{S.idx}")
+        S.record(g, "Health", mode="final")
+
+
 # ================================================================================================ WORLD-14
 POI_BLOCKS = [("armorer", "blast_furnace"), ("butcher", "smoker"), ("cartographer", "cartography_table"),
               ("cleric", "brewing_stand"), ("farmer", "composter"), ("fisherman", "barrel"), ("fletcher", "fletching_table"),
@@ -407,6 +493,8 @@ SCENARIOS = [
     ("world12_forceload_lifecycle", world12_forceload_lifecycle, 45),
     ("world12_player_tickets", world12_player_tickets, 410),
     ("world13_light_propagation_and_updates", world13_light_propagation_and_updates, 40),
+    ("world13_partial_face_light", world13_partial_face_light, 34),
+    ("data07_biome_tags_and_snow_golems", data07_biome_tags_and_snow_golems, 45),
     ("world14_poi_types_and_removal", world14_poi_types_and_removal, 34),
 ]
 if DATAPACKS:

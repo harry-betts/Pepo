@@ -255,6 +255,8 @@ pub struct TransportItemsBetweenContainersGoal {
 
     /// World age at which the current walk was ordered, `None` until it is.
     walk_started: Option<i64>,
+    /// The last `walkTowardsTarget` was issued while the golem stood on the ground (path creation needs it).
+    walk_on_ground: bool,
     /// The container this golem is currently holding open (vanilla `startOpen`).
     opened: Option<Arc<dyn Inventory>>,
 }
@@ -278,6 +280,7 @@ impl TransportItemsBetweenContainersGoal {
             unreachable: Vec::new(),
             unreachable_expiry: 0,
             walk_started: None,
+            walk_on_ground: false,
             opened: None,
         }
     }
@@ -546,10 +549,12 @@ impl TransportItemsBetweenContainersGoal {
             current_progress: entity.pos.load(),
             destination,
             speed: self.speed,
-            reach: 1,
+            // vanilla `MoveToTargetSink.tryComputePath`: `createPath(pos, 0)`
+            reach: 0,
         });
         Self::look_at_position(mob, destination);
         self.walk_started = Some(Self::now(world));
+        self.walk_on_ground = entity.on_ground.load(std::sync::atomic::Ordering::Relaxed);
     }
 
     fn start_queuing(&mut self, mob: &dyn Mob) {
@@ -613,8 +618,24 @@ impl TransportItemsBetweenContainersGoal {
             return;
         }
 
-        if since_walk.is_none() {
-            self.walk_towards_target(mob, world);
+        // Vanilla `onTravelToTarget` ends in `walkTowardsTarget` on every tick (`MoveToTargetSink` computes a path whenever
+        // none is stored). A path that could not be created while standing on the ground is the vanilla
+        // `hasValidTravellingPath` failure (no path and out of range); before the golem lands the walk is simply repeated.
+        match since_walk {
+            None => self.walk_towards_target(mob, world),
+            Some(ticks) if ticks >= 1 => {
+                let idle = mob.get_mob_entity().steered().navigator().is_idle();
+                if idle {
+                    if self.walk_on_ground {
+                        let pos = target.pos;
+                        self.stop_targeting_current_target(mob);
+                        self.mark_visited_block_pos_as_unreachable(mob, world, pos);
+                    } else {
+                        self.walk_towards_target(mob, world);
+                    }
+                }
+            }
+            Some(_) => {}
         }
     }
 

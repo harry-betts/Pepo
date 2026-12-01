@@ -1,6 +1,13 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 use pumpkin_data::world::RAW;
+use rsa::pkcs8::DecodePublicKey;
+
+/// What `validate_chat_message` hands to the broadcast: the verified message index and the signatures the sender acknowledged (the signed `last seen` list).
+pub struct DecodedChat {
+    pub index: i32,
+    pub last_seen: Vec<Box<[u8]>>,
+}
 
 impl JavaClient {
     pub async fn handle_chat_message(
@@ -20,21 +27,39 @@ impl JavaClient {
 
         let gameprofile = &player.gameprofile;
 
-        if let Err(err) = self.validate_chat_message(server, player, &chat_message) {
-            log_at_level!(
-                err.severity(),
-                "{} (uuid {}) {}",
-                gameprofile.name,
-                gameprofile.id,
-                err
-            );
-            if err.is_kick()
-                && let Some(reason) = err.client_kick_reason()
-            {
-                self.kick(TextComponent::text(reason)).await;
+        let decoded = match self.validate_chat_message(server, player, &chat_message) {
+            Ok(decoded) => decoded,
+            Err(err) => {
+                if let Some(key) = err.decode_failure_key() {
+                    // vanilla `ServerGamePacketListenerImpl.handleMessageDecodeFailure`: warn, tell the sender in red, drop the message
+                    let text = TextComponent::translate_cross(key, key, []);
+                    warn!(
+                        "Failed to update secure chat state for {}: '{}'",
+                        gameprofile.name,
+                        text.clone().get_text()
+                    );
+                    player.send_system_message(
+                        &text.color_named(pumpkin_util::text::color::NamedColor::Red),
+                    );
+                    return;
+                }
+                log_at_level!(
+                    err.severity(),
+                    "{} (uuid {}) {}",
+                    gameprofile.name,
+                    gameprofile.id,
+                    err
+                );
+                if err.is_kick() {
+                    if let Some(component) = err.kick_component() {
+                        self.kick(component).await;
+                    } else if let Some(reason) = err.client_kick_reason() {
+                        self.kick(TextComponent::text(reason)).await;
+                    }
+                }
+                return;
             }
-            return;
-        }
+        };
 
         if player.check_chat_spam(server, crate::entity::player::SpamType::Chat) {
             return;
@@ -68,7 +93,16 @@ impl JavaClient {
                 let entity = &player.get_entity();
                 let world = entity.world.load_full();
                 if server.basic_config.allow_chat_reports {
-                    world.broadcast_secure_player_chat(player, &chat_message, &decorated_message);
+                    world.broadcast_secure_player_chat(
+                        player,
+                        &chat_message,
+                        &decorated_message,
+                        decoded.index,
+                        decoded.last_seen.clone(),
+                        // the vanilla `minecraft:chat` decoration needs no unsigned content: same text as the default `chat.format`
+                        config.chat.format == "<{DISPLAYNAME}> {MESSAGE}"
+                            && message == chat_message.message,
+                    );
                 } else {
                     let outgoing = crate::net::chat::PlayerChatMessage::system(message).with_unsigned_content(decorated_message);
                     world.broadcast_chat_message(
@@ -84,13 +118,14 @@ impl JavaClient {
         }}
     }
 
-    /// Runs all vanilla checks for a valid chat message
+    /// Runs all vanilla checks for a valid chat message (`ServerGamePacketListenerImpl.handleChat`): the illegal character kick, the last
+    /// seen update (kick), then the signed message chain (`SignedMessageChain.Decoder.unpack`; its failures only tell the sender).
     pub fn validate_chat_message(
         &self,
         server: &Server,
         player: &Arc<Player>,
         chat_message: &SChatMessage<'_>,
-    ) -> Result<(), ChatError> {
+    ) -> Result<DecodedChat, ChatError> {
         // Check for oversized messages
         // If we're able to find the 257th UTF-16 character, the message is too big.
         if chat_message.message.encode_utf16().nth(256).is_some() {
@@ -104,39 +139,12 @@ impl JavaClient {
         {
             return Err(ChatError::IllegalCharacters);
         }
+        let mut decoded = DecodedChat {
+            index: 0,
+            last_seen: Vec::new(),
+        };
         // These checks are only run in secure chat mode
         if server.basic_config.allow_chat_reports {
-            // Check for unsigned chat
-            if let Some(signature) = &chat_message.signature {
-                if signature.len() != 256 {
-                    return Err(ChatError::UnsignedChat); // Signature is the wrong length
-                }
-            } else {
-                return Err(ChatError::UnsignedChat); // There is no signature
-            }
-
-            let now = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as i64;
-
-            // Verify message timestamp
-            if chat_message.timestamp > now || chat_message.timestamp < (now - CHAT_MESSAGE_MAX_AGE)
-            {
-                return Err(ChatError::OutOfOrderChat);
-            }
-
-            // Verify session expiry
-            if player
-                .chat_session
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .expires_at
-                < now
-            {
-                return Err(ChatError::ExpiredPublicKey);
-            }
-
             let offset = chat_message.message_count.0;
             if offset < 0 {
                 return Err(ChatError::ChatValidationFailed);
@@ -148,12 +156,12 @@ impl JavaClient {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if !chat_message.acknowledged.is_empty() {
-                    if cache
+                    match cache
                         .last_seen_validator
                         .apply_update(offset as usize, chat_message.acknowledged)
-                        .is_err()
                     {
-                        return Err(ChatError::ChatValidationFailed);
+                        Ok(seen) => decoded.last_seen = seen,
+                        Err(_) => return Err(ChatError::ChatValidationFailed),
                     }
                 } else if cache
                     .last_seen_validator
@@ -183,8 +191,69 @@ impl JavaClient {
                     return Err(ChatError::ChatValidationFailed);
                 }
             }
+
+            decoded.index = Self::decode_signed_chain(player, chat_message, &decoded.last_seen)?;
         }
-        Ok(())
+        Ok(decoded)
+    }
+
+    /// Vanilla `SignedMessageChain.Decoder.unpack` of a player's chat session: returns the message index of the verified message.
+    fn decode_signed_chain(
+        player: &Arc<Player>,
+        chat_message: &SChatMessage<'_>,
+        last_seen: &[Box<[u8]>],
+    ) -> Result<i32, ChatError> {
+        let mut session = player
+            .chat_session
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(key) = session.verifying_key.clone() else {
+            return Err(ChatError::MissingProfileKey);
+        };
+        let Some(signature) = chat_message
+            .signature
+            .and_then(|s| RsaPkcs1v15Signature::try_from(s).ok())
+        else {
+            return Err(ChatError::MissingProfileKey);
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+        if session.expires_at < now {
+            return Err(ChatError::ExpiredProfileKey);
+        }
+        if session.chain_broken {
+            return Err(ChatError::ChainBroken);
+        }
+        if chat_message.timestamp < session.last_timestamp {
+            session.chain_broken = true;
+            return Err(ChatError::OutOfOrderChat);
+        }
+        session.last_timestamp = chat_message.timestamp;
+
+        // `PlayerChatMessage.updateSignature`: int 1, the message link (sender, session, index), the body (salt, seconds, content, last seen)
+        let mut signable =
+            Vec::with_capacity(96 + chat_message.message.len() + last_seen.len() * 256);
+        signable.extend_from_slice(&1i32.to_be_bytes());
+        signable.extend_from_slice(player.gameprofile.id.as_bytes());
+        signable.extend_from_slice(session.session_id.as_bytes());
+        signable.extend_from_slice(&session.messages_sent.to_be_bytes());
+        signable.extend_from_slice(&chat_message.salt.to_be_bytes());
+        signable.extend_from_slice(&(chat_message.timestamp.div_euclid(1000)).to_be_bytes());
+        signable.extend_from_slice(&(chat_message.message.len() as i32).to_be_bytes());
+        signable.extend_from_slice(chat_message.message.as_bytes());
+        signable.extend_from_slice(&(last_seen.len() as i32).to_be_bytes());
+        for seen in last_seen {
+            signable.extend_from_slice(seen);
+        }
+        if key.verify(&signable, &signature).is_err() {
+            session.chain_broken = true;
+            return Err(ChatError::InvalidSignature);
+        }
+        let index = session.messages_sent;
+        session.messages_sent += 1;
+        Ok(index)
     }
 
     pub async fn handle_chat_session_update(
@@ -206,24 +275,30 @@ impl JavaClient {
                 player.gameprofile.id,
                 err
             );
-            if err.is_kick()
-                && let Some(reason) = err.client_kick_reason()
-            {
-                self.kick(TextComponent::text(reason)).await;
+            if err.is_kick() {
+                if let Some(component) = err.kick_component() {
+                    self.kick(component).await;
+                } else if let Some(reason) = err.client_kick_reason() {
+                    self.kick(TextComponent::text(reason)).await;
+                }
             }
             return;
         }
 
         // Update the chat session fields
-        *player
-            .chat_session
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = ChatSession::new(
+        let mut new_session = ChatSession::new(
             session.session_id,
             session.expires_at,
             session.public_key.clone(),
             session.key_signature.clone(),
         );
+        new_session.verifying_key = rsa::RsaPublicKey::from_public_key_der(&session.public_key)
+            .ok()
+            .map(rsa::pkcs1v15::VerifyingKey::<sha2::Sha256>::new);
+        *player
+            .chat_session
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = new_session;
 
         server.broadcast_packet_all(&CPlayerInfoUpdate::new(
             PlayerInfoFlags::INITIALIZE_CHAT.bits(),
@@ -246,17 +321,14 @@ impl JavaClient {
         server: &Server,
         session: &SPlayerSession,
     ) -> Result<(), ChatError> {
-        // Verify session expiry
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as i64;
-        if session.expires_at < now {
-            return Err(ChatError::InvalidPublicKey);
-        }
-
+        // (an expired key is accepted here: vanilla checks the expiry per message, `chat.disabled.expiredProfileKey`)
         let key_signature = RsaPkcs1v15Signature::try_from(session.key_signature.as_ref())
             .map_err(|_| ChatError::InvalidPublicKey)?;
+
+        // a key that is not a valid RSA SubjectPublicKeyInfo (vanilla `multiplayer.disconnect.invalid_public_key`)
+        if rsa::RsaPublicKey::from_public_key_der(&session.public_key).is_err() {
+            return Err(ChatError::InvalidPublicKey);
+        }
 
         let mut signable = Vec::new();
         signable.extend_from_slice(player.gameprofile.id.as_bytes());

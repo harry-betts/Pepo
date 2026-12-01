@@ -227,8 +227,9 @@ impl BlockEntity for CreakingHeartBlockEntity {
             f64::from(pos.0.y),
             f64::from(pos.0.z),
         );
+        // `getNearestPlayer(x, y, z, 32, false)` uses NO_SPECTATORS: creative players count
         let player = world.get_nearest_player(corner, PLAYER_DETECTION_RANGE, |p| {
-            !matches!(p.gamemode.load(), GameMode::Creative | GameMode::Spectator)
+            p.gamemode.load() != GameMode::Spectator
         });
         if player.is_none() {
             return;
