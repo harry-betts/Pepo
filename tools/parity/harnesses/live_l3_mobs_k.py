@@ -104,8 +104,9 @@ def mob15d_heart_state_placed_by_neighbour(S):
     S.cmd("setblock %d %d %d pale_oak_log" % S.abs(1, 0, 6), tick=10)
     S.cmd("setblock %d %d %d air" % S.abs(0, 1, 6), tick=12)
     S.cmd("time set 1000", tick=40)
-    for x in (-8, 0):
-        S.watch(w, None, S.blk(x, 0, 6), mode="tick", window=(2, 50))
+    S.watch(w, None, S.blk(-8, 0, 6), mode="tick", window=(2, 50))
+    # the log removed at tick 12 uproots the awake heart at its next ticker refresh (20 + nextInt(5) ticks after the last): the tick of that change is a random draw (D1), one tick of slack
+    S.watch(w, None, S.blk(0, 0, 6), mode="shift", window=(2, 50), shift=4, reason="D1: ticker refresh period is 20 + nextInt(5)")
 
 
 # ------------------------------------------------------------------------------------------------ spawn

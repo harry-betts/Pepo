@@ -15,6 +15,7 @@ BOOTS
               the border, the border after save and restart (SRVC-10)
   range       item entities every chunk out from the bot: which of them tick (Age) with view-distance 6 / simulation-distance 3 (SRVC-06/07)
   status_off  `enable-status=false` / `enable_status = false`: a status handshake gets no reply, the legacy ping gets no reply either (measured on vanilla 26.3: it times out; Pumpkin gates it too), a login still works (SRVC-04, CONN-01)
+  enforce_wl  `enforce-whitelist=true`: an unlisted player online is kicked by `whitelist on`, a listed player by `whitelist remove` (SRVC-03, SRVC-05)
   hardcore_login  (not run: the dying-bot flow is covered by l3_srvc_props `hardcore`)
 
 Run: python3 tools/parity/parity.py l2_srvc_cfg  (vanilla cached by jar + source, --fresh reruns). Env L2CFG_ONLY=<boot,..> runs those boots,
@@ -429,7 +430,7 @@ def boot_range(perf, kind, base):
 
 # ----------------------------------------------------------------------------------------------- boot: enable-status
 def boot_status_off(perf, kind, base):
-    """`enable-status=false` / `[networking.java] enable_status = false` (SRVC-04, CONN-01, CONN-11): a status handshake gets no reply (the
+    """`enable-status=false` / `[networking.java] enable_status = false`: a status handshake gets no reply (the
     observable result is the error class or an empty answer), the legacy ping gets no reply (times out on both) and a login still works."""
     r = {}
     s = boot(perf, kind, base / "status_off", {"enable-status": "false"}, {("networking.java", "enable_status"): "false"})
@@ -454,11 +455,48 @@ def boot_status_off(perf, kind, base):
     return r
 
 
+def boot_enforce_wl(perf, kind, base):
+    """`enforce-whitelist=true` (SRVC-03, SRVC-05): a connected player that is not on the list is kicked when `whitelist on` runs and when it
+    is removed from the list; a listed player stays; the console feedback of each step is compared."""
+    r = {}
+    s = boot(perf, kind, base / "enforce_wl", {"enforce-whitelist": "true", "white-list": "false"}, {("", "enforce_whitelist"): "true"})
+    bots = []
+
+    def kicked(b):
+        end = time.time() + 6
+        while time.time() < end and not b.closed:
+            time.sleep(0.2)
+        return str(b.closed)[:200] if b.closed else "stayed"
+    try:
+        s.ready(300)
+        time.sleep(1.0)
+        zed = Bot("Zed").connect("127.0.0.1", s.port, timeout=60)
+        bots.append(zed)
+        time.sleep(1.0)
+        r["on_console"] = [so.clean(l) for l in so.console(s, "whitelist on")]
+        r["unlisted_kicked_on_enable"] = kicked(zed)
+        r["off_console"] = [so.clean(l) for l in so.console(s, "whitelist off")]
+        r["add_console"] = [so.clean(l) for l in so.console(s, "whitelist add Zed")]
+        zed2 = Bot("Zed").connect("127.0.0.1", s.port, timeout=60)
+        bots.append(zed2)
+        time.sleep(1.0)
+        r["on2_console"] = [so.clean(l) for l in so.console(s, "whitelist on")]
+        r["listed_stays_on_enable"] = kicked(zed2) if False else ("stayed" if not zed2.closed else str(zed2.closed)[:200])
+        r["remove_console"] = [so.clean(l) for l in so.console(s, "whitelist remove Zed")]
+        r["listed_kicked_on_remove"] = kicked(zed2)
+        r["list_after"] = [so.clean(l) for l in so.console(s, "list")]
+    except BaseException as e:  # noqa: BLE001
+        r["_failure"] = f"{type(e).__name__}: {e}"
+    finally:
+        finish(s, bots)
+    return r
+
+
 BOOTS = {"opl1": lambda p, k, b: boot_opl(p, k, b, 1), "opl2": lambda p, k, b: boot_opl(p, k, b, 2),
          "opl3": lambda p, k, b: boot_opl(p, k, b, 3), "opl4": lambda p, k, b: boot_opl(p, k, b, 4),
-         "misc": boot_misc, "border": boot_border, "range": boot_range, "status_off": boot_status_off}
+         "misc": boot_misc, "border": boot_border, "range": boot_range, "status_off": boot_status_off, "enforce_wl": boot_enforce_wl}
 
-ROWS = {"SRVC-02": ("opl1.", "misc.levelname"), "SRVC-03": ("opl1.", "opl2.", "opl3.", "opl4."), "SRVC-04": ("misc.lan", "misc.publish", "opl", "status_off."),
+ROWS = {"SRVC-02": ("opl1.", "misc.levelname"), "SRVC-03": ("opl1.", "opl2.", "opl3.", "opl4.", "enforce_wl."), "SRVC-04": ("misc.lan", "misc.publish", "opl", "status_off."),
         "SRVC-05": ("opl",), "SRVC-06": ("range.",), "SRVC-07": ("range.",), "SRVC-08": ("misc.shutdown", "misc.lan", "misc.publish"),
         "SRVC-09": ("misc.log",), "SRVC-10": ("border.",)}
 

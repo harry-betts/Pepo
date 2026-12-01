@@ -327,6 +327,103 @@ def game11h_advancement_messages(S):
     S.watch(b, None, events=("system_chat",))
 
 
+def cmd07_rule_command_block_output(S):
+    """CMD-07 (`command_block_output`, vanilla `BaseCommandBlock.shouldInformAdmins`): an operator bot watches the chat while an impulse
+    command block set to `auto` runs `scoreboard players set` once per placement: with the rule off no `chat.type.admin` line reaches the
+    operator, with the rule on the line does. Compared: `system_chat` of the operator per tick."""
+    S.rules(**{**RULES, "time": 6000})
+    S.extent = (-32, -32, 32, 32)
+    a = S.bot("Ga", 0.5, 0, 0.5)
+    S.cmd("op {bot:Ga}", tick=1)
+    S.cmd("scoreboard objectives add gs dummy", tick=1)
+    S.cmd("gamerule command_block_output false", tick=3)
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~5 ~ ~5 command_block{auto:1b,Command:\"scoreboard players set #cb gs 3\"}", tick=5)
+    S.cmd("gamerule command_block_output true", tick=10)
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~7 ~ ~5 command_block{auto:1b,Command:\"scoreboard players set #cb gs 4\"}", tick=12)
+    S.watch(a, None, events=("system_chat",),
+            event_known=('"Server"', "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
+
+
+def cmd07_rule_forgive_dead_players(S):
+    """CMD-07 (`forgive_dead_players`, vanilla `NeutralMob.playerDied` through `ServerPlayer.die`): a NoAI zombified piglin and a NoAI bee,
+    each angry at the bot (`angry_at`, `anger_end_time`), next to it: the bot is killed (keepInventory) with the rule off (the grudge of the
+    first pair stays), then the second pair gets its grudge and the bot dies again with the rule on (forgiven). The grudge fields of every
+    mob are compared per tick."""
+    S.rules(**{**RULES, "time": 6000})
+    S.extent = (-32, -32, 32, 32)
+    a = S.bot("Ga", 0.5, 0, 0.5)
+    ints = _ints_g(a)
+    nb = f"PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b,angry_at:[I;{ints}],anger_end_time:900000L"
+    m = [S.summon("zombified_piglin", 2.5, 0, 2.5, nb, tick=1), S.summon("bee", 3.5, 0, 2.5, nb, tick=1)]
+    S.cmd("gamerule forgive_dead_players false", tick=3)
+    S.cmd("kill {bot:Ga}", tick=8)
+    S.at(14, lambda T: T.bot(a).respawn())
+    S.cmd("gamerule forgive_dead_players true", tick=16)
+    m2 = [S.summon("zombified_piglin", 2.5, 0, 4.5, nb, tick=18), S.summon("bee", 3.5, 0, 4.5, nb, tick=18)]
+    S.cmd("kill {bot:Ga}", tick=22)
+    S.at(28, lambda T: T.bot(a).respawn())
+    for e in m + m2:
+        S.record(e, "angry_at", "anger_end_time")
+
+
+def cmd07_rule_mob_explosion_drop_decay(S):
+    """CMD-07 (`mob_explosion_drop_decay`, vanilla `Explosion.getDestroyType`): a primed NoAI creeper next to a 7x5x7 stone cube. Vanilla
+    drops every destroyed block with the rule off and 1 in 3 (radius 3) with the rule on. The explosion shape is a random draw (D1), so the
+    probes hold the invariants: the item count (sum of `Item.count`) equals the number of destroyed blocks with the rule off, and is
+    smaller with the rule on."""
+    S.rules(**{**RULES, "time": 6000, "max_block_modifications": 100000})
+    S.extent = (-32, -32, 32, 32)
+    S.bot("Ga", 0.5, 0, 0.5)
+    S.fill(-32, -1, -24, -8, -1, -8, "obsidian")
+    S.fill(-30, 0, -20, -24, 4, -14, "stone")
+    S.fill(-20, 0, -20, -14, 4, -14, "stone")
+    ps = _probes(S, 2)
+    pos = "execute positioned {x0} {y0} {z0} run "
+    cre = "{Fuse:1,ignited:1b,ExplosionRadius:3b,NoAI:1b,Silent:1b}"
+    S.cmd("scoreboard objectives add t dummy", tick=1)
+    S.cmd("gamerule mob_explosion_drop_decay false", tick=2)
+    S.cmd(pos + "summon creeper ~-27 ~ ~-13 " + cre, tick=10)
+    S.cmd("scoreboard players set #d t 245", tick=30)
+    S.cmd(pos + "execute store result score #r t run fill ~-30 ~ ~-20 ~-24 ~4 ~-14 air replace stone", tick=31)
+    S.cmd("scoreboard players operation #d t -= #r t", tick=32)
+    S.cmd(pos + "execute as @e[type=item,distance=..40] store result score @s t run data get entity @s Item.count", tick=33)
+    S.cmd("scoreboard players set #tot t 0", tick=34)
+    S.cmd(pos + "execute as @e[type=item,distance=..40] run scoreboard players operation #tot t += @s t", tick=35)
+    _put(S, ps[0], 37, "run execute if score #tot t = #d t", "success")
+    S.cmd(pos + "kill @e[type=item,distance=..40]", tick=40)
+    S.cmd("gamerule mob_explosion_drop_decay true", tick=41)
+    S.cmd(pos + "summon creeper ~-17 ~ ~-13 " + cre, tick=42)
+    S.cmd("scoreboard players set #d t 245", tick=62)
+    S.cmd(pos + "execute store result score #r t run fill ~-20 ~ ~-20 ~-14 ~4 ~-14 air replace stone", tick=63)
+    S.cmd("scoreboard players operation #d t -= #r t", tick=64)
+    S.cmd(pos + "execute as @e[type=item,distance=..40] store result score @s t run data get entity @s Item.count", tick=65)
+    S.cmd("scoreboard players set #tot t 0", tick=66)
+    S.cmd(pos + "execute as @e[type=item,distance=..40] run scoreboard players operation #tot t += @s t", tick=67)
+    _put(S, ps[1], 69, "run execute if score #tot t < #d t", "success")
+
+
+def cmd07_rule_global_sound_events(S):
+    """CMD-07 (`global_sound_events`, vanilla `ServerLevel.globalLevelEvent`): a NoAI wither with a 5 tick invulnerability finishes its spawn
+    (level event 1023) twice, once with the rule on and once with it off. A bot beside it hears both; a bot 150 blocks away hears the
+    event only with the rule on (the global event reaches every player of the level, the local one only players within 64 blocks).
+    Compared: `level_event` packets of both bots per tick."""
+    S.rules(**{**RULES, "time": 6000})
+    S.extent = (-32, -32, 32, 32)
+    S.near_any = True
+    a = S.bot("Ga", 0.5, 0, 0.5)
+    f = S.bot("Gf", 150.5, 0, 0.5)
+    pos = "execute positioned {x0} {y0} {z0} run "
+    w = "{NoAI:1b,Silent:0b,Invul:5,PersistenceRequired:1b,Tags:[\"w\"]}"
+    S.cmd(pos + "summon wither ~-10 ~ ~-10 " + w, tick=5)
+    S.cmd(pos + "kill @e[type=wither,distance=..40]", tick=30)
+    S.cmd("gamerule global_sound_events false", tick=32)
+    S.cmd(pos + "summon wither ~-10 ~ ~-10 " + w, tick=35)
+    S.cmd(pos + "kill @e[type=wither,distance=..40]", tick=60)
+    S.cmd("gamerule global_sound_events true", tick=62)
+    for h in (a, f):
+        S.watch(h, None, events=("level_event",))
+
+
 def _ints_g(h):
     return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16))
                     for i in range(0, 32, 8))
@@ -334,7 +431,11 @@ def _ints_g(h):
 
 SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_LIST) + 9 + 4), ("game11e_rule_effects", game11e_rule_effects, 152),
              ("game11f_more_rule_effects", game11f_more_rule_effects, 112),
-             ("game11g_freeze_damage", game11g_freeze_damage, 260), ("game11h_advancement_messages", game11h_advancement_messages, 24)]
+             ("game11g_freeze_damage", game11g_freeze_damage, 260), ("game11h_advancement_messages", game11h_advancement_messages, 24),
+             ("cmd07_rule_command_block_output", cmd07_rule_command_block_output, 22),
+             ("cmd07_rule_forgive_dead_players", cmd07_rule_forgive_dead_players, 36),
+             ("cmd07_rule_mob_explosion_drop_decay", cmd07_rule_mob_explosion_drop_decay, 75),
+             ("cmd07_rule_global_sound_events", cmd07_rule_global_sound_events, 70)]
 
 
 def run(lab, fresh=False, show=8):

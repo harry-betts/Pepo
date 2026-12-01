@@ -160,9 +160,9 @@ def mob12b_12c_dragon_crystal_and_death(S):
     S.summon("end_crystal", -30.5, 20, 30.5, f"{P},ShowBottom:0b")
     db = S.summon("ender_dragon", 30.5, 20, 20.5, f'{P},Tags:["db"]')
     # `checkCrystals` heals +1 at every tickCount % 10 == 0 while linked, the link is found by a 1-in-10 random search per tick (D1), so
-    # the first heal lands on a multiple of 10 that depends on that draw (vanilla and Pumpkin differ by up to one period, 10 ticks);
+    # the first heal lands on a multiple of 10 that depends on that draw (each side links after a geometric(1/10) number of ticks, so the first heals of the two servers differ by a few periods: 50 ticks keeps the chance of a false alarm below 1 percent);
     # the heal values and the 10 tick period afterwards are compared exactly (shift 10)
-    S.record(da, "Health", mode="shift_trail", shift=10)
+    S.record(da, "Health", mode="shift_trail", shift=50)
     S.record(da, "DragonPhase")
     S.record(da, "Pos", tol=0.05, known=KI_RANDOM)
     S.cmd("kill @e[type=ender_dragon,tag=db,x={x0},y={y0},z={z0},distance=..80]", tick=5)
@@ -827,8 +827,8 @@ def mob25g_25h_panda_polar_bear(S):
     pd = S.summon("panda", -6.5, 0, 2.5, f'{P},MainGene:"aggressive",HiddenGene:"aggressive"')
     hit(S, b1, pd, 5)
     S.record(pd, "MainGene", "HiddenGene")
-    S.record(pd, "@target", mode="shift", shift=30, known=KI_RANDOM)
-    S.watch(b1, None, "health", mode="ever", known=KI_RANDOM)
+    S.record(pd, "@target", mode="shift", shift=30)
+    S.watch(b1, None, "health", mode="ever")
     b2 = S.bot("Pb", 8.5, 0, 0.5, yaw=0)
     tough(S, [b2])
     pb = S.summon("polar_bear", 8.5, 0, 6.5, f"{P}")

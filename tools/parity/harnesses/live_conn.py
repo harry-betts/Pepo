@@ -428,7 +428,7 @@ def _reload_cycle(S, mob_nbt, etype, records, tag):
 
 
 def pers_mob_nbt(S):
-    """PERS-04/PERS-06: a zombie with custom NBT (name, tags, health, equipment, attribute base, effect, flags) read back
+    """PERS-04: a zombie with custom NBT (name, tags, health, equipment, attribute base, effect, flags) read back
     after `save-all flush` and a forceload unload/reload of its chunk."""
     nbt = (NOAI + ',CustomName:\'"Zed"\',CustomNameVisible:1b,Tags:["pa","pb"],Health:7f,Invulnerable:1b,LeftHanded:1b,'
            'IsBaby:1b,CanBreakDoors:1b,Rotation:[90f,10f],Air:120s,'
@@ -446,7 +446,7 @@ def pers_mob_nbt(S):
 
 
 def pers_armor_stand_nbt(S):
-    """PERS-04/PERS-06: an armor stand with pose, size/arms/base-plate flags, disabled slots, name, tags and a helmet read
+    """PERS-04: an armor stand with pose, size/arms/base-plate flags, disabled slots, name, tags and a helmet read
     back after `save-all flush` and a forceload unload/reload of its chunk."""
     nbt = ('NoGravity:1b,Invulnerable:1b,ShowArms:1b,Small:1b,NoBasePlate:1b,DisabledSlots:4144959,Rotation:[90f,0f],'
            'Pose:{Head:[10f,20f,30f],LeftArm:[0f,0f,45f]},CustomName:\'"Stand"\',Tags:["t1"],'

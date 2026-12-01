@@ -133,11 +133,57 @@ pub enum ChatError {
     ExpiredPublicKey,
     #[error("attempted to initialize a session with an invalid public key")]
     InvalidPublicKey,
+    /// Vanilla `SignedMessageChain.DecodeException.MISSING_PROFILE_KEY`: no chat session or an unsigned chat packet (the player is told, not kicked).
+    #[error("has no usable profile public key")]
+    MissingProfileKey,
+    /// `DecodeException.CHAIN_BROKEN`: an earlier message of the session failed to verify.
+    #[error("has a broken chat chain")]
+    ChainBroken,
+    /// `DecodeException.EXPIRED_PROFILE_KEY`.
+    #[error("has an expired profile public key")]
+    ExpiredProfileKey,
+    /// `DecodeException.INVALID_SIGNATURE`.
+    #[error("sent a chat with an invalid signature")]
+    InvalidSignature,
+}
+
+impl ChatError {
+    /// The `chat.disabled.*` message of a vanilla `DecodeException`: the sender gets it as a red system message and the chat packet is dropped.
+    #[must_use]
+    pub const fn decode_failure_key(&self) -> Option<&'static str> {
+        match self {
+            Self::MissingProfileKey => Some(translation::java::CHAT_DISABLED_MISSINGPROFILEKEY),
+            Self::ChainBroken => Some(translation::java::CHAT_DISABLED_CHAIN_BROKEN),
+            Self::ExpiredProfileKey => Some(translation::java::CHAT_DISABLED_EXPIREDPROFILEKEY),
+            Self::InvalidSignature => Some(translation::java::CHAT_DISABLED_INVALID_SIGNATURE),
+            Self::OutOfOrderChat => Some(translation::java::CHAT_DISABLED_OUT_OF_ORDER_CHAT),
+            _ => None,
+        }
+    }
+
+    /// The translatable disconnect reason vanilla sends for a kicking chat error.
+    #[must_use]
+    pub fn kick_component(&self) -> Option<TextComponent> {
+        let key = match self {
+            Self::IllegalCharacters => translation::java::MULTIPLAYER_DISCONNECT_ILLEGAL_CHARACTERS,
+            Self::TooManyPendingChats => {
+                translation::java::MULTIPLAYER_DISCONNECT_TOO_MANY_PENDING_CHATS
+            }
+            Self::ChatValidationFailed => {
+                translation::java::MULTIPLAYER_DISCONNECT_CHAT_VALIDATION_FAILED
+            }
+            Self::InvalidPublicKey => {
+                translation::java::MULTIPLAYER_DISCONNECT_INVALID_PUBLIC_KEY_SIGNATURE
+            }
+            _ => return None,
+        };
+        Some(TextComponent::translate_cross(key, key, []))
+    }
 }
 
 impl PumpkinError for ChatError {
     fn is_kick(&self) -> bool {
-        true
+        self.decode_failure_key().is_none()
     }
 
     fn severity(&self) -> Level {
@@ -203,6 +249,11 @@ impl PumpkinError for ChatError {
                 )
                 .get_text(),
             ),
+            // vanilla `DecodeException`s are not disconnects
+            Self::MissingProfileKey
+            | Self::ChainBroken
+            | Self::ExpiredProfileKey
+            | Self::InvalidSignature => None,
         }
     }
 }

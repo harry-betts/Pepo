@@ -434,7 +434,11 @@ pub fn place_template_with_seed(
         // Vanilla `StructureTemplate.placeInWorld` (`APPLY_WATERLOGGING`): a waterloggable block placed where the level has
         // a source water fluid state (water, waterlogged blocks, kelp, seagrass, bubble columns) is waterlogged at once; one
         // placed in flowing water waits for the second pass below (an adjacent source the template did not place).
-        if apply_waterlogging {
+        // (vanilla `placedSources` holds the blocks whose OWN template state is a source fluid; those are not waterlogged again,
+        // and one waterlogged here by `placeLiquid` still counts as an adjacent source of the second pass)
+        let template_source = water_kind(state.id) == 2;
+        let mut queue_flowing = false;
+        if apply_waterlogging && !template_source {
             match water_kind(placer.get_block_state(&world_pos)) {
                 2 => {
                     if let Some(waterlogged_state) = state.set_waterlogged(true) {
@@ -444,12 +448,8 @@ pub fn place_template_with_seed(
                         proc_state = w;
                     }
                 }
-                1 => {
-                    if state.set_waterlogged(true).is_some() {
-                        flowing_liquids.push(world_pos);
-                    }
-                }
-                _ => {}
+                // flowing water or no fluid at all (vanilla queues every non-source position for the second pass)
+                _ => queue_flowing = state.set_waterlogged(true).is_some(),
             }
         }
 
@@ -510,9 +510,12 @@ pub fn place_template_with_seed(
         }
 
         placer.set_block_state(&Vector3::new(wx, wy, wz), state);
+        if queue_flowing {
+            flowing_liquids.push(Vector3::new(wx, wy, wz));
+        }
         // vanilla keeps a list of the placed blocks whose own fluid state is a source (`state.getFluidState().isSource()`): only
         // those are not counted as the adjacent source of the flowing-water second pass
-        if apply_waterlogging && water_kind(state.id) == 2 {
+        if apply_waterlogging && template_source && water_kind(state.id) == 2 {
             placed_positions.insert((wx, wy, wz));
         }
 

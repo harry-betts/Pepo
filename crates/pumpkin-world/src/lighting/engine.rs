@@ -1,3 +1,4 @@
+use super::face_shape::merged_face_occludes;
 use crate::chunk::format::LightContainer;
 use crate::chunk_system::Chunk;
 use crate::chunk_system::generation_cache::Cache;
@@ -308,6 +309,8 @@ impl<P: LightProvider> LightPropagator<P> {
             if current_light <= 1 {
                 continue;
             }
+            let source_state = cache.get_block_state(&pos.0).to_state();
+            let source_uses_shape = LightEngine::uses_shape_for_light_occlusion(source_state);
 
             for dir in BlockDirection::all() {
                 if let Some(skip_dir) = entry.skip_direction
@@ -348,7 +351,9 @@ impl<P: LightProvider> LightPropagator<P> {
                     current_light - 1
                 };
 
-                let (opacity, neighbor_light) = match &cache.chunks[chunk_idx] {
+                let (mut opacity, neighbor_light, neighbor_state_id) = match &cache.chunks
+                    [chunk_idx]
+                {
                     Chunk::Proto(c) => {
                         let light = P::get_light_proto(c, section_idx, local_x, local_y, local_z);
                         if light >= max_possible {
@@ -367,7 +372,7 @@ impl<P: LightProvider> LightPropagator<P> {
                             last_op = s.opacity;
                             last_op
                         };
-                        (op, light)
+                        (op, light, state_id)
                     }
                     Chunk::Level(lvl) => {
                         let light = P::get_light(cache, neighbor_pos);
@@ -388,9 +393,21 @@ impl<P: LightProvider> LightPropagator<P> {
                             last_op = s.opacity;
                             last_op
                         };
-                        (op, light)
+                        (op, light, state_id)
                     }
                 };
+
+                // vanilla getLightDampeningInto: stairs / slabs / ... block the step when the faces they show cover the cell face
+                if source_uses_shape
+                    || (neighbor_state_id != BlockStateId::AIR
+                        && LightEngine::uses_shape_for_light_occlusion(
+                            neighbor_state_id.to_state(),
+                        ))
+                {
+                    if merged_face_occludes(source_state, neighbor_state_id.to_state(), dir) {
+                        opacity = 16;
+                    }
+                }
 
                 let new_level = P::propagate_level(current_light, opacity, dir);
 
@@ -445,7 +462,11 @@ impl<P: LightProvider> LightPropagator<P> {
                 }
 
                 let state = cache.get_block_state(&neighbor_pos.0).to_state();
-                let opacity = state.opacity;
+                let mut opacity = state.opacity;
+                let source = cache.get_block_state(&pos.0).to_state();
+                if merged_face_occludes(source, state, dir) {
+                    opacity = 16;
+                }
 
                 let predicted = P::propagate_level(old_val, opacity, dir);
 
@@ -467,6 +488,18 @@ impl<P: LightProvider> LightPropagator<P> {
         }
 
         self.propagate(cache);
+    }
+}
+
+/// Opacity of the step from the block above (`above`) into `state` going down (vanilla `getLightDampeningInto`).
+#[inline]
+fn column_opacity(above: BlockStateId, state: BlockStateId, opacity: i32) -> i32 {
+    if (above != BlockStateId::AIR || state != BlockStateId::AIR)
+        && merged_face_occludes(above.to_state(), state.to_state(), BlockDirection::Down)
+    {
+        16
+    } else {
+        opacity
     }
 }
 
@@ -682,6 +715,7 @@ impl SkyLightPropagator {
                         }
 
                         let mut light: i32 = 15;
+                        let mut prev_id = BlockStateId::AIR;
                         for y in (bottom_y..=top_y).rev() {
                             let local_y_proto = y - bottom_y;
                             let state_id = c.get_block_state_raw(
@@ -700,6 +734,8 @@ impl SkyLightPropagator {
                                 last_opacity
                             };
 
+                            let opacity = column_opacity(prev_id, state_id, opacity);
+                            prev_id = state_id;
                             light = light.saturating_sub(opacity);
                             let light_val = if light <= 0 { 0 } else { light as u8 };
                             let section_idx = (local_y_proto >> 4) as usize;
@@ -731,6 +767,7 @@ impl SkyLightPropagator {
                         }
 
                         let mut light: i32 = 15;
+                        let mut prev_id = BlockStateId::AIR;
                         for y in (bottom_y..=top_y).rev() {
                             let section_idx = ((y - bottom_y) >> 4) as usize;
                             let local_y = (y & 15) as usize;
@@ -746,6 +783,8 @@ impl SkyLightPropagator {
                                 s.opacity as i32
                             };
 
+                            let opacity = column_opacity(prev_id, state_id, opacity);
+                            prev_id = state_id;
                             light = light.saturating_sub(opacity);
                             let light_val = if light <= 0 { 0 } else { light as u8 };
 
@@ -995,6 +1034,24 @@ impl LightEngine {
             return 16;
         }
         simple_opacity
+    }
+
+    /// `get_light_dampening_into` with the face-shape merge of vanilla `Shapes.mergedFaceOccludes` (not `const`).
+    #[inline]
+    #[must_use]
+    pub fn light_dampening_into(
+        from_state: &BlockState,
+        to_state: &BlockState,
+        direction: BlockDirection,
+        simple_opacity: u8,
+    ) -> u8 {
+        if (to_state.can_occlude() && to_state.is_solid_render())
+            || merged_face_occludes(from_state, to_state, direction)
+        {
+            16
+        } else {
+            simple_opacity
+        }
     }
 }
 

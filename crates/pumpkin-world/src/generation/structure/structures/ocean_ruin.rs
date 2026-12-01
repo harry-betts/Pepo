@@ -736,24 +736,27 @@ impl OceanRuinPiece {
 
             // Vanilla `APPLY_WATERLOGGING`: a source fluid state (water, waterlogged blocks, kelp, seagrass) waterlogs a
             // container at once, a flowing one when an adjacent source the template did not place exists.
-            let waterlog = match crate::generation::structure::template::water_kind(
-                chunk.get_block_state(&world_pos),
-            ) {
+            let template_source = crate::generation::structure::template::water_kind(state.id) == 2;
+            let waterlog = match if template_source {
+                0
+            } else {
+                crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos))
+            } {
                 2 => true,
-                1 => {
-                    // flowing water: waits for the second pass below (an adjacent source the template did not place)
+                // flowing water or no fluid at all (vanilla queues every non-source position for the second pass below,
+                // which waterlogs it next to an adjacent source the template did not place)
+                _ => {
                     if state.set_waterlogged(true).is_some() {
                         flowing_liquids.push(world_pos);
                     }
                     false
                 }
-                _ => false,
             };
             if waterlog && let Some(waterlogged_state) = state.set_waterlogged(true) {
                 state = waterlogged_state;
             }
             placed_positions.insert((world_pos.x, world_pos.y, world_pos.z));
-            if crate::generation::structure::template::water_kind(state.id) == 2 {
+            if template_source {
                 source_positions.insert((world_pos.x, world_pos.y, world_pos.z));
             }
 

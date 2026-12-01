@@ -145,13 +145,30 @@ TRIGGERS_P = [
 ]
 
 
+# fourth family: triggers forced with commands and a few bot actions (`prog01_more_triggers`)
+TRIGGERS_Q = [
+    ("pm_killed", "minecraft:entity_killed_player", {}),
+    ("pm_killed_zombie", "minecraft:entity_killed_player", {"entity": _ep(entity_type="minecraft:zombie")}),
+    ("pm_killed_skeleton", "minecraft:entity_killed_player", {"entity": _ep(entity_type="minecraft:skeleton")}),
+    ("pm_tame_wolf", "minecraft:tame_animal", {"entity": _ep(entity_type="minecraft:wolf")}),
+    ("pm_tame_cat", "minecraft:tame_animal", {"entity": _ep(entity_type="minecraft:cat")}),
+    ("pm_lava", "minecraft:ride_entity_in_lava", {}),
+    ("pm_lava_strider", "minecraft:ride_entity_in_lava", {"player": pl(vehicle={"entity_type": "minecraft:strider"})}),
+    ("pm_lava_boat", "minecraft:ride_entity_in_lava", {"player": pl(vehicle={"entity_type": "minecraft:oak_boat"})}),
+    ("pm_lava_far", "minecraft:ride_entity_in_lava", {"distance": {"horizontal": {"min": 50.0}}}),
+    ("pm_chan", "minecraft:channeled_lightning", {}),
+    ("pm_chan_zombie", "minecraft:channeled_lightning", {"victims": [_ep(entity_type="minecraft:zombie")]}),
+    ("pm_chan_pig", "minecraft:channeled_lightning", {"victims": [_ep(entity_type="minecraft:pig")]}),
+]
+
+
 def _pack(trigs):
     return {f"data/parity3/advancement/{n}.json": json.dumps({"criteria": {"c": {"trigger": t, **({"conditions": c} if c else {})}}})
             for n, t, c in trigs}
 
 
 DATAPACKS = {"l3_prog": {"pack.mcmeta": json.dumps({"pack": {"description": "l3_prog", "min_format": 121, "max_format": 121}}),
-                         **_pack(TRIGGERS + TRIGGERS_P)}}
+                         **_pack(TRIGGERS + TRIGGERS_P + TRIGGERS_Q)}}
 
 
 def has(name, crit=None):
@@ -905,6 +922,47 @@ def prog01_world_triggers(S):
         S.record(p, "AbsorptionAmount", mode="tick")   # per tick as well: LIVE_SHOWALL then prints the granted state of every row
 
 
+def prog01_more_triggers(S):
+    """PROG-01 (player action triggers, forced): `entity_killed_player` (a bot killed with `/damage .. by <zombie>`: the any row and the
+    zombie row, not the skeleton row), `tame_animal` (12 NoAI wolves given a bone each by one bot: taming is a 1 in 3 draw per wolf (D1), so
+    the wolf row is granted on both servers with a 99 percent chance and the cat row is not), `ride_entity_in_lava` (a bot on a NoAI strider
+    standing in a lava pool: every tick in lava after the first fires the trigger; the any row and the strider row, not the boat row and not
+    the 50 block row) and `channeled_lightning` (a thrown channeling trident hits a NoAI zombie in thunder: the any row and the zombie row,
+    not the pig row). Own server run (thunder). Every row's granted state is read back with `@a[advancements=..]`."""
+    S.rules(max_command_forks=65536, **RULES)
+    _flr(S)
+    names = [n for n, _, _ in TRIGGERS_Q]
+    ps = probes(S, len(names))
+    # entity_killed_player
+    kb = S.bot("Bk", -30.5, 0, 0.5)
+    kz = S.summon("zombie", -30.5, 0, 2.5, NOAI + ",Invulnerable:1b")
+    S.cmd("damage %s 100 minecraft:mob_attack by %s" % ("{bot:Bk}", U(kz)), tick=6)
+    # tame_animal
+    tb = S.bot("Bt", -24.5, 0, 0.5)
+    _give(S, tb, "hotbar.0", "bone 16")
+    wolves = [S.summon("wolf", -26.5 + 1.0 * (i % 6), 0, 1.5 + (i // 6), NOAI + ",Invulnerable:1b") for i in range(12)]
+    S.at(3, lambda T: T.bot(tb).hotbar(0))
+    for i, w in enumerate(wolves):
+        S.at(5 + 2 * i, lambda T, w=w: (T.bot(tb).look_at_entity(T.eid(w)), T.bot(tb).interact(T.eid(w))))
+    # ride_entity_in_lava
+    rb = S.bot("Br", -18.5, 0, 0.5)
+    S.fill(-21, -1, 1, -16, -1, 5, "stone")
+    S.fill(-20, -1, 2, -17, -1, 4, "lava")
+    st = S.summon("strider", -18.5, -0.5, 3.5, NOAI + ",Invulnerable:1b")
+    S.cmd("ride {bot:Br} mount %s" % U(st), tick=8)
+    # channeled_lightning (thunder)
+    cb = S.bot("Bc", -10.5, 0, 0.5)
+    cz = S.summon("zombie", -10.5, 0, 6.5, NOAI + ",Invulnerable:1b,equipment:{head:{id:\"minecraft:stone\",count:1}}")
+    _give(S, cb, "hotbar.0", "trident[enchantments={channeling:1}]")
+    S.cmd("weather thunder", tick=2)
+    S.at(4, lambda T: T.bot(cb).hotbar(0))
+    S.at(6, lambda T: (T.bot(cb).look_at_entity(T.eid(cz)), T.bot(cb).use_item()))
+    S.at(28, lambda T: T.bot(cb).release_use())
+    for p, n in zip(ps, names):
+        store(S, p, 110, has(n))
+    S.cmd("weather clear", tick=112)
+
+
 def prog09_xp_and_food_sync(S):
     """PROG-09: experience and food display sync of a survival bot: `/xp add|set` in points and levels (crossing a level boundary, several
     levels at once, back down, set to zero), and the food state changing through `hunger`,
@@ -941,6 +999,7 @@ SCENARIOS = [
     ("prog05_wither_bar", prog05_wither_bar, 60),
     ("prog05_bossbar_queries", prog05_bossbar_queries, 40),
     ("prog09_xp_and_food_sync", prog09_xp_and_food_sync, 165),
+    ("prog01_more_triggers", prog01_more_triggers, 116),
 ]
 
 

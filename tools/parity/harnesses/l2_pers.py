@@ -781,17 +781,17 @@ DOCUMENTED = {
     "pers02_save_flush": "D133: console wording of the save feedback differs by server; only the files matter (DEVIATIONS.md `Console log wording`)",
 }
 # (regex on the check name, reason): real Pumpkin differences that are accepted / not fixed yet (see KNOWN_ISSUES `l2_pers`)
-CHUNK_OMIT = ("Pumpkin chunks do not store `LastUpdate`, `PostProcessing` and `structures` (structure starts and references are "
+CHUNK_OMIT = ("D45: Pumpkin chunks do not store `LastUpdate`, `PostProcessing` and `structures` (structure starts and references are "
               "recomputed from the seed; saves space and RAM), and no `OCEAN_FLOOR` heightmap (KNOWN_ISSUES `l2_pers`)")
 DOC_RULES = [
     (r"pers01_c\d_\d_(keys|heightmaps)$", CHUNK_OMIT),
     (r"pers06_c\d_\d_(structures|post_processing)$", CHUNK_OMIT),
-    (r"pers06_c\d_\d_blocklight$", "block light across chunk borders differs from vanilla (light engine, not persistence)"),
-    (r"pers06_c\d_\d_ticks$", "scheduled fluid ticks are saved with the flowing fluid id (`minecraft:flowing_water`), vanilla with the source fluid"),
+    (r"pers06_c\d_\d_blocklight$", "D8: block light across chunk borders differs from vanilla (light engine, not persistence)"),
+    (r"pers06_c\d_\d_ticks$", "D243: scheduled fluid ticks are saved with the flowing fluid id (`minecraft:flowing_water`), vanilla with the source fluid"),
     (r"xp_x_(objectives|sb_players)$|xv_x_(objectives|sb_players)$", "D130: objective and tracked entity list order follows the hash order of each server"),
-    (r"pers02_datafile_minecraft/(scoreboard|world_clocks)\.dat$", "scoreboard.dat has an extra `DisplaySlots`; world_clocks.dat only holds the overworld clock"),
-    (r"pers02_datafile_minecraft/wandering_trader\.dat$", "Pumpkin saves the wandering trader timers to `wandering_trader.dat`, vanilla keeps them elsewhere"),
-    (r"pers02_(datafiles|tree)$", "file tree: Pumpkin has `wandering_trader.dat` (vanilla keeps the timers elsewhere)"),
+    (r"pers02_datafile_minecraft/(scoreboard|world_clocks)\.dat$", "D172: scoreboard.dat has an extra `DisplaySlots`; world_clocks.dat only holds the overworld clock"),
+    (r"pers02_datafile_minecraft/wandering_trader\.dat$", "D172: Pumpkin saves the wandering trader timers to `wandering_trader.dat`, vanilla keeps them elsewhere"),
+    (r"pers02_(datafiles|tree)$", "D172: file tree: Pumpkin has `wandering_trader.dat` (vanilla keeps the timers elsewhere)"),
     (r"pers03_(stats|tree)$", "D133: file tree / stats listing differences of the player folder (extra `wandering_trader.dat` only)"),
     (r"pers03_dat_keys$", "Pumpkin player `.dat` has extra `AirSupply`, `DrowningTick`, `HasPlayedBefore`, `Statistics`, `id` and lacks `Brain`, `post_effects`, `previousPlayerGameType`"),
     (r"(pers04_(ent_data|ent_re|ent_saved)|xp_x_ent)_(armor_stand|wolf|boat|item_frame|minecart_chest|block_display|text_display|villager)$",

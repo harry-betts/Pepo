@@ -422,23 +422,30 @@ impl ShipwreckPiece {
 
             // vanilla default `LiquidSettings.APPLY_WATERLOGGING`: a waterloggable block placed in source water is waterlogged
             // (a flowing source waits for the second pass below: an adjacent source the template did not place)
-            match crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos)) {
+            // vanilla `placedSources`: only a block whose OWN template state is a source fluid (already waterlogged, kelp ...) is
+            // excluded as the adjacent source of the second pass; one waterlogged here by `placeLiquid` still counts
+            let template_source = crate::generation::structure::template::water_kind(state.id) == 2;
+            match if template_source {
+                0
+            } else {
+                crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos))
+            } {
                 2 => {
                     if let Some(waterlogged_state) = state.set_waterlogged(true) {
                         state = waterlogged_state;
                     }
                 }
-                1 => {
+                // flowing water AND no fluid at all (vanilla: `!fluidState.isSource()` queues the position for the second pass)
+                _ => {
                     if state.set_waterlogged(true).is_some() {
                         flowing_liquids.push(world_pos);
                     }
                 }
-                _ => {}
             }
 
             chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
             placed.insert((world_pos.x, world_pos.y, world_pos.z));
-            if crate::generation::structure::template::water_kind(state.id) == 2 {
+            if template_source {
                 source_positions.insert((world_pos.x, world_pos.y, world_pos.z));
             }
 

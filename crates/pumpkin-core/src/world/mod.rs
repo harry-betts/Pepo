@@ -449,7 +449,10 @@ impl World {
         let portal_poi = portal::PortalPoiStorage::new(level.level_folder.poi_folder.clone());
         let poi_chunk_receiver = level.chunk_listener.add_global_chunk_listener();
         let dragon_fight = (dimension.minecraft_name == Dimension::THE_END.minecraft_name)
-            .then(|| std::sync::Mutex::new(dragon_fight::DragonFight::new()));
+            .then(|| std::sync::Mutex::new(dragon_fight::DragonFight::new_with_seed(
+                level.seed.0 as u64,
+                pumpkin_util::math::position::BlockPos::new(0, 0, 0),
+            )));
 
         let custom_data_path = level
             .level_folder
@@ -1585,30 +1588,23 @@ impl World {
         }
     }
 
+    /// Relays a verified signed chat message (`PlayerList.broadcastChatMessage` of a `PlayerChatMessage` from the sender's `SignedMessageChain`).
     pub fn broadcast_secure_player_chat(
         &self,
         sender: &Arc<Player>,
         chat_message: &SChatMessage<'_>,
         decorated_message: &TextComponent,
+        index: i32,
+        sender_last_seen: Vec<Box<[u8]>>,
+        vanilla_decoration: bool,
     ) {
-        let messages_sent: i32 = sender
+        let session_id = sender
             .chat_session
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .messages_sent;
-        let sender_last_seen = {
-            let cache = sender
-                .signature_cache
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            cache.last_seen.as_ref().to_vec()
-        };
+            .session_id;
 
-        let link = crate::net::chat::SignedMessageLink::new(
-            messages_sent,
-            sender.gameprofile.id,
-            Uuid::nil(),
-        );
+        let link = crate::net::chat::SignedMessageLink::new(index, sender.gameprofile.id, session_id);
         let signed_body = crate::net::chat::SignedMessageBody::new(
             chat_message.message.to_string(),
             chat_message.timestamp,
@@ -1619,24 +1615,30 @@ impl World {
             link,
             chat_message.signature.map(std::convert::Into::into),
             signed_body,
-            Some(decorated_message.clone()),
+            (!vanilla_decoration).then(|| decorated_message.clone()),
             crate::net::chat::FilterMask::PassThrough,
         );
 
-        self.broadcast_chat_message(
-            &player_chat_msg,
-            Player::is_text_filtering_enabled,
-            Some(sender),
-            (RAW + 1).into(),
-            &TextComponent::empty(),
-            None,
-        );
-
-        sender
-            .chat_session
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .messages_sent += 1;
+        if vanilla_decoration {
+            // vanilla: chat type `minecraft:chat` bound to the sender's display name (click / hover / insertion)
+            self.broadcast_chat_message(
+                &player_chat_msg,
+                Player::is_text_filtering_enabled,
+                Some(sender),
+                (pumpkin_data::world::CHAT + 1).into(),
+                &sender.get_display_name(),
+                None,
+            );
+        } else {
+            self.broadcast_chat_message(
+                &player_chat_msg,
+                Player::is_text_filtering_enabled,
+                Some(sender),
+                (RAW + 1).into(),
+                &TextComponent::empty(),
+                None,
+            );
+        }
     }
 
     pub fn broadcast_packet_except_editioned<J: ClientPacket, B: BClientPacket>(

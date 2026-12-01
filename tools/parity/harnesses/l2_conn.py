@@ -166,7 +166,7 @@ def conn02_whitelist(S):
 
 # ================================================================================================ CONN-03 configuration
 def conn03_config_sequence(S):
-    """CONN-03. The configuration phase of a re-login: order of the configuration packet names (collapsed), and for
+    """CONN-03/NET-04. The configuration phase of a re-login: order of the configuration packet names (collapsed), and for
     select_known_packs, update_enabled_features, registry_data (every registry), update_tags, server_links,
     custom_report_details, code_of_conduct: length and sha1 of the payload (exact bytes). The bot answers the known
     packs with what the server offered, so registry entries are sent without data on both servers."""

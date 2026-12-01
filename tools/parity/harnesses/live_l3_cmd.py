@@ -189,6 +189,52 @@ def cmd02_entity_commands(S):
     S.record(bot, "Inventory", "XpLevel", mode="final")
 
 
+def prog10_loot_command_targets(S):
+    """PROG-10 / CMD-02 (`/loot`): every target (`give`, `insert` into a chest, `replace entity`, `replace block`, `spawn`) with every source
+    (`loot`, `kill`, `mine`, `fish`) on tables whose drops are fixed (diamond block, armor stand, a block mined with the hand), the stack counts
+    of random tables (fishing, desert pyramid archaeology, piglin bartering, sniffer digging, a hero gift: each rolls exactly one item), and the
+    errors (unknown table, a kill of a non-living entity, a replace into a missing slot). The command results are stored in probes; the
+    items the fixed tables put into the bot's inventory, the chest, and the item entities spawned are compared (the random tables only go to
+    `spawn` far from the bot; their stack content is a D1 draw)."""
+    S.rules(**RULES)
+    bot = S.bot("Lt", 0.5, 0, 0.5)
+    ast = S.summon("armor_stand", 3.5, 0, 3.5, NOAI)
+    S.block(-3, 0, 3, "chest")
+    S.block(-5, 0, 3, "stone")
+    S.cmd("kill @e[type=item,distance=..60]", tick=2)
+    b = "{bot:%s}" % nm(S, bot)
+    X, Y, Z = S.abs(-3, 0, 3)
+    SX, SY, SZ = S.abs(-5, 0, 3)
+    SPX, SPY, SPZ = S.abs(8, 0, 8)
+    aa = U(ast)
+    items = [(f"run loot give {b} loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot give {b} loot minecraft:no_such_table", "result"),
+             (f"run loot give {b} mine {SX} {SY} {SZ} mainhand", "result"),
+             (f"run loot give {b} kill {aa}", "result"),
+             (f"run loot give {b} fish minecraft:gameplay/fishing {SX} {SY} {SZ} mainhand", "result"),
+             (f"run loot give {b} fish minecraft:gameplay/fishing {SX} {SY} {SZ}", "result"),
+             (f"run loot insert {X} {Y} {Z} loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot insert {X} {Y} {Z} kill {aa}", "result"),
+             (f"run loot insert {X + 6} {Y} {Z} loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot replace entity {b} hotbar.4 loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot replace entity {b} hotbar.5 3 loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot replace entity {b} no.such.slot loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot replace block {X} {Y} {Z} container.5 2 loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot replace block {X} {Y} {Z} container.40 loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot spawn {SPX} {SPY} {SPZ} loot minecraft:blocks/diamond_block", "result"),
+             (f"run loot spawn {SPX} {SPY} {SPZ} fish minecraft:gameplay/fishing {SX} {SY} {SZ} mainhand", "result"),
+             (f"run loot spawn {SPX} {SPY} {SPZ} loot minecraft:archaeology/desert_pyramid", "result"),
+             (f"run loot spawn {SPX} {SPY} {SPZ} loot minecraft:gameplay/piglin_bartering", "result"),
+             (f"run loot spawn {SPX} {SPY} {SPZ} loot minecraft:gameplay/sniffer_digging", "result"),
+             (f"run loot spawn {SPX} {SPY} {SPZ} loot minecraft:gameplay/hero_of_the_village/armorer_gift", "result"),
+             (f"run loot spawn {SPX} {SPY} {SPZ} loot minecraft:gameplay/cat_morning_gift", "result"),
+             (f"run execute if items block {X} {Y} {Z} container.* minecraft:diamond_block", "success"),
+             (f"run execute if entity @e[type=item,x={SPX},y={SPY},z={SPZ},distance=..2,nbt={{Item:{{id:\"minecraft:diamond_block\"}}}}]", "success")]
+    run_all(S, items, 4, P)
+    S.record(bot, "Inventory", mode="final")
+    S.watch(bot, None, "slot.36", "slot.37", "slot.38", "slot.39", "slot.40", mode="final")
+
+
 # ------------------------------------------------------------------------------------------------ CMD-03
 def cmd03_sort_random_limit(S):
     """CMD-03f/CMD-03g: `sort=random` and global selector counts: with six tagged zombies, five tagged husks and a bot the stored count of
@@ -797,6 +843,7 @@ SCENARIOS = [
     ("cmd09d_feedback_texts", cmd09d_feedback_texts, 130),
     ("cmd01_worldborder_spread_place", cmd01_worldborder_spread_place, 70),
     ("cmd02_entity_commands", cmd02_entity_commands, 50),
+    ("prog10_loot_command_targets", prog10_loot_command_targets, 44),
     ("cmd03_sort_random_limit", cmd03_sort_random_limit, 32),
     ("cmd03_player_options", cmd03_player_options, 48),
     ("cmd04_execute_geometry", cmd04_execute_geometry, 40),

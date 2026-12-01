@@ -119,18 +119,7 @@ impl DragonFight {
 
     #[must_use]
     pub fn new_with_seed(seed: u64, origin: BlockPos) -> Self {
-        let mut gateways: Vec<i32> = (0..(GATEWAY_COUNT as i32)).collect();
-        // Shuffle gateways with seed or thread-local rng
-        if seed != 0 {
-            use rand::SeedableRng;
-            use rand::seq::SliceRandom;
-            let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
-            gateways.shuffle(&mut rng);
-        } else {
-            use rand::seq::SliceRandom;
-            let mut rng = rand::rng();
-            gateways.shuffle(&mut rng);
-        }
+        let gateways = Self::shuffled_gateways(seed);
 
         Self {
             needs_state_scanning: true,
@@ -156,16 +145,23 @@ impl DragonFight {
         }
     }
 
-    pub fn init(&mut self, seed: u64, origin: BlockPos) {
-        use rand::SeedableRng;
-        use rand::seq::SliceRandom;
+    /// Vanilla `Util.shuffle(range(0, 20), RandomSource.createThreadLocalInstance(levelSeed))`: the order of the 20 gateways is fixed by the world seed.
+    fn shuffled_gateways(seed: u64) -> Vec<i32> {
+        use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 
+        let mut random = LegacyRand::from_seed(seed);
+        let mut gateways: Vec<i32> = (0..(GATEWAY_COUNT as i32)).collect();
+        for i in (2..=gateways.len()).rev() {
+            let j = random.next_bounded_i32(i as i32) as usize;
+            gateways.swap(i - 1, j);
+        }
+        gateways
+    }
+
+    pub fn init(&mut self, seed: u64, origin: BlockPos) {
         self.origin = origin;
         if self.gateways.is_empty() {
-            let mut new_gateways: Vec<i32> = (0..(GATEWAY_COUNT as i32)).collect();
-            let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
-            new_gateways.shuffle(&mut rng);
-            self.gateways = new_gateways;
+            self.gateways = Self::shuffled_gateways(seed);
         }
     }
 
@@ -1011,15 +1007,6 @@ impl DragonFight {
     }
 
     pub fn spawn_new_gateway(&mut self, world: &Arc<World>) {
-        use rand::seq::SliceRandom;
-
-        if self.gateways.is_empty() {
-            let mut new_gateways: Vec<i32> = (0..(GATEWAY_COUNT as i32)).collect();
-            let mut rng = rand::rng();
-            new_gateways.shuffle(&mut rng);
-            self.gateways = new_gateways;
-        }
-
         if let Some(gateway) = self.gateways.pop() {
             let angle =
                 2.0 * (-std::f64::consts::PI + (std::f64::consts::PI / 20.0) * gateway as f64);

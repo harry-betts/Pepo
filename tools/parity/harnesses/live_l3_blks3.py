@@ -207,6 +207,84 @@ def blks07_banners_skulls_pots_frames(S):
     S.record(bot, "Inventory", mode="final")
 
 
+def blks07_hanging_signs_paintings(S):
+    """BLKS-07 (hanging signs, painting items): a bot places hanging sign items under a stone ceiling (attached=true: the rotation
+    from the yaw), on the side of a stone block (wall hanging sign facing), under a chain and on top of a floor (refused),
+    then edits one with `sign_update`, dyes one (red dye), waxes one (honeycomb) and tries to edit the waxed one again; the
+    sign blocks per tick and the `front_text` of each are compared. Painting items are used on the north wall, the east wall and
+    the floor of a stone block (the floor is refused, the variant is random and not compared, D1): the painting count and the facing
+    of the nearest painting after the placement. Block cells per tick, sound / level_event packets, slots."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Bh", 0.5, 0, 0.5, yaw=0)
+    give(S, bot, "hotbar.0", "oak_hanging_sign 6")
+    give(S, bot, "hotbar.1", "red_dye 4")
+    give(S, bot, "hotbar.2", "honeycomb 4")
+    give(S, bot, "hotbar.3", "painting 6")
+    give(S, bot, "hotbar.4", "chain 2")
+    cells = []
+    # ceiling above the bot's reach at y=2 over cells x = -6, -2, 2; a chain column at x = 6
+    for x in (-6, -2, 2):
+        S.block(x, 2, 4, "stone")
+    S.block(6, 2, 4, "stone")
+    S.block(6, 1, 4, "chain[axis=y]")
+    S.block(10, 0, 4, "stone")
+    S.block(10, 1, 4, "stone")
+    t = 4
+    # hanging sign under the ceiling stone (face 0 = down)
+    for k, x in enumerate((-6, -2, 2, 6)):
+        stand(S, bot, t - 1, x + 0.5, 3.0)
+        S.at(t, lambda T: T.bot(bot).hotbar(0))
+        use_on(S, bot, t + 1, x, 2 if x != 6 else 1, 4, 0)
+        cells.append(S.blk(x, 1, 4) if x != 6 else S.blk(x, 0, 4))
+        t += 4
+    # on the side of a stone block (face 3 = south): wall hanging sign at z = 5
+    stand(S, bot, t - 1, 10.5, 7.0)
+    use_on(S, bot, t + 1, 10, 0, 4, 3)
+    cells.append(S.blk(10, 0, 5))
+    t += 4
+    # on top of a floor stone: refused (hanging signs need a support below / side)
+    use_on(S, bot, t + 1, 10, 1, 4, 1)
+    cells.append(S.blk(10, 2, 4))
+    t += 4
+    # edit, dye, wax, edit again of the first sign
+    SX, SY, SZ = S.abs(-6, 1, 4)
+
+    def edit(T):
+        T.bot(bot).send("sign_update", W().blockpos(SX, SY, SZ).string("h one").string("h two").string("").string("h4").varint(1).bytes())
+    stand(S, bot, t - 1, -6.5, 3.0)
+    S.at(t, edit)
+    S.at(t + 3, lambda T: T.bot(bot).hotbar(1))
+    use_on(S, bot, t + 4, -6, 1, 4, 2, cursor=(0.5, 0.5, 0.5))
+    S.at(t + 7, lambda T: T.bot(bot).hotbar(2))
+    use_on(S, bot, t + 8, -6, 1, 4, 2, cursor=(0.5, 0.5, 0.5))
+    S.at(t + 11, edit)
+    pr = probe(S)
+    S.cmd("data modify entity %s CustomName set from block %d %d %d front_text.messages[0]" % (U(pr), SX, SY, SZ), tick=t + 13)
+    S.record(pr, "CustomName", mode="final")
+    store_color = probe(S)
+    S.cmd("execute store success entity %s AbsorptionAmount float 1 if data block %d %d %d front_text{color:\"red\"}" % (U(store_color), SX, SY, SZ), tick=t + 13)
+    waxed = probe(S)
+    S.cmd("execute store success entity %s AbsorptionAmount float 1 if data block %d %d %d {is_waxed:1b}" % (U(waxed), SX, SY, SZ), tick=t + 13)
+    t += 16
+    # painting items: north wall of the stone block (face 2), east face (face 5), floor (face 1: refused)
+    S.block(-8, 0, 9, "stone")
+    S.block(-8, 1, 9, "stone")
+    S.block(-8, 0, 10, "stone")
+    S.block(-8, 1, 10, "stone")
+    for k, (px, py, pz, face) in enumerate(((-8, 0, 9, 2), (-8, 0, 10, 5), (-8, 1, 10, 1))):
+        stand(S, bot, t - 1, px + 0.5, pz + 3.0)
+        S.at(t, lambda T: T.bot(bot).hotbar(3))
+        use_on(S, bot, t + 1, px, py, pz, face)
+        t += 4
+    cnt = probe(S)
+    cmd_at(S, t + 2, f"execute store result entity {U(cnt)} AbsorptionAmount float 1 if entity @e[type=painting,distance=..40]")
+    fc = probe(S)
+    cmd_at(S, t + 2, f"execute store result entity {U(fc)} AbsorptionAmount float 1 run data get entity @e[type=painting,sort=nearest,limit=1,distance=..40] facing")
+    S.watch(bot, None, *cells, *[f"slot.{n}" for n in range(36, 45)], events=EV, event_ignore=EV_IGN, event_known=EVK)
+    S.record(bot, "Inventory", mode="final")
+
+
 # ------------------------------------------------------------------------------------------------ BLKS-06
 def blks06_dispense_cake_brewing(S):
     """BLKS-06: dispensers on hives (shears on a full beehive: honey level 0 and 3 honeycomb; a glass bottle on a full bee nest: honey
@@ -1079,6 +1157,7 @@ SCENARIOS = [
     ("blks06_dispense_cake_brewing", blks06_dispense_cake_brewing, 424),
     ("blks07_banners_skulls_pots_frames", blks07_banners_skulls_pots_frames, 140),
     ("blks07_shelves", blks07_shelves, 96),
+    ("blks07_hanging_signs_paintings", blks07_hanging_signs_paintings, 90),
     ("blks07_fill_setblock_updates", blks07_fill_setblock_updates, 40),
     ("blks15_block_change_vibrations", blks15_block_change_vibrations, 140),
 ]

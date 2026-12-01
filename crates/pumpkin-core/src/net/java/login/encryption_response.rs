@@ -243,7 +243,14 @@ impl PendingConnection {
                 return Err(AuthError::Banned);
             }
         }
-        for property in profile.properties.load().iter() {
+        // Only the `textures` property is a textures payload (vanilla `Property` names are free-form; other
+        // properties of a session reply are passed on untouched).
+        for property in profile
+            .properties
+            .load()
+            .iter()
+            .filter(|property| &*property.name == "textures")
+        {
             authentication::validate_textures(
                 property,
                 &server

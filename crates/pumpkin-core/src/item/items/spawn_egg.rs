@@ -311,6 +311,12 @@ impl ItemBehaviour for SpawnEggItem {
         if let Some(entity_type) = entity_from_egg(item.item.id) {
             let world = player.world();
 
+            // vanilla `SpawnEggItem.useOn` starts with `EntityType.canSpawn(level)`: hostile types fail on peaceful
+            // before the spawner branch is reached
+            if is_disallowed_in_peaceful(entity_type, &world) {
+                return BlockActionResult::Fail;
+            }
+
             if let Some(block_entity) = player.world().get_block_entity(&location) {
                 if let Some(spawner) = block_entity
                     .as_any()
@@ -332,10 +338,6 @@ impl ItemBehaviour for SpawnEggItem {
                     item.decrement_unless_creative(player.gamemode.load(), 1);
                     return BlockActionResult::Success;
                 }
-            }
-
-            if is_disallowed_in_peaceful(entity_type, &world) {
-                return BlockActionResult::Fail;
             }
 
             let target_state = world.get_block_state(&location);

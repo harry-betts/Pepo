@@ -1093,6 +1093,13 @@ def _compare(vc, pc, instances, show):
                 for k, val in list(d.items()):
                     if isinstance(val, str) and ("chipped_anvil" in val or "damaged_anvil" in val):
                         d[k] = val.replace("chipped_anvil", "anvil").replace("damaged_anvil", "anvil")
+        if name.startswith("grav_") and "_onto_tripwire" in name and ticks >= 20:
+            # D182 (owner approved): the dropped item of a falling block that cannot replace a tripwire has an unseeded random
+            # spawn motion; whether it is still inside the tripwire cell at tick >= 20 decides `powered`. Compared as unpowered.
+            for d in (v, p):
+                for k, val in list(d.items()):
+                    if isinstance(val, str) and "tripwire" in val and "powered=true" in val:
+                        d[k] = val.replace("powered=true", "powered=false")
         if os.environ.get("REDSTONE_DUMP"):
             print(f"  == {name} ticks={ticks}")
             for k in sorted(set(v) | set(p)):

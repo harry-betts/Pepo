@@ -1,16 +1,20 @@
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::attributes::Attributes;
 use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_world::chunk::ChunkHeightmapType;
+use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
-use rand::RngExt;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::control::move_control::Operation;
+use crate::entity::ai::control::{Control, MoveControlTrait};
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::projectile::fireball::FireballEntity;
 use crate::entity::{
@@ -27,7 +31,6 @@ pub struct GhastEntity {
     pub mob_entity: MobEntity,
     pub is_charging: AtomicBool,
     pub explosion_power: AtomicU8,
-    pub wanted_fly_target: Mutex<Option<Vector3<f64>>>,
 }
 
 impl GhastEntity {
@@ -41,7 +44,6 @@ impl GhastEntity {
             mob_entity,
             is_charging: AtomicBool::new(false),
             explosion_power: AtomicU8::new(Self::DEFAULT_EXPLOSION_POWER),
-            wanted_fly_target: Mutex::new(None),
         };
 
         let mob_arc = Arc::new(ghast);
@@ -50,10 +52,13 @@ impl GhastEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             // Priority 5: Random floating around
-            goal_selector.add_goal(
-                5,
-                Box::new(RandomFloatAroundGoal::new(Arc::downgrade(&mob_arc))),
-            );
+            goal_selector.add_goal(5, Box::new(RandomFloatAroundGoal));
+
+            *mob_arc
+                .mob_entity
+                .move_control
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Box::new(GhastMoveControl::new());
 
             // Priority 7: Face target / movement direction
             goal_selector.add_goal(7, Box::new(GhastLookGoal::new()));
@@ -344,111 +349,164 @@ impl Goal for GhastShootFireballGoal {
     }
 }
 
-pub struct RandomFloatAroundGoal {
-    ghast: Weak<GhastEntity>,
+/// Vanilla `Ghast.GhastMoveControl` (non-careful variant): every 2..=6 ticks pushes the velocity towards the wanted position when the
+/// swept box is free, otherwise gives up the move.
+pub struct GhastMoveControl {
+    wanted_x: f64,
+    wanted_y: f64,
+    wanted_z: f64,
+    speed_modifier: f64,
+    operation: Operation,
     float_duration: i32,
 }
 
-impl RandomFloatAroundGoal {
+impl GhastMoveControl {
     #[must_use]
-    pub const fn new(ghast: Weak<GhastEntity>) -> Self {
+    pub const fn new() -> Self {
         Self {
-            ghast,
+            wanted_x: 0.0,
+            wanted_y: 0.0,
+            wanted_z: 0.0,
+            speed_modifier: 0.0,
+            operation: Operation::Wait,
             float_duration: 0,
         }
+    }
+
+    /// Vanilla `canReach` without the `careful` and fluid cases: no block with a collision shape in the path that the moved box does not already contain.
+    fn can_reach(mob: &dyn Mob, travel: Vector3<f64>) -> bool {
+        let entity = &mob.get_mob_entity().living_entity.entity;
+        let start = entity.bounding_box.load();
+        let end = BoundingBox {
+            min: start.min + travel,
+            max: start.max + travel,
+        };
+        let swept = start.expand_towards(travel.x, travel.y, travel.z);
+        let world = entity.world.load();
+        for pos in BlockPos::iterate(swept.min_block_pos(), swept.max_block_pos()) {
+            let state = world.get_block_state(&pos);
+            if state.is_air() || end.intersects(&BoundingBox::from_block(&pos)) {
+                continue;
+            }
+            if state.get_block_collision_shapes_at(&pos).next().is_some() {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+impl Default for GhastMoveControl {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Control for GhastMoveControl {}
+
+impl MoveControlTrait for GhastMoveControl {
+    fn tick(&mut self, mob: &dyn Mob) {
+        if self.operation != Operation::MoveTo {
+            return;
+        }
+        self.float_duration -= 1;
+        if self.float_duration > 0 {
+            return;
+        }
+        self.float_duration += rand::random_range(0..5) + 2;
+        let entity = &mob.get_mob_entity().living_entity.entity;
+        let pos = entity.pos.load();
+        let travel = Vector3::new(
+            self.wanted_x - pos.x,
+            self.wanted_y - pos.y,
+            self.wanted_z - pos.z,
+        );
+        if Self::can_reach(mob, travel) {
+            let speed = mob
+                .get_mob_entity()
+                .living_entity
+                .get_attribute_value(&Attributes::FLYING_SPEED)
+                * 5.0
+                / 3.0;
+            let delta = travel.normalize() * speed;
+            let velocity = entity.velocity.load();
+            entity.velocity.store(velocity + delta);
+        } else {
+            self.operation = Operation::Wait;
+        }
+    }
+
+    fn set_wanted_position(&mut self, x: f64, y: f64, z: f64, speed_modifier: f64) {
+        self.wanted_x = x;
+        self.wanted_y = y;
+        self.wanted_z = z;
+        self.speed_modifier = speed_modifier;
+        self.operation = Operation::MoveTo;
+    }
+
+    fn has_wanted(&self) -> bool {
+        self.operation == Operation::MoveTo
+    }
+
+    fn get_speed_modifier(&self) -> f64 {
+        self.speed_modifier
+    }
+
+    fn get_wanted_position(&self) -> Vector3<f64> {
+        Vector3::new(self.wanted_x, self.wanted_y, self.wanted_z)
+    }
+}
+
+/// Vanilla `Ghast.RandomFloatAroundGoal`: a random point within 16 blocks, pushed downwards when it lies above the ground.
+pub struct RandomFloatAroundGoal;
+
+impl RandomFloatAroundGoal {
+    fn choose_random_position(pos: Vector3<f64>) -> Vector3<f64> {
+        let offset = || f64::from((rand::random::<f32>() * 2.0 - 1.0) * 16.0);
+        Vector3::new(pos.x + offset(), pos.y + offset(), pos.z + offset())
+    }
+
+    fn suitable_fly_to_position(mob: &dyn Mob) -> Vector3<f64> {
+        let entity = &mob.get_mob_entity().living_entity.entity;
+        let pos = entity.pos.load();
+        let target = Self::choose_random_position(pos);
+        let world = entity.world.load();
+        let block = BlockPos::floored_v(target);
+        let height = world.get_heightmap_height(ChunkHeightmapType::MotionBlocking, block.0.x, block.0.z);
+        if height < block.0.y && height > world.min_y {
+            return Vector3::new(target.x, pos.y - (pos.y - target.y).abs(), target.z);
+        }
+        target
     }
 }
 
 impl Goal for RandomFloatAroundGoal {
-    fn can_start(&mut self, _mob: &dyn Mob) -> bool {
-        let Some(ghast) = self.ghast.upgrade() else {
-            return false;
-        };
-        let wanted = *ghast
-            .wanted_fly_target
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        let control = mob
+            .get_mob_entity()
+            .move_control
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        wanted.is_none_or(|target| {
-            let pos = ghast.mob_entity.living_entity.entity.pos.load();
-            let dist_sq = pos.squared_distance_to_vec(&target);
-            !dist_sq.is_nan() && !(1.0..=3600.0).contains(&dist_sq)
-        })
-    }
-
-    fn start(&mut self, _mob: &dyn Mob) {
-        let Some(ghast) = self.ghast.upgrade() else {
-            return;
-        };
-        let pos = ghast.mob_entity.living_entity.entity.pos.load();
-        let new_target = {
-            let mut rng = rand::rng();
-            let target_x = pos.x + (rng.random::<f64>() * 2.0 - 1.0) * 16.0;
-            let target_y = pos.y + (rng.random::<f64>() * 2.0 - 1.0) * 16.0;
-            let target_z = pos.z + (rng.random::<f64>() * 2.0 - 1.0) * 16.0;
-            Vector3::new(target_x, target_y, target_z)
-        };
-        *ghast
-            .wanted_fly_target
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(new_target);
+        if !control.has_wanted() {
+            return true;
+        }
+        let wanted = control.get_wanted_position();
+        let pos = mob.get_mob_entity().living_entity.entity.pos.load();
+        let dist_sq = (wanted - pos).length_squared();
+        !(1.0..=3600.0).contains(&dist_sq)
     }
 
     fn should_continue(&mut self, _mob: &dyn Mob) -> bool {
-        let Some(ghast) = self.ghast.upgrade() else {
-            return false;
-        };
-        let wanted = *ghast
-            .wanted_fly_target
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        wanted.is_some_and(|target| {
-            let pos = ghast.mob_entity.living_entity.entity.pos.load();
-            let dist_sq = pos.squared_distance_to_vec(&target);
-            (1.0..=3600.0).contains(&dist_sq)
-        })
+        false
     }
 
-    fn should_run_every_tick(&self) -> bool {
-        true
-    }
-
-    fn tick(&mut self, _mob: &dyn Mob) {
-        let Some(ghast) = self.ghast.upgrade() else {
-            return;
-        };
-
-        let wanted = *ghast
-            .wanted_fly_target
+    fn start(&mut self, mob: &dyn Mob) {
+        let target = Self::suitable_fly_to_position(mob);
+        mob.get_mob_entity()
+            .move_control
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(target) = wanted else {
-            return;
-        };
-
-        let entity = &ghast.mob_entity.living_entity.entity;
-        let pos = entity.pos.load();
-        self.float_duration -= 1;
-
-        if self.float_duration <= 0 {
-            self.float_duration = rand::random_range(2..=6);
-            let travel = Vector3::new(target.x - pos.x, target.y - pos.y, target.z - pos.z);
-            let dist = travel.length();
-            if dist > 0.001 {
-                let move_scale = GhastEntity::FLYING_SPEED * 5.0 / 3.0; // 0.1
-                let norm = travel.normalize();
-                let delta = Vector3::new(
-                    norm.x * move_scale,
-                    norm.y * move_scale,
-                    norm.z * move_scale,
-                );
-                let current_vel = entity.velocity.load();
-                entity.velocity.store(Vector3::new(
-                    current_vel.x + delta.x,
-                    current_vel.y + delta.y,
-                    current_vel.z + delta.z,
-                ));
-            }
-        }
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .set_wanted_position(target.x, target.y, target.z, 1.0);
     }
 
     fn controls(&self) -> Controls {
