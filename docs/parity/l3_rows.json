@@ -1,6 +1,7 @@
 {
  "_doc": "Rows whose FULL AREA_CATALOG scope was verified (2026-11-22) against what the naming scenarios compare; read by tools/parity/raise_l3.py. A row is listed only if the description is covered by a full-trace (l2_* / live_l2_*) scenario; rows that need more coverage are in docs/parity/L3_BLOCKERS.md. Scenarios that mask random draws or oracle jitter do so with markers that cite DEVIATIONS.md ids (D1, D58, ...), which raise_l3.py enforces.",
  "rows": {
+  "DATA-07": "verified 2026-12-01: biome registry entries incl. effects/attributes (registry_sync 432 entries, l2_conn registry_data), biome tags + snow_golem_melts per biome (data07_biome_tags_and_snow_golems), fillbiome packets and queries",
   "MOB-01a": "verified 2026-11-22",
   "MOB-01c": "verified 2026-11-22",
   "MOB-01e": "verified 2026-11-22",
