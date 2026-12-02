@@ -9,6 +9,7 @@ use crate::entity::decoration::painting::PaintingEntity;
 use crate::entity::player::Player;
 use crate::item::{ItemBehaviour, ItemMetadata};
 use crate::server::Server;
+use crate::world::game_event::GameEventContext;
 use pumpkin_data::data_component_impl::PaintingVariantImpl;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::game_event::GameEvent;
@@ -89,7 +90,15 @@ impl ItemBehaviour for HangingEntityItem {
                 SoundCategory::Blocks,
                 &spawn_pos,
             );
-            world.emit_game_event(GameEvent::EntityPlace.name(), spawn_pos);
+            // vanilla `HangingEntityItem.useOn`: `level.gameEvent(player, GameEvent.ENTITY_PLACE, ...)` carries the player
+            // (a sneaking player is ignored by sculk sensors)
+            world.emit_game_event_with_context(
+                GameEvent::EntityPlace.name(),
+                spawn_pos,
+                &GameEventContext {
+                    source_entity: Some(player),
+                },
+            );
             world.spawn_entity(painting);
         } else {
             if !world.is_in_build_limit(target_pos) {
@@ -125,7 +134,13 @@ impl ItemBehaviour for HangingEntityItem {
             let sound = frame.get_place_sound();
             let frame_arc = Arc::new(frame);
             world.play_sound(sound, SoundCategory::Blocks, &frame_pos);
-            world.emit_game_event(GameEvent::EntityPlace.name(), frame_pos);
+            world.emit_game_event_with_context(
+                GameEvent::EntityPlace.name(),
+                frame_pos,
+                &GameEventContext {
+                    source_entity: Some(player),
+                },
+            );
             world.spawn_entity(frame_arc);
         }
         item.decrement_unless_creative(player.gamemode.load(), 1);

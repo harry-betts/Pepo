@@ -427,6 +427,8 @@
   "MOB-25d": "verified 2026-11-30 (mobs agent): sniffer dig cycle as a statistical structure check: state transition set, fixed dwell times, seed drops on both servers (live_l3_mobs_j.mob25d_sniffer_dig_cycle); Rust fix: Scenting state and one-tick IDLING gaps between behaviors",
   "MOB-27a": "verified 2026-11-30 (mobs agent): spawner delay 1 / chance 100 preset in level.dat on both servers: one trader plus two llamas (live_l3_mobs_j2.mob27a_trader_spawn_timing), invisibility drink and despawn (live_mobs_more)",
   "MOB-15c": "verified 2026-12-02: live_l3_mobs_k mob15b_hurt_resin, mob15c_dormant_heart_no_resin, mob15c_heart_comparator cover resin generation; random resin faces D1",
-  "MOB-15d": "verified 2026-12-02: live_l3_mobs_k mob15d_* (night spawn matrix, spawn conditions, creative, peaceful, monsters off, day removal) cover the spawn rules; random spawn position D1"
+  "MOB-15d": "verified 2026-12-02: live_l3_mobs_k mob15d_* (night spawn matrix, spawn conditions, creative, peaceful, monsters off, day removal) cover the spawn rules; random spawn position D1",
+  "CONN-04": "verified 2026-12-02: join sequence scope read against conn04_join_digests (digest of every fixed-content join packet + order, D194-D196 approved), conn04_join_raw/conn06_chunk_view (raw order, teleport/confirm, chunk send order D48), live_conn join scenarios",
+  "CONN-05": "verified 2026-12-02: keep-alive answered/silent (counts + timeout text), wrong keep-alive id, kick/reconnect, duplicate login kick, default kick packets by state (l2_conn, live_conn, live_l3_conn3); shutdown messages are in SRVC-08 l2_srvc_cfg"
  }
 }

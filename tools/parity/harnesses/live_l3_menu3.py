@@ -127,7 +127,9 @@ def menu08_jigsaw_structure(S):
     sb(a, 16, (4, 0, 3), 0, 2, "pump:t2", (0, 0, 0), (0, 0, 0), 0, 0, "", 1.0, 0, 0)            # CORNER mode
     S.watch(a, None, events=("block_entity_data", "system_chat"), event_ignore=("state",),
             event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
-                         ("at tick 1: block_entity_data", "D198: Pumpkin's setup block entity packet arrives in tick 1, vanilla's in tick 0")])
+                         ("at tick 1: block_entity_data", "D198: Pumpkin's setup block entity packet arrives in tick 1, vanilla's in tick 0"),
+                         ("chat.type.advancement.task", "D46: shared-run noise: the advancement of ANOTHER scenario's bot is broadcast to every player (timing differs per server, not related to the edit packets)"),
+                         ("multiplayer.player.left", "D46: shared-run noise: another scenario's bot leaving is broadcast to every player")])
     for p in ((0, 0, 3), (2, 0, 3), (4, 0, 3)):
         S.watch(a, None, S.blk(*p), mode="final")
 

@@ -228,7 +228,7 @@ def run_side(lab, perf, kind, base, keys):
     return r
 
 
-DOCUMENTED = {}
+DOCUMENTED = {"signed_command": "D249: signed command arguments are not relayed as signed chat"}
 
 
 def conn09_signed_chat_matrix():
