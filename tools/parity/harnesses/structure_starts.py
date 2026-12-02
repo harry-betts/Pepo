@@ -56,6 +56,15 @@ def compare_pieces(work, seed, dim, corpus, limit=20):
     """STRUCTURE_PIECES=1: per start, compare piece count and the box of every piece by index (vanilla `StructuresOracle` piece
     trace vs `pumpkin-parity structures` piece trace); print the first differing piece of each start as NOTE lines."""
     vp, pp = work / "pieces.out", work / "pumpkin_pieces.out"
+    at = os.environ.get("STRUCTURE_PIECES_AT")        # "x,z;x,z": trace only these start chunks (cheap vanilla run, own cache files)
+    if at and os.environ.get("STRUCTURE_PIECES_SEED") not in (None, str(seed)):
+        return 0
+    if at:
+        keep = {tuple(int(v) for v in c.split(",")) for c in at.split(";") if c}
+        tag = "_".join(f"{x}_{z}" for x, z in sorted(keep))
+        sub = work / f"corpus_at_{tag}.txt"
+        sub.write_text("".join(f"{dim} {x} {z}\n" for x, z in sorted(keep)))
+        corpus, vp, pp = sub, work / f"pieces_at_{tag}.out", work / f"pumpkin_pieces_at_{tag}.out"
     if not vp.exists():
         tmp = work / "starts.tmp"
         classes = lab.build_oracle("StructuresOracle")

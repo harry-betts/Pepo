@@ -2706,33 +2706,30 @@ impl Entity {
             }
         }
 
-        // Vanilla `collideWithShapes`: Y is resolved first, then each horizontal axis (Z first when |x| < |z|)
-        // with the box shifted by what was already resolved.
         let mut horizontal_collision = false;
-        let mut moved = bounding_box.shift(Vector3::new(0.0, adjusted_movement.y, 0.0));
-        let z_first = movement.x.abs() < movement.z.abs();
-        let horizontal_axes = if z_first {
-            [Axis::Z, Axis::X]
-        } else {
-            [Axis::X, Axis::Z]
-        };
-        for axis in horizontal_axes {
-            let wanted = movement.get_axis(axis);
-            if wanted == 0.0 {
+
+        for axis in Axis::horizontal() {
+            if movement.get_axis(axis) == 0.0 {
                 continue;
             }
-            let mut amount = wanted;
+
+            let mut max_time = 1.0;
+
             for inert_box in &collisions {
-                amount = Self::collide_axis(&moved, inert_box, axis, amount);
+                if let Some(collision_time) = bounding_box.calculate_collision_time(
+                    inert_box,
+                    adjusted_movement,
+                    axis,
+                    max_time,
+                ) {
+                    max_time = collision_time;
+                }
             }
-            adjusted_movement.set_axis(axis, amount);
-            if amount != wanted {
+
+            if max_time != 1.0 {
+                let changed_component = adjusted_movement.get_axis(axis) * max_time;
+                adjusted_movement.set_axis(axis, changed_component);
                 horizontal_collision = true;
-            }
-            if amount != 0.0 {
-                let mut shift = Vector3::new(0.0, 0.0, 0.0);
-                shift.set_axis(axis, amount);
-                moved = moved.shift(shift);
             }
         }
 

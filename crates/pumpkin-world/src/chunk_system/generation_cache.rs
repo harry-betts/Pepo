@@ -332,14 +332,10 @@ impl GenerationCache for Cache {
             return;
         }
         match &mut self.chunks[(dx * self.size + dz) as usize] {
-            Chunk::Level(data) => {
-                data.set_block_absolute_y(
-                    (pos.x & 15) as usize,
-                    pos.y,
-                    (pos.z & 15) as usize,
-                    block_state.id,
-                );
-            }
+            // Vanilla wraps an already-full neighbour in `ImposterProtoChunk(levelChunk, allowWrites = false)`
+            // (`ChunkStatusTasks`), whose `setBlockState` returns null without writing: features that reach into
+            // a finished (e.g. old-terrain) chunk are cut off at its border and never change it.
+            Chunk::Level(_) => {}
             Chunk::Proto(data) => {
                 data.set_block_state(pos.x, pos.y, pos.z, block_state);
             }
