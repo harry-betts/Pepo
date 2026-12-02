@@ -12,7 +12,6 @@ use pumpkin_world::{
     tick::TickPriority,
     world::{BlockAccessor, BlockFlags},
 };
-use rand::RngExt;
 
 use super::chorus_plant;
 use crate::{

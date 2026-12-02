@@ -471,6 +471,30 @@ def written_book_edit(S):
     S.watch(bot, None, "slot.36", events=("container_set_slot",), event_ignore=("state",))
 
 
+def written_book_edit_offhand(S):
+    """ITMS-05: `edit_book` names its slot (vanilla `handleEditBook`: hotbar 0..8 or 40 = off hand). A book and quill in
+    the off hand is edited (slot 40) and signed; a packet for slot 20 (not hotbar, not off hand) is ignored."""
+    S.rules(**RULES)
+    bot = S.bot("Wo", 0.5, 0, 0.5)
+    give(S, bot, "weapon.offhand", "writable_book")
+
+    def edit(T, slot, pages, title=None):
+        from proto import W
+        w = W().varint(slot).varint(len(pages))
+        for pg in pages:
+            w.string(pg)
+        w.bool(title is not None)
+        if title is not None:
+            w.string(title)
+        T.bot(bot).send("edit_book", w.bytes())
+
+    S.at(3, lambda T: edit(T, 40, ["Left", "Hand"]))
+    S.at(5, lambda T: edit(T, 20, ["Ignored"]))
+    S.at(7, lambda T: edit(T, 40, ["Left", "Hand", "Signed"], "Southpaw"))
+    S.record(bot, "Inventory")
+    S.watch(bot, None, "slot.45", "slot.36", events=("container_set_slot",), event_ignore=("state",))
+
+
 SCENARIOS = [
     ("inv_pickup_place", inv_pickup_place, 14),
     ("inv_quick_move", inv_quick_move, 14),
@@ -492,6 +516,7 @@ SCENARIOS = [
     ("container_click_stale", container_click_stale, 16),
     ("equipment_broadcast", equipment_broadcast, 18),
     ("written_book_edit", written_book_edit, 14),
+    ("written_book_edit_offhand", written_book_edit_offhand, 14),
 ]
 
 

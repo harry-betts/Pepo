@@ -1390,7 +1390,7 @@ impl GenerationSchedule {
             {
                 self.last_memstat = std::time::Instant::now();
                 let (mut lvl, mut proto, mut none, mut pb) = (0usize, 0usize, 0usize, 0usize);
-                let (mut aq, mut hc, mut st, mut sr, mut lt) = (0usize, 0usize, 0usize, 0usize, 0usize);
+                let (mut aq, mut hc, mut st, mut sr) = (0usize, 0usize, 0usize, 0usize);
                 let mut stages = std::collections::BTreeMap::new();
                 for h in self.chunk_map.values() {
                     match &h.chunk {
@@ -1402,7 +1402,6 @@ impl GenerationSchedule {
                             hc += p.surface_height_cache.capacity() * 16;
                             st += p.structure_starts.capacity() * 200;
                             sr += p.structure_references.capacity() * 40;
-                            lt += 0;
                             *stages.entry(p.stage_id()).or_insert(0usize) += 1;
                         }
                         None => none += 1,

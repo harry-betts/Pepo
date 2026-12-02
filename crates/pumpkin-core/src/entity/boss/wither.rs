@@ -20,7 +20,6 @@ use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::{
     Difficulty,
     math::{position::BlockPos, vector3::Vector3},
-    text::TextComponent,
 };
 use pumpkin_world::world::BlockFlags;
 
