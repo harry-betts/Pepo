@@ -149,6 +149,26 @@ def mob12c_dragon_death_xp_later_kill(S):
     S.watch(bot, "experience_orb#1", "present", mode="ever")
 
 
+def mob12c_dragon_death_advancement_stat(S):
+    """MOB-12c: the killing `player_attack` hit of a bot (vanilla `LivingEntity.die` -> `awardKillScore`, `CriteriaTriggers.PLAYER_KILLED_ENTITY`)
+    grants `minecraft:end/kill_dragon` and counts the `minecraft.killed:minecraft.ender_dragon` statistic. Two probe husks receive the advancement state (0/1,
+    read back with the `advancements` selector at tick 390) and the scoreboard value of the kill criterion (`final`)."""
+    S.rules(difficulty="normal", time=18121)
+    S.near_any = True
+    bot = S.bot("Dk", 0.5, 0, 0.5, gamemode="creative")
+    S.cmd("scoreboard objectives add parity_kd minecraft.killed:minecraft.ender_dragon", tick=1)
+    S.cmd(f"{END}tp {{bot:Dk}} 0.5 100 0.5", tick=3)
+    p1 = probe(S, 4)
+    p2 = probe(S, 5)
+    S.cmd(f"{END}data merge entity {DRAGON} {{DragonPhase:10}}", tick=90)
+    S.cmd(f"{END}tp {DRAGON} 0.5 100.0 0.5", tick=91)
+    S.cmd(f"{END}damage {DRAGON} 1000 minecraft:player_attack by {{bot:Dk}}", tick=100)
+    store(S, p1, "execute if entity @a[advancements={minecraft:end/kill_dragon=true}]", 390)
+    store(S, p2, "scoreboard players get Dk parity_kd", 390)
+    S.record(p1, "AbsorptionAmount", mode="final")
+    S.record(p2, "AbsorptionAmount", mode="final")
+
+
 SCENARIOS = [
     ("mob10a_ghast_descend_target_stat", mob10a_ghast_descend_target_stat, 400),
     ("mob10d_breeze_deflects_projectiles", mob10d_breeze_deflects_projectiles, 60),
@@ -156,6 +176,7 @@ SCENARIOS = [
     ("mob12a_sitting_scan_player_far", mob12a_sitting_scan_player_far, 700),
     ("mob12c_dragon_death_gateway", mob12c_dragon_death_gateway, 420),
     ("mob12c_dragon_death_xp_later_kill", mob12c_dragon_death_xp_later_kill, 1520),
+    ("mob12c_dragon_death_advancement_stat", mob12c_dragon_death_advancement_stat, 420),
 ]
 
 
