@@ -5236,6 +5236,22 @@ impl EntityBase for LivingEntity {
                 {
                     self.play_consume_sound(caller, item, false);
                 }
+                // Vanilla `Consumable.onConsume`: the ITEM_USED stat and the CONSUME_ITEM trigger run before the
+                // consume effects (so before e.g. an effects_changed grant), the game event after them.
+                if let Some(player) = caller.get_player() {
+                    if item.get_data_component::<ConsumableImpl>().is_some() {
+                        player.increment_stat(
+                            pumpkin_data::statistic::StatisticCategory::Used,
+                            i32::from(item.item.id),
+                            1,
+                        );
+                    }
+                    player.trigger_advancement(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::ConsumeItem {
+                            item_id: format!("minecraft:{}", item.item.registry_key),
+                        },
+                    );
+                }
                 self.apply_consumable_effects(caller, item);
 
                 // Handle potion consumption
@@ -5286,21 +5302,24 @@ impl EntityBase for LivingEntity {
                     }
                 }
 
-                if let Some(player) = caller.get_player() {
-                    // vanilla `Consumable.onConsume`: a finished consumable counts as a use of the item
-                    if item.get_data_component::<ConsumableImpl>().is_some() {
-                        player.increment_stat(
-                            pumpkin_data::statistic::StatisticCategory::Used,
-                            i32::from(item.item.id),
-                            1,
-                        );
-                    }
-                    player.trigger_advancement(
-                        crate::entity::player::advancement::trigger::AdvancementTrigger::ConsumeItem {
-                            item_id: format!("minecraft:{}", item.item.registry_key),
+                // Vanilla `Consumable.onConsume` tail: `gameEvent(DRINK)` for the drink animation, `EAT` otherwise
+                // (vibration for sculk sensors), emitted with the consumer as source before the stack is consumed.
+                if let Some(consumable) = item.get_data_component::<ConsumableImpl>() {
+                    let event = if consumable.animation == ConsumeAnimation::Drink {
+                        pumpkin_data::game_event::GameEvent::Drink
+                    } else {
+                        pumpkin_data::game_event::GameEvent::Eat
+                    };
+                    self.entity.world.load().emit_game_event_with_context(
+                        event.name(),
+                        self.entity.pos.load(),
+                        &crate::world::game_event::GameEventContext {
+                            source_entity: Some(caller),
                         },
                     );
+                }
 
+                if let Some(player) = caller.get_player() {
                     // Vanilla `ItemStack.finishUsingItem`: consume one, then apply `use_remainder`.
                     let finish_using = |mut stack: ItemStack| {
                         let stack_count_before_using = stack.item_count;

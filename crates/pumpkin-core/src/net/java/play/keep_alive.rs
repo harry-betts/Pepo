@@ -19,16 +19,9 @@ impl JavaClient {
                 Ordering::Relaxed,
             );
             self.wait_for_keep_alive.store(false, Ordering::Relaxed);
-        } else if keep_alive.keep_alive_id == self.keep_alive_id.load() {
-            let ping = self.last_keep_alive_time.load().elapsed().as_millis() as u32;
-            player.ping.store(
-                (player.ping.load(Ordering::Relaxed) * 3 + ping) / 4,
-                Ordering::Relaxed,
-            );
-            self.wait_for_keep_alive.store(false, Ordering::Relaxed);
         } else {
             // Vanilla `ServerCommonPacketListenerImpl.handleKeepAlive`: a keep alive that is not the pending
-            // challenge disconnects with the timeout message.
+            // challenge (including a second answer to one already answered) disconnects with the timeout message.
             debug!(
                 "Unexpected keep alive id {} from player {}, disconnecting",
                 keep_alive.keep_alive_id, player.gameprofile.name

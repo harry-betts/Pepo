@@ -273,7 +273,8 @@ impl MoveControlTrait for PhantomMoveControl {
         let prev = entity.yaw.load();
         let angle = tdz.atan2(tdx) as f32;
         let a = wrap_degrees(prev + 90.0);
-        let b = wrap_degrees(angle.to_degrees());
+        // vanilla `angle * 57.295776F` (not the rounder `f32::to_degrees` constant)
+        let b = wrap_degrees(angle * 57.295_776_f32);
         let yaw = approach_degrees(a, b, Self::MAX_TURN) - 90.0;
         entity.yaw.store(yaw);
         entity.body_yaw.store(yaw);
@@ -287,7 +288,8 @@ impl MoveControlTrait for PhantomMoveControl {
             approach(self.speed, Self::TURN_SPEED, 0.025)
         };
 
-        let x_rot = -((-tdy).atan2(sd) as f32).to_degrees();
+        // vanilla `(float) -(Mth.atan2(-dy, sd) * 57.2957763671875)` computed in double
+        let x_rot = (-((-tdy).atan2(sd) * 57.295_776_367_187_5)) as f32;
         entity.pitch.store(x_rot);
         let move_angle = (yaw + 90.0).to_radians();
         let speed = f64::from(self.speed);

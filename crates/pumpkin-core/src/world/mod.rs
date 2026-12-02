@@ -450,7 +450,7 @@ impl World {
         let poi_chunk_receiver = level.chunk_listener.add_global_chunk_listener();
         let dragon_fight = (dimension.minecraft_name == Dimension::THE_END.minecraft_name)
             .then(|| std::sync::Mutex::new(dragon_fight::DragonFight::new_with_seed(
-                level.seed.0 as u64,
+                level.seed.0,
                 pumpkin_util::math::position::BlockPos::new(0, 0, 0),
             )));
 

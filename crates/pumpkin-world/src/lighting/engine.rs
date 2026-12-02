@@ -398,15 +398,14 @@ impl<P: LightProvider> LightPropagator<P> {
                 };
 
                 // vanilla getLightDampeningInto: stairs / slabs / ... block the step when the faces they show cover the cell face
-                if source_uses_shape
+                if (source_uses_shape
                     || (neighbor_state_id != BlockStateId::AIR
                         && LightEngine::uses_shape_for_light_occlusion(
                             neighbor_state_id.to_state(),
-                        ))
+                        )))
+                    && merged_face_occludes(source_state, neighbor_state_id.to_state(), dir)
                 {
-                    if merged_face_occludes(source_state, neighbor_state_id.to_state(), dir) {
-                        opacity = 16;
-                    }
+                    opacity = 16;
                 }
 
                 let new_level = P::propagate_level(current_light, opacity, dir);

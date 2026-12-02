@@ -302,6 +302,8 @@ pub trait AbstractHorse: Animal + AgeableMob {
             f64::from(generate_speed(|| 1.0) as f32),
         );
         baby.set_max_health(health as f32);
+        // vanilla `AttributeInstance.setBaseValue(double)`: the base keeps its full double precision
+        baby.set_attribute_base(&Attributes::MAX_HEALTH, health);
         baby.set_attribute_base(&Attributes::JUMP_STRENGTH, jump);
         baby.set_attribute_base(&Attributes::MOVEMENT_SPEED, speed);
     }

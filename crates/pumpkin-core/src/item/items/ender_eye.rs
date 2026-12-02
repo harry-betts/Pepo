@@ -112,6 +112,15 @@ impl ItemBehaviour for EnderEyeItem {
         );
         eye.signal_to(target_vec);
 
+        // vanilla `EnderEyeItem.use`: `gameEvent(PROJECTILE_SHOOT, eye.position(), Context.of(player))` before the spawn
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::ProjectileShoot.name(),
+            spawn_pos,
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(player),
+            },
+        );
+
         world.spawn_entity(eye);
 
         let sound_pitch = 0.33f32 + rand::random::<f32>() * (0.5 - 0.33);
