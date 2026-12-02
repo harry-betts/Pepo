@@ -3,7 +3,15 @@ use super::*;
 
 impl JavaClient {
     pub fn handle_edit_book(&self, player: &Player, packet: &SEditBook<'_>) {
-        let held_stack = player.inventory().held_item();
+        use pumpkin_inventory::inventory::Inventory as _;
+        // vanilla `handleEditBook`: the packet names the slot (hotbar 0..=8 or the off hand, 40); anything else is ignored
+        let slot = packet.slot.0;
+        let slot_index = if (0..=8).contains(&slot) || slot == 40 {
+            slot as usize
+        } else {
+            return;
+        };
+        let held_stack = player.inventory().get_stack(slot_index);
         if held_stack.item.id != Item::WRITABLE_BOOK.id {
             return;
         }
@@ -11,7 +19,7 @@ impl JavaClient {
         let mut pages: Vec<String> = packet.pages.iter().map(|p| (*p).to_string()).collect();
         let mut title = packet.title.map(std::string::ToString::to_string);
         let signing = title.is_some();
-        let slot = player.inventory().get_selected_slot() as u32;
+        let slot = slot_index as u32;
 
         if let Some(player_arc) = player.world().get_player_by_uuid(player.gameprofile.id)
             && let Some(server) = player.world().server.upgrade()
@@ -34,7 +42,17 @@ impl JavaClient {
         }
 
         if let Some(title) = title {
-            let mut written_book = ItemStack::new(1, &Item::WRITTEN_BOOK);
+            // vanilla `signBook`: `transmuteCopy(WRITTEN_BOOK)` keeps the count and every other component
+            let mut written_book = ItemStack::new(held_stack.item_count, &Item::WRITTEN_BOOK);
+            written_book.patch = held_stack
+                .patch
+                .iter()
+                .filter(|(component, _)| {
+                    *component != DataComponent::WritableBookContent
+                        && *component != DataComponent::WrittenBookContent
+                })
+                .map(|(component, value)| (*component, value.clone()))
+                .collect();
             let content = WrittenBookContentImpl {
                 title,
                 author: player.gameprofile.name.clone(),
@@ -46,7 +64,7 @@ impl JavaClient {
             written_book
                 .patch
                 .push((DataComponent::WrittenBookContent, Some(content.to_dyn())));
-            player.inventory().set_held_item(written_book);
+            player.inventory().set_stack(slot_index, written_book);
         } else {
             let mut writable_book = held_stack;
             let content = WritableBookContentImpl { pages };
@@ -56,7 +74,7 @@ impl JavaClient {
             writable_book
                 .patch
                 .push((DataComponent::WritableBookContent, Some(content.to_dyn())));
-            player.inventory().set_held_item(writable_book);
+            player.inventory().set_stack(slot_index, writable_book);
         }
     }
 }

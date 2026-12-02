@@ -4,7 +4,6 @@ use pumpkin_data::{Block, BlockDirection, BlockStateId, tag, tag::Taggable};
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::{BlockAccessor, BlockFlags};
-use rand::RngExt;
 
 use crate::block::blocks::plant::crop::{get_available_moisture, has_sufficient_light};
 use crate::block::{
