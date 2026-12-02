@@ -472,6 +472,47 @@ def dimn04_bed_explodes_in_nether(S):
             events=("explode", "system_chat", "sound"), event_ignore=("blocks",))
 
 
+def _bed_explodes(S, tag, dim, color, time):
+    """Shared body of the BLKS-07 bed colour / dimension scenarios: a `<color>_bed` in the given dimension is used by a bot with
+    resistance IV (flat stone platform at y=60 around the bed)."""
+    S.rules(**{**RULES, "time": time, "fire_damage": False})
+    S.near_any = True
+    bot = S.bot(tag, 0.5, 0, 0.5)
+    nx, nz = nether_xz(S, 0.0, 0.0)
+    pre = NETHER if dim == "nether" else END
+    if dim == "nether":
+        nether_arena(S, nx, nz)
+    else:
+        S.setup.append(f"{pre}forceload add {nx - 8} {nz - 8} {nx + 8} {nz + 8}")
+        for t in (3, 8):
+            S.cmd(f"{pre}fill {nx - 8} 60 {nz - 8} {nx + 8} 60 {nz + 8} stone", tick=t)
+            S.cmd(f"{pre}fill {nx - 8} 61 {nz - 8} {nx + 8} 70 {nz + 8} air", tick=t)
+    S.cmd(f"{pre}setblock {nx + 2} 61 {nz} minecraft:{color}_bed[part=foot,facing=east]", tick=9)
+    S.cmd(f"{pre}setblock {nx + 3} 61 {nz} minecraft:{color}_bed[part=head,facing=east]", tick=9)
+    S.cmd("effect give {bot:%s} resistance 99 3 true" % tag, tick=1)
+    S.cmd(f"{pre}tp {{bot:{tag}}} {nx + 0.5} 61 {nz + 0.5}", tick=11)
+    S.at(14, lambda T: T.bot(bot).use_item_on(nx + 3, 61, nz, face=1, cursor=(0.5, 0.5, 0.5)))
+    S.record(bot, "Health", "Dimension")
+    S.watch(bot, None, "block.%d,%d,%d" % (nx + 3, 61, nz), "block.%d,%d,%d" % (nx + 2, 61, nz), "health", mode="final",
+            events=("explode", "system_chat", "sound"), event_ignore=("blocks",))
+
+
+def dimn05_bed_explodes_in_end(S):
+    """BLKS-07 / DIMN-05: a red bed used in the End explodes like in the Nether (`bed_rule`): bed cells, Health, the explode packet
+    (block list ignored), the bed message and sounds."""
+    _bed_explodes(S, "Pf", "end", "red", 18106)
+
+
+def dimn05_blue_bed_explodes_in_nether(S):
+    """BLKS-07: bed colours: a blue bed in the Nether (colour comes from the block, not a block entity field) explodes the same."""
+    _bed_explodes(S, "Pg", "nether", "blue", 18107)
+
+
+def dimn05_black_bed_explodes_in_end(S):
+    """BLKS-07: a black bed in the End."""
+    _bed_explodes(S, "Ph", "end", "black", 18108)
+
+
 BOUNDARY_RACE = "D58: command/scheduled-tick race at the exact delay tick: the probe is submitted in real time at the boundary tick, so whether the 10/30-tick spread has run yet flips between runs (r3 identical, r4 one bit)"
 
 
@@ -619,6 +660,9 @@ SCENARIOS = [
     ("dimn02_dragon_kill_exit_portal_gateway_egg", dimn02_dragon_kill_exit_portal_gateway_egg, 160),
     ("dimn04_respawn_anchor_nether", dimn04_respawn_anchor_nether, 40),
     ("dimn04_bed_explodes_in_nether", dimn04_bed_explodes_in_nether, 30),
+    ("dimn05_bed_explodes_in_end", dimn05_bed_explodes_in_end, 30),
+    ("dimn05_blue_bed_explodes_in_nether", dimn05_blue_bed_explodes_in_nether, 30),
+    ("dimn05_black_bed_explodes_in_end", dimn05_black_bed_explodes_in_end, 30),
     ("dimn05_lava_flow_delay", dimn05_lava_flow_delay, 48),
     ("dimn05_dimension_attribute_probes", dimn05_dimension_attribute_probes, 45),
     ("dimn06_bed_spawn_set_and_lost", dimn06_bed_spawn_set_and_lost, 26),

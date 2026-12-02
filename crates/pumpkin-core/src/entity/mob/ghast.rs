@@ -7,7 +7,6 @@ use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
-use pumpkin_world::chunk::ChunkHeightmapType;
 use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
@@ -457,7 +456,7 @@ impl MoveControlTrait for GhastMoveControl {
     }
 }
 
-/// Vanilla `Ghast.RandomFloatAroundGoal`: a random point within 16 blocks, pushed downwards when it lies above the ground.
+/// Vanilla `Ghast.RandomFloatAroundGoal`: a random point within 16 blocks.
 pub struct RandomFloatAroundGoal;
 
 impl RandomFloatAroundGoal {
@@ -466,17 +465,10 @@ impl RandomFloatAroundGoal {
         Vector3::new(pos.x + offset(), pos.y + offset(), pos.z + offset())
     }
 
+    /// Vanilla `getSuitableFlyToPosition(mob, 0)`: the first random point is good (`isGoodTarget` is true for distance 0, and no ghast has a
+    /// home), so nothing pushes it towards the ground; the heightmap fallback only runs when all 64 attempts fail.
     fn suitable_fly_to_position(mob: &dyn Mob) -> Vector3<f64> {
-        let entity = &mob.get_mob_entity().living_entity.entity;
-        let pos = entity.pos.load();
-        let target = Self::choose_random_position(pos);
-        let world = entity.world.load();
-        let block = BlockPos::floored_v(target);
-        let height = world.get_heightmap_height(ChunkHeightmapType::MotionBlocking, block.0.x, block.0.z);
-        if height < block.0.y && height > world.min_y {
-            return Vector3::new(target.x, pos.y - (pos.y - target.y).abs(), target.z);
-        }
-        target
+        Self::choose_random_position(mob.get_mob_entity().living_entity.entity.pos.load())
     }
 }
 

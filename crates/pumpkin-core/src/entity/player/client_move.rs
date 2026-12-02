@@ -268,6 +268,13 @@ impl Player {
 
         // Vanilla `handleMovePlayer`: "moved too quickly" and a move into a block it was not in before are
         // refused with a teleport back to the last accepted position.
+        // Vanilla `shouldCheckPlayerMovement` gates only the "moved too quickly" test: the `player_movement_check` rule,
+        // and for a gliding player also the `elytra_movement_check` rule. The new-collision test always runs.
+        let check_movement = {
+            let level_info = server.level_info.load();
+            level_info.game_rules.player_movement_check
+                && (!entity.is_fall_flying() || level_info.game_rules.elytra_movement_check)
+        };
         if let Some(pos) = target
             && pos != last_pos
             && !self.is_spectator()
@@ -278,7 +285,8 @@ impl Player {
             // Vanilla only runs the speed check while the tick rate manager runs normally (not while frozen). Packets
             // are handled when they arrive here, not in the tick, so `runs_normally` is stale right after a step:
             // a frozen server never checks.
-            let too_quick = !server.tick_rate_manager.is_frozen_or_stepped() && moved_sq - known_sq > limit;
+            let too_quick = check_movement
+                && !server.tick_rate_manager.is_frozen_or_stepped() && moved_sq - known_sq > limit;
             if too_quick || self.moves_into_new_collision(last_pos, pos) {
                 self.reject_client_move();
                 return ClientMoveOutcome::Rejected;
