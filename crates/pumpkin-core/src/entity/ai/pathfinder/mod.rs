@@ -849,9 +849,7 @@ impl PathNavigation {
             self.has_pending_path = false;
             if let Some(goal) = self.current_goal {
                 // Vanilla moveTo(Path): an equivalent route keeps the installed path and its progress.
-                let dbg = self.create_path(entity, goal.destination, goal.reach);
-                if std::env::var_os("PATHDBG").is_some() { eprintln!("PATHDBG dest={:?} reach={} pos={:?} below={} path={:?}", goal.destination, goal.reach, entity.entity.pos.load(), self.can_path_to_targets_below_surface, dbg.as_ref().map(|p| (p.get_node_count(), p.can_reach(), p.get_dist_to_target(), p.get_target()))); }
-                match dbg {
+                match self.create_path(entity, goal.destination, goal.reach) {
                     Some(path) if path.same_as(self.path.as_ref()) => {}
                     path => self.path = path,
                 }

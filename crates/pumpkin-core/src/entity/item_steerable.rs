@@ -27,8 +27,7 @@ impl ItemBasedSteering {
             self.boosting.store(true, Ordering::Relaxed);
             self.boost_time.store(0, Ordering::Relaxed);
             let random_range = Self::MAX_BOOST_TIME - Self::MIN_BOOST_TIME + 1;
-            let random_time =
-                (rand::random::<u32>() as i32).abs() % random_range + Self::MIN_BOOST_TIME;
+            let random_time = (rand::random::<u32>() % random_range as u32) as i32 + Self::MIN_BOOST_TIME;
             self.boost_time_total.store(random_time, Ordering::Relaxed);
             true
         }

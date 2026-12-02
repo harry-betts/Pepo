@@ -8,7 +8,6 @@ use pumpkin_data::{
 };
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::{Difficulty, GameMode, math::vector3::Vector3};
-use rand::RngExt;
 use uuid::Uuid;
 
 use crate::{
@@ -79,7 +78,8 @@ impl BlockBehaviour for NetherPortalBlock {
         }
 
         let difficulty_id = difficulty as u32;
-        let roll = rand::rng().random_range(0..2000);
+        // vanilla `random.nextInt(2000)`: the world stream (seeded harness path, like the other random ticks)
+        let roll = args.world.random_int(2000) as u32;
         if roll >= difficulty_id {
             return;
         }

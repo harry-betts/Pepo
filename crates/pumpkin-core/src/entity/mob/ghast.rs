@@ -3,7 +3,6 @@ use std::sync::{Arc, Weak};
 
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
-use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
@@ -286,23 +285,25 @@ impl Goal for GhastShootFireballGoal {
             self.charge_time += 1;
 
             if self.charge_time == 10 {
-                world.play_sound_fine(
-                    Sound::EntityGhastWarn,
-                    SoundCategory::Hostile,
-                    &ghast_pos,
-                    5.0,
-                    1.0,
-                );
+                // vanilla `Ghast$GhastShootFireballGoal.tick`: level event 1015 (client plays `ghast.warn`)
+                if !entity.is_silent() {
+                    world.sync_world_event(
+                        pumpkin_data::world::WorldEvent::SoundGhastWarning,
+                        entity.block_pos.load(),
+                        0,
+                    );
+                }
             }
 
             if self.charge_time == 20 {
-                world.play_sound_fine(
-                    Sound::EntityGhastShoot,
-                    SoundCategory::Hostile,
-                    &ghast_pos,
-                    5.0,
-                    1.0,
-                );
+                // level event 1016 (client plays `ghast.shoot`)
+                if !entity.is_silent() {
+                    world.sync_world_event(
+                        pumpkin_data::world::WorldEvent::SoundGhastFireball,
+                        entity.block_pos.load(),
+                        0,
+                    );
+                }
 
                 let yaw_rad = f64::from(entity.yaw.load()).to_radians();
                 let pitch_rad = f64::from(entity.pitch.load()).to_radians();

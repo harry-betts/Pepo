@@ -8,6 +8,20 @@ impl JavaClient {
         server: &Arc<Server>,
         command: &SChatCommand<'_>,
     ) {
+        // vanilla `tryHandleChat` (shared by `handleChat` and `handleChatCommand`): a command with a section sign, a
+        // control character below space or DEL is an `illegal_characters` kick before anything else happens
+        if command
+            .command
+            .chars()
+            .any(|c| c == '§' || c < ' ' || c == '\x7F')
+        {
+            self.try_kick(&TextComponent::translate_cross(
+                translation::java::MULTIPLAYER_DISCONNECT_ILLEGAL_CHARACTERS,
+                translation::java::MULTIPLAYER_DISCONNECT_ILLEGAL_CHARACTERS,
+                [],
+            ));
+            return;
+        }
         player.update_last_action_time();
         if player.check_chat_spam(server, crate::entity::player::SpamType::Command) {
             return;
