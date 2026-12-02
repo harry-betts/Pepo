@@ -44,9 +44,11 @@ pub struct MaxDistance {
 impl MaxDistance {
     #[must_use]
     pub const fn new(horizontal: i32) -> Self {
+        // Vanilla `JigsawStructure.MaxDistance(int)` is `this(value, value)`: the single-int
+        // `max_distance_from_center` form limits the vertical range to the same distance.
         Self {
             horizontal,
-            vertical: 384, // Default Y_SIZE (min_y to max_y)
+            vertical: horizontal,
         }
     }
 }
