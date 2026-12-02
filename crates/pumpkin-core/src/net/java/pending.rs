@@ -7,7 +7,7 @@ use std::{
 use bytes::Bytes;
 use crossbeam::atomic::AtomicCell;
 use pumpkin_config::networking::compression::CompressionInfo;
-use pumpkin_data::packet::CURRENT_MC_VERSION;
+use pumpkin_data::{packet::CURRENT_MC_VERSION, translation};
 use pumpkin_protocol::{
     ClientPacket, ConnectionState, PacketDecodeError, RawPacket, ServerPacket,
     codec::var_int::VarInt,
@@ -58,6 +58,9 @@ const BRAND_CHANNEL_PREFIX: &str = "minecraft:brand";
 /// on every packet, so a slow but progressing login is never cut off.
 const HANDSHAKE_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// Vanilla `ServerLoginPacketListenerImpl.tick`: 600 ticks after the login started the client is disconnected with `multiplayer.disconnect.slow_login`.
+const LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 pub struct PendingConnection {
     pub id: u64,
     pub address: SocketAddr,
@@ -77,6 +80,8 @@ pub struct PendingConnection {
     /// Whether a login was started. Used to reject a second `SLoginStart`, which
     /// would otherwise replace an already authenticated profile.
     pub login_started: bool,
+    /// When the connection entered the login state (the `LOGIN_TIMEOUT` clock).
+    login_since: Option<std::time::Instant>,
     /// Whether `CLoginSuccess` has been sent, mirroring vanilla's
     /// `State::PROTOCOL_SWITCHING`. Login acknowledgement is only valid after it.
     pub login_success_sent: bool,
@@ -130,6 +135,7 @@ impl PendingConnection {
             brand: None,
             packet_limiter,
             login_started: false,
+            login_since: None,
             login_success_sent: false,
             resource_pack_task_finished: false,
             verify_token: None,
@@ -178,20 +184,45 @@ impl PendingConnection {
 
     pub async fn get_packet(&mut self) -> Option<RawPacket> {
         let close_token = self.close_token.clone();
+        let in_login = matches!(
+            self.connection_state.load(),
+            ConnectionState::Login | ConnectionState::Transfer
+        );
+        let mut wait = HANDSHAKE_IDLE_TIMEOUT;
+        let mut slow_login = false;
+        if in_login {
+            let since = *self.login_since.get_or_insert_with(std::time::Instant::now);
+            let left = LOGIN_TIMEOUT.saturating_sub(since.elapsed());
+            // a silent client right after the handshake hits the 30 s read timeout first in vanilla (it started a tick earlier than the login clock)
+            if left + std::time::Duration::from_millis(100) < wait {
+                wait = left;
+                slow_login = true;
+            }
+        }
         let packet_result = tokio::select! {
             () = close_token.cancelled() => {
                 debug!("Canceling pending connection packet processing");
                 return None;
             },
-            () = tokio::time::sleep(HANDSHAKE_IDLE_TIMEOUT) => {
-                debug!(
-                    "Client {} sent nothing for {}s before finishing login, dropping it",
-                    self.id,
-                    HANDSHAKE_IDLE_TIMEOUT.as_secs()
-                );
-                return None;
-            },
-            res = self.network_reader.get_raw_packet() => res,
+            () = tokio::time::sleep(wait) => None,
+            res = self.network_reader.get_raw_packet() => Some(res),
+        };
+        let Some(packet_result) = packet_result else {
+            debug!(
+                "Client {} sent nothing for {}s before finishing login, dropping it",
+                self.id,
+                wait.as_secs()
+            );
+            if slow_login {
+                // vanilla `ServerLoginPacketListenerImpl.tick`: 600 ticks in the login state; the 30 s read timeout closes the connection without a packet
+                self.kick(TextComponent::translate_cross(
+                    translation::java::MULTIPLAYER_DISCONNECT_SLOW_LOGIN,
+                    translation::java::MULTIPLAYER_DISCONNECT_SLOW_LOGIN,
+                    [],
+                ))
+                .await;
+            }
+            return None;
         };
 
         match packet_result {
@@ -580,8 +611,9 @@ impl PendingConnection {
                         &mut payload,
                         &version,
                     )?,
-                );
-                Ok(None)
+                )
+                .await;
+                Ok(Some(PacketHandlerResult::Stop))
             }
             id if id
                 == pumpkin_protocol::java::server::login::SLoginAcknowledged::to_id(version) =>

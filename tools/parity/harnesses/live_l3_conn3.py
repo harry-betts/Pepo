@@ -54,14 +54,14 @@ def conn04_join_digests(S):
     S.cmd("team join jt {bot:Jd}", tick=2)
     S.at(4, lambda T: rejoin(T, bot, RawBot, raw=JOIN))
     S.watch(bot, None, events=tuple("raw:" + n for n in DIGEST) + ("join_order", "join_core", "join_fields", "config_order"),
-            event_known=[("D194: raw:login", "dimension order (D188) and the secure chat flag"),
-                         ("D194: raw:commands", "Pumpkin-only root commands in the player's tree (D5)"),
-                         ("D195: raw:recipe_book_add", "Pumpkin lists every recipe, vanilla the player's known ones"),
-                         ("D196: raw:set_entity_data", "own player metadata set (health / ambience / defaults)"),
-                         ("D196: raw:set_equipment", "other lab bots are paired at join on Pumpkin (tracker timing)"),
-                         ("D196: raw:player_info_update", "own tab entry sent once more on Pumpkin"),
-                         ("D196: raw:update_advancements", "digest of a hash ordered packet (vanilla's own digest varies between runs)"),
-                         ("D196: join_order", "order of the join packets (other bots' packets differ)")])
+            event_known=[("raw:login", "D194: dimension order (D188) and the secure chat flag"),
+                         ("raw:commands", "D194: Pumpkin-only root commands in the player's tree (D5)"),
+                         ("raw:recipe_book_add", "D195: Pumpkin lists every recipe, vanilla the player's known ones"),
+                         ("raw:set_entity_data", "D196: own player metadata set (health / ambience / defaults)"),
+                         ("raw:set_equipment", "D196: other lab bots are paired at join on Pumpkin (tracker timing)"),
+                         ("raw:player_info_update", "D196: own tab entry sent once more on Pumpkin"),
+                         ("raw:update_advancements", "D196: digest of a hash ordered packet (vanilla's own digest varies between runs)"),
+                         ("join_order", "D196: order of the join packets (other bots' packets differ)")])
 
 
 def conn06_chunk_payloads(S):

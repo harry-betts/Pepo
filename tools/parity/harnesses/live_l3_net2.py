@@ -192,6 +192,46 @@ def session(port, name, intent=2, proto=PROTOCOL, play_secs=0.0, answer_ka=True,
     return r
 
 
+def login_probe(port, name, before_hello=0.0, extra=None, wait_total=45.0):
+    """Handshake (login intent), optionally wait `before_hello` s, login start, then (if `extra`) answer `login_finished` with the (packet name, payload) `extra`
+    instead of the acknowledgement. -> {"seq": clientbound packet names, "end", "text", "at_s": whole seconds until the connection ended}."""
+    r = {"seq": []}
+    s = socket.create_connection(("127.0.0.1", port), timeout=10)
+    t0 = time.time()
+    try:
+        s.sendall(nm.hs(port, 2))
+        if before_hello:
+            time.sleep(before_hello)
+        if before_hello is not None and name:
+            uuid = bytes.fromhex(__import__("uuid").uuid3(__import__("uuid").NAMESPACE_OID, "OfflinePlayer:" + name).hex)
+            send(s, -1, 0, nm.mcs(name) + uuid)
+        th = -1
+        while True:
+            try:
+                pid, payload, _z = frame(s, th, wait=max(0.5, wait_total - (time.time() - t0)))
+            except socket.timeout:
+                r["end"] = "no_close_in_window"
+                break
+            except (ConnectionError, OSError) as e:
+                r["end"] = "closed:" + type(e).__name__
+                break
+            nmx = CB_NAME["login"].get(pid, f"#{pid}")
+            r["seq"].append(nmx)
+            if nmx == "login_compression":
+                th = Buf(payload).varint()
+            elif nmx == "login_disconnect":
+                r["end"] = "login_disconnect"
+                r["text"] = text_of("login", payload)
+                break
+            elif nmx == "login_finished" and extra:
+                send(s, th, SB["login"][extra[0]], extra[1])
+                extra = None
+    finally:
+        r["at_s"] = round(time.time() - t0 - (before_hello or 0))
+        s.close()
+    return r
+
+
 def collapse(seq):
     """Consecutive duplicates of the same [name, flag] pair collapsed to `name*N`."""
     out, last, n = [], None, 0
@@ -233,6 +273,11 @@ def case_matrix(cfg, port):
             out["login_" + tag] = summary(session(port, "NetPr", proto=proto))
         out["login_name_17"] = summary(session(port, "N" * 17))
         out["login_name_16"] = summary(session(port, "Sixteen" + "x" * 9, stop_after=None))
+        # unexpected custom query answer / cookie response during login (vanilla `handleCustomQueryPacket` / `handleCookieResponse`: disconnect), login timeouts
+        out["login_unexpected_query_answer"] = login_probe(port, "NetQa", extra=("custom_query_answer", nm.vi(5) + b"\x00"))
+        out["login_unexpected_cookie_response"] = login_probe(port, "NetCk", extra=("cookie_response", nm.mcs("minecraft:probe") + b"\x00"))
+        out["login_silent_after_handshake"] = login_probe(port, None, wait_total=50.0)
+        out["login_slow_after_late_hello"] = login_probe(port, "NetSl", before_hello=10.0, wait_total=60.0)
     out["alive_after"] = nm.alive(port)
     return out
 
@@ -283,7 +328,8 @@ DOCUMENTED = {}
 
 # Evidence groups for tools/parity/raise_l3.py: it reads the docstring head of every function for the catalog rows and the `  <name>: ok` lines `run` prints.
 def net01_handshake_login_transfer_matrix():
-    """NET-01: handshake intents (status, login, transfer), unsupported protocol numbers, user name rules, the login and configuration packet sequence per compression
+    """NET-01 / CONN-02: handshake intents (status, login, transfer), unsupported protocol numbers, user name rules, unexpected login query/cookie answers, the login timeouts
+    (silent after the handshake: read timeout; late login start then silent: `slow_login`), the login and configuration packet sequence per compression
     configuration, and a server that is still alive afterwards (every `login_*` and `alive_after` key of every configuration)."""
 
 

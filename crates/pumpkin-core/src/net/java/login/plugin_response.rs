@@ -12,7 +12,14 @@ impl PendingConnection {
         // The request side is gated on this too, so forwarding must not stay
         // reachable through an unsolicited response while proxy mode is off.
         if !proxy_config.enabled {
-            return None;
+            // vanilla `handleCustomQueryPacket`: the server never asked, so the client is disconnected
+            self.kick(TextComponent::translate_cross(
+                pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_UNEXPECTED_QUERY_RESPONSE,
+                pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_UNEXPECTED_QUERY_RESPONSE,
+                [],
+            ))
+            .await;
+            return Some(PacketHandlerResult::Stop);
         }
         if proxy_config.vine.enabled {
             let expected_challenge = self.vine_challenge.take();

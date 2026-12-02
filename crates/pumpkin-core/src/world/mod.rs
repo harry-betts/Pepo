@@ -4608,6 +4608,11 @@ impl World {
             use pumpkin_data::attributes::Attributes;
             use pumpkin_protocol::java::client::play::{AttributeModifier, CUpdateAttributes, Property};
             let living = &player.living_entity;
+            // Vanilla's attribute map creates instances lazily: a returning player (saved attributes, created by the first
+            // ticks) lists `armor` and `armor_toughness` in the join packet while a brand new one does not have them yet.
+            let armor_used = player.has_played_before.load(Ordering::Relaxed)
+                || living.get_attribute_value(&Attributes::ARMOR) != 0.0
+                || living.get_attribute_value(&Attributes::ARMOR_TOUGHNESS) != 0.0;
             let props: Vec<Property> = [
                 Attributes::ARMOR_TOUGHNESS,
                 Attributes::MOVEMENT_SPEED,
@@ -4616,6 +4621,7 @@ impl World {
                 Attributes::ARMOR,
             ]
             .iter()
+            .filter(|a| !matches!(a.id, 1 | 2) || armor_used)
             .map(|a| {
                 let modifiers = living
                     .attributes

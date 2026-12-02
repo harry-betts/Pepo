@@ -424,6 +424,25 @@ def cmd07_rule_global_sound_events(S):
         S.watch(h, None, events=("level_event",))
 
 
+def cmd07_rule_player_movement_check(S):
+    """CMD-07 (`player_movement_check`, vanilla `ServerGamePacketListenerImpl.shouldCheckPlayerMovement`): with the rule off a bot that
+    reports a 14 block jump in one tick (refused with a teleport back when the rule is on, `l2_move_entity` `move03`) is accepted and its
+    position stays; the new-collision test is not gated by the rule (wall case: `move03`). Compared: `Pos` and the `player_position` packets
+    per tick. `elytra_movement_check` is the same gate for a gliding player and is not driven (D2: client-authoritative movement; a gliding
+    bot cannot be scripted)."""
+    S.rules(**{**RULES, "time": 6000, "player_movement_check": False})
+    S.extent = (-32, -32, 32, 32)
+    a = S.bot("Ma", -6.5, 0, -6.5, yaw=-90)
+
+    def jump(T):
+        x, y, z = T.bot(a).pos
+        T.bot(a).move(x=x + 14.0, y=y, z=z, on_ground=True)
+    S.at(5, jump)
+    S.every(8, 22, lambda T: T.bot(a).move(x=T.bot(a).pos[0] + 0.2, y=T.bot(a).pos[1], z=T.bot(a).pos[2], on_ground=True))
+    S.record(a, "Pos", tol=1e-3)
+    S.watch(a, None, events=("player_position",))
+
+
 def _ints_g(h):
     return ",".join(str(int(h.uuid[i:i + 8], 16) - (1 << 32) if int(h.uuid[i:i + 8], 16) >= 1 << 31 else int(h.uuid[i:i + 8], 16))
                     for i in range(0, 32, 8))
@@ -435,7 +454,8 @@ SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_L
              ("cmd07_rule_command_block_output", cmd07_rule_command_block_output, 22),
              ("cmd07_rule_forgive_dead_players", cmd07_rule_forgive_dead_players, 36),
              ("cmd07_rule_mob_explosion_drop_decay", cmd07_rule_mob_explosion_drop_decay, 75),
-             ("cmd07_rule_global_sound_events", cmd07_rule_global_sound_events, 70)]
+             ("cmd07_rule_global_sound_events", cmd07_rule_global_sound_events, 70),
+             ("cmd07_rule_player_movement_check", cmd07_rule_player_movement_check, 30)]
 
 
 def run(lab, fresh=False, show=8):

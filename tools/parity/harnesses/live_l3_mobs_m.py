@@ -18,8 +18,8 @@ D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
 
 def mob10a_ghast_descend_target_stat(S):
     """MOB-10a. Six ghasts start 6 blocks above the floor, 16 blocks south of six survival bots (resistance IV). The ghast only targets a
-    player within 4 blocks of height (`Ghast` hunt selector); vanilla `RandomFloatAroundGoal` pushes a wanted point above the ground down
-    (`y - |y - ty|`), so every vanilla ghast sinks into the band. Compared per ghast: did it EVER acquire a target within 400 ticks."""
+    player within 4 blocks of height (`Ghast` hunt selector); 26.3 `RandomFloatAroundGoal` takes the first random point (the old push-down towards the ground only
+    runs when every attempt fails, never for a ghast), so both servers random-walk in 3D. Compared per ghast: did it EVER acquire a target within 400 ticks."""
     S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-48, -32, 48, 32)
     S.fill(-45, -1, -8, 45, -1, 30, "stone")

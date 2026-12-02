@@ -56,9 +56,25 @@ def cmd07_rule_spawn_wandering_traders(S):
     S.watch(bot, None, "health", mode="final")
 
 
+def cmd07_rule_spawn_patrols(S):
+    """CMD-07 (`spawn_patrols`, vanilla `PatrolSpawner.tick` rule gate): in daylight on normal difficulty the spawner's first attempt (a 1 in 5
+    draw, D1) would put a pillager patrol near the bot; with the rule off for the whole run no pillager exists at tick 400 (the probe holds the
+    count). The rule-on side is a random draw and is not compared."""
+    S.rules(difficulty="normal", time=DAY, spawn_mobs=True, spawn_monsters=True, spawn_patrols=False)
+    S.extent = (-32, -32, 32, 32)
+    S.near_any = True
+    floor(S)
+    bot = S.bot("Wt", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    p0 = S.summon("husk", -6.5, 0, -6.5, P + ",NoAI:1b,Silent:1b,Invulnerable:1b", label=f"pp0_{S.idx}")
+    _count(S, p0, "@e[type=minecraft:pillager]", 400)
+    S.record(p0, "AbsorptionAmount", mode="final")
+    S.watch(bot, None, "health", mode="final")
+
+
 SCENARIOS = [
     ("mob27a_trader_spawn_timing", mob27a_trader_spawn_timing, 1510),
     ("cmd07_rule_spawn_wandering_traders", cmd07_rule_spawn_wandering_traders, 1510),
+    ("cmd07_rule_spawn_patrols", cmd07_rule_spawn_patrols, 410),
 ]
 
 

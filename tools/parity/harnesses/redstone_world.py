@@ -1099,7 +1099,10 @@ def _compare(vc, pc, instances, show):
             for d in (v, p):
                 for k, val in list(d.items()):
                     if isinstance(val, str) and "tripwire" in val and "powered=true" in val:
-                        d[k] = val.replace("powered=true", "powered=false")
+                        val = val.replace("powered=true", "powered=false")
+                        # the saved form lists only non-default properties: `powered=false` is the default and is dropped
+                        val = val.replace("[powered=false]", "").replace(",powered=false", "").replace("powered=false,", "")
+                        d[k] = val
         if os.environ.get("REDSTONE_DUMP"):
             print(f"  == {name} ticks={ticks}")
             for k in sorted(set(v) | set(p)):

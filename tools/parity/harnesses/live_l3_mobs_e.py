@@ -682,7 +682,7 @@ def mob24d_copper_sorting_trace(S):
             for t in range(10, 700, 10):
                 S.cmd(f"execute store result entity {dash(q)} AbsorptionAmount float 1 if items block {X} {Y} {Z} container.* minecraft:{item}", tick=t)
             S.record(q, "AbsorptionAmount", window=(11, 700))
-    S.watch(w, None, events=("sound",), **SND)
+    S.watch(w, None, events=("sound",), event_shift=2, event_known=("copper_golem.step", "D1: footstep ticks of the golem's walks differ by 1..5 ticks (brain walk vs goal tick; the stroll between trips is random)"), **SND)
 
 
 def _copper_pair(S, near_full, golem_x=0.5):
@@ -704,7 +704,7 @@ def _copper_pair(S, near_full, golem_x=0.5):
         for t in range(5, 200, 5):
             S.cmd(f"execute store result entity {dash(q)} AbsorptionAmount float 1 if items block {X} {Y} {Z} container.* minecraft:apple", tick=t)
         S.record(q, "AbsorptionAmount", window=(6, 200))
-    S.watch(w, None, events=("sound",), **SND)
+    S.watch(w, None, events=("sound",), event_shift=2, event_known=("copper_golem.step", "D1: footstep ticks of the golem's walks differ by 1..5 ticks (brain walk vs goal tick; the stroll between trips is random)"), **SND)
 
 
 def mob24d_copper_nearest_empty(S):
