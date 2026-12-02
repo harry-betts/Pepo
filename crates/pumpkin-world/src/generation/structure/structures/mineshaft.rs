@@ -388,47 +388,33 @@ fn is_in_invalid_location(piece_bb: &BlockBox, chunk: &ProtoChunk, chunk_box: &B
         return true;
     }
 
+    // vanilla `BlockState.liquid()` is true only for water, lava and bubble column blocks (`Properties.liquid()`),
+    // NOT for waterlogged or aquatic (seagrass, kelp) states that `BlockState::is_liquid` also reports (fluid present)
+    let liquid_at = |x: i32, y: i32, z: i32| {
+        matches!(
+            chunk.get_block_state(&Vector3::new(x, y, z)).to_block_id(),
+            pumpkin_data::BlockId::WATER
+                | pumpkin_data::BlockId::LAVA
+                | pumpkin_data::BlockId::BUBBLE_COLUMN
+        )
+    };
     for x in x0..=x1 {
         for z in z0..=z1 {
-            if chunk
-                .get_block_state(&Vector3::new(x, y0, z))
-                .to_state()
-                .is_liquid()
-                || chunk
-                    .get_block_state(&Vector3::new(x, y1, z))
-                    .to_state()
-                    .is_liquid()
-            {
+            if liquid_at(x, y0, z) || liquid_at(x, y1, z) {
                 return true;
             }
         }
     }
     for x in x0..=x1 {
         for y in y0..=y1 {
-            if chunk
-                .get_block_state(&Vector3::new(x, y, z0))
-                .to_state()
-                .is_liquid()
-                || chunk
-                    .get_block_state(&Vector3::new(x, y, z1))
-                    .to_state()
-                    .is_liquid()
-            {
+            if liquid_at(x, y, z0) || liquid_at(x, y, z1) {
                 return true;
             }
         }
     }
     for z in z0..=z1 {
         for y in y0..=y1 {
-            if chunk
-                .get_block_state(&Vector3::new(x0, y, z))
-                .to_state()
-                .is_liquid()
-                || chunk
-                    .get_block_state(&Vector3::new(x1, y, z))
-                    .to_state()
-                    .is_liquid()
-            {
+            if liquid_at(x0, y, z) || liquid_at(x1, y, z) {
                 return true;
             }
         }

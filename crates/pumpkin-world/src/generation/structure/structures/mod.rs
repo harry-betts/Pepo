@@ -349,8 +349,10 @@ impl StructurePiece {
     }
 
     fn is_replaceable_by_structures(state: &BlockState, block: &Block) -> bool {
+        // vanilla `isReplaceableByStructures`: `state.liquid()` is only water, lava and bubble column blocks; the
+        // flag behind `BlockState::is_liquid` also covers waterlogged and aquatic states (fluid present)
         state.is_air()
-            || state.is_liquid()
+            || matches!(block.id, BlockId::WATER | BlockId::LAVA | BlockId::BUBBLE_COLUMN)
             || block == &Block::GLOW_LICHEN
             || block == &Block::SEAGRASS
             || block == &Block::TALL_SEAGRASS
