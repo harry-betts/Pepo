@@ -837,16 +837,6 @@ impl OceanRuinPiece {
 }
 
 impl StructurePieceBase for OceanRuinPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        use crate::generation::structure::persistence as saved;
-        saved::put_template_id(nbt, &self.template_name, self.template_position);
-        saved::put_rotation(nbt, "Rot", self.rotation);
-        nbt.put_float("Integrity", self.integrity);
-        let biome_type = if self.is_warm { "WARM" } else { "COLD" };
-        nbt.put_string("BiomeType", biome_type.to_string());
-        nbt.put_bool("IsLarge", self.is_large);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

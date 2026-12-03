@@ -65,11 +65,6 @@ impl SquareRoomPiece {
 }
 
 impl StructurePieceBase for SquareRoomPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        crate::generation::structure::persistence::put_entry_door(nbt, &self.piece.entry_door);
-        nbt.put_int("Type", self.room_type as i32);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

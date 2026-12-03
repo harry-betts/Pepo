@@ -57,11 +57,6 @@ impl ChestCorridorPiece {
 }
 
 impl StructurePieceBase for ChestCorridorPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        crate::generation::structure::persistence::put_entry_door(nbt, &self.piece.entry_door);
-        nbt.put_bool("Chest", self.chest_generated);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

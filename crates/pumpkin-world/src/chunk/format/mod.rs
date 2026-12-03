@@ -470,16 +470,11 @@ impl ChunkData {
             _ => ChunkStatus::Empty,
         };
 
-        let mut custom_data = root_tag
+        let custom_data = root_tag
             .get_compound("PumpkinCustomData")
             .or_else(|| root_tag.get_compound("BukkitValues"))
             .cloned()
             .unwrap_or_default();
-        if let Some(structures) = root_tag.get_compound("structures")
-            && crate::generation::structure::persistence::has_content(structures)
-        {
-            crate::generation::structure::persistence::store(&mut custom_data, structures.clone());
-        }
 
         Ok(Self {
             section,
@@ -725,16 +720,12 @@ impl ChunkData {
             root_compound.put_compound("blending_data", blending_data.to_nbt());
         }
 
-        let mut custom_data = self
+        let custom_data = self
             .custom_data
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        let structures = crate::generation::structure::persistence::take(&mut custom_data)
-            .unwrap_or_else(crate::generation::structure::persistence::empty_structures);
-        root_compound.put_compound("structures", structures);
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !custom_data.is_empty() {
-            root_compound.put_compound("PumpkinCustomData", custom_data);
+            root_compound.put_compound("PumpkinCustomData", custom_data.clone());
         }
 
         let nbt = pumpkin_nbt::Nbt::from(root_compound);

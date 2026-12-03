@@ -522,19 +522,6 @@ impl DesertPyramidPiece {
 }
 
 impl StructurePieceBase for DesertPyramidPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        let height = if self.height_adjusted {
-            self.piece.bounding_box.min.y
-        } else {
-            -1
-        };
-        crate::generation::structure::persistence::put_scattered(nbt, 21, 15, 21, height);
-        nbt.put_bool("hasPlacedChest0", self.has_placed_chest[0]);
-        nbt.put_bool("hasPlacedChest1", self.has_placed_chest[1]);
-        nbt.put_bool("hasPlacedChest2", self.has_placed_chest[2]);
-        nbt.put_bool("hasPlacedChest3", self.has_placed_chest[3]);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

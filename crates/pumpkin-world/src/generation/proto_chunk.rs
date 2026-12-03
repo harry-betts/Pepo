@@ -197,8 +197,6 @@ pub struct ProtoChunk {
     /// Heights of columns outside this chunk for [`Self::get_top_y`] (a scratch chunk of `/place structure` stands
     /// in for the real level, where pieces read the heightmaps of the neighbouring chunks too).
     pub neighbour_heights: Option<NeighbourHeights>,
-    /// Custom data of the chunk this one was resumed from, including its saved `structures` compound.
-    pub(crate) saved_custom_data: pumpkin_nbt::compound::NbtCompound,
 }
 
 /// Height lookup for columns that lie outside a [`ProtoChunk`] (exclusive heights, like [`ProtoChunk::get_top_y`]).
@@ -349,7 +347,6 @@ impl ProtoChunk {
             surface_height_cache: FxHashMap::default(),
             aquifer_sampler: None,
             neighbour_heights: None,
-            saved_custom_data: NbtCompound::new(),
         }
     }
 
@@ -466,17 +463,6 @@ impl ProtoChunk {
 
         let saved_stage = StagedChunkEnum::from(chunk_data.status);
         proto_chunk.stage = saved_stage;
-        proto_chunk.saved_custom_data = chunk_data
-            .custom_data
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        // Before the references stage the saved compound is incomplete; it is rebuilt on upgrade.
-        if saved_stage < StagedChunkEnum::StructureReferences {
-            let _ = crate::generation::structure::persistence::take(
-                &mut proto_chunk.saved_custom_data,
-            );
-        }
         if let super::generator::WorldGenerator::Noise(generator) = generator
             && (StagedChunkEnum::StructureStart..StagedChunkEnum::Features).contains(&saved_stage)
         {
