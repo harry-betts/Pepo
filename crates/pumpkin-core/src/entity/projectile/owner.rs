@@ -117,6 +117,8 @@ pub struct ProjectileOwner {
     left_owner: AtomicBool,
     /// Vanilla `Projectile.hasBeenShot`: `PROJECTILE_SHOOT` is emitted in the first tick.
     has_been_shot: AtomicBool,
+    /// Vanilla `Projectile.lastDeflectedBy`: entity id of the last deflector.
+    last_deflected_by: AtomicCell<Option<i32>>,
 }
 
 impl ProjectileOwner {
@@ -126,6 +128,7 @@ impl ProjectileOwner {
             owner: EntityReference::none(),
             left_owner: AtomicBool::new(false),
             has_been_shot: AtomicBool::new(false),
+            last_deflected_by: AtomicCell::new(None),
         }
     }
 
@@ -135,7 +138,13 @@ impl ProjectileOwner {
             owner: EntityReference::new(owner),
             left_owner: AtomicBool::new(false),
             has_been_shot: AtomicBool::new(false),
+            last_deflected_by: AtomicCell::new(None),
         }
+    }
+
+    /// Records a deflector; `false` if it was already the last one (it deflects only once).
+    pub fn note_deflected_by(&self, entity_id: i32) -> bool {
+        self.last_deflected_by.swap(Some(entity_id)) != Some(entity_id)
     }
 
     /// Vanilla `Projectile.setOwner`.
