@@ -111,8 +111,64 @@ def blks01_doors_hand_and_power(S):
     cmd_at(S, 62, "setblock ~8 ~ ~9 air")
     S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN,
             event_known=(('"event": 2001', D46),
-                         ('"category": 8, "sound": "entity.generic.splash"', "D58: a naturally spawned entity of the shared vanilla world (a mineshaft minecart of the arena's chunks) splashes in water near the observer")))
+                         ('"entity.generic.splash"', "D58: a naturally spawned entity of the shared vanilla world (a mineshaft minecart of the arena's chunks) splashes in water near the observer")))
     S.record(bot, "Inventory", mode="final")
+
+
+def blks01_copper_and_sides(S):
+    """BLKS-01: every copper door and trapdoor variant (four oxidation stages, waxed and unwaxed) opened and closed by a bot's
+    hand and then by a redstone block; an oak door clicked on its upper half; a fence gate clicked from its facing side and from
+    the opposite side (the facing flips to the player's direction) and a fence gate between walls. Block cells per tick with
+    the sound / level_event packets (pitch ignored)."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Bc", 0.5, 0, 0.5, yaw=0)
+    cells = []
+    names = [w + s + "copper" for w in ("", "waxed_") for s in ("", "exposed_", "weathered_", "oxidized_")]
+    for i, n in enumerate(names):
+        x = -16 + 2 * i
+        S.block(x, 0, 4, f"{n}_door[half=lower,facing=south]")
+        S.block(x, 1, 4, f"{n}_door[half=upper,facing=south]")
+        S.block(x, 0, 8, f"{n}_trapdoor[facing=south,half=bottom]")
+        cells.extend([S.blk(x, 0, 4), S.blk(x, 1, 4), S.blk(x, 0, 8)])
+    t = 2
+    for z in (4, 8):
+        for i in range(len(names)):
+            x = -16 + 2 * i
+            tp_to(S, "Bc", t, x + 0.5, z - 1.5)
+            use_on(S, bot, t + 1, x, 0, z, 2)
+            use_on(S, bot, t + 3, x, 0, z, 2)
+            t += 5
+    # redstone: a block south of each door / trapdoor for 6 ticks
+    tp_to(S, "Bc", t, 0.5, 0.5)
+    for i in range(len(names)):
+        x = -16 + 2 * i
+        for z in (4, 8):
+            cmd_at(S, t + 2, f"setblock ~{x} ~ ~{z + 1} redstone_block")
+            cmd_at(S, t + 8, f"setblock ~{x} ~ ~{z + 1} air")
+    t += 12
+    # upper half click
+    S.block(2, 0, 4, "oak_door[half=lower,facing=south]")
+    S.block(2, 1, 4, "oak_door[half=upper,facing=south]")
+    cells.extend([S.blk(2, 0, 4), S.blk(2, 1, 4)])
+    tp_to(S, "Bc", t, 2.5, 2.5)
+    use_on(S, bot, t + 1, 2, 1, 4, 2)
+    use_on(S, bot, t + 3, 2, 1, 4, 2)
+    t += 5
+    # gates: from the south side looking north (yaw 180) of a south-facing gate: facing flips to north; then from the north
+    S.block(6, 0, 4, "oak_fence_gate[facing=south]")
+    S.block(10, 0, 4, "oak_fence_gate[facing=south]")
+    S.block(9, 0, 4, "cobblestone_wall")
+    S.block(11, 0, 4, "cobblestone_wall")
+    cells.extend([S.blk(6, 0, 4), S.blk(9, 0, 4), S.blk(10, 0, 4), S.blk(11, 0, 4)])
+    for x in (6, 10):
+        for z, face in ((6.5, 3), (2.5, 2)):
+            tp_to(S, "Bc", t, x + 0.5, z)
+            use_on(S, bot, t + 1, x, 0, 4, face)
+            use_on(S, bot, t + 3, x, 0, 4, face)
+            t += 5
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=('"event": 2001', D46))
+    return t + 5
 
 
 # ------------------------------------------------------------------------------------------------ BLKS-13
@@ -541,6 +597,7 @@ SCENARIOS = [
     ("blks17_bubble_column_entities", blks17_bubble_column_entities, 70),
     ("blks17_random_tick_fluids", blks17_random_tick_fluids, 150),
     ("blks06_hives", blks06_hives, 40),
+    ("blks01_copper_and_sides", blks01_copper_and_sides, 240),
     ("blks09_dripstone_shapes", blks09_dripstone_shapes, 50),
 ]
 
