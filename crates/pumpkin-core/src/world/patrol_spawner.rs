@@ -88,7 +88,9 @@ impl PatrolSpawner {
         let effective = RegionalDifficulty::at(world, probe.to_f64()).effective_difficulty;
         let count = f64::from(effective).ceil() as i32 + 1;
         for i in 0..count {
-            let y = world.get_heightmap_height(ChunkHeightmapType::MotionBlockingNoLeaves, x, z);
+            // vanilla `getHeightmapPos` is the first free y above the top block
+            let y =
+                world.get_heightmap_height(ChunkHeightmapType::MotionBlockingNoLeaves, x, z) + 1;
             let pos = BlockPos::new(x, y, z);
             if i == 0 {
                 if !Self::spawn_patrol_member(world, pos, true) {
