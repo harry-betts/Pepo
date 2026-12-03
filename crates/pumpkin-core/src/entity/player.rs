@@ -640,6 +640,8 @@ pub struct Player {
     pub open_container: AtomicCell<Option<u64>>,
     /// The block position of the currently open container screen (if any).
     pub open_container_pos: AtomicCell<Option<BlockPos>>,
+    /// Position of the other half of the open double chest, only read with `open_container_pos`.
+    open_container_partner_pos: AtomicCell<Option<BlockPos>>,
     /// Entity id of the vehicle whose container screen is open.
     pub open_vehicle: AtomicCell<Option<i32>>,
     /// Sync id and Bedrock equipment slot of an open mount screen.
@@ -1017,6 +1019,7 @@ impl Player {
             fall_fly_ticks: AtomicI32::new(0),
             open_container: AtomicCell::new(None),
             open_container_pos: AtomicCell::new(None),
+            open_container_partner_pos: AtomicCell::new(None),
             open_vehicle: AtomicCell::new(None),
             bedrock_mount_screen: AtomicCell::new(None),
             raid_omen_position: AtomicCell::new(None),
@@ -1750,18 +1753,7 @@ impl Player {
         let mut damage = base_damage * damage_multiplier;
         damage += extra_ench_damage * attack_cooldown_progress;
 
-        if let Some(strength) = self
-            .living_entity
-            .get_effect(&pumpkin_data::effect::StatusEffect::STRENGTH)
-        {
-            damage += 3.0 * (f64::from(strength.amplifier) + 1.0);
-        }
-        if let Some(weakness) = self
-            .living_entity
-            .get_effect(&pumpkin_data::effect::StatusEffect::WEAKNESS)
-        {
-            damage -= 4.0 * (f64::from(weakness.amplifier) + 1.0);
-        }
+        // Strength and weakness are attack damage modifiers, already part of `base_damage`.
         damage = damage.max(0.0);
 
         let pos = victim_entity.pos.load();
@@ -4455,7 +4447,37 @@ impl Player {
             }
         }
         // `Player.isWithinBlockInteractionRange(pos, 4.0)`
-        !self.can_interact_with_block_at(&pos, 4.0)
+        if !self.can_interact_with_block_at(&pos, 4.0) {
+            return true;
+        }
+        // `CompoundContainer.stillValid`: the other half of a double chest must be valid too.
+        self.open_container_partner_pos
+            .load()
+            .is_some_and(|partner| {
+                world.is_loaded(&partner)
+                    && (world.get_block_entity(&partner).is_none()
+                        || !self.can_interact_with_block_at(&partner, 4.0))
+            })
+    }
+
+    /// The other half of the double chest at `pos`, if there is one.
+    fn double_chest_partner(&self, pos: &BlockPos) -> Option<BlockPos> {
+        use crate::block::entities::chest::ChestBlockEntity;
+        use crate::block::entities::trapped_chest::TrappedChestBlockEntity;
+        use pumpkin_data::block_properties::{ChestLikeProperties, ChestType};
+
+        let world = self.world();
+        let id = world.get_block_entity(pos)?.resource_location();
+        if id != ChestBlockEntity::ID && id != TrappedChestBlockEntity::ID {
+            return None;
+        }
+        let props = ChestLikeProperties::from_state_id(world.get_block_state_id(pos));
+        let towards = match props.r#type {
+            ChestType::Single => return None,
+            ChestType::Left => props.facing.rotate_clockwise(),
+            ChestType::Right => props.facing.rotate_counter_clockwise(),
+        };
+        Some(pos.offset(towards.to_offset()))
     }
 
     /// Vanilla `ContainerEntity.isChestVehicleStillValid`: not removed and within the entity
@@ -7768,6 +7790,8 @@ impl Player {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = screen_handler;
             self.open_container_pos.store(block_pos);
+            self.open_container_partner_pos
+                .store(block_pos.and_then(|pos| self.double_chest_partner(&pos)));
             Some(self.screen_handler_sync_id.load(Ordering::Relaxed))
         } else {
             if self.is_spectator() {

@@ -493,11 +493,12 @@ impl Raid {
             let z = self.center.0.z
                 + (pumpkin_util::math::sin(angle) * 32.0 * ring).floor() as i32
                 + rand::random_range(0..3) * ring.floor() as i32;
+            // vanilla `getHeight` is the first free y above the top block
             let y = world.get_heightmap_height(
                 pumpkin_world::chunk::ChunkHeightmapType::WorldSurface,
                 x,
                 z,
-            );
+            ) + 1;
             if (y - self.center.0.y).abs() > 96 {
                 continue;
             }
@@ -932,23 +933,15 @@ impl Raids {
         self.raid_map.get_mut(&raid_id)
     }
 
+    /// Vanilla `ServerLevel.getRaidAt`: the nearest active raid within 96 blocks.
     #[must_use]
     pub fn get_raid_at(&self, pos: &BlockPos) -> Option<&Raid> {
-        let pos_f64 = pos.to_f64();
-        self.raid_map.values().find(|r| {
-            r.is_active()
-                && r.center.to_f64().squared_distance_to_vec(&pos_f64)
-                    <= Raid::VALID_RAID_RADIUS_SQR
-        })
+        self.get_nearby_raid(pos, Raid::VALID_RAID_RADIUS_SQR)
     }
 
     pub fn get_raid_at_mut(&mut self, pos: &BlockPos) -> Option<&mut Raid> {
-        let pos_f64 = pos.to_f64();
-        self.raid_map.values_mut().find(|r| {
-            r.is_active()
-                && r.center.to_f64().squared_distance_to_vec(&pos_f64)
-                    <= Raid::VALID_RAID_RADIUS_SQR
-        })
+        let id = self.get_raid_at(pos)?.id;
+        self.raid_map.get_mut(&id)
     }
 
     #[must_use]
@@ -1047,6 +1040,16 @@ impl Raids {
                 continue;
             }
             let living = &mob.get_mob_entity().living_entity;
+            // vanilla `Raider.aiStep`: a raid member hunting a player or iron golem does not idle (once a second
+            // here, far below the 2400 tick threshold)
+            if raider.has_active_raid()
+                && mob.get_mob_entity().get_target().is_some_and(|target| {
+                    let kind = target.get_entity().entity_type;
+                    kind == &EntityType::PLAYER || kind == &EntityType::IRON_GOLEM
+                })
+            {
+                living.no_action_time.store(0, Ordering::Relaxed);
+            }
             if !living.is_alive() || living.no_action_time.load(Ordering::Relaxed) > 2400 {
                 continue;
             }

@@ -6388,10 +6388,16 @@ impl Entity {
         self.set_on_fire(false);
     }
 
-    pub fn slow_movement(&self, state: &BlockState, multiplier: Vector3<f64>) {
+    /// `caller` is the outer entity of `self`: only it knows the living and player parts.
+    pub fn slow_movement(
+        &self,
+        caller: &dyn EntityBase,
+        state: &BlockState,
+        multiplier: Vector3<f64>,
+    ) {
         match self.entity_type.id {
             v if v == EntityType::PLAYER.id => {
-                if let Some(player_entity) = self.get_player()
+                if let Some(player_entity) = caller.get_player()
                     && player_entity.is_flying()
                 {
                     return;
@@ -6407,7 +6413,7 @@ impl Entity {
             }
             _ => {}
         }
-        if let Some(living) = self.get_living_entity() {
+        if let Some(living) = caller.get_living_entity() {
             living.fall_distance.store(0f32);
         }
         self.movement_multiplier.store(multiplier);

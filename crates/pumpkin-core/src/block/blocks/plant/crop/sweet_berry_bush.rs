@@ -148,7 +148,7 @@ impl BlockBehaviour for SweetBerryBushBlock {
         if entity.entity_type == &EntityType::FOX || entity.entity_type == &EntityType::BEE {
             return;
         }
-        entity.slow_movement(args.state, Vector3::new(0.8, 0.75, 0.8));
+        entity.slow_movement(args.entity, args.state, Vector3::new(0.8, 0.75, 0.8));
         let mov = if living_entity.is_player() {
             living_entity.get_movement()
         } else {
