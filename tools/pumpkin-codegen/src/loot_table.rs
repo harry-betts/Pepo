@@ -72,6 +72,7 @@ fn number_tokens(provider: LootNumberProvider) -> TokenStream {
         LootNumberProvider::Binomial { n, probability } => {
             quote! {LootNumberProvider::Binomial {n: #n, probability: #probability}}
         }
+        LootNumberProvider::Expr(json) => quote! { LootNumberProvider::Expr(#json) },
     }
 }
 
@@ -216,6 +217,8 @@ impl Generator {
             DynamicLootCondition::Reference(name) => {
                 quote! { LootCondition::Reference(#name) }
             }
+            // no built-in 26.3 table uses these
+            DynamicLootCondition::Other(_) => quote! { LootCondition::Never },
         }
     }
 
@@ -270,6 +273,7 @@ impl Generator {
                 DynamicLootEntryKind::Item(item) => quote! { LootEntryKind::Item(#item) },
                 DynamicLootEntryKind::Dynamic(name) => quote! { LootEntryKind::Dynamic(#name) },
                 DynamicLootEntryKind::Empty => quote! { LootEntryKind::Empty },
+                DynamicLootEntryKind::Slots(source) => quote! { LootEntryKind::Slots(#source) },
                 DynamicLootEntryKind::Tag { name, expand } => quote! { LootEntryKind::Tag { name: #name, expand: #expand } },
                 DynamicLootEntryKind::Table(key) => quote! { LootEntryKind::Table(#key) },
                 DynamicLootEntryKind::InlineTable(table) => { let table = self.table(table); quote! { LootEntryKind::InlineTable(&#table) } }

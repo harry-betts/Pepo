@@ -281,12 +281,18 @@ impl EntityBase for FireballEntity {
         let power = self.get_explosion_power();
         // Vanilla `LargeFireball.onHit`: `fire` = mob griefing
         let fire = world.level_info.load().game_rules.mob_griefing;
-        world.explode_full(
-            hit_pos,
-            power,
-            fire,
-            crate::world::ExplosionInteraction::Mob,
-            None,
-        );
+        // the fireball is the explosion's source and its owner the cause
+        let block_interaction =
+            world.get_block_interaction(crate::world::ExplosionInteraction::Mob);
+        let mut explosion = crate::world::Explosion::new(power, hit_pos, block_interaction)
+            .with_fire(fire)
+            .from_mob();
+        if let Some(this) = world.get_entity_by_id(self.get_entity().entity_id) {
+            explosion = explosion.with_direct_source(this);
+        }
+        if let Some(owner) = self.get_owner_entity() {
+            explosion = explosion.with_owner(owner);
+        }
+        world.run_explosion(&explosion, hit_pos, power);
     }
 }

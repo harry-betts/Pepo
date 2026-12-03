@@ -638,7 +638,14 @@ impl EntityBase for BoatEntity {
         damaged
     }
 
-    fn interact(&self, player: &Arc<Player>, _item_stack: &mut ItemStack) -> bool {
+    fn interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
+        // Vanilla `Entity.interact`: shears cut the leashes first
+        if item_stack.item.id == pumpkin_data::item::Item::SHEARS.id
+            && crate::item::items::shears::shear_off_all_leashes(self, player.sound_source())
+        {
+            let _ = player.damage_item_stack(item_stack, 1);
+            return true;
+        }
         let sneaking = player.get_entity().is_sneaking();
         let seats_full = self
             .vehicle

@@ -43,6 +43,13 @@ impl FollowTemptation {
             look_in_the_eyes: false,
         }
     }
+
+    /// Vanilla `lookInTheEyes`: aim at the player's eyes instead of the feet.
+    #[must_use]
+    pub const fn looking_in_the_eyes(mut self) -> Self {
+        self.look_in_the_eyes = true;
+        self
+    }
 }
 
 impl Behavior for FollowTemptation {

@@ -240,7 +240,8 @@ impl ZombieVillagerEntity {
         let entity = self.get_entity();
         let world = entity.world.load();
         let pos = entity.pos.load();
-        let (x, y, z) = (pos.x.floor() as i32, pos.y.floor() as i32, pos.z.floor() as i32);
+        // vanilla casts the coordinates with `(int)`, which truncates toward zero
+        let (x, y, z) = (pos.x as i32, pos.y as i32, pos.z as i32);
         let radius = Self::SPECIAL_BLOCK_RADIUS;
         let mut special_blocks = 0;
 

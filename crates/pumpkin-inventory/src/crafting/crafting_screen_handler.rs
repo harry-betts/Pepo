@@ -1307,7 +1307,8 @@ pub fn match_crafting_recipe(
 }
 
 /// Matches vanilla `DyedItemColor.applyDyes`, including its brightness normalization.
-fn blend_dyed_color(original: Option<i32>, dyes: &[pumpkin_data::dye_color::DyeColor]) -> i32 {
+#[must_use]
+pub fn blend_dyed_color(original: Option<i32>, dyes: &[pumpkin_data::dye_color::DyeColor]) -> i32 {
     let mut red = 0i32;
     let mut green = 0i32;
     let mut blue = 0i32;

@@ -213,16 +213,19 @@ impl EntityBase for WitherSkullEntity {
         }
 
         let hit_pos = hit.hit_pos();
+        // the skull is the explosion's source and its owner the cause
+        let block_interaction = world.get_block_interaction(ExplosionInteraction::Mob);
+        let mut explosion =
+            crate::world::Explosion::new(1.0, hit_pos, block_interaction).from_mob();
         if self.is_dangerous() {
-            world.explode_full(
-                hit_pos,
-                1.0,
-                false,
-                ExplosionInteraction::Mob,
-                Some(Arc::new(DangerousSkullBlast)),
-            );
-        } else {
-            world.explode(hit_pos, 1.0, ExplosionInteraction::Mob);
+            explosion = explosion.with_damage_calculator(Arc::new(DangerousSkullBlast));
         }
+        if let Some(this) = world.get_entity_by_id(self.get_entity().entity_id) {
+            explosion = explosion.with_direct_source(this);
+        }
+        if let Some(owner) = self.get_owner_entity() {
+            explosion = explosion.with_owner(owner);
+        }
+        world.run_explosion(&explosion, hit_pos, 1.0);
     }
 }

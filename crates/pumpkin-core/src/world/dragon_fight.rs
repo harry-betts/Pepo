@@ -9,6 +9,7 @@ use tracing::{debug, info};
 use uuid::Uuid;
 
 use pumpkin_data::{Block, entity::EntityType, world::WorldEvent};
+use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::{
     math::{boundingbox::BoundingBox, position::BlockPos, vector2::Vector2, vector3::Vector3},
     text::TextComponent,
@@ -176,6 +177,82 @@ impl DragonFight {
     #[must_use]
     pub fn get_spikes() -> [EndSpike; 10] {
         pumpkin_world::generation::feature::features::end_spike::EndSpikeFeature::get_spikes_for_seed(0)
+    }
+
+    // ── Persistence ───────────────────────────────────────────────────────────
+
+    /// The `data` compound of `ender_dragon_fight.dat` (vanilla `EnderDragonFight.CODEC`).
+    #[must_use]
+    pub fn to_nbt(&self) -> NbtCompound {
+        let mut data = NbtCompound::new();
+        data.put_bool("needs_state_scanning", self.needs_state_scanning);
+        data.put_bool("dragon_killed", self.dragon_killed);
+        data.put_bool("previously_killed", self.previously_killed);
+        if let Some(stage) = self.respawn_stage {
+            let name = match stage {
+                DragonRespawnStage::Start => "start",
+                DragonRespawnStage::PreparingToSummonPillars => "preparing_to_summon_pillars",
+                DragonRespawnStage::SummoningPillars => "summoning_pillars",
+                DragonRespawnStage::SummoningDragon => "summoning_dragon",
+                DragonRespawnStage::End => "end",
+            };
+            data.put_string("respawn_stage", name.to_string());
+        }
+        data.put_int("respawn_time", self.respawn_time);
+        if let Some(uuid) = self.dragon_uuid {
+            data.put_uuid("dragon_uuid", uuid);
+        }
+        if let Some(pos) = self.exit_portal_location {
+            data.put(
+                "exit_portal_location",
+                NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]),
+            );
+        }
+        data.put_list(
+            "gateways",
+            self.gateways.iter().map(|&g| NbtTag::Int(g)).collect(),
+        );
+        data.put_list(
+            "respawn_crystals",
+            self.respawn_crystals
+                .iter()
+                .map(|&uuid| NbtTag::uuid(uuid))
+                .collect(),
+        );
+        data
+    }
+
+    pub fn read_nbt(&mut self, data: &NbtCompound) {
+        self.needs_state_scanning = data.get_bool("needs_state_scanning").unwrap_or(true);
+        self.dragon_killed = data.get_bool("dragon_killed").unwrap_or(false);
+        self.previously_killed = data.get_bool("previously_killed").unwrap_or(false);
+        self.respawn_stage = match data.get_string("respawn_stage") {
+            Some("start") => Some(DragonRespawnStage::Start),
+            Some("preparing_to_summon_pillars") => {
+                Some(DragonRespawnStage::PreparingToSummonPillars)
+            }
+            Some("summoning_pillars") => Some(DragonRespawnStage::SummoningPillars),
+            Some("summoning_dragon") => Some(DragonRespawnStage::SummoningDragon),
+            _ => None,
+        };
+        self.respawn_time = data.get_int("respawn_time").unwrap_or(0);
+        self.dragon_uuid = data.get_uuid("dragon_uuid");
+        self.exit_portal_location = match data.get_int_array("exit_portal_location") {
+            Some(&[x, y, z]) => Some(BlockPos::new(x, y, z)),
+            _ => None,
+        };
+        if let Some(gateways) = data.get_list("gateways") {
+            self.gateways = gateways
+                .iter()
+                .filter_map(NbtTag::extract_int)
+                .collect();
+        }
+        self.respawn_crystals = data
+            .get_list("respawn_crystals")
+            .unwrap_or_default()
+            .iter()
+            .filter_map(NbtTag::extract_uuid)
+            .collect();
     }
 
     // ── Main tick ─────────────────────────────────────────────────────────────
@@ -763,7 +840,26 @@ impl DragonFight {
         if stage == DragonRespawnStage::End {
             self.respawn_stage = None;
             self.dragon_killed = false;
-            self.create_new_dragon(world);
+            // vanilla `dragonEvent.setVisible(true)`: players already in range get the bar again
+            self.bossbar_progress = 1.0;
+            let bossbar = self.make_bossbar();
+            for player in world.players.load().iter() {
+                if self.bossbar_players.contains(&player.gameprofile.id) {
+                    player.send_bossbar(&bossbar);
+                }
+            }
+            if self.create_new_dragon(world).is_some() {
+                // `summoned_entity` for the players watching the fight (the "respawn the dragon" advancement)
+                for player in world.players.load().iter() {
+                    if self.bossbar_players.contains(&player.gameprofile.id) {
+                        player.trigger_advancement(
+                            crate::entity::player::advancement::trigger::AdvancementTrigger::SummonedEntity {
+                                entity_type: "minecraft:ender_dragon".to_string(),
+                            },
+                        );
+                    }
+                }
+            }
         } else {
             self.respawn_stage = Some(stage);
         }

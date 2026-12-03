@@ -99,6 +99,9 @@ pub struct LivingEntity {
     /// Vanilla `DATA_ARROW_COUNT_ID` and `removeArrowTime`: arrows shown stuck in the body.
     arrow_count: AtomicI32,
     remove_arrow_time: AtomicI32,
+    /// Vanilla `DATA_STINGER_COUNT_ID` and `removeStingerTime`: bee stingers shown stuck in the body.
+    stinger_count: AtomicI32,
+    remove_stinger_time: AtomicI32,
     /// Vanilla `autoSpinAttackTicks` / `autoSpinAttackDmg` (riptide).
     pub auto_spin_ticks: std::sync::atomic::AtomicI32,
     pub auto_spin_damage: AtomicCell<f32>,
@@ -439,6 +442,8 @@ impl LivingEntity {
             death_time: AtomicU8::new(0),
             arrow_count: AtomicI32::new(0),
             remove_arrow_time: AtomicI32::new(0),
+            stinger_count: AtomicI32::new(0),
+            remove_stinger_time: AtomicI32::new(0),
             auto_spin_ticks: std::sync::atomic::AtomicI32::new(0),
             auto_spin_damage: AtomicCell::new(0.0),
             dead: AtomicBool::new(false),
@@ -569,6 +574,36 @@ impl LivingEntity {
     /// Vanilla `setArrowCount(getArrowCount() + 1)`: an arrow stays stuck in the body.
     pub fn add_stuck_arrow(&self) {
         self.set_arrow_count(self.arrow_count.load(Relaxed) + 1);
+    }
+
+    fn set_stinger_count(&self, count: i32) {
+        self.stinger_count.store(count, Relaxed);
+        self.entity.set_synced_data(
+            tracked_data::living_entity::DATA_STINGER_COUNT_ID,
+            VarInt(count),
+        );
+    }
+
+    /// Vanilla `setStingerCount(getStingerCount() + 1)`: a bee left its stinger.
+    pub fn add_stinger(&self) {
+        self.set_stinger_count(self.stinger_count.load(Relaxed) + 1);
+    }
+
+    /// Vanilla `LivingEntity.tick`: stingers disappear like stuck arrows.
+    fn tick_stingers(&self) {
+        let count = self.stinger_count.load(Relaxed);
+        if count <= 0 {
+            return;
+        }
+        let mut time = self.remove_stinger_time.load(Relaxed);
+        if time <= 0 {
+            time = 20 * (30 - count);
+        }
+        time -= 1;
+        if time <= 0 {
+            self.set_stinger_count(count - 1);
+        }
+        self.remove_stinger_time.store(time, Relaxed);
     }
 
     /// Vanilla `LivingEntity.tick`: stuck arrows fall out one by one, faster the more there are.
@@ -821,7 +856,7 @@ impl LivingEntity {
                 .attributes
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for (attribute, modifiers) in [
+            for (attribute, mut modifiers) in [
                 (Attributes::ATTACK_SPEED, speed_modifiers),
                 (Attributes::ATTACK_DAMAGE, damage_modifiers),
             ] {
@@ -834,6 +869,19 @@ impl LivingEntity {
                 let instance = attributes
                     .entry(attribute.id)
                     .or_insert_with(|| AttributeInstance::new(attribute.default_value));
+                // Keep effect and command modifiers (strength, haste, ...): only the item ones are replaced.
+                let item_modifiers = std::mem::take(&mut modifiers);
+                modifiers.extend(
+                    instance
+                        .modifiers
+                        .iter()
+                        .filter(|m| {
+                            instance.permanent_modifiers.contains(&m.id)
+                                && item_modifiers.iter().all(|item| item.id != m.id)
+                        })
+                        .cloned(),
+                );
+                modifiers.extend(item_modifiers);
                 if instance.modifiers == modifiers {
                     continue;
                 }
@@ -1527,6 +1575,19 @@ impl LivingEntity {
             .iter_mut()
             .filter_map(|(id, instance)| std::mem::take(instance.updated.get_mut()).then_some(*id))
             .collect();
+        // Vanilla `LivingEntity.onAttributeUpdated`: a lowered maximum (removed armor, `/attribute`) clamps at once.
+        if updated.contains(&Attributes::MAX_HEALTH.id) {
+            let max_health = self.get_max_health();
+            if self.health.load() > max_health {
+                self.set_health(max_health);
+            }
+        }
+        if updated.contains(&Attributes::MAX_ABSORPTION.id) {
+            let max_absorption = self.get_attribute_value(&Attributes::MAX_ABSORPTION) as f32;
+            if self.absorption.load() > max_absorption {
+                self.set_absorption(max_absorption);
+            }
+        }
         if let Some(mob) = caller.get_mob() {
             for attribute in updated {
                 mob.get_mob_entity().on_attribute_updated(attribute);
@@ -3487,6 +3548,22 @@ impl LivingEntity {
                 death_message.to_pretty_console()
             );
         }
+
+        // Vanilla `TamableAnimal.die`: the owner of a pet is told how it died.
+        if show_death_messages
+            && let Some(tamable) = dyn_self.get_mob().and_then(crate::entity::mob::Mob::as_tamable)
+            && tamable.is_tame()
+            && let Some(owner) = tamable.get_owner()
+            && let Some(server) = world.server.upgrade()
+            && let Some(owner) = server.get_player_by_uuid(owner)
+        {
+            owner.send_system_message(&Self::get_death_message(
+                dyn_self,
+                damage_type,
+                source,
+                cause,
+            ));
+        }
     }
 
     fn update_death_stats(&self, dyn_self: &dyn EntityBase, cause: Option<&dyn EntityBase>) {
@@ -3996,6 +4073,9 @@ impl LivingEntity {
         self.death_time.store(0, Relaxed);
         if self.arrow_count.load(Relaxed) != 0 {
             self.set_arrow_count(0);
+        }
+        if self.stinger_count.load(Relaxed) != 0 {
+            self.set_stinger_count(0);
         }
         self.entity.extinguish();
         self.entity.fire_ticks.store(0, Relaxed);
@@ -5080,6 +5160,7 @@ impl EntityBase for LivingEntity {
         self.entity.tick(caller, server);
         self.tick_last_hurt_by_mob();
         self.tick_stuck_arrows();
+        self.tick_stingers();
         if let Some(mob) = caller.get_mob() {
             mob.tick_ambient_sound();
             // Water animals handle their air in `WaterAnimal.baseTick` AFTER `LivingEntity.baseTick` (which decrements `hurtTime`): their

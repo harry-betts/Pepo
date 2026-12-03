@@ -1,4 +1,5 @@
 use crate::entity::projectile::owner::ProjectileOwner;
+use crossbeam::atomic::AtomicCell;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -31,6 +32,8 @@ pub struct TridentEntity {
     pub shake_time: AtomicU8,
     pub has_hit: AtomicBool,
     pub last_block_pos: Arc<std::sync::RwLock<Option<BlockPos>>>,
+    /// Vanilla `lastState`: the state of the block stuck into, as last checked.
+    stuck_state: AtomicCell<Option<pumpkin_data::BlockStateId>>,
     /// Vanilla `ThrownTrident.dealtDamage`: set by an entity hit or after 4 ticks in the ground.
     pub dealt_damage: AtomicBool,
     /// Vanilla `AbstractArrow` no-physics flag, set while a loyal trident returns.
@@ -63,6 +66,7 @@ impl TridentEntity {
             shake_time: AtomicU8::new(0),
             has_hit: AtomicBool::new(false),
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
+            stuck_state: AtomicCell::new(None),
             dealt_damage: AtomicBool::new(false),
             no_physics: AtomicBool::new(false),
             return_ticks: AtomicU32::new(0),
@@ -91,6 +95,7 @@ impl TridentEntity {
             shake_time: AtomicU8::new(0),
             has_hit: AtomicBool::new(false),
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
+            stuck_state: AtomicCell::new(None),
             dealt_damage: AtomicBool::new(false),
             no_physics: AtomicBool::new(false),
             return_ticks: AtomicU32::new(0),
@@ -379,7 +384,12 @@ impl EntityBase for TridentEntity {
                 .last_block_pos
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if last_pos.is_some_and(|pos| world.get_block(&pos).is_air()) {
+            if crate::entity::projectile::arrow::should_start_falling(
+                &world,
+                entity,
+                last_pos,
+                &self.stuck_state,
+            ) {
                 // Vanilla `AbstractArrow.startFalling`
                 self.in_ground.store(false, Ordering::Relaxed);
                 entity.set_synced_data(pumpkin_data::tracked_data::trident::IN_GROUND, false);
@@ -554,6 +564,7 @@ impl EntityBase for TridentEntity {
                     .last_block_pos
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(pos);
+                self.stuck_state.store(Some(world.get_block_state_id(&pos)));
 
                 let block = world.get_block(&pos);
                 let state = world.get_block_state(&pos);

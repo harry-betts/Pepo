@@ -711,7 +711,7 @@ fn equipment_slot_for_source(
     }
 }
 
-fn entity_slot_stack(
+pub(crate) fn entity_slot_stack(
     entity: &dyn EntityBase,
     slot: usize,
 ) -> Option<pumpkin_data::item_stack::ItemStack> {

@@ -53,13 +53,8 @@ impl PortalSearchResult {
             return current_yaw;
         }
 
-        // Axis changed, rotate yaw by 90 degrees
-        // X axis portal faces East/West, Z axis portal faces North/South
-        match (src_axis, self.axis) {
-            (HorizontalAxis::X, HorizontalAxis::Z) => current_yaw + 90.0,
-            (HorizontalAxis::Z, HorizontalAxis::X) => current_yaw - 90.0,
-            _ => current_yaw,
-        }
+        // Vanilla `createDimensionTransition`: a changed axis always adds 90 degrees
+        current_yaw + 90.0
     }
 
     #[must_use]
@@ -623,8 +618,12 @@ impl NetherPortal {
                 continue;
             }
 
-            let heightmap_y =
-                world.get_heightmap_height(ChunkHeightmapType::MotionBlocking, check_x, check_z);
+            // vanilla `getHeight` is the first free y above the top block
+            let heightmap_y = world.get_heightmap_height(
+                ChunkHeightmapType::MotionBlocking,
+                check_x,
+                check_z,
+            ) + 1;
             let mut y = heightmap_y.min(top_y_limit);
 
             while y >= min_y {
@@ -965,7 +964,7 @@ mod tests {
         );
         assert_eq!(
             x_portal.calculate_teleport_yaw(45.0, Some(HorizontalAxis::Z)),
-            -45.0
+            135.0
         );
     }
 }

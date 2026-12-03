@@ -192,6 +192,8 @@ pub struct Explosion {
     large_particle: Particle,
     sound: Sound,
     from_wind_charge: bool,
+    /// The source is a breeze's wind charge.
+    from_breeze_charge: bool,
     /// Vanilla `fire`: ghast/fire charge style explosions that set air above solid blocks alight.
     fire: bool,
     /// The (indirect) source is a mob (vehicles ignore mob explosions without mob griefing).
@@ -217,6 +219,7 @@ impl Explosion {
             large_particle: Particle::ExplosionEmitter,
             sound: Sound::EntityGenericExplode,
             from_wind_charge: false,
+            from_breeze_charge: false,
             fire: false,
             mob_source: false,
             source_in_water: false,
@@ -316,6 +319,12 @@ impl Explosion {
         self
     }
 
+    #[must_use]
+    pub const fn from_breeze_charge(mut self) -> Self {
+        self.from_breeze_charge = true;
+        self
+    }
+
     /// Mirrors `ServerExplosion.isSmall`.
     #[must_use]
     pub const fn is_small(&self) -> bool {
@@ -358,7 +367,7 @@ impl Explosion {
     #[must_use]
     pub fn should_affect_blocklike_entities(&self, world: &World) -> bool {
         let mob_griefing = world.level_info.load().game_rules.mob_griefing;
-        let not_wind_charge = !self.from_wind_charge;
+        let not_wind_charge = !self.from_wind_charge && !self.from_breeze_charge;
         if mob_griefing {
             return not_wind_charge;
         }
@@ -582,7 +591,13 @@ impl Explosion {
                 Self::calculate_exposure(&self.pos, entity, world)
             };
 
-            if should_damage {
+            // vanilla `source.doTeamsAllowDamage(entity)`
+            if should_damage
+                && self
+                    .direct_source
+                    .as_ref()
+                    .is_none_or(|source| source.do_teams_allow_damage(entity_base.as_ref()))
+            {
                 let damage = calc.get_entity_damage_amount(self, entity_base.as_ref(), exposure);
                 // Vanilla `DamageSources.explosion(direct, causing)`: direct = the exploding entity, position = the centre
                 // when there is none; a mob is also its own cause, and a direct plus causing entity is `player_explosion`.
@@ -770,12 +785,15 @@ impl Explosion {
         }
 
         if let Some(pumpkin_block) = pumpkin_block {
-            pumpkin_block.before_exploded(ExplodeArgs {
-                cause: self.direct_source.as_ref(),
-                world,
-                block,
-                position: pos,
-            });
+            pumpkin_block.before_exploded(
+                ExplodeArgs {
+                    cause: self.direct_source.as_ref(),
+                    world,
+                    block,
+                    position: pos,
+                },
+                self.indirect_source(),
+            );
         }
         world.set_block_state(pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
         world.close_container_screens_at(pos);
@@ -825,6 +843,10 @@ impl Explosion {
         }
 
         if matches!(self.block_interaction, BlockInteraction::TriggerBlock) {
+            // `ServerExplosion.canTriggerBlocks`: a breeze needs mob griefing to flip levers, doors, ...
+            if self.from_breeze_charge && !world.level_info.load().game_rules.mob_griefing {
+                return;
+            }
             for pos in list.iter() {
                 let state_id = world.get_block_state_id(pos);
                 let block = Block::from_state_id(state_id);

@@ -1,6 +1,7 @@
 use crate::entity::projectile::owner::ProjectileOwner;
 use std::sync::Arc;
 use std::sync::RwLock;
+use crossbeam::atomic::AtomicCell;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 
 use crate::entity::projectile::{ProjectileHit, calculate_ray_intersection};
@@ -68,6 +69,8 @@ pub struct ArrowEntity {
     pub shake_time: AtomicU8,
     pub has_hit: AtomicBool,
     pub last_block_pos: Arc<std::sync::RwLock<Option<BlockPos>>>,
+    /// Vanilla `lastState`: the state of the block stuck into, as last checked.
+    stuck_state: AtomicCell<Option<pumpkin_data::BlockStateId>>,
     pub pierced_entities: Arc<RwLock<Vec<i32>>>,
     pub weapon: RwLock<Option<ItemStack>>,
     /// Vanilla `piercedAndKilledEntities`: the registry names of the entity types a piercing arrow killed (created by the
@@ -116,6 +119,7 @@ impl ArrowEntity {
             shake_time: AtomicU8::new(0),
             has_hit: AtomicBool::new(false),
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
+            stuck_state: AtomicCell::new(None),
             pierced_entities: Arc::new(RwLock::new(Vec::new())),
             weapon: RwLock::new(None),
             pierced_and_killed: RwLock::new(None),
@@ -159,6 +163,7 @@ impl ArrowEntity {
             shake_time: AtomicU8::new(0),
             has_hit: AtomicBool::new(false),
             last_block_pos: Arc::new(std::sync::RwLock::new(None)),
+            stuck_state: AtomicCell::new(None),
             pierced_entities: Arc::new(RwLock::new(Vec::new())),
             weapon: RwLock::new(None),
             pierced_and_killed: RwLock::new(None),
@@ -457,6 +462,24 @@ impl ArrowEntity {
 /// Vanilla `0.05F` widened to double: how far a stuck projectile sits back from the hit point.
 const STUCK_OFFSET: f64 = 0.050_000_000_745_058_06;
 
+/// Vanilla `AbstractArrow.tick` `lastState != blockState && shouldFall()`: nothing collides within
+/// 0.06 of the stuck projectile any more. The collision test only runs after the block stuck into
+/// changed (or once for a loaded projectile).
+pub(super) fn should_start_falling(
+    world: &crate::world::World,
+    entity: &crate::entity::Entity,
+    stuck_pos: Option<BlockPos>,
+    stuck_state: &AtomicCell<Option<pumpkin_data::BlockStateId>>,
+) -> bool {
+    let state = world.get_block_state_id(&stuck_pos.unwrap_or_else(|| entity.block_pos.load()));
+    if stuck_state.swap(Some(state)) == Some(state) {
+        return false;
+    }
+    let pos = entity.pos.load();
+    let reach = Vector3::new(0.06, 0.06, 0.06);
+    world.is_space_empty(BoundingBox::new(pos - reach, pos + reach))
+}
+
 impl EntityBase for ArrowEntity {
     fn get_projectile_owner(&self) -> Option<&ProjectileOwner> {
         Some(&self.owner)
@@ -676,31 +699,28 @@ impl EntityBase for ArrowEntity {
         }
 
         if self.in_ground.load(Ordering::Relaxed) {
-            // Check if the block we are stuck into was broken / turned to air
+            // The block stuck into changed shape and nothing holds the arrow any more
             let last_pos = *self
                 .last_block_pos
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let mut started_falling = false;
-            if let Some(pos) = last_pos {
-                let block = world.get_block(&pos);
-                if block.is_air() {
-                    self.in_ground.store(false, Ordering::Relaxed);
-                    entity.set_synced_data(
-                        pumpkin_data::tracked_data::abstract_arrow::IN_GROUND,
-                        false,
-                    );
-                    let mut vel = entity.velocity.load();
-                    vel.x *= rand::random::<f64>() * 0.2;
-                    vel.y *= rand::random::<f64>() * 0.2;
-                    vel.z *= rand::random::<f64>() * 0.2;
-                    entity.velocity.store(vel);
-                    // Vanilla `startFalling`: restart the despawn timer. The block hit latch is
-                    // cleared too, or the next block hit is ignored and the arrow falls through.
-                    self.life.store(0, Ordering::Relaxed);
-                    self.has_hit.store(false, Ordering::Relaxed);
-                    started_falling = true;
-                }
+            if should_start_falling(&world, entity, last_pos, &self.stuck_state) {
+                self.in_ground.store(false, Ordering::Relaxed);
+                entity.set_synced_data(
+                    pumpkin_data::tracked_data::abstract_arrow::IN_GROUND,
+                    false,
+                );
+                let mut vel = entity.velocity.load();
+                vel.x *= rand::random::<f64>() * 0.2;
+                vel.y *= rand::random::<f64>() * 0.2;
+                vel.z *= rand::random::<f64>() * 0.2;
+                entity.velocity.store(vel);
+                // Vanilla `startFalling`: restart the despawn timer. The block hit latch is
+                // cleared too, or the next block hit is ignored and the arrow falls through.
+                self.life.store(0, Ordering::Relaxed);
+                self.has_hit.store(false, Ordering::Relaxed);
+                started_falling = true;
             }
 
             // Vanilla `Arrow.tick`: a tipped arrow stuck for 600 ticks loses its potion
@@ -1006,6 +1026,7 @@ impl EntityBase for ArrowEntity {
                     .last_block_pos
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(pos);
+                self.stuck_state.store(Some(world.get_block_state_id(&pos)));
 
                 let block = world.get_block(&pos);
                 let state = world.get_block_state(&pos);

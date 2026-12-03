@@ -11,10 +11,13 @@ pub struct EndGatewayBlock;
 impl BlockBehaviour for EndGatewayBlock {
     fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
         let entity = args.entity.get_entity();
+        // vanilla `canUsePortal(false)`: riders and removed entities stay
         if entity
             .portal_cooldown
             .load(std::sync::atomic::Ordering::Relaxed)
             > 0
+            || entity.has_vehicle()
+            || entity.is_removed()
         {
             return;
         }
@@ -36,6 +39,10 @@ impl BlockBehaviour for EndGatewayBlock {
         end_gateway.trigger_cooldown(args.world, *args.position);
 
         if let Some(destination) = end_gateway.get_portal_position(args.world, *args.position) {
+            entity.portal_cooldown.store(
+                entity.default_portal_cooldown(),
+                std::sync::atomic::Ordering::Relaxed,
+            );
             let yaw = entity.yaw.load();
             let pitch = entity.pitch.load();
             args.entity

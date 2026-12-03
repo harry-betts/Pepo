@@ -26,7 +26,7 @@ mod dialog;
 mod difficulty;
 mod effect;
 mod enchant;
-mod execute;
+pub(crate) mod execute;
 mod execute_store;
 mod experience;
 mod fetchprofile;

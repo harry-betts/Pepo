@@ -1,26 +1,41 @@
 use std::sync::{
-    Arc, Weak,
+    Arc,
     atomic::{AtomicBool, AtomicI32, Ordering},
 };
 
 use pumpkin_data::BlockState;
+use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
 
 use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
-    ai::goal::{
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
-        tempt::TemptGoal, wander_around::WanderAroundGoal,
+    ai::brain::{Brain, memory::PackedMemories},
+    ai::control::{
+        Control, MoveControlTrait, flying_move_control::FlyingMoveControl,
     },
-    mob::{Mob, MobEntity},
+    ai::goal::{Controls, Goal, swim::SwimGoal, tempt::TemptGoal},
+    ai::pathfinder::Navigator,
+    mob::{
+        Mob, MobEntity,
+        ghast::{GhastLookGoal, GhastMoveControl, RandomFloatAroundGoal},
+    },
     passive::animal::Animal,
     player::Player,
 };
+
+mod ai;
+
+const TEMPT_STOP_DISTANCE: f64 = 7.0;
+const FLOAT_DISTANCE_TO_BLOCKS: i32 = 16;
+const RESTRICTION_RADIUS: i32 = 32;
+const UNHARNESSED_RESTRICTION_RADIUS: i32 = 64;
+const HOME_SLACK: i32 = 16;
 
 /// Represents a Happy Ghast, a passive flying mob.
 ///
@@ -46,33 +61,99 @@ impl HappyGhastEntity {
             stays_still: AtomicBool::new(false),
         };
         let mob_arc = Arc::new(happy_ghast);
-        let mob_weak: Weak<dyn Mob> = {
-            let mob_arc: Arc<dyn Mob> = mob_arc.clone();
-            Arc::downgrade(&mob_arc)
-        };
+
+        // the navigation only serves the ghastling; the adult steers its move control
+        {
+            let mut navigator = mob_arc
+                .mob_entity
+                .navigator
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *navigator = Navigator::flying();
+            navigator.set_can_float(true);
+            navigator.set_required_path_length(48.0);
+        }
+        *mob_arc
+            .mob_entity
+            .move_control
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Box::new(HappyGhastMoveControl::new());
 
         {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
-
-            goal_selector.add_goal(0, Box::new(SwimGoal::default()));
-            goal_selector.add_goal(
-                1,
-                Box::new(TemptGoal::with_tag_and_stop_distance(
-                    1.0,
-                    &tag::Item::MINECRAFT_HAPPY_GHAST_TEMPT_ITEMS,
-                    false,
-                    7.0,
-                )),
-            );
-            goal_selector.add_goal(2, Box::new(WanderAroundGoal::new(1.0)));
+            // vanilla removes the goals of a ghastling: every goal is gated on adulthood
             goal_selector.add_goal(
                 3,
-                LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 6.0),
+                Box::new(AdultOnly::new(Box::new(SwimGoal::default()), true)),
             );
-            goal_selector.add_goal(4, Box::new(RandomLookAroundGoal::default()));
+            goal_selector.add_goal(
+                4,
+                Box::new(AdultOnly::new(
+                    Box::new(TemptGoal::for_non_pathfinder(
+                        1.0,
+                        tempts_adult,
+                        false,
+                        TEMPT_STOP_DISTANCE,
+                    )),
+                    false,
+                )),
+            );
+            goal_selector.add_goal(
+                5,
+                Box::new(AdultOnly::new(
+                    Box::new(RandomFloatAroundGoal::new(FLOAT_DISTANCE_TO_BLOCKS)),
+                    false,
+                )),
+            );
+            goal_selector.add_goal(
+                5,
+                Box::new(AdultOnly::new(Box::new(GhastLookGoal::new()), true)),
+            );
         };
 
         mob_arc
+    }
+
+    fn is_wearing_body_armor(&self) -> bool {
+        !self
+            .mob_entity
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&EquipmentSlot::BODY)
+            .is_empty()
+    }
+
+    /// Vanilla `HappyGhast.checkRestriction`: wander around where it is left.
+    fn check_restriction(&self) {
+        let mob = &self.mob_entity;
+        let entity = self.get_entity();
+        if entity.is_leashed() || entity.has_passengers() {
+            return;
+        }
+        let radius = if !self.is_baby() && !self.is_wearing_body_armor() {
+            UNHARNESSED_RESTRICTION_RADIUS
+        } else {
+            RESTRICTION_RADIUS
+        };
+        let pos = entity.block_pos.load();
+        if mob.has_position_target()
+            && mob.position_target_range.load(Ordering::Relaxed) == radius
+        {
+            let slack = i64::from(radius + HOME_SLACK);
+            let home = mob.position_target.load();
+            let (dx, dy, dz) = (
+                i64::from(home.0.x - pos.0.x),
+                i64::from(home.0.y - pos.0.y),
+                i64::from(home.0.z - pos.0.z),
+            );
+            if dx * dx + dy * dy + dz * dz < slack * slack {
+                return;
+            }
+        }
+        mob.set_home_to(pos, radius);
     }
 
     pub fn set_server_still_timeout(&self, timeout: i32) {
@@ -157,6 +238,129 @@ impl AgeableMob for HappyGhastEntity {
     }
 }
 
+/// Vanilla tempt items of the adult: the harness items until it wears one, food afterwards.
+fn tempts_adult(mob: &dyn Mob, stack: &ItemStack) -> bool {
+    let ghast = mob.cast_any().downcast_ref::<HappyGhastEntity>();
+    let food_only = ghast.is_some_and(|ghast| ghast.is_wearing_body_armor() || ghast.is_baby());
+    stack.item.has_tag(if food_only {
+        &tag::Item::MINECRAFT_HAPPY_GHAST_FOOD
+    } else {
+        &tag::Item::MINECRAFT_HAPPY_GHAST_TEMPT_ITEMS
+    })
+}
+
+/// A goal of the adult ghast; vanilla swaps the goal set when the ghastling grows up.
+struct AdultOnly {
+    goal: Box<dyn Goal>,
+    /// Vanilla `HappyGhastFloatGoal` / look control: not while it holds still.
+    unless_still: bool,
+}
+
+impl AdultOnly {
+    fn new(goal: Box<dyn Goal>, unless_still: bool) -> Self {
+        Self { goal, unless_still }
+    }
+
+    fn allowed(&self, mob: &dyn Mob) -> bool {
+        mob.cast_any()
+            .downcast_ref::<HappyGhastEntity>()
+            .is_some_and(|ghast| {
+                !ghast.is_baby() && !(self.unless_still && ghast.is_on_still_timeout())
+            })
+    }
+}
+
+impl Goal for AdultOnly {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        self.allowed(mob) && self.goal.can_start(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.allowed(mob) && self.goal.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.goal.start(mob);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.goal.stop(mob);
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        self.goal.tick(mob);
+    }
+
+    fn should_run_every_tick(&self) -> bool {
+        self.goal.should_run_every_tick()
+    }
+
+    fn controls(&self) -> Controls {
+        self.goal.controls()
+    }
+}
+
+/// Vanilla `Ghast.GhastMoveControl` (careful) for the adult, `FlyingMoveControl(180, true)` for the
+/// ghastling.
+struct HappyGhastMoveControl {
+    adult: GhastMoveControl,
+    baby: FlyingMoveControl,
+}
+
+impl HappyGhastMoveControl {
+    const fn new() -> Self {
+        Self {
+            adult: GhastMoveControl::careful(),
+            baby: FlyingMoveControl::new(180, true),
+        }
+    }
+}
+
+impl Control for HappyGhastMoveControl {}
+
+impl MoveControlTrait for HappyGhastMoveControl {
+    fn tick(&mut self, mob: &dyn Mob) {
+        let Some(ghast) = mob.cast_any().downcast_ref::<HappyGhastEntity>() else {
+            return;
+        };
+        if ghast.is_baby() {
+            self.baby.tick(mob);
+        } else if ghast.is_on_still_timeout() {
+            // `Mob.stopInPlace`
+            self.adult.set_wait();
+            ghast
+                .mob_entity
+                .living_entity
+                .movement_input
+                .store(Vector3::default());
+            ghast.get_entity().velocity.store(Vector3::default());
+        } else {
+            self.adult.tick(mob);
+        }
+    }
+
+    fn set_wanted_position(&mut self, x: f64, y: f64, z: f64, speed_modifier: f64) {
+        self.adult.set_wanted_position(x, y, z, speed_modifier);
+        self.baby.set_wanted_position(x, y, z, speed_modifier);
+    }
+
+    fn has_wanted(&self) -> bool {
+        self.adult.has_wanted()
+    }
+
+    fn set_wait(&mut self) {
+        self.adult.set_wait();
+    }
+
+    fn get_speed_modifier(&self) -> f64 {
+        self.adult.get_speed_modifier()
+    }
+
+    fn get_wanted_position(&self) -> Vector3<f64> {
+        self.adult.get_wanted_position()
+    }
+}
+
 impl Animal for HappyGhastEntity {
     fn is_food(&self, item_stack: &ItemStack) -> bool {
         item_stack
@@ -223,7 +427,7 @@ impl Mob for HappyGhastEntity {
             vertical += 0.5;
         }
         let flying_speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::FLYING_SPEED);
-        let ridden = pumpkin_util::math::vector3::Vector3::new(
+        let ridden = Vector3::new(
             f64::from(xxa),
             f64::from(vertical),
             f64::from(forward_part),
@@ -324,6 +528,24 @@ impl Mob for HappyGhastEntity {
             self.set_server_still_timeout(10);
         }
         self.continuous_heal();
+        self.check_restriction();
+    }
+
+    fn make_brain(&self, packed: &PackedMemories) -> Brain {
+        ai::make_brain(self, packed)
+    }
+
+    /// Vanilla `HappyGhast.customServerAiStep`: only the ghastling runs its brain.
+    fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
+        if self.is_baby() {
+            self.mob_entity.tick_brain(self);
+            self.mob_entity.with_brain(self, |brain| {
+                brain.set_active_activity_to_first_valid(&[
+                    pumpkin_data::environment_attribute::Activity::Panic,
+                    pumpkin_data::environment_attribute::Activity::Idle,
+                ]);
+            });
+        }
     }
 
     fn mob_init_data_tracker(&self) {

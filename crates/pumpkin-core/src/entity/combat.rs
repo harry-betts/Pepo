@@ -20,6 +20,31 @@ use crate::{
 
 use crate::net::ClientPlatform;
 
+/// Vanilla `ItemStack.getDisplayName` of a custom named weapon: `[name]` in italics, in the rarity
+/// colour, with the item hover.
+fn weapon_display_name(
+    stack: &pumpkin_data::item_stack::ItemStack,
+    name: pumpkin_util::text::TextComponent,
+) -> pumpkin_util::text::TextComponent {
+    use pumpkin_data::data_component_impl::Rarity;
+    use pumpkin_util::text::color::NamedColor;
+    let color = match stack.get_rarity() {
+        Rarity::Common => NamedColor::White,
+        Rarity::Uncommon => NamedColor::Yellow,
+        Rarity::Rare => NamedColor::Aqua,
+        Rarity::Epic => NamedColor::LightPurple,
+    };
+    pumpkin_util::text::TextComponent::text("")
+        .add_child(name.italic())
+        .wrap_in_square_brackets()
+        .color_named(color)
+        .hover_event(pumpkin_util::text::hover::HoverEvent::ShowItem {
+            id: format!("minecraft:{}", stack.item.registry_key).into(),
+            count: None,
+            components: None,
+        })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttackType {
     Knockback,
@@ -30,7 +55,7 @@ pub enum AttackType {
 }
 
 impl AttackType {
-    pub fn new(player: &Player, attack_cooldown_progress: f32) -> Self {
+    pub fn new(player: &Player, attack_cooldown_progress: f32, victim_is_living: bool) -> Self {
         let entity = &player.get_entity();
 
         let sprinting = entity.is_sprinting();
@@ -46,11 +71,34 @@ impl AttackType {
             return Self::Knockback;
         }
 
-        if is_strong && !on_ground && fall_distance > 0.0 {
+        // Vanilla `Player.canCriticalAttack`: also no climbing, swimming, riding or blindness,
+        // and only against living entities.
+        if is_strong
+            && victim_is_living
+            && !on_ground
+            && fall_distance > 0.0
+            && !player.on_climbable()
+            && !player.living_entity.is_in_water()
+            && !entity.has_vehicle()
+            && !player
+                .living_entity
+                .has_effect(&pumpkin_data::effect::StatusEffect::BLINDNESS)
+        {
             return Self::Critical;
         }
 
-        if sword && is_strong && !is_bedrock {
+        // Vanilla `isSweepAttack` needs the attacker on the ground and no faster than walking.
+        let movement = entity.known_movement();
+        let max_speed = player
+            .living_entity
+            .get_attribute_value(&Attributes::MOVEMENT_SPEED)
+            * 2.5;
+        if sword
+            && is_strong
+            && on_ground
+            && !is_bedrock
+            && movement.x * movement.x + movement.z * movement.z < max_speed * max_speed
+        {
             return Self::Sweeping;
         }
 
@@ -459,7 +507,7 @@ impl CombatTracker {
                     && let Some(custom_name) = hand_stack
                         .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
                 {
-                    return Some(custom_name.name.clone());
+                    return Some(weapon_display_name(&hand_stack, custom_name.name.clone()));
                 }
                 } else if let Some(living) = e.get_living_entity() {
                     let equip_guard = living
@@ -473,7 +521,7 @@ impl CombatTracker {
                     && let Some(custom_name) = stack
                         .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
                 {
-                    return Some(custom_name.name.clone());
+                    return Some(weapon_display_name(stack, custom_name.name.clone()));
                 }
                 }
                 None

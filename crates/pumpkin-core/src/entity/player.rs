@@ -740,6 +740,10 @@ pub struct Player {
     pub chunk_send_epoch: AtomicU32,
     pub has_played_before: AtomicBool,
     root_vehicle_uuid: AtomicCell<Option<Uuid>>,
+    /// Vanilla `ServerPlayer.enderPearls`: the flying pearls thrown by this player.
+    ender_pearls: Mutex<Vec<Weak<dyn EntityBase>>>,
+    /// Pearls held as data: loaded and not yet spawned, or taken out of the world on disconnect.
+    stored_ender_pearls: Mutex<Vec<NbtCompound>>,
     pub chat_session: Arc<Mutex<ChatSession>>,
     pub signature_cache: Mutex<MessageCache>,
     pub player_screen_handler: Arc<std::sync::Mutex<PlayerScreenHandler>>,
@@ -1115,6 +1119,8 @@ impl Player {
             subscribed_debug_sample: AtomicBool::new(false),
             has_played_before: AtomicBool::new(false),
             root_vehicle_uuid: AtomicCell::new(None),
+            ender_pearls: Mutex::new(Vec::new()),
+            stored_ender_pearls: Mutex::new(Vec::new()),
             chat_session: Arc::new(Mutex::new(ChatSession::default())), // Placeholder value until the player actually sets their session id
             signature_cache: Mutex::new(MessageCache::default()),
             player_screen_handler: player_screen_handler.clone(),
@@ -1544,6 +1550,8 @@ impl Player {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .increment_custom(statistics::CustomStatistic::LeaveGame, 1);
+        // Vanilla `PlayerList.remove`: the pearls leave the world with the player.
+        self.unload_ender_pearls();
         let world = self.world();
         world.remove_player(self, true).await;
 
@@ -1587,6 +1595,105 @@ impl Player {
         );
 
         //self.world().level.list_cached();
+    }
+
+    pub(crate) fn register_ender_pearl(&self, pearl: &Arc<dyn EntityBase>) {
+        let mut pearls = self
+            .ender_pearls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let id = pearl.get_entity().entity_id;
+        pearls.retain(|known| {
+            known.upgrade().is_some_and(|known| {
+                !known.get_entity().is_removed() && known.get_entity().entity_id != id
+            })
+        });
+        pearls.push(Arc::downgrade(pearl));
+    }
+
+    fn live_ender_pearls(&self) -> Vec<Arc<dyn EntityBase>> {
+        self.ender_pearls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .filter_map(Weak::upgrade)
+            .filter(|pearl| !pearl.get_entity().is_removed())
+            .collect()
+    }
+
+    /// Vanilla `ServerPlayer.saveEnderPearls`: one record per pearl, with `ender_pearl_dimension`.
+    fn ender_pearl_records(&self) -> Vec<NbtCompound> {
+        let mut records = self
+            .stored_ender_pearls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        for pearl in self.live_ender_pearls() {
+            let mut record = NbtCompound::new();
+            EntityBase::write_nbt(pearl.as_ref(), &mut record);
+            record.put_string(
+                "ender_pearl_dimension",
+                pearl
+                    .get_entity()
+                    .world
+                    .load()
+                    .dimension
+                    .minecraft_name
+                    .to_string(),
+            );
+            records.push(record);
+        }
+        records
+    }
+
+    fn unload_ender_pearls(&self) {
+        let records = self.ender_pearl_records();
+        let pearls = self.live_ender_pearls();
+        *self
+            .stored_ender_pearls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = records;
+        for pearl in pearls {
+            pearl.get_entity().remove();
+        }
+        self.ender_pearls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+
+    /// Vanilla `ServerPlayer.loadAndSpawnEnderPearls`, once the player joined.
+    pub(crate) fn spawn_stored_ender_pearls(&self, server: &Server) {
+        let records = std::mem::take(
+            &mut *self
+                .stored_ender_pearls
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        for record in records {
+            let Some(dimension) = record
+                .get_string("ender_pearl_dimension")
+                .and_then(Dimension::from_name)
+            else {
+                continue;
+            };
+            let world = server.get_world_from_dimension(dimension);
+            let Some(pearl) =
+                crate::entity::r#type::load_entity_from_nbt(&record, Vector3::default(), &world)
+            else {
+                warn!("Failed to spawn player ender pearl, skipping");
+                continue;
+            };
+            let Some(ender_pearl) = pearl
+                .cast_any()
+                .downcast_ref::<crate::entity::projectile::ender_pearl::EnderPearlEntity>()
+            else {
+                continue;
+            };
+            pearl.init_data_tracker();
+            world.add_entity_silent(pearl.clone());
+            ender_pearl.restore_for(self, &pearl);
+        }
     }
 
     pub(crate) fn try_restore_vehicle(self: &Arc<Self>, vehicle: &Arc<dyn EntityBase>) {
@@ -1719,7 +1826,26 @@ impl Player {
             }
         }
 
-        let attack_speed = base_attack_speed + add_speed;
+        // Haste, mining fatigue and `/attribute` modifiers count too; the item's own modifier is taken from the held
+        // stack, which can be newer than the attribute map.
+        let attack_speed = self
+            .living_entity
+            .attributes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&Attributes::ATTACK_SPEED.id)
+            .map_or(base_attack_speed + add_speed, |instance| {
+                let mut instance = instance.clone();
+                instance.remove_modifier("minecraft:base_attack_speed");
+                if add_speed != 0.0 {
+                    instance.add_or_replace_modifier(crate::entity::attributes::Modifier {
+                        id: "minecraft:base_attack_speed".to_string(),
+                        amount: add_speed,
+                        operation: crate::entity::attributes::ModifierOperation::Add,
+                    });
+                }
+                instance.sanitized_value(&Attributes::ATTACK_SPEED)
+            });
 
         let is_bedrock = matches!(self.client.as_ref(), ClientPlatform::Bedrock(_));
         if !is_bedrock
@@ -1757,7 +1883,11 @@ impl Player {
         damage = damage.max(0.0);
 
         let pos = victim_entity.pos.load();
-        let attack_type = AttackType::new(self, attack_cooldown_progress as f32);
+        let attack_type = AttackType::new(
+            self,
+            attack_cooldown_progress as f32,
+            victim.get_living_entity().is_some(),
+        );
 
         let is_mace_smash = item_stack.item.id == pumpkin_data::item::Item::MACE.id
             && can_smash_attack(&self.living_entity);
@@ -2428,6 +2558,11 @@ impl Player {
     /// This function does NOT send any packets. The caller is responsible for
     /// sending `NoRespawnBlockAvailable` if this returns `None`.
     pub async fn calculate_respawn_point(&self) -> Option<CalculatedRespawnPoint> {
+        self.find_respawn_point(true).await
+    }
+
+    /// `findRespawnPositionAndUseSpawnBlock`: `use_anchor` takes a charge from a respawn anchor.
+    pub async fn find_respawn_point(&self, use_anchor: bool) -> Option<CalculatedRespawnPoint> {
         type BedProperties = pumpkin_data::block_properties::WhiteBedLikeProperties;
         type AnchorProperties = pumpkin_data::block_properties::RespawnAnchorLikeProperties;
 
@@ -2528,24 +2663,25 @@ impl Player {
             // Try positions around the anchor
             if let Some(spawn_pos) = Self::find_anchor_spawn_position(&world, pos) {
                 // Decrement charges after successful respawn position found
-                let new_charges = charges - 1;
-                let mut new_props = anchor_props;
-                new_props.charges = new_charges;
-                world.set_block_state(
-                    pos,
-                    new_props.to_state_id(block),
-                    pumpkin_world::world::BlockFlags::NOTIFY_ALL,
-                );
-                // Vanilla `RespawnAnchorBlock.findRespawnPosition`: deplete sound at the (uncentred) block corner.
-                world.play_sound(
-                    pumpkin_data::sound::Sound::BlockRespawnAnchorDeplete,
-                    pumpkin_data::sound::SoundCategory::Blocks,
-                    &Vector3::new(
-                        f64::from(pos.0.x),
-                        f64::from(pos.0.y),
-                        f64::from(pos.0.z),
-                    ),
-                );
+                if use_anchor {
+                    let mut new_props = anchor_props;
+                    new_props.charges = charges - 1;
+                    world.set_block_state(
+                        pos,
+                        new_props.to_state_id(block),
+                        pumpkin_world::world::BlockFlags::NOTIFY_ALL,
+                    );
+                    // Vanilla `RespawnAnchorBlock.findRespawnPosition`: deplete sound at the (uncentred) block corner.
+                    world.play_sound(
+                        pumpkin_data::sound::Sound::BlockRespawnAnchorDeplete,
+                        pumpkin_data::sound::SoundCategory::Blocks,
+                        &Vector3::new(
+                            f64::from(pos.0.x),
+                            f64::from(pos.0.y),
+                            f64::from(pos.0.z),
+                        ),
+                    );
+                }
 
                 return Some(CalculatedRespawnPoint {
                     position: spawn_pos,
@@ -6971,7 +7107,11 @@ impl Player {
 
     /// Vanilla `LivingEntity.createItemStackToDrop(stack, false, false)`: spawns the thrown item
     /// entity without awarding drop statistics.
-    pub(crate) fn throw_item(&self, item_stack: ItemStack, pickup_delay: u8) {
+    pub(crate) fn throw_item(
+        &self,
+        item_stack: ItemStack,
+        pickup_delay: u8,
+    ) -> Arc<ItemEntity> {
         let item_pos = self.living_entity.entity.pos.load()
             + Vector3::new(0.0, self.living_entity.entity.get_eye_height() - 0.3, 0.0);
         let entity = Entity::new(self.world(), item_pos, &EntityType::ITEM);
@@ -6998,7 +7138,8 @@ impl Player {
             velocity,
             pickup_delay,
         ));
-        self.world().spawn_entity(item_entity);
+        self.world().spawn_entity(item_entity.clone());
+        item_entity
     }
 
     /// Vanilla `LivingEntity.createItemStackToDrop(stack, true, false)`: thrown in a random direction.
@@ -9198,6 +9339,13 @@ impl EntityBase for Player {
         if let Some(vehicle_uuid) = vehicle_uuid {
             write_root_vehicle(nbt, vehicle_uuid);
         }
+        let pearls = self.ender_pearl_records();
+        if !pearls.is_empty() {
+            nbt.put_list(
+                "ender_pearls",
+                pearls.into_iter().map(NbtTag::Compound).collect(),
+            );
+        }
         // Statistics are saved in `players/stats/<uuid>.json` like vanilla (see `ServerPlayerData`), not in the `.dat`.
     }
 
@@ -9392,6 +9540,15 @@ impl EntityBase for Player {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = read_last_death_location(nbt);
         self.root_vehicle_uuid.store(read_root_vehicle(nbt));
+        *self
+            .stored_ender_pearls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = nbt
+            .get_list("ender_pearls")
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|tag| tag.extract_compound().cloned())
+            .collect();
         self.stats
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

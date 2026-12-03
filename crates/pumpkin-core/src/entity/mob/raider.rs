@@ -129,6 +129,8 @@ pub struct RaiderData {
     pub ticks_outside_raid: AtomicI32,
     pub is_celebrating: AtomicBool,
     pub raid_id: AtomicCell<Option<i32>>,
+    /// Loaded with a `RaidId` and not yet entered into its wave again.
+    pub loaded_in_raid: AtomicBool,
 }
 
 impl Default for RaiderData {
@@ -140,6 +142,7 @@ impl Default for RaiderData {
             ticks_outside_raid: AtomicI32::new(0),
             is_celebrating: AtomicBool::new(false),
             raid_id: AtomicCell::new(None),
+            loaded_in_raid: AtomicBool::new(false),
         }
     }
 }
@@ -225,6 +228,7 @@ pub trait Raider: PatrollingMonster {
         }
         if let Some(raid_id) = nbt.get_int("RaidId") {
             data.raid_id.store(Some(raid_id));
+            data.loaded_in_raid.store(true, Ordering::Relaxed);
         }
     }
 }

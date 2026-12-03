@@ -1045,7 +1045,16 @@ impl World {
         let mut groups: FxHashMap<Vector2<i32>, Vec<NbtCompound>> = FxHashMap::default();
         for entity in entities {
             let base_entity = entity.get_entity();
-            if base_entity.is_removed() || is_saved_as_passenger(entity.as_ref()) {
+            if base_entity.is_removed()
+                || is_saved_as_passenger(entity.as_ref())
+                // saved in the owner's player data
+                || entity
+                    .cast_any()
+                    .downcast_ref::<crate::entity::projectile::ender_pearl::EnderPearlEntity>()
+                    .is_some_and(
+                        crate::entity::projectile::ender_pearl::EnderPearlEntity::is_saved_with_player,
+                    )
+            {
                 continue;
             }
             let mut nbt = NbtCompound::new();
@@ -4427,6 +4436,7 @@ impl World {
         // Vanilla `level.addNewPlayer`: in-range viewers get the spawn from the tracker.
         self.entity_tracker
             .add_entity(&(player.clone() as Arc<dyn EntityBase>), self);
+        player.spawn_stored_ender_pearls(server);
 
         self.send_player_equipment(&player);
         player
@@ -4953,6 +4963,7 @@ impl World {
         // Vanilla `level.addNewPlayer`: in-range viewers get the spawn from the tracker.
         self.entity_tracker
             .add_entity(&(player.clone() as Arc<dyn EntityBase>), self);
+        player.spawn_stored_ender_pearls(server);
 
         // Broadcast metadata to Java players so they can correctly interact with the new player
         let skin_parts = player.config.load().skin_parts;

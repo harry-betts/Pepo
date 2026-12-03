@@ -20,6 +20,8 @@ const SCOREBOARD_FILE: &str = "scoreboard.dat";
 const BOSS_EVENTS_FILE: &str = "custom_boss_events.dat";
 const COMMAND_STORAGE_FILE: &str = "command_storage.dat";
 const WORLD_BORDER_FILE: &str = "world_border.dat";
+const RAIDS_FILE: &str = "raids.dat";
+const DRAGON_FIGHT_FILE: &str = "ender_dragon_fight.dat";
 const MAPS_DIR: &str = "maps";
 const MAP_LAST_ID_FILE: &str = "last_id.dat";
 const DEFAULT_NAMESPACE: &str = "minecraft";
@@ -283,6 +285,21 @@ impl Server {
             if let Some(data) = read_saved_data(&path) {
                 border_from_nbt(world, &data);
             }
+            if let Some(data) = read_saved_data(&path.with_file_name(RAIDS_FILE)) {
+                *world
+                    .raids
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                    crate::world::raid::Raids::from_nbt(&data);
+            }
+            if let Some(fight) = &world.dragon_fight
+                && let Some(data) = read_saved_data(&path.with_file_name(DRAGON_FIGHT_FILE))
+            {
+                fight
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .read_nbt(&data);
+            }
         }
         self.load_maps(world_path);
     }
@@ -442,6 +459,23 @@ impl Server {
                 .join(DEFAULT_NAMESPACE)
                 .join(WORLD_BORDER_FILE);
             write_saved_data(&path, data_version, border_to_nbt(world));
+            let raids = world
+                .raids
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .to_nbt();
+            write_saved_data(&path.with_file_name(RAIDS_FILE), data_version, raids);
+            if let Some(fight) = &world.dragon_fight {
+                let data = fight
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .to_nbt();
+                write_saved_data(
+                    &path.with_file_name(DRAGON_FIGHT_FILE),
+                    data_version,
+                    data,
+                );
+            }
         }
         self.save_maps(world_path, data_version);
     }

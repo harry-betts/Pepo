@@ -113,6 +113,18 @@ impl PortalType {
                                         platform_pos.0.y + dy,
                                         platform_pos.0.z + dz,
                                     );
+                                    // `EndPlatformFeature`: replaced blocks drop their items
+                                    let current = dest_world.get_block(&target_pos);
+                                    if current == &block {
+                                        continue;
+                                    }
+                                    if current != &Block::AIR {
+                                        dest_world.break_block(
+                                            &target_pos,
+                                            None,
+                                            BlockFlags::NOTIFY_ALL,
+                                        );
+                                    }
                                     dest_world.set_block_state(
                                         &target_pos,
                                         block.default_state.id,
@@ -160,6 +172,20 @@ impl PortalType {
                                     }
                                 }
                             }
+                        }
+
+                        // vanilla: a player returns to the own respawn point, anchors keep their charge
+                        if let Some(player) =
+                            current_level.get_player_by_id(caller.get_entity().entity_id)
+                            && let Some(server) = dest_world.server.upgrade()
+                            && let Some(respawn) = player.find_respawn_point(false).await
+                        {
+                            return Some(TeleportTransition {
+                                new_world: server.get_world_from_dimension(&respawn.dimension),
+                                position: respawn.position,
+                                yaw: Some(respawn.yaw),
+                                pitch: Some(respawn.pitch),
+                            });
                         }
 
                         let info = dest_world.level_info.load();
