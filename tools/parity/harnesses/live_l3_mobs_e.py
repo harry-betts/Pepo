@@ -718,7 +718,7 @@ def mob24d_copper_nearest_full(S):
 
 
 def mob26b_villager_home_door(S, door="oak_door", name="Vd", trace=False):
-    """MOB-26b/30c, B49: a villager outside a closed walled room whose `Brain.memories.minecraft:home` (loaded from NBT) is the bed
+    """MOB-26b/30c, BLKS-01, B49: a villager outside a closed walled room whose `Brain.memories.minecraft:home` (loaded from NBT) is the bed
     inside; at night it walks home through the door: the door block state (open / closed, every tick), the `sleeping_pos` (ever) and
     the final position are compared. The walk itself is the villager's own schedule (rest activity), nothing random is involved."""
     S.rules(difficulty="normal", time=NIGHT)
@@ -748,7 +748,7 @@ def mob26b_villager_door_trace(S):
 
 
 def mob26b_villager_home_iron_door(S):
-    """MOB-26b/30c, B49: as `mob26b_villager_home_door` with an iron door: a villager cannot open it (no walk through, the door stays
+    """MOB-26b/30c, BLKS-01, B49: as `mob26b_villager_home_door` with an iron door: a villager cannot open it (no walk through, the door stays
     closed on both servers)."""
     mob26b_villager_home_door(S, "iron_door", "Vi")
 

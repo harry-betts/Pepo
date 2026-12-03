@@ -1,6 +1,7 @@
 {
  "_doc": "Rows whose FULL AREA_CATALOG scope was verified (2026-11-22) against what the naming scenarios compare; read by tools/parity/raise_l3.py. A row is listed only if the description is covered by a full-trace (l2_* / live_l2_*) scenario; rows that need more coverage are in docs/parity/L3_BLOCKERS.md. Scenarios that mask random draws or oracle jitter do so with markers that cite DEVIATIONS.md ids (D1, D58, ...), which raise_l3.py enforces.",
  "rows": {
+  "BLKS-01": "verified 2026-12-03: live_l3_blks_more blks01_doors_hand_and_power (hand, redstone, mirrored double doors, iron redstone-only, waterlogged trapdoor, sounds/events) and blks01_copper_and_sides (all 8 copper door/trapdoor variants by hand and redstone, upper-half click, gate from both sides / in wall); live_l3_mobs_e mob26b_villager_home_door/_iron_door (villager door use)",
   "STRU-06": "verified 2026-12-03: l2_stru mineshaft starts (121, box + piece count) and start-chunk blocks; stru06_mineshaft: mesa start, 155 isolated chunks over whole start boxes (no diff involving a mineshaft material), 8 cave spider spawners and 8 chest minecarts (position, loot table, loot seed) equal",
   "DATA-07": "verified 2026-12-01: biome registry entries incl. effects/attributes (registry_sync 432 entries, l2_conn registry_data), biome tags + snow_golem_melts per biome (data07_biome_tags_and_snow_golems), fillbiome packets and queries",
   "MOB-01a": "verified 2026-11-22",
