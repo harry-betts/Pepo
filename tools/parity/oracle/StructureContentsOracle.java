@@ -97,8 +97,17 @@ public class StructureContentsOracle {
             var t = c.getBlockEntityNbtForSaving(pos, level.registryAccess());
             if (t == null) continue;
             String mob = t.getCompoundOrEmpty("SpawnData").getCompoundOrEmpty("entity").getStringOr("id", "-");
+            StringBuilder bees = new StringBuilder();
+            t.getList("bees").ifPresent(list -> {
+                bees.append(" bees=");
+                for (int i = 0; i < list.size(); i++) {
+                    var b = list.getCompoundOrEmpty(i);
+                    bees.append(i > 0 ? "," : "").append(b.getCompoundOrEmpty("entity_data").getStringOr("id", "-")).append(':')
+                        .append(b.getIntOr("ticks_in_hive", -1)).append(':').append(b.getIntOr("min_ticks_in_hive", -1));
+                }
+            });
             out.println("BE " + cx + " " + cz + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " "
-                    + t.getStringOr("id", "-") + " mob=" + mob + " " + loot(t));
+                    + t.getStringOr("id", "-") + " mob=" + mob + " " + loot(t) + bees);
         }
         if (c instanceof net.minecraft.world.level.chunk.ProtoChunk p) {
             for (var t : p.getEntities()) {

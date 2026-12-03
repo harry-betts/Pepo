@@ -22,6 +22,17 @@ impl WorldgenRandom {
         }
     }
 
+    /// The unused second value of the last Marsaglia polar draw. Vanilla `WorldgenRandom.setSeed` reseeds only the
+    /// wrapped source, so this value survives the per-feature reseeding of one chunk decoration.
+    #[must_use]
+    pub const fn pending_gaussian(&self) -> Option<f64> {
+        self.internal_next_gaussian
+    }
+
+    pub const fn set_pending_gaussian(&mut self, value: Option<f64>) {
+        self.internal_next_gaussian = value;
+    }
+
     /// `fork()` of the wrapped source, as vanilla's `WorldgenRandom.fork()` does.
     pub fn split_source(&mut self) -> Xoroshiro {
         self.source.split()
