@@ -34,7 +34,7 @@ fn load_advancements_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     registry: &mut HashMap<String, DynamicAdvancementDefinition, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {

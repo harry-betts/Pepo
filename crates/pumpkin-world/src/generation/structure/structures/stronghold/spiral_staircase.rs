@@ -104,6 +104,11 @@ impl SpiralStaircasePiece {
 }
 
 impl StructurePieceBase for SpiralStaircasePiece {
+    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        crate::generation::structure::persistence::put_entry_door(nbt, &self.piece.entry_door);
+        nbt.put_bool("Source", self.is_structure_start);
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

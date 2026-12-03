@@ -51,8 +51,43 @@ impl PendingConnection {
                     .await;
             }
         } else {
+            // Vanilla `RegistrySynchronization.packRegistry`: an entry the client has from a known pack goes without
+            // data. Only unmodified vanilla entries are omitted; datapack additions and overrides keep their data.
+            let current = CURRENT_MC_VERSION.to_string();
+            let knows_core = client_packs
+                .iter()
+                .any(|p| p.namespace == "minecraft" && p.id == "core" && p.version == current);
+            let vanilla = knows_core.then(|| pumpkin_data::registry::Registry::get_synced(version));
             for reg in &synced {
-                self.send_packet_now(&CRegistryData::new(&reg.registry_id, &reg.registry_entries))
+                let base = vanilla
+                    .as_ref()
+                    .and_then(|regs| regs.iter().find(|base| base.registry_id == reg.registry_id));
+                let Some(base) = base else {
+                    self.send_packet_now(&CRegistryData::new(
+                        &reg.registry_id,
+                        &reg.registry_entries,
+                    ))
+                    .await;
+                    continue;
+                };
+                let base: std::collections::HashMap<&str, _> = base
+                    .registry_entries
+                    .iter()
+                    .map(|entry| (entry.entry_id.as_str(), &entry.data))
+                    .collect();
+                let entries: Vec<RegistryEntryData> = reg
+                    .registry_entries
+                    .iter()
+                    .map(|entry| RegistryEntryData {
+                        entry_id: entry.entry_id.clone(),
+                        data: if base.get(entry.entry_id.as_str()) == Some(&&entry.data) {
+                            None
+                        } else {
+                            entry.data.clone()
+                        },
+                    })
+                    .collect();
+                self.send_packet_now(&CRegistryData::new(&reg.registry_id, &entries))
                     .await;
             }
         }

@@ -107,6 +107,56 @@ impl CreeperEntity {
             .set_synced_data(pumpkin_data::tracked_data::creeper::FUSE_ID, VarInt(speed));
     }
 
+    /// Vanilla `Creeper.spawnLingeringCloud`: its active effects linger where it exploded.
+    fn spawn_lingering_cloud(&self) {
+        // `potionDurationScale` 0.25, applied here as the cloud takes it from a potion item only
+        let effects: Vec<_> = self
+            .mob_entity
+            .living_entity
+            .active_effects
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .values()
+            .map(|effect| {
+                let duration = if effect.duration == -1 {
+                    -1
+                } else {
+                    ((effect.duration as f32 * 0.25) as i32).max(1)
+                };
+                (
+                    effect.effect_type,
+                    duration,
+                    effect.amplifier,
+                    effect.ambient,
+                    effect.show_particles,
+                    effect.show_icon,
+                )
+            })
+            .collect();
+        if effects.is_empty() {
+            return;
+        }
+        let entity = &self.mob_entity.living_entity.entity;
+        let world = entity.world.load_full();
+        let cloud = crate::entity::area_effect_cloud::AreaEffectCloudEntity::create(
+            Entity::from_uuid(
+                uuid::Uuid::new_v4(),
+                world.clone(),
+                entity.pos.load(),
+                &EntityType::AREA_EFFECT_CLOUD,
+            ),
+            ItemStack::new(0, &Item::GLASS_BOTTLE),
+            effects,
+            300,
+            2.5,
+            20,
+            10,
+            -0.5,
+            0,
+        );
+        world.spawn_entity(cloud);
+    }
+
     pub fn explode(&self) {
         let entity = &self.mob_entity.living_entity.entity;
         let radius = self.explosion_radius.load(Ordering::Relaxed) as f32;
@@ -184,7 +234,7 @@ impl CreeperEntity {
                 break;
             }
         }
-        // TODO: spawn area effect cloud with potion effects
+        self.spawn_lingering_cloud();
         entity.remove();
     }
 }

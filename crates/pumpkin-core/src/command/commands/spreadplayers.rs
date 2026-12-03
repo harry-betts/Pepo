@@ -1,4 +1,5 @@
-use pumpkin_data::translation;
+use pumpkin_data::tag::{self, Taggable};
+use pumpkin_data::{Block, translation};
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
@@ -99,7 +100,11 @@ impl Pile {
 
         let ground = pumpkin_util::math::position::BlockPos(Vector3::new(block_x, top, block_z));
         let state = world.get_block_state(&ground);
-        if state.is_liquid() {
+        // vanilla `isSafe`: not a liquid and in `#entities_can_teleport_to`
+        if state.is_liquid_block()
+            || !Block::from_state_id(state.id)
+                .has_tag(&tag::Block::MINECRAFT_ENTITIES_CAN_TELEPORT_TO)
+        {
             return None;
         }
 

@@ -479,7 +479,7 @@ fn load_trades_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     registry: &mut HashMap<String, VillagerTradeDefinition, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -529,7 +529,7 @@ fn load_trade_sets_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     registry: &mut HashMap<String, TradeSetDefinition, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -579,7 +579,7 @@ fn load_trade_tags_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     registry: &mut HashMap<String, Vec<String>, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {

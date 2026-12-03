@@ -31,12 +31,13 @@ SEED = so.SEED
 
 # name -> (vanilla server.properties, pumpkin.toml (section, key) -> raw value)
 CONFIGS = {
-    "t256_transfer_off": ({"network-compression-threshold": "256", "accept-transfers": "false"},
+    "t256_transfer_off": ({"network-compression-threshold": "256", "accepts-transfers": "false"},
                           {("networking.java.compression", "threshold"): "256", ("", "accepts_transfers"): "false"}),
-    "t64_transfer_on": ({"network-compression-threshold": "64", "accept-transfers": "true"},
+    "t64_transfer_on": ({"network-compression-threshold": "64", "accepts-transfers": "true"},
                         {("networking.java.compression", "threshold"): "64", ("", "accepts_transfers"): "true"}),
-    "t0": ({"network-compression-threshold": "0"}, {("networking.java.compression", "threshold"): "0"}),
-    "t_off": ({"network-compression-threshold": "-1"}, {("networking.java.compression", "enabled"): "false"}),
+    # D29: `accepts_transfers` defaults differ, so it is set off explicitly where transfers are not the subject
+    "t0": ({"network-compression-threshold": "0"}, {("networking.java.compression", "threshold"): "0", ("", "accepts_transfers"): "false"}),
+    "t_off": ({"network-compression-threshold": "-1"}, {("networking.java.compression", "enabled"): "false", ("", "accepts_transfers"): "false"}),
     "online": ({"online-mode": "true", "network-compression-threshold": "256"},
                {("networking.java", "online_mode"): "true", ("networking.java", "encryption"): "true"}),
 }
@@ -121,6 +122,10 @@ def session(port, name, intent=2, proto=PROTOCOL, play_secs=0.0, answer_ka=True,
         send(s, th, 0, nm.mcs(name) + uuid)
         t_start = time.time()
         while True:
+            if state == "play" and play_secs > 0 and time.time() - t_start >= play_secs:
+                # a server that keeps sending (chunks, time) never lets the read below time out
+                r["end"] = "play_window_end"
+                break
             try:
                 pid, payload, z = frame(s, th, wait=8.0 if state != "play" else max(0.2, play_secs - (time.time() - t_start)))
             except socket.timeout:

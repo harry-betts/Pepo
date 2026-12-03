@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use pumpkin_data::{
-    Block, BlockState, BlockStateId,
+    Block, BlockId, BlockState, BlockStateId,
     biome::Biome,
+    block_properties::blocks_movement,
     fluid::{Fluid, FluidState},
 };
 use pumpkin_nbt::compound::NbtCompound;
@@ -202,7 +203,17 @@ impl GenerationCache for WorldGenerationCache {
     }
 
     fn ocean_floor_height_exclusive(&self, x: i32, z: i32) -> i32 {
-        self.heightmap(ChunkHeightmapType::WorldSurface, x, z)
+        // no `OCEAN_FLOOR` heightmap on a live chunk: scan down to the first movement-blocking block
+        let min_y = self.world.dimension.min_y;
+        let mut y = self.heightmap(ChunkHeightmapType::WorldSurface, x, z);
+        while y > min_y {
+            let id = self.world.get_block_state_id(&BlockPos::new(x, y - 1, z));
+            if blocks_movement(id.to_state(), BlockId::from_state_id(id)) {
+                break;
+            }
+            y -= 1;
+        }
+        y
     }
 
     fn is_air(&self, local_pos: &Vector3<i32>) -> bool {

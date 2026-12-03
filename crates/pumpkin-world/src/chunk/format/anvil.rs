@@ -174,15 +174,14 @@ impl Compression {
     }
 }
 
-impl From<pumpkin_config::chunk::Compression> for Compression {
-    fn from(value: pumpkin_config::chunk::Compression) -> Self {
-        // :c
-        match value {
-            pumpkin_config::chunk::Compression::GZip => Self::GZip,
-            pumpkin_config::chunk::Compression::ZLib => Self::ZLib,
-            pumpkin_config::chunk::Compression::LZ4 => Self::LZ4,
-            pumpkin_config::chunk::Compression::Custom => Self::Custom,
-        }
+/// The configured algorithm, `None` for uncompressed records.
+const fn configured_compression(value: pumpkin_config::chunk::Compression) -> Option<Compression> {
+    match value {
+        pumpkin_config::chunk::Compression::GZip => Some(Compression::GZip),
+        pumpkin_config::chunk::Compression::ZLib => Some(Compression::ZLib),
+        pumpkin_config::chunk::Compression::LZ4 => Some(Compression::LZ4),
+        pumpkin_config::chunk::Compression::Custom => Some(Compression::Custom),
+        pumpkin_config::chunk::Compression::Uncompressed => None,
     }
 }
 
@@ -279,13 +278,16 @@ impl AnvilChunkData {
     }
 
     fn compress(nbt: &[u8], chunk_config: &AnvilChunkConfig) -> Result<Self, ChunkWritingError> {
-        let compression: Compression = chunk_config.compression.algorithm.into();
-        let compressed_data = compression
-            .compress_data(nbt, chunk_config.compression.level)
-            .map_err(ChunkWritingError::Compression)?;
+        let compression = configured_compression(chunk_config.compression.algorithm);
+        let compressed_data = match compression {
+            Some(compression) => compression
+                .compress_data(nbt, chunk_config.compression.level)
+                .map_err(ChunkWritingError::Compression)?,
+            None => nbt.to_vec(),
+        };
 
         Ok(Self {
-            compression: Some(compression),
+            compression,
             compressed_data: compressed_data.into(),
         })
     }
@@ -1116,6 +1118,27 @@ mod tests {
             Compression::Custom.decompress_data(b"chunk data"),
             Err(CompressionError::UnknownCompression)
         ));
+    }
+
+    #[test]
+    fn uncompressed_chunks_are_stored_raw_and_read_back() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("r.0.0.mca");
+        let mut config = AnvilChunkConfig::default();
+        config.compression.algorithm = pumpkin_config::chunk::Compression::Uncompressed;
+        let payload = Bytes::from_static(&[10, 0, 0, 0]);
+        let encoded = AnvilRegion::encode_chunk(payload.clone(), &config).unwrap();
+        assert_eq!(&encoded.to_record()[..9], &[0, 0, 0, 5, 3, 10, 0, 0, 0]);
+
+        let mut region = AnvilRegion::open(&path, Vector2::new(0, 0)).unwrap();
+        region.stage_chunk(0, encoded);
+        region.flush(false).unwrap();
+
+        let reopened = AnvilRegion::open(&path, Vector2::new(0, 0)).unwrap();
+        assert_eq!(
+            AnvilRegion::decode_chunk(reopened.read_chunk(0).unwrap().unwrap()).unwrap(),
+            payload
+        );
     }
 
     #[test]

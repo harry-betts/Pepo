@@ -108,8 +108,14 @@ impl JavaClient {
                             };
                             let mut stack = player.inventory().get_stack_in_hand(hand);
                             let mut before = stack.clone();
-                            let native_interaction =
-                                event.target.interact_with_hand(player, &mut stack, hand);
+                            let native_interaction = interact
+                                .target_position
+                                .and_then(|location| {
+                                    event.target.interact_at(player, &mut stack, location)
+                                })
+                                .or_else(|| {
+                                    event.target.interact_with_hand(player, &mut stack, hand)
+                                });
                             let interacted = if let Some(handled) = native_interaction {
                                 handled
                             } else {
@@ -119,12 +125,13 @@ impl JavaClient {
                                 event.target.interact(player, &mut stack)
                             };
                             let item_id = before.item.id;
-                            if !interacted {
-                                server
+                            let item_consumed = !interacted
+                                && server
                                     .item_registry
                                     .use_on_entity(&mut stack, player, event.target.clone());
-                            }
-                            if interacted || !stack.are_equal(&before) {
+                            // vanilla `handleInteract`: any `InteractionResult.Success`; the stack comparison covers the
+                            // entity interactions that only report through the stack
+                            if interacted || item_consumed || !stack.are_equal(&before) {
                                 let is_baby =
                                     event.target.get_entity().age.load(Ordering::Relaxed) < 0;
                                 let player_wearing_safe_armor =

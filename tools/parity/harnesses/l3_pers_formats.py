@@ -210,6 +210,7 @@ ORIGINS = {
     "pumpkin_zlib": ("pumpkin", "ZLib", None, 2),
     "pumpkin_gzip": ("pumpkin", "GZip", None, 1),
     "pumpkin_lz4": ("pumpkin", "LZ4", None, 4),
+    "pumpkin_none": ("pumpkin", "None", None, 3),
 }
 
 

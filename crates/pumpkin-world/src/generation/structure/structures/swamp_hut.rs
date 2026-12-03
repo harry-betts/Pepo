@@ -124,6 +124,18 @@ impl SwampHutPiece {
 }
 
 impl StructurePieceBase for SwampHutPiece {
+    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        crate::generation::structure::persistence::put_scattered(
+            nbt,
+            7,
+            7,
+            9,
+            self.shiftable_structure_piece.height_position(),
+        );
+        nbt.put_bool("Witch", self.spawned_witch);
+        nbt.put_bool("Cat", self.spawned_cat);
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

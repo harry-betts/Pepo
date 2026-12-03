@@ -88,7 +88,7 @@ impl BlockBehaviour for IceBlock {
             let (below_block, below_state_id) = args.world.get_block_and_state_id(&below_pos);
             let below_state = BlockState::from_id(below_state_id);
             if blocks_movement(below_state, below_block.id)
-                || below_state.is_liquid()
+                || below_state.is_liquid_block()
                 || below_state.is_solid()
             {
                 args.world.set_block_state(

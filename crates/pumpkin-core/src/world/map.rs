@@ -1,5 +1,6 @@
 use crate::entity::player::Player;
 use dashmap::DashMap;
+use pumpkin_data::Block;
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::data_component_impl::{MapIdImpl, MapPostProcessing, MapPostProcessingImpl};
 use pumpkin_data::dimension::Dimension;
@@ -360,9 +361,9 @@ impl MapData {
                                         break;
                                     }
                                 }
-                                // vanilla `getCorrectStateForFluidBlock`: a waterlogged block whose top face is not sturdy is
-                                // coloured as water; a fluid block keeps its own map colour (lava is `FIRE`, not water)
-                                if !state.is_liquid()
+                                // vanilla `getCorrectStateForFluidBlock`: a block with a fluid whose top face is not sturdy is
+                                // coloured as that fluid (water for waterlogged and aquatic blocks; lava keeps `FIRE`)
+                                if state.id.to_block() != &Block::LAVA
                                     && !state.is_side_solid(pumpkin_data::BlockDirection::Up)
                                 {
                                     block_color = WATER;

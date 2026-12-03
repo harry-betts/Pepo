@@ -31,7 +31,7 @@ pub fn load_tags_from_dir<S1: std::hash::BuildHasher + Default, S2: std::hash::B
     tags: &mut HashMap<String, HashMap<String, DynamicTagEntry, S1>, S2>,
 ) -> usize {
     let mut total_loaded = 0;
-    let Ok(entries) = fs::read_dir(tags_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(tags_dir) else {
         return 0;
     };
 
@@ -44,7 +44,7 @@ pub fn load_tags_from_dir<S1: std::hash::BuildHasher + Default, S2: std::hash::B
         let cat_name = entry.file_name().to_string_lossy().to_string();
         if cat_name == "worldgen" {
             // Worldgen tags are nested, e.g. tags/worldgen/biome
-            if let Ok(wg_entries) = fs::read_dir(&path) {
+            if let Ok(wg_entries) = crate::data::datapack::pack_view::read_dir(&path) {
                 for wg_entry in wg_entries.flatten() {
                     let wg_path = wg_entry.path();
                     if wg_path.is_dir() {
@@ -74,7 +74,7 @@ fn load_tag_category_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     category_map: &mut HashMap<String, DynamicTagEntry, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
 

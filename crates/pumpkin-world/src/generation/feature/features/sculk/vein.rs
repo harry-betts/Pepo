@@ -345,10 +345,10 @@ impl VeinRules {
         if existing_id.has_tag(MINECRAFT_FIRE) {
             return false;
         }
-        // Vanilla `fluidState.is(Fluids.WATER)`: only the source type passes, a flowing water block or any other
-        // fluid blocks the spread.
-        if existing.to_state().is_liquid()
-            && !(existing_id == BlockId::WATER && level.sculk_is_water_source(placement_pos))
+        // Vanilla `fluidState.is(Fluids.WATER)`: only the source type passes (waterlogged and aquatic states hold one),
+        // a flowing water block or lava blocks the spread.
+        if existing_id == BlockId::LAVA
+            || (existing_id == BlockId::WATER && !level.sculk_is_water_source(placement_pos))
         {
             return false;
         }

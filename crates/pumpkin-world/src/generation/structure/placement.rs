@@ -222,7 +222,19 @@ impl GlobalStructureCache {
             },
             |cached| cached.value().clone(),
         );
-        start.get_or_init(compute).clone()
+        start
+            .get_or_init(|| {
+                let position = compute();
+                if let Some(position) = &position {
+                    position
+                        .collector
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .start_chunk = (chunk_x, chunk_z);
+                }
+                position
+            })
+            .clone()
     }
 
     /// Calculates the 128 ring positions matching vanilla Minecraft's

@@ -421,10 +421,16 @@ impl PumpkinServer {
         // Ticker
         {
             let ticker_server = server.clone();
+            // The watchdog ends the process, which an embedding host must not be subject to.
+            let max_tick_time = if standalone {
+                server.basic_config.max_tick_time
+            } else {
+                0
+            };
             std::thread::Builder::new()
                 .name("Server-Ticker".into())
                 .spawn(move || {
-                    Ticker::run(&ticker_server);
+                    Ticker::run(&ticker_server, max_tick_time);
                 })
                 .map_err(ServerSetupError::TickerSpawn)?;
         };

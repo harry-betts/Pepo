@@ -63,7 +63,15 @@ pub trait ItemBehaviour: Send + Sync {
         BlockActionResult::Pass
     }
 
-    fn use_on_entity(&self, _item: &mut ItemStack, _player: &Player, _entity: Arc<dyn EntityBase>) {
+    /// Vanilla `Item.interactLivingEntity` and the item cases of `Mob.interact`. Returns whether the interaction was consumed
+    /// (an `InteractionResult.SUCCESS*`), whether or not the stack changed.
+    fn use_on_entity(
+        &self,
+        _item: &mut ItemStack,
+        _player: &Player,
+        _entity: Arc<dyn EntityBase>,
+    ) -> bool {
+        false
     }
 
     fn on_stopped_using(&self, _stack: &ItemStack, _player: &Player) {}

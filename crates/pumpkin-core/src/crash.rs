@@ -339,6 +339,59 @@ impl CrashReport {
         }
     }
 
+    /// Writes the report of a tick that exceeded `max-tick-time` to `crash-reports`.
+    /// Other threads cannot be unwound from here, so their kernel state is listed instead.
+    pub fn save_watchdog_report(message: &str) -> std::io::Result<PathBuf> {
+        let time = OffsetDateTime::now_utc();
+        let mut output = String::new();
+        writeln_output!(&mut output, "====== Pumpkin Crash Report ======");
+        writeln_output!(&mut output);
+        writeln_output!(&mut output, "Time: {}", time);
+        writeln_output!(&mut output, "Description: Watching Server");
+        writeln_output!(&mut output, "Message: {}", message);
+        writeln_output!(&mut output);
+        writeln_output!(&mut output, "--- Server Details ---");
+        writeln_output!(
+            &mut output,
+            "Pumpkin Version: {}",
+            Self::get_pumpkin_version()
+        );
+        writeln_output!(&mut output, "Minecraft Version: {}", CURRENT_MC_VERSION);
+        writeln_output!(&mut output);
+        writeln_output!(&mut output, "--- Threads ---");
+        // Linux only, empty elsewhere.
+        if let Ok(tasks) = std::fs::read_dir("/proc/self/task") {
+            for task in tasks.flatten() {
+                let read = |file: &str| {
+                    std::fs::read_to_string(task.path().join(file)).unwrap_or_default()
+                };
+                let status = read("status");
+                writeln_output!(
+                    &mut output,
+                    "{} {}: {}, waiting in {}",
+                    task.file_name().to_string_lossy(),
+                    read("comm").trim(),
+                    status
+                        .lines()
+                        .find_map(|line| line.strip_prefix("State:"))
+                        .map_or("unknown", str::trim),
+                    read("wchan").trim()
+                );
+            }
+        }
+
+        let path = Path::new("./crash-reports").join(format!(
+            "crash-{}-{:02}-{:02}_{:02}.{:02}.{:02}-watchdog.txt",
+            time.year(),
+            time.month() as u8,
+            time.day(),
+            time.hour(),
+            time.minute(),
+            time.second()
+        ));
+        Self::write_text_to_path(&path, &output).map(|()| path)
+    }
+
     fn write_text_to_path(path: &Path, text: &str) -> std::io::Result<()> {
         if let Some(parent) = path.parent() {
             create_dir_all(parent)?;

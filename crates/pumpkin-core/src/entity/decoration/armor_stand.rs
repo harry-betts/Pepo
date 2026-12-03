@@ -1,10 +1,11 @@
 use std::sync::atomic::{AtomicI32, AtomicI64, AtomicU8, Ordering};
 
-use crate::entity::{Entity, EntityBase, living::LivingEntity};
+use crate::entity::{Entity, EntityBase, living::LivingEntity, player::Player};
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::{
     Block,
+    attributes::Attributes,
     damage::DamageType,
     data_component_impl::{EquipmentSlot, EquipmentType},
     entity::{EntityStatus, EntityType},
@@ -193,14 +194,14 @@ impl ArmorStandEntity {
 
     pub fn is_slot_disabled(&self, slot: &EquipmentSlot) -> bool {
         let disabled_slots = self.disabled_slots.load(Ordering::Relaxed);
-        let slot_bit = 1 << slot.get_offset_entity_slot_id(0);
+        let slot_bit = 1 << slot.get_slot_index();
 
         (disabled_slots & slot_bit) != 0
             || (slot.slot_type() == EquipmentType::Hand && !self.should_show_arms())
     }
 
     pub fn set_slot_disabled(&self, slot: &EquipmentSlot, disabled: bool) {
-        let slot_bit = 1 << slot.get_offset_entity_slot_id(0);
+        let slot_bit = 1 << slot.get_slot_index();
         let current = self.disabled_slots.load(Ordering::Relaxed);
 
         let new_val = if disabled {
@@ -235,7 +236,111 @@ impl ArmorStandEntity {
             .load()
             .drop_stack(&entity.block_pos.load(), armor_stand_item);
 
-        // Vanilla `ArmorStand.brokenByPlayer` drops every worn item with the stand.
+        self.broken_by_anything();
+    }
+
+    fn worn(&self, slot: &EquipmentSlot) -> ItemStack {
+        self.living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(slot)
+    }
+
+    /// Vanilla `ArmorStand.getClickedSlot`; `y` is relative to the stand.
+    fn clicked_slot(&self, y: f64) -> EquipmentSlot {
+        let small = self.is_small();
+        let scale = self.living_entity.get_attribute_value(&Attributes::SCALE);
+        let y = y / (scale * if small { 0.5 } else { 1.0 });
+        let within = |low: f64, size: f64| y >= low && y < low + size;
+        let has = |slot: &EquipmentSlot| !self.worn(slot).is_empty();
+        let (chest_low, chest_high) = if small { (1.2, 1.9) } else { (0.9, 1.6) };
+        if within(0.1, if small { 0.8 } else { 0.45 }) && has(&EquipmentSlot::FEET) {
+            EquipmentSlot::FEET
+        } else if y >= chest_low && y < chest_high && has(&EquipmentSlot::CHEST) {
+            EquipmentSlot::CHEST
+        } else if within(0.4, if small { 1.0 } else { 0.8 }) && has(&EquipmentSlot::LEGS) {
+            EquipmentSlot::LEGS
+        } else if y >= 1.6 && has(&EquipmentSlot::HEAD) {
+            EquipmentSlot::HEAD
+        } else if !has(&EquipmentSlot::MAIN_HAND) && has(&EquipmentSlot::OFF_HAND) {
+            EquipmentSlot::OFF_HAND
+        } else {
+            EquipmentSlot::MAIN_HAND
+        }
+    }
+
+    /// Vanilla `ArmorStand.swapItem`: `DisabledSlots` bits 8.. forbid taking, 16.. forbid placing.
+    fn swap_item(&self, player: &Player, slot: &EquipmentSlot, stack: &mut ItemStack) -> bool {
+        let current = self.worn(slot);
+        let disabled = self.disabled_slots.load(Ordering::Relaxed);
+        let offset = if current.is_empty() { 16 } else { 8 };
+        if disabled & (1 << (slot.get_slot_index() + offset)) != 0 {
+            return false;
+        }
+
+        let placed = if player.is_creative() && current.is_empty() && !stack.is_empty() {
+            let mut placed = stack.clone();
+            placed.item_count = 1;
+            placed
+        } else if !stack.is_empty() && stack.item_count > 1 {
+            if !current.is_empty() {
+                return false;
+            }
+            stack.split(1)
+        } else {
+            std::mem::replace(stack, current)
+        };
+
+        self.living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(slot, placed.clone());
+        let placed_something = !placed.is_empty();
+        self.living_entity
+            .send_equipment_changes(&[(slot.clone(), placed)]);
+        if placed_something {
+            self.get_entity().world.load().play_sound(
+                Sound::EntityArmorStandPlace,
+                SoundCategory::Neutral,
+                &self.get_entity().pos.load(),
+            );
+        }
+        true
+    }
+
+    /// Vanilla `ArmorStand.interact`; `None` leaves a marker or a name tag to the generic handling.
+    fn use_stand(
+        &self,
+        player: &Player,
+        stack: &mut ItemStack,
+        location: Option<Vector3<f64>>,
+    ) -> Option<bool> {
+        if self.is_marker() || stack.item.id == Item::NAME_TAG.id {
+            return None;
+        }
+        let slot = crate::entity::mob::equipment::get_equipment_slot_for_item(stack);
+        if stack.is_empty() {
+            let Some(location) = location else {
+                return Some(false);
+            };
+            let clicked = self.clicked_slot(location.y);
+            let target = if self.is_slot_disabled(&clicked) {
+                slot
+            } else {
+                clicked
+            };
+            Some(!self.worn(&target).is_empty() && self.swap_item(player, &target, stack))
+        } else {
+            Some(self.can_use_slot(&slot) && self.swap_item(player, &slot, stack))
+        }
+    }
+
+    /// Vanilla `ArmorStand.brokenByAnything`: the break sound and every worn item.
+    fn broken_by_anything(&self) {
+        let entity = self.get_entity();
+        Self::on_break(entity);
         let worn: Vec<ItemStack> = self
             .living_entity
             .entity_equipment
@@ -250,10 +355,8 @@ impl ArmorStandEntity {
             entity
                 .world
                 .load()
-                .drop_stack(&entity.block_pos.load(), stack);
+                .drop_stack(&entity.block_pos.load().up(), stack);
         }
-
-        Self::on_break(entity);
     }
 
     fn on_break(entity: &Entity) {
@@ -263,8 +366,6 @@ impl ArmorStandEntity {
             SoundCategory::Neutral,
             &entity.pos.load(),
         );
-
-        // TODO: Implement equipment slots and make them drop all of their stored items.
     }
 
     /// Spawns break particles at the armor stand's position.
@@ -386,45 +487,17 @@ impl EntityBase for ArmorStandEntity {
         // TODO: emit GameEvent::ENTITY_DIE
     }
 
-    /// Vanilla `ArmorStand.interactAt` (held item side): swap the held item into its equipment slot.
-    /// Taking an item off with an empty hand (hit-height slot selection) is not implemented.
-    fn interact(
+    fn interact(&self, player: &std::sync::Arc<Player>, item_stack: &mut ItemStack) -> bool {
+        self.use_stand(player, item_stack, None).unwrap_or(false)
+    }
+
+    fn interact_at(
         &self,
-        player: &std::sync::Arc<crate::entity::player::Player>,
+        player: &std::sync::Arc<Player>,
         item_stack: &mut ItemStack,
-    ) -> bool {
-        if item_stack.is_empty() || self.is_marker() {
-            return false;
-        }
-        let slot = crate::entity::mob::equipment::get_equipment_slot_for_item(item_stack);
-        if !self.can_use_slot(&slot) {
-            return false;
-        }
-        let mut placed = item_stack.clone();
-        placed.item_count = 1;
-        let previous = self
-            .living_entity
-            .entity_equipment
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .put(&slot, placed.clone());
-        self.living_entity.send_equipment_changes(&[(slot, placed)]);
-        if !player.is_creative() {
-            item_stack.decrement(1);
-        }
-        if !previous.is_empty() {
-            if item_stack.is_empty() {
-                *item_stack = previous;
-            } else {
-                player.drop_item(previous);
-            }
-        }
-        self.get_entity().world.load().play_sound(
-            Sound::EntityArmorStandPlace,
-            SoundCategory::Neutral,
-            &self.get_entity().pos.load(),
-        );
-        true
+        location: Vector3<f64>,
+    ) -> Option<bool> {
+        self.use_stand(player, item_stack, Some(location))
     }
 
     fn damage_with_context(
@@ -464,7 +537,7 @@ impl EntityBase for ArmorStandEntity {
         }
 
         if damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_EXPLOSION) {
-            Self::on_break(entity);
+            self.broken_by_anything();
             entity.remove();
             return false;
         }

@@ -219,9 +219,12 @@ impl MultifaceGrowthFeature {
         let is_water_source = existing == Block::WATER.default_state.id;
         let mut replaceable = existing.to_state().is_air() || id == self.place_block || is_water_source;
         if self.place_block == Block::SCULK_VEIN.id {
-            // `SculkVeinSpreaderConfig.stateCanBeReplaced`: any fluid other than source water rejects, and every
+            // `SculkVeinSpreaderConfig.stateCanBeReplaced`: any fluid other than source water rejects (waterlogged and
+            // aquatic states hold source water), and every
             // `BlockState.canBeReplaced()` block (grass, snow layer, ...) is accepted on top of the default rule.
-            if existing.to_state().is_liquid() && !is_water_source {
+            if id == pumpkin_data::BlockId::LAVA
+                || (id == pumpkin_data::BlockId::WATER && !is_water_source)
+            {
                 return false;
             }
             replaceable |= existing.to_state().replaceable();

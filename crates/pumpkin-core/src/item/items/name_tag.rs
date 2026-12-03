@@ -17,13 +17,21 @@ impl ItemMetadata for NameTagItem {
 }
 
 impl ItemBehaviour for NameTagItem {
-    fn use_on_entity(&self, item: &mut ItemStack, player: &Player, entity: Arc<dyn EntityBase>) {
+    fn use_on_entity(
+        &self,
+        item: &mut ItemStack,
+        player: &Player,
+        entity: Arc<dyn EntityBase>,
+    ) -> bool {
         let raw_entity = entity.get_entity();
         if let Some(living) = entity.get_living_entity()
             && raw_entity.entity_type.saveable
-            && living.entity.is_alive()
             && let Some(name) = item.get_data_component::<CustomNameImpl>()
         {
+            // vanilla `NameTagItem`: a dying target takes no name but the interaction is still `SUCCESS`
+            if !living.entity.is_alive() {
+                return true;
+            }
             raw_entity.set_custom_name(name.name.clone());
             if let Some(mob) = entity.get_mob() {
                 mob.get_mob_entity()
@@ -31,7 +39,9 @@ impl ItemBehaviour for NameTagItem {
                     .store(true, Ordering::Relaxed);
             }
             item.decrement_unless_creative(player.gamemode.load(), 1);
+            return true;
         }
+        false
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

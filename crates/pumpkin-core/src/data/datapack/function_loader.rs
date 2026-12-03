@@ -19,7 +19,7 @@ fn load_functions_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     functions: &mut HashMap<String, Vec<String>, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -97,7 +97,7 @@ fn load_tags_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     tags: &mut HashMap<String, Vec<String>, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -119,11 +119,20 @@ fn load_tags_recursive<S: std::hash::BuildHasher>(
                 && let Ok(val) = serde_json::from_str::<serde_json::Value>(&content)
                 && let Some(values_arr) = val.get("values").and_then(serde_json::Value::as_array)
             {
+                // Entries are `"id"` or `{"id": ..., "required": ...}`.
                 let list: Vec<String> = values_arr
                     .iter()
-                    .filter_map(|v| v.as_str().map(ToString::to_string))
+                    .filter_map(|v| {
+                        v.as_str()
+                            .or_else(|| v.get("id").and_then(serde_json::Value::as_str))
+                            .map(ToString::to_string)
+                    })
                     .collect();
-                tags.entry(tag_id).or_default().extend(list);
+                let entry = tags.entry(tag_id).or_default();
+                if val.get("replace").and_then(serde_json::Value::as_bool) == Some(true) {
+                    entry.clear();
+                }
+                entry.extend(list);
             }
         }
     }
@@ -131,7 +140,23 @@ fn load_tags_recursive<S: std::hash::BuildHasher>(
 
 #[cfg(test)]
 mod tests {
-    use super::join_function_lines;
+    use super::{join_function_lines, load_function_tags_from_dir};
+
+    #[test]
+    fn function_tag_replace_drops_lower_pack_values() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let mut tags = std::collections::HashMap::new();
+        for (pack, json) in [
+            ("low", r#"{"values": ["a:one"]}"#),
+            ("high", r#"{"replace": true, "values": [{"id": "a:two"}]}"#),
+        ] {
+            let dir = temp.path().join(pack).join("tags");
+            std::fs::create_dir_all(dir.join("function")).expect("dirs");
+            std::fs::write(dir.join("function/load.json"), json).expect("write");
+            load_function_tags_from_dir("minecraft", &dir, &mut tags);
+        }
+        assert_eq!(tags["minecraft:load"], ["a:two".to_string()]);
+    }
 
     #[test]
     fn parse_mcfunction_content() {

@@ -57,4 +57,7 @@ pub enum Compression {
     LZ4,
     /// Custom compression algorithm (since 24w05a).
     Custom,
+    /// Chunks are stored uncompressed (vanilla `region-file-compression=none`).
+    #[serde(rename = "None", alias = "none")]
+    Uncompressed,
 }

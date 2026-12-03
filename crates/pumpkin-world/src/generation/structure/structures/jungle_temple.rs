@@ -81,6 +81,19 @@ pub struct JungleTemplePiece {
     placed_trap_2: bool,
 }
 impl StructurePieceBase for JungleTemplePiece {
+    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        let height = if self.height_adjusted {
+            self.piece.bounding_box.min.y
+        } else {
+            -1
+        };
+        crate::generation::structure::persistence::put_scattered(nbt, 12, 10, 15, height);
+        nbt.put_bool("placedMainChest", self.placed_main_chest);
+        nbt.put_bool("placedHiddenChest", self.placed_hidden_chest);
+        nbt.put_bool("placedTrap1", self.placed_trap_1);
+        nbt.put_bool("placedTrap2", self.placed_trap_2);
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

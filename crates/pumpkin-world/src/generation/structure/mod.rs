@@ -33,6 +33,7 @@ use crate::{
 };
 
 pub mod height_sampler;
+pub mod persistence;
 pub mod piece;
 pub mod placement;
 pub mod spawn_overrides;

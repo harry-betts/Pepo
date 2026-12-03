@@ -4,8 +4,8 @@ use std::sync::atomic::Ordering;
 use pumpkin_data::translation;
 use pumpkin_protocol::bedrock::client::CMovePlayer;
 use pumpkin_protocol::java::client::play::{
-    CEntityPositionSync, CPlayerPosition, CSetCamera, CUpdateEntityPos,
-    CUpdateEntityPosRot, CUpdateEntityRot,
+    CEntityPositionSync, CPlayerPosition, CSetCamera, CUpdateEntityPos, CUpdateEntityPosRot,
+    CUpdateEntityRot,
 };
 use pumpkin_protocol::java::server::play::SPlayerInput;
 use pumpkin_util::GameMode;
@@ -281,13 +281,21 @@ impl Player {
         {
             let moved_sq = (pos - last_pos).length_squared();
             let known_sq = entity.movement.load().length_squared();
-            let limit = if entity.is_fall_flying() { 300.0 } else { 100.0 };
+            let limit = if entity.is_fall_flying() {
+                300.0
+            } else {
+                100.0
+            };
             // Vanilla only runs the speed check while the tick rate manager runs normally (not while frozen). Packets
             // are handled when they arrive here, not in the tick, so `runs_normally` is stale right after a step:
             // a frozen server never checks.
             let too_quick = check_movement
-                && !server.tick_rate_manager.is_frozen_or_stepped() && moved_sq - known_sq > limit;
-            if too_quick || self.moves_into_new_collision(last_pos, pos) {
+                && !server.tick_rate_manager.is_frozen_or_stepped()
+                && moved_sq - known_sq > limit;
+            if too_quick
+                || self.moves_into_new_collision(last_pos, pos)
+                || (!self.is_creative() && self.moves_past_world_border(last_pos, pos))
+            {
                 self.reject_client_move();
                 return ClientMoveOutcome::Rejected;
             }
@@ -339,7 +347,9 @@ impl Player {
         entity.set_pos(pos);
         // vanilla `handleMovePlayer` applies the packet's `onGround` before `checkMovementStatistics`: the move that leaves
         // the ground is an airborne (`fly_one_cm`) move
-        entity.on_ground.store(requested.on_ground, Ordering::Relaxed);
+        entity
+            .on_ground
+            .store(requested.on_ground, Ordering::Relaxed);
 
         // vanilla `doCheckFallDamage` -> `LivingEntity.checkFallDamage` refreshes the fluid state (`updateFluidInteraction`)
         // at the new position before `checkMovementStatistics` reads `isInWater`
@@ -367,7 +377,11 @@ impl Player {
             };
             let cm = (distance * 100.0).round() as i32;
             // vanilla: an airborne move counts as `fly_one_cm` only above 25 cm
-            let min_cm = if matches!(stat, statistics::CustomStatistic::FlyOneCm) { 25 } else { 0 };
+            let min_cm = if matches!(stat, statistics::CustomStatistic::FlyOneCm) {
+                25
+            } else {
+                0
+            };
             if cm > min_cm {
                 self.increment_stat(StatisticCategory::Custom, stat as i32, cm);
             }
@@ -443,6 +457,38 @@ impl Player {
             .contract_all(1.0E-5)
         };
         !world.is_space_empty(box_at(to)) && world.is_space_empty(box_at(from))
+    }
+
+    /// Vanilla `handlePlayerPositionChange` "moved wrongly", world border part only: `Entity.move` stops at the border,
+    /// so a move from inside it that ends more than 0.25 blocks past it is teleported back.
+    fn moves_past_world_border(&self, from: Vector3<f64>, to: Vector3<f64>) -> bool {
+        let half_width = f64::from(self.get_entity().entity_dimension.load().width) / 2.0;
+        let world = self.world();
+        let now = world
+            .level_time
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .world_age;
+        let border = world
+            .worldborder
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let half = border.current_diameter(now) / 2.0;
+        let (min_x, max_x) = (
+            (border.center_x - half).floor(),
+            (border.center_x + half).ceil(),
+        );
+        let (min_z, max_z) = (
+            (border.center_z - half).floor(),
+            (border.center_z + half).ceil(),
+        );
+        let past = |pos: Vector3<f64>| {
+            (min_x - (pos.x - half_width))
+                .max(pos.x + half_width - max_x)
+                .max(min_z - (pos.z - half_width))
+                .max(pos.z + half_width - max_z)
+        };
+        past(to) > 0.25 && past(from) <= 0.0
     }
 
     fn look_changed(&self, requested: ClientMove) -> bool {

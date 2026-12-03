@@ -277,7 +277,7 @@ fn load_registry_dir_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     registry_map: &mut HashMap<String, RegistryEntryData, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -365,7 +365,7 @@ pub fn load_dynamic_registries_from_ns<
     }
 
     // Auto-discover any additional registry folders in the namespace (including custom/modded ones)
-    if let Ok(entries) = fs::read_dir(ns_path) {
+    if let Ok(entries) = crate::data::datapack::pack_view::read_dir(ns_path) {
         for entry in entries.flatten() {
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().to_string();
@@ -377,7 +377,7 @@ pub fn load_dynamic_registries_from_ns<
             }
 
             if name == "worldgen" {
-                if let Ok(sub_entries) = fs::read_dir(&path) {
+                if let Ok(sub_entries) = crate::data::datapack::pack_view::read_dir(&path) {
                     for sub_entry in sub_entries.flatten() {
                         let sub_path = sub_entry.path();
                         let sub_name = sub_entry.file_name().to_string_lossy().to_string();

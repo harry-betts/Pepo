@@ -116,9 +116,20 @@ impl BlockState {
         self.state_flags & REPLACEABLE != 0
     }
 
+    /// Whether the fluid state is non-empty: also true for waterlogged and aquatic states. For vanilla
+    /// `BlockState.liquid()` use [`Self::is_liquid_block`].
     #[must_use]
     pub const fn is_liquid(&self) -> bool {
         self.state_flags & IS_LIQUID != 0
+    }
+
+    /// Vanilla `BlockState.liquid()` (`Properties.liquid()`): only the water, lava and bubble column blocks.
+    #[must_use]
+    pub fn is_liquid_block(&self) -> bool {
+        matches!(
+            self.id.to_block_id(),
+            BlockId::WATER | BlockId::LAVA | BlockId::BUBBLE_COLUMN
+        )
     }
 
     /// Returns the legacy value for whether a block is solid.

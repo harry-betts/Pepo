@@ -228,6 +228,10 @@ pub struct BasicConfiguration {
     /// Players without operator privileges cannot break or place blocks within this radius.
     /// Set to 0 to disable spawn protection.
     pub spawn_protection: u32,
+    /// Milliseconds a single tick may take before the watchdog considers the server crashed
+    /// and shuts it down (`max-tick-time`). `-1` or `0` disables the watchdog.
+    #[serde(alias = "max-tick-time")]
+    pub max_tick_time: i64,
 }
 
 impl Default for BasicConfiguration {
@@ -252,6 +256,7 @@ impl Default for BasicConfiguration {
             enforce_whitelist: false,
             accepts_transfers: true,
             spawn_protection: 16,
+            max_tick_time: 60_000,
         }
     }
 }

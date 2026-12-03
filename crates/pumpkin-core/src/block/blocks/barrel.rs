@@ -69,6 +69,7 @@ impl BlockBehaviour for BarrelBlock {
             );
             args.player
                 .open_handled_screen(factory.as_ref(), Some(*args.position));
+            crate::entity::mob::piglin_ai::anger_nearby_piglins(args.player, true);
         }
 
         BlockActionResult::Success

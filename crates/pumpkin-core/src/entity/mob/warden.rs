@@ -212,7 +212,6 @@ impl AngerState {
 /// One pending or delivered vibration (vanilla `VibrationInfo`).
 #[derive(Clone)]
 struct VibrationInfo {
-    event: GameEvent,
     distance: f32,
     pos: Vector3<f64>,
     source: Option<Uuid>,
@@ -1057,7 +1056,6 @@ impl GameEventListener for WardenVibrationListener<'_> {
                 .map(|o| o.get_entity().entity_uuid);
             data.candidate = Some((
                 VibrationInfo {
-                    event,
                     distance,
                     pos: source_position,
                     source: context.source_entity.map(|s| s.get_entity().entity_uuid),

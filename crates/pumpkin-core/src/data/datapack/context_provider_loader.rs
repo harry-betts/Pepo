@@ -94,7 +94,7 @@ fn load_context_providers_recursive(
     current_dir: &Path,
     registry: &mut ContextProviderRegistry,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
 

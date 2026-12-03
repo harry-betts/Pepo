@@ -2480,8 +2480,10 @@ impl Player {
 
             // Check if blocks are passable (non-solid or air)
             // Vanilla `Block.isPossibleToRespawnInThis`: neither solid nor liquid.
-            let block_safe = block_state.is_air() || (!block_state.is_solid() && !block_state.is_liquid());
-            let above_safe = above_state.is_air() || (!above_state.is_solid() && !above_state.is_liquid());
+            let block_safe = block_state.is_air()
+                || (!block_state.is_solid() && !block_state.is_liquid_block());
+            let above_safe = above_state.is_air()
+                || (!above_state.is_solid() && !above_state.is_liquid_block());
 
             if block_safe && above_safe {
                 let position = Vector3::new(
@@ -7704,6 +7706,12 @@ impl Player {
         let Some(vehicle) = self.get_entity().get_vehicle() else {
             return false;
         };
+        if let Some(boat) = vehicle
+            .cast_any()
+            .downcast_ref::<crate::entity::vehicle::boat::BoatEntity>()
+        {
+            return boat.open_chest(self);
+        }
         let Some(horse) = vehicle.get_mob().and_then(|mob| mob.as_abstract_horse()) else {
             return false;
         };
