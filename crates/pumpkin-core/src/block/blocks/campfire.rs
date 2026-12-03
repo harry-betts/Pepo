@@ -189,6 +189,37 @@ impl BlockBehaviour for CampfireBlock {
     }
 }
 
+/// Vanilla `CampfireBlock.placeLiquid`: water entering a lit campfire plays the extinguish sound, emits `BLOCK_CHANGE`
+/// and puts it out. Returns the state to waterlog; other blocks are returned unchanged.
+pub(crate) fn douse_for_water(
+    world: &crate::world::World,
+    pos: &pumpkin_util::math::position::BlockPos,
+    state_id: BlockStateId,
+) -> BlockStateId {
+    let block = Block::from_state_id(state_id);
+    if block.id != Block::CAMPFIRE.id && block.id != Block::SOUL_CAMPFIRE.id {
+        return state_id;
+    }
+    let mut props = CampfireLikeProperties::from_state_id(state_id);
+    if props.waterlogged || !props.lit {
+        return state_id;
+    }
+    world.play_block_sound(
+        pumpkin_data::sound::Sound::EntityGenericExtinguishFire,
+        pumpkin_data::sound::SoundCategory::Blocks,
+        *pos,
+    );
+    world.emit_game_event_with_context(
+        pumpkin_data::game_event::GameEvent::BlockChange.name(),
+        pos.to_centered_f64(),
+        &crate::world::game_event::GameEventContext {
+            source_entity: None,
+        },
+    );
+    props.lit = false;
+    props.to_state_id(block)
+}
+
 fn is_signal_fire_base_block(block: &Block) -> bool {
     block == &Block::HAY_BLOCK
 }

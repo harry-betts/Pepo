@@ -388,6 +388,7 @@ pub trait FlowingFluid: Send + Sync {
         let current = world.get_block_state_id(pos);
         if physics::is_liquid_container(current) {
             // vanilla `LiquidBlockContainer.placeLiquid` (water into a waterloggable block)
+            let current = crate::block::blocks::campfire::douse_for_water(world, pos, current);
             if let Some(waterlogged) = current.to_state().set_waterlogged(true) {
                 world.set_block_state(pos, waterlogged.id, BlockFlags::NOTIFY_ALL);
                 world.schedule_fluid_tick(
