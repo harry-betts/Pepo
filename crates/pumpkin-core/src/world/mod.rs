@@ -7456,21 +7456,14 @@ impl World {
                 position: position.to_centered_f64().to_f32_lossy(),
                 data: VarInt(BlockState::to_be_network_id(broken_state_id) as i32),
             };
-            let chunk_pos = position.chunk_position();
-            if let Some(player) = cause {
-                // Java predicts its own break effect; Bedrock needs the server event.
-                if let ClientPlatform::Bedrock(client) = player.client.as_ref() {
-                    client.try_enqueue_client_packet(&be_packet);
-                }
-                self.broadcast_to_chunk_except_editioned(
-                    chunk_pos,
-                    &[player.get_entity().entity_uuid],
-                    &je_packet,
-                    &be_packet,
-                );
-            } else {
-                self.broadcast_to_chunk_editioned(chunk_pos, &je_packet, &be_packet);
+            // Java predicts its own break effect; Bedrock needs the server event.
+            if let Some(player) = cause
+                && let ClientPlatform::Bedrock(client) = player.client.as_ref()
+            {
+                client.try_enqueue_client_packet(&be_packet);
             }
+            let except = cause.map(|player| player.get_entity().entity_uuid);
+            self.broadcast_level_event_editioned(*position, except, &je_packet, &be_packet);
         }
 
         Some(broken_state_id)
@@ -7572,7 +7565,7 @@ impl World {
                 position: position.to_centered_f64().to_f32_lossy(),
                 data: VarInt(BlockState::to_be_network_id(broken_state_id) as i32),
             };
-            self.broadcast_to_chunk_editioned(position.chunk_position(), &je_packet, &be_packet);
+            self.broadcast_level_event_editioned(*position, None, &je_packet, &be_packet);
         }
 
         broken_state_id != new_state_id || !broken_block.is_air()
@@ -7596,7 +7589,7 @@ impl World {
             position: position.to_centered_f64().to_f32_lossy(),
             data: VarInt(BlockState::to_be_network_id(state_id) as i32),
         };
-        self.broadcast_to_chunk_editioned(position.chunk_position(), &je_packet, &be_packet);
+        self.broadcast_level_event_editioned(*position, None, &je_packet, &be_packet);
     }
 
     #[must_use]
@@ -8149,11 +8142,51 @@ impl World {
     }
 
     pub fn sync_world_event(&self, world_event: WorldEvent, position: BlockPos, data: i32) {
-        let chunk_pos = position.chunk_position();
-        self.broadcast_to_chunk(
-            chunk_pos,
+        self.broadcast_level_event(
+            position,
             &CWorldEvent::new(world_event as i32, position, data, false),
         );
+    }
+
+    /// Vanilla `ServerLevel.levelEvent`: `PlayerList.broadcast` to players within 64 blocks.
+    fn level_event_recipients<'a>(
+        players: &'a [Arc<Player>],
+        position: BlockPos,
+        except: Option<uuid::Uuid>,
+    ) -> impl Iterator<Item = &'a Arc<Player>> {
+        let origin = position.0.to_f64();
+        players.iter().filter(move |p| {
+            except != Some(p.get_entity().entity_uuid)
+                && p.position().squared_distance_to_vec(&origin) < 64.0 * 64.0
+        })
+    }
+
+    pub fn broadcast_level_event(&self, position: BlockPos, packet: &CWorldEvent) {
+        let players = self.players.load();
+        let recipients = Self::level_event_recipients(&players, position, None);
+        Self::broadcast_java_grouped(packet, Self::collect_java_recipients_by_version(recipients));
+    }
+
+    fn broadcast_level_event_editioned(
+        &self,
+        position: BlockPos,
+        except: Option<uuid::Uuid>,
+        je_packet: &CWorldEvent,
+        be_packet: &CLevelEvent,
+    ) {
+        let players = self.players.load();
+        let recipients = Self::level_event_recipients(&players, position, except);
+        Self::broadcast_java_grouped(
+            je_packet,
+            Self::collect_java_recipients_by_version(recipients),
+        );
+        let bedrock = Self::level_event_recipients(&players, position, except).filter_map(|p| {
+            match p.client.as_ref() {
+                ClientPlatform::Bedrock(client) => Some(client),
+                ClientPlatform::Java(_) => None,
+            }
+        });
+        Self::broadcast_bedrock_grouped(be_packet, bedrock);
     }
 
     pub fn sync_global_world_event(&self, world_event: WorldEvent, position: BlockPos, data: i32) {

@@ -164,7 +164,7 @@ macro_rules! impl_cooking_block_entity_base {
                 let mut amounts = Vec::new();
                 for (recipe_id, count) in recipes.iter() {
                     // vanilla `createExperience`: float math, floor + world-random roll for the fraction
-                    let Some(xp) = pumpkin_data::recipes::get_recipe_experience(recipe_id) else {
+                    let Some(xp) = pumpkin_inventory::crafting::cooking::cooking_recipe_experience(recipe_id) else {
                         continue;
                     };
                     let value = *count as f32 * xp;
@@ -407,7 +407,7 @@ macro_rules! impl_inventory_for_cooking {
                 items[slot] = stack.clone();
 
                 if slot == 0 && !is_same_item {
-                    if let Some(recipe) = pumpkin_data::recipes::get_cooking_recipe_with_ingredient(
+                    if let Some(recipe) = pumpkin_inventory::crafting::cooking::find_cooking_recipe(
                         stack.item,
                         self.cooking_recipe_kind(),
                     ) {
@@ -458,7 +458,7 @@ macro_rules! impl_block_entity_for_cooking {
 
                 let is_top_items_empty = top_item.is_empty();
 
-                let furnace_recipe = pumpkin_data::recipes::get_cooking_recipe_with_ingredient(
+                let furnace_recipe = pumpkin_inventory::crafting::cooking::find_cooking_recipe(
                     top_item.item,
                     $recipe_kind,
                 );

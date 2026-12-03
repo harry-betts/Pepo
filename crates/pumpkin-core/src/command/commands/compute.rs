@@ -152,7 +152,7 @@ fn build_context<'a>(
             depth: Cell::new(0),
         }),
         TargetType::Block => {
-            let pos = BlockPosArgumentType::get_block_pos(context, ARG_POS)?;
+            let pos = BlockPosArgumentType::get_loaded_block_pos(context, ARG_POS)?;
             Ok(ComputeContext {
                 source: context.source.as_ref(),
                 target_type: TargetType::Block,

@@ -367,7 +367,7 @@ impl CommandExecutor for LootExecutor {
                     format!("minecraft:{loot_table_str}")
                 };
 
-                let pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
+                let pos = BlockPosArgumentType::get_loaded_block_pos(context, "pos")?;
                 let tool_stack = match tool {
                     ToolSource::None => None,
                     ToolSource::Item => Some(ItemStackArgumentType::get(context, "tool")?),
@@ -481,7 +481,7 @@ impl CommandExecutor for LootExecutor {
                 table_id_for_callback = last_key;
             }
             Source::Mine { tool } => {
-                let pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
+                let pos = BlockPosArgumentType::get_loaded_block_pos(context, "pos")?;
                 let world = context.world();
                 let block_state = world.get_block_state(&pos);
                 let block = world.get_block(&pos);
@@ -555,7 +555,7 @@ impl CommandExecutor for LootExecutor {
                 Ok(drops.len() as i32)
             }
             Target::Insert => {
-                let pos = BlockPosArgumentType::get_block_pos(context, "targetPos")?;
+                let pos = BlockPosArgumentType::get_loaded_block_pos(context, "targetPos")?;
                 let world = context.world().clone();
                 let block_entity = world.get_block_entity(&pos).ok_or_else(|| {
                     ERROR_NOT_CONTAINER.create_without_context(
@@ -582,7 +582,7 @@ impl CommandExecutor for LootExecutor {
                 Ok(used_items.len() as i32)
             }
             Target::ReplaceBlock { has_count } => {
-                let pos = BlockPosArgumentType::get_block_pos(context, "targetPos")?;
+                let pos = BlockPosArgumentType::get_loaded_block_pos(context, "targetPos")?;
                 let slot = SlotArgumentType::get(context, "slot")?;
                 let count = if has_count {
                     IntegerArgumentType::get(context, "count")? as usize

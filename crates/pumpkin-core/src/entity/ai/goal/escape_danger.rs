@@ -24,6 +24,8 @@ pub struct EscapeDangerGoal {
     teleport_to_owner: bool,
     water_search_xz: Option<i32>,
     panic_causes: &'static tag::Tag,
+    /// Overrides `panic_causes` per mob state, like the polar bear's baby-only panic.
+    panic_causes_for: Option<fn(&dyn Mob) -> &'static tag::Tag>,
 }
 
 impl EscapeDangerGoal {
@@ -38,6 +40,7 @@ impl EscapeDangerGoal {
             teleport_to_owner: false,
             water_search_xz: None,
             panic_causes: &tag::DamageType::MINECRAFT_PANIC_CAUSES,
+            panic_causes_for: None,
         })
     }
 
@@ -53,6 +56,15 @@ impl EscapeDangerGoal {
     #[must_use]
     pub fn panicking_on(mut self: Box<Self>, tag: &'static tag::Tag) -> Box<Self> {
         self.panic_causes = tag;
+        self
+    }
+
+    #[must_use]
+    pub fn panicking_by(
+        mut self: Box<Self>,
+        causes: fn(&dyn Mob) -> &'static tag::Tag,
+    ) -> Box<Self> {
+        self.panic_causes_for = Some(causes);
         self
     }
 
@@ -80,10 +92,13 @@ impl EscapeDangerGoal {
     /// Only `#minecraft:panic_causes` damage makes a mob flee, and only while the source is still
     /// remembered.
     fn should_panic(&self, mob: &dyn Mob) -> bool {
+        let causes = self
+            .panic_causes_for
+            .map_or(self.panic_causes, |causes| causes(mob));
         mob.get_mob_entity()
             .living_entity
             .get_last_damage_type()
-            .is_some_and(|damage_type| damage_type.has_tag(self.panic_causes))
+            .is_some_and(|damage_type| damage_type.has_tag(causes))
     }
 
     /// Nearest water within `xz_dist` blocks horizontally, only when the mob is not stuck in a block.

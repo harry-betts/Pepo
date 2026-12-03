@@ -385,12 +385,13 @@ impl Behavior for PrepareRam {
     fn start(&mut self, tick: &mut BrainTick<'_>) {
         self.candidate = None;
         self.reached_at = None;
-        let target = tick
+        let view: &BrainTick<'_> = tick;
+        let target = view
             .state
             .get(types::NEAREST_VISIBLE_LIVING_ENTITIES)
             .and_then(|visible| {
-                visible.find_closest(&tick.visibility(), |target| {
-                    is_ram_target(tick, target.as_ref())
+                visible.find_closest(&view.visibility(), |target| {
+                    is_ram_target(view, target.as_ref())
                 })
             });
         if let Some(target) = target {
@@ -583,12 +584,13 @@ impl Behavior for RamTarget {
     fn tick(&mut self, tick: &mut BrainTick<'_>) {
         let own_id = tick.mob.get_entity().entity_id;
         let bounding_box = tick.mob.get_entity().bounding_box.load();
-        let victim = tick
+        let view: &BrainTick<'_> = tick;
+        let victim = view
             .world
             .get_all_at_box(&bounding_box)
             .into_iter()
             .find(|other| {
-                other.get_entity().entity_id != own_id && is_ram_target(tick, other.as_ref())
+                other.get_entity().entity_id != own_id && is_ram_target(view, other.as_ref())
             });
         if let Some(victim) = victim {
             self.hit(tick, victim.as_ref());

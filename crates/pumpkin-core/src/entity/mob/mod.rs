@@ -1258,7 +1258,7 @@ const RANDOM_DESPAWN_CHANCE: u32 = 800;
 /// Hostile classes whose vanilla `getAmbientSound` is just their one sound event; the others
 /// without an override are silent.
 fn default_ambient_sound(entity_type: &'static EntityType) -> Option<Sound> {
-    use EntityType as T;
+    use pumpkin_data::entity::EntityType as T;
     [
         T::BLAZE.id,
         T::BOGGED.id,

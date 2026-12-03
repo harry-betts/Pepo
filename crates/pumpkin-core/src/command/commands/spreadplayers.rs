@@ -1,10 +1,10 @@
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::{Block, translation};
 use pumpkin_util::PermissionLvl;
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
-use pumpkin_world::chunk::ChunkHeightmapType;
 
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::coordinates::vec2::Vec2ArgumentType;
@@ -92,24 +92,46 @@ impl Pile {
     fn surface_y(&self, world: &World, max_height: i32) -> Option<i32> {
         let block_x = self.x.floor() as i32;
         let block_z = self.z.floor() as i32;
-        let top = world.get_heightmap_height(ChunkHeightmapType::WorldSurface, block_x, block_z);
+        let spawn_y = spawn_y(world, block_x, block_z, max_height);
 
-        if top >= max_height {
-            return None;
-        }
-
-        let ground = pumpkin_util::math::position::BlockPos(Vector3::new(block_x, top, block_z));
+        let ground = BlockPos(Vector3::new(block_x, spawn_y - 1, block_z));
         let state = world.get_block_state(&ground);
-        // vanilla `isSafe`: not a liquid and in `#entities_can_teleport_to`
-        if state.is_liquid_block()
+        // vanilla `isSafe`: below the limit, not a liquid and in `#entities_can_teleport_to`
+        if ground.0.y >= max_height
+            || state.is_liquid_block()
             || !Block::from_state_id(state.id)
                 .has_tag(&tag::Block::MINECRAFT_ENTITIES_CAN_TELEPORT_TO)
         {
             return None;
         }
 
-        Some(top + 1)
+        Some(spawn_y)
     }
+}
+
+/// Vanilla `Position.getSpawnY`: scanning down from the height limit, the cell above the first
+/// non-air block that has two air blocks over it (`max_height + 1` when there is none).
+fn spawn_y(world: &World, x: i32, z: i32, max_height: i32) -> i32 {
+    let is_air = |y: i32| {
+        world
+            .get_block_state(&BlockPos(Vector3::new(x, y, z)))
+            .is_air()
+    };
+    // everything above the build height is air: start there instead of at an arbitrary limit
+    let top = max_height.min(world.get_top_y() + 2);
+    let mut y = top;
+    let mut air_two_above = is_air(y + 1);
+    let mut air_above = is_air(y);
+    while y > world.min_y {
+        y -= 1;
+        let air = is_air(y);
+        if !air && air_above && air_two_above {
+            return y + 1;
+        }
+        air_two_above = air_above;
+        air_above = air;
+    }
+    max_height.saturating_add(1)
 }
 
 /// Spreads `piles` apart until every pair is at least `spread_distance` apart

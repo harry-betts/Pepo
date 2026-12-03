@@ -93,6 +93,7 @@ mod title;
 mod tps;
 mod transfer;
 mod trigger;
+mod version;
 mod waypoint;
 mod weather;
 mod whitelist;
@@ -144,6 +145,7 @@ pub fn default_dispatcher(
     data::register(&mut dispatcher, registry);
     stopwatch::register(&mut dispatcher, registry);
     trigger::register(&mut dispatcher, registry);
+    version::register(&mut dispatcher, registry);
     scoreboard::register(&mut dispatcher, registry);
     test::register(&mut dispatcher, registry);
     team::register(&mut dispatcher, registry);

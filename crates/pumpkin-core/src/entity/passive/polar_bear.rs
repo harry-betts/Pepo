@@ -1,12 +1,13 @@
 use std::sync::{
     Arc, Weak,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicI32, Ordering},
 };
 
 use pumpkin_data::BlockState;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::Sound;
+use pumpkin_data::tag;
 use pumpkin_util::math::position::BlockPos;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
@@ -34,6 +35,15 @@ fn is_baby(mob: &dyn Mob) -> bool {
     mob.as_ageable().is_some_and(AgeableMob::is_baby)
 }
 
+/// Vanilla: babies flee any hit, adults only fire, cactus and the like.
+fn panic_causes(mob: &dyn Mob) -> &'static tag::Tag {
+    if is_baby(mob) {
+        &tag::DamageType::MINECRAFT_PANIC_CAUSES
+    } else {
+        &tag::DamageType::MINECRAFT_PANIC_ENVIRONMENTAL_CAUSES
+    }
+}
+
 const POLAR_BEAR_HUNTS: &[Hunt] =
     &[Hunt::new(4, TargetMatch::Type(&EntityType::FOX), true).when(TargetCondition::Adult)];
 
@@ -42,6 +52,7 @@ pub struct PolarBearEntity {
     pub ageable_data: AgeableData,
     pub neutral_data: NeutralData,
     pub standing: AtomicBool,
+    warning_sound_ticks: AtomicI32,
 }
 
 impl PolarBearEntity {
@@ -52,6 +63,7 @@ impl PolarBearEntity {
             ageable_data: AgeableData::default(),
             neutral_data: NeutralData::default(),
             standing: AtomicBool::new(false),
+            warning_sound_ticks: AtomicI32::new(0),
         };
         let mob_arc = Arc::new(polar_bear);
         let mob_weak: Weak<dyn Mob> = {
@@ -64,7 +76,7 @@ impl PolarBearEntity {
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
             goal_selector.add_goal(1, Box::new(MeleeAttackGoal::new(1.25, true)));
-            goal_selector.add_goal(1, EscapeDangerGoal::new(2.0));
+            goal_selector.add_goal(1, EscapeDangerGoal::new(2.0).panicking_by(panic_causes));
             goal_selector.add_goal(4, Box::new(FollowParentGoal::new(1.25)));
             goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(
@@ -96,6 +108,34 @@ impl PolarBearEntity {
     #[must_use]
     pub fn is_standing(&self) -> bool {
         self.standing.load(Ordering::Relaxed)
+    }
+
+    /// Vanilla `PolarBearMeleeAttackGoal`: rear up and warn while the target is close but not
+    /// yet in reach.
+    fn tick_warning(&self) {
+        let warning = self.warning_sound_ticks.load(Ordering::Relaxed);
+        if warning > 0 {
+            self.warning_sound_ticks
+                .store(warning - 1, Ordering::Relaxed);
+        }
+        let entity = self.get_entity();
+        let standing = self.mob_entity.get_target().is_some_and(|target| {
+            let target = target.get_entity();
+            let distance = entity
+                .pos
+                .load()
+                .squared_distance_to_vec(&target.pos.load());
+            let reach = f64::from(entity.width()) + f64::from(target.width()) * 0.5;
+            let warn = f64::from(target.width()) + 3.0;
+            distance > reach * reach && distance < warn * warn
+        });
+        if standing != self.is_standing() {
+            self.set_standing(standing);
+        }
+        if standing && warning <= 0 {
+            self.play_entity_sound(Sound::EntityPolarBearWarning, 1.0, 1.0);
+            self.warning_sound_ticks.store(40, Ordering::Relaxed);
+        }
     }
 
     pub fn set_standing(&self, standing: bool) {
@@ -145,6 +185,10 @@ impl Mob for PolarBearEntity {
 
     fn as_neutral(&self) -> Option<&dyn NeutralMob> {
         Some(self)
+    }
+
+    fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
+        self.tick_warning();
     }
 
     fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {

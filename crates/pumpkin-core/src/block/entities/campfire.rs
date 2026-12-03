@@ -3,7 +3,8 @@ use crate::world::World;
 use pumpkin_data::Block;
 use pumpkin_data::block_properties::CampfireLikeProperties;
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_data::recipes::{CookingRecipeKind, get_cooking_recipe_with_ingredient};
+use pumpkin_data::recipes::CookingRecipeKind;
+use pumpkin_inventory::crafting::cooking::find_cooking_recipe;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
@@ -123,7 +124,7 @@ impl BlockEntity for CampfireBlockEntity {
             }
 
             let mut result =
-                get_cooking_recipe_with_ingredient(stack.item, CookingRecipeKind::CampfireCooking)
+                find_cooking_recipe(stack.item, CookingRecipeKind::CampfireCooking)
                     .and_then(
                         crate::block::entities::furnace_like_block_entity::cooking_recipe_output,
                     )

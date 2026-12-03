@@ -5,8 +5,9 @@ use pumpkin_data::{
     data_component_impl::EquipmentSlot,
     effect::StatusEffect,
     fluid::Fluid,
-    recipes::{CookingRecipeKind, get_cooking_recipe_with_ingredient},
+    recipes::CookingRecipeKind,
 };
+use pumpkin_inventory::crafting::cooking::find_cooking_recipe;
 use pumpkin_macros::pumpkin_block_from_tag;
 use pumpkin_world::tick::TickPriority;
 
@@ -33,7 +34,7 @@ impl BlockBehaviour for CampfireBlock {
 
     fn use_with_item(&self, args: UseWithItemArgs<'_>) -> BlockActionResult {
         // vanilla `CampfireBlock.useItemOn`: no lit check (an unlit campfire takes food too)
-        let Some(recipe) = get_cooking_recipe_with_ingredient(
+        let Some(recipe) = find_cooking_recipe(
             args.item_stack.item,
             CookingRecipeKind::CampfireCooking,
         ) else {

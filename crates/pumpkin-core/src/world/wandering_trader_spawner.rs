@@ -7,6 +7,7 @@ use pumpkin_data::tag::{self, Taggable};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::chunk::ChunkHeightmapType;
+use pumpkin_world::poi::Occupancy;
 use pumpkin_world::world_info::data_files::{
     DEFAULT_WANDERING_TRADER_SPAWN_CHANCE as MIN_SPAWN_CHANCE,
     DEFAULT_WANDERING_TRADER_SPAWN_DELAY as DEFAULT_SPAWN_DELAY,
@@ -112,15 +113,22 @@ impl WanderingTraderSpawner {
         true
     }
 
+    /// `PoiManager.find`: the first bell in scan order (chunk z, then x, then
+    /// section y), not the closest one.
     fn find_meeting_point(world: &World, center: BlockPos) -> Option<BlockPos> {
-        let (pos, _) = world
+        world
             .portal_poi
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .find_closest_matching(center, SEARCH_RADIUS, |poi_type| {
-                PoiType::from_name(poi_type) == Some(PoiType::Meeting)
-            })?;
-        (pos.squared_distance(&center) <= SEARCH_RADIUS * SEARCH_RADIUS).then_some(pos)
+            .get_records_in_range(
+                &|poi_type| poi_type == PoiType::Meeting,
+                center,
+                SEARCH_RADIUS,
+                Occupancy::Any,
+            )
+            .into_iter()
+            .map(|record| record.pos)
+            .min_by_key(|pos| (pos.0.z >> 4, pos.0.x >> 4, pos.0.y >> 4))
     }
 
     fn try_to_spawn_llama_for(world: &Arc<World>, trader: &Arc<dyn EntityBase>) {
