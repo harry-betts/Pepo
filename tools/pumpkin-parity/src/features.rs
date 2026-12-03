@@ -82,7 +82,20 @@ pub fn run(args: &[String]) {
                         .and_then(|d| d.get_compound("entity"))
                         .and_then(|e| e.get_string("id"))
                         .unwrap_or("-");
-                    writeln!(contents, "BE {cx} {cz} {x} {y} {z} {} mob={mob} {}", t.get_string("id").unwrap_or("-"), loot(t)).unwrap();
+                    write!(contents, "BE {cx} {cz} {x} {y} {z} {} mob={mob} {}", t.get_string("id").unwrap_or("-"), loot(t)).unwrap();
+                    if let Some(bees) = t.get_list("bees") {
+                        let bees: Vec<String> = bees
+                            .iter()
+                            .filter_map(pumpkin_nbt::tag::NbtTag::extract_compound)
+                            .map(|b| {
+                                let id = b.get_compound("entity_data").and_then(|e| e.get_string("id")).unwrap_or("-");
+                                let ticks = b.get_int("ticks_in_hive").unwrap_or(-1);
+                                format!("{id}:{ticks}:{}", b.get_int("min_ticks_in_hive").unwrap_or(-1))
+                            })
+                            .collect();
+                        write!(contents, " bees={}", bees.join(",")).unwrap();
+                    }
+                    contents.push('\n');
                 }
                 for t in p.take_pending_structure_entities() {
                     let at: Vec<f64> = t
@@ -125,7 +138,12 @@ pub fn run(args: &[String]) {
                 if let Some(bpath) = std::env::var_os("PARITY_BIOME_FILE") {
                     use std::io::Write as _;
                     let mut f = std::fs::OpenOptions::new().create(true).append(true).open(bpath).unwrap();
-                    for qy in 18..=24 {
+                    // PARITY_BIOME_QY="from,to" changes the quart y range
+                    let (lo, hi) = std::env::var("PARITY_BIOME_QY")
+                        .ok()
+                        .and_then(|v| v.split_once(',').map(|(a, b)| (a.parse().unwrap(), b.parse().unwrap())))
+                        .unwrap_or((18, 24));
+                    for qy in lo..=hi {
                         for qz in 0..4 {
                             for qx in 0..4 {
                                 let b = p.get_biome(qx, qy, qz);

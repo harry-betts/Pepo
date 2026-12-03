@@ -505,7 +505,12 @@ impl ProtoChunk {
         self.generation_bottom_y
     }
 
-    pub fn add_block_entity(&mut self, nbt: NbtCompound) {
+    pub fn add_block_entity(&mut self, mut nbt: NbtCompound) {
+        // vanilla `RandomizableContainer.trySaveLootTable`: the loot seed is only saved together with a loot table
+        // (structure placement draws it for every container, also those that hold plain items)
+        if nbt.get_string("LootTable").is_none() {
+            nbt.child_tags.remove("LootTableSeed");
+        }
         self.pending_block_entities.push(nbt);
     }
 
@@ -1489,6 +1494,8 @@ impl ProtoChunk {
             }
         }
 
+        // vanilla reuses one `WorldgenRandom` per chunk decoration: a cached gaussian leaks into the next feature
+        let mut pending_gaussian = None;
         for step in 0..11 {
             Self::generate_structure_step(
                 cache,
@@ -1509,8 +1516,9 @@ impl ProtoChunk {
                 if let Some(feature) = PLACED_FEATURES.get(&feature_enum) {
                     let decorator_seed =
                         get_decorator_seed(population_seed, global_index as u64, step as u64);
-                    let mut random =
-                        RandomGenerator::Worldgen(WorldgenRandom::from_seed(decorator_seed));
+                    let mut seeded = WorldgenRandom::from_seed(decorator_seed);
+                    seeded.set_pending_gaussian(pending_gaussian);
+                    let mut random = RandomGenerator::Worldgen(seeded);
 
                     feature.generate(
                         cache,
@@ -1521,6 +1529,9 @@ impl ProtoChunk {
                         &mut random,
                         origin_pos,
                     );
+                    if let RandomGenerator::Worldgen(used) = &random {
+                        pending_gaussian = used.pending_gaussian();
+                    }
                 }
             }
         }
