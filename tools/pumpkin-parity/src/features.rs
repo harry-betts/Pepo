@@ -30,6 +30,10 @@ fn state_key(id: BlockStateId) -> String {
     format!("{name}[{}]", props.join(","))
 }
 
+fn loot(t: &pumpkin_nbt::compound::NbtCompound) -> String {
+    format!("table={} seed={}", t.get_string("LootTable").unwrap_or("-"), t.get_long("LootTableSeed").unwrap_or(0))
+}
+
 pub fn run(args: &[String]) {
     let root = PathBuf::from(&args[0]);
     // optional 6th argument: "terrain" dumps the chunks before the Features stage
@@ -59,6 +63,36 @@ pub fn run(args: &[String]) {
                 .await
                 .expect("generate");
             writeln!(out, "center {} {cx} {cz} -", args[2]).unwrap();
+            // PARITY_CONTENTS=1: also dump the centre chunk's generated block entities (`BE`) and structure entities (`E`),
+            // same line format as `oracle/StructureContentsOracle.java`
+            let mut chunks = chunks;
+            let mut contents = String::new();
+            if std::env::var_os("PARITY_CONTENTS").is_some()
+                && let Some(Chunk::Proto(p)) = chunks.get_mut(4)
+            {
+                // the last block entity written at a position wins
+                let mut by_pos = std::collections::BTreeMap::new();
+                for t in &p.pending_block_entities {
+                    let pos = (t.get_int("x").unwrap_or(0), t.get_int("y").unwrap_or(0), t.get_int("z").unwrap_or(0));
+                    by_pos.insert(pos, t);
+                }
+                for ((x, y, z), t) in by_pos {
+                    let mob = t
+                        .get_compound("SpawnData")
+                        .and_then(|d| d.get_compound("entity"))
+                        .and_then(|e| e.get_string("id"))
+                        .unwrap_or("-");
+                    writeln!(contents, "BE {cx} {cz} {x} {y} {z} {} mob={mob} {}", t.get_string("id").unwrap_or("-"), loot(t)).unwrap();
+                }
+                for t in p.take_pending_structure_entities() {
+                    let at: Vec<f64> = t
+                        .get_list("Pos")
+                        .map(|l| l.iter().filter_map(pumpkin_nbt::tag::NbtTag::extract_double).collect())
+                        .unwrap_or_default();
+                    let [x, y, z] = [0, 1, 2].map(|i| at.get(i).copied().unwrap_or(0.0));
+                    writeln!(contents, "E {cx} {cz} {x:?} {y:?} {z:?} {} {}", t.get_string("id").unwrap_or("-"), loot(&t)).unwrap();
+                }
+            }
             for (idx, chunk) in chunks.iter().enumerate() {
                 let (dx, dz) = (idx as i32 / 3 - 1, idx as i32 % 3 - 1);
                 let Chunk::Proto(p) = chunk else { panic!("level chunk") };
@@ -101,6 +135,7 @@ pub fn run(args: &[String]) {
                     }
                 }
             }
+            out.push_str(&contents);
         }
         server.shutdown().await;
         out

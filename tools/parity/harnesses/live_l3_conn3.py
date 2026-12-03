@@ -7,6 +7,7 @@ frozen clock, D34) and `chunk_batch_start` (pacing, D48) are not compared.
 `conn06_chunk_payloads`: the level_chunk_with_light packets of the first join of a spawn area with chests, signs, a banner, a bed and a jukebox (block entity data):
 decoded (`chunk_decode.py`) and compared per chunk around the origin (heightmaps, block and biome cells, counts, block entities with NBT); light is excluded (D185),
 pacing and order are D48.
+`conn05_keepalive_answered_twice`: a client answering a keep-alive twice is disconnected with the timeout message.
 `conn05_keepalive_answered`: a client that answers every keep-alive is not disconnected and sees the same number of them.
 `conn05_keepalive_silence`: a client that never answers keep-alives is sent keep-alives and disconnected with the timeout reason (wall-clock rules, compared
 as counts and the disconnect text, not as ticks)."""
@@ -201,8 +202,28 @@ def conn05_keepalive_answered(S):
     S.watch(bot, None, events=("disconnect", "ka_summary"), event_shift=0)  # counts are pace-dependent: only ">= 2" is compared
 
 
+class DoubleAnswerBot(CountingBot):
+    """Answers every play keep-alive twice with the same id."""
+
+    def _handle(self, pid, payload):
+        super()._handle(pid, payload)
+        if self.state == "play" and C.CB_NAME["play"].get(pid) == "keep_alive":
+            RawBot._handle(self, pid, payload)
+
+
+def conn05_keepalive_answered_twice(S):
+    """CONN-05 / NET-06: a second answer to an already answered keep-alive disconnects with `disconnect.timeout` on both servers."""
+    S.rules(**RULES)
+    bot = S.bot("Kd", 0.5, 0, 0.5)
+    S.at(2, lambda T: rejoin(T, bot, DoubleAnswerBot))
+    S.at(3, lambda T: C.tolerant(T.bot(bot)))
+    S.at(755, lambda T: _summary(T, bot))
+    S.watch(bot, None, events=("disconnect", "ka_summary"), event_shift=800)
+
+
 SCENARIOS = [("conn04_join_digests", conn04_join_digests, 12), ("conn06_chunk_payloads", conn06_chunk_payloads, 60),
-             ("conn05_keepalive_silence", conn05_keepalive_silence, 760), ("conn05_keepalive_answered", conn05_keepalive_answered, 760)]
+             ("conn05_keepalive_silence", conn05_keepalive_silence, 760), ("conn05_keepalive_answered", conn05_keepalive_answered, 760),
+             ("conn05_keepalive_answered_twice", conn05_keepalive_answered_twice, 760)]
 
 
 def run(lab, fresh=False, show=8):

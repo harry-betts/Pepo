@@ -843,7 +843,8 @@ def net09_waypoint_lifecycle_exact(S):
     with `/waypoint modify`, reset, and bot B logs out. Every `waypoint` packet (op track/update/untrack, id, style, color,
     payload) each bot receives is compared at its tick. KNOWN_ISSUES NET-09 documents the current difference; this
     scenario is the exact trace to close it."""
-    S.rules(max_entity_cramming=24, random_tick_speed=3, **RULES)
+    # the Pumpkin world starts from the saved data of the finished vanilla run, where the rule is still off
+    S.rules(max_entity_cramming=24, random_tick_speed=3, locator_bar=True, **RULES)
     a = S.bot("Wa", -6.5, 0, 0.5)
     b = S.bot("Wb", 5.5, 0, 0.5)
 
@@ -871,7 +872,8 @@ def cmd07_rule_locator_bar(S):
     off from tick 2 (no `waypoint` packet at all while bot B walks to 8 blocks and sneaks), switched on at tick 40 (the entries track, update
     and, when B moves again, untrack as in NET-09) and off again at tick 60 (untrack of the tracked entries). Every `waypoint` packet of each bot
     is compared at its tick."""
-    S.rules(max_entity_cramming=24, random_tick_speed=3, **RULES)
+    # the Pumpkin world starts from the saved data of the finished vanilla run, where the rule is still off
+    S.rules(max_entity_cramming=24, random_tick_speed=3, locator_bar=True, **RULES)
     a = S.bot("Wa", -6.5, 0, 0.5)
     b = S.bot("Wb", 5.5, 0, 0.5)
 

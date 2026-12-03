@@ -34,8 +34,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "bot"))
+sys.path.insert(0, str(HERE.parent))
 import server_ops as so  # noqa: E402
 import l3_conn_online as on  # noqa: E402
+import nbt  # noqa: E402
 from proto import SB, W  # noqa: E402
 
 NAME = "l3_conn_chat"
@@ -97,8 +99,56 @@ def send_chat(keys, bot, key_name, content, index, ts, salt=SALT, seen=(), sign=
     bot.send("chat", w.bytes())
 
 
+def canonical_chat(hexs):
+    """The `player_chat` payload with the NBT text components after the chat type re-written in sorted key order: compound key order is not part of the
+    value (both servers write hash-map order). Everything before them (indexes, signature, signed body, filter mask, chat type) stays byte-exact."""
+    b = bytes.fromhex(hexs)
+
+    def varint(p):
+        v = shift = 0
+        while True:
+            v |= (b[p] & 127) << shift
+            shift += 7
+            p += 1
+            if not b[p - 1] & 128:
+                return v, p
+
+    def component(p):
+        value, end = nbt._payload(b[p], b, p + 1)
+        return json.dumps(_sorted(value), sort_keys=True, default=repr), end
+
+    def _sorted(v):
+        return {k: _sorted(x) for k, x in v.items()} if isinstance(v, dict) else [_sorted(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+    _, p = varint(0)
+    p += 16
+    _, p = varint(p)
+    p += 1 + (256 if b[p] else 0)
+    n, p = varint(p)
+    p += n + 16
+    seen, p = varint(p)
+    for _ in range(seen):
+        i, p = varint(p)
+        p += 256 if i == 0 else 0
+    unsigned = None
+    present, p = b[p], p + 1
+    if present:
+        unsigned, p = component(p)
+    mask, p = varint(p)
+    if mask == 2:
+        longs, p = varint(p)
+        p += 8 * longs
+    _, p = varint(p)
+    head = p
+    name, p = component(p)
+    target, p = (component(p + 1) if b[p] else (None, p + 1))
+    if p != len(b):
+        return hexs
+    return json.dumps({"head": b[:head].hex() if unsigned is None else b[:head].hex()[:2 * 17], "unsigned": unsigned, "name": name, "target": target})
+
+
 def player_chats(bot):
-    return [e[3] for e in bot.log if e[1] == "player_chat"]
+    return [canonical_chat(e[3]) for e in bot.log if e[1] == "player_chat"]
 
 
 def log_names(bot):

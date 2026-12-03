@@ -222,8 +222,14 @@
   "^ocean_starts$"
  ],
  "STRU-06": [
-  "l2_stru",
-  "^mineshaft_starts$"
+  [
+   "l2_stru",
+   "^mineshaft_(starts|blocks)$"
+  ],
+  [
+   "stru06_mineshaft",
+   "^mineshaft_"
+  ]
  ],
  "STRU-07": [
   "l2_stru",

@@ -1072,13 +1072,13 @@ def blks15_block_change_vibrations(S):
         sx = bx + 9
         S.block(sx, 0, bz, "sculk_sensor")
         cells.append(S.blk(sx, 0, bz))
-        a = 6 + 3 * k
+        a = 40 + 3 * k
         b = a + 60
         tp_to(S, "Bv", a - 3, bx + 0.5, bz + 0.5)
         tp_to(S, "Bv", b - 3, bx + 0.5, bz + 0.5)
         X = bx + 2
         if k == 0:       # campfire
-            S.block(X, 0, bz, 'campfire[lit=true]{Items:[{Slot:1b,id:"minecraft:potato",count:1}],CookingTimes:[I;0,530,0,0],CookingTotalTimes:[I;600,600,0,0]}')
+            S.block(X, 0, bz, 'campfire[lit=true]{Items:[{Slot:1b,id:"minecraft:potato",count:1}],CookingTimes:[I;0,480,0,0],CookingTotalTimes:[I;600,600,0,0]}')
             pick(a - 1, 0)
             use_on(S, bot, a, X, 0, bz, 1, cursor=(0.5, 1.0, 0.5))
         elif k == 1:     # chiseled bookshelf, slot 0 of the front (north) face
@@ -1132,6 +1132,11 @@ def blks15_block_change_vibrations(S):
             S.block(X, 0, bz, "big_dripleaf[facing=north,tilt=none]")
             XX, YY, ZZ = S.abs(X + 0.5, 0.0, bz + 0.5)
             S.at(a, lambda T, XX=XX, YY=YY, ZZ=ZZ: T.bot(bot).move(x=XX, y=YY + 0.9375, z=ZZ, on_ground=True))
+    # The first action is at tick 40: until then the far chunks are still being sent (pacing, not behaviour) and a sensor may
+    # still be cooling down from block updates of the setup, so the sensor cells are compared from tick 36 on.
+    cells = [L.F(c, mode="shift", shift=1, window=(36, 170)) for c in cells]
+    # like the other scenarios of this file: drops of an earlier run would land (`hit_ground`) next to a sensor
+    cmd_at(S, 2, "kill @e[type=item,distance=..80]")
     S.watch(bot, None, *cells, mode="shift", shift=1, events=("sound", "level_event"), event_shift=1, event_ignore=EV_IGN,
             event_known=EVK)
 
@@ -1159,7 +1164,7 @@ SCENARIOS = [
     ("blks07_shelves", blks07_shelves, 96),
     ("blks07_hanging_signs_paintings", blks07_hanging_signs_paintings, 90),
     ("blks07_fill_setblock_updates", blks07_fill_setblock_updates, 40),
-    ("blks15_block_change_vibrations", blks15_block_change_vibrations, 140),
+    ("blks15_block_change_vibrations", blks15_block_change_vibrations, 174),
 ]
 
 
