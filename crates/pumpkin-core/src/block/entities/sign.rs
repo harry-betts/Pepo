@@ -386,6 +386,10 @@ impl BlockEntity for SignBlockEntity {
         Self::ID
     }
 
+    fn tick(&self, world: &Arc<World>) {
+        clear_invalid_editor(&self.currently_editing_player, self.position, world);
+    }
+
     fn get_position(&self) -> BlockPos {
         self.position
     }
@@ -675,12 +679,29 @@ impl<'a> SignEntityRef<'a> {
             return false;
         }
         if !player.can_interact_with_block_at(&pos, SIGN_EDIT_RANGE_BUFFER) {
-            // Vanilla clears this from `SignBlockEntity#tick`; without a sign ticker,
-            // clear it when the registered editor is out of range.
+            // Vanilla also clears this from `SignBlockEntity#tick` (`clear_invalid_editor`).
             *editor = None;
             return false;
         }
         true
+    }
+}
+
+/// Vanilla `SignBlockEntity.clearInvalidPlayerWhoMayEdit`: an editor who left (or is gone) loses the permission.
+pub(crate) fn clear_invalid_editor(
+    editor: &Mutex<Option<uuid::Uuid>>,
+    position: BlockPos,
+    world: &World,
+) {
+    let mut editor = editor
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(id) = *editor
+        && !world.get_player_by_uuid(id).is_some_and(|player| {
+            player.can_interact_with_block_at(&position, SIGN_EDIT_RANGE_BUFFER)
+        })
+    {
+        *editor = None;
     }
 }
 

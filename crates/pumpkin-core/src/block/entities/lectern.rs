@@ -35,10 +35,12 @@ impl BlockEntity for LecternBlockEntity {
     where
         Self: Sized,
     {
-        let book_stack = nbt
+        let mut book_stack = nbt
             .get_compound("Book")
             .and_then(ItemStack::read_item_stack)
             .unwrap_or_else(|| ItemStack::EMPTY.clone());
+        // vanilla `LecternBlockEntity.loadAdditional` resolves the loaded book too
+        Self::resolve_book(&mut book_stack);
 
         let page_count = Self::page_count_of(&book_stack);
         let page = nbt
@@ -136,6 +138,17 @@ impl LecternBlockEntity {
         }
     }
 
+    /// Vanilla `LecternBlockEntity.resolveBook`: a written book on a lectern has resolved content.
+    fn resolve_book(stack: &mut ItemStack) {
+        if let Some(content) = stack.get_data_component::<WrittenBookContentImpl>()
+            && !content.resolved
+        {
+            let mut content = content.clone();
+            content.resolved = true;
+            stack.set_data_component(content);
+        }
+    }
+
     /// Number of pages in a writable or written book, `0` for anything else.
     #[must_use]
     pub fn page_count_of(stack: &ItemStack) -> i32 {
@@ -225,13 +238,7 @@ impl Inventory for LecternBlockEntity {
 
     fn set_stack(&self, _slot: usize, mut stack: ItemStack) {
         // vanilla `LecternBlockEntity.setBook` resolves the book's components (marks the content resolved)
-        if let Some(content) = stack.get_data_component::<WrittenBookContentImpl>()
-            && !content.resolved
-        {
-            let mut content = content.clone();
-            content.resolved = true;
-            stack.set_data_component(content);
-        }
+        Self::resolve_book(&mut stack);
         *self
             .book
             .lock()

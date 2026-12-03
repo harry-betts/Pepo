@@ -4,7 +4,7 @@ use super::BlockEntity;
 use crate::block::blocks::vault::vault_item_loot;
 use crate::world::World;
 use pumpkin_data::Block;
-use pumpkin_data::block_properties::{BlockProperties, VaultLikeProperties, VaultState};
+use pumpkin_data::block_properties::{VaultLikeProperties, VaultState};
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};

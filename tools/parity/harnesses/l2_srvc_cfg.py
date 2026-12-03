@@ -45,7 +45,9 @@ AREA = "SRVC-02..10 L3: op-permission-level, compression threshold, log-ips, bro
 SEED = so.SEED
 
 # Differences that stay (key -> DEVIATIONS.md id and why); a difference without an entry fails the run.
-DOCUMENTED = {"help_non_op": "D134/D193", "help_op": "D134"}
+DOCUMENTED = {"help_non_op": "D134/D193", "help_op": "D134",
+              # the disconnect reason in the line equals vanilla's; only the log line form differs
+              "enforce_wl.on_console": "D31: console log wording of connection events", "enforce_wl.remove_console": "D31: console log wording of connection events"}
 
 
 # ----------------------------------------------------------------------------------------------- boot helpers
@@ -306,6 +308,7 @@ def boot_border(perf, kind, base):
         time.sleep(1.0)
         # collision: a client that reports a position beyond the border
         zed.move(x=30.5, y=100.0, z=0.5)
+        zed.tick_end()  # one position per client tick: the teleport echo below sends another one (both servers kick otherwise)
         time.sleep(1.2)
         r["collision_pos_after_move_report"] = cons("data get entity Zed Pos")
         s.cmd("tp Zed 0.5 100 0.5")
@@ -456,7 +459,7 @@ def boot_status_off(perf, kind, base):
 
 
 def boot_enforce_wl(perf, kind, base):
-    """`enforce-whitelist=true` (SRVC-03, SRVC-05): a connected player that is not on the list is kicked when `whitelist on` runs and when it
+    """`enforce-whitelist=true`: (SRVC-03, SRVC-05) a connected player that is not on the list is kicked when `whitelist on` runs and when it
     is removed from the list; a listed player stays; the console feedback of each step is compared."""
     r = {}
     s = boot(perf, kind, base / "enforce_wl", {"enforce-whitelist": "true", "white-list": "false"}, {("", "enforce_whitelist"): "true"})

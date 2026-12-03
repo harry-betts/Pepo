@@ -526,7 +526,8 @@ SELF_DROP = {"oak_sapling", "mangrove_propagule", "dandelion", "brown_mushroom",
              "small_dripleaf", "azalea", "nether_sprouts", "wither_rose", "cherry_sapling", "pale_oak_sapling", "dark_oak_sapling",
              "jungle_sapling", "birch_sapling", "acacia_sapling", "spruce_sapling", "flowering_azalea", "crimson_fungus", "cactus",
              "sugar_cane", "torchflower", "pitcher_plant", "pale_moss_carpet", "leaf_litter", "warped_roots", "red_mushroom",
-             "warped_fungus", "azure_bluet", "lily_of_the_valley"}
+             "warped_fungus", "azure_bluet", "lily_of_the_valley",
+             "poppy", "blue_orchid", "allium", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye_daisy", "cornflower", "golden_dandelion", "open_eyeblossom", "closed_eyeblossom", "sunflower", "lilac", "peony", "rose_bush", "pink_petals", "wildflowers", "cactus_flower", "firefly_bush", "poplar_sapling"}
 
 
 def _plants(S, items, bn):
@@ -601,6 +602,721 @@ def blks11_plants_matrix_d(S):
                 "azure_bluet", "lily_of_the_valley"], "Pd")
 
 
+def blks11_plants_matrix_e(S):
+    """BLKS-11: the survival matrix (placement per cell and tick, soil removal, self drops) for poplar sapling, poppy, blue orchid,
+    allium, red / orange / white / pink tulip and oxeye daisy."""
+    _plants(S, ["poplar_sapling", "poppy", "blue_orchid", "allium", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip",
+                "oxeye_daisy"], "Pg")
+
+
+def blks11_plants_matrix_f(S):
+    """BLKS-11: the survival matrix for cornflower, golden dandelion, open and closed eyeblossom, sunflower, lilac, peony, rose bush
+    and pink petals."""
+    _plants(S, ["cornflower", "golden_dandelion", "open_eyeblossom", "closed_eyeblossom", "sunflower", "lilac", "peony", "rose_bush",
+                "pink_petals"], "Ph")
+
+
+def blks11_plants_matrix_g(S):
+    """BLKS-11: the survival matrix for wildflowers, cactus flower, bush, firefly bush, short and tall dry grass, fern, chorus flower
+    and pale hanging moss (refused from above on every soil)."""
+    _plants(S, ["wildflowers", "cactus_flower", "bush", "firefly_bush", "short_dry_grass", "tall_dry_grass", "fern", "chorus_flower",
+                "pale_hanging_moss"], "Pi")
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-08
+COPPER = ["{s}copper_block", "{s}cut_copper", "{s}cut_copper_stairs", "{s}cut_copper_slab", "{s}chiseled_copper", "{s}copper_door",
+          "{s}copper_trapdoor", "{s}copper_grate", "{s}copper_bulb", "{s}copper_chest", "{s}copper_golem_statue",
+          "{s}copper_lantern", "{s}copper_chain", "{s}copper_bars", "{s}lightning_rod"]
+
+
+def _copper(stage, tmpl):
+    name = tmpl.format(s=stage)
+    return {"copper_block": "copper_block", "exposed_copper_block": "exposed_copper", "weathered_copper_block": "weathered_copper",
+            "oxidized_copper_block": "oxidized_copper"}.get(name, name)
+
+
+def blks08_wax_and_scrape(S):
+    """BLKS-08: waxing and scraping every copper family by hand (block, cut, stairs, slab, chiseled, door, trapdoor, grate, bulb,
+    chest, golem statue, lantern, chain, bars, lightning rod): an oxidized or weathered block is waxed with honeycomb, then an
+    axe removes the wax and scrapes one stage per click. Block states per tick, the sound / level_event packets (pitch ignored),
+    the honeycomb count and the axe damage."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qa", 0.5, 0, 0.5, yaw=0)
+    give(S, bot, "hotbar.0", "honeycomb 64")
+    give(S, bot, "hotbar.1", "iron_axe")
+    cells = []
+    t = 4
+    for i, tmpl in enumerate(COPPER):
+        stage = "oxidized_" if i % 2 else "weathered_"
+        x, z = -21 + 3 * i, 4
+        blk = _copper(stage, tmpl)
+        S.block(x, 0, z, blk + ("[half=lower]" if tmpl.endswith("_door") else ""))
+        cells.append(S.blk(x, 0, z))
+        if tmpl.endswith("_door"):
+            S.block(x, 1, z, blk + "[half=upper]")
+            cells.append(S.blk(x, 1, z))
+        tp_to(S, "Qa", t, x + 0.5, 1.5)
+        S.at(t + 1, lambda T: T.bot(bot).hotbar(0))
+        use_on(S, bot, t + 2, x, 0, z, 2)
+        S.at(t + 3, lambda T: T.bot(bot).hotbar(1))
+        for k in range(3 if stage == "weathered_" else 4):
+            use_on(S, bot, t + 4 + 2 * k, x, 0, z, 2)
+        t += 14
+    S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN, event_known=EVK)
+    S.record(bot, "Inventory", mode="final")
+
+
+def blks08_bulbs_and_golem(S):
+    """BLKS-08: copper bulbs of all four stages and their waxed forms toggled twice by redstone pulses (lit / powered), their
+    comparator output; a copper golem built by a bot placing a carved pumpkin on a copper block of each stage (the block becomes
+    a copper chest of that stage, the golem appears). Block cells per tick and sound / level_event packets."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qb", 0.5, 0, 0.5, yaw=0)
+    give(S, bot, "hotbar.0", "carved_pumpkin 16")
+    cells = []
+    bulbs = [w + s + "copper_bulb" for w in ("", "waxed_") for s in ("", "exposed_", "weathered_", "oxidized_")]
+    for i, b in enumerate(bulbs):
+        x = -12 + 3 * i
+        S.block(x, 0, 4, b)
+        S.block(x, 0, 3, "comparator[facing=south]")      # reads the bulb behind (south) and outputs north
+        S.block(x, 0, 2, "redstone_wire")
+        cells.extend([S.blk(x, 0, 4), S.blk(x, 0, 3), S.blk(x, 0, 2)])
+    for k in range(3):
+        for i in range(len(bulbs)):
+            cmd_at(S, 4 + 8 * k, f"setblock ~{-12 + 3 * i} ~ ~5 redstone_block")
+            cmd_at(S, 8 + 8 * k, f"setblock ~{-12 + 3 * i} ~ ~5 air")
+    t = 32
+    for i, c in enumerate(("copper_block", "exposed_copper", "weathered_copper", "oxidized_copper", "waxed_copper_block")):
+        x = -12 + 4 * i
+        S.block(x, 0, 9, c)
+        tp_to(S, "Qb", t, x + 0.5, 6.5)
+        use_on(S, bot, t + 1, x, 0, 9, 1)
+        cells.extend([S.blk(x, 0, 9), S.blk(x, 1, 9)])
+        t += 4
+    S.watch(bot, None, *cells, "slot.36", events=EV, event_ignore=EV_IGN, event_known=EVK)
+
+
+def blks08_lightning_cleaning(S):
+    """BLKS-08: lightning on copper: a bolt on an oxidized copper block, on a weathered cut copper stair, on a lightning rod
+    standing on an exposed copper block (the rod and its support), and on a waxed oxidized block (unchanged). The struck cell is
+    cleaned completely; the neighbouring random-walk cells are not watched (D182)."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qc", 0.5, 0, -6.5, yaw=0)
+    cells = []
+    targets = [(-12, "oxidized_copper"), (-4, "weathered_cut_copper_stairs"), (4, "exposed_copper"), (12, "waxed_oxidized_copper")]
+    for x, b in targets:
+        S.block(x, 0, 6, b)
+        cells.append(S.blk(x, 0, 6))
+    S.block(4, 1, 6, "exposed_lightning_rod")
+    cells.append(S.blk(4, 1, 6))
+    for k, (x, b) in enumerate(targets):
+        cmd_at(S, 4 + 6 * k, f"summon lightning_bolt ~{x}.5 ~{2 if x == 4 else 1} ~6.5")
+    S.watch(bot, None, *cells, events=())
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-10
+def blks10_snow_ice_hand(S):
+    """BLKS-10: snow layers by hand: a creative bot stacks snow on snow up to the full block and one more (placed above), places
+    stone into a one-layer and a three-layer snow cell, snow onto short grass, and onto stone, ice, packed ice, honey, soul sand,
+    mud, leaves and a bottom slab (survival rules); the supports are then removed. Block cells per tick and the sounds."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    c = _Clicks(S, "Qd", ["snow", "stone"])
+    cells = []
+    for _ in range(10):
+        c.click("snow", -14, -1, 4, 1) if _ == 0 else c.click("snow", -14, 0, 4, 1)
+    cells.extend([S.blk(-14, 0, 4), S.blk(-14, 1, 4)])
+    for x, layers in ((-10, 1), (-7, 3), (-4, 8)):
+        S.block(x, 0, 4, f"snow[layers={layers}]")
+        c.click("stone", x, 0, 4, 1)
+        cells.extend([S.blk(x, 0, 4), S.blk(x, 1, 4)])
+    S.block(-1, 0, 4, "short_grass")
+    c.click("snow", -1, 0, 4, 1)
+    cells.extend([S.blk(-1, 0, 4), S.blk(-1, 1, 4)])
+    supports = ["stone", "ice", "packed_ice", "blue_ice", "honey_block", "soul_sand", "mud", "oak_leaves[persistent=true]",
+                "oak_slab[type=bottom]", "oak_slab[type=top]", "glass", "barrier"]
+    for i, sup in enumerate(supports):
+        x = 2 + 2 * i
+        S.block(x, 0, 4, sup)
+        c.click("snow", x, 0, 4, 1)
+        cells.append(S.blk(x, 1, 4))
+    t = c.t + 2
+    cmd_at(S, t, "fill ~2 ~ ~4 ~25 ~ ~4 air")
+    cmd_at(S, t, "setblock ~-14 ~-1 ~4 air")
+    S.watch(c.bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 6
+
+
+def blks10_break_ice_snow(S):
+    """BLKS-10: breaking ice and snow with a survival bot (haste 100): ice with a bare hand (water remains above a solid block,
+    nothing above air), ice with silk touch, packed and blue ice; snow layers 1 / 4 / 8 and a snow block with a diamond shovel
+    and by hand (snowball counts), with silk touch (the layers / block drop). Block cells per tick, drops counted by probes."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qe", 0.5, 0, 0.5, yaw=0)
+    cmd_at(S, 2, "effect give {bot:Qe} minecraft:haste 1000 100 true")
+    cmd_at(S, 2, "kill @e[type=item,distance=..60]")
+    give(S, bot, "hotbar.1", "diamond_shovel")
+    give(S, bot, "hotbar.2", 'diamond_shovel[enchantments={"silk_touch":1}]')
+    give(S, bot, "hotbar.3", 'diamond_pickaxe[enchantments={"silk_touch":1}]')
+    plan = [("ice", 0, "stone"), ("ice", 0, "air"), ("ice", 3, "stone"), ("packed_ice", 0, "stone"), ("blue_ice", 0, "stone"),
+            ("snow[layers=1]", 1, "stone"), ("snow[layers=4]", 1, "stone"), ("snow[layers=8]", 1, "stone"), ("snow_block", 1, "stone"),
+            ("snow[layers=4]", 0, "stone"), ("snow_block", 0, "stone"), ("snow[layers=4]", 2, "stone"), ("snow_block", 2, "stone"),
+            ("packed_ice", 3, "stone"), ("blue_ice", 3, "stone")]
+    cells = []
+    for i, (block, slot, below) in enumerate(plan):
+        x = -21 + 3 * i
+        S.block(x, 0, 6, below)
+        S.block(x, 1, 6, block)
+        cells.extend([S.blk(x, 1, 6), S.blk(x, 0, 6)])
+    t = 4
+    for i, (block, slot, below) in enumerate(plan):
+        x = -21 + 3 * i
+        X, Y, Z = S.abs(x, 1, 6)
+        stand(S, bot, t, x + 0.5, 3.0)
+        S.at(t + 1, lambda T, slot=slot: T.bot(bot).hotbar(slot))
+        S.at(t + 2, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).dig(X, Y, Z, 2, 0)))
+        S.at(t + 12, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 2, 2))
+        t += 14
+        pr = []
+        for item in (block.split("[")[0], "snowball"):
+            pr.append(count_items(S, t - 1, x + 0.5, 0.5, 5.5, item, radius=2))
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 4
+
+
+def blks10_powder_snow_bucket(S):
+    """BLKS-10: powder snow by bucket in survival: a powder snow bucket places on the floor and against a wall, an empty bucket
+    picks it up again, a bucket placed into water and onto a snow layer; an item and an armor stand fall into a two deep powder snow pit
+    (positions per tick). Block cells per tick, sounds and the bot's slots."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qf", 0.5, 0, 0.5, yaw=0)
+    for i in range(4):
+        give(S, bot, f"hotbar.{i}", "powder_snow_bucket")
+    give(S, bot, "hotbar.4", "bucket")
+    cells = []
+    S.block(-3, 0, 6, "stone")
+    S.block(3, 0, 4, "snow[layers=2]")
+    t = 4
+    for i, (x, y, z, face, cell) in enumerate(((-6, -1, 4, 1, (-6, 0, 4)), (-3, 0, 6, 2, (-3, 0, 5)), (0, -1, 4, 1, (0, 0, 4)),
+                                               (3, 0, 4, 1, (3, 0, 4)))):
+        tp_to(S, "Qf", t, x + 0.5, z - 2.5)
+        S.at(t + 1, lambda T, i=i: T.bot(bot).hotbar(i))
+        use_on(S, bot, t + 2, x, y, z, face)
+        cells.extend([S.blk(*cell), S.blk(cell[0], cell[1] + 1, cell[2])])
+        t += 5
+    tp_to(S, "Qf", t, -5.5, 1.5)
+    S.at(t + 1, lambda T: T.bot(bot).hotbar(4))
+    X, Y, Z = S.abs(-6, 0, 4)
+    S.at(t + 3, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).use_item()))
+    t += 6
+    S.fill(10, -3, 6, 12, -2, 8, "stone")
+    S.block(11, -1, 7, "powder_snow")
+    S.block(11, -2, 7, "powder_snow")
+    S.block(8, -1, 7, "powder_snow")
+    S.block(8, -2, 7, "powder_snow")
+    S.fill(7, -2, 6, 9, -2, 6, "stone")
+    it = S.summon("item", 11.5, 1.5, 7.5, 'Item:{id:"minecraft:stick",count:1},PickupDelay:32767s,Motion:[0.0,0.0,0.0]')
+    pig = S.summon("armor_stand", 8.5, 1.0, 7.5, "Silent:1b")
+    S.record(it, "Pos", tol=0.02)
+    S.record(pig, "Pos[1]", tol=0.05)
+    S.watch(bot, None, *cells, "slot.36", "slot.37", "slot.38", "slot.39", "slot.40", events=EV, event_ignore=EV_IGN, event_known=EVK)
+
+
+def blks10_frost_walker(S):
+    """BLKS-10: frost walker. A bot with frost walker II boots steps across a stone pier next to water: which water cells around
+    its feet become frosted ice (probed right after the step; the later aging is a random scheduled tick, D1), a flowing water
+    cell and a cell with a block above it stay."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    S.fill(-8, -2, 3, 8, -2, 13, "stone")
+    S.fill(-7, -1, 4, 7, -1, 12, "water")
+    S.fill(0, -1, 4, 0, -1, 12, "stone")
+    S.block(2, 0, 8, "stone")
+    bot = S.bot("Qg", 0.5, 0, 2.5, yaw=0)
+    cmd_at(S, 2, 'item replace entity {bot:Qg} armor.feet with diamond_boots[enchantments={"frost_walker":2}]')
+    for k, z in enumerate((3.5, 4.5, 5.5, 6.5, 7.5, 8.5)):
+        stand(S, bot, 6 + 2 * k, 0.5, z)
+    for x in range(-5, 6):
+        for z in (4, 6, 8, 10, 12):
+            if x:
+                cell_is(S, 22, x, -1, z, "frosted_ice")
+    S.watch(bot, None, events=())
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-02f
+def blks02f_calibrated_and_strength(S):
+    """BLKS-02f: sculk sensor signal strength and calibrated sensor: sensors at 1, 3, 5, 7, 8 and 9 blocks from one block event
+    (power by distance, delay by distance, out of range), their wire and comparator output (frequency); calibrated sensors with
+    a back input equal to the event's frequency, a different one and none, at 4 and 14 blocks; a minecart pushed along rails
+    and a dropped item beside a sensor. Block cells per tick and the sounds."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    S.near_events = 30
+    floor(S)
+    bot = S.bot("Qm", 0.5, 0, -7.5, yaw=0, gamemode="spectator")
+    cells = []
+    # event source: stone placed / removed by command at (-20, 0, 0)
+    for k, d in enumerate((1, 3, 5, 7, 8, 9)):
+        x, z = -20 + d, 0
+        if d in (3, 7):
+            x, z = -20, d
+        if d == 5:
+            x, z = -20 - 3, 4
+        if d == 9:
+            x, z = -20, -0 + 9
+        if d == 8:
+            x, z = -12, 0
+        S.block(x, 0, z, "sculk_sensor")
+        S.block(x, 0, z - 1, "comparator[facing=south]")
+        cells.extend([S.blk(x, 0, z), S.blk(x, 0, z - 1)])
+    cmd_at(S, 5, "setblock ~-20 ~ ~ stone")
+    cmd_at(S, 60, "setblock ~-20 ~ ~ air destroy")
+    # calibrated sensors around a second source at (10, 0, 0): facing=north reads the signal from its back (south side)
+    for x, z, back in ((14, 0, 13), (10, 4, 5), (6, 0, 0), (-4, 8, 13)):
+        S.block(x, 0, z, "calibrated_sculk_sensor[facing=north]")
+        cells.append(S.blk(x, 0, z))
+        if back:
+            S.block(x, -1, z + 1, "stone")
+            S.block(x, 0, z + 1, "redstone_wire")
+            for j in range(2, 2 + 15 - back):
+                S.block(x, -1, z + j, "stone")
+                S.block(x, 0, z + j, "redstone_wire")
+            S.block(x, 0, z + 2 + 15 - back, "redstone_block")
+            cells.append(S.blk(x, 0, z + 1))
+    cmd_at(S, 120, "setblock ~10 ~ ~ stone")
+    cmd_at(S, 180, "setblock ~10 ~ ~ air destroy")
+    # minecart and item
+    S.block(18, 0, -4, "sculk_sensor")
+    S.fill(15, 0, -6, 22, 0, -6, "rail[shape=east_west]")
+    cells.append(S.blk(18, 0, -4))
+    cmd_at(S, 240, "summon minecart ~15.5 ~0.1 ~-5.5 {Motion:[0.4d,0.0d,0.0d]}")
+    cmd_at(S, 300, "kill @e[type=minecart,distance=..60]")
+    cmd_at(S, 360, 'summon item ~18.5 ~2 ~-3.5 {Item:{id:"minecraft:stick",count:1},PickupDelay:32767s,Motion:[0.0,0.0,0.0]}')
+    S.watch(bot, None, *cells, events=("sound",), event_ignore=EV_IGN, event_known=EVK)
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-02c
+def blks02c_tripwire(S):
+    """BLKS-02c: tripwire and hooks built and used by a bot: two hooks placed on stone supports and string placed between them
+    (attached), an armor stand and an item moved onto the string and away (powered pulses, the lamp and wire behind a hook),
+    string cut by hand (pulse) and with shears (disarmed, no pulse), a hook broken, a 40 block line (attaches) and a 41 block
+    line (does not). Block cells per tick, sounds and events."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    c = _Clicks(S, "Qh", ["tripwire_hook", "string"])
+    bot = c.bot
+    cells = []
+    for z in (4, 8):
+        S.block(-8, 0, z, "stone")
+        S.block(-2, 0, z, "stone")
+        S.block(0, 0, z, "redstone_lamp")
+        c.click("tripwire_hook", -8, 0, z, 5, side=(0, -3))
+        c.click("tripwire_hook", -2, 0, z, 4, side=(0, -3))
+        for x in range(-6, -2):
+            if x != -5:
+                c.click("string", x, -1, z, 1)
+        c.click("string", -5, -1, z, 1)
+        cells.extend([S.blk(x, 0, z) for x in range(-7, -2)])
+        cells.append(S.blk(0, 0, z))
+    t = c.t + 4
+    st = S.summon("armor_stand", -4.5, 3, 2.5, "NoGravity:1b,Silent:1b", label="tw_stand")
+    cmd_at(S, t, f"tp {U(st)} ~-4.5 ~ ~4.5")
+    cmd_at(S, t + 25, f"tp {U(st)} ~-4.5 ~3 ~2.5")
+    t += 50
+    cmd_at(S, t, 'summon item ~-4.5 ~0.05 ~4.5 {Item:{id:"minecraft:stick",count:1},PickupDelay:32767s,Motion:[0.0,0.0,0.0]}')
+    cmd_at(S, t + 25, "kill @e[type=item,distance=..60]")
+    t += 50
+    # cut by hand on the first line, with shears on the second
+    tp_to(S, "Qh", t, -4.5, 2.0)
+    X, Y, Z = S.abs(-4, 0, 4)
+    S.at(t + 1, lambda T: T.bot(bot).hotbar(8))
+    S.at(t + 3, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.1, Z + 0.5), T.bot(bot).dig(X, Y, Z, 1, 0)))
+    t += 30
+    give(S, bot, "hotbar.7", "shears", tick=t)
+    tp_to(S, "Qh", t, -4.5, 6.0)
+    S.at(t + 2, lambda T: T.bot(bot).hotbar(7))
+    X2, Y2, Z2 = S.abs(-4, 0, 8)
+    S.at(t + 3, lambda T: (T.bot(bot).look_at(X2 + 0.5, Y2 + 0.1, Z2 + 0.5), T.bot(bot).dig(X2, Y2, Z2, 1, 0)))
+    t += 30
+    cmd_at(S, t, "setblock ~-8 ~ ~4 air")
+    t += 15
+    # long lines by command: 40 wires attach, 41 do not
+    for n, z in ((40, 11), (41, 12)):
+        x0 = -23
+        S.block(x0, 0, z, "stone")
+        S.block(x0 + n + 2, 0, z, "stone")
+        S.fill(x0 + 2, 0, z, x0 + n + 1, 0, z, "tripwire")
+        S.block(x0 + 1, 0, z, "air")
+        cmd_at(S, t, f"setblock ~{x0 + 1} ~ ~{z} tripwire_hook[facing=east]")
+        cmd_at(S, t + 1, f"setblock ~{x0 + n + 1 + 0} ~ ~{z} tripwire_hook[facing=west]")
+        cells.extend([S.blk(x0 + 1, 0, z), S.blk(x0 + 2, 0, z), S.blk(x0 + n, 0, z), S.blk(x0 + n + 1, 0, z)])
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 20
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-04
+DISPENSE = [
+    ("water_bucket", None, None), ("lava_bucket", None, None), ("powder_snow_bucket", None, None), ("bucket", "water", None),
+    ("cod_bucket", None, "cod"), ("axolotl_bucket", None, "axolotl"), ("glass_bottle", "water", None), ("flint_and_steel", None, None),
+    ("flint_and_steel", "tnt", "tnt"), ("flint_and_steel", "campfire[lit=false]", None), ("bone_meal", "wheat", None),
+    ("shears", "beehive[honey_level=5,facing=south]", None), ("tnt", None, "tnt"), ("fire_charge", None, "small_fireball"),
+    ("oak_boat", "water", "oak_boat"), ("minecart", "rail", "minecart"), ("zombie_spawn_egg", None, "zombie"),
+    ("splash_potion", None, "splash_potion"), ("lingering_potion", None, "lingering_potion"),
+    ('potion[potion_contents={potion:"minecraft:water"}]', "dirt", None), ("shulker_box", None, None),
+    ("firework_rocket", None, "firework_rocket"), ("arrow", None, "arrow"), ("tipped_arrow", None, "arrow"),
+    ("spectral_arrow", None, "spectral_arrow"), ("egg", None, "egg"), ("blue_egg", None, "egg"), ("snowball", None, "snowball"),
+    ("experience_bottle", None, "experience_bottle"), ("honeycomb", "copper_block", None), ("wind_charge", None, "wind_charge"),
+    ("candle", None, None), ("carved_pumpkin", None, None), ("wither_skeleton_skull", None, None), ("skeleton_skull", None, None),
+    ("glowstone", "respawn_anchor", None), ("armor_stand", None, "armor_stand"), ("stone", None, "item"),
+]
+
+
+def blks04_dispense_items(S):
+    """BLKS-04: one dispenser per item, pulsed once: water / lava / powder snow / fish / axolotl buckets, an empty bucket and a
+    glass bottle on water, flint and steel (fire, TNT, campfire), bone meal, shears on a hive, TNT, fire charge, boat, minecart,
+    spawn egg, splash / lingering / water potions, shulker box, firework, the arrows, eggs, snowball, experience bottle,
+    honeycomb, wind charge, candle, carved pumpkin and skull placement, glowstone into an anchor, armor stand, a plain item.
+    The front cell per tick, the number of entities of the produced type, the remaining dispenser slot 0 and the sounds /
+    level events (projectile spread and item velocity are D1: only counts)."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qi", 0.5, 0, -6.5, yaw=0)
+    cells = []
+    for i, (item, front, entity) in enumerate(DISPENSE):
+        x, z = -22 + 3 * (i % 15), 0 + 4 * (i // 15)
+        if front == "water":
+            S.block(x, -1, z + 1, "water")
+            cell = (x, -1, z + 1)
+        else:
+            cell = (x, 0, z + 1)
+            if front == "wheat":
+                S.block(x, -1, z + 1, "farmland[moisture=7]")
+            if front:
+                S.block(x, 0, z + 1, front)
+        base, _, comp = item.partition("[")
+        comps = ""
+        if comp:
+            comps = ',components:{"minecraft:potion_contents":{potion:"minecraft:water"}}'
+        S.block(x, 0, z, 'dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:%s",count:1%s}]}' % (base, comps))
+        if front == "water":
+            S.block(x, -1, z, "stone")
+            S.block(x, 0, z, 'air')
+            S.block(x, -1, z, 'dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:%s",count:1%s}]}' % (base, comps))
+        y = -1 if front == "water" else 0
+        cmd_at(S, 4, f"setblock ~{x} ~{y + 1} ~{z} redstone_block")
+        cells.append(S.blk(*cell))
+        if entity:
+            pr = probe(S)
+            cmd_at(S, 10, f"execute positioned ~{x}.5 ~0 ~{z + 1}.5 store result entity {U(pr)} AbsorptionAmount float 1 if entity @e[type={entity},distance=..2.5]")
+            S.record(pr, "AbsorptionAmount")
+        pc = probe(S)
+        cmd_at(S, 10, f"data modify entity {U(pc)} CustomName set from block ~{x} ~{y} ~{z} Items[0].id")
+        S.record(pc, "CustomName", mode="final")
+    S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=EV_IGN, event_known=EVK)
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-16
+def blks16_gravity(S):
+    """BLKS-16: gravity blocks other than falling sand: a scaffolding bridge collapsing when its column is removed (distance
+    recalculation, the falling / breaking pieces), concrete powder of three colours falling into water, suspicious sand and
+    gravel losing their support (break, no drop), a pointed dripstone stalactite losing its ceiling above an armor stand, an
+    anvil falling on a cow (health), and a dragon egg falling. Block cells per tick, item counts and sounds."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qj", 0.5, 0, -6.5, yaw=0)
+    cells = []
+    # scaffolding: column of 3 then 6 outwards
+    S.block(-18, 0, 4, "scaffolding[distance=0,bottom=false]")
+    S.block(-18, 1, 4, "scaffolding[distance=0,bottom=false]")
+    S.block(-18, 2, 4, "scaffolding[distance=0,bottom=false]")
+    for k in range(1, 7):
+        S.block(-18 + k, 2, 4, f"scaffolding[distance={k},bottom=true]")
+    cells.extend([S.blk(-18 + k, y, 4) for k in range(7) for y in (0, 2)])
+    cmd_at(S, 3, "setblock ~-18 ~ ~4 air")
+    # concrete powder into water
+    for i, colour in enumerate(("red", "white", "black")):
+        x = -8 + 2 * i
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            S.block(x + dx, 0, 4 + dz, "glass")
+        S.block(x, 0, 4, "water")
+        cmd_at(S, 3, f"setblock ~{x} ~5 ~4 {colour}_concrete_powder")
+        cells.extend([S.blk(x, 0, 4), S.blk(x, 1, 4)])
+    # suspicious blocks
+    for i, b in enumerate(("suspicious_sand", "suspicious_gravel")):
+        x = 0 + 3 * i
+        S.block(x, 3, 4, "stone")
+        S.block(x, 4, 4, b + '{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:5L}')
+        cmd_at(S, 3, f"setblock ~{x} ~3 ~4 air")
+        cells.extend([S.blk(x, 0, 4), S.blk(x, 4, 4)])
+    # stalactite
+    S.block(7, 6, 4, "stone")
+    S.block(7, 5, 4, "pointed_dripstone[vertical_direction=down,thickness=frustum]")
+    S.block(7, 4, 4, "pointed_dripstone[vertical_direction=down,thickness=tip]")
+    stand_h = S.summon("armor_stand", 7.5, 0, 4.5, "Silent:1b")
+    S.record(stand_h, "Health", mode="final")
+    cmd_at(S, 3, "setblock ~7 ~6 ~4 air")
+    cells.extend([S.blk(7, 4, 4), S.blk(7, 0, 4)])
+    # anvil on a cow
+    cow = S.summon("cow", 11.5, 0, 4.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:100f,attributes:[{id:\"minecraft:max_health\",base:100}]")
+    S.record(cow, "Health")
+    cmd_at(S, 3, "setblock ~11 ~8 ~4 anvil")
+    # dragon egg
+    S.block(14, 4, 4, "stone")
+    S.block(14, 5, 4, "dragon_egg")
+    cmd_at(S, 3, "setblock ~14 ~4 ~4 air")
+    cells.extend([S.blk(14, 0, 4), S.blk(14, 5, 4)])
+    for x, item in ((-15, "scaffolding"), (0, "suspicious_sand"), (3, "suspicious_gravel"), (7, "pointed_dripstone")):
+        count_items(S, 45, x + 0.5, 0.5, 4.5, item, radius=5 if x == -15 else 1.4)
+    S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=EV_IGN, event_known=EVK)
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-19 (carving)
+def blks19_carving_shears(S):
+    """BLKS-19: pumpkin carving with shears: a survival bot uses shears on the north, west and top face of three pumpkins (carved
+    facing, 4 seeds dropped, shears damage, sound and game events). Block cells per tick, the seed count and the inventory."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qk", 0.5, 0, 0.5, yaw=0)
+    cmd_at(S, 2, "kill @e[type=item,distance=..60]")
+    give(S, bot, "hotbar.0", "shears")
+    cells = []
+    for i, (face, side) in enumerate(((2, (0, -3)), (4, (-3, 0)), (1, (0, -3)))):
+        x = -8 + 6 * i
+        S.block(x, 0, 6, "pumpkin")
+        cells.append(S.blk(x, 0, 6))
+        tp_to(S, "Qk", 4 + 6 * i, x + 0.5 + side[0], 6.5 + side[1])
+        use_on(S, bot, 6 + 6 * i, x, 0, 6, face)
+        count_items(S, 24, x + 0.5, 0.5, 6.5, "pumpkin_seeds", radius=2.4)
+    S.watch(bot, None, *cells, "slot.36", events=EV, event_ignore=EV_IGN, event_known=EVK)
+    S.record(bot, "Inventory", mode="final")
+
+
+# ------------------------------------------------------------------------------------------------ BLKS-14
+class _Clicks:
+    """A creative bot that is teleported 3 blocks from each target (so its yaw is the wanted one) and clicks with a hotbar item."""
+
+    def __init__(self, S, name, items):
+        self.S, self.name, self.items, self.t = S, name, items, 4
+        self.bot = S.bot(name, 0.5, 0, 0.5, yaw=0, gamemode="creative")
+        for i, it in enumerate(items):
+            give(S, self.bot, f"hotbar.{i}", f"{it} 64")
+
+    def click(self, item, x, y, z, face=1, cursor=(0.5, 0.5, 0.5), side=(0, -3)):
+        S, bot, t, slot = self.S, self.bot, self.t, self.items.index(item)
+        tp_to(S, self.name, t, x + 0.5 + side[0], z + 0.5 + side[1])
+        S.at(t + 1, lambda T: T.bot(bot).hotbar(slot))
+        use_on(S, bot, t + 2, x, y, z, face, cursor)
+        self.t = t + 4
+
+
+SIDES = {"n": (0, -3), "s": (0, 3), "w": (-3, 0), "e": (3, 0)}
+
+
+def blks14_slabs_stairs(S):
+    """BLKS-14: slab and stair placement by a creative bot: bottom slab on the floor, top slab by the upper half of a side face,
+    double slab by clicking the top of a bottom slab, the underside of a top slab and a side face into a half-filled cell; stairs
+    from the four directions, upper-half stairs by the cursor; the four corner shapes (inner / outer, left / right) made by
+    placing perpendicular stairs, and the shapes reverting when the neighbour is removed (shape updates). Block cells per tick."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    c = _Clicks(S, "Pk", ["oak_slab", "oak_stairs", "stone_brick_slab"])
+    cells = []
+    watch = lambda x, y, z: cells.append(S.blk(x, y, z))
+    # slabs (row z = 3)
+    c.click("oak_slab", -12, -1, 3); watch(-12, 0, 3)
+    S.block(-9, 0, 3, "stone")
+    c.click("oak_slab", -9, 0, 3, 2, (0.5, 0.75, 0.0)); watch(-9, 0, 2)
+    S.block(-6, 0, 3, "stone")
+    c.click("oak_slab", -6, 0, 3, 2, (0.5, 0.25, 0.0)); watch(-6, 0, 2)
+    c.click("oak_slab", -12, 0, 3, 1, (0.5, 0.5, 0.5)); watch(-12, 1, 3)           # bottom slab top face -> double
+    c.click("oak_slab", -9, 0, 2, 0, (0.5, 0.5, 0.5))                               # underside of the top slab -> double
+    c.click("stone_brick_slab", -6, 0, 2, 1)                                        # another slab type: placed above
+    watch(-6, 1, 2)
+    S.block(-3, 0, 3, "oak_slab[type=bottom]")
+    S.block(-3, 0, 4, "stone")
+    c.click("oak_slab", -3, 0, 4, 2, (0.5, 0.75, 0.0)); watch(-3, 0, 3)             # side click into the half cell -> double
+    # stairs from four directions, bottom and top
+    for i, d in enumerate("nswe"):
+        x = 3 + 3 * i
+        c.click("oak_stairs", x, -1, 3, 1, side=SIDES[d]); watch(x, 0, 3)
+        S.block(x, 0, 8, "stone")
+        c.click("oak_stairs", x, 0, 8, 2, (0.5, 0.8, 0.0)); watch(x, 0, 7)
+    # corners: a stair with a fixed facing, then a perpendicular one in front of / behind it
+    corner = []
+    k = 0
+    for facing in ("north", "south"):
+        for other in ("east", "west"):
+            for dz in (-1, 1):
+                x, z = -20 + 3 * k, 8
+                k += 1
+                S.block(x, 0, z, f"oak_stairs[facing={facing}]")
+                side = {"east": SIDES["w"], "west": SIDES["e"]}[other]
+                c.click("oak_stairs", x, -1, z + dz, 1, side=side)
+                watch(x, 0, z); watch(x, 0, z + dz)
+                corner.append((x, z + dz))
+    t = c.t + 2
+    for x, z in corner:
+        cmd_at(S, t, f"setblock ~{x} ~ ~{z} air")
+        t += 1
+    S.watch(c.bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 4
+
+
+def blks14_connections(S):
+    """BLKS-14: connection logic by placement and removal: oak fences with each other, to stone, glass, leaves, pumpkin, a fence
+    gate and a nether brick fence; walls in a line, a T, a cross, with a block, a torch, a slab and a wall above (post and low /
+    tall arms); iron bars and glass panes with glass, walls, bars and stone; copper bars; then the neighbours are removed in
+    turn (update order). Block cells per tick."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    c = _Clicks(S, "Pl", ["oak_fence", "cobblestone_wall", "iron_bars", "glass_pane", "nether_brick_fence", "copper_bars"])
+    cells = []
+    watch = lambda x, y, z: cells.append(S.blk(x, y, z))
+    nbs = ["stone", "glass", "oak_leaves[persistent=true]", "pumpkin", "oak_fence_gate[facing=north]", "oak_fence_gate[facing=east]",
+           "nether_brick_fence", "cobblestone_wall", "iron_bars", "glass_pane", "barrier", "oak_slab[type=double]",
+           "oak_stairs[facing=west]", "oak_stairs[facing=east]", "melon", "white_shulker_box"]
+    removed = []
+    for row, item in enumerate(("oak_fence", "cobblestone_wall", "iron_bars", "glass_pane", "nether_brick_fence", "copper_bars")):
+        z = 2 + 2 * row
+        for k, nb in enumerate(nbs):
+            x = -23 + 3 * k
+            S.block(x + 1, 0, z, nb)
+            c.click(item, x, -1, z, 1)
+            watch(x, 0, z); watch(x + 1, 0, z)
+            removed.append((x + 1, z))
+    t = c.t + 2
+    for x, z in removed:
+        cmd_at(S, t, f"setblock ~{x} ~ ~{z} air")
+    S.watch(c.bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 6
+
+
+def blks14_wall_shapes(S):
+    """BLKS-14: wall post and arm heights: lines, corners, a T and a cross built by placement, then blocks above the centre and
+    above the arms (stone, torch, lantern, wall, slabs, fence, iron bars, a pressure plate), removed again. Block cells per
+    tick."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    c = _Clicks(S, "Pm", ["cobblestone_wall"])
+    cells = []
+    shapes = [[(-1, 0), (1, 0)], [(0, -1), (0, 1)], [(1, 0), (0, 1)], [(-1, 0), (1, 0), (0, 1)], [(-1, 0), (1, 0), (0, -1), (0, 1)], [(1, 0)], []]
+    for i, arms in enumerate(shapes):
+        x, z = -18 + 5 * i, 4
+        for dx, dz in [(0, 0)] + arms:
+            c.click("cobblestone_wall", x + dx, -1, z + dz, 1)
+            cells.append(S.blk(x + dx, 0, z + dz))
+    t = c.t + 2
+    above = ["stone", "torch", "lantern", "cobblestone_wall", "oak_slab[type=bottom]", "oak_slab[type=top]", "oak_fence", "iron_bars",
+             "stone_pressure_plate", "end_rod", "soul_torch", "oak_stairs[half=bottom]", "snow[layers=3]"]
+    for b in above:
+        for i in range(len(shapes)):
+            cmd_at(S, t, f"setblock ~{-18 + 5 * i} ~1 ~4 {b}")
+        t += 3
+        for i in range(len(shapes)):
+            cmd_at(S, t, f"setblock ~{-18 + 5 * i} ~1 ~4 air")
+        t += 3
+    # blocks above an arm only, and above both the centre and the arms
+    for i in range(len(shapes)):
+        cmd_at(S, t, f"setblock ~{-17 + 5 * i} ~1 ~4 stone")
+    t += 3
+    for i in range(len(shapes)):
+        cmd_at(S, t, f"setblock ~{-18 + 5 * i} ~1 ~4 stone")
+        cmd_at(S, t, f"setblock ~{-19 + 5 * i} ~1 ~4 cobblestone_wall")
+    S.watch(c.bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 6
+
+
+def blks14_rods_chains_ladders(S):
+    """BLKS-14: iron chain axis, end rod and lightning rod facing from every clicked face of a stone block; ladders on the four
+    sides (refused on top and bottom faces, breaking when the support is removed). Block cells per tick."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    c = _Clicks(S, "Pn", ["iron_chain", "end_rod", "lightning_rod", "ladder"])
+    cells = []
+    faces = {0: (0, -1, 0), 1: (0, 1, 0), 2: (0, 0, -1), 3: (0, 0, 1), 4: (-1, 0, 0), 5: (1, 0, 0)}
+    supports = []
+    for row, item in enumerate(c.items):
+        z = 2 + 3 * row
+        for face, (dx, dy, dz) in faces.items():
+            x = -15 + 5 * face
+            S.block(x, 1, z, "stone")
+            supports.append((x, 1, z))
+            side = {2: SIDES["n"], 3: SIDES["s"], 4: SIDES["w"], 5: SIDES["e"]}.get(face, SIDES["n"])
+            c.click(item, x, 1, z, face, side=side)
+            cells.append(S.blk(x + dx, 1 + dy, z + dz))
+    # an end rod clicked onto an end rod pointing the same way flips
+    c.click("end_rod", -10, 2, 5, 1)
+    cells.append(S.blk(-10, 3, 5))
+    t = c.t + 2
+    for x, y, z in supports:
+        cmd_at(S, t, f"setblock ~{x} ~{y} ~{z} air")
+    S.watch(c.bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 6
+
+
+def blks14_waterlogging(S):
+    """BLKS-14: waterlogged placement: each connecting block is placed by a bot into a water source in its own stone cup (slab,
+    top slab, stairs, wall, fence, glass pane, iron bars, chain, ladder, end rod, lightning rod, scaffolding), then removed with
+    `setblock ... destroy` replaced by a break (the water stays). Block cells per tick."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    items = ["oak_slab", "oak_stairs", "cobblestone_wall", "oak_fence", "glass_pane", "iron_bars", "iron_chain", "end_rod", "scaffolding"]
+    c = _Clicks(S, "Po", items)
+    cells = []
+    for i, it in enumerate(items):
+        x, z = -18 + 4 * i, 4
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            S.block(x + dx, 0, z + dz, "stone")
+        S.block(x, 0, z, "water")
+        c.click(it, x, -1, z, 1, side=(0, -2))
+        cells.extend([S.blk(x, 0, z), S.blk(x, 1, z)])
+    for i, it in enumerate(("lightning_rod", "ladder")):
+        x, z = -18 + 4 * i, 10
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            S.block(x + dx, 0, z + dz, "stone")
+        S.block(x, 0, z, "water")
+        slot = {"lightning_rod": "end_rod", "ladder": "iron_chain"}[it]
+        give(S, c.bot, f"hotbar.{items.index(slot)}", f"{it} 64", tick=c.t)
+        if it == "ladder":
+            c.click(slot, x, 0, z + 1, 2, side=(0, -3))
+        else:
+            c.click(slot, x, -1, z, 1, side=(0, -2))
+        cells.append(S.blk(x, 0, z))
+    t = c.t + 2
+    for i in range(len(items)):
+        cmd_at(S, t, f"fill ~{-18 + 4 * i} ~ ~4 ~{-18 + 4 * i} ~ ~4 air destroy")
+    S.watch(c.bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 8
+
+
+def blks14_scaffolding(S):
+    """BLKS-14: scaffolding by placement: a first piece on the floor, clicks on its side face extending it outwards (distance 0..6,
+    the seventh refused), clicks on its top building a column, then the base is removed (the whole structure collapses by
+    scheduled ticks). Block cells per tick and the number of falling / dropped scaffolding."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    c = _Clicks(S, "Pq", ["scaffolding"])
+    cells = []
+    c.click("scaffolding", -6, -1, 4, 1)
+    for _ in range(3):
+        c.click("scaffolding", -6, 0, 4, 1)                # on the column: goes up
+    for _ in range(9):
+        c.click("scaffolding", -6, 3, 4, 5, side=(0, -3))  # on a side face of the top: extends in the player's look direction
+    for x in range(-6, 4):
+        for y in range(4):
+            cells.append(S.blk(x, y, 4))
+    for z in range(3, 15):
+        cells.append(S.blk(-6, 3, z))
+    t = c.t + 4
+    cmd_at(S, t, "setblock ~-6 ~ ~4 air")
+    S.watch(c.bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    return t + 30
+
+
 def cell_is(S, tick, x, y, z, block):
     """1 when the cell holds `block` (any state), stored into a probe (the growing plant heads place with a random `age`, D1: only the block is compared)."""
     pr = probe(S)
@@ -616,7 +1332,7 @@ def blks11_ceiling_plants(S):
     S.rules(**dict(RULES, random_tick_speed=0))
     floor(S)
     bot = S.bot("Pe", 0.5, 0, 0.5, yaw=0, gamemode="creative")
-    items = ["spore_blossom", "hanging_roots", "weeping_vines", "glow_berries", "twisting_vines"]
+    items = ["spore_blossom", "hanging_roots", "weeping_vines", "glow_berries", "twisting_vines", "pale_hanging_moss"]
     heads = {"weeping_vines": ("weeping_vines", 2), "glow_berries": ("cave_vines", 2), "twisting_vines": ("twisting_vines", 0)}
     ceilings = ["grass_block", "dirt", "moss_block", "stone", "netherrack", "oak_leaves[persistent=true]"]
     cells = []
@@ -1149,9 +1865,30 @@ SCENARIOS = [
     ("blks11_plants_matrix_b", blks11_plants_matrix_b, 232),
     ("blks11_plants_matrix_c", blks11_plants_matrix_c, 232),
     ("blks11_plants_matrix_d", blks11_plants_matrix_d, 232),
-    ("blks11_ceiling_plants", blks11_ceiling_plants, 180),
+    ("blks11_plants_matrix_e", blks11_plants_matrix_e, 232),
+    ("blks11_plants_matrix_f", blks11_plants_matrix_f, 232),
+    ("blks11_plants_matrix_g", blks11_plants_matrix_g, 232),
+    ("blks11_ceiling_plants", blks11_ceiling_plants, 200),
     ("blks11_water_plants", blks11_water_plants, 50),
     ("blks11_shears_and_replace", blks11_shears_and_replace, 130),
+    ("blks08_wax_and_scrape", blks08_wax_and_scrape, 220),
+    ("blks08_bulbs_and_golem", blks08_bulbs_and_golem, 60),
+    ("blks08_lightning_cleaning", blks08_lightning_cleaning, 40),
+    ("blks10_snow_ice_hand", blks10_snow_ice_hand, 130),
+    ("blks10_break_ice_snow", blks10_break_ice_snow, 220),
+    ("blks10_powder_snow_bucket", blks10_powder_snow_bucket, 70),
+    ("blks10_frost_walker", blks10_frost_walker, 30),
+    ("blks02f_calibrated_and_strength", blks02f_calibrated_and_strength, 420),
+    ("blks02c_tripwire", blks02c_tripwire, 300),
+    ("blks04_dispense_items", blks04_dispense_items, 20),
+    ("blks16_gravity", blks16_gravity, 50),
+    ("blks19_carving_shears", blks19_carving_shears, 28),
+    ("blks14_slabs_stairs", blks14_slabs_stairs, 200),
+    ("blks14_connections", blks14_connections, 420),
+    ("blks14_wall_shapes", blks14_wall_shapes, 220),
+    ("blks14_rods_chains_ladders", blks14_rods_chains_ladders, 120),
+    ("blks14_waterlogging", blks14_waterlogging, 80),
+    ("blks14_scaffolding", blks14_scaffolding, 100),
     ("blks18_beacon_levels", blks18_beacon_levels, 175),
     ("blks18_beacon_level1", blks18_beacon_level1, 175),
     ("blks18_conduit_vault", blks18_conduit_vault, 160),

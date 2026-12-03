@@ -36,21 +36,18 @@ impl JavaClient {
                 return;
             };
 
-            // Check if payment slot has an item
-            if beacon_entity
+            // vanilla `BeaconMenu.updateEffects` returns false without a payment item, which also disconnects
+            let has_payment = !beacon_entity
                 .payment
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .is_empty()
-            {
-                return;
-            }
+                .is_empty();
 
             let levels = beacon_entity.levels.load(Ordering::Relaxed);
             let primary_id = packet.primary_effect.map(|v| v.0);
             let secondary_id = packet.secondary_effect.map(|v| v.0);
 
-            if BeaconBlockEntity::validate_effects(primary_id, secondary_id, levels) {
+            if has_payment && BeaconBlockEntity::validate_effects(primary_id, secondary_id, levels) {
                 beacon_entity
                     .primary_effect
                     .store(primary_id.unwrap_or(-1), Ordering::Relaxed);

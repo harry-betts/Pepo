@@ -633,7 +633,7 @@ impl CommandExecutor for TeamModifyPrefixExecutor {
 
         let mut team = team.clone();
         team.player_prefix = new_prefix.clone();
-        let team_display_name = formatted(team.display_name.clone());
+        let _team_display_name = formatted(team.display_name.clone());
         scoreboard.update_team(&world, team);
 
         context.source.send_feedback(
@@ -672,7 +672,7 @@ impl CommandExecutor for TeamModifySuffixExecutor {
 
         let mut team = team.clone();
         team.player_suffix = new_suffix.clone();
-        let team_display_name = formatted(team.display_name.clone());
+        let _team_display_name = formatted(team.display_name.clone());
         scoreboard.update_team(&world, team);
 
         context.source.send_feedback(

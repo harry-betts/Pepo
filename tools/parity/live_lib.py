@@ -425,7 +425,8 @@ class VanillaDriver:
 
     def settle_bots(self, bots):
         """All bots' REQUEST_STATS round trips at once (each one still proves its earlier packets were handled)."""
-        bots = list(bots)
+        # a disconnected bot never answers: waiting for it would cost 10 s twice per tick for the rest of the run
+        bots = [b for b in bots if not getattr(b, "_dead_noted", False)]
         seen = [b.stats_seen for b in bots]
         for b in bots:
             b.send("client_command", W().varint(1).bytes())

@@ -4799,7 +4799,7 @@ impl LivingEntity {
                 }
             }
 
-            let health_before = self.health.load();
+            let _health_before = self.health.load();
             self.set_health(new_health);
 
             if let Some(attacker_player) = cause.or(source).and_then(|c| c.get_player()) {

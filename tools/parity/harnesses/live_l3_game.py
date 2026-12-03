@@ -448,6 +448,122 @@ def _ints_g(h):
                     for i in range(0, 32, 8))
 
 
+def cmd07_rule_block_explosion_drop_decay(S):
+    """CMD-07 (`block_explosion_drop_decay`, vanilla `Explosion.getDestroyType` for `BLOCK` interactions): a charged respawn anchor used in the
+    overworld explodes next to a stone block, once with the rule off (every destroyed block drops: item count equals destroyed count) and once
+    with the rule on (fewer). Shape and drop draws are random (D1), the probes hold those invariants one tick after the blast."""
+    S.rules(**{**RULES, "time": 6000, "max_block_modifications": 100000})
+    S.extent = (-48, -32, 32, 32)
+    a = S.bot("Ga", 0.5, 0, 0.5)
+    b = S.bot("Gb", 14.5, 0, 0.5)
+    S.fill(-6, -1, -6, 20, -1, 6, "obsidian")
+    ps = _probes(S, 2)
+    pos = "execute positioned {x0} {y0} {z0} run "
+    S.cmd("effect give {bot:Ga} resistance 100 4 true", tick=1)
+    S.cmd("effect give {bot:Gb} resistance 100 4 true", tick=1)
+    S.cmd("scoreboard objectives add t dummy", tick=1)
+    for i, (bot, x, rule) in enumerate(((a, 0, "false"), (b, 14, "true"))):
+        t = 3 + 30 * i
+        S.fill(x - 1, 0, 3, x + 1, 2, 4, "stone")
+        S.block(x, 0, 2, "respawn_anchor[charges=1]")
+        S.cmd("gamerule block_explosion_drop_decay " + rule, tick=t)
+        S.at(t + 5, lambda T, bot=bot, x=x: T.bot(bot).use_item_on(*S.abs(x, 0, 2), face=1))
+        S.cmd("scoreboard players set #d t 18", tick=t + 7)
+        S.cmd(pos + "execute store result score #r t run fill ~%d ~ ~3 ~%d ~2 ~4 air replace stone" % (x - 1, x + 1), tick=t + 8)
+        S.cmd("scoreboard players operation #d t -= #r t", tick=t + 9)
+        S.cmd("scoreboard players set #tot t 0", tick=t + 10)
+        sel = '@e[type=item,distance=..8,nbt={Item:{id:"minecraft:stone"}}]'
+        at = "execute positioned {x0} {y0} {z0} positioned ~%d ~1 ~3 " % x
+        S.cmd(at + "as " + sel + " store result score @s t run data get entity @s Item.count", tick=t + 11)
+        S.cmd(at + "as " + sel + " run scoreboard players operation #tot t += @s t", tick=t + 12)
+        _put(S, ps[i], t + 14, "run execute if score #d t matches 1.. if score #tot t %s #d t" % ("=" if rule == "false" else "<"), "success")
+        S.cmd(at + "run kill @e[type=item,distance=..8]", tick=t + 16)
+
+
+def cmd07_rule_universal_anger(S):
+    """CMD-07 (`universal_anger`, vanilla `ResetUniversalAngerTargetGoal`): a zombified piglin hit by a player keeps `angry_at` that player with
+    the rule off; with the rule on a hit makes it forget the specific player (`angry_at` gone) while its anger timer keeps running. Presence of
+    both NBT keys probed 10 ticks after each hit (the anger duration is a random draw, D1)."""
+    S.rules(**{**RULES, "time": 18000})
+    S.extent = (-32, -32, 32, 32)
+    S.bot("Ga", 0.5, 0, 0.5)
+    S.cmd("effect give {bot:Ga} resistance 100 4 true", tick=1)
+    ps = _probes(S, 4)
+    nb = "PersistenceRequired:1b,Silent:1b,CanPickUpLoot:0b,attributes:[{id:\"minecraft:movement_speed\",base:0.0d}]"
+    z0 = S.summon("zombified_piglin", -10.5, 0, 0.5, nb, tick=2, label="ua0_%d" % S.idx)
+    z1 = S.summon("zombified_piglin", 10.5, 0, 0.5, nb, tick=2, label="ua1_%d" % S.idx)
+    for i, (z, rule) in enumerate(((z0, "false"), (z1, "true"))):
+        t = 6 + 24 * i
+        S.cmd("gamerule universal_anger " + rule, tick=t)
+        S.cmd("damage %s 1 minecraft:player_attack by {bot:Ga}" % L.hyphen(z.uuid), tick=t + 4)
+        _put(S, ps[2 * i], t + 16, "if data entity %s angry_at" % L.hyphen(z.uuid), "success")
+        _put(S, ps[2 * i + 1], t + 17, "if data entity %s anger_end_time" % L.hyphen(z.uuid), "success")
+    S.cmd("gamerule universal_anger false", tick=52)
+
+
+def cmd07_rule_spectators_generate_chunks(S):
+    """CMD-07 (`spectators_generate_chunks`, vanilla `ChunkMap.skipPlayer`): a spectator teleported to far, unvisited ground loads no chunks with the
+    rule off (`execute if loaded` fails 40 ticks later) and does with the rule on."""
+    S.rules(**{**RULES, "time": 6000})
+    S.extent = (-16, -16, 16, 16)
+    a = S.bot("Ga", 0.5, 0, 0.5)
+    ps = _probes(S, 2)
+    S.cmd("forceload add {x0} {z0}", tick=1)
+    S.cmd("gamemode spectator {bot:Ga}", tick=2)
+    S.cmd("gamerule spectators_generate_chunks false", tick=3)
+    S.cmd("tp {bot:Ga} 3000 100 3000", tick=5)
+    _put(S, ps[0], 60, "if loaded 3000 100 3000", "success")
+    S.cmd("gamerule spectators_generate_chunks true", tick=62)
+    S.cmd("tp {bot:Ga} 3000 100 -3000", tick=64)
+    _put(S, ps[1], 160, "if loaded 3000 100 -3000", "success")
+    S.cmd("tp {bot:Ga} {x0} {y0} {z0}", tick=162)
+    S.cmd("gamemode survival {bot:Ga}", tick=163)
+
+
+def cmd07_rule_spawn_wardens(S):
+    """CMD-07 (`spawn_wardens`, vanilla `SculkShriekerBlockEntity.canRespond`): a shrieker with `can_summon` next to a bot that keeps placing blocks
+    summons no warden and gives no darkness with the rule off (the same layout with the rule on is `mob14cg_shrieker_summons_warden`)."""
+    S.rules(**{**RULES, "time": 18000, "keep_inventory": True})
+    S.extent = (-48, -48, 48, 48)
+    bot = S.bot("Sh", 0.5, 0, 0.5, yaw=0)
+    S.cmd("gamerule spawn_wardens false", tick=1)
+    S.block(0, 0, -2, "sculk_shrieker[can_summon=true]")
+    S.cmd("item replace entity {bot:Sh} hotbar.0 with stone 64", tick=1)
+    for i, (x, z) in enumerate([(x, z) for z in (1, 2, 3, 4) for x in (-3, -2, -1, 1, 2, 3)]):
+        X, Y, Z = S.abs(x, -1, z)
+        S.at(10 + i * 40, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
+    S.watch(bot, "warden#1", "present", mode="ever")
+    S.watch(bot, None, "effects", mode="ever")
+    S.cmd("gamerule spawn_wardens true", tick=990)
+    S.ticks_override = 995
+
+
+def cmd07_rule_raids(S):
+    """CMD-07 (`raids`, vanilla `BadOmenMobEffect.applyEffectTick`): Bad Omen in a claimed village does not turn into Raid Omen with the rule off;
+    switching the rule on lets it turn."""
+    S.rules(difficulty="normal", time=1000, keep_inventory=True, respawn_radius=0, spawn_mobs=False)
+    S.extent = (-48, -48, 48, 48)
+    S.fill(-40, -1, -40, 40, -1, 40, "stone")
+    S.bot("Ra", 0.5, 0, -1.5)
+    ps = _probes(S, 2)
+    S.cmd("gamerule raids false", tick=1)
+    S.block(0, 0, 3, "bell[attachment=floor,facing=north]")
+    jobs = [("composter", "farmer", 3), ("lectern[facing=south]", "librarian", -3), ("loom[facing=south]", "shepherd", 6), ("blast_furnace[facing=south]", "armorer", -6)]
+    for i, (blk, prof, x) in enumerate(jobs):
+        S.block(x, 0, 3, blk)
+        bx = -12 + 8 * i
+        S.block(bx, 0, 12, "red_bed[facing=south,part=foot]")
+        S.block(bx, 0, 13, "red_bed[facing=south,part=head]")
+        S.summon("villager", x + 0.5, 0, 1.5, NOAI.replace("NoAI:1b", "NoAI:0b") + ',VillagerData:{profession:"minecraft:%s",level:1,type:"minecraft:plains"}' % prof,
+                 label="rr%d_%d" % (i, S.idx))
+    S.cmd("effect give {bot:Ra} minecraft:bad_omen 600 0 true", tick=120)
+    _put(S, ps[0], 180, 'if entity @a[nbt={active_effects:[{id:"minecraft:raid_omen"}]}]', "success")
+    S.cmd("gamerule raids true", tick=182)
+    _put(S, ps[1], 220, 'if entity @a[nbt={active_effects:[{id:"minecraft:raid_omen"}]}]', "success")
+    S.cmd("effect clear {bot:Ra}", tick=222)
+    S.ticks_override = 226
+
+
 SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_LIST) + 9 + 4), ("game11e_rule_effects", game11e_rule_effects, 152),
              ("game11f_more_rule_effects", game11f_more_rule_effects, 112),
              ("game11g_freeze_damage", game11g_freeze_damage, 260), ("game11h_advancement_messages", game11h_advancement_messages, 24),
@@ -455,7 +571,12 @@ SCENARIOS = [("game11d_rule_commands", game11d_rule_commands, 3 + 7 * len(RULE_L
              ("cmd07_rule_forgive_dead_players", cmd07_rule_forgive_dead_players, 36),
              ("cmd07_rule_mob_explosion_drop_decay", cmd07_rule_mob_explosion_drop_decay, 75),
              ("cmd07_rule_global_sound_events", cmd07_rule_global_sound_events, 70),
-             ("cmd07_rule_player_movement_check", cmd07_rule_player_movement_check, 30)]
+             ("cmd07_rule_player_movement_check", cmd07_rule_player_movement_check, 30),
+             ("cmd07_rule_block_explosion_drop_decay", cmd07_rule_block_explosion_drop_decay, 66),
+             ("cmd07_rule_universal_anger", cmd07_rule_universal_anger, 56),
+             ("cmd07_rule_spectators_generate_chunks", cmd07_rule_spectators_generate_chunks, 168),
+             ("cmd07_rule_spawn_wardens", cmd07_rule_spawn_wardens, 995),
+             ("cmd07_rule_raids", cmd07_rule_raids, 226)]
 
 
 def run(lab, fresh=False, show=8):

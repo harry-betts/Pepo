@@ -1,5 +1,5 @@
 use super::BlockEntity;
-use crate::entity::{EntityBase, mob::Mob};
+use crate::entity::mob::Mob;
 use crate::world::World;
 use pumpkin_data::HorizontalFacingExt as _;
 use pumpkin_data::tag::Taggable as _;

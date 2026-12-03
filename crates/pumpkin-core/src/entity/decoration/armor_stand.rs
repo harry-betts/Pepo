@@ -363,6 +363,10 @@ impl EntityBase for ArmorStandEntity {
             let packed: PackedRotation = pose_tag.clone().into();
             self.unpack_rotation(&packed);
         }
+
+        // vanilla creates the attribute instances of equipped item modifiers (and saves them) on the first tick
+        self.living_entity
+            .apply_current_equipment_attribute_modifiers();
     }
 
     fn get_entity(&self) -> &Entity {

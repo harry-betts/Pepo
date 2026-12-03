@@ -1,6 +1,5 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
-use pumpkin_inventory::screen_handler::ScreenHandler as _;
 
 impl JavaClient {
     pub fn handle_select_trade(&self, player: &Arc<Player>, packet: &SSelectTrade) {

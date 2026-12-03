@@ -275,7 +275,7 @@ impl Scoreboard {
 
     pub fn add_objective(
         &mut self,
-        target: &impl ScoreboardTarget,
+        _target: &impl ScoreboardTarget,
         objective: ScoreboardObjective,
     ) {
         if self.objectives.contains_key(&objective.name) {

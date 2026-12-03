@@ -9,9 +9,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import l2_common as C  # noqa: E402
+from l2_common import give  # noqa: E402
 
 NAME = "live_l3_game2"
-AREA = "L3 dialog click actions (live, bot)"
+AREA = "L3 dialog click actions and types, map decorations and exploration maps (live, bot)"
 SERVER_PROPS = {"broadcast-console-to-ops": "false"}
 RULES = dict(difficulty="normal", time=18000, keep_inventory=True, respawn_radius=0)
 
@@ -25,10 +26,9 @@ def _nbt_string(s):
 
 
 def _click(ident, payload=None):
-    w = C.W().string(ident)
-    if payload is None:
-        return w.bool(False).bytes()
-    return w.bool(True).raw(payload).bytes()
+    # id + length prefixed optional network tag (a lone TAG_End = no payload)
+    tag = b"\x00" if payload is None else payload
+    return C.W().string(ident).varint(len(tag)).raw(tag).bytes()
 
 
 def game13_click_actions(S):
@@ -65,8 +65,86 @@ def game13_click_actions(S):
     S.ticks_override = 5 + len(sends) + 4
 
 
+def game13_dialog_types(S):
+    """GAME-13: the remaining dialog forms: an inline `dialog_list` (inline entries), an inline `server_links` dialog, the three
+    built-in registry dialogs (`server_links`, `custom_options`, `quick_actions` by id), every action type of a button
+    (`run_command`, `suggest_command`, `change_page`, `copy_to_clipboard`, `open_url`, `show_dialog`, `custom` with payload,
+    `dynamic/run_command`) and a `show_dialog` click event inside `tellraw`. `show_dialog` bytes and `system_chat` per tick."""
+    S.rules(**RULES)
+    a = S.bot("Gt", 0.5, 0, 0.5)
+    notice = '{type:"minecraft:notice",title:"Inner"}'
+    actions = ",".join('{label:"%s",action:%s}' % (n, v) for n, v in (
+        ("a", '{type:"run_command",command:"say hi"}'), ("b", '{type:"suggest_command",command:"/say "}'),
+        ("c", '{type:"change_page",page:2}'), ("d", '{type:"copy_to_clipboard",value:"x"}'),
+        ("e", '{type:"open_url",url:"https://example.invalid/"}'), ("f", '{type:"show_dialog",dialog:%s}' % notice),
+        ("g", '{type:"custom",id:"pump:g",payload:{k:1}}'), ("h", '{type:"dynamic/run_command",template:"say $(t)"}')))
+    shows = (
+        '{type:"minecraft:dialog_list",title:"List",dialogs:[%s,{type:"minecraft:confirmation",title:"C",yes:{label:"Y"},no:{label:"N"}}],'
+        'exit_action:{label:"Exit"},columns:1,button_width:100}' % notice,
+        '{type:"minecraft:server_links",title:"Links",columns:2,button_width:90}',
+        "minecraft:server_links",
+        "minecraft:custom_options",
+        "minecraft:quick_actions",
+        '{type:"minecraft:multi_action",title:"Actions",actions:[%s]}' % actions,
+    )
+    for i, d in enumerate(shows):
+        S.cmd("dialog show {bot:Gt} " + d, tick=3 + 3 * i)
+    S.cmd('tellraw {bot:Gt} {text:"open",click_event:{action:"show_dialog",dialog:%s}}' % notice, tick=24)
+    S.cmd('tellraw {bot:Gt} {text:"custom",click_event:{action:"custom",id:"pump:t",payload:"p"}}', tick=26)
+    S.cmd("dialog clear {bot:Gt}", tick=28)
+    S.watch(a, None, events=("show_dialog", "clear_dialog", "system_chat"))
+    S.ticks_override = 32
+
+
+def game09_map_decorations(S):
+    """GAME-09: map decorations: a `filled_map` created by use, a named banner right-clicked with it (marker added), a second
+    banner, the first clicked again (marker removed), the second banner broken (marker dropped), a map given with the
+    `map_decorations` component (target_x / target_point), and the map in an item frame (frame marker). The decoration list,
+    map id, scale and lock flag of every `map_item_data` packet per tick (the colour patch is compared by `game09_map_item_updates`)."""
+    S.rules(**RULES)
+    S.extent = (-64, -64, 64, 64)
+    a = S.bot("Md", 0.5, 0, 0.5, yaw=0)
+    give(S, a, "hotbar.0", "map", tick=1)
+    S.at(3, lambda T: T.bot(a).use_item())
+    S.cmd("setblock %d %d %d red_banner[rotation=0]{CustomName:\'Home\'}" % S.abs(2, 0, 2), tick=5)
+    S.cmd("setblock %d %d %d blue_banner[rotation=8]" % S.abs(-2, 0, 2), tick=6)
+
+    def click(T, x, z):
+        T.bot(a).use_item_on(*S.abs(x, 0, z), face=1)
+    S.at(10, lambda T: click(T, 2, 2))
+    S.at(16, lambda T: click(T, -2, 2))
+    S.at(22, lambda T: click(T, 2, 2))
+    S.at(28, lambda T: click(T, 2, 2))
+    S.cmd("setblock %d %d %d air" % S.abs(-2, 0, 2), tick=34)
+    X, _, Z = S.abs(0, 0, 0)
+    S.cmd('item replace entity {bot:Md} hotbar.1 with filled_map[map_id=0,map_decorations={a:{type:"target_x",x:%d.0,z:%d.0,rotation:0.0f},'
+          'b:{type:"target_point",x:%d.0,z:%d.0,rotation:90.0f}}]' % (X + 10, Z + 10, X - 500, Z), tick=40)
+    S.at(44, lambda T: T.bot(a).hotbar(1))
+    S.summon("item_frame", 3.5, 0, -3.5, 'Facing:1b,Item:{id:"minecraft:filled_map",count:1,components:{"minecraft:map_id":0}},Invulnerable:1b', tick=52)
+    S.watch(a, None, events=("map_item_data",), event_ignore=("patch",))
+    S.record(a, "Inventory", mode="final")
+    S.ticks_override = 66
+
+
+def game09_exploration_map(S):
+    """GAME-09: exploration search: `/loot give` of an inline table with `exploration_map` (buried treasure, zoom 1) finds the
+    same structure on both servers: the given item's components (map decorations with the target position, map id) and the
+    `map_item_data` decorations while the map is held."""
+    S.rules(**RULES)
+    a = S.bot("Me", 0.5, 0, 0.5, yaw=0)
+    table = ('{pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:map",functions:[{function:"minecraft:exploration_map",'
+             'destination:"minecraft:on_treasure_maps",decoration:"minecraft:red_x",zoom:1,search_radius:50,skip_existing_chunks:false}]}]}]}')
+    S.cmd("loot give {bot:Me} loot " + table, tick=3)
+    S.watch(a, None, events=("map_item_data",), event_ignore=("patch",), event_shift=1)
+    S.record(a, "Inventory", mode="final")
+    S.ticks_override = 16
+
+
 SCENARIOS = [
     ("game13_click_actions", game13_click_actions, 30),
+    ("game13_dialog_types", game13_dialog_types, 34),
+    ("game09_map_decorations", game09_map_decorations, 68),
+    ("game09_exploration_map", game09_exploration_map, 18),
 ]
 
 

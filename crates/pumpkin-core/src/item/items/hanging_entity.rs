@@ -85,9 +85,10 @@ impl ItemBehaviour for HangingEntityItem {
                 .data
                 .store(i32::from(face.to_index()), Ordering::Relaxed);
             let painting = Arc::new(PaintingEntity::new_with_variant(entity, variant));
+            // vanilla `Painting.playPlacementSound` -> `Entity.playSound`: the entity's source (neutral)
             world.play_sound(
                 Sound::EntityPaintingPlace,
-                SoundCategory::Blocks,
+                SoundCategory::Neutral,
                 &spawn_pos,
             );
             // vanilla `HangingEntityItem.useOn`: `level.gameEvent(player, GameEvent.ENTITY_PLACE, ...)` carries the player
@@ -133,7 +134,7 @@ impl ItemBehaviour for HangingEntityItem {
             }
             let sound = frame.get_place_sound();
             let frame_arc = Arc::new(frame);
-            world.play_sound(sound, SoundCategory::Blocks, &frame_pos);
+            world.play_sound(sound, SoundCategory::Neutral, &frame_pos);
             world.emit_game_event_with_context(
                 GameEvent::EntityPlace.name(),
                 frame_pos,

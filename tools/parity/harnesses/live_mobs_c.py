@@ -196,17 +196,32 @@ def itms13c_bundle_use_drops(S):
 
 
 def itms13g_bundle_click_sounds(S):
-    """ITMS-13g. Putting an apple into a bundle with the cursor, and taking it out again (right click), plays the
-    bundle insert / remove sounds and moves the stack (slots and carried stack are compared)."""
+    """ITMS-13g. Bundle sounds (the tooltip is drawn by the client from the synced `bundle_contents`, compared as slot components): putting an
+    apple stack into a bundle with the cursor and taking it out again (right click), a refused shulker box (insert fail), the bundle on the
+    cursor picking up a slot and emptying into an empty slot, and using a filled bundle (drop contents sounds), with the slots after each step."""
     S.rules(difficulty="peaceful", time=DAY)
     bot = S.bot("Bc", 0.5, 0, 0.5, yaw=0)
+    ear = S.bot("Bo", 3.5, 0, 0.5)    # vanilla `Player.playSound` excludes the acting player: only an observer receives the sounds
     S.cmd("item replace entity {bot:Bc} hotbar.0 with bundle 1", tick=1)
     S.cmd("item replace entity {bot:Bc} hotbar.1 with apple 5", tick=1)
-    S.at(4, lambda T: T.bot(bot).container_click(37, 0, 0, 0))    # pick up the apples
-    S.at(6, lambda T: T.bot(bot).container_click(36, 0, 0, 0))    # click the bundle: insert
-    S.at(10, lambda T: T.bot(bot).container_click(36, 1, 0, 0))   # right click the bundle: take one out
-    S.at(14, lambda T: T.bot(bot).container_click(37, 0, 0, 0))   # put it down
-    S.watch(bot, None, "slot.36", "slot.37", mode="seq", events=("sound",), event_ignore=("pitch", "seed"))
+    S.cmd("item replace entity {bot:Bc} hotbar.2 with shulker_box 1", tick=1)
+    click = lambda t, slot, button: S.at(t, lambda T: T.bot(bot).container_click(slot, button, 0, 0))
+    click(4, 37, 0)    # pick up the apples
+    click(6, 36, 0)    # click the bundle: insert
+    click(10, 36, 1)   # right click the bundle: take one out
+    click(14, 37, 0)   # put it down
+    click(18, 38, 0)   # pick up the shulker box
+    click(20, 36, 0)   # refused by the bundle
+    click(24, 38, 0)   # put it back
+    click(28, 36, 0)   # pick up the bundle
+    click(30, 37, 0)   # bundle on the cursor takes the apples from the slot
+    click(32, 39, 1)   # right click an empty slot: put them down
+    click(34, 39, 0)   # and take them again
+    click(36, 36, 0)   # put the bundle back
+    S.at(40, lambda T: T.bot(bot).hotbar(0))
+    S.at(42, lambda T: T.bot(bot).use_item())
+    S.watch(bot, None, "slot.36", "slot.37", "slot.38", "slot.39", mode="seq")
+    S.watch(ear, None, events=("sound",), event_ignore=("pitch", "seed"))
 
 
 
@@ -262,7 +277,7 @@ SCENARIOS = [(n, ground(f), t) for n, f, t in [
     ("mob16a_phantom_insomnia", mob16a_phantom_insomnia, 3000),
     ("mob16d_phantom_spawn_height", mob16d_phantom_spawn_height, 3000),
     ("mob18c_dolphin_grace_boat", mob18c_dolphin_grace_boat, 200),
-    ("itms13g_bundle_click_sounds", itms13g_bundle_click_sounds, 30),
+    ("itms13g_bundle_click_sounds", itms13g_bundle_click_sounds, 60),
     ("itms13c_bundle_use_drops", itms13c_bundle_use_drops, 60),
     ("itms09_ominous_bottle", itms09_ominous_bottle, 60),
     ("mob19g_nautilus", mob19g_nautilus, 200),

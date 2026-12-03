@@ -6,7 +6,6 @@ use pumpkin_data::world::WorldEvent;
 use pumpkin_data::Block;
 use pumpkin_util::math::position::BlockPos;
 use crate::world::World;
-use crate::entity::EntityBase;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::{self, Taggable};

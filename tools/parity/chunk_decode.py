@@ -83,7 +83,8 @@ def container(r, cells, max_palette_bits):
 
 
 def bitset(r):
-    return r.longs(r.varint())
+    """26.3 `ByteBufCodecs.BIT_SET`: a byte array (`BitSet.toByteArray`, little endian); returned as an int mask."""
+    return int.from_bytes(bytes(r.take(r.varint())), "little")
 
 
 def decode(payload, light=True):
