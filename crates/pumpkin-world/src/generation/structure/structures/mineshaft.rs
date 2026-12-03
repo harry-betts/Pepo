@@ -423,6 +423,25 @@ fn is_in_invalid_location(piece_bb: &BlockBox, chunk: &ProtoChunk, chunk_box: &B
     false
 }
 
+/// `StructurePiece.placeBlock` at world coordinates (rooms and crossings have no orientation): `MineShaftPiece.canBeReplaced`
+/// keeps this mineshaft's planks, wood, fence and chains.
+fn place_block(
+    piece: &StructurePiece,
+    chunk: &mut ProtoChunk,
+    x: i32,
+    y: i32,
+    z: i32,
+    state: &BlockState,
+) {
+    if let Some(protected) = &piece.protected_blocks {
+        let current = chunk.get_block_state(&Vector3::new(x, y, z)).to_block();
+        if protected.iter().any(|b| *b == current) {
+            return;
+        }
+    }
+    chunk.set_block_state(x, y, z, state);
+}
+
 pub struct MineShaftRoom {
     pub piece: StructurePiece,
     pub shaft_type: MineshaftType,
@@ -673,7 +692,7 @@ impl StructurePieceBase for MineShaftRoom {
             for x in bb.min.x..=bb.max.x {
                 for z in bb.min.z..=bb.max.z {
                     if chunk_box.contains(x, y, z) {
-                        chunk.set_block_state(x, y, z, air);
+                        place_block(&self.piece, chunk, x, y, z, air);
                     }
                 }
             }
@@ -688,7 +707,7 @@ impl StructurePieceBase for MineShaftRoom {
                 for x in entrance.min.x..=entrance.max.x {
                     for z in entrance.min.z..=entrance.max.z {
                         if chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
@@ -710,7 +729,7 @@ impl StructurePieceBase for MineShaftRoom {
                     for z in bb.min.z..=bb.max.z {
                         let nz = (z as f32 - cz) / (diag_z * 0.5);
                         if nx * nx + ny * ny + nz * nz <= 1.05 && chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
@@ -1851,14 +1870,14 @@ impl StructurePieceBase for MineShaftCrossing {
                 for x in (bb.min.x + 1)..bb.max.x {
                     for z in bb.min.z..=bb.max.z {
                         if chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
                 for x in bb.min.x..=bb.max.x {
                     for z in (bb.min.z + 1)..bb.max.z {
                         if chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
@@ -1867,14 +1886,14 @@ impl StructurePieceBase for MineShaftCrossing {
                 for x in (bb.min.x + 1)..bb.max.x {
                     for z in bb.min.z..=bb.max.z {
                         if chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
                 for x in bb.min.x..=bb.max.x {
                     for z in (bb.min.z + 1)..bb.max.z {
                         if chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
@@ -1883,7 +1902,7 @@ impl StructurePieceBase for MineShaftCrossing {
             for x in (bb.min.x + 1)..bb.max.x {
                 for z in (bb.min.z + 1)..bb.max.z {
                     if chunk_box.contains(x, mid_y, z) {
-                        chunk.set_block_state(x, mid_y, z, air);
+                        place_block(&self.piece, chunk, x, mid_y, z, air);
                     }
                 }
             }
@@ -1892,14 +1911,14 @@ impl StructurePieceBase for MineShaftCrossing {
                 for x in (bb.min.x + 1)..bb.max.x {
                     for z in bb.min.z..=bb.max.z {
                         if chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
                 for x in bb.min.x..=bb.max.x {
                     for z in (bb.min.z + 1)..bb.max.z {
                         if chunk_box.contains(x, y, z) {
-                            chunk.set_block_state(x, y, z, air);
+                            place_block(&self.piece, chunk, x, y, z, air);
                         }
                     }
                 }
@@ -1918,7 +1937,7 @@ impl StructurePieceBase for MineShaftCrossing {
             {
                 for py in bb.min.y..=bb.max.y {
                     if chunk_box.contains(cx, py, cz) {
-                        chunk.set_block_state(cx, py, cz, planks);
+                        place_block(&self.piece, chunk, cx, py, cz, planks);
                     }
                 }
             }

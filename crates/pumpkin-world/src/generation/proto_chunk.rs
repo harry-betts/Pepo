@@ -1557,24 +1557,23 @@ impl ProtoChunk {
             {
                 let center_chunk = cache.get_center_chunk();
 
-                for (id, instance) in &center_chunk.structure_starts {
-                    if *id == structure_key {
-                        match instance {
-                            StructureInstance::Start(pos) => tasks.push(pos.collector.clone()),
-                            StructureInstance::Reference(collector) => {
-                                let collector_arc = collector.clone();
-                                if !tasks.iter().any(|t| Arc::ptr_eq(t, &collector_arc)) {
-                                    tasks.push(collector_arc);
-                                }
-                            }
-                        }
-                    }
-                }
-
+                // references first: they are in vanilla set order and include an own start
                 for (id, collector_arc) in &center_chunk.structure_references {
                     if *id == structure_key && !tasks.iter().any(|t| Arc::ptr_eq(t, collector_arc))
                     {
                         tasks.push(collector_arc.clone());
+                    }
+                }
+
+                for (id, instance) in &center_chunk.structure_starts {
+                    if *id == structure_key {
+                        let collector_arc = match instance {
+                            StructureInstance::Start(pos) => &pos.collector,
+                            StructureInstance::Reference(collector) => collector,
+                        };
+                        if !tasks.iter().any(|t| Arc::ptr_eq(t, collector_arc)) {
+                            tasks.push(collector_arc.clone());
+                        }
                     }
                 }
 
@@ -2032,7 +2031,11 @@ impl ProtoChunk {
                                 .get_adjusted_bounding_box(&entry.structure)
                                 .intersects_raw_xz(start_x, start_z, end_x, end_z)
                         {
-                            references.push((entry.structure, start_data.collector));
+                            references.push((
+                                entry.structure,
+                                (candidate_chunk_x, candidate_chunk_z),
+                                start_data.collector,
+                            ));
                         }
                         break;
                     }
@@ -2040,7 +2043,44 @@ impl ProtoChunk {
             }
         }
 
-        references
+        Self::in_reference_set_order(references)
+    }
+
+    /// Orders the starts of each structure the way vanilla places them: `createReferences` adds the packed start chunk
+    /// positions (x, then z) to a `LongOpenHashSet` per structure and `startsForStructure` iterates that set. The starts
+    /// share one placement random, so the order is observable.
+    fn in_reference_set_order<K: Copy + PartialEq, V>(
+        mut references: Vec<(K, (i32, i32), V)>,
+    ) -> Vec<(K, V)> {
+        references.sort_by_key(|&(_, pos, _)| pos);
+        let mut ordered = Vec::with_capacity(references.len());
+        while let Some(&(key, ..)) = references.first() {
+            let (group, rest): (Vec<_>, Vec<_>) =
+                references.into_iter().partition(|(k, ..)| *k == key);
+            references = rest;
+
+            // fastutil `LongOpenHashSet`: default table of 32, load factor 0.75, linear probing, iterated from the
+            // last slot to the first (the zero key, chunk (0, 0), comes first)
+            let slots = (group.len() * 4).div_ceil(3).next_power_of_two().max(32);
+            let mut table: Vec<Option<(K, V)>> = std::iter::repeat_with(|| None).take(slots).collect();
+            for (k, (x, z), value) in group {
+                let packed = u64::from(x as u32) | (u64::from(z as u32) << 32);
+                if packed == 0 {
+                    ordered.push((k, value));
+                    continue;
+                }
+                let mut hash = packed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                hash ^= hash >> 32;
+                hash ^= hash >> 16;
+                let mut slot = hash as usize & (slots - 1);
+                while table[slot].is_some() {
+                    slot = (slot + 1) & (slots - 1);
+                }
+                table[slot] = Some((k, value));
+            }
+            ordered.extend(table.into_iter().rev().flatten());
+        }
+        ordered
     }
 
     /// Adds references to nearby structure starts that intersect this chunk.

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use pumpkin_data::Block;
+use pumpkin_data::{Block, BlockState};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::{
     BlockDirection, HeightMap,
@@ -18,6 +18,14 @@ use crate::{
         },
     },
 };
+
+/// `BuriedTreasurePiece.isLiquid`: the water or lava block only, not every state that holds a fluid.
+fn is_liquid(state: &BlockState) -> bool {
+    matches!(
+        Block::from_state_id(state.id).id,
+        pumpkin_data::BlockId::WATER | pumpkin_data::BlockId::LAVA
+    )
+}
 
 pub struct BuriedTreasureGenerator;
 
@@ -87,7 +95,7 @@ impl StructurePieceBase for BuriedTreasurePiece {
                 || *below_block == Block::GRANITE
                 || *below_block == Block::DIORITE
             {
-                let soft_state = if !current_state.is_air() && !current_state.is_liquid() {
+                let soft_state = if !current_state.is_air() && !is_liquid(current_state) {
                     current_state
                 } else {
                     Block::SAND.default_state
@@ -105,11 +113,11 @@ impl StructurePieceBase for BuriedTreasurePiece {
                     let rel_pos = pos + offset;
                     let rel_state = chunk.get_block_state(&rel_pos).to_state();
 
-                    if rel_state.is_air() || rel_state.is_liquid() {
+                    if rel_state.is_air() || is_liquid(rel_state) {
                         let below_rel_pos = rel_pos - Vector3::new(0, 1, 0);
                         let below_rel_state = chunk.get_block_state(&below_rel_pos).to_state();
 
-                        if (below_rel_state.is_air() || below_rel_state.is_liquid())
+                        if (below_rel_state.is_air() || is_liquid(below_rel_state))
                             && dir != BlockDirection::Up
                         {
                             chunk.set_block_state(rel_pos.x, rel_pos.y, rel_pos.z, below_state);
