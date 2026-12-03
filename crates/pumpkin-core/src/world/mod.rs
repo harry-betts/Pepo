@@ -7274,6 +7274,18 @@ impl World {
             );
         }
 
+        // vanilla `TripWireBlock.playerWillDestroy`: before the wire leaves the world
+        if let Some(player) = cause
+            && broken_block.id == Block::TRIPWIRE.id
+        {
+            crate::block::blocks::redstone::tripwire::TripwireBlock::player_will_destroy(
+                self,
+                player,
+                position,
+                broken_block_state.id,
+            );
+        }
+
         if event.drop {
             flags.remove(BlockFlags::SKIP_DROPS);
         } else {

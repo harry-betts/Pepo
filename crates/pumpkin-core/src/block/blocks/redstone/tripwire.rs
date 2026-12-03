@@ -8,10 +8,10 @@ use pumpkin_world::{tick::TickPriority, world::BlockFlags};
 
 use crate::{
     block::{
-        BlockBehaviour, BrokenArgs, GetInsideCollisionShapeArgs, GetStateForNeighborUpdateArgs,
+        BlockBehaviour, GetInsideCollisionShapeArgs, GetStateForNeighborUpdateArgs,
         OnEntityCollisionArgs, OnPlaceArgs, OnScheduledTickArgs, OnStateReplacedArgs, PlacedArgs,
     },
-    entity::EntityBase,
+    entity::{EntityBase, player::Player},
     world::World,
 };
 
@@ -91,24 +91,6 @@ impl BlockBehaviour for TripwireBlock {
         Self::update(args.world, args.position, args.state_id);
     }
 
-    fn broken(&self, args: BrokenArgs<'_>) {
-        let has_shears = args.player.inventory().held_item().get_item() == &Item::SHEARS;
-        if has_shears {
-            let mut props = TripwireProperties::from_state_id(args.state.id);
-            props.disarmed = true;
-            args.world.set_block_state(
-                args.position,
-                props.to_state_id(args.block),
-                BlockFlags::empty(),
-            );
-            args.world.emit_game_event(
-                pumpkin_data::game_event::GameEvent::Shear.name(),
-                args.position.to_centered_f64(),
-            );
-            // The shears' durability is paid by `Player::apply_tool_damage_for_block_break`.
-        }
-    }
-
     fn get_state_for_neighbor_update(
         &self,
         args: GetStateForNeighborUpdateArgs<'_>,
@@ -170,6 +152,34 @@ impl BlockBehaviour for TripwireBlock {
 }
 
 impl TripwireBlock {
+    /// Vanilla `TripWireBlock.playerWillDestroy`: shears disarm the wire while it is still in
+    /// the world, so the removal that follows does not fire the hooks. The shears' durability is
+    /// paid by `Player::apply_tool_damage_for_block_break`.
+    pub(crate) fn player_will_destroy(
+        world: &Arc<World>,
+        player: &Player,
+        position: &BlockPos,
+        state_id: BlockStateId,
+    ) {
+        if player.inventory().held_item().get_item() != &Item::SHEARS {
+            return;
+        }
+        let mut props = TripwireProperties::from_state_id(state_id);
+        props.disarmed = true;
+        world.set_block_state(
+            position,
+            props.to_state_id(&Block::TRIPWIRE),
+            BlockFlags::empty(),
+        );
+        world.emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::Shear.name(),
+            position.to_centered_f64(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(player),
+            },
+        );
+    }
+
     fn update(world: &Arc<World>, pos: &BlockPos, state_id: BlockStateId) {
         for dir in [BlockDirection::South, BlockDirection::West] {
             for i in 1..42 {

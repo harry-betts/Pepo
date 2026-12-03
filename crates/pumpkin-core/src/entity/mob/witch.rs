@@ -54,9 +54,6 @@ fn create_potion_stack(item: &'static Item, potion: &'static Potion) -> ItemStac
     stack
 }
 
-/// Represents a Witch, a hostile ranged mob that throws splash potions and drinks restorative potions.
-///
-/// Wiki: <https://minecraft.wiki/w/Witch>
 /// Vanilla `NearestHealableRaiderTargetGoal.DEFAULT_COOLDOWN` through `reducedTickDelay`.
 const HEAL_COOLDOWN: i32 = 100;
 
@@ -126,6 +123,9 @@ impl Goal for WitchAttackPlayersGoal {
     }
 }
 
+/// Represents a Witch, a hostile ranged mob that throws splash potions and drinks restorative potions.
+///
+/// Wiki: <https://minecraft.wiki/w/Witch>
 pub struct WitchEntity {
     pub mob_entity: MobEntity,
     pub raider_data: RaiderData,

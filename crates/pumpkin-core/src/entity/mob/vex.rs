@@ -1,9 +1,12 @@
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
 use std::sync::{Arc, Weak};
 
+use crossbeam::atomic::AtomicCell;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::tag::NbtTag;
+use pumpkin_util::math::position::BlockPos;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::goal::track_target::TrackTargetGoal;
@@ -33,6 +36,8 @@ pub struct VexEntity {
     limited_life_ticks: AtomicI32,
     /// The mob that summoned this vex.
     owner: EntityReference,
+    /// Vanilla `boundOrigin`. Saved, but no goal wanders around it yet.
+    bound_origin: AtomicCell<Option<BlockPos>>,
 }
 
 fn owner_target(mob: &dyn Mob) -> Option<Arc<dyn EntityBase>> {
@@ -87,6 +92,7 @@ impl VexEntity {
             has_limited_life: AtomicBool::new(false),
             limited_life_ticks: AtomicI32::new(0),
             owner: EntityReference::none(),
+            bound_origin: AtomicCell::new(None),
         };
         let mob_arc = Arc::new(vex);
         let mob_weak: Weak<dyn Mob> = {
@@ -123,6 +129,15 @@ impl VexEntity {
     pub fn set_owner(&self, owner: &Entity) {
         self.owner.set(Some(owner));
     }
+
+    pub fn set_bound_origin(&self, origin: BlockPos) {
+        self.bound_origin.store(Some(origin));
+    }
+
+    pub fn set_limited_life(&self, ticks: i32) {
+        self.has_limited_life.store(true, Relaxed);
+        self.limited_life_ticks.store(ticks, Relaxed);
+    }
 }
 
 impl Mob for VexEntity {
@@ -140,6 +155,12 @@ impl Mob for VexEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
+        if let Some(origin) = self.bound_origin.load() {
+            nbt.put(
+                "bound_pos",
+                NbtTag::IntArray(vec![origin.0.x, origin.0.y, origin.0.z]),
+            );
+        }
         if self.has_limited_life.load(Relaxed) {
             nbt.put_int("life_ticks", self.limited_life_ticks.load(Relaxed));
         }
@@ -147,9 +168,11 @@ impl Mob for VexEntity {
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
+        if let Some(&[x, y, z]) = nbt.get_int_array("bound_pos") {
+            self.bound_origin.store(Some(BlockPos::new(x, y, z)));
+        }
         if let Some(ticks) = nbt.get_int("life_ticks") {
-            self.has_limited_life.store(true, Relaxed);
-            self.limited_life_ticks.store(ticks, Relaxed);
+            self.set_limited_life(ticks);
         }
         self.owner.read_nbt(nbt, "owner");
     }
